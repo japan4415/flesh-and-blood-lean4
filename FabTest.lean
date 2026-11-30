@@ -150,6 +150,10 @@ public import FabTest.TapPaymentSimulations
 public import FabTest.WeaponTapSimulations
 public import FabTest.ContractCompletionSimulations
 public import FabTest.ClashSimulations
+public import FabTest.GalvanizeSimulations
+public import FabTest.PrintedRevealSimulations
+public import FabTest.FragmentSimulations
+public import FabTest.MorePrintedAbilities
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

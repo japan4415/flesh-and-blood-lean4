@@ -370,12 +370,23 @@ def MPA_071_Y : CardDef := { breakDownBloodline MPA_071_Y_meta with status := .f
 /-- Break Down the Bloodline, blue. -/
 def MPA_072_B : CardDef := { breakDownBloodline MPA_072_B_meta with status := .full }
 
+/-- Choose a name before revealing the indicated opponent's top card. -/
+def nameAndBanish (base : CardDef) (trigger : Trigger) (player : PlayerRef) : CardDef :=
+  WTR.draftCard base [.triggered trigger false none none {
+    body := .prim (.banishNamedDeckTop player EVR.EVR_195.id) }]
+
+/-- Kill Confirmed tests the defending hero's top card. -/
+def MPA_039_R : CardDef := { nameAndBanish MPA_039_R_meta .onAttack .defendingHero with status := .full }
+
+/-- Just My Type tests the attacking hero's top card. -/
+def MPA_064_R : CardDef := { nameAndBanish MPA_064_R_meta .onDefend .attackingHero with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
   AMO_002, AMO_003, AMO_025_B, MPA_002, MPA_003, MPA_013, MPA_014, MPA_016, MPA_027_R,
   MPA_066_B, MPA_067_B, MPA_070_R, MPA_071_Y, MPA_072_B, MPA_031_B, MPA_089_B, MPA_118_Y, MPA_119_Y, MPA_120_Y,
   MPA_069_B, MPA_125_B, MPA_126_B, MPA_127_B, MPA_132,
-  MPA_033_R, MPA_034_Y, MPA_035_B,
+  MPA_033_R, MPA_034_Y, MPA_035_B, MPA_039_R, MPA_064_R,
   MPA_079_R, MPA_080_Y, MPA_081_B,
   MPA_096_R, MPA_097_Y, MPA_098_B,
   MPA_106_R, MPA_107_Y, MPA_108_B,

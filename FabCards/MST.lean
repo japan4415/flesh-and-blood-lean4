@@ -3,6 +3,7 @@ module
 public import FabCards.MST.Meta
 public import FabCards.WTR
 public import FabCards.TCC
+public import FabCards.MON
 
 @[expose] public section
 
@@ -94,8 +95,42 @@ def MST_219_Y : CardDef := { MST_219_Y_meta with status := .full }
 /-- Evasive Leap, blue, is a defense reaction with no additional effect. -/
 def MST_220_B : CardDef := { MST_220_B_meta with status := .full }
 
+/-- Both checks include the source aura already in the arena. -/
+def anotherIllusionistAura : Condition :=
+  .zoneCountGe .controller .arena { subtypes := [.aura], supertypes := [.class_ .illusionist] } 2
+
+/-- Sigil of Solitude clears itself while another Illusionist aura is present. -/
+def sigilOfSolitude (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfTurn false none (some anotherIllusionistAura) {
+    body := .ifThen anotherIllusionistAura (.prim (.destroy .self_)) .nop }]
+
+/-- Solitary Companion creates a Spectral Shield while it is the only such aura. -/
+def solitaryCompanion (base : CardDef) : CardDef :=
+  let solitary := Condition.not_ anotherIllusionistAura
+  WTR.draftCard base [.triggered .onEnterArena false none (some solitary) {
+    body := .ifThen solitary (.prim (.createToken .controller MON.MON_104.id 1)) .nop }]
+
+/-- Sigil of Solitude, red. -/
+def MST_143_R : CardDef := { sigilOfSolitude MST_143_R_meta with status := .full }
+
+/-- Sigil of Solitude, yellow. -/
+def MST_144_Y : CardDef := { sigilOfSolitude MST_144_Y_meta with status := .full }
+
+/-- Sigil of Solitude, blue. -/
+def MST_145_B : CardDef := { sigilOfSolitude MST_145_B_meta with status := .full }
+
+/-- Solitary Companion, red. -/
+def MST_149_R : CardDef := { solitaryCompanion MST_149_R_meta with status := .full }
+
+/-- Solitary Companion, yellow. -/
+def MST_150_Y : CardDef := { solitaryCompanion MST_150_Y_meta with status := .full }
+
+/-- Solitary Companion, blue. -/
+def MST_151_B : CardDef := { solitaryCompanion MST_151_B_meta with status := .full }
+
+
 /-- Card definitions with native behavior in the simulation database. -/
-def overrides : List CardDef := [MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
+def overrides : List CardDef := [MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
   MST_092_B, MST_093_B, MST_096_B, MST_100_B, MST_101_B,
   MST_185_R, MST_186_Y, MST_187_B, MST_212_R, MST_213_Y, MST_214_B, MST_218_R, MST_219_Y, MST_220_B]
 

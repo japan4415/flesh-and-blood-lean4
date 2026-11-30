@@ -903,7 +903,7 @@ def resolvingSource (s : GameState) (layer : ObjId) : ObjId :=
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty ||
     (effect.targets == [{ kind := .hero }] &&
-      effect.body == .prim (.intimidate (.ownerOfSlot 0))) ||
+      (effect.body.bindHeroTarget ⟨0⟩).isSome) ||
     (effect.targets == [{ kind := .opposingHero }] &&
       (effect.body.bindOpposingHeroDamage ⟨0⟩).isSome) ||
     (damageRecipient.isSome && effect.targets == [{ kind := .equipment .defendingHero }] &&
@@ -1117,6 +1117,19 @@ def queueContractCompletions (s : GameState) (rewards : List (PendingTrigger × 
     (waiting, collected ++ (reward :: (installed ++ delayed)))) (s.delayedTriggers, [])
   queueCardTriggers { s with delayedTriggers := completed.1 } completed.2
 
+/-- Collect the attack's abilities that trigger when its Fragment resolves (CR 8.3.43a). -/
+def fragmentEventTriggers (s : GameState) (attack : ObjId)
+    (attacker defender : PlayerId) : List (PendingTrigger × Bool) :=
+  if !(s.characteristics attack).any (fun chars => !chars.abilitiesLost) then [] else
+    let abilities := ((s.objectFace? attack).map (·.abilities)).getD []
+    let triggers := matchingCardTriggers s attack attacker false abilities fun trigger condition =>
+      trigger == .onFragment && condition.all (evalCondition s attacker attack false)
+    triggers.map fun (trigger, once) =>
+      match trigger.effect with
+      | .prim (.dealDamage kind .defendingHero amount) =>
+        ({ trigger with effect := .prim (.dealDamage kind (.seated defender) amount) }, once)
+      | _ => (trigger, once)
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none) : GameState :=
@@ -1126,6 +1139,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let queued := queueCardTriggers (queueContractCompletions s completions) (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers s p id
+    | .fragmented attack attacker defender => fragmentEventTriggers s attack attacker defender
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then installedCardTriggers s p (· == .onControllerDamaged)
       else []
@@ -1418,6 +1432,11 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
   let onAttack (origin : ObjId) (trigger : Trigger) (condition : Option Condition) :=
     (trigger == .onAttack || trigger == .onAttackHero) &&
       condition.all (evalCondition s controller origin fromArsenal)
+  let bindDefender (trigger : PendingTrigger) :=
+    match trigger.effect, s.combat.bind CombatChain.activeLink? with
+    | .prim (.banishNamedDeckTop .defendingHero token name), some link =>
+      { trigger with effect := .prim (.banishNamedDeckTop (.seated link.defender) token name) }
+    | _, _ => trigger
   match (s.obj? source).map Object.kind with
   | some (.attackProxy origin _) =>
     let printed :=
@@ -1427,10 +1446,11 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
       else []
     let fromWeapon := collectCardTriggers s origin controller false printed (onAttack origin)
     let fromProxy := collectCardTriggers s source controller false granted (onAttack source)
-    (fromWeapon ++ fromProxy).zipIdx.map fun (trigger, index) => { trigger with id := s.nextTimestamp + index }
+    (fromWeapon ++ fromProxy).zipIdx.map fun (trigger, index) =>
+      bindDefender { trigger with id := s.nextTimestamp + index }
   | _ =>
     let printed := ((s.objectFace? source).map (·.abilities)).getD []
-    collectCardTriggers s source controller fromArsenal (printed ++ granted) (onAttack source)
+    (collectCardTriggers s source controller fromArsenal (printed ++ granted) (onAttack source)).map bindDefender
 
 /-- Read the announced layer's unmodified cost, including any chosen X (CR 2.2.4, 5.1.3). -/
 def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :=
@@ -1553,10 +1573,24 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
         | .onPlayCard filter => cardFaceMatches filter face
         | _ => false
 
+/-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/
+def fragmentDefendTriggers (s : GameState) (defendingCard : ObjId) :
+    List (PendingTrigger × Bool) := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return []
+  let some attack := link.attack | return []
+  let qualifies := (s.obj? defendingCard).any (fun card => !card.faceDown) &&
+    (objEffectiveDefense s defendingCard).any (fun defense => decide (2 ≤ defense))
+  if !link.defending.contains defendingCard || !qualifies || !(s.zone .combatChain).contains attack ||
+      !linkHasKeyword s link .fragment then return []
+  return [({ id := s.nextTimestamp, source := attack, controller := link.attacker
+             sourceLki := captureLki s attack link.attacker
+             effect := .prim (.resolveFragment link.defender) }, false)]
+
 /-- Collect a card's abilities after it becomes a defender on the active link (CR 7.0.5a). -/
 def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
     (fromArsenal : Bool := false) : List (PendingTrigger × Bool) :=
-  if (s.obj? source).any (·.faceDown) || (s.characteristics source).any (·.abilitiesLost) then []
+  let fragment := fragmentDefendTriggers s source
+  if (s.obj? source).any (·.faceDown) || (s.characteristics source).any (·.abilitiesLost) then fragment
   else
     let abilities := ((s.objectFace? source).map (·.abilities)).getD []
     let link := s.combat.bind CombatChain.activeLink?
@@ -1576,12 +1610,14 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
       | _ => false
     let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
       matchesDefense trigger && condition.all (evalCondition s defender source fromArsenal)
-    triggers.map fun (trigger, once) =>
+    fragment ++ triggers.map fun (trigger, once) =>
       match trigger.effect, link with
       | .prim (.clash .attackingHero award), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award) }, once)
       | .prim (.createToken .attackingHero token count), some attack =>
         ({ trigger with effect := .prim (.createToken (.seated attack.attacker) token count) }, once)
+      | .prim (.banishNamedDeckTop .attackingHero token name), some attack =>
+        ({ trigger with effect := .prim (.banishNamedDeckTop (.seated attack.attacker) token name) }, once)
       | _, _ => (trigger, once)
 
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
@@ -2223,6 +2259,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   let info : LayerInfo :=
     { controller := p
       fromArsenal := trig.fromArsenal
+      heroTarget := hero
       triggerEffect := some (trig.declaredEffect hero equipment)
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerEquipment := trig.equipmentTargetPlayer.bind fun player => equipment.map (player, ·)
@@ -2882,6 +2919,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s info) ||
               !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target) ||
               !(info.triggerEquipment.all fun (player, target) => matchesTriggerEquipment s player target) ||
+              (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
               !(info.triggerOpposingHero.all fun target =>
                 target != info.controller && s.turnOrder.contains target) then
             .nop

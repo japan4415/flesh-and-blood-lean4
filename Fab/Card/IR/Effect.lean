@@ -137,6 +137,8 @@ inductive Trigger where
   | onContractCompleted
   /-- A player fulfilled a Contract to create Diseases for opposing heroes. -/
   | onCompleteDiseaseCreationContract
+  /-- The source's own Fragment triggered layer resolved (CR 8.3.43a). -/
+  | onFragment
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -407,8 +409,8 @@ inductive Prim where
   | awardWager (attack : ObjId) (winner : PlayerId) (prize : WagerPrize)
   /-- Banish the defender's deck cards equal to the actual damage fixed when the hit trigger queued. -/
   | banishTopDeckForAttackDamage
-  /-- Create one copy of the named token under the control of each living hero. -/
-  | createTokenForEachHero (token : CardId)
+  /-- Create the named token for each living hero, optionally skipping the controller. -/
+  | createTokenForEachHero (token : CardId) (includeController : Bool := true)
   /-- Choose Disease cards during resolution and apply the printed follow-up. -/
   | cure (scope : CureScope) (award : CureAward)
   /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
@@ -419,6 +421,16 @@ inductive Prim where
   | clash (opposing : PlayerRef) (award : ClashAward)
   /-- Put a matching hand card face up into arsenal if any such card is available. -/
   | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
+  /-- Reveal a hero's top card after naming one, banishing a match and making a token. -/
+  | banishNamedDeckTop (p : PlayerRef) (token : CardId) (chosen : Option String := none)
+  /-- Reveal the controller's top card and give this attack a keyword on a match. -/
+  | revealDeckTopForKeyword (filter : CardFilter) (keyword : KeywordInst)
+  /-- Resolve the automatic Fragment ability for a defended attack (CR 8.3.43). -/
+  | resolveFragment (defender : PlayerId)
+  /-- Optionally destroy one controlled Item to increase the source's defense. -/
+  | galvanizeDefense (bonus : Int)
+  /-- Resolve a single Item chosen for Galvanize and award defense upon its destruction. -/
+  | finishGalvanizeDefense (bonus : Int) (chosen : ObjId)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/

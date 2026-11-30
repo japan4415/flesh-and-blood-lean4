@@ -3,6 +3,7 @@ module
 public import FabCards.ROS.Meta
 public import FabCards.ELE
 public import FabCards.ARC
+public import FabCards.DYN
 
 @[expose] public section
 
@@ -155,9 +156,23 @@ def ROS_250 : CardDef := { WTR.draftCard ROS_250_meta [
 /-- The three separate tokens represented by the perforated ROS257 printing. -/
 def perforatedTokenCardIds : List CardId := [ELE.ELE_109.id, ELE.ELE_110.id, ARC.runechantToken.id]
 
+/-- A Sigil destroys itself during its controller's action phase and rewards leaving the arena. -/
+def sigilThatCreatesToken (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) },
+    .triggered .onLeaveArena false none none { body := .prim (.createToken .controller token 1) }]
+
+/-- Sigil of Lightning leaves an Embodiment of Lightning. -/
+def ROS_113_B : CardDef :=
+  { sigilThatCreatesToken ROS_113_B_meta ELE.ELE_110.id with status := .full }
+
+/-- Sigil of Forethought leaves a Ponder token. -/
+def ROS_210_B : CardDef :=
+  { sigilThatCreatesToken ROS_210_B_meta DYN.DYN_244.id with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
+  ROS_113_B, ROS_210_B, ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
   ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
   ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,
