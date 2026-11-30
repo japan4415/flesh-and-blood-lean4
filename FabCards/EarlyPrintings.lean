@@ -2,6 +2,7 @@ module
 
 public import Fab.Core.Ids
 public import FabCards.CRU.Meta
+public import FabCards.MON.Meta
 
 /-!
 # Early printings
@@ -426,7 +427,7 @@ def earlyPrintingCardId? : String → Option CardId
   | "XXX007" => some ⟨"WTR_115"⟩
   | "XXX008" => some ⟨"WTR_078"⟩
   | "XXX009" => some ⟨"WTR_225"⟩
-  | number => CRU.Meta.printingCardId? number
+  | number => CRU.Meta.printingCardId? number <|> MON.Meta.printingCardId? number
 
 end FabCards
 

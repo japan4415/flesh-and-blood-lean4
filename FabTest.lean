@@ -34,6 +34,8 @@ public import FabTest.CruRangerSimulations
 public import FabTest.CruRunebladeSimulations
 public import FabTest.CruWizardSimulations
 public import FabTest.CruGenericSimulations
+public import FabTest.MonCatalog
+public import FabTest.MonIllusionistSimulations
 
 /-!
 # FabTest

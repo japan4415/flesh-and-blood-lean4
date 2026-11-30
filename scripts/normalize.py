@@ -76,6 +76,7 @@ SUBTYPE_MAP = {
     "Ash": "ash",
     "Attack": "attack",
     "Aura": "aura",
+    "Axe": "axe",
     "Base": "base",
     "Bow": "bow",
     "Chest": "chest",
@@ -83,6 +84,7 @@ SUBTYPE_MAP = {
     "Club": "club",
     "Construct": "construct",
     "Dagger": "dagger",
+    "Demon": "demon",
     "Evo": "evo",
     "Figment": "figment",
     "Flail": "flail",
@@ -177,6 +179,17 @@ def extract_keywords(card: dict) -> list[dict]:
             result.append({"kind": "crush"})
         elif kw == "Reprise":
             result.append({"kind": "reprise"})
+        elif kw == "Phantasm":
+            result.append({"kind": "phantasm"})
+        elif kw == "Spectra":
+            result.append({"kind": "spectra"})
+        elif kw == "Blood Debt":
+            result.append({"kind": "bloodDebt"})
+        elif kw.startswith(("Spellvoid ", "Ward ")):
+            keyword, _, amount = kw.partition(" ")
+            if not amount.isdecimal():
+                raise ValueError(f"Invalid {keyword} amount {amount!r}")
+            result.append({"kind": keyword.lower(), "arg": int(amount)})
         elif kw == "Legendary":
             result.append({"kind": "legendary"})
         elif kw == "Unlimited":
@@ -225,7 +238,8 @@ def normalize_card(card: dict) -> dict:
 
     text = (card.get("functional_text_plain") or "").strip()
     text_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
-    variable_power = card.get("power") == "X"
+    variable_power = card.get("power") in ("X", "*")
+    variable_defense = card.get("defense") == "*"
 
     card_id = make_card_id(card["primary_print_id"], pitch)
 
@@ -243,7 +257,8 @@ def normalize_card(card: dict) -> dict:
         **({"variable_cost_factor": variable_factor} if variable_factor else {}),
         "power": None if variable_power else parse_opt_int(card.get("power")),
         **({"variable_power": True} if variable_power else {}),
-        "defense": parse_opt_int(card.get("defense")),
+        "defense": None if variable_defense else parse_opt_int(card.get("defense")),
+        **({"variable_defense": True} if variable_defense else {}),
         "intellect": parse_opt_int(card.get("intelligence")),
         "life": parse_opt_int(card.get("health")),
         "keywords": extract_keywords(card),
