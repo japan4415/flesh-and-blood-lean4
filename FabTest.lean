@@ -70,6 +70,10 @@ public import FabTest.EleRangerBowTimingSimulations
 public import FabTest.EleRangerEquipmentSimulations
 public import FabTest.EleRangerTaxSimulations
 public import FabTest.EleRunebladeHeroSimulations
+public import FabTest.EleRunebladeGraveyardSimulations
+public import FabTest.EleRunebladeTurnSimulations
+public import FabTest.EleRunebladeArcaneSimulations
+public import FabTest.EleRunebladeNextAttackSimulations
 
 /-!
 # FabTest
