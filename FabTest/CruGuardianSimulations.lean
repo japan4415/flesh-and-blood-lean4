@@ -100,4 +100,80 @@ private def crushOnlyBonus : Option Bool := do
 
 #guard crushOnlyBonus == some true
 
+-- CRU026 motivates selecting equipment by controller and counter after a Crush threshold
+-- has been met (CR 6.6.6, 7.5, 8.3.7).
+private def crushEquipmentTargets (state : GameState) (link : ChainLink) : List ObjId :=
+  if crushTriggered link then
+    ((activationArenaZones state).flatMap state.zone).eraseDups.filter fun id =>
+      (state.obj? id).any (fun obj => !obj.faceDown && 0 < obj.counterCount .minusOneDefense) &&
+        (state.characteristics id).any fun chars =>
+          chars.controller == link.defender && chars.types.contains .equipment
+  else []
+
+private def resolveCrushEquipment (state : GameState) (link : ChainLink) (target : ObjId) :
+    Option GameState :=
+  if (crushEquipmentTargets state link).contains target then
+    some (destroyManyObjs state [target]).1
+  else none
+
+private def crushEquipmentScenario (blockDefense prevented : Int) : Option Bool := do
+  let attacker : CardDef :=
+    { id := ⟨"simulation-crush-hero-damage"⟩
+      front := { name := "Test crush attack", types := [.action], subtypes := [.attack]
+                 keywords := [.crush], power := some 8
+                 cost := some { actionPoints := 1, resources := 4 } } }
+  let blocker : CardDef :=
+    { id := ⟨"simulation-crush-blocker"⟩
+      front := { name := "Test defender", types := [.action], defense := some blockDefense } }
+  let armor (id : String) (slot : Subtype) : CardDef :=
+    { id := ⟨id⟩
+      front := { name := "Test equipment", types := [.equipment], subtypes := [slot]
+                 defense := some 2 } }
+  let worn := armor "simulation-worn-equipment" .head
+  let fresh := armor "simulation-fresh-equipment" .chest
+  let item : CardDef :=
+    { id := ⟨"simulation-marked-item"⟩
+      front := { name := "Test item", types := [.action], subtypes := [.item] } }
+  let start : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[attacker, blocker, worn, fresh, item]⟩,
+      turn := 3, active := some payer, phase := .actionPhase, turnOrder := [payer, opponent]
+      pending := [.priority payer 0] }
+  let funded := ((start.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 4 }
+  let (withAttack, attackId) ← placeInHand funded payer attacker
+  let (holding, blockId) ← placeInHand withAttack opponent blocker
+  let (equipped, eligible) ← placeCard holding opponent .head worn
+  let (secondArmor, clean) ← placeCard equipped opponent .chest fresh
+  let (ownArmor, own) ← placeCard secondArmor payer .head worn
+  let (withItem, itemId) ← placeCard ownArmor opponent .permanent item
+  let board := [eligible, own, itemId].foldl (fun state id =>
+    updateSingleObject state id (·.addCounterVal .minusOneDefense 1)) withItem
+  let ready := if prevented > 0 then
+    (execPrim board payer attackId []
+      (.preventNextDamage .opposingHero (.const prevented) .thisTurn)).1
+  else board
+  let play : Action := ⟨.player payer, .playCard attackId⟩
+  let defending ← runActions ready (play :: (passBoth ++ passBoth))
+  let actions : List Action := [⟨.player opponent, .defendCard blockId⟩,
+    ⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth ++ passBoth
+  let damaged ← runActions defending actions
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let expectedDamage := (8 - blockDefense - prevented).toNat
+  let dealt := link.damageDealt == expectedDamage
+  if expectedDamage < 4 then
+    return dealt && (crushEquipmentTargets damaged link).isEmpty &&
+      (resolveCrushEquipment damaged link eligible).isNone
+  let counterless := updateSingleObject damaged eligible (·.clearCounterVal .minusOneDefense)
+  let destroyed ← resolveCrushEquipment damaged link eligible
+  let graveyard := Zone.player opponent .graveyard
+  return dealt && crushEquipmentTargets damaged link == [eligible] &&
+    ((destroyed.zone graveyard).any fun id => (destroyed.cardDefOf? id).any (·.id == worn.id)) &&
+    destroyed.locate eligible == none && destroyed.locate clean == some (.player opponent .chest) &&
+    destroyed.locate own == some (.player payer .head) &&
+    (resolveCrushEquipment counterless link eligible).isNone
+
+#guard crushEquipmentScenario 4 0 == some true
+#guard crushEquipmentScenario 5 0 == some true
+#guard crushEquipmentScenario 4 1 == some true
+
 end FabTest.CruGuardianSimulations
