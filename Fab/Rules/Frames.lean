@@ -1854,7 +1854,7 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
   let deck := Zone.player p .deck
   let destination := (search.map (·.destination)).getD deck
-  let position := if search.isSome then Pos.top else Pos.bottom
+  let position := shuffleSelectionPosition search
   let revealed := if search.any (·.reveal) then selected.reverse.filterMap (fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)) else []
   let putOnTop := search.any (·.putOnTopAfterShuffle)
@@ -1879,7 +1879,7 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
         [.chooseShuffleCards p remaining.length remaining [] false (some choice)]
     | some (.order _) =>
       [.run p ⟨0⟩ false [] [.prim (.putChosenDeckCardsOnBottom (.seated p) selected.reverse)]]
-    | none => []
+    | some (.moveToBottom _) | none => []
   let banished := events.filterMap fun
     | .moved _ id _ (.player owner .banished) => if owner == p then some id else none
     | _ => none

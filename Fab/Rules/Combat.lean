@@ -105,6 +105,25 @@ def attackOrdinalPower (s : GameState) (link : ChainLink) : Int :=
         | _ => power) total
     else total) 0
 
+/-- Live arena modifiers for weapon attacks and attack action cards played from arsenal. -/
+def attackOriginPower (s : GameState) (link : ChainLink) : Int :=
+  let source := link.attackSource.or link.attack
+  if !(link.attackSource.isSome || link.playedFromArsenal) ||
+      (source.bind s.characteristics).any (·.powerLocked) then 0
+  else
+    let sources := (activationArenaZones s).flatMap s.zone
+    sources.foldl (fun total id =>
+      let modifiers := ((s.objectFace? id).map (·.abilities)).getD [] |>.filterMap fun
+        | .static_ condition .weaponAndArsenalAttacks (.addPower amount) => some (condition, amount)
+        | _ => none
+      if !modifiers.isEmpty && (s.obj? id).any (fun obj => !obj.faceDown) &&
+          (s.characteristics id).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) then
+        modifiers.foldl (fun power (condition, amount) =>
+          if condition.all (evalCondition s link.attacker id false) then
+            power + evalNumExpr s link.attacker [] amount (some id)
+          else power) total
+      else total) 0
+
 /-- Piercing increases power while at least one equipment is defending (CR 8.3.23). -/
 def piercingPower (s : GameState) (link : ChainLink) : Int :=
   if link.defending.any (fun id => (s.characteristics id).any (·.types.contains .equipment)) then
@@ -133,7 +152,7 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
     | .addPower bonus => total + bonus
     | _ => total) 0
   clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower +
-    attackOrdinalPower s link + piercingPower s link)
+    attackOrdinalPower s link + attackOriginPower s link + piercingPower s link)
 
 /-- Sum of effective defense values `{d}` of all defending cards on a `ChainLink` (CR 7.5.2). -/
 def linkTotalDefense (s : GameState) (link : ChainLink) : Nat :=

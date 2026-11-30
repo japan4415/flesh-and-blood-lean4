@@ -295,6 +295,11 @@ def GameState.arcaneDamageFrom (s : GameState) (source : ObjId) : Nat :=
   s.arcaneDamageThisTurn.foldl (fun acc damage =>
     if damage.source == source then acc + damage.amount else acc) 0
 
+/-- Whether the player has dealt positive arcane damage this turn. -/
+def GameState.hasDealtArcaneDamage (s : GameState) (player : PlayerId) (opposingHeroOnly : Bool) : Bool :=
+  s.arcaneDamageThisTurn.any fun damage =>
+    damage.controller == player && damage.amount > 0 && (!opposingHeroOnly || damage.target != player)
+
 /-- List of every valid zone in an `n`-player game (CR 3.0). -/
 def allZones (n : Nat) : List Zone :=
   Zone.combatChain :: Zone.stack ::
@@ -721,6 +726,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.banishedSixPowerThisTurn, EffectOp.addPower amount)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.nonAttackActionPlayedThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | _ => none
   if modifiers.isEmpty || obj.faceDown then []
   else
@@ -761,6 +768,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .nonAttackActionPlayedThisTurn =>
             s.nonAttackActionsThisTurn.contains base.controller &&
               s.combat.any fun chain => chain.links.any (·.attack == some id)
+          | .dealtArcaneDamageThisTurn opposingHeroOnly =>
+            ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+              s.hasDealtArcaneDamage base.controller opposingHeroOnly
           | _ => false
         if applies then some op else none
       let firstId := effects.foldl (fun next effect => max next (effect.id + 1)) 0

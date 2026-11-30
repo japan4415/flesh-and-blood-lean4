@@ -57,6 +57,14 @@ def CRU_039_Y : CardDef :=
 def CRU_040_B : CardDef :=
   { guardianAura CRU_040_B_meta 1 true with status := .full }
 
+/-- Dread Triptych can make separate Runechants at attack declaration and on hit. -/
+def CRU_142_B : CardDef :=
+  let chant : EffectDef := { body := .prim (.createToken .controller ARC.runechantToken.id 1) }
+  { WTR.draftCard CRU_142_B_meta [
+      .triggered .onAttack false none (some .nonAttackActionPlayedThisTurn) chant,
+      .triggered .onAttack false none (some (.dealtArcaneDamageThisTurn false)) chant,
+      .triggered .onHit false none none chant ] with status := .full }
+
 /-- Mauvrion Skies, red. -/
 def CRU_145_R : CardDef :=
   { mauvrion CRU_145_R_meta 3 with status := .full }
@@ -69,11 +77,41 @@ def CRU_146_Y : CardDef :=
 def CRU_147_B : CardDef :=
   { mauvrion CRU_147_B_meta 1 with status := .full }
 
+/-- When enabled by the attacker's arcane damage, make the hit hero discard a card. -/
+def consumingVolition (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onHitHero false none (some (.dealtArcaneDamageThisTurn false))
+    { body := .prim (.discardChoice .defendingHero .any (.const 1)) }]
+
+/-- Consuming Volition, red. -/
+def CRU_148_R : CardDef := { consumingVolition CRU_148_R_meta with status := .full }
+
+/-- Consuming Volition, yellow. -/
+def CRU_149_Y : CardDef := { consumingVolition CRU_149_Y_meta with status := .full }
+
+/-- Consuming Volition, blue. -/
+def CRU_150_B : CardDef := { consumingVolition CRU_150_B_meta with status := .full }
+
+/-- Create a Runechant on hit and gain Go Again while opposing-hero arcane damage is recorded. -/
+def meatAndGreet (card : CardDef) : CardDef :=
+  WTR.draftCard card [
+    .triggered .onHit false none none { body := .prim (.createToken .controller ARC.runechantToken.id 1) },
+    .static_ (some (.dealtArcaneDamageThisTurn true)) .self_ (.grantKeyword .goAgain) ]
+
+/-- Meat and Greet, red. -/
+def CRU_151_R : CardDef := { meatAndGreet CRU_151_R_meta with status := .full }
+
+/-- Meat and Greet, yellow. -/
+def CRU_152_Y : CardDef := { meatAndGreet CRU_152_Y_meta with status := .full }
+
+/-- Meat and Greet, blue. -/
+def CRU_153_B : CardDef := { meatAndGreet CRU_153_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
    CRU_029_R, CRU_030_Y, CRU_031_B, CRU_038_R, CRU_039_Y, CRU_040_B,
-   CRU_145_R, CRU_146_Y, CRU_147_B,
+   CRU_142_B, CRU_145_R, CRU_146_Y, CRU_147_B, CRU_148_R, CRU_149_Y, CRU_150_B,
+   CRU_151_R, CRU_152_Y, CRU_153_B,
    CRU_192_R, CRU_193_Y]
 
 /-- Crucible of War cards with new logical IDs. Earlier printings retain their own IDs. -/

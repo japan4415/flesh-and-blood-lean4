@@ -154,35 +154,42 @@ private def twoRunechantDiscounts (attackFirst : Bool) : Option Bool := do
 -- CRU142 creates separate sets of Runechants for each true condition at
 -- attack and on hit. Arcane damage during attack payment can enable a clause (CR 6.6, 7.2, 7.5).
 private def threeCreationWindows (nonAttack hasChant hits increase : Bool) : Option Bool := do
-  let base := attackFixture "Test runic attack" 4 3
-  let attack := { base with front := { base.front with
-    abilities := [.triggered .onHit false none none { body := .prim (.createToken .controller chant.id 1) }] } }
+  let attack := FabCards.CRU.CRU_142_B
+  let printedChant := FabCards.ARC.runechantToken
+  let countChants (s : GameState) := controlledPermanentCount s payer printedChant.id
   let setup : CardDef :=
     { id := ⟨"simulation-nonattack-action-history"⟩
       front := { name := "Test non-attack action", types := [.action], keywords := [.goAgain]
                  cost := some { actionPoints := 1 } } }
-  let (withAttack, attackId) ← placeInHand (board [attack, setup]) payer attack
+  let (withAttack, attackId) ← placeInHand (board [attack, setup, printedChant]) payer attack
   let (ready, setupId) ← placeInHand withAttack payer setup
   let opened ← if nonAttack then runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
     else some ready
-  let existing := if hasChant then mint opened 1 else opened
-  let prepared := if increase then applyChainLinkMod existing payer setupId [] (.player .controller)
-    (.addTokenCreation chant.id 1) .thisTurn else existing
-  let announced ← runActions prepared [⟨.player payer, .playCard attackId⟩]
-  let afterPrior ← if hasChant then resolveOne announced else some announced
-  let defending ← runActions afterPrior (passBoth ++ passBoth)
-  let afterNonAttack := if defending.nonAttackActionsThisTurn.contains payer then mint defending 1
-    else defending
-  let start := if dealtArcane defending then mint afterNonAttack 1 else afterNonAttack
+  let existing := if hasChant then (execPrim opened payer setupId [] (.createToken .controller printedChant.id 1)).1
+    else opened
+  let announced ← runActions existing [⟨.player payer, .playCard attackId⟩]
+  let afterPrior ← if hasChant then do
+      let [prior] ← some announced.pendingTriggers | none
+      runActions announced ([⟨.player payer, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger prior.id (some opponent)⟩] ++ passBoth)
+    else some announced
+  let boosted := if increase then applyChainLinkMod afterPrior payer setupId [] (.player .controller)
+    (.addTokenCreation printedChant.id 1) .thisTurn else afterPrior
+  let entered ← runActions boosted passBoth
+  let queued := entered.pendingTriggers
+  let choices := ⟨.player payer, .pickTriggerStart payer⟩ ::
+    queued.map (fun trigger => (⟨.player payer, .pickTrigger trigger.id⟩ : Action))
+  let stacked ← if queued.isEmpty then some entered else runActions entered choices
+  let start ← runActions stacked (List.flatten (List.replicate (queued.length + 1) passBoth))
   let shielded := if hits then start else
     (execPrim start opponent attackId [] (.preventDamageOnce .controller (.const 4))).1
   let damaged ← finishDamage shielded
   let final ← if hits then resolveOne damaged else some damaged
   let scale := if increase then 2 else 1
   let expected := (if nonAttack then 1 else 0) + (if hasChant then 1 else 0)
-  return dealtArcane defending == hasChant && chantCount defending == 0 &&
-    chantCount start == expected * scale &&
-    chantCount final == (expected + if hits then 1 else 0) * scale &&
+  return dealtArcane entered == hasChant && countChants entered == 0 && queued.length == expected &&
+    countChants start == expected * scale &&
+    countChants final == (expected + if hits then 1 else 0) * scale &&
     (damaged.poolOf payer).resources == 1 &&
     final.lifeOf opponent == 30 - (if hasChant then 1 else 0) - (if hits then 4 else 0)
 
@@ -350,8 +357,8 @@ private def accountArcane (state : GameState) (source : ObjId) (target : PlayerI
     (applyDamageWithPrevention state target .arcane 1 (some (payer, source))).1
   else state
 
-private def arcaneEnablesDiscard (power : Int) (arcane hit : Bool) : Option Bool := do
-  let attack := attackFixture "Test arcane-conditional discard" power 1
+private def arcaneEnablesDiscard (attack : CardDef) (arcane hit : Bool) : Option Bool := do
+  let power ← attack.front.power
   let card : CardDef :=
     { id := ⟨"simulation-arcane-discard-candidate"⟩
       front := { name := "Test discard candidate", types := [.action] } }
@@ -362,11 +369,8 @@ private def arcaneEnablesDiscard (power : Int) (arcane hit : Bool) : Option Bool
   let afterArcane := accountArcane defending id payer arcane
   let ownsArcane := afterArcane.arcaneDamageThisTurn.any fun event =>
     event.controller == payer && event.amount > 0
-  let warned := if ownsArcane then applyChainLinkMod afterArcane payer id [] (.obj .currentAttack)
-    (.grantTrigger .onHitHero none (.prim (.discardChoice .defendingHero .any (.const 1))))
-    .thisChainLink else afterArcane
-  let shielded := if hit then warned else
-    (execPrim warned opponent id [] (.preventDamageOnce .controller (.const power))).1
+  let shielded := if hit then afterArcane else
+    (execPrim afterArcane opponent id [] (.preventDamageOnce .controller (.const power))).1
   let damaged ← finishDamage shielded
   let link ← damaged.combat.bind CombatChain.activeLink?
   let checked := ownsArcane == arcane && link.damageDealt == (if hit then power.toNat else 0) &&
@@ -378,21 +382,19 @@ private def arcaneEnablesDiscard (power : Int) (arcane hit : Bool) : Option Bool
     return checked && selected.zone (.player opponent .hand) == [keep] &&
       (selected.zone (.player opponent .graveyard)).length == 1
 
-#guard arcaneEnablesDiscard 4 true true == some true
-#guard arcaneEnablesDiscard 3 true true == some true
-#guard arcaneEnablesDiscard 2 true true == some true
-#guard arcaneEnablesDiscard 4 true false == some true
-#guard arcaneEnablesDiscard 4 false true == some true
+#guard arcaneEnablesDiscard FabCards.CRU.CRU_148_R true true == some true
+#guard arcaneEnablesDiscard FabCards.CRU.CRU_149_Y true true == some true
+#guard arcaneEnablesDiscard FabCards.CRU.CRU_150_B true true == some true
+#guard arcaneEnablesDiscard FabCards.CRU.CRU_148_R true false == some true
+#guard arcaneEnablesDiscard FabCards.CRU.CRU_148_R false true == some true
 
 -- CRU151–CRU153 can gain Go Again before resolution even after damage,
 -- while token creation requires a hit independently (CR 7.5, 7.6.2, 8.5.3).
-private def arcaneGoAgainScenario (power : Int) (hit damageLate : Bool)
+private def arcaneGoAgainScenario (attack : CardDef) (hit damageLate : Bool)
     (arcaneTarget : Option PlayerId) : Option Bool := do
-  let base := attackFixture "Test arcane-enabled Go Again" power 1
-  let attack := { base with front := { base.front with
-    abilities := [.triggered .onHit false none none
-      { body := .prim (.createToken .controller chant.id 1) }] } }
-  let (ready, id) ← placeInHand (board [attack]) payer attack
+  let power ← attack.front.power
+  let printedChant := FabCards.ARC.runechantToken
+  let (ready, id) ← placeInHand (board [attack, printedChant]) payer attack
   let before := if damageLate then ready else
     arcaneTarget.elim ready (fun target => accountArcane ready id target true)
   let defending ← announceAttack before id
@@ -403,20 +405,18 @@ private def arcaneGoAgainScenario (power : Int) (hit damageLate : Bool)
   let after := if damageLate then
     arcaneTarget.elim resolved (fun target => accountArcane resolved id target true)
     else resolved
-  let granted := if dealtArcane after then applyChainLinkMod after payer id [] (.obj .currentAttack)
-    (.grantKeyword .goAgain) .thisChainLink else after
-  let finished ← runActions granted passBoth
+  let finished ← runActions after passBoth
   let link ← finished.combat.bind CombatChain.activeLink?
   let expected := arcaneTarget == some opponent
-  return link.hit == hit && chantCount finished == (if hit then 1 else 0) &&
+  return link.hit == hit && controlledPermanentCount finished payer printedChant.id == (if hit then 1 else 0) &&
     linkHasKeyword finished link .goAgain == expected &&
     (finished.poolOf payer).actionPoints == (if expected then 1 else 0)
 
-#guard arcaneGoAgainScenario 4 true true (some opponent) == some true
-#guard arcaneGoAgainScenario 3 true false (some opponent) == some true
-#guard arcaneGoAgainScenario 2 true false none == some true
-#guard arcaneGoAgainScenario 2 false false (some opponent) == some true
-#guard arcaneGoAgainScenario 3 true true (some payer) == some true
+#guard arcaneGoAgainScenario FabCards.CRU.CRU_151_R true true (some opponent) == some true
+#guard arcaneGoAgainScenario FabCards.CRU.CRU_152_Y true false (some opponent) == some true
+#guard arcaneGoAgainScenario FabCards.CRU.CRU_153_B true false none == some true
+#guard arcaneGoAgainScenario FabCards.CRU.CRU_153_B false false (some opponent) == some true
+#guard arcaneGoAgainScenario FabCards.CRU.CRU_152_Y true true (some payer) == some true
 
 -- CRU154–CRU156 reveal exactly the observed prefix, mint only for Runeblade
 -- attack actions there, and allow reordering that prefix (CR 3.7, 8.5.17).

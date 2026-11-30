@@ -201,6 +201,19 @@ def OUT_040_Y : CardDef :=
 def OUT_041_B : CardDef :=
   { diseaseOnHit OUT_041_B_meta OUT_235_meta.id with status := .full }
 
+/-- Frailty weakens the afflicted player's weapon and arsenal attacks until it is destroyed. -/
+def OUT_235 : CardDef :=
+  { WTR.draftCard OUT_235_meta [
+    .static_ none .weaponAndArsenalAttacks (.addPower (.const (-1))),
+    .triggered .onStartOfEndPhase false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
+/-- Inertia destroys itself and moves the afflicted player's hand and arsenal to their deck. -/
+def OUT_236 : CardDef :=
+  { WTR.draftCard OUT_236_meta [.triggered .onStartOfEndPhase false none none {
+    body := .seqL [.prim (.destroy .self_), .prim (.putHandAndArsenalOnDeckBottom .controller)] }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
   OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,
@@ -208,7 +221,7 @@ def overrides : List CardDef := [
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
   OUT_175, OUT_176, OUT_177, OUT_178, OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
   OUT_201_R, OUT_202_Y, OUT_203_B, OUT_204_R, OUT_205_Y, OUT_206_B,
-  OUT_219_R, OUT_220_Y, OUT_221_B]
+  OUT_219_R, OUT_220_Y, OUT_221_B, OUT_235, OUT_236]
 
 /-- Logical cards first printed in Outsiders and its launch decks. -/
 def outCards : List CardDef :=
