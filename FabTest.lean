@@ -26,6 +26,7 @@ public import FabTest.CruCatalog
 public import FabTest.CruRuleSimulations
 public import FabTest.CruGuardianSimulations
 public import FabTest.CruNinjaSimulations
+public import FabTest.CruNinjaChainSimulations
 
 /-!
 # FabTest
