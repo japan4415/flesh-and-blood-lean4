@@ -93,8 +93,8 @@ private def firstAttackActionHitScenario : Option Bool := do
 
 #guard firstAttackActionHitScenario == some true
 
--- CRU051–CRU052 motivate remembering a comparison made at defense declaration
--- and destroying the actual weapon on chain close (CR 1.4.3, 6.6, 7.3, 7.7).
+-- CRU051–CRU052 motivate queuing on defense declaration, checking the defense
+-- again at resolution, and destroying the weapon on chain close (CR 1.4.3, 6.6, 7.3, 7.7).
 private def weaponMarkedAtDefense (state : GameState) (link : ChainLink)
     (blocker : ObjId) : Option ObjId := do
   let weapon ← link.attackSource
@@ -104,7 +104,7 @@ private def weaponMarkedAtDefense (state : GameState) (link : ChainLink)
   else none
 
 private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
-    (beforeDefense : Int) (breaks : Bool) : Option Bool := do
+    (beforeDefense response : Int) (breaks : Bool) : Option Bool := do
   let weapon : CardDef :=
     { id := ⟨"simulation-delayed-weapon-break"⟩
       front := { name := "Test weapon", types := [.weapon], subtypes := [.dagger, .oneHanded]
@@ -118,10 +118,11 @@ private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
   let (equipped, weaponId) ← placeCard (combatBoard [weapon, first, second]) payer .weapon weapon
   let (withFirst, firstId) ← placeInHand equipped opponent first
   let (ready, secondId) ← placeInHand withFirst opponent second
-  let armed := if beforeDefense == 0 then ready else
-    { ready with activeEffects := [
-        { id := 1, source := weaponId, controller := payer, target := .obj weaponId
-          op := .addPower beforeDefense, duration := .thisTurn, timestamp := ⟨1⟩ }] }
+  let boost (state : GameState) (id : Nat) (amount : Int) :=
+    { state with activeEffects := state.activeEffects ++
+      [{ id, source := weaponId, controller := payer, target := .obj weaponId
+         op := .addPower amount, duration := .thisTurn, timestamp := ⟨id⟩ }] }
+  let armed := boost ready 1 beforeDefense
   let defending ← beginAttack armed (.attackWeapon weaponId)
   let firstBlocked ← runActions defending [⟨.player opponent, .defendCard firstId⟩]
   let firstLink ← firstBlocked.combat.bind CombatChain.activeLink?
@@ -129,11 +130,12 @@ private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
   let blocked ← runActions firstBlocked [⟨.player opponent, .defendCard secondId⟩]
   let link ← blocked.combat.bind CombatChain.activeLink?
   let secondOnChain ← link.defendingFromHand.head?
-  let marked := (weaponMarkedAtDefense firstBlocked firstLink firstOnChain).or
-    (weaponMarkedAtDefense blocked link secondOnChain)
-  let raised := { blocked with activeEffects := blocked.activeEffects ++
-    [{ id := 2, source := weaponId, controller := payer, target := .obj weaponId
-       op := .addPower 4, duration := .thisTurn, timestamp := ⟨2⟩ }] }
+  let firstTrigger := weaponMarkedAtDefense firstBlocked firstLink firstOnChain
+  let secondTrigger := weaponMarkedAtDefense blocked link secondOnChain
+  let answered := boost blocked 2 response
+  let marked := (firstTrigger.bind fun _ => weaponMarkedAtDefense answered link firstOnChain).or
+    (secondTrigger.bind fun _ => weaponMarkedAtDefense answered link secondOnChain)
+  let raised := boost answered 3 4
   let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth)
   let resolved ← runActions raised finish
   let resolvedLink ← resolved.combat.bind CombatChain.activeLink?
@@ -147,14 +149,15 @@ private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
   return marked.isSome == breaks && resolved.locate weaponId == some .combatChain &&
     returned.isSome &&
     linkTotalDefense blocked link == (firstDefense + secondDefense).toNat &&
-    linkAttackPower resolved resolvedLink == (6 + beforeDefense).toNat &&
+    linkAttackPower resolved resolvedLink == (6 + beforeDefense + response).toNat &&
     linkHasKeyword resolved resolvedLink .goAgain && (resolved.poolOf payer).resources == 0 &&
     (settled.zone (.player payer .weapon)).isEmpty == breaks &&
     ((settled.zone (.player payer .graveyard)).any (fun id =>
       (settled.cardDefOf? id).any (·.id == weapon.id))) == breaks && settled.combat.isNone
 
-#guard delayedWeaponBreakScenario 3 0 0 true == some true
-#guard delayedWeaponBreakScenario 2 2 0 false == some true
-#guard delayedWeaponBreakScenario 3 2 1 false == some true
+#guard delayedWeaponBreakScenario 3 0 0 0 true == some true
+#guard delayedWeaponBreakScenario 2 2 0 0 false == some true
+#guard delayedWeaponBreakScenario 3 2 1 0 false == some true
+#guard delayedWeaponBreakScenario 3 0 0 2 false == some true
 
 end FabTest.CruNinjaSimulations
