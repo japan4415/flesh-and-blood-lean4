@@ -417,26 +417,29 @@ private def finishDefenderCountAttack (state : GameState) : Option GameState := 
   let eligible := evalCondition defended payer id false (.defendedByFewerNonEquip 2)
   runActions (if eligible then grantActiveAttack defended .goAgain else defended) passBoth
 
+private def ordinaryDefender : CardDef :=
+  { id := ⟨"simulation-ordinary-defense"⟩, front := { attack 2 with defense := some 2 } }
+
+private def armorDefender : CardDef :=
+  { id := ⟨"simulation-armor-defense"⟩
+    front := { name := "Test equipment", types := [.equipment], subtypes := [.head]
+               defense := some 1 } }
+
 private def discardCostAndDefenderCount (power : Int) : Option Bool := do
   let attacker := discardAttack power
-  let block : CardDef :=
-    { id := ⟨"simulation-ordinary-defense"⟩, front := { attack 2 with defense := some 2 } }
-  let armor : CardDef :=
-    { id := ⟨"simulation-armor-defense"⟩
-      front := { name := "Test equipment", types := [.equipment], subtypes := [.head]
-                 defense := some 1 } }
   let start : GameState :=
-    { config := GameConfig.ccDuel, cards := ⟨[attacker, payment, block, armor]⟩, turn := 2
+    { config := GameConfig.ccDuel
+      cards := ⟨[attacker, payment, ordinaryDefender, armorDefender]⟩, turn := 2
       turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
       pending := [.priority payer 0] }
   let ready := ((start.setLife payer 20).setLife opponent 20).setPool payer
     { actionPoints := 1, resources := 3 }
   let (withAttack, attackerId) ← placeInHand ready payer attacker
   let (withDiscard, paymentId) ← placeInHand withAttack payer payment
-  let (withReserve, reserveId) ← placeInHand withDiscard payer block
-  let (withArmor, armorId) ← placeCard withReserve opponent .head armor
-  let (withFirst, first) ← placeInHand withArmor opponent block
-  let (equipped, second) ← placeInHand withFirst opponent block
+  let (withReserve, reserveId) ← placeInHand withDiscard payer ordinaryDefender
+  let (withArmor, armorId) ← placeCard withReserve opponent .head armorDefender
+  let (withFirst, first) ← placeInHand withArmor opponent ordinaryDefender
+  let (equipped, second) ← placeInHand withFirst opponent ordinaryDefender
   let announce : Action := ⟨.player payer, .playCard attackerId⟩
   let rolledBack ← runActions withAttack [announce]
   let picking ← runActions equipped [announce]
@@ -467,5 +470,52 @@ private def discardCostAndDefenderCount (power : Int) : Option Bool := do
     actionPoints == [1, 1, 1, 0]
 
 #guard ([7, 6, 5] : List Int).all fun power => discardCostAndDefenderCount power == some true
+
+private def attackFollowingDiscard (power discardedPower : Int) :
+    Option (GameState × List DiscardObservation) := do
+  let attacker : CardDef :=
+    { id := ⟨"simulation-history-attack"⟩
+      front := { attack power with
+        cost := some { actionPoints := 1, resources := 2 }, defense := some 3 } }
+  let discarded : CardDef :=
+    { id := ⟨"simulation-history-cost"⟩, front := attack discardedPower }
+  let state : GameState :=
+    { config := GameConfig.ccDuel
+      cards := ⟨[attacker, discarded, ordinaryDefender, armorDefender]⟩
+      turn := 3, turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
+      pending := [.priority payer 0] }
+  let ready := ((state.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 2 }
+  let (holding, card) ← placeInHand ready payer discarded
+  let (afterDiscard, _, events) ← discardOne holding payer card
+  let history := observeDiscards afterDiscard events
+  let (beforeAttack, id) ← placeInHand afterDiscard payer attacker
+  let announce : Action := ⟨.player payer, .playCard id⟩
+  let defending ← runActions beforeAttack (announce :: (passBoth ++ passBoth))
+  return (defending, history)
+
+-- CRU013–015 motivate applying a discard-gated defense restriction (CR 7.3.2, 8.3.4).
+private def discardDominate (power discardedPower : Int) (nextTurn : Bool)
+    (expected : Bool) : Option Bool := do
+  let (defending, history) ← attackFollowingDiscard power discardedPower
+  let current := if nextTurn then { defending with turn := defending.turn + 1 } else defending
+  let qualified := hasQualifyingDiscard current.turn payer history
+  let begun := if qualified then grantActiveAttack current .dominate else current
+  let link ← begun.combat.bind CombatChain.activeLink?
+  let (equipped, armor) ← placeCard begun opponent .head armorDefender
+  let (withOne, first) ← placeInHand equipped opponent ordinaryDefender
+  let (ready, second) ← placeInHand withOne opponent ordinaryDefender
+  let block (id : ObjId) : Action := ⟨.player opponent, .defendCard id⟩
+  let firstAndArmor ← runActions ready [block first, block armor]
+  let afterBlock ← firstAndArmor.combat.bind CombatChain.activeLink?
+  return history.length == 1 && linkAttackPower begun link == power.toNat &&
+    linkHasKeyword begun link .dominate == expected && afterBlock.defending.length == 2 &&
+    (legalActions firstAndArmor).contains (block second) == !expected &&
+    (runActions firstAndArmor [block second]).isSome == !expected
+
+#guard ([6, 5, 4] : List Int).all fun power =>
+  discardDominate power 6 false true == some true &&
+  discardDominate power 5 false false == some true &&
+  discardDominate power 6 true false == some true
 
 end FabTest.CruRuleSimulations
