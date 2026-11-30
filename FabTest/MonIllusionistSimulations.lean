@@ -122,4 +122,281 @@ private def fragileScenario (power : Int) (cost : Nat) (goAgain : Bool)
 #guard fragileScenario 4 1 true 5 false == some true
 #guard fragileScenario 3 1 true 6 true == some true
 
+private def soulAttack (power : Int) (extraKeywords : List KeywordInst) (reward : Effect) : CardDef :=
+  let base := herald power 2 false false
+  let body := Effect.seqL [.prim (.moveCard .self_ .soul .top false), reward]
+  { base with front := { base.front with
+    keywords := .phantasm :: extraKeywords
+    abilities := [.triggered .onHit false none none { body }] } }
+
+private def attackInSoul (state : GameState) (attack : CardDef) : Bool :=
+  match state.zone (.player payer .soul) with
+  | [id] => (state.cardDefOf? id).any (·.id == attack.id)
+  | _ => false
+
+-- Supply a scenario's choice to the queued effect after the hit. The current
+-- interpreter has dedicated target prompts for other trigger shapes (CR 6.6).
+private def resolveHitWith (state : GameState) (reward : Effect) : Option GameState := do
+  let [trigger] ← some state.pendingTriggers | none
+  let bound := { trigger with effect := .seqL [trigger.effect, reward] }
+  resolveHit { state with pendingTriggers := [bound] }
+
+-- MON004 and MON023–MON025 exercise the one-card hand limit, a separate
+-- equipment block, and a hit trigger that can also draw cards.
+private def dominateScenario (power : Int) (extraDraw : Nat) : Option Bool := do
+  let attack := soulAttack power [.dominate] (.prim (.draw .controller (.const extraDraw)))
+  let wall := blocker 0 1 false
+  let armor : CardDef :=
+    { id := ⟨"simulation-dominate-armor"⟩
+      front := { name := "Test equipment block", types := [.equipment], subtypes := [.chest]
+                 defense := some 1 } }
+  let (withAttack, id) ← placeInHand (table [attack, wall, armor]) payer attack
+  let (firstHand, firstBlocker) ← placeInHand withAttack opponent wall
+  let (secondHand, secondBlocker) ← placeInHand firstHand opponent wall
+  let (equipped, gear) ← placeCard secondHand opponent .chest armor
+  let (deck1, _) ← placeCard equipped payer .deck wall
+  let (deck2, _) ← placeCard deck1 payer .deck wall
+  let (ready, _) ← placeCard deck2 payer .deck wall
+  let defending ← playAttack ready id
+  let defend := fun card => (⟨.player opponent, .defendCard card⟩ : Action)
+  let oneBlock ← runActions defending [defend firstBlocker]
+  let bothKinds ← runActions oneBlock [defend gear]
+  let hit ← finishDamage bothKinds
+  let resolved ← resolveHit hit
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return (legalActions defending).contains (defend secondBlocker) &&
+    !(legalActions oneBlock).contains (defend secondBlocker) &&
+    (runActions oneBlock [defend secondBlocker]).isNone &&
+    link.defendingFromHand.length == 1 && link.defending.length == 2 &&
+    link.damageDealt == (power - 2).toNat && attackInSoul resolved attack &&
+    (hit.zone (.player payer .hand)).isEmpty &&
+    (resolved.zone (.player payer .hand)).length == extraDraw &&
+    (resolved.zone (.player payer .deck)).length == 3 - extraDraw
+
+#guard dominateScenario 5 2 == some true
+#guard dominateScenario 6 0 == some true
+#guard dominateScenario 5 0 == some true
+#guard dominateScenario 4 0 == some true
+
+-- MON008–MON010 apply the reduction to the live defending attack action,
+-- then use its derived power to decide whether Phantasm closes the link.
+private def triumphScenario (power defenderPower : Int) : Option Bool := do
+  let attack := soulAttack power [] .nop
+  let defense := blocker defenderPower 1 false
+  let (withAttack, id) ← placeInHand (table [attack, defense]) payer attack
+  let (ready, handBlocker) ← placeInHand withAttack opponent defense
+  let defending ← playAttack ready id
+  let block ← runActions defending [⟨.player opponent, .defendCard handBlocker⟩]
+  let link ← block.combat.bind CombatChain.activeLink?
+  let source ← link.attack
+  let [onChain] ← some link.defending | none
+  let reduction : ContinuousEffect :=
+    { id := block.nextTimestamp, source, controller := payer, target := .obj onChain
+      op := .subPower 1, duration := .thisChainLink, timestamp := ⟨block.nextTimestamp⟩ }
+  let adjusted := { block with activeEffects := reduction :: block.activeEffects }
+  let closes := decide (defenderPower - 1 ≥ 6)
+  let observed := (defending.characteristics handBlocker).bind (·.power) == some defenderPower &&
+    (adjusted.characteristics onChain).bind (·.power) == some (defenderPower - 1) &&
+    phantasmTriggered adjusted link == closes
+  if closes then
+    let stopped ← runActions adjusted (⟨.player opponent, .defendDone⟩ :: passBoth)
+    return observed && stopped.combat.isNone && stopped.lifeOf opponent == 20 &&
+      (stopped.zone (.player payer .soul)).isEmpty
+  else
+    let hit ← finishDamage adjusted
+    let resolved ← resolveHit hit
+    return observed && hit.lifeOf opponent == 21 - power && attackInSoul resolved attack
+
+#guard triumphScenario 7 6 == some true
+#guard triumphScenario 6 7 == some true
+#guard triumphScenario 5 6 == some true
+
+-- MON014–MON016 mint one ward on a hit, even when the attack leaves the chain.
+private def protectionScenario (power : Int) : Option Bool := do
+  let attack := soulAttack power [] (.prim (.createToken .controller shield.id 1))
+  let wall := blocker 0 power false
+  let (holding, id) ← placeInHand (table [attack, shield, wall]) payer attack
+  let (ready, wallId) ← placeInHand holding opponent wall
+  let defending ← playAttack ready id
+  let hit ← finishDamage defending
+  let resolved ← resolveHit hit
+  let (covered, _) := applyDamageWithPrevention resolved payer .arcane 2
+  let blocking ← runActions defending [⟨.player opponent, .defendCard wallId⟩]
+  let stopped ← finishDamage blocking
+  let wards (state : GameState) := controlledPermanentCount state payer shield.id
+  return wards hit == 0 && wards resolved == 1 && attackInSoul resolved attack &&
+    resolved.combat.isSome && covered.lifeOf payer == 19 && wards covered == 0 &&
+    stopped.lifeOf opponent == 20 && stopped.pendingTriggers.isEmpty && wards stopped == 0
+
+#guard protectionScenario 7 == some true
+#guard protectionScenario 6 == some true
+#guard protectionScenario 5 == some true
+
+-- MON017–MON019 deal arcane damage to the declared hero, which can be the attacker.
+private def ravagesScenario (power : Int) (target : PlayerId) (prevent : Bool) : Option Bool := do
+  let attack := soulAttack power [] .nop
+  let (ready, id) ← placeInHand (table [attack]) payer attack
+  let defending ← playAttack ready id
+  let hit ← finishDamage defending
+  let unbound : Effect := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))
+  let reward ← if hit.turnOrder.contains target then unbound.bindHeroTarget target else none
+  let warded := if prevent then (execPrim hit target id []
+    (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1 else hit
+  let resolved ← resolveHitWith warded reward
+  let arcaneLoss (player : PlayerId) := if !prevent && target == player then 1 else 0
+  return hit.lifeOf opponent == 20 - power && hit.lifeOf payer == 20 &&
+    resolved.lifeOf opponent == 20 - power - arcaneLoss opponent &&
+    resolved.lifeOf payer == 20 - arcaneLoss payer && attackInSoul resolved attack
+
+#guard ravagesScenario 7 opponent false == some true
+#guard ravagesScenario 6 payer false == some true
+#guard ravagesScenario 5 opponent true == some true
+
+private def recoveryChoices (state : GameState) : List ObjId :=
+  (state.zone (.player payer .graveyard)).filter fun id =>
+    (state.characteristics id).any (·.keywords.contains .phantasm)
+
+-- MON020–MON022 recover at most one eligible graveyard card. Even when the
+-- optional move is declined, the attacking card's Soul move still resolves.
+private def rebirthScenario (power : Int) (chooseSecond accept : Bool) : Option Bool := do
+  let recoverable := { herald 4 1 false false with id := ⟨"simulation-graveyard-phantasm"⟩ }
+  let alternative := { herald 2 1 false false with id := ⟨"simulation-other-graveyard-phantasm"⟩ }
+  let attack := soulAttack power [] .nop
+  let ordinary := blocker 6 2 false
+  let (withEligible, first) ←
+    placeCard (table [attack, recoverable, alternative, ordinary]) payer .graveyard recoverable
+  let (withBoth, second) ← placeCard withEligible payer .graveyard alternative
+  let (withOrdinary, unsuitable) ← placeCard withBoth payer .graveyard ordinary
+  let (withRival, rival) ← placeCard withOrdinary opponent .graveyard recoverable
+  let (before, originalTop) ← placeCard withRival payer .deck ordinary
+  let (ready, source) ← placeInHand before payer attack
+  let defending ← playAttack ready source
+  let hit ← finishDamage defending
+  let chosen := if chooseSecond then second else first
+  let untouched := if chooseSecond then first else second
+  let choices := recoveryChoices hit
+  let optional := Effect.may (.prim (.moveCard (.declared chosen) .deck .top true)) .nop
+  let choosing ← if choices.contains chosen then resolveHitWith hit optional else none
+  let resolved ← runActions choosing [⟨.player payer, .pickMay accept⟩]
+  let deck := resolved.zone (.player payer .deck)
+  let top ← deck.head?
+  let expected := if chooseSecond then alternative else recoverable
+  return choices == [second, first] && !choices.contains unsuitable && !choices.contains rival &&
+    attackInSoul choosing attack &&
+    attackInSoul resolved attack && deck.length == (if accept then 2 else 1) &&
+    (if accept then (resolved.cardDefOf? top).any (·.id == expected.id) && deck[1]? == some originalTop
+     else top == originalTop) &&
+    (resolved.zone (.player payer .graveyard)).contains chosen == !accept &&
+    (resolved.zone (.player payer .graveyard)).contains untouched &&
+    (resolved.zone (.player opponent .graveyard)) == [rival]
+
+#guard rebirthScenario 7 false true == some true
+#guard rebirthScenario 6 false false == some true
+#guard rebirthScenario 5 true true == some true
+
+-- MON007 changes play permissions during the next action phase of the hero hit.
+private def applyBanishRestriction (state : GameState) (defender : PlayerId)
+    (restrictedTurn : Option Nat) : GameState :=
+  if restrictedTurn != some state.turn || state.active != some defender ||
+      state.phase != .actionPhase then state
+  else { state with activeEffects := state.activeEffects.filter fun effect =>
+    effect.controller != defender || match effect.op with
+    | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ => false
+    | _ => true }
+
+private def judgmentScenario (prevent : Bool) : Option Bool := do
+  let base := soulAttack 6 [.specialization "Test Specialist"] .nop
+  let specialty := [Supertype.talent .light, .class_ .illusionist]
+  let attack := { base with front := { base.front with supertypes := specialty } }
+  let specialist (name : String) : CardDef :=
+    { id := ⟨name⟩, front := { name, types := [.hero], supertypes := specialty } }
+  let legal := fun name => decide (CardAllowedForHero ⟨[attack]⟩ (specialist name) attack.id)
+  let spell : CardDef :=
+    { id := ⟨"simulation-banish-window-instant"⟩
+      front := { name := "Test response", types := [.instant], cost := some {} } }
+  let (holding, source) ← placeInHand (table [attack, spell]) payer attack
+  let (withFirst, first) ← placeCard holding opponent .banished spell
+  let (withSecond, second) ← placeCard withFirst payer .banished spell
+  let (ready, other) ← placeInHand withSecond opponent spell
+  let permission (player : PlayerId) (id : ObjId) : ContinuousEffect :=
+    { id := id.n, source := id, controller := player, target := .obj id
+      op := .allowBanishedPlay none, duration := .permanent, timestamp := ⟨0⟩ }
+  let setup := { ready with activeEffects := [permission opponent first, permission payer second] }
+  let guarding := if prevent then (execPrim setup opponent source []
+    (.preventNextDamage .controller (.const 6) .thisTurn)).1 else setup
+  let defending ← playAttack guarding source
+  let damaged ← finishDamage defending
+  let resolved ← if prevent then some damaged else resolveHit damaged
+  let restriction := if damaged.pendingTriggers.isEmpty then none else some (resolved.turn + 1)
+  let playing (turn : Nat) (active : PlayerId) (phase : Phase) (id : ObjId) (player : PlayerId) :=
+    let state := { resolved with turn, active := some active, phase }
+    canPlayCard (applyBanishRestriction state opponent restriction) player id
+  let next := resolved.turn + 1
+  return legal "Test Specialist" && legal "Test Specialist, Senior" && !legal "Other Hero" &&
+    attackInSoul resolved attack == !prevent && restriction.isSome == !prevent &&
+    playing resolved.turn payer .actionPhase first opponent &&
+    playing next opponent .startPhase first opponent &&
+    playing next opponent .actionPhase first opponent == prevent &&
+    playing next opponent .actionPhase other opponent && playing next opponent .actionPhase second payer &&
+    playing next opponent .endPhase first opponent && playing (next + 2) opponent .actionPhase first opponent
+
+#guard judgmentScenario false == some true
+#guard judgmentScenario true == some true
+
+-- MON095–MON097 consume the pending power and Phantasm effects together on
+-- the next attack action. Attach the class modifier to that same live link.
+private def phantasmifyScenario (bonus : Int) (strongBlock : Bool) : Option Bool := do
+  let attackBase := blocker 3 2 false
+  let attack := { attackBase with front := { attackBase.front with
+    cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let wallBase := blocker (if strongBlock then 6 else 5) 1 false
+  let wall := { wallBase with id := ⟨"simulation-transformed-attack-blocker"⟩ }
+  let boost := Effect.seqL
+    [.grant (.nextCardPlayed .attackAction) (.addPower (.const bonus)) .thisTurn,
+     .grant (.nextCardPlayed .attackAction) (.grantKeyword .phantasm) .thisTurn]
+  let spell : CardDef :=
+    { id := ⟨"simulation-next-attack-enchantment"⟩
+      front := { name := "Test next-attack modifier", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1, resources := 1 }
+                 playEffect := some { body := boost } } }
+  let utility : CardDef :=
+    { id := ⟨"simulation-between-attacks-utility"⟩
+      front := { name := "Test non-attack action", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1 } } }
+  let (withSpell, spellId) ← placeInHand (table [attack, wall, spell, utility]) payer spell
+  let (withUtility, utilityId) ← placeInHand withSpell payer utility
+  let (withFirst, first) ← placeInHand withUtility payer attack
+  let (withSecond, second) ← placeInHand withFirst payer attack
+  let (ready, blockId) ← placeInHand withSecond opponent wall
+  let staged ← runActions ready (⟨.player payer, .playCard spellId⟩ :: passBoth)
+  let unspent ← runActions staged (⟨.player payer, .playCard utilityId⟩ :: passBoth)
+  let defending ← playAttack unspent first
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let source ← link.attack
+  let classEffect : ContinuousEffect :=
+    { id := defending.nextTimestamp, source, controller := payer, target := .obj source
+      op := .addSupertype (.class_ .illusionist), duration := .thisChainLink
+      timestamp := ⟨defending.nextTimestamp⟩ }
+  let adjusted := { defending with activeEffects := classEffect :: defending.activeEffects }
+  let blocking ← runActions adjusted [⟨.player opponent, .defendCard blockId⟩]
+  let finished ← if strongBlock then runActions blocking (⟨.player opponent, .defendDone⟩ :: passBoth)
+    else do
+      let damaged ← finishDamage blocking
+      runActions damaged passBoth
+  let funded := if strongBlock then finished.setPool payer { actionPoints := 1 } else finished
+  let later ← playAttack funded second
+  let next ← later.combat.bind CombatChain.activeLink?
+  return staged.activeEffects.length == 2 && unspent.activeEffects.length == 2 &&
+    defending.activeEffects.isEmpty && linkAttackPower adjusted link == 3 + bonus &&
+    linkHasKeyword adjusted link .phantasm &&
+    (adjusted.characteristics source).any (fun c => c.supertypes.contains (.class_ .illusionist) &&
+      c.supertypes.contains (.class_ .brute)) &&
+    finished.combat.isNone == strongBlock &&
+    finished.lifeOf opponent == (if strongBlock then 20 else 18 - bonus) &&
+    linkAttackPower later next == 3 && !linkHasKeyword later next .phantasm
+
+#guard phantasmifyScenario 5 false == some true
+#guard phantasmifyScenario 4 true == some true
+#guard phantasmifyScenario 3 false == some true
+
 end FabTest.MonIllusionistSimulations
