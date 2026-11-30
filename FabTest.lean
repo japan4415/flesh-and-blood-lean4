@@ -108,6 +108,10 @@ public import FabTest.EvrNinjaSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdOpeningSimulations
+public import FabTest.UprCatalog
+public import FabTest.UprBasicSimulations
+public import FabTest.PrintedWardSimulations
+public import FabTest.UprQuellSimulations
 
 /-!
 # FabTest

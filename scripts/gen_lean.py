@@ -65,7 +65,7 @@ def fmt_keyword(kw: dict) -> str:
         return f".channel ({fmt_supertype(kw['supertype'])})"
     if kw["kind"] == "specialization":
         return f".specialization {lean_str(kw['arg'])}"
-    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward", "heave"):
+    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward", "heave", "quell"):
         return f".{kw['kind']} {kw['arg']}"
     return f".{kw['kind']}"
 
@@ -86,8 +86,7 @@ def fmt_cost(cost: dict | None) -> str:
     return f"some {{ actionPoints := {cost['actionPoints']}, resources := {cost['resources']} }}"
 
 
-def fmt_card_def(card: dict) -> str:
-    cid = card["card_id"]
+def fmt_face_fields(card: dict) -> str:
     supers = ", ".join(fmt_supertype(s) for s in card["supertypes"])
     tys = ", ".join(f".{t}" for t in card["types"])
     subs = ", ".join(f".{s}" for s in card["subtypes"])
@@ -120,11 +119,18 @@ def fmt_card_def(card: dict) -> str:
     if kws:
         fields.append(f"keywords := [{kws}]")
 
+    return "\n        ".join(fields)
+
+
+def fmt_card_def(card: dict) -> str:
+    cid = card["card_id"]
     sets = ", ".join(
         f".{code.lower()}" if code in {"WTR", "ARC", "CRU", "MON"} else f"⟨{lean_str(code)}⟩"
         for code in card["sets"]
     )
-    front_body = "\n        ".join(fields)
+    front_body = fmt_face_fields(card)
+    back = card.get("back")
+    back_body = f"    back := some\n      {{ {fmt_face_fields(back)} }}\n" if back else ""
     doc = lean_docstring(card)
     return (
         f"{doc}\n"
@@ -132,6 +138,7 @@ def fmt_card_def(card: dict) -> str:
         f"  {{ id := ⟨{lean_str(cid)}⟩\n"
         f"    front :=\n"
         f"      {{ {front_body} }}\n"
+        f"{back_body}"
         f"    sets := [{sets}]\n"
         f"    status := .todo }}\n"
     )

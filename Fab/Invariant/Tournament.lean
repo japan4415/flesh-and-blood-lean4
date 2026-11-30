@@ -627,7 +627,7 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
     (result : ReplacementState) (batch : ArcaneDamageBatch) (rest : List Frame) :
     let next := (finishArcaneBatch s p result batch rest).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
-  let board := { s with activeReplacements := keepDamageReplacements s.activeReplacements result }
+  let board := damagePreventionBoard s result
   have hb := destroyManyObjs_ttr result.destroyedSources board
   unfold finishArcaneBatch
   dsimp only

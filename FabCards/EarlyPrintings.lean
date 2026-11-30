@@ -7,6 +7,7 @@ public import FabCards.ELE.Meta
 public import FabCards.EVR.Meta
 public import FabCards.HistoryPack1
 public import FabCards.RVD.Meta
+public import FabCards.UPR.Meta
 
 /-!
 # Early printings
@@ -620,6 +621,7 @@ def earlyPrintingCardId? : String → Option CardId
   | "LGS098" => some ⟨"EVR_093_B"⟩
   | number => CRU.Meta.printingCardId? number <|> MON.Meta.printingCardId? number <|> ELE.Meta.printingCardId? number
       <|> EVR.Meta.printingCardId? number <|> historyPack1CardId? number <|> RVD.Meta.printingCardId? number
+      <|> UPR.Meta.printingCardId? number
 
 end FabCards
 
