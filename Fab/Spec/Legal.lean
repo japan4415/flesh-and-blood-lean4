@@ -86,8 +86,8 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = ctrl
   | .chooseEffectPayment payment :: _, .player q, .pickMay accept =>
     q = payment.payer ∧ canAnswerEffectPayment s payment accept = true
-  | .chooseModal ctrl _ _ _ modes :: _, .player q, .pickMode idx =>
-    q = ctrl ∧ idx < modes.length
+  | .chooseModal ctrl _ _ _ modes chooser :: _, .player q, .pickMode idx =>
+    q = chooser.getD ctrl ∧ idx < modes.length
   | .chanceDie6 .. :: _, .chance, .die6Roll roll =>
     1 ≤ roll ∧ roll ≤ 6
   | .chooseHandToDeck p _ :: _, .player q, .handToDeckPick id =>

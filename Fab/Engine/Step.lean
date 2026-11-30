@@ -118,8 +118,8 @@ def legalFrameActions (s : GameState) : List Action :=
   | .chooseEffectPayment payment :: _ =>
     [⟨.player payment.payer, .pickMay false⟩] ++
       if canAnswerEffectPayment s payment true then [⟨.player payment.payer, .pickMay true⟩] else []
-  | .chooseModal ctrl _ _ _ modes :: _ =>
-    (List.range modes.length).map fun idx => ⟨.player ctrl, .pickMode idx⟩
+  | .chooseModal ctrl _ _ _ modes chooser :: _ =>
+    (List.range modes.length).map fun idx => ⟨.player (chooser.getD ctrl), .pickMode idx⟩
   | .chooseHandToDeck p _ :: _ =>
     (s.zone (.player p .hand)).map fun id => ⟨.player p, .handToDeckPick id⟩
   | .chooseDiscard p remaining candidates _ _ :: _ =>

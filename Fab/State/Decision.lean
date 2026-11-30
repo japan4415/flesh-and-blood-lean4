@@ -152,6 +152,8 @@ inductive HandCardCost where
   | putOnDeck (position : Pos)
   /-- Put the chosen card into the hero's soul by charging. -/
   | charge
+  /-- Discard a chosen matching card. -/
+  | discard (filter : CardFilter)
   /-- Reveal the chosen card and keep it in hand. -/
   | reveal (filter : CardFilter)
 deriving DecidableEq, Repr
@@ -363,7 +365,7 @@ inductive Frame where
       (body ifDone : Effect)
   /-- Player decision: choose 1 branch from `Effect.chooseOne` (CR 1.7). -/
   | chooseModal (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
-      (modes : List Effect)
+      (modes : List Effect) (chooser : Option PlayerId := none)
   /-- Chance decision: roll a six-sided die. Resolve after the additional dice, keeping the highest result. -/
   | chanceDie6 (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
       (bindVar : VarId) (branches : DieBranchList) (cont : Effect) (extraDice highest : Nat)

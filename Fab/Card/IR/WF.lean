@@ -87,21 +87,25 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .restrictNamedCard name => name.all fun value => !value.isEmpty
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
   | .banishNamedDeckTop _ _ (some _) => false
-  | .revealDeckTopForKeyword _ _ => true
+  | .revealDeckTopForKeyword _ _ | .revealDeckTopForNextAttack _ _ => true
   | .resolveFragment _ => false
   | .weaponAttack => true
   | .sharpen target => target.wfBool numSlots env
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .createTokenForEachHero _ _ | .cure _ _ => true
-  | .selectCure _ _ | .finishCure _ _ _ => false
+  | .chooseOpposingTokens tokens _ => !tokens.isEmpty
+  | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash opposing _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .discardHandPrefix _ => true
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .destroyArsenal p => p.wfBool numSlots
+  | .destroyArsenal p | .concealBanished p => p.wfBool numSlots
+  | .chooseBanishedToConceal choice selected =>
+    choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
+  | .concealChosenBanished _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
@@ -174,8 +178,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     c.wfBool numSlots && t.wfBool numSlots env hasX && e.wfBool numSlots env hasX
   | .may body ifDone =>
     body.wfBool numSlots env hasX && ifDone.wfBool numSlots env hasX
-  | .chooseOne modes =>
-    modes.isNonEmpty && modes.wfBool numSlots env hasX
+  | .chooseOne modes chooser =>
+    modes.isNonEmpty && chooser.wfBool numSlots && modes.wfBool numSlots env hasX
   | .rollDie6 bindVar branches cont =>
     let env' := bindVar :: env
     branches.wfBool numSlots env' hasX && cont.wfBool numSlots env' hasX
@@ -189,6 +193,9 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
+  | .destroyPermanentChoice player _ _ ifDestroyed otherwise =>
+    player.wfBool numSlots && ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
+  | .finishDestroyPermanentChoice _ _ _ _ _ => false
   | .grant scope mod _ =>
     scope.wfBool numSlots env && mod.wfBool numSlots env hasX
   | .custom id _ => !id.val.isEmpty
@@ -303,12 +310,12 @@ theorem Effect.wfBool_nop (numSlots : Nat) (env : List VarId) (hasX : Bool) :
 
 /-- A well-formed `Effect.chooseOne` always has at least one mode. -/
 theorem Effect.chooseOne_nonEmpty_of_wf {numSlots : Nat} {env : List VarId} {hasX : Bool}
-    {modes : EffectList}
-    (h : (Effect.chooseOne modes).wfBool numSlots env hasX = true) :
+    {modes : EffectList} {chooser : PlayerRef}
+    (h : (Effect.chooseOne modes chooser).wfBool numSlots env hasX = true) :
     modes.isNonEmpty = true := by
   unfold Effect.wfBool at h
   simp only [Bool.and_eq_true] at h
-  exact h.1
+  exact h.1.1
 
 /-- An out-of-bounds target slot fails `ObjRef.wfBool`. -/
 theorem ObjRef.wfBool_slot_false_of_ge {numSlots i : Nat} {env : List VarId}

@@ -240,7 +240,7 @@ meta def goBananasScenario : Option Bool := do
   let stocked ← supplyBooster other player [⟨"WTR_098_R"⟩, ⟨"WTR_100_B"⟩, ⟨"WTR_203_R"⟩]
   let (ready, promo) ← earlyPlace { stocked with phase := .actionPhase } player hand "LSS_002_Y"
   let choose ← earlySteps ready (⟨.player player, .playCard promo⟩ :: earlyPass)
-  let .chooseModal _ _ _ _ choices :: _ := choose.pending | none
+  let .chooseModal _ _ _ _ choices _ :: _ := choose.pending | none
   let headJab ← choices.findIdx? (· == .prim (.openBoosters (some "Head Jab")))
   let (miss, firstEvents) ← (step 64 choose ⟨.player player, .pickMode headJab⟩).toOption
   let declined ← earlySteps miss [⟨.player player, .pickMay false⟩]
@@ -4003,7 +4003,7 @@ meta def chainsOfEminenceScenario : Option Bool := do
   let stacked ← earlySteps entered
     [⟨.player p, .pickTriggerStart p⟩, ⟨.player p, .pickTrigger entry.id⟩]
   let choosing ← earlySteps stacked earlyPass
-  let .chooseModal chooser origin _ _ choices :: _ := choosing.pending | none
+  let .chooseModal chooser origin _ _ choices _ :: _ := choosing.pending | none
   let name := "Wounding Blow"
   let selected : Effect := .prim (.restrictNamedCard (some name))
   let index := choices.idxOf selected

@@ -516,8 +516,225 @@ def IAR_156_Y : CardDef :=
 def IAR_157_Y : CardDef :=
   { specialRunechant IAR_157_Y_meta (.grant .self_ (.grantKeyword .overpower) .thisChainLink) with status := .full }
 
+/-- Empower the next attack and conceal the hit hero's banished cards. -/
+def IAR_229_R : CardDef :=
+  let hit := Effect.prim (.concealBanished .defendingHero)
+  { WTR.draftCard IAR_229_R_meta [] (some {
+      body := .seqL [
+        .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
+        .grant (.nextAttack .any) (.grantTrigger .onHitHero none hit) .thisTurn ] })
+    with status := .full }
+
+/-- Pay with a Goldfin Harpoon from hand to draw two cards. -/
+def IAR_251_Y : CardDef :=
+  { WTR.draftCard IAR_251_Y_meta [] (some {
+      extraCosts := [{ cost := .discardChoice { nameIn := ["Goldfin Harpoon"] } 1 }],
+      body := .prim (.draw .controller (.const 2)) })
+    with status := .full }
+
+/-- The printed Demon Ally token created by the Shadow Brute cards. -/
+def createBlasmophet : Effect := .prim (.createToken .controller IAR_221_meta.id 1)
+
+/-- The legendary action costs its owner one life when pitched. -/
+def IAR_000 : CardDef :=
+  { WTR.draftCard IAR_000_meta [.triggered .onPitch false none none {
+      body := .prim (.loseLife .controller (.const 1)) }] with status := .full }
+
+/-- Create the Demon Ally and grant Go Again if the player has banished a six-power card. -/
+def rumblingHunger (base : CardDef) : CardDef :=
+  let reward := Effect.seqL [createBlasmophet, .grant .self_ (.grantKeyword .goAgain) .thisChainLink]
+  WTR.draftCard base [.triggered .onHit false none (some .banishedSixPowerThisTurn) {
+    body := reward }]
+
+/-- Banish a top card on attack and create the Demon Ally on a hit. -/
+def beckoningHunger (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none none { body := .prim (.banishTopDeck .controller 1 false) },
+    .triggered .onHit false none none { body := createBlasmophet }]
+
+/-- Banish a top card on attack and apply a static effect while six-power history holds. -/
+def sixPowerShadow (base : CardDef) (bonus : ContinuousMod) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none none { body := .prim (.banishTopDeck .controller 1 false) },
+    .static_ (some .banishedSixPowerThisTurn) .self_ bonus ]
+
+/-- Rumbling Hunger, red. -/
+def IAR_014_R : CardDef :=
+  { rumblingHunger IAR_014_R_meta with status := .full }
+
+/-- Rumbling Hunger, yellow. -/
+def IAR_015_Y : CardDef :=
+  { rumblingHunger IAR_015_Y_meta with status := .full }
+
+/-- Rumbling Hunger, blue. -/
+def IAR_016_B : CardDef :=
+  { rumblingHunger IAR_016_B_meta with status := .full }
+
+/-- Beckoning Hunger, red. -/
+def IAR_017_R : CardDef :=
+  { beckoningHunger IAR_017_R_meta with status := .full }
+
+/-- Beckoning Hunger, yellow. -/
+def IAR_018_Y : CardDef :=
+  { beckoningHunger IAR_018_Y_meta with status := .full }
+
+/-- Beckoning Hunger, blue. -/
+def IAR_019_B : CardDef :=
+  { beckoningHunger IAR_019_B_meta with status := .full }
+
+/-- Feasting Shadowbeast, red. -/
+def IAR_023_R : CardDef :=
+  { sixPowerShadow IAR_023_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Feasting Shadowbeast, yellow. -/
+def IAR_024_Y : CardDef :=
+  { sixPowerShadow IAR_024_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Feasting Shadowbeast, blue. -/
+def IAR_025_B : CardDef :=
+  { sixPowerShadow IAR_025_B_meta (.addPower (.const 2)) with status := .full }
+
+/-- Feeding Frenzy, red. -/
+def IAR_026_R : CardDef :=
+  { sixPowerShadow IAR_026_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Feeding Frenzy, yellow. -/
+def IAR_027_Y : CardDef :=
+  { sixPowerShadow IAR_027_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Feeding Frenzy, blue. -/
+def IAR_028_B : CardDef :=
+  { sixPowerShadow IAR_028_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Create the Demon Ally if a six-power card has been banished this turn. -/
+def IAR_037_B : CardDef :=
+  { WTR.draftCard IAR_037_B_meta [] (some {
+      body := .ifThen .banishedSixPowerThisTurn createBlasmophet .nop })
+    with status := .full }
+
+/-- The hero hit by the Gloomblade chooses which card to banish from the specified zone. -/
+def handOrArsenalGloomblade (base : CardDef) (zone : ZoneRef) : CardDef :=
+  gloomblade base [.triggered .onHitHero false none none {
+    body := .banishChosen .defendingHero zone false .any .nop .nop }]
+
+/-- Cullingsong Gloomblade banishes a card from its hit hero's hand. -/
+def IAR_115_R : CardDef :=
+  { handOrArsenalGloomblade IAR_115_R_meta .hand with status := .full }
+
+/-- Plundersong Gloomblade banishes a card from its hit hero's arsenal. -/
+def IAR_116_R : CardDef :=
+  { handOrArsenalGloomblade IAR_116_R_meta .arsenal with status := .full }
+
+/-- Offer the choice between destroying an ally and discarding one before granting the reward. -/
+def optionalAllyPayment (reward : Effect) : Effect :=
+  let ally : CardFilter := { subtypes := [.ally] }
+  let controlled := Condition.hasDestructionChoice ally
+  let inHand : Condition := .zoneCountGe .controller .hand ally 1
+  let destroy := Effect.destroyPermanentChoice .controller ally false reward .nop
+  let discard := Effect.discardChosen .controller ally ally reward .nop
+  let choose := Effect.ifThen controlled
+    (.ifThen inHand (.chooseOneL [destroy, discard]) destroy) discard
+  .ifThen (.or_ controlled inHand) (.may choose .nop) .nop
+
+/-- Bone Barrier gains defense on the current link when its controller pays with an ally. -/
+def IAR_093_B : CardDef :=
+  let bonus := Effect.grant .self_ (.addDefense (.const 2)) .thisChainLink
+  { WTR.draftCard IAR_093_B_meta [.triggered .onDefend false none none {
+      body := optionalAllyPayment bonus }] with status := .full }
+
+/-- Give a hit reward after the controller chooses and completes one of the two ally payments. -/
+def allyPaymentOnHit (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none { body := optionalAllyPayment reward }]
+
+/-- Bonded Burial makes the hit hero discard. -/
+def burialReward : Effect := .prim (.discardChoice .defendingHero .any (.const 1))
+
+/-- Mutual Sacrifice takes two life from the hit hero. -/
+def sacrificeReward : Effect := .prim (.loseLife .defendingHero (.const 2))
+
+/-- Bonded Burial, red. -/
+def IAR_100_R : CardDef := { allyPaymentOnHit IAR_100_R_meta burialReward with status := .full }
+
+/-- Bonded Burial, yellow. -/
+def IAR_101_Y : CardDef := { allyPaymentOnHit IAR_101_Y_meta burialReward with status := .full }
+
+/-- Bonded Burial, blue. -/
+def IAR_102_B : CardDef := { allyPaymentOnHit IAR_102_B_meta burialReward with status := .full }
+
+/-- Mutual Sacrifice, red. -/
+def IAR_103_R : CardDef := { allyPaymentOnHit IAR_103_R_meta sacrificeReward with status := .full }
+
+/-- Mutual Sacrifice, yellow. -/
+def IAR_104_Y : CardDef := { allyPaymentOnHit IAR_104_Y_meta sacrificeReward with status := .full }
+
+/-- Mutual Sacrifice, blue. -/
+def IAR_105_B : CardDef := { allyPaymentOnHit IAR_105_B_meta sacrificeReward with status := .full }
+
+/-- Rush of Knowledge can convert a controlled Ponder into a draw and action point. -/
+def IAR_252_B : CardDef :=
+  let ponder : CardFilter := { types := [.token], nameIn := ["Ponder"] }
+  let reward := Effect.seqL [.prim (.draw .controller (.const 1)), .prim (.gainAP .controller (.const 1))]
+  { WTR.draftCard IAR_252_B_meta [.triggered .onAttack false none none {
+      body := .destroyPermanentChoice .controller ponder true reward .nop }] with status := .full }
+
+/-- Repentance equipment can be destroyed to conceal a Blood Debt card. -/
+def repentance (base : CardDef) : CardDef :=
+  let choice : BanishedConcealChoice := { target := .controller, filter := { keywords := [.bloodDebt] } }
+  WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .prim (.chooseBanishedToConceal choice) }]
+
+/-- Grille of Repentance. -/
+def IAR_161 : CardDef := { repentance IAR_161_meta with status := .full }
+
+/-- Robe of Repentance. -/
+def IAR_162 : CardDef := { repentance IAR_162_meta with status := .full }
+
+/-- Path of Repentance. -/
+def IAR_163 : CardDef := { repentance IAR_163_meta with status := .full }
+
+/-- When defending, conceal a card in the attacking hero's banished zone. -/
+def IAR_223 : CardDef :=
+  { WTR.draftCard IAR_223_meta [.triggered .onDefend false none none {
+    body := .prim (.chooseBanishedToConceal { target := .attackingHero }) }] with status := .full }
+
+/-- Conceal up to three cards, creating one Runechant for each Shadow card turned face down. -/
+def IAR_121_Y : CardDef :=
+  let choice : BanishedConcealChoice := {
+    target := .controller
+    limit := 3
+    optional := true
+    reward := some ({ supertypes := [.talent .shadow] }, ARC.runechantToken.id) }
+  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.chooseBanishedToConceal choice) })
+    with status := .full }
+
+/-- Reveal the top card while defending and keep only a six-power match on top. -/
+def IAR_038 : CardDef :=
+  { WTR.draftCard IAR_038_meta [.triggered .onDefend false none none {
+    body := .prim (.revealDeckTopForNextAttack WTR.power6Filter) }] with status := .full }
+
+/-- Set up the next attack with a power bonus and conditional Overpower. -/
+def rocktopBellow (base : CardDef) (bonus : Int) : CardDef :=
+  let card := { base with front := { base.front with keywords := (.goAgain :: base.front.keywords).eraseDups } }
+  WTR.draftCard card [] (some { body := .seqL [
+    .prim (.revealDeckTopForNextAttack WTR.power6Filter (some .overpower)),
+    .grant (.nextAttack .any) (.addPower (.const bonus)) .thisTurn ] })
+
+/-- Rocktop Bellow, red. -/
+def IAR_044_R : CardDef := { rocktopBellow IAR_044_R_meta 4 with status := .full }
+
+/-- Rocktop Bellow, yellow. -/
+def IAR_045_Y : CardDef := { rocktopBellow IAR_045_Y_meta 3 with status := .full }
+
+/-- Rocktop Bellow, blue. -/
+def IAR_046_B : CardDef := { rocktopBellow IAR_046_B_meta 2 with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
+  IAR_093_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
+  IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
+  IAR_023_R, IAR_024_Y, IAR_025_B, IAR_026_R, IAR_027_Y, IAR_028_B, IAR_037_B, IAR_115_R, IAR_116_R,
+  IAR_229_R, IAR_251_Y,
   IAR_145_Y, IAR_152_Y, IAR_153_Y, IAR_154_Y,
   IAR_155_Y, IAR_156_Y, IAR_157_Y,
   IAR_253_Y, IAR_254_R,

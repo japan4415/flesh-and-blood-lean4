@@ -515,12 +515,16 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       simp only [h.playerCount, hpermanent, hobj, h.characteristics_eq]
     unfold cardPlayLivingChoices
     simp only [h.playerCount, hpermanent, hhero, hobj, hlife, hpermanentLife]
+  have hdiscard (card : CardDef) :
+      hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
+    have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2
+    simp only [hasSingleDiscardPlayCost, hh, hface]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, hliving, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
+    hweapon, hliving, hdiscard, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.obj?, h.objects] <;> rfl
 
 /-- The current weapon attack candidates depend on the visible weapon zone and combat chain. -/
@@ -869,7 +873,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 funext id
                 cases cost with
                 | putOnDeck _ | charge => simp [canPickHandCostCard, hh]
-                | reveal filter =>
+                | reveal filter | discard filter =>
                   simp [canPickHandCostCard, revealCostCard?, hh,
                     (h.cardDef_face id).1, (h.cardDef_face id).2]
               rw [hh, hf]
@@ -881,7 +885,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 intro l; induction l with | nil => rfl | cons x xs ih => simp [hne, ih]
               rw [hnil, hnil]
           | chooseMay _ _ _ _ _ _ => rfl
-          | chooseModal _ _ _ _ _ => rfl
+          | chooseModal _ _ _ _ _ _ => rfl
           | chooseHandToDeck q _ =>
             dsimp only
             by_cases hqp : q = p

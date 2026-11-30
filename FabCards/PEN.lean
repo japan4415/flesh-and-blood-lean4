@@ -139,10 +139,38 @@ def PEN_160_Y : CardDef := { manOverboard PEN_160_Y_meta with status := .full }
 /-- Man Overboard, blue. -/
 def PEN_161_B : CardDef := { manOverboard PEN_161_B_meta with status := .full }
 
+/-- Discard Phoenix Flame to strengthen Draconic attack actions for the rest of this turn. -/
+def PEN_254_R : CardDef :=
+  let draconic : CardFilter := { CardFilter.attackAction with supertypes := [.talent .draconic] }
+  { WTR.draftCard PEN_254_R_meta [] (some {
+      extraCosts := [{ cost := .discardChoice { nameIn := ["Phoenix Flame"] } 1 }],
+      body := .seqL [
+        .grant (.allAttacks draconic) (.addPower (.const 1)) .thisTurn,
+        .prim (.draw .controller (.const 2)) ] })
+    with status := .full }
+
+/-- Prepare the next attack and optionally convert a named Disease into a resource. -/
+def diseaseElixir (base : CardDef) (disease : String) : CardDef :=
+  let token : CardFilter := { types := [.token], nameIn := [disease] }
+  let resource := Effect.prim (.gainResource .controller (.const 1))
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
+    .destroyPermanentChoice .controller token true resource .nop ] })
+
+/-- Clearwater Elixir consumes Bloodrot Pox. -/
+def PEN_324_R : CardDef := { diseaseElixir PEN_324_R_meta "Bloodrot Pox" with status := .full }
+
+/-- Restvine Elixir consumes Inertia. -/
+def PEN_325_R : CardDef := { diseaseElixir PEN_325_R_meta "Inertia" with status := .full }
+
+/-- Sapwood Elixir consumes Frailty. -/
+def PEN_326_R : CardDef := { diseaseElixir PEN_326_R_meta "Frailty" with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-    PEN_159_R, PEN_160_Y, PEN_161_B,
+    PEN_324_R, PEN_325_R, PEN_326_R,
+    PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
     PEN_006_B, PEN_049_Y, PEN_061, PEN_150_B, PEN_165_Y, PEN_219_R, PEN_220_Y, PEN_221_B,

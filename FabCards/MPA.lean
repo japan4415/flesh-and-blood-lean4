@@ -409,8 +409,50 @@ def MPA_068_B : CardDef :=
   { WTR.draftCard MPA_068_B_meta [] (some { body := .ifThen .completedContractThisTurn body .nop })
     with status := .full }
 
+
+/-- Demoralize watches attack action hits on the same chain and rewards banishing an opponent's red card. -/
+def MPA_020_R : CardDef :=
+  let red : CardFilter := { color := some .red }
+  { WTR.draftCard MPA_020_R_meta [
+    .triggered (.onCompleteBanishContract (.matching red)) false none none {
+      body := .prim (.createToken .controller EVR.EVR_195.id 1) },
+    .triggered .onAttackActionHit false none none {
+      body := .prim (.banishTopDeck .defendingHero 1 false) }]
+    with status := .full }
+
+/-- Mortimer sacrifices the injectors to give the next Assassin attack a Disease trigger. -/
+def MPA_015 : CardDef :=
+  let assassin : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .assassin] }
+  { WTR.draftCard MPA_015_meta [.activated .action false { actionPoints := 1 }
+      [{ cost := .destroySelf }] (some (.heroNamed "Dr. Mortimer")) true {
+        body := .grant (.nextAttack assassin) (.grantTrigger .onHitHero none diseaseAfterHit) .thisTurn }]
+    with status := .full }
+
+/-- A Mortimer attack lets the hit hero choose which Disease the attacker creates. -/
+def tripleBlind (base : CardDef) : CardDef :=
+  let diseases := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
+  let choices := diseases.map fun disease => Effect.prim (.createToken .defendingHero disease 1)
+  WTR.draftCard base [.triggered .onHitHero false none (some (.heroNamed "Dr. Mortimer")) {
+    body := .chooseOneL choices .defendingHero }]
+
+/-- Triple Blind, red. -/
+def MPA_103_R : CardDef := { tripleBlind MPA_103_R_meta with status := .full }
+
+/-- Triple Blind, yellow. -/
+def MPA_104_Y : CardDef := { tripleBlind MPA_104_Y_meta with status := .full }
+
+/-- Triple Blind, blue. -/
+def MPA_105_B : CardDef := { tripleBlind MPA_105_B_meta with status := .full }
+
+/-- Create the two Diseases each opponent did not select. -/
+def MPA_124_Y : CardDef :=
+  let diseases := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
+  { WTR.draftCard MPA_124_Y_meta [] (some { body := .prim (.chooseOpposingTokens diseases true) })
+    with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,
   MPA_049_R, MPA_050_R, MPA_051_R,
   MPA_068_B,
   MPA_055_B,

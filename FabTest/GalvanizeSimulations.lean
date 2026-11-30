@@ -63,7 +63,7 @@ private def defendWith (card : CardDef) (selection : Selection) : Option Bool :=
   let done ← match selection with
     | .noEligibleItem => pure waiting
     | _ => do
-      let some (.chooseModal _ _ _ _ choices) := waiting.pending.head? | none
+      let some (.chooseModal _ _ _ _ choices _) := waiting.pending.head? | none
       let target := if selection == .destroyCard then ownItem else ownToken
       let optionIndex ← if selection == .decline then some 0 else do
         let id ← target

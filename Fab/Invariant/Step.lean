@@ -468,8 +468,9 @@ private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
            hperm, hcfg.1⟩
 
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
-    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest) := by
+    (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
+    (discarded : Option CardFace := none) :
+    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded) := by
   exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
     GameState.RollbackOk.of_none rfl, List.Perm.refl _, rfl⟩
 
@@ -512,6 +513,18 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
       have queued := queueRuleEventTriggers_preserves recorded.wf recorded.ownerOk recorded.rollbackOk events
       exact movedOk.trans (recorded.trans (queued.trans
         (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
+  | discard _ =>
+    unfold paySelectedHandCardCost at h
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    obtain ⟨hw, ho, hp, hc, hr⟩ := discardManyObjs_inv p [id] hwf hok
+    let discarded := discardManyObjs s p [id]
+    have moved : StepPreserves s discarded.1 :=
+      ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+    have queued := queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk
+      discarded.2 (before := some s)
+    exact moved.trans (queued.trans
+      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id)))
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with
@@ -1898,7 +1911,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         cases actor <;> cases kind <;> simp [Actor.isPlayer, ha]
         rename_i answer
         cases answer <;> simp [ha, hdecline, eq_comm]
-    | chooseModal ctrl _ _ _ modes =>
+    | chooseModal ctrl _ _ _ modes chooser =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       grind
     | chooseHandToDeck p _ =>
@@ -2447,6 +2460,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             cases heq : moveObj s id (.player q .soul) .bottom false with
             | none => simp [heq] at hm
             | some pair => cases pair; rfl
+          | discard _ => rfl
           | reveal filter =>
             dsimp only
             have hc : (revealCostCard? s id filter).isSome = true := hcan.2
@@ -2478,7 +2492,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       cases actor <;> cases kind <;> try exact False.elim hlf
       obtain ⟨rfl, ha⟩ := hlf
       simp [ha]
-    | chooseModal ctrl _ _ _ modes =>
+    | chooseModal ctrl _ _ _ modes chooser =>
       cases actor with
       | player q =>
         cases kind with

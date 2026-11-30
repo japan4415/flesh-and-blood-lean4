@@ -378,13 +378,16 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _
-    | banishChosen _ _ _ _ _ _ | custom _ _
+    | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_ttr target false ((s.zone (.player target .deck)).take n) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+    | finishDestroyPermanentChoice player filter selected _ _ =>
+      obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (chosenDestruction s player filter selected) s
+      exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | discardTopOfHand pref _ _ _ =>
       have h := discardManyObjs_ttr (evalPlayerRef s ctrl pref) ((s.zone (.player (evalPlayerRef s ctrl pref) .hand)).take 1) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -399,7 +402,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
           first
           | exact ⟨rfl, rfl, id⟩
           | (dsimp only; split <;> exact ⟨rfl, rfl, id⟩)
-    | chooseOne _ =>
+    | chooseOne _ _ =>
       unfold interpRunStep; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | prim p =>
       unfold interpRunStep
@@ -1154,8 +1157,8 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
     · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
-    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
-    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest
+    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none) :
+    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
   ⟨rfl, rfl, rfl⟩
 
@@ -1207,6 +1210,15 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
       rw [← hstate]
       exact ⟨paid.1.trans (same.1.trans ht), paid.2.1.trans (same.2.1.trans htn),
         paid.2.2.trans (same.2.2.trans hr)⟩
+  | discard _ =>
+    unfold paySelectedHandCardCost at h
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [id] s
+    let discarded := discardManyObjs s p [id]
+    let queued := queueRuleEventTriggers discarded.1 discarded.2 (before := some s)
+    have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFace? id)
+    exact ⟨paid.1.trans ht, paid.2.1.trans htn, paid.2.2.trans hr⟩
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with

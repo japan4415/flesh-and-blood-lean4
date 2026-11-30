@@ -33,13 +33,15 @@ def effectSize : Effect → Nat
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
-  | .chooseOne ms => 1 + effectListSize ms
+  | .chooseOne ms _ => 1 + effectListSize ms
   | .rollDie6 _ _ c => 1 + effectSize c
   | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => 1 + effectSize body
   | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n => 1 + max (effectSize m) (effectSize n)
+  | .destroyPermanentChoice _ _ _ t f | .finishDestroyPermanentChoice _ _ _ t f =>
+    1 + max (effectSize t) (effectSize f)
   | .grant _ _ _ => 1
   | .custom _ _ => 1
   | .unlessPayResources _ _ otherwise => 1 + effectSize otherwise
@@ -112,9 +114,10 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onContractCompletedThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
-  | prim _ | may _ _ | chooseOne _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
+  | prim _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ | unlessPayResources _ _ _ =>
+  | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _
+  | finishDestroyPermanentChoice _ _ _ _ _ | unlessPayResources _ _ _ =>
     simp [Effect.isPureAuto] at hpure
 
 /-- **I12b** (`bindRevealTopCount` strict decrease): splitting `bindRevealTopCount` into two

@@ -28,7 +28,7 @@ private def matchesDiseaseChoice (id : ObjId) : Effect → Bool
   | _ => false
 
 private def chooseDisease (s : GameState) (id : ObjId) : Option (GameState × List Event) := do
-  let some (.chooseModal _ _ _ _ choices) := s.pending.head? | none
+  let some (.chooseModal _ _ _ _ choices _) := s.pending.head? | none
   let index ← choices.findIdx? (matchesDiseaseChoice id)
   (step 64 s ⟨.player payer, .pickMode index⟩).toOption
 
