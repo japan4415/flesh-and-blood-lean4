@@ -353,4 +353,176 @@ private def nextWeaponAndHitTokensScenario (secondHits : Bool) : Option Bool := 
 #guard nextWeaponAndHitTokensScenario true == some true
 #guard nextWeaponAndHitTokensScenario false == some true
 
+private def ordinaryAttack (id : String) : CardDef :=
+  { id := ⟨id⟩
+    front := { name := "Test normal attack", types := [.action], subtypes := [.attack]
+               power := some 3, cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+
+-- CRU085–CRU087 keep the weapon bonus and the defender's first successful
+-- defense-reaction payment as independent effects (CR 5.1.7, 6.2, 7.4).
+private def payReactionTax (state : GameState) (player : PlayerId) (card : CardDef)
+    (taxTurn : Option Nat) (reduction : Nat := 0) : Option (GameState × Option Nat) := do
+  let base := cardPlayCost card
+  let taxed := taxTurn == some state.turn && card.front.hasType .defenseReaction &&
+    (state.combat.bind CombatChain.activeLink?).any (·.defender == player)
+  let paid ← spendAssetCost state player
+    { base with resources := (base.resources + (if taxed then 1 else 0)) - reduction }
+  return (paid, if taxed then none else taxTurn)
+
+private def nextWeaponTaxScenario (bonus : Int) : Option Bool := do
+  let buff := Effect.grant (.nextAttack .weaponAttack) (.addPower (.const bonus)) .thisTurn
+  let setup : CardDef :=
+    { id := ⟨"simulation-weapon-bonus-with-tax"⟩
+      front := { name := "Test weapon setup", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1, resources := 1 }
+                 playEffect := some { body := buff } } }
+  let defense : CardDef :=
+    { id := ⟨"simulation-paid-defense-reaction"⟩
+      front := { name := "Test defense reaction", types := [.defenseReaction]
+                 cost := some { resources := 1 } } }
+  let instant : CardDef :=
+    { id := ⟨"simulation-instant-ignores-tax"⟩
+      front := { name := "Test instant", types := [.instant], cost := some { resources := 1 } } }
+  let strike := ordinaryAttack "simulation-nonweapon-keeps-bonus"
+  let sword := weapon "simulation-tax-case-sword" .sword
+  let (armed, weaponId) ← placeCard (combatBoard [setup, defense, instant, strike, sword])
+    payer .weapon sword
+  let (withSetup, setupId) ← placeInHand armed payer setup
+  let (ready, strikeId) ← placeInHand withSetup payer strike
+  let buffed ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let tax := some buffed.turn
+  let first ← announceAttack buffed (.playCard strikeId)
+  let reacting ← startReaction first
+  let onlyOne := reacting.setPool opponent { resources := 1 }
+  let funded := reacting.setPool opponent { resources := 4 }
+  let (paidInstant, stillPending) ← payReactionTax funded opponent instant tax
+  let (paidTax, consumed) ← payReactionTax paidInstant opponent defense stillPending
+  let (paidSecond, _) ← payReactionTax paidTax opponent defense consumed
+  let (discounted, _) ← payReactionTax onlyOne opponent defense tax 1
+  let (withoutTax, _) ← payReactionTax { onlyOne with turn := onlyOne.turn + 1 } opponent defense tax
+  let firstResolved ← finishAttack first
+  let swordAttack ← announceAttack firstResolved (.attackWeapon weaponId) >>= finishAttack
+  let followingSword ← announceAttack swordAttack (.attackWeapon weaponId) >>= finishAttack
+  let power (state : GameState) := (state.combat.bind CombatChain.activeLink?).map (linkAttackPower state)
+  return (payReactionTax onlyOne opponent defense tax).isNone && stillPending == tax &&
+    consumed.isNone && ([paidInstant, paidTax, paidSecond, discounted, withoutTax].map
+      (fun state => (state.poolOf opponent).resources)) == [3, 1, 0, 0, 0] &&
+    power firstResolved == some 3 && power swordAttack == some (2 + bonus).toNat &&
+    power followingSword == some 2
+
+#guard nextWeaponTaxScenario 3 == some true
+#guard nextWeaponTaxScenario 2 == some true
+#guard nextWeaponTaxScenario 1 == some true
+
+-- CRU088–CRU090 recheck Reprise on resolution, then grant power to the next
+-- attack of any kind (CR 5.1, 6.2, 7.4, 8.3.8).
+private def repriseNextAttackScenario (bonus : Int) (handDefense lateDefense : Bool) :
+    Option Bool := do
+  let effect : EffectDef :=
+    { targets := [{ kind := .weaponAttack }]
+      body := .seqL [.grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink,
+        .ifThen .defendedFromHandThisLink
+          (.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn) .nop] }
+  let reaction : CardDef :=
+    { id := ⟨"simulation-reprise-weapon-and-next-attack"⟩
+      front := { name := "Test attack reaction", types := [.attackReaction]
+                 cost := some { resources := 1 }, playEffect := some effect } }
+  let defender : CardDef :=
+    { id := ⟨"simulation-reprise-first-defender"⟩
+      front := { name := "Test defender", defense := some 1
+                 types := if handDefense then [.action] else [.equipment] } }
+  let defenseReaction : CardDef :=
+    { id := ⟨"simulation-reprise-late-defense"⟩
+      front := { name := "Test response from hand", types := [.defenseReaction], defense := some 1 } }
+  let sword := weapon "simulation-reprise-next-sword" .sword
+  let next := ordinaryAttack "simulation-reprise-next-normal-attack"
+  let (withSword, swordId) ← placeCard (combatBoard [reaction, defender, defenseReaction, sword, next])
+    payer .weapon sword
+  let (withReaction, reactionId) ← placeInHand withSword payer reaction
+  let (holding, nextId) ← placeInHand withReaction payer next
+  let (equipped, blockId) ← placeCard holding opponent (if handDefense then .hand else .head) defender
+  let (ready, lateId) ← placeInHand equipped opponent defenseReaction
+  let defending ← announceAttack ready (.attackWeapon swordId)
+  let reacting ← startReaction defending [blockId]
+  let onStack ← runActions reacting [⟨.player payer, .playCard reactionId⟩]
+  let respond : List Action := [⟨.player payer, .pass⟩, ⟨.player opponent, .playCard lateId⟩]
+  let resolved ← runActions onStack (if lateDefense then respond ++ passBoth.reverse ++ passBoth
+    else passBoth)
+  let current ← resolved.combat.bind CombatChain.activeLink?
+  let completed ← runActions resolved (passBoth ++ passBoth)
+  let following ← announceAttack completed (.playCard nextId) >>= finishAttack
+  let followLink ← following.combat.bind CombatChain.activeLink?
+  let swordFollowing ← announceAttack following (.attackWeapon swordId)
+  let last ← swordFollowing.combat.bind CombatChain.activeLink?
+  return linkAttackPower resolved current == (2 + bonus).toNat &&
+    (current.defendedFromHandCount > 0) == (handDefense || lateDefense) &&
+    linkAttackPower following followLink == (if handDefense || lateDefense then 4 else 3) &&
+    linkAttackPower swordFollowing last == 2 && swordFollowing.activeEffects.isEmpty
+
+#guard repriseNextAttackScenario 3 true false == some true
+#guard repriseNextAttackScenario 2 true false == some true
+#guard repriseNextAttackScenario 1 true false == some true
+#guard repriseNextAttackScenario 3 false false == some true
+#guard repriseNextAttackScenario 3 false true == some true
+
+-- CRU091–CRU096 use distinct scopes for the next weapon attack and the
+-- next attack of any kind, with the latter influenced by a prior weapon activation
+-- even when that weapon attack missed (CR 6.2, 7.1, 7.5).
+private def splitNextAttackScenario (push : Bool) (bonus : Int) (priorWeapon : Bool) :
+    Option Bool := do
+  let tax := if push then 1 else 0
+  let weaponMod := if push then ContinuousMod.addPower (.const bonus)
+    else .grantKeyword .goAgain
+  let conditionalMod := if push then ContinuousMod.grantKeyword .dominate
+    else .addPower (.const bonus)
+  let setup : CardDef :=
+    { id := ⟨"simulation-split-next-attack-setup"⟩
+      front := { name := "Test split next attack setup", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1, resources := tax }
+                 playEffect := some { body := .grant (.nextAttack .weaponAttack) weaponMod .thisTurn } } }
+  let sword := weapon "simulation-split-next-attack-sword" .sword false false
+  let strike := ordinaryAttack "simulation-split-next-attack-plain"
+  let (armed, swordId) ← placeCard (combatBoard [setup, sword, strike]) payer .weapon sword
+  let (withSetup, setupId) ← placeInHand armed payer setup
+  let (withPrior, priorId) ← placeInHand withSetup payer strike
+  let (ready, strikeId) ← placeInHand withPrior payer strike
+  let shielded := (execPrim ready opponent swordId [] (.preventDamageOnce .controller (.const 3))).1
+  let firstReady := if priorWeapon then applyChainLinkMod shielded payer setupId []
+    (.nextAttack .weaponAttack) (.grantKeyword .goAgain) .thisTurn else shielded
+  let priorAction := if priorWeapon then ActionKind.attackWeapon swordId else .playCard priorId
+  let prior ← announceAttack firstReady priorAction >>= finishAttack
+  let history := weaponUse prior
+  let closed := (closeCombatChainStep prior).1
+  let returnedSword ← (closed.zone (.player payer .weapon)).head?
+  let buffed ← runActions closed (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let ready := if history.isSome then applyChainLinkMod buffed payer setupId []
+    (.nextAttack .any) conditionalMod .thisTurn else buffed
+  let normal ← announceAttack ready (.playCard strikeId) >>= finishAttack
+  let firstLink ← normal.combat.bind CombatChain.activeLink?
+  let swordAttack ← announceAttack normal (.attackWeapon returnedSword)
+  let secondLink ← swordAttack.combat.bind CombatChain.activeLink?
+  let weaponFirst ← announceAttack ready (.attackWeapon returnedSword)
+  let both ← weaponFirst.combat.bind CombatChain.activeLink?
+  let conditionalBonus := if !push && priorWeapon then bonus else 0
+  let weaponBonus := if push then bonus else 0
+  return history.isSome == priorWeapon && history.all (!·.hit) &&
+    linkAttackPower normal firstLink == (3 + conditionalBonus).toNat &&
+    linkHasKeyword normal firstLink .dominate == (push && priorWeapon) &&
+    normal.activeEffects.length == 1 && swordAttack.activeEffects.isEmpty &&
+    linkAttackPower swordAttack secondLink == (2 + weaponBonus).toNat &&
+    linkHasKeyword swordAttack secondLink .goAgain == !push &&
+    !linkHasKeyword swordAttack secondLink .dominate && weaponFirst.activeEffects.isEmpty &&
+    linkAttackPower weaponFirst both == (2 + conditionalBonus + weaponBonus).toNat &&
+    linkHasKeyword weaponFirst both .goAgain == !push &&
+    linkHasKeyword weaponFirst both .dominate == (push && priorWeapon)
+
+#guard splitNextAttackScenario false 3 true == some true
+#guard splitNextAttackScenario false 2 true == some true
+#guard splitNextAttackScenario false 1 true == some true
+#guard splitNextAttackScenario false 3 false == some true
+#guard splitNextAttackScenario true 3 true == some true
+#guard splitNextAttackScenario true 2 true == some true
+#guard splitNextAttackScenario true 1 true == some true
+#guard splitNextAttackScenario true 3 false == some true
+
 end FabTest.CruWarriorSimulations
