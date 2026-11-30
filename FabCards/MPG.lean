@@ -36,9 +36,23 @@ def MPG_033_R : CardDef := { WTR.draftCard MPG_033_R_meta [
     .triggered .onCrush false none none { body := .prim (.discardChoice .defendingHero .any (.const 1)) }]
   with status := .full }
 
+/-- Little Big Foot compares the controller's own pitched cards against the printed threshold. -/
+def littleBigFoot (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [.static_ (some (.zoneCountGe .controller .pitch { minCost := some 3 } 2))
+    .self_ (.addPower (.const power))]
+
+/-- Little Big Foot, red. -/
+def MPG_038_R : CardDef := { littleBigFoot MPG_038_R_meta 6 with status := .full }
+
+/-- Little Big Foot, yellow. -/
+def MPG_039_Y : CardDef := { littleBigFoot MPG_039_Y_meta 5 with status := .full }
+
+/-- Little Big Foot, blue. -/
+def MPG_040_B : CardDef := { littleBigFoot MPG_040_B_meta 4 with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
-  let overrides := [MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
+  let overrides := [MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.MPG

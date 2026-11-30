@@ -207,10 +207,326 @@ def ELE_205_B : CardDef :=
       .grant next (.grantKeyword .dominate) .thisTurn,
       .grant next (.grantTrigger .onHitHero none hit) .thisTurn ] }) with status := .full }
 
+/-- Materialize a single-talent Fusion as an optional public reveal (CR 8.3.17). -/
+def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Ability)
+    (body : Effect := .nop) (targets : List TargetSpec := []) : CardDef :=
+  WTR.draftCard base abilities (some {
+    extraCosts := [{ cost := .revealHandCard { supertypes := [.talent talent] }, optional := true }]
+    body, targets })
+
+/-- A fused attack has its printed continuous modifier for the duration of that attack. -/
+def fusedAttack (base : CardDef) (talent : Talent) (modifier : ContinuousMod) : CardDef :=
+  singleTalentFusion base talent [.static_ (some .additionalCostPaid) .self_ modifier]
+
+/-- A fused defense reaction's power-up follows the card onto the combat chain. -/
+def fusedDefense (base : CardDef) : CardDef :=
+  singleTalentFusion base .earth [] (.ifThen .additionalCostPaid
+    (.grant .self_ (.addDefense (.const 2)) .thisChainLink) .nop)
+
+/-- Turn Timber, red. -/
+def ELE_010_R : CardDef :=
+  { fusedDefense ELE_010_R_meta with status := .full }
+
+/-- Turn Timber, yellow. -/
+def ELE_011_Y : CardDef :=
+  { fusedDefense ELE_011_Y_meta with status := .full }
+
+/-- Turn Timber, blue. -/
+def ELE_012_B : CardDef :=
+  { fusedDefense ELE_012_B_meta with status := .full }
+
+/-- Glacial Footsteps, red. -/
+def ELE_016_R : CardDef :=
+  { fusedAttack ELE_016_R_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Glacial Footsteps, yellow. -/
+def ELE_017_Y : CardDef :=
+  { fusedAttack ELE_017_Y_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Glacial Footsteps, blue. -/
+def ELE_018_B : CardDef :=
+  { fusedAttack ELE_018_B_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Dazzling Crescendo, red. -/
+def ELE_053_R : CardDef :=
+  { fusedAttack ELE_053_R_meta .lightning (.grantKeyword .goAgain) with status := .full }
+
+/-- Dazzling Crescendo, yellow. -/
+def ELE_054_Y : CardDef :=
+  { fusedAttack ELE_054_Y_meta .lightning (.grantKeyword .goAgain) with status := .full }
+
+/-- Dazzling Crescendo, blue. -/
+def ELE_055_B : CardDef :=
+  { fusedAttack ELE_055_B_meta .lightning (.grantKeyword .goAgain) with status := .full }
+
+/-- Flake Out, red. -/
+def ELE_056_R : CardDef :=
+  { fusedAttack ELE_056_R_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Flake Out, yellow. -/
+def ELE_057_Y : CardDef :=
+  { fusedAttack ELE_057_Y_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Flake Out, blue. -/
+def ELE_058_B : CardDef :=
+  { fusedAttack ELE_058_B_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Entwine Earth, red. -/
+def ELE_094_R : CardDef :=
+  { fusedAttack ELE_094_R_meta .earth (.addPower (.const 2)) with status := .full }
+
+/-- Entwine Earth, yellow. -/
+def ELE_095_Y : CardDef :=
+  { fusedAttack ELE_095_Y_meta .earth (.addPower (.const 2)) with status := .full }
+
+/-- Entwine Earth, blue. -/
+def ELE_096_B : CardDef :=
+  { fusedAttack ELE_096_B_meta .earth (.addPower (.const 2)) with status := .full }
+
+/-- Entwine Ice, red. -/
+def ELE_097_R : CardDef :=
+  { fusedAttack ELE_097_R_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Entwine Ice, yellow. -/
+def ELE_098_Y : CardDef :=
+  { fusedAttack ELE_098_Y_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Entwine Ice, blue. -/
+def ELE_099_B : CardDef :=
+  { fusedAttack ELE_099_B_meta .ice (.grantKeyword .dominate) with status := .full }
+
+/-- Entwine Lightning, red. -/
+def ELE_100_R : CardDef :=
+  { fusedAttack ELE_100_R_meta .lightning (.grantKeyword .goAgain) with status := .full }
+
+/-- Entwine Lightning, yellow. -/
+def ELE_101_Y : CardDef :=
+  { fusedAttack ELE_101_Y_meta .lightning (.grantKeyword .goAgain) with status := .full }
+
+/-- Entwine Lightning, blue. -/
+def ELE_102_B : CardDef :=
+  { fusedAttack ELE_102_B_meta .lightning (.grantKeyword .goAgain) with status := .full }
+
+/-- A fused defense reaction makes the attacking hero pay resources or discard. -/
+def bitingGale (base : CardDef) : CardDef :=
+  let discard := Effect.prim (.discardChoice .attackingHero .any (.const 1))
+  singleTalentFusion base .ice [] (.ifThen .additionalCostPaid
+    (.unlessPayResources .attackingHero 2 discard) .nop)
+
+/-- A fused attack creates Frostbite for the hero it hits. -/
+def snowUnder (base : CardDef) : CardDef :=
+  singleTalentFusion base .ice [.triggered .onHitHero false none (some .additionalCostPaid) {
+    body := .prim (.createToken .defendingHero ELE_111.id 1) }]
+
+/-- This Lightning Fusion can target a hero with an arcane attack trigger. -/
+def shockwaveFusion (base : CardDef) (goAgainFromArcane : Bool) : CardDef :=
+  let shock := Ability.triggered .onAttack false none (some .additionalCostPaid) {
+    targets := [{ kind := .hero }],
+    body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) }
+  let goAgain := Ability.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.grantKeyword .goAgain)
+  singleTalentFusion base .lightning (shock :: if goAgainFromArcane then [goAgain] else [])
+
+/-- A fused attack prepares the next non-attack action to be played at instant speed. -/
+def velaFlash (base : CardDef) : CardDef :=
+  let action : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  let prepare := Effect.grant (.player .controller) (.nextCardAsInstant action) .thisTurn
+  singleTalentFusion base .lightning [] (.ifThen .additionalCostPaid prepare .nop)
+
+/-- Fusion and earlier arcane damage supply independent power modifiers. -/
+def stirWildwood (base : CardDef) : CardDef :=
+  let twoPower := ContinuousMod.addPower (.const 2)
+  singleTalentFusion base .earth [
+    .static_ (some .additionalCostPaid) .self_ twoPower,
+    .static_ (some (.dealtArcaneDamageThisTurn true)) .self_ twoPower ]
+
+/-- A successfully fused action deals its printed arcane damage to the declared hero. -/
+def inspireLightning (base : CardDef) (damage : Nat) : CardDef :=
+  let deal := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const damage))
+  singleTalentFusion base .lightning [] (.ifThen .additionalCostPaid deal .nop) [{ kind := .hero }]
+
+/-- Biting Gale, red. -/
+def ELE_007_R : CardDef :=
+  { bitingGale ELE_007_R_meta with status := .full }
+
+/-- Biting Gale, yellow. -/
+def ELE_008_Y : CardDef :=
+  { bitingGale ELE_008_Y_meta with status := .full }
+
+/-- Biting Gale, blue. -/
+def ELE_009_B : CardDef :=
+  { bitingGale ELE_009_B_meta with status := .full }
+
+/-- Snow Under, red. -/
+def ELE_022_R : CardDef :=
+  { snowUnder ELE_022_R_meta with status := .full }
+
+/-- Snow Under, yellow. -/
+def ELE_023_Y : CardDef :=
+  { snowUnder ELE_023_Y_meta with status := .full }
+
+/-- Snow Under, blue. -/
+def ELE_024_B : CardDef :=
+  { snowUnder ELE_024_B_meta with status := .full }
+
+/-- Rites of Lightning, red. -/
+def ELE_070_R : CardDef :=
+  { shockwaveFusion ELE_070_R_meta true with status := .full }
+
+/-- Rites of Lightning, yellow. -/
+def ELE_071_Y : CardDef :=
+  { shockwaveFusion ELE_071_Y_meta true with status := .full }
+
+/-- Rites of Lightning, blue. -/
+def ELE_072_B : CardDef :=
+  { shockwaveFusion ELE_072_B_meta true with status := .full }
+
+/-- Arcanic Shockwave, red. -/
+def ELE_073_R : CardDef :=
+  { shockwaveFusion ELE_073_R_meta false with status := .full }
+
+/-- Arcanic Shockwave, yellow. -/
+def ELE_074_Y : CardDef :=
+  { shockwaveFusion ELE_074_Y_meta false with status := .full }
+
+/-- Arcanic Shockwave, blue. -/
+def ELE_075_B : CardDef :=
+  { shockwaveFusion ELE_075_B_meta false with status := .full }
+
+/-- Vela Flash, red. -/
+def ELE_076_R : CardDef :=
+  { velaFlash ELE_076_R_meta with status := .full }
+
+/-- Vela Flash, yellow. -/
+def ELE_077_Y : CardDef :=
+  { velaFlash ELE_077_Y_meta with status := .full }
+
+/-- Vela Flash, blue. -/
+def ELE_078_B : CardDef :=
+  { velaFlash ELE_078_B_meta with status := .full }
+
+/-- Stir the Wildwood, red. -/
+def ELE_082_R : CardDef :=
+  { stirWildwood ELE_082_R_meta with status := .full }
+
+/-- Stir the Wildwood, yellow. -/
+def ELE_083_Y : CardDef :=
+  { stirWildwood ELE_083_Y_meta with status := .full }
+
+/-- Stir the Wildwood, blue. -/
+def ELE_084_B : CardDef :=
+  { stirWildwood ELE_084_B_meta with status := .full }
+
+/-- Inspire Lightning, red. -/
+def ELE_088_R : CardDef :=
+  { inspireLightning ELE_088_R_meta 3 with status := .full }
+
+/-- Inspire Lightning, yellow. -/
+def ELE_089_Y : CardDef :=
+  { inspireLightning ELE_089_Y_meta 2 with status := .full }
+
+/-- Inspire Lightning, blue. -/
+def ELE_090_B : CardDef :=
+  { inspireLightning ELE_090_B_meta 1 with status := .full }
+
+/-- A played Aura reacts to its saved Fusion payment and prepares the next action phase. -/
+def fusedAuraPrep (base : CardDef) (talent : Talent) (power : Nat) (create : EffectDef) : CardDef :=
+  singleTalentFusion base talent [
+    .triggered .onEnterArena false none (some .additionalCostPaid) create,
+    .triggered .onStartOfActionPhase false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.nextCardPlayed .attackAction) (.addPower (.const power)) .thisTurn ] } ]
+
+/-- Emerging Avalanche's entry can create a Frostbite for a declared hero. -/
+def emergingAvalanche (base : CardDef) (power : Nat) : CardDef :=
+  fusedAuraPrep base .ice power {
+    targets := [{ kind := .hero }],
+    body := .prim (.createToken (.ownerOfSlot 0) ELE_111.id 1) }
+
+/-- Strength of Sequoia's entry can create a Seismic Surge for the controller. -/
+def strengthOfSequoia (base : CardDef) (power : Nat) : CardDef :=
+  fusedAuraPrep base .earth power {
+    body := .prim (.createToken .controller WTR.WTR_075.id 1) }
+
+/-- Emerging Avalanche, red. -/
+def ELE_025_R : CardDef := { emergingAvalanche ELE_025_R_meta 3 with status := .full }
+
+/-- Emerging Avalanche, yellow. -/
+def ELE_026_Y : CardDef := { emergingAvalanche ELE_026_Y_meta 2 with status := .full }
+
+/-- Emerging Avalanche, blue. -/
+def ELE_027_B : CardDef := { emergingAvalanche ELE_027_B_meta 1 with status := .full }
+
+/-- Strength of Sequoia, red. -/
+def ELE_028_R : CardDef := { strengthOfSequoia ELE_028_R_meta 3 with status := .full }
+
+/-- Strength of Sequoia, yellow. -/
+def ELE_029_Y : CardDef := { strengthOfSequoia ELE_029_Y_meta 2 with status := .full }
+
+/-- Strength of Sequoia, blue. -/
+def ELE_030_B : CardDef := { strengthOfSequoia ELE_030_B_meta 1 with status := .full }
+
+/-- A fused hero hit weakens the defender's first attack on their next turn. -/
+def entangle (base : CardDef) : CardDef :=
+  singleTalentFusion base .earth [
+    .triggered .onHitHero false none (some .additionalCostPaid) {
+      body := .grant (.firstAttackNextTurn .defendingHero) (.addPower (.const (-2))) .untilEndOfNextTurn }]
+
+/-- Entangle, red. -/
+def ELE_013_R : CardDef := { entangle ELE_013_R_meta with status := .full }
+
+/-- Entangle, yellow. -/
+def ELE_014_Y : CardDef := { entangle ELE_014_Y_meta with status := .full }
+
+/-- Entangle, blue. -/
+def ELE_015_B : CardDef := { entangle ELE_015_B_meta with status := .full }
+
+/-- After a fused hero hit, choose an arsenal card to put on the bottom of its owner's deck. -/
+def mulch (base : CardDef) : CardDef :=
+  singleTalentFusion base .earth [
+    .triggered .onHitHero false none (some .additionalCostPaid) {
+      body := .prim (.putArsenalOnDeckBottom .defendingHero) }]
+
+/-- Mulch, red. -/
+def ELE_019_R : CardDef := { mulch ELE_019_R_meta with status := .full }
+
+/-- Mulch, yellow. -/
+def ELE_020_Y : CardDef := { mulch ELE_020_Y_meta with status := .full }
+
+/-- Mulch, blue. -/
+def ELE_021_B : CardDef := { mulch ELE_021_B_meta with status := .full }
+
+/-- Earlier arcane damage and Earth Fusion authorize independent graveyard choices. -/
+def ritesOfReplenishment (base : CardDef) : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  singleTalentFusion base .earth [
+    .triggered .onAttack false none (some (.dealtArcaneDamageThisTurn false)) {
+      body := .prim (.putGraveyardCardOnDeck .controller nonAttack true) },
+    .triggered .onAttack false none (some .additionalCostPaid) {
+      body := .prim (.putGraveyardCardOnDeck .controller .attackAction true) }]
+
+/-- Rites of Replenishment, red. -/
+def ELE_079_R : CardDef := { ritesOfReplenishment ELE_079_R_meta with status := .full }
+
+/-- Rites of Replenishment, yellow. -/
+def ELE_080_Y : CardDef := { ritesOfReplenishment ELE_080_Y_meta with status := .full }
+
+/-- Rites of Replenishment, blue. -/
+def ELE_081_B : CardDef := { ritesOfReplenishment ELE_081_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-    ELE_205_B, ELE_219_R, ELE_220_Y, ELE_221_B, ELE_131_R, ELE_132_Y, ELE_133_B,
+   ELE_013_R, ELE_014_Y, ELE_015_B, ELE_019_R, ELE_020_Y, ELE_021_B, ELE_079_R, ELE_080_Y, ELE_081_B,
+  ELE_025_R, ELE_026_Y, ELE_027_B, ELE_028_R, ELE_029_Y, ELE_030_B,
+  ELE_007_R, ELE_008_Y, ELE_009_B, ELE_022_R, ELE_023_Y, ELE_024_B,
+  ELE_070_R, ELE_071_Y, ELE_072_B, ELE_073_R, ELE_074_Y, ELE_075_B,
+  ELE_076_R, ELE_077_Y, ELE_078_B, ELE_082_R, ELE_083_Y, ELE_084_B,
+  ELE_088_R, ELE_089_Y, ELE_090_B,
+  ELE_010_R, ELE_011_Y, ELE_012_B, ELE_016_R, ELE_017_Y, ELE_018_B,
+  ELE_053_R, ELE_054_Y, ELE_055_B, ELE_056_R, ELE_057_Y, ELE_058_B,
+  ELE_094_R, ELE_095_Y, ELE_096_B, ELE_097_R, ELE_098_Y, ELE_099_B,
+  ELE_100_R, ELE_101_Y, ELE_102_B,
+  ELE_205_B, ELE_219_R, ELE_220_Y, ELE_221_B, ELE_131_R, ELE_132_Y, ELE_133_B,
    ELE_111, ELE_157_R, ELE_158_Y, ELE_159_B,
    ELE_148_R, ELE_149_Y, ELE_150_B,
    ELE_177_R, ELE_178_Y, ELE_179_B,

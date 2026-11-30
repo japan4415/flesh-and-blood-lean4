@@ -99,6 +99,8 @@ structure LayerInfo where
   permanentCost : Option (List ObjId) := none
   /-- Whether the optional additional cost has actually been paid (CR 5.1.9). -/
   additionalCostPaid : Bool := false
+  /-- An optional reveal cost the player chose while announcing this layer. -/
+  optionalRevealCost : Option CardFilter := none
   /-- Whether the player declared the optional Charge cost for this card. -/
   chargeChosen : Bool := false
   /-- Color of the card actually charged to play this card. -/
@@ -214,6 +216,8 @@ structure BoardSnapshot where
   attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
+  /-- Players who have played or created at least one Aura this turn. -/
+  auraActivityThisTurn : List PlayerId := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
   /-- Players whose Transcend effect succeeded this turn. -/
@@ -306,6 +310,8 @@ structure GameState where
   attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
+  /-- Players who have played or created at least one Aura this turn. -/
+  auraActivityThisTurn : List PlayerId := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
   /-- Players whose Transcend effect succeeded this turn. -/
@@ -643,6 +649,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
+    auraActivityThisTurn := s.auraActivityThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
@@ -682,6 +689,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
+    auraActivityThisTurn := snap.auraActivityThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
@@ -800,12 +808,27 @@ def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Su
     if (s.zone .stack).contains source then chain.activeLink? else chain.prevLinkOf? source
   preceding.any (fun link => s.linkHasSupertype link supertype)
 
+/-- The optional hand reveal reserved by this layer, if any. -/
+def optionalRevealForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
+  (s.layerMeta.get? id.n).bind (·.optionalRevealCost)
+
+/-- A supported optional play cost was paid for this card on the stack or combat chain. -/
+def additionalCostPaidForCard (s : GameState) (id : ObjId) : Bool :=
+  match s.layerMeta.get? id.n with
+  | some info => info.additionalCostPaid
+  | none => s.combat.any fun chain =>
+    chain.links.any (fun link => link.attack == some id && link.additionalCostPaid)
+
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
   let modifiers := face.abilities.filterMap fun
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
+    | .static_ (some .additionalCostPaid) .self_ (.grantKeyword keyword) =>
+      some (Condition.additionalCostPaid, EffectOp.grantKeyword keyword)
+    | .static_ (some .additionalCostPaid) .self_ (.addPower (.const amount)) =>
+      some (Condition.additionalCostPaid, EffectOp.addPower amount)
     | .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const amount)) =>
       some (Condition.defendingWeaponAttack, EffectOp.addDefense amount)
     | .static_ (some .lessLifeThanOpponent) .self_ (.grantKeyword keyword) =>
@@ -818,6 +841,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.not_ (.sourceCounterLt .aim _))) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some .auraActivityThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.auraActivityThisTurn, EffectOp.addPower amount)
+    | .static_ (some .auraActivityThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.auraActivityThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromBanished) .self_ (.addPower (.const amount)) =>
       some (Condition.playedFromBanished, EffectOp.addPower amount)
     | .static_ (some .playedFromBanished) .self_ (.grantKeyword keyword) =>
@@ -838,8 +865,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.grantKeyword keyword) =>
       if filter == { color := filter.color } then some (condition, EffectOp.grantKeyword keyword) else none
-    | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.addPower (.const amount)) =>
-      if filter == { color := filter.color } then some (condition, EffectOp.addPower amount) else none
+    | .static_ (some (condition@(.zoneCountGe .controller .pitch _ _))) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const amount)) =>
@@ -896,6 +923,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
         let applies : Bool := match condition with
           | .lessLifeThanOpponent =>
             ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
+          | .additionalCostPaid => s.additionalCostPaidForCard id
           | .defendingWeaponAttack =>
             s.combat.any fun chain =>
               chain.links.any (fun link => link.defending.contains id && link.attackSource.isSome)
@@ -903,6 +931,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
           | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
+          | .auraActivityThisTurn =>
+            s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .playedFromBanished => s.playedCardFromBanished id
           | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
           | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
@@ -917,7 +948,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .zoneCountGe .controller .pitch filter count =>
             let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
               (s.objectFace? id).any (cardFaceMatches filter)
-            decide (count ≤ matching) && ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+            decide (count ≤ matching) && !base.types.contains .weapon &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .playedOtherColorThisTurn color =>
             ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
               s.playedOtherColorThisTurn base.controller color id

@@ -202,6 +202,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   result : s1.result = s2.result
   /-- Same combat chain. -/
   combat : s1.combat = s2.combat
+  /-- Same optional reveal requirement for each declared layer. -/
+  optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- Same history of paid additional costs for publicly visible cards. -/
+  additionalCostPaidForCard : s1.additionalCostPaidForCard = s2.additionalCostPaidForCard
   /-- Same public declaration of which stack cards were played from arsenal. -/
   stackPlayFromArsenal : s1.stackPlayFromArsenal = s2.stackPlayFromArsenal
   /-- Same public history of stack cards or attacks played from banished. -/
@@ -212,6 +216,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   discardedCardForPlay : s1.discardedCardForPlay = s2.discardedCardForPlay
   /-- Same entry history for cards in each player's banished zone this turn. -/
   cardsEnteredBanishedThisTurn : s1.cardsEnteredBanishedThisTurn = s2.cardsEnteredBanishedThisTurn
+  /-- Same public history of Aura plays and creation this turn. -/
+  auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
   /-- Same public history of non-attack action plays this turn. -/
   nonAttackActionsThisTurn : s1.nonAttackActionsThisTurn = s2.nonAttackActionsThisTurn
   /-- Same public history of paid attack action cards. -/
@@ -417,9 +423,9 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       simp only [GameState.precedingAttackHasSupertype, GameState.linkHasSupertype, GameState.liveChainLinkChars,
         h.combat, h.visibleZones .stack rfl, habj, hface, h.activeEffects]
     delta GameState.conditionalSelfStaticEffects
-    rw [hcontrolled, h.controlledChainLinkCount_eq, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
+    rw [hcontrolled, h.controlledChainLinkCount_eq, h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
-      h.playedCardFromBanished, h.chargedColorForCard, h.cardsEnteredBanishedThisTurn, hpreceding,
+      h.playedCardFromBanished, h.chargedColorForCard, h.cardsEnteredBanishedThisTurn, h.auraActivityThisTurn, hpreceding,
       h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
     simp only [hpitch, hface, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
       isPlayerMarked, h.markedPlayers, GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn] <;> rfl
@@ -857,7 +863,10 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   simp only [paymentSource?, GameState.obj?, h.objects]
                 have hcard : canPitchPaymentCard s1 q layerId = canPitchPaymentCard s2 q layerId := by
                   funext id
-                  simp only [canPitchPaymentCard, h.canPitchCard_eq id, hsource]
+                  have hface : s1.objectFace? = s2.objectFace? :=
+                    funext (fun candidate => (h.cardDef_face candidate).2)
+                  simp only [canPitchPaymentCard, h.canPitchCard_eq id, hsource, h.optionalRevealForPlay,
+                    h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hface]
                 simp only [paymentPitchableCards,
                   h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hcard]
               rw [hpitch]
@@ -990,6 +999,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
+      optionalRevealForPlay := rfl, additionalCostPaidForCard := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal GameState.reorder
@@ -1006,7 +1016,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         funext id
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
-      cardsEnteredBanishedThisTurn := rfl,
+      cardsEnteredBanishedThisTurn := rfl, auraActivityThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
@@ -1061,6 +1071,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
+      optionalRevealForPlay := rfl, additionalCostPaidForCard := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal
@@ -1077,7 +1088,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         funext id
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
-      cardsEnteredBanishedThisTurn := rfl,
+      cardsEnteredBanishedThisTurn := rfl, auraActivityThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by

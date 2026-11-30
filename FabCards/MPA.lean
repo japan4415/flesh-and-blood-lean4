@@ -179,13 +179,42 @@ def AMO_025_B : CardDef :=
     with status := .full }
 
 /-- Give a targeted Assassin attack a modifier and a separate hero-hit trigger. -/
-def assassinHitReaction (base : CardDef) (modifier : ContinuousMod) (hit : Effect) : CardDef :=
+def assassinHitReaction (base : CardDef) (modifier : ContinuousMod) (hit : Effect)
+    (requiresContract : Bool := false) : CardDef :=
   let attack := ModScope.obj (.slot 0)
+  let filter : CardFilter :=
+    { supertypes := [.class_ .assassin], keywords := if requiresContract then [.contract] else [] }
   WTR.draftCard base [] (some {
-    targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+    targets := [{ kind := .attackAction, filter }]
     body := .seqL [
       .grant attack modifier .thisChainLink,
       .grant attack (.grantTrigger .onHitHero none hit) .thisChainLink ] })
+
+/-- Spend two controlled Silver tokens to strengthen the chosen Assassin attack. -/
+def MPA_030_Y : CardDef :=
+  let silver : CardFilter := { types := [.token], nameIn := ["Silver"] }
+  { WTR.draftCard MPA_030_Y_meta [] (some {
+    extraCosts := [{ cost := .destroyPermanent silver 2 }]
+    targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const 5)) .thisChainLink }) with status := .full }
+
+/-- Act on Intel strengthens an Assassin Contract and adds its own hero-hit ability. -/
+def actOnIntel (base : CardDef) (hit : Effect) : CardDef :=
+  assassinHitReaction base (.addPower (.const 1)) hit true
+
+/-- Act on Intel: Haunts banishes the top card of the hit hero's deck. -/
+def MPA_052_B : CardDef :=
+  { actOnIntel MPA_052_B_meta (.prim (.banishTopDeck .defendingHero 1 false)) with status := .full }
+
+/-- Act on Intel: Plans lets the hit hero choose a card to banish from their arsenal. -/
+def MPA_053_Y : CardDef :=
+  { actOnIntel MPA_053_Y_meta (.banishChosen .defendingHero .arsenal false .any .nop .nop)
+    with status := .full }
+
+/-- Act on Intel: Whereabouts lets the hit hero choose a card to banish from their hand. -/
+def MPA_054_R : CardDef :=
+  { actOnIntel MPA_054_R_meta (.banishChosen .defendingHero .hand false .any .nop .nop)
+    with status := .full }
 
 /-- Add power and give the hero hit by this attack each standard Disease. -/
 def MPA_031_B : CardDef :=
@@ -503,7 +532,7 @@ def overrides : List CardDef := [
   MPA_018_Y, MPA_022_R, MPA_141_B, MPA_142_B,
   MPA_046_R, MPA_047_Y, MPA_048_B,
   MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,
-  MPA_049_R, MPA_050_R, MPA_051_R,
+  MPA_030_Y, MPA_049_R, MPA_050_R, MPA_051_R, MPA_052_B, MPA_053_Y, MPA_054_R,
   MPA_068_B,
   MPA_055_B,
   AMO_002, AMO_003, AMO_025_B, MPA_002, MPA_003, MPA_013, MPA_014, MPA_016, MPA_027_R,

@@ -265,8 +265,77 @@ def ROS_122_Y : CardDef := { splinteringDeadwood ROS_122_Y_meta with status := .
 def ROS_123_B : CardDef := { splinteringDeadwood ROS_123_B_meta with status := .full }
 
 
+/-- Rotwood Reaper checks Aura activity for the source's current attack power. -/
+def ROS_003 : CardDef :=
+  { WTR.draftCard ROS_003_meta [
+    WTR.weaponAttackAbility 2,
+    .static_ (some .auraActivityThisTurn) .self_ (.addPower (.const 2))
+  ] with status := .full }
+
+/-- Vantage Point, red. -/
+def ROS_124_R : CardDef :=
+  { WTR.draftCard ROS_124_R_meta [.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Vantage Point, yellow. -/
+def ROS_125_Y : CardDef :=
+  { WTR.draftCard ROS_125_Y_meta [.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Vantage Point, blue. -/
+def ROS_126_B : CardDef :=
+  { WTR.draftCard ROS_126_B_meta [.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Hit the High Notes, red. -/
+def ROS_140_R : CardDef :=
+  { WTR.draftCard ROS_140_R_meta [.static_ (some .auraActivityThisTurn) .self_ (.addPower (.const 2))] with status := .full }
+
+/-- Hit the High Notes, yellow. -/
+def ROS_141_Y : CardDef :=
+  { WTR.draftCard ROS_141_Y_meta [.static_ (some .auraActivityThisTurn) .self_ (.addPower (.const 2))] with status := .full }
+
+/-- Hit the High Notes, blue. -/
+def ROS_142_B : CardDef :=
+  { WTR.draftCard ROS_142_B_meta [.static_ (some .auraActivityThisTurn) .self_ (.addPower (.const 2))] with status := .full }
+
+/-- Runerager Swarm, red. -/
+def ROS_149_R : CardDef :=
+  { WTR.draftCard ROS_149_R_meta [.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Runerager Swarm, yellow. -/
+def ROS_150_Y : CardDef :=
+  { WTR.draftCard ROS_150_Y_meta [.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Runerager Swarm, blue. -/
+def ROS_151_B : CardDef :=
+  { WTR.draftCard ROS_151_B_meta [.static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- A Sigil expires at the next action phase and generates its departure effect from any cause. -/
+def expiringSigil (base : CardDef) (departure : Effect) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) },
+    .triggered .onLeaveArena false none none { body := departure } ]
+
+/-- Sigil of Brilliance draws as it leaves the arena. -/
+def ROS_022_Y : CardDef := { expiringSigil ROS_022_Y_meta (.prim (.draw .controller (.const 1)))
+  with status := .full }
+
+/-- Sigil of Earth leaves an Embodiment of Earth behind. -/
+def ROS_070_B : CardDef := { expiringSigil ROS_070_B_meta (.prim (.createToken .controller ELE.ELE_109.id 1))
+  with status := .full }
+
+/-- Sigil of Deadwood creates a Runechant on departure. -/
+def ROS_161_B : CardDef := { expiringSigil ROS_161_B_meta (.prim (.createToken .controller ARC.ARC_112.id 1))
+  with status := .full }
+
+/-- Sigil of Cycles discards a chosen card and then draws on departure. -/
+def ROS_226_B : CardDef := { expiringSigil ROS_226_B_meta (.seqL [
+    .prim (.discardChoice .controller .any (.const 1)), .prim (.draw .controller (.const 1)) ])
+  with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_022_Y, ROS_070_B, ROS_161_B, ROS_226_B,
+  ROS_003, ROS_124_R, ROS_125_Y, ROS_126_B, ROS_140_R, ROS_141_Y,
+  ROS_142_B, ROS_149_R, ROS_150_Y, ROS_151_B,
   ROS_117_R, ROS_121_R, ROS_122_Y, ROS_123_B,
   ROS_078_B, ROS_165, ROS_192_R, ROS_193_Y,
   ROS_194_B, ROS_186_R, ROS_187_Y, ROS_188_B,
