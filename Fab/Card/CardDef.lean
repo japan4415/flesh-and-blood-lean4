@@ -53,8 +53,10 @@ deriving DecidableEq, Repr
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
 card) (CR 2.0-2.16). -/
 structure CardFace where
-  /-- Printed card name (CR 2.6). -/
+  /-- Printed name, or the combined display name of a split card (CR 2.6, 9.2.2). -/
   name : String
+  /-- Both names exposed by a combined split face (CR 9.2.2b). -/
+  splitNames : List String := []
   /-- Printed supertypes: classes, talents, and/or Generic (CR 2.11). -/
   supertypes : List Supertype := []
   /-- Alternative printed supertype groups for deck construction (CR 1.1.3b, 2.14.1b). -/
@@ -93,16 +95,21 @@ structure CardFace where
   playRequirement : Option PlayRequirement := none
 deriving DecidableEq, Repr
 
+/-- Names available to rules that name a card (CR 2.6, 9.2.2b). -/
+def CardFace.names (face : CardFace) : List String :=
+  if face.splitNames.isEmpty then [face.name] else face.splitNames
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
+  (f.anySupertypes.isEmpty || f.anySupertypes.any (face.supertypes.contains ·)) &&
   f.types.all (face.types.contains ·) &&
   f.subtypes.all (face.subtypes.contains ·) &&
   f.excludeSubtypes.all (fun t => !face.subtypes.contains t) &&
   (f.anySubtypes.isEmpty || f.anySubtypes.any (face.subtypes.contains ·)) &&
   f.excludeTypes.all (fun t => !face.types.contains t) &&
   f.keywords.all (face.keywords.contains ·) &&
-  (f.nameIn.isEmpty || f.nameIn.contains face.name) &&
+  (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
   (match f.minCost with
     | none => true
     | some lo =>

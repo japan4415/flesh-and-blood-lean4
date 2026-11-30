@@ -28,11 +28,20 @@ def RVD_026_B : CardDef := { RVD_026_B_meta with status := .full }
 /-- Titanium Bauble pitches without an additional effect. -/
 def RVD_027_B : CardDef := { RVD_027_B_meta with status := .full }
 
+/-- En Garde strengthens the next weapon attack. -/
+def DVR_009_R : CardDef :=
+  { WTR.nextMatchingAttackPower DVR_009_R_meta CardFilter.weaponAttack 3 with status := .full }
+
+/-- Visit the Blacksmith strengthens the next sword attack. -/
+def DVR_022_B : CardDef :=
+  { WTR.nextMatchingAttackPower DVR_022_B_meta { isWeaponAttack := true, subtypes := [.sword] } 1
+    with status := .full }
+
 /-- Toughen Up uses the standard defense reaction rules. -/
 def DVR_024_B : CardDef := { DVR_024_B_meta with status := .full }
 
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_026_B, RVD_027_B, DVR_024_B]
+def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_026_B, RVD_027_B, DVR_009_R, DVR_022_B, DVR_024_B]
 
 /-- Logical cards first printed in the two Classic Battles decks. -/
 def rvdCards : List CardDef :=

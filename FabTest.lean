@@ -132,6 +132,11 @@ public import FabTest.HntOpeningSimulations
 public import FabTest.LaterPackCatalog
 public import FabTest.LaterPackSimulations
 public import FabTest.DefenseTriggerSimulations
+public import FabTest.MeldSimulations
+public import FabTest.LifeGainSimulations
+public import FabTest.TokenAndArcaneSimulations
+public import FabTest.NextAttackSimulations
+public import FabTest.ArsenalAndHitSimulations
 
 /-!
 # FabTest

@@ -13,25 +13,23 @@ open Fab
 def throughRosDB : CardDB :=
   ⟨ROS.rosCards ++ throughFstDB.cards⟩
 
-private def rosId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'R' :: 'O' :: 'S' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughRosCatalogCodes : List String :=
+  ["ROS"] ++ throughFstCatalogCodes
 
-private theorem rosCards_wf : (⟨ROS.rosCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem rosCards_wf : (⟨ROS.rosCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem rosCards_tagged : (ROS.rosCards.map CardDef.id).all rosId = true := by
-  decide +kernel
+private theorem rosCodes : (⟨ROS.rosCards⟩ : CardDB).catalogCodesIn ["ROS"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughFstCards_not_ros : (throughFstDB.cards.map CardDef.id).all
-    (fun id => !rosId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughRosCatalogCodes_valid : throughRosDB.catalogCodesIn throughRosCatalogCodes :=
+  CardDB.catalogCodesIn_append rosCodes throughFstCatalogCodes_valid
 
-/-- Rosetta preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughRosDB_wf : throughRosDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨ROS.rosCards⟩ throughFstDB rosId
-    rosCards_wf throughFstDB_wf rosCards_tagged throughFstCards_not_ros
+  CardDB.append_wf_of_catalogCodes rosCards_wf throughFstDB_wf
+    rosCodes throughFstCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

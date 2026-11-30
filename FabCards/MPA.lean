@@ -79,6 +79,37 @@ def MPA_083_Y : CardDef :=
 def MPA_084_B : CardDef :=
   { hotZone MPA_084_B_meta with status := .full }
 
+/-- A hit on an Assassin hero creates the specified Disease under that hero's control. -/
+def spawnDisease (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some (.activeDefenderSupertype (.class_ .assassin))) {
+    body := .prim (.createToken .defendingHero token 1) }]
+
+/-- Spawn Bloodrot. -/
+def MPA_100_R : CardDef := { spawnDisease MPA_100_R_meta OUT.Meta.OUT_234_meta.id with status := .full }
+
+/-- Spawn Frailty. -/
+def MPA_101_R : CardDef := { spawnDisease MPA_101_R_meta OUT.Meta.OUT_235_meta.id with status := .full }
+
+/-- Spawn Inertia. -/
+def MPA_102_R : CardDef := { spawnDisease MPA_102_R_meta OUT.Meta.OUT_236_meta.id with status := .full }
+
+/-- Gain one defense for the rest of the link when defending a Dagger. -/
+def needlebane (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none (some (.defendingAttackSubtype .dagger)) {
+    body := .grant .self_ (.addDefense (.const 1)) .thisChainLink }]
+
+/-- Needlebane Cowl. -/
+def MPA_137 : CardDef := { needlebane MPA_137_meta with status := .full }
+
+/-- Needlebane Coat. -/
+def MPA_138 : CardDef := { needlebane MPA_138_meta with status := .full }
+
+/-- Needlebane Gauntlets. -/
+def MPA_139 : CardDef := { needlebane MPA_139_meta with status := .full }
+
+/-- Needlebane Steppers. -/
+def MPA_140 : CardDef := { needlebane MPA_140_meta with status := .full }
+
 /-- Viral Diffusion gives the attacking hero one of each Disease as it becomes a defender. -/
 def AMO_019_R : CardDef :=
   let tokens := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
@@ -90,7 +121,8 @@ def AMO_019_R : CardDef :=
 def overrides : List CardDef := [
   MPA_036_R, MPA_037_Y, MPA_038_B, MPA_040_R, MPA_041_Y, MPA_042_B,
   MPA_073_R, MPA_074_Y, MPA_075_B, MPA_076_R, MPA_077_Y, MPA_078_B,
-  MPA_082_R, MPA_083_Y, MPA_084_B, AMO_019_R]
+  MPA_082_R, MPA_083_Y, MPA_084_B, MPA_100_R, MPA_101_R, MPA_102_R,
+  MPA_137, MPA_138, MPA_139, MPA_140, AMO_019_R]
 
 /-- Logical cards first printed in Mastery Pack Assassin and the Armory deck. -/
 def mpaCards : List CardDef :=

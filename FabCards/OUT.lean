@@ -160,8 +160,50 @@ def OUT_220_Y : CardDef := { springLoad OUT_220_Y_meta 2 with status := .full }
 /-- Spring Load, blue. -/
 def OUT_221_B : CardDef := { springLoad OUT_221_B_meta 1 with status := .full }
 
+/-- Give the hero hit by this attack the printed Disease. -/
+def diseaseOnHit (card : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard card [.triggered .onHitHero false none none {
+    body := .prim (.createToken .defendingHero token 1) }]
+
+/-- Infect, red. -/
+def OUT_024_R : CardDef :=
+  { diseaseOnHit OUT_024_R_meta OUT_234_meta.id with status := .full }
+
+/-- Infect, yellow. -/
+def OUT_025_Y : CardDef :=
+  { diseaseOnHit OUT_025_Y_meta OUT_234_meta.id with status := .full }
+
+/-- Infect, blue. -/
+def OUT_026_B : CardDef :=
+  { diseaseOnHit OUT_026_B_meta OUT_234_meta.id with status := .full }
+
+/-- Sedate, red. -/
+def OUT_036_R : CardDef :=
+  { diseaseOnHit OUT_036_R_meta OUT_236_meta.id with status := .full }
+
+/-- Sedate, yellow. -/
+def OUT_037_Y : CardDef :=
+  { diseaseOnHit OUT_037_Y_meta OUT_236_meta.id with status := .full }
+
+/-- Sedate, blue. -/
+def OUT_038_B : CardDef :=
+  { diseaseOnHit OUT_038_B_meta OUT_236_meta.id with status := .full }
+
+/-- Wither, red. -/
+def OUT_039_R : CardDef :=
+  { diseaseOnHit OUT_039_R_meta OUT_235_meta.id with status := .full }
+
+/-- Wither, yellow. -/
+def OUT_040_Y : CardDef :=
+  { diseaseOnHit OUT_040_Y_meta OUT_235_meta.id with status := .full }
+
+/-- Wither, blue. -/
+def OUT_041_B : CardDef :=
+  { diseaseOnHit OUT_041_B_meta OUT_235_meta.id with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,
   OUT_015_R, OUT_016_Y, OUT_017_B, OUT_027_R, OUT_028_Y, OUT_029_B,
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
   OUT_175, OUT_176, OUT_177, OUT_178, OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,

@@ -2,6 +2,7 @@ module
 
 public import Fab.Rules.CombatKeywords
 public import Fab.Rules.Actions.Draw
+public import Fab.Card.Meld
 
 /-!
 # Advanced Mechanics: Chapter 8-9 (M8)
@@ -83,49 +84,6 @@ def isDemiHeroCard (s : GameState) (id : ObjId) : Bool :=
 -- ---------------------------------------------------------------------------
 -- 2. Split / Meld Cards (CR 8.3.38)
 -- ---------------------------------------------------------------------------
-
-/-- How a split card with **Meld** is played (CR 8.3.38). -/
-inductive MeldMode where
-  /-- Play only the left (primary/front) half. -/
-  | left
-  /-- Play only the right (`splitRight`) half. -/
-  | right
-  /-- Meld: pay combined cost to play both halves; right resolves first, then left (CR 8.3.38). -/
-  | both
-deriving DecidableEq, Repr, Hashable
-
-/-- Whether card `c` supports Meld (has a `splitRight` face and `.meld` keyword) (CR 8.3.38). -/
-def CardDef.canMeld (c : CardDef) : Bool :=
-  c.splitRight.isSome && c.front.keywords.contains .meld
-
-/-- Effective `AssetCost` of playing split/Meld card `c` in mode `m` (CR 8.3.38). -/
-def meldEffectiveCost (c : CardDef) (m : MeldMode) : AssetCost :=
-  let lCost := c.front.cost.getD {}
-  let rCost := (c.splitRight.bind (·.cost)).getD {}
-  match m with
-  | .left => lCost
-  | .right => rCost
-  | .both =>
-    { actionPoints := max lCost.actionPoints rCost.actionPoints
-      resources := lCost.resources + rCost.resources
-      chi := lCost.chi + rCost.chi }
-
-/-- Effective name of split/Meld card `c` in mode `m` (CR 8.3.38). -/
-def meldEffectiveName (c : CardDef) (m : MeldMode) : String :=
-  match m with
-  | .left => c.front.name
-  | .right => (c.splitRight.map (·.name)).getD c.front.name
-  | .both => c.front.name ++ " // " ++ (c.splitRight.map (·.name)).getD ""
-
-/-- Resolution effects of split/Meld card `c` in mode `m`: when melded (`.both`), the **right**
-half resolves before the **left** half (CR 8.3.38). -/
-def meldResolveEffects (c : CardDef) (m : MeldMode) : List Effect :=
-  let lEff := match c.front.playEffect with | some ed => ed.body | none => .nop
-  let rEff := match c.splitRight.bind (·.playEffect) with | some ed => ed.body | none => .nop
-  match m with
-  | .left => [lEff]
-  | .right => [rEff]
-  | .both => [rEff, lEff]
 
 -- ---------------------------------------------------------------------------
 -- 3. Equipment Extensions: Evo, Modular, Cloaked (CR 8.3.28, 8.3.29, 8.3.30)

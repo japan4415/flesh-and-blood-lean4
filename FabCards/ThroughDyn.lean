@@ -13,25 +13,23 @@ open Fab
 def throughDynDB : CardDB :=
   ⟨DYN.dynCards ++ throughUprDB.cards⟩
 
-private def dynId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'D' :: 'Y' :: 'N' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughDynCatalogCodes : List String :=
+  ["DYN"] ++ throughUprCatalogCodes
 
-private theorem dynCards_wf : (⟨DYN.dynCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem dynCards_wf : (⟨DYN.dynCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem dynCards_tagged : (DYN.dynCards.map CardDef.id).all dynId = true := by
-  decide +kernel
+private theorem dynCodes : (⟨DYN.dynCards⟩ : CardDB).catalogCodesIn ["DYN"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughUprCards_not_dyn : (throughUprDB.cards.map CardDef.id).all
-    (fun id => !dynId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughDynCatalogCodes_valid : throughDynDB.catalogCodesIn throughDynCatalogCodes :=
+  CardDB.catalogCodesIn_append dynCodes throughUprCatalogCodes_valid
 
-/-- Dynasty preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughDynDB_wf : throughDynDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨DYN.dynCards⟩ throughUprDB dynId
-    dynCards_wf throughUprDB_wf dynCards_tagged throughUprCards_not_dyn
+  CardDB.append_wf_of_catalogCodes dynCards_wf throughUprDB_wf
+    dynCodes throughUprCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

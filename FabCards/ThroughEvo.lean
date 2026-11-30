@@ -13,25 +13,23 @@ open Fab
 def throughEvoDB : CardDB :=
   ⟨EVO.evoCards ++ throughTccDB.cards⟩
 
-private def evoId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'E' :: 'V' :: 'O' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughEvoCatalogCodes : List String :=
+  ["EVO"] ++ throughTccCatalogCodes
 
-private theorem evoCards_wf : (⟨EVO.evoCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem evoCards_wf : (⟨EVO.evoCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem evoCards_tagged : (EVO.evoCards.map CardDef.id).all evoId = true := by
-  decide +kernel
+private theorem evoCodes : (⟨EVO.evoCards⟩ : CardDB).catalogCodesIn ["EVO"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughTccCards_not_evo : (throughTccDB.cards.map CardDef.id).all
-    (fun id => !evoId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughEvoCatalogCodes_valid : throughEvoDB.catalogCodesIn throughEvoCatalogCodes :=
+  CardDB.catalogCodesIn_append evoCodes throughTccCatalogCodes_valid
 
-/-- Bright Lights preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughEvoDB_wf : throughEvoDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨EVO.evoCards⟩ throughTccDB evoId
-    evoCards_wf throughTccDB_wf evoCards_tagged throughTccCards_not_evo
+  CardDB.append_wf_of_catalogCodes evoCards_wf throughTccDB_wf
+    evoCodes throughTccCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

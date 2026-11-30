@@ -13,25 +13,23 @@ open Fab
 def throughOutDB : CardDB :=
   ⟨OUT.outCards ++ throughDynDB.cards⟩
 
-private def outId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'O' :: 'U' :: 'T' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughOutCatalogCodes : List String :=
+  ["OUT"] ++ throughDynCatalogCodes
 
-private theorem outCards_wf : (⟨OUT.outCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem outCards_wf : (⟨OUT.outCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem outCards_tagged : (OUT.outCards.map CardDef.id).all outId = true := by
-  decide +kernel
+private theorem outCodes : (⟨OUT.outCards⟩ : CardDB).catalogCodesIn ["OUT"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughDynCards_not_out : (throughDynDB.cards.map CardDef.id).all
-    (fun id => !outId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughOutCatalogCodes_valid : throughOutDB.catalogCodesIn throughOutCatalogCodes :=
+  CardDB.catalogCodesIn_append outCodes throughDynCatalogCodes_valid
 
-/-- Outsiders and its launch decks preserve unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughOutDB_wf : throughOutDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨OUT.outCards⟩ throughDynDB outId
-    outCards_wf throughDynDB_wf outCards_tagged throughDynCards_not_out
+  CardDB.append_wf_of_catalogCodes outCards_wf throughDynDB_wf
+    outCodes throughDynCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

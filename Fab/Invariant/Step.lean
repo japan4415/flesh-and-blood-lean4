@@ -157,7 +157,7 @@ theorem mem_defendCandidates_of_canDefendWith {s : GameState} {link : ChainLink}
 
 /-- A playable card is in the set of cards considered by the priority action enumerator. -/
 theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {id : ObjId}
-    {asInstant : Bool} (h : canPlayCard s p id asInstant = true) :
+    {asInstant : Bool} {mode : MeldMode} (h : canPlayCard s p id asInstant mode = true) :
     id ∈ playCardCandidateIds s p := by
   unfold canPlayCard at h
   dsimp only at h
@@ -475,25 +475,37 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- priority playCard
     split at h
-    · dsimp only at h
+    · rename_i p passCount tail q id instant mode hpending hactor hkind hplay
+      dsimp only at h
       split at h
       · cases h
       · rename_i s1 layerId hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         have hmeta := moveObj_config_rollback hm
         have hperm := moveObj_physIds hwf hm
-        have hwf1 := moveObj_wf hwf hm
-        have hok1 := moveObj_ownerOk hwf hok hm
-        refine ⟨GameState.WF.congr hwf1 rfl rfl rfl rfl,
-                GameState.OwnerOk.congr hok1 rfl rfl,
-                ?_, hperm, hmeta.1⟩
+        let declaration := if (s.baseCardDefOf? id).any (·.splitRight.isSome) then some mode else none
+        let select (obj : Object) := { obj with splitPlay := declaration }
+        let declared := updateSingleObject s1 layerId select
+        have hphysical : declared.physIds = s1.physIds :=
+          updateSingleObject_physIds s1 layerId (f := select) (fun _ => rfl)
+        have hconfig : declared.config = s.config :=
+          (updateSingleObject_meta s1 layerId select).1.trans hmeta.1
+        have hWF := updateSingleObject_wf (moveObj_wf hwf hm) layerId select
+        have hOwner := updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) layerId
+          (f := select) (fun _ => rfl)
+        have hpermDeclared : declared.physIds.Perm s.physIds := by
+          rw [hphysical]
+          exact hperm
+        refine ⟨GameState.WF.congr hWF rfl rfl rfl rfl,
+                GameState.OwnerOk.congr hOwner rfl rfl,
+                ?_, hpermDeclared, hconfig⟩
         intro snap hs
         simp only [Option.some.injEq] at hs
         subst hs
-        refine ⟨GameState.WF.congr hwf hmeta.1 rfl rfl rfl,
+        refine ⟨GameState.WF.congr hwf hconfig rfl rfl rfl,
                 GameState.OwnerOk.congr hok rfl rfl, ?_⟩
-        change (s1.restore s.snapshot).physIds.Perm s1.physIds
-        rw [restore_snapshot_physIds s s1 hmeta.1]
+        change (declared.restore s.snapshot).physIds.Perm declared.physIds
+        rw [restore_snapshot_physIds s declared hconfig, hphysical]
         exact hperm.symm
     · cases h
   · -- priority attackWeapon
@@ -1435,7 +1447,7 @@ theorem step_mono {n m : Nat} {s : GameState} {a : Action} {r : GameState × Lis
       exact advance_mono n h hnm
   · simp [step, hl] at h
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 800000 in
 /-- **I6** (frame enumeration): `legalFrameActions` matches `LegalFrame` for player actions. -/
 theorem legalFrameActions_iff (s : GameState) (a : Action) :
     a ∈ legalFrameActions s ↔ LegalFrame s a ∧ a.actor.isPlayer = true := by
@@ -1527,11 +1539,11 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
             · cases hcontra
             · cases hcontra
           · intro hq; left; exact hq
-        | playCard id asInstant =>
+        | playCard id asInstant mode =>
           simp only [Actor.isPlayer, and_true, List.mem_cons, List.mem_append, List.mem_map,
             List.mem_filter, Action.mk.injEq, Actor.player.injEq, ActionKind.playCard.injEq, or_assoc]
           constructor
-          · rintro (⟨_, hcontra⟩ | ⟨⟨_, _⟩, ⟨_, hcan⟩, rfl, rfl, rfl⟩ | ⟨_, _, _, hcontra⟩ |
+          · rintro (⟨_, hcontra⟩ | ⟨⟨_, _, _⟩, ⟨_, hcan⟩, rfl, rfl, rfl, rfl⟩ | ⟨_, _, _, hcontra⟩ |
               ⟨_, _, _, hcontra⟩)
             · cases hcontra
             · exact ⟨rfl, hcan⟩
@@ -1539,9 +1551,9 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
             · cases hcontra
           · rintro ⟨rfl, hcan⟩
             right; left
-            refine ⟨(id, asInstant), ⟨?_, hcan⟩, rfl, rfl, rfl⟩
+            refine ⟨(id, asInstant, mode), ⟨?_, hcan⟩, rfl, rfl, rfl, rfl⟩
             refine List.mem_flatMap.mpr ⟨id, mem_playCardCandidateIds_of_canPlayCard hcan, ?_⟩
-            cases asInstant <;> simp
+            cases asInstant <;> cases mode <;> simp
         | attackWeapon wid =>
           simp only [Actor.isPlayer, and_true, List.mem_cons, List.mem_append, List.mem_map,
             List.mem_filter, Action.mk.injEq, Actor.player.injEq, ActionKind.attackWeapon.injEq, or_assoc]
@@ -2087,7 +2099,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           split
           · rfl
           · split <;> rfl
-        | playCard id asInstant =>
+        | playCard id asInstant mode =>
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
           have hm : (moveObj s id .stack .top false).isSome = true := by

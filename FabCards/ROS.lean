@@ -16,6 +16,23 @@ def ROS_045_B : CardDef := { ROS_045_B_meta with status := .«partial» }
 /-- Sigil of Conductivity uses Arcane Shelter. Its departure trigger is pending. -/
 def ROS_088_B : CardDef := { ROS_088_B_meta with status := .«partial» }
 
+/-- Give a Meld card its left effect and the shared Life effect. -/
+def meldWithLife (card : CardDef) (left : Effect) : CardDef :=
+  let life : EffectDef := { body := .prim (.gainLife .controller (.const 1)) }
+  { card with
+    front := { card.front with playEffect := some { body := left } }
+    splitRight := card.splitRight.map fun face => { face with playEffect := some life } }
+
+/-- Thistle Bloom counts the controller's accumulated life gains, including Life when melded. -/
+def ROS_005_Y : CardDef :=
+  let create := Effect.prim (.createTokenAmount .controller ARC.runechantToken.id (.lifeGainedThisTurn .controller))
+  { meldWithLife ROS_005_Y_meta create with status := .full }
+
+/-- Arcane Seeds creates two Runechants separately. Life gains one life. -/
+def ROS_006_R : CardDef :=
+  let chant := Effect.prim (.createToken .controller ARC.runechantToken.id 1)
+  { meldWithLife ROS_006_R_meta (.seqL [chant, chant]) with status := .full }
+
 /-- Heartbeat of Candlehold gains one life three times. -/
 def ROS_016_B : CardDef := { WTR.draftCard ROS_016_B_meta [] (some {
     body := .seqL (List.replicate 3 (.prim (.gainLife .controller (.const 1)))) }) with status := .full }
@@ -135,7 +152,7 @@ def perforatedTokenCardIds : List CardId := [ELE.ELE_109.id, ELE.ELE_110.id, ARC
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
+  ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
   ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
   ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,

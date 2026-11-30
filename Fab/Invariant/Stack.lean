@@ -61,18 +61,22 @@ theorem priority_all_passed_ends_action_phase {s : GameState} {p : PlayerId} {pa
 /-- **I9** (Stack LIFO push): playing a card moves it to the top (head) of `Zone.stack`
 (CR 5.1.1b). -/
 theorem playCard_pushes_stack_top {s s1 sOut : GameState} {p : PlayerId} {passCount : Nat}
-    {rest : List Frame} {id layerId : ObjId} {es : List Event}
+    {rest : List Frame} {id layerId : ObjId} {es : List Event} {asInstant : Bool} {mode : MeldMode}
     (hp : s.pending = .priority p passCount :: rest)
-    (hcan : canPlayCard s p id = true)
+    (hcan : canPlayCard s p id asInstant mode = true)
     (hm : moveObj s id .stack .top false = some (s1, layerId))
-    (happ : applyFrame s ⟨.player p, .playCard id⟩ = some (sOut, es)) :
+    (happ : applyFrame s ⟨.player p, .playCard id asInstant mode⟩ = some (sOut, es)) :
     sOut.zone .stack = layerId :: s.zone .stack := by
   unfold applyFrame at happ
   rw [hp] at happ
   dsimp only at happ
   simp only [hcan, and_self, ↓reduceIte, hm, Option.some.injEq, Prod.mk.injEq] at happ
   obtain ⟨rfl, _⟩ := happ
-  change s1.zone .stack = layerId :: s.zone .stack
+  have hzone (f : Object → Object) : (updateSingleObject s1 layerId f).zone .stack = s1.zone .stack := by
+    unfold updateSingleObject
+    split <;> rfl
+  change (updateSingleObject s1 layerId _).zone .stack = layerId :: s.zone .stack
+  rw [hzone]
   unfold moveObj at hm
   split at hm
   · rename_i src o hloc ho

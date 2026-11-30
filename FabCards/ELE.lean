@@ -77,9 +77,32 @@ def ELE_110 : CardDef :=
       .prim (.destroy .self_), .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink ] }]
     with status := .full }
 
+/-- Earthlore Surge, red. -/
+def ELE_137_R : CardDef := { WTR.nextAttackCardPower ELE_137_R_meta .attackAction 5 with status := .full }
+
+/-- Earthlore Surge, yellow. -/
+def ELE_138_Y : CardDef := { WTR.nextAttackCardPower ELE_138_Y_meta .attackAction 4 with status := .full }
+
+/-- Earthlore Surge, blue. -/
+def ELE_139_B : CardDef := { WTR.nextAttackCardPower ELE_139_B_meta .attackAction 3 with status := .full }
+
+/-- Burgeoning, red. -/
+def ELE_134_R : CardDef :=
+  { WTR.arsenalAttackPower ELE_134_R_meta 1 with status := .full }
+
+/-- Burgeoning, yellow. -/
+def ELE_135_Y : CardDef :=
+  { WTR.arsenalAttackPower ELE_135_Y_meta 1 with status := .full }
+
+/-- Burgeoning, blue. -/
+def ELE_136_B : CardDef :=
+  { WTR.arsenalAttackPower ELE_136_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [ELE_109, ELE_110, ELE_128_R, ELE_129_Y, ELE_130_B, ELE_160_R, ELE_161_Y, ELE_162_B,
+  [
+  ELE_134_R, ELE_135_Y, ELE_136_B,ELE_109, ELE_110, ELE_128_R, ELE_129_Y, ELE_130_B, ELE_137_R, ELE_138_Y, ELE_139_B,
+   ELE_160_R, ELE_161_Y, ELE_162_B,
    ELE_189_R, ELE_190_Y, ELE_191_B, ELE_192_R, ELE_193_Y, ELE_194_B, ELE_204, ELE_235]
 
 /-- Logical cards first printed in the Tales of Aria release. -/

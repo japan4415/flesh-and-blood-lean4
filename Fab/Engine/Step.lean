@@ -67,9 +67,10 @@ def legalFrameActions (s : GameState) : List Action :=
     equips ++ toDeck ++ done
   | .priority p _ :: _ =>
     let candidates := playCardCandidateIds s p
-    let modes := candidates.flatMap fun id => [(id, false), (id, true)]
-    let plays := (modes.filter fun play => canPlayCard s p play.1 play.2).map
-      fun play => ⟨.player p, .playCard play.1 play.2⟩
+    let choices := candidates.flatMap fun id =>
+      [MeldMode.left, .right, .both].flatMap fun mode => [(id, false, mode), (id, true, mode)]
+    let plays := (choices.filter fun (id, instant, mode) => canPlayCard s p id instant mode).map
+      fun (id, instant, mode) => ⟨.player p, .playCard id instant mode⟩
     let weapons := ((weaponAttackCandidateIds s p).filter (canAttackWithWeapon s p)).map
       fun wid => ⟨.player p, .attackWeapon wid⟩
     let abilities := (availableActivations s p).map fun (source, index, target, secondTarget) =>
