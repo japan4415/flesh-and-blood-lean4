@@ -1654,9 +1654,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (deckBottomOrder (s.zone deck) ids), [], [])
     else (s, [], [])
-  | .putHandAndArsenalOnDeckBottom pref =>
+  | .putHeldCardsOnDeckBottom pref includeHand =>
     let player := evalPlayerRef s ctrl pref
-    let cards := s.zone (.player player .hand) ++ s.zone (.player player .arsenal)
+    let hand := if includeHand then s.zone (.player player .hand) else []
+    let cards := hand ++ s.zone (.player player .arsenal)
     let choice : DeckSearchChoice :=
       { destination := .player player .deck, reveal := false, mayFail := false
         shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom cards.length) }
@@ -2043,7 +2044,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ | putHandAndArsenalOnDeckBottom _ =>
+  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -2387,7 +2388,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ | putHandAndArsenalOnDeckBottom _ =>
+  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ =>
     exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
@@ -2604,6 +2605,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addDefense d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .addIntellect d => some (.addIntellect d)
       | .additionalWeaponAttack => some .allowWeaponAttack
+      | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
       | .onlyPlayFromArsenal =>
         match scope with
         | .player _ => some .onlyPlayFromArsenal
@@ -2651,6 +2653,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _ => .obj src
         | .obj .currentAttack, .allowWeaponAttack =>
           (((s.combat.bind CombatChain.activeLink?).bind (·.attackSource)).map EffectTarget.obj).getD (.objects [])
+        | .paidAttack id, .allowSecondWeaponAttack =>
+          match (s.obj? id).map Object.kind with
+          | some (ObjectKind.attackProxy weapon _) => .obj weapon
+          | _ => .objects []
         | .player player, .addCostRes _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _
@@ -2805,6 +2811,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .custom _ _ :: more =>
     ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .unlessPayResources pref amount otherwise :: more =>
+    let payment : EffectResourcePayment :=
+      { payer := evalPlayerRef s ctrl pref, controller := ctrl, source := src,
+        fromArsenal, env, amount, otherwise }
+    ({ s with pending := .chooseEffectPayment payment :: .run ctrl src fromArsenal env more :: rest }, [])
 
 /-- **L4** (`WF` preservation for `interpRunStep`): stepping any `Effect` preserves `WF`. -/
 theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -2817,7 +2828,8 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _ =>
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
+    | unlessPayResources _ _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -2846,7 +2858,8 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _ =>
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
+    | unlessPayResources _ _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -2876,7 +2889,8 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _ =>
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
+    | unlessPayResources _ _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -2910,7 +2924,8 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _ =>
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
+    | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref

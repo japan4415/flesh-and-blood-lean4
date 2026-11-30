@@ -725,6 +725,21 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 intro l; induction l with | nil => rfl | cons x xs ih => simp [hne, ih]
               rw [hnil, hnil]
           | choosePlayWeapon _ _ _ _ _ _ | chooseOptionalPlayCost _ _ _ _ _ _ => rfl
+          | chooseEffectPayment payment =>
+            dsimp only
+            by_cases hp : payment.payer = p
+            · have heq : potentialResourceEnergy s1 payment.payer = potentialResourceEnergy s2 payment.payer := by
+                unfold potentialResourceEnergy pitchableCards
+                rw [hp, h.visibleZones _ (by simp [Zone.isSecretTo]), funext h.canPitchCard_eq]
+                have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+                simp only [hface, GameState.poolOf, h.pools]
+              have hanswer : canAnswerEffectPayment s1 payment true = canAnswerEffectPayment s2 payment true := by
+                unfold canAnswerEffectPayment
+                rw [heq]
+              rw [hanswer]
+            · have hp' : (Actor.player payment.payer == Actor.player p) = false := by simp [hp]
+              by_cases h1 : canAnswerEffectPayment s1 payment true = true <;>
+                by_cases h2 : canAnswerEffectPayment s2 payment true = true <;> simp [h1, h2, hp']
           | chooseGraveyardCost _ _ _ _ _ _ | chooseVariableResources _ _ _ _ _ _ _ => rfl
           | chooseHandCardCost q _ _ _ cost =>
             dsimp only
@@ -804,7 +819,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
           | payRandomDiscard _ _ _ _ _
           | resolveStack | finishResolve _ | combatStep _ _ | gameStateProcess | run _ _ _ _ _
           | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
-          | arcaneDamage _ _ _ _ _ | endTurnCleanup _ | endTurnFinish | flushTriggers => rfl
+          | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers => rfl
       · -- concedeActions
         unfold concedeActions
         rw [h.playerCount]

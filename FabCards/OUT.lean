@@ -201,6 +201,13 @@ def OUT_040_Y : CardDef :=
 def OUT_041_B : CardDef :=
   { diseaseOnHit OUT_041_B_meta OUT_235_meta.id with status := .full }
 
+/-- Bloodrot Pox destroys itself and deals damage unless its controller pays three resources. -/
+def OUT_234 : CardDef :=
+  { WTR.draftCard OUT_234_meta [.triggered .onStartOfEndPhase false none none {
+    body := .seqL [.prim (.destroy .self_),
+      .unlessPayResources .controller 3 (.prim (.dealDamage .generic .controller (.const 2)))] }]
+    with status := .full }
+
 /-- Frailty weakens the afflicted player's weapon and arsenal attacks until it is destroyed. -/
 def OUT_235 : CardDef :=
   { WTR.draftCard OUT_235_meta [
@@ -211,7 +218,7 @@ def OUT_235 : CardDef :=
 /-- Inertia destroys itself and moves the afflicted player's hand and arsenal to their deck. -/
 def OUT_236 : CardDef :=
   { WTR.draftCard OUT_236_meta [.triggered .onStartOfEndPhase false none none {
-    body := .seqL [.prim (.destroy .self_), .prim (.putHandAndArsenalOnDeckBottom .controller)] }]
+    body := .seqL [.prim (.destroy .self_), .prim (.putHeldCardsOnDeckBottom .controller true)] }]
     with status := .full }
 
 /-- Card definitions with native behavior in the simulation database. -/
@@ -221,7 +228,7 @@ def overrides : List CardDef := [
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
   OUT_175, OUT_176, OUT_177, OUT_178, OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
   OUT_201_R, OUT_202_Y, OUT_203_B, OUT_204_R, OUT_205_Y, OUT_206_B,
-  OUT_219_R, OUT_220_Y, OUT_221_B, OUT_235, OUT_236]
+  OUT_219_R, OUT_220_Y, OUT_221_B, OUT_234, OUT_235, OUT_236]
 
 /-- Logical cards first printed in Outsiders and its launch decks. -/
 def outCards : List CardDef :=

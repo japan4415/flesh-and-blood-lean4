@@ -671,6 +671,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
+  · -- chooseEffectPayment pickMay
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · cases h
   · -- chooseModal pickMode
     split at h
     · dsimp only at h
@@ -990,6 +995,15 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     StepPreserves s s' := by
   unfold microStep at h
   split at h
+  · -- payEffectResources
+    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+    unfold payEffectResources
+    dsimp only
+    split
+    · rename_i paid hpaid
+      obtain ⟨hp, _⟩ := spendAssetCost_preserves hwf hok hrb hpaid
+      exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+    · split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- revealLoadouts
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     have hperm : (revealAllLoadouts s).physIds.Perm s.physIds := by rw [revealAllLoadouts_physIds]
@@ -1762,6 +1776,13 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
           simp [Actor.isPlayer]
       | chance | clock | judge =>
         cases kind <;> simp [Actor.isPlayer]
+    | chooseEffectPayment payment =>
+      have hdecline : canAnswerEffectPayment s payment false = true := rfl
+      by_cases ha : canAnswerEffectPayment s payment true = true
+      all_goals
+        cases actor <;> cases kind <;> simp [Actor.isPlayer, ha]
+        rename_i answer
+        cases answer <;> simp [ha, hdecline, eq_comm]
     | chooseModal ctrl _ _ _ modes =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       grind
@@ -1939,7 +1960,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | resolveStack
     | finishResolve _ | combatStep _ _ | gameStateProcess | run _ _ _ _ _
     | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
-    | arcaneDamage _ _ _ _ _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
+    | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
       cases actor with
       | player _ => cases kind <;> simp only [List.not_mem_nil, false_and]
       | chance | clock | judge =>
@@ -2029,7 +2050,7 @@ private theorem stackPendingTrigger_isSome {s : GameState} {p : PlayerId}
     (stackPendingTrigger s p trig hero equipment targets rem rest).isSome = true := by
   simp [stackPendingTrigger, bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 600000 in
 /-- Under `WF` and `OwnerOk`, every legal frame action applies without failing. -/
 theorem applyFrame_isSome {s : GameState} {a : Action}
     (hwf : s.WF) (hok : s.OwnerOk) (hlf : LegalFrame s a) :
@@ -2322,6 +2343,10 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
+    | chooseEffectPayment payment =>
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      obtain ⟨rfl, ha⟩ := hlf
+      simp [ha]
     | chooseModal ctrl _ _ _ modes =>
       cases actor with
       | player q =>
@@ -2538,7 +2563,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
     | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _
     | resolveStack | finishResolve _
     | combatStep _ _ | gameStateProcess | run _ _ _ _ _ | optStep _ _
-    | endPhaseStart _ | endPhaseArsenal _ | returnPitch _ | arcaneDamage _ _ _ _ _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
+    | endPhaseStart _ | endPhaseArsenal _ | returnPitch _ | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
       cases actor <;> cases kind <;> exact False.elim hlf
 
 /-- Under `WF` and `OwnerOk`, every legal action applies without failing. -/
@@ -2601,7 +2626,7 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
               · rfl
               · split <;> rfl
     · split <;> rfl
-  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ => rfl
+  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payEffectResources _ => rfl
   | resolveStack =>
     dsimp only
     split

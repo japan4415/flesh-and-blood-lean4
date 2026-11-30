@@ -258,6 +258,24 @@ structure DiscardContinuation where
   otherwise : Effect
 deriving DecidableEq, Repr
 
+/-- The pending optional resource payment of a resolving effect. -/
+structure EffectResourcePayment where
+  /-- Player paying for the resolving instruction. -/
+  payer : PlayerId
+  /-- Controller of the originating effect, who may differ from the payer. -/
+  controller : PlayerId
+  /-- Source for any effect contingent on non-payment. -/
+  source : ObjId
+  /-- Whether the source was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Numeric bindings available to the contingent effect. -/
+  env : List (VarId × Int)
+  /-- Generic resource cost. -/
+  amount : Nat
+  /-- Instruction to resolve after the offer is declined. -/
+  otherwise : Effect
+deriving DecidableEq, Repr
+
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame
 advanced automatically by `microStep` (design.md §6.2). -/
 inductive Frame where
@@ -388,6 +406,10 @@ inductive Frame where
       (step : ArcaneDamageStep) (combatAttack : Option ObjId := none)
   /-- Decision: pitch a card to pay for the chosen prevention effect (CR 1.14.3). -/
   | choosePreventionPitch (p : PlayerId)
+  /-- Decision: pay to avoid the alternative instruction during resolution (CR 1.14.3). -/
+  | chooseEffectPayment (payment : EffectResourcePayment)
+  /-- Work: pay from the pool or ask the paying player to pitch. -/
+  | payEffectResources (payment : EffectResourcePayment)
 deriving DecidableEq, Repr
 
 /-- Whether a frame is an automatic work frame processed by `microStep`. -/
@@ -413,6 +435,7 @@ def Frame.isWork : Frame → Bool
   | .endTurnFinish => true
   | .flushTriggers => true
   | .arcaneDamage _ _ _ _ _ => true
+  | .payEffectResources _ => true
   | _ => false
 
 end Fab

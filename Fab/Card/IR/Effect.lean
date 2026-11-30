@@ -87,6 +87,8 @@ inductive Trigger where
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
   | onCharge
+  /-- When the controller activates and pays for a weapon attack. -/
+  | onActivateWeaponAttack
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -297,8 +299,8 @@ inductive Prim where
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish up to `n` cards matching `f` from player `p`'s graveyard (MON: Levia / Shadow Brute) (CR 3.3). -/
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
-  /-- Move all cards from hand and arsenal to the player's deck bottom in their chosen order. -/
-  | putHandAndArsenalOnDeckBottom (p : PlayerRef)
+  /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
+  | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -347,6 +349,8 @@ inductive Effect where
   | grant (scope : ModScope) (mod : ContinuousMod) (dur : Duration)
   /-- Rare escape hatch for card-specific logic that does not yet fit IR (design.md §7.1). -/
   | custom (id : CustomId) (args : List String)
+  /-- The affected player may pay generic resources to skip this effect. -/
+  | unlessPayResources (payer : PlayerRef) (cost : Nat) (otherwise : Effect)
 deriving DecidableEq, Repr
 
 /-- Monomorphic list of effects (avoids nested `List Effect` for `DecidableEq`). -/
@@ -419,6 +423,8 @@ inductive ContinuousMod where
   | doubleDamageToHero
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
+  /-- The affected weapon may be used twice during the turn. -/
+  | allowSecondWeaponAttack
 deriving DecidableEq, Repr
 
 end
@@ -472,6 +478,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .bindRevealTopPitch _ _ next _ =>
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
+  | .unlessPayResources _ _ otherwise => otherwise.hasArcaneDamage
   | _ => false
 
 /-- Whether any effect in the sequence can deal arcane damage. -/
