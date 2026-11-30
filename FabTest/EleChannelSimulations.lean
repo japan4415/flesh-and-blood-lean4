@@ -156,4 +156,60 @@ private def frigid : Option Bool := do
 
 #guard frigid == some true
 
+-- ELE175 offers payment for either kind of action card, resumes the
+-- played layer, and needs Lightning material to stay in the arena.
+private def steppe (attackCard printed accept : Bool) : Option Bool := do
+  let aura : CardDef :=
+    { id := ⟨"simulation-lightning-channel-action-go-again"⟩
+      front := { name := "Test action-granting Lightning Channel aura", types := [.action], subtypes := [.aura],
+                 supertypes := [.talent .lightning], defense := some 3,
+                 keywords := [.channel (.talent .lightning), .goAgain],
+                 cost := some { resources := 1, actionPoints := 1 },
+                 abilities := [.triggered .onStartOfEndPhase false none none
+                   { body := .prim (.addCounter .self_ flow (.const 1)) },
+                   .triggered (.onPlayCard { types := [.action] }) false none none { body := .may .nop .nop }] } }
+  let probe : CardDef :=
+    { id := ⟨"simulation-lightning-channel-qualifying-action"⟩
+      front := { name := "Test action paid while Channel is live", types := [.action],
+                 subtypes := if attackCard then [.attack] else [], power := if attackCard then some 2 else none,
+                 keywords := if printed then [.goAgain] else [], cost := some { actionPoints := 1 } } }
+  let quick : CardDef :=
+    { id := ⟨"simulation-lightning-channel-excluded-instant"⟩
+      front := { name := "Test instant excluded from Channel", types := [.instant], cost := some {} } }
+  let correct := pitchMaterial "Test Lightning material for Channel" .lightning
+  let wrong := pitchMaterial "Test Elemental without Lightning" .elemental
+  let (holding, id) ← placeInHand (board [aura, probe, quick, correct, wrong]) payer aura
+  let (withProbe, card) ← placeInHand holding payer probe
+  let (withQuick, instant) ← placeInHand withProbe payer quick
+  let (withCorrect, paidPitch) ← placeCard withQuick payer .pitch correct
+  let (ready, leftover) ← placeCard withCorrect payer .pitch wrong
+  let started ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
+  let [source] ← some (started.zone (.player payer .permanent)) | none
+  let quickPaid ← runActions started [⟨.player payer, .playCard instant⟩]
+  let observed ← runActions quickPaid passBoth
+  let paid ← runActions observed [⟨.player payer, .playCard card⟩]
+  let layer ← (paid.zone .stack).head?
+  let [trigger] ← some paid.pendingTriggers | none
+  let deciding ← runActions paid ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+  let chosen ← runActions deciding [⟨.player payer, .pickMay accept⟩]
+  let funded ← if accept then spendAssetCost chosen payer { resources := 1 } else some chosen
+  let info ← funded.layerMeta.get? layer.n
+  let grant := if attackCard then { info with attackKeywords := [.goAgain] } else { info with goAgain := true }
+  let staged := if accept then { funded with layerMeta := funded.layerMeta.insert layer.n grant } else funded
+  let ended ← if attackCard then do
+    let defending ← runActions staged (passBoth ++ passBoth)
+    runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth ++ passBoth))
+    else runActions staged passBoth
+  let (kept, n1, filterOK) ← channel ended source .lightning true
+  let following := { kept with turn := kept.turn + 2 }
+  let (lost, n2, _) ← channel following source .lightning true
+  return quickPaid.pendingTriggers.isEmpty && (funded.poolOf payer).resources == (if accept then 2 else 3) &&
+    (ended.poolOf payer).actionPoints == (if accept || printed then 1 else 0) &&
+    n1 == 1 && n2 == 2 && filterOK && kept.locate paidPitch == none &&
+    kept.locate leftover == some (.player payer .pitch) &&
+    kept.locate source == some (.player payer .permanent) && lost.locate source == none
+
+#guard [true, false].all fun attack => [true, false].all fun printed =>
+  [true, false].all fun accept => steppe attack printed accept == some true
+
 end FabTest.EleChannelSimulations

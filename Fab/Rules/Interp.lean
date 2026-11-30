@@ -953,25 +953,36 @@ theorem applyDamageWithPrevention_ttr (s : GameState) (target : PlayerId)
   · exact ⟨rfl, rfl, id⟩
   · exact settleDamage_ttr _ _ _ _
 
-/-- Arcane Barrier applies only while its sources are public and have their abilities (CR 8.3.8). -/
-def arcaneBarrierEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
-    List ReplacementEffect :=
+/-- Collect optional arcane prevention from public arena sources with their abilities (CR 8.3.8, 8.3.11). -/
+def arenaArcanePrevention (s : GameState) (p : PlayerId) (firstAvailableId : Nat)
+    (keywordEffect : KeywordInst → Option ReplacementAction) : List ReplacementEffect :=
   let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
-  let barriers := sources.flatMap fun source =>
+  let matching := sources.flatMap fun source =>
     if !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
       match s.characteristics source with
       | some chars =>
         if chars.controller == p && !chars.abilitiesLost then
-          chars.keywords.filterMap fun
-            | .arcaneBarrier (n + 1) => some (source, n + 1)
-            | _ => none
+          (chars.keywords.filterMap keywordEffect).map (source, ·)
         else []
       | none => []
   let firstId := s.activeReplacements.foldl (fun id effect => max id (effect.id + 1))
     (max s.nextTimestamp firstAvailableId)
-  barriers.zipIdx.map fun ((source, cost), index) =>
-    { id := firstId + index, source, controller := p, stage := .prevention,
-      action := .arcaneBarrierPrevent cost, optional := true }
+  matching.zipIdx.map fun ((source, action), index) =>
+    { id := firstId + index, source, controller := p, stage := .prevention, action, optional := true }
+
+/-- Arcane Barrier offers a resource payment for each applicable keyword (CR 8.3.8). -/
+def arcaneBarrierEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
+    List ReplacementEffect :=
+  arenaArcanePrevention s p firstAvailableId fun
+    | .arcaneBarrier (n + 1) => some (.arcaneBarrierPrevent (n + 1))
+    | _ => none
+
+/-- Spellvoid offers destruction of its source instead of a resource payment (CR 8.3.11). -/
+def spellvoidEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
+    List ReplacementEffect :=
+  arenaArcanePrevention s p firstAvailableId fun
+    | .spellvoid (n + 1) => some (.spellvoidPrevent (n + 1))
+    | _ => none
 
 /-- Resource cost of a paid prevention effect (CR 8.3.8). -/
 def preventionResourceCost (effect : ReplacementEffect) : Nat :=
@@ -989,7 +1000,9 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let replacements := activeDamageReplacements s p
     let firstAvailableId := replacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
     let barriers := if kind == .arcane then arcaneBarrierEffects s p firstAvailableId else []
-    let effects := replacements ++ barriers
+    let nextId := (barriers.getLast?.map (fun effect => effect.id + 1)).getD firstAvailableId
+    let spellvoid := if kind == .arcane then spellvoidEffects s p nextId else []
+    let effects := replacements ++ barriers ++ spellvoid
     let proposed : ReplacementState := { event := .damage p kind amount, damageSource := origin, batch }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects proposed)
@@ -1000,7 +1013,9 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       match effect.action with
       | .fixedPrevent _ | .wardPrevent _ | .shieldPrevent _ (some _) => true
       | _ => false
-    if batch.isSome || !barriers.isEmpty || (canRequireOrder && candidates.length > 1) then
+    let hasSpellvoid := candidates.any fun effect =>
+      match effect.action with | .spellvoidPrevent _ => true | _ => false
+    if batch.isSome || !barriers.isEmpty || hasSpellvoid || (canRequireOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
     else none
 
@@ -1014,7 +1029,7 @@ def nextArcaneBatchFrame (s : GameState) (batch : ArcaneDamageBatch) : List Fram
 
 /-- Whether public board state presents a possible replacement for arcane damage to a hero. -/
 def hasArcaneReplacement (s : GameState) (target : PlayerId) (amount : Nat) : Bool :=
-  !((arcaneBarrierEffects s target).isEmpty) ||
+  !(arcaneBarrierEffects s target).isEmpty || !(spellvoidEffects s target).isEmpty ||
     (activeDamageReplacements s target).any fun effect =>
       let offer : ReplacementState :=
         { event := .damage target .arcane amount, availResources := (s.poolOf target).totalEnergy }
