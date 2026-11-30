@@ -47,4 +47,57 @@ private def repeatWeaponAttack (oncePerTurn : Bool) : Option Bool := do
 #guard repeatWeaponAttack false == some true
 #guard repeatWeaponAttack true == some true
 
+-- CRU025 motivates combining a paid destruction, a turn-wide keyword filter, and Temper
+-- (CR 5.2.2, 6.2, 8.3.5, 8.3.10).
+private def crushOnlyBonus : Option Bool := do
+  let equipment : CardDef :=
+    { id := ⟨"simulation-crush-equipment"⟩
+      front := { name := "Test arm equipment", types := [.equipment], subtypes := [.arms]
+                 defense := some 2, keywords := [.temper]
+                 abilities := [.activated .action false { actionPoints := 1, resources := 3 }
+                   [{ cost := .destroySelf }] none true
+                   { body := .grant (.allAttacks { keywords := [.crush] })
+                       (.addPower (.const 2)) .thisTurn }] } }
+  let strike (id : String) (keywords : List KeywordInst) : CardDef :=
+    { id := ⟨id⟩
+      front := { name := "Test attack", types := [.action], subtypes := [.attack], power := some 5
+                 cost := some { actionPoints := 1 }, keywords := keywords } }
+  let crush := strike "simulation-crush-attack" [.crush, .goAgain]
+  let plain := strike "simulation-non-crush-attack" []
+  let initial : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[equipment, crush, plain]⟩, turn := 3
+      active := some payer, phase := .actionPhase, turnOrder := [payer, opponent]
+      pending := [.priority payer 0] }
+  let funded := ((initial.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 3 }
+  let (equipped, equipId) ← placeCard funded payer .arms equipment
+  let (onChain, armorId) ← moveObj equipped equipId .combatChain .top false
+  let (wornOnce, _) := applyEquipmentWear onChain armorId
+  let (defendedAgain, armorAgain) ← moveObj wornOnce armorId .combatChain .top false
+  let (wornOut, _) := applyEquipmentWear defendedAgain armorAgain
+  let graveyard := Zone.player payer .graveyard
+  let destroyed (state : GameState) := (state.zone graveyard).any fun id =>
+    (state.cardDefOf? id).any (·.id == equipment.id)
+  let paid ← runActions equipped [⟨.player payer, .activateAbility equipId 0 none⟩]
+  let buffed ← runActions paid passBoth
+  let attackWith (state : GameState) (card : CardDef) : Option (GameState × Nat) := do
+    let (ready, id) ← placeInHand state payer card
+    let announce : Action := ⟨.player payer, .playCard id⟩
+    let defending ← runActions ready (announce :: (passBoth ++ passBoth))
+    let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth)
+    let resolved ← runActions defending finish
+    let link ← resolved.combat.bind CombatChain.activeLink?
+    return (resolved, link.damageDealt)
+  let (first, firstDamage) ← attackWith buffed crush
+  let (second, secondDamage) ← attackWith first crush
+  let (_, plainDamage) ← attackWith buffed plain
+  let (_, expiredDamage) ← attackWith (buffed.expireEffects .thisTurn) crush
+  return objEffectiveDefense wornOnce armorId == some 1 && destroyed wornOut &&
+    destroyed paid && paid.activeEffects.isEmpty &&
+    (paid.poolOf payer).resources == 0 && (paid.poolOf payer).actionPoints == 0 &&
+    (buffed.poolOf payer).actionPoints == 1 && first.turn == second.turn &&
+    [firstDamage, secondDamage, plainDamage, expiredDamage] == [7, 7, 5, 5]
+
+#guard crushOnlyBonus == some true
+
 end FabTest.CruGuardianSimulations
