@@ -37,6 +37,7 @@ public import FabTest.CruGenericSimulations
 public import FabTest.MonCatalog
 public import FabTest.MonIllusionistSimulations
 public import FabTest.MonShadowSimulations
+public import FabTest.MonAuraSimulations
 
 /-!
 # FabTest
