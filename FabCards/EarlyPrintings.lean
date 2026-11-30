@@ -1,6 +1,7 @@
 module
 
 public import Fab.Core.Ids
+public import FabCards.CRU.Meta
 
 /-!
 # Early printings
@@ -169,19 +170,19 @@ def earlyPrintingCardId? : String → Option CardId
   | "RNR031" => some ⟨"WTR_225"⟩
   -- Mighty Ape special-use promo, distributed at Auckland Armageddon in October 2019.
   | "LSS002" | "LSS002-P" => some ⟨"LSS_002_Y"⟩
-  -- 2019 The Calling prize and participation printings.
-  | "FAB001" | "FAB001-P" => some ⟨"WTR_150"⟩
+  -- The Calling and Road to Nationals prize printings, and 2019 participation heroes.
+  | "FAB001" | "FAB001-P" | "FAB002" | "FAB002-P" => some ⟨"WTR_150"⟩
   | "HER005" | "HER005-P" => some ⟨"WTR_002"⟩
   | "HER006" | "HER006-P" => some ⟨"WTR_039"⟩
   | "HER007" | "HER007-P" => some ⟨"WTR_077"⟩
   | "HER008" | "HER008-P" => some ⟨"WTR_114"⟩
-  -- Cold foil hero participation printings from the 2020 Auckland Calling.
-  | "HER001" | "HER001-P" => some ⟨"WTR_001"⟩
-  | "HER002" | "HER002-P" => some ⟨"WTR_038"⟩
-  | "HER003" | "HER003-P" => some ⟨"WTR_076"⟩
-  | "HER004" | "HER004-P" => some ⟨"WTR_113"⟩
+  -- Adult WTR heroes from the 2020 Auckland Calling and CRU purchase promotions.
+  | "HER001" | "HER001-P" | "HER021" | "HER021-P" => some ⟨"WTR_001"⟩
+  | "HER002" | "HER002-P" | "HER022" | "HER022-P" => some ⟨"WTR_038"⟩
+  | "HER003" | "HER003-P" | "HER023" | "HER023-P" => some ⟨"WTR_076"⟩
+  | "HER004" | "HER004-P" | "HER024" | "HER024-P" => some ⟨"WTR_113"⟩
   | "ARC000" => some ⟨"ARC_000_B"⟩
-  | "ARC001" | "HER017" | "HER017-P" => some ⟨"ARC_001"⟩
+  | "ARC001" | "HER017" | "HER017-P" | "HER009" | "HER009-P" => some ⟨"ARC_001"⟩
   | "ARC002" | "HER013" | "HER013-P" => some ⟨"ARC_002"⟩
   | "ARC003" | "LGS009" | "LGS009-P" => some ⟨"ARC_003"⟩
   | "ARC004" => some ⟨"ARC_004"⟩
@@ -218,9 +219,9 @@ def earlyPrintingCardId? : String → Option CardId
   | "ARC035" => some ⟨"ARC_035_Y"⟩
   | "ARC036" => some ⟨"ARC_036_R"⟩
   | "ARC037" => some ⟨"ARC_037_B"⟩
-  | "ARC038" | "HER018" | "HER018-P" => some ⟨"ARC_038"⟩
+  | "ARC038" | "HER018" | "HER018-P" | "HER010" | "HER010-P" => some ⟨"ARC_038"⟩
   | "ARC039" | "HER014" | "HER014-P" => some ⟨"ARC_039"⟩
-  | "ARC040" => some ⟨"ARC_040"⟩
+  | "ARC040" | "LGS010" | "LGS010-P" => some ⟨"ARC_040"⟩
   | "ARC041" => some ⟨"ARC_041"⟩
   | "ARC042" => some ⟨"ARC_042"⟩
   | "ARC043" => some ⟨"ARC_043_R"⟩
@@ -252,12 +253,12 @@ def earlyPrintingCardId? : String → Option CardId
   | "ARC069" => some ⟨"ARC_069_R"⟩
   | "ARC070" => some ⟨"ARC_070_Y"⟩
   | "ARC071" => some ⟨"ARC_071_B"⟩
-  | "ARC072" => some ⟨"ARC_072_R"⟩
+  | "ARC072" | "LGS014" | "LGS014-P" => some ⟨"ARC_072_R"⟩
   | "ARC073" => some ⟨"ARC_073_Y"⟩
   | "ARC074" => some ⟨"ARC_074_B"⟩
-  | "ARC075" | "HER019" | "HER019-P" => some ⟨"ARC_075"⟩
+  | "ARC075" | "HER019" | "HER019-P" | "HER011" | "HER011-P" => some ⟨"ARC_075"⟩
   | "ARC076" | "HER015" | "HER015-P" => some ⟨"ARC_076"⟩
-  | "ARC077" | "ARC077-T" => some ⟨"ARC_077"⟩
+  | "ARC077" | "ARC077-T" | "LGS011" | "LGS011-P" => some ⟨"ARC_077"⟩
   | "ARC078" | "ARC078-L" => some ⟨"ARC_078"⟩
   | "ARC079" => some ⟨"ARC_079"⟩
   | "ARC080" => some ⟨"ARC_080_R"⟩
@@ -268,7 +269,7 @@ def earlyPrintingCardId? : String → Option CardId
   | "ARC085" => some ⟨"ARC_085_R"⟩
   | "ARC086" => some ⟨"ARC_086_Y"⟩
   | "ARC087" => some ⟨"ARC_087_B"⟩
-  | "ARC088" => some ⟨"ARC_088_R"⟩
+  | "ARC088" | "LGS015" | "LGS015-P" => some ⟨"ARC_088_R"⟩
   | "ARC089" => some ⟨"ARC_089_Y"⟩
   | "ARC090" => some ⟨"ARC_090_B"⟩
   | "ARC091" => some ⟨"ARC_091_R"⟩
@@ -293,9 +294,9 @@ def earlyPrintingCardId? : String → Option CardId
   | "ARC110" => some ⟨"ARC_110_Y"⟩
   | "ARC111" => some ⟨"ARC_111_B"⟩
   | "ARC112" | "ARC112-T" => some ⟨"ARC_112"⟩
-  | "ARC113" | "HER020" | "HER020-P" => some ⟨"ARC_113"⟩
+  | "ARC113" | "HER020" | "HER020-P" | "HER012" | "HER012-P" => some ⟨"ARC_113"⟩
   | "ARC114" | "HER016" | "HER016-P" => some ⟨"ARC_114"⟩
-  | "ARC115" => some ⟨"ARC_115"⟩
+  | "ARC115" | "LGS012" | "LGS012-P" => some ⟨"ARC_115"⟩
   | "ARC116" => some ⟨"ARC_116"⟩
   | "ARC117" => some ⟨"ARC_117"⟩
   | "ARC118" => some ⟨"ARC_118_R"⟩
@@ -327,7 +328,7 @@ def earlyPrintingCardId? : String → Option CardId
   | "ARC144" => some ⟨"ARC_144_R"⟩
   | "ARC145" => some ⟨"ARC_145_Y"⟩
   | "ARC146" => some ⟨"ARC_146_B"⟩
-  | "ARC147" => some ⟨"ARC_147_R"⟩
+  | "ARC147" | "LGS016" | "LGS016-P" => some ⟨"ARC_147_R"⟩
   | "ARC148" => some ⟨"ARC_148_Y"⟩
   | "ARC149" => some ⟨"ARC_149_B"⟩
   | "ARC150" => some ⟨"ARC_150"⟩
@@ -400,7 +401,22 @@ def earlyPrintingCardId? : String → Option CardId
   | "ARC217" => some ⟨"ARC_217_B"⟩
   -- Arcane Rising reprint of the existing WTR resource.
   | "ARC218" => some ⟨"WTR_224_Y"⟩
-  | _ => none
+  -- Early prize printings and the limited-event reference cards.
+  | "HER000" | "HER000-P" => some ⟨"IRA_001"⟩
+  | "FAB003" | "FAB003-P" => some ⟨"WTR_004"⟩
+  | "FAB004" | "FAB004-P" => some ⟨"WTR_041"⟩
+  | "FAB005" | "FAB005-P" => some ⟨"WTR_079"⟩
+  | "FAB006" | "FAB006-P" => some ⟨"WTR_116"⟩
+  | "FAB007" | "FAB007-P" => some ⟨"ARC_150"⟩
+  | "XXX001" => some ⟨"WTR_114"⟩
+  | "XXX002" => some ⟨"WTR_039"⟩
+  | "XXX003" => some ⟨"WTR_002"⟩
+  | "XXX004" => some ⟨"WTR_077"⟩
+  | "XXX005" => some ⟨"WTR_003"⟩
+  | "XXX006" => some ⟨"WTR_040"⟩
+  | "XXX007" => some ⟨"WTR_115"⟩
+  | "XXX008" => some ⟨"WTR_078"⟩
+  | number => CRU.Meta.printingCardId? number
 
 end FabCards
 

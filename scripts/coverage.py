@@ -70,7 +70,7 @@ def report(sources: list[tuple[pathlib.Path, pathlib.Path]]) -> tuple[str, list[
         cards = []
         for card in payload["cards"]:
             identity = card.get("unique_id") or card["card_id"]
-            if identity not in seen:
+            if "reprint_of" not in card and identity not in seen:
                 cards.append(card)
                 seen.add(identity)
         statuses, custom = scan_statuses(lean, [card["card_id"] for card in cards])
@@ -115,7 +115,7 @@ def main() -> int:
     args = parser.parse_args()
     sources = [
         (pathlib.Path(f"data/normalized/{code.lower()}_cards.json"), pathlib.Path(f"FabCards/{code}.lean"))
-        for code in ("WTR", "ARC")
+        for code in ("WTR", "ARC", "CRU")
     ]
     if args.data is not None or args.lean is not None:
         wtr_data, wtr_lean = sources[0]

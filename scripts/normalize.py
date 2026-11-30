@@ -104,6 +104,7 @@ SUBTYPE_MAP = {
     "Scythe": "scythe",
     "Staff": "staff",
     "Sword": "sword",
+    "Trap": "trap",
     "2H": "twoHanded",
     "Wrench": "wrench",
     "Young": "young",
@@ -112,7 +113,7 @@ SUBTYPE_MAP = {
 PITCH_SUFFIX = {1: ("R", "red"), 2: ("Y", "yellow"), 3: ("B", "blue")}
 
 # Effect keywords (CR 8.5) that the-fab-cube puts in card_keywords but belong in IR Prim.
-EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform"}
+EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate"}
 
 
 def parse_opt_int(val: object) -> int | None:
@@ -224,6 +225,7 @@ def normalize_card(card: dict) -> dict:
 
     text = (card.get("functional_text_plain") or "").strip()
     text_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+    variable_power = card.get("power") == "X"
 
     card_id = make_card_id(card["primary_print_id"], pitch)
 
@@ -239,7 +241,8 @@ def normalize_card(card: dict) -> dict:
         "pitch": pitch,
         "cost": cost,
         **({"variable_cost_factor": variable_factor} if variable_factor else {}),
-        "power": parse_opt_int(card.get("power")),
+        "power": None if variable_power else parse_opt_int(card.get("power")),
+        **({"variable_power": True} if variable_power else {}),
         "defense": parse_opt_int(card.get("defense")),
         "intellect": parse_opt_int(card.get("intelligence")),
         "life": parse_opt_int(card.get("health")),

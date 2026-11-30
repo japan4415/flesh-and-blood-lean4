@@ -136,6 +136,8 @@ inductive Subtype where
   | wrench
   /-- Young hero subtype (Blitz / Limited). -/
   | young
+  /-- Trap subtype (CR 2.16). -/
+  | trap
 deriving DecidableEq, Repr, Hashable
 
 /-- Map an armor subtype to its corresponding `EquipSlot`, if any. -/

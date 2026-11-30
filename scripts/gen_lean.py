@@ -26,6 +26,8 @@ def lean_str(s: str) -> str:
 
 def lean_docstring(card: dict) -> str:
     header = f"{card['name']} ({card['primary_print_id']} — {card['type_text']})"
+    if card.get("variable_power"):
+        header += " · printed power X"
     if "functional_text" not in card:
         return f"/-- {header} -/"
     text = card["functional_text"] or "(No functional text)"
@@ -126,7 +128,8 @@ def fmt_card_def(card: dict) -> str:
 def render_meta_module(payload: dict) -> str:
     set_code = payload["set_code"]
     commit = (payload.get("source_commit") or "unknown")[:12]
-    cards = payload["cards"]
+    catalog = payload["cards"]
+    cards = [card for card in catalog if "reprint_of" not in card]
 
     parts = [
         "module",
@@ -157,6 +160,21 @@ def render_meta_module(payload: dict) -> str:
         f"/-- All {len(cards)} generated {set_code} metadata card definitions. -/\n"
         f"def allMeta : List CardDef := [\n  {id_list}\n]\n"
     )
+    if all("printing_ids" in card for card in catalog):
+        printings = sorted(
+            (number, card.get("reprint_of", card["card_id"]))
+            for card in catalog
+            for number in card["printing_ids"]
+        )
+        if len({number for number, _ in printings}) != len(printings):
+            raise ValueError(f"Duplicate {set_code} printing number")
+        lines = [
+            f"/-- Resolve a {set_code} collector number to its stable logical card identifier. -/",
+            "def printingCardId? : String → Option CardId",
+            *(f"  | {lean_str(number)} => some ⟨{lean_str(cid)}⟩" for number, cid in printings),
+            "  | _ => none\n",
+        ]
+        parts.append("\n".join(lines))
     parts.append(f"end FabCards.{set_code}.Meta\n")
     parts.append("end\n")
     return "\n".join(parts)
@@ -176,6 +194,7 @@ def main() -> int:
     payload = json.loads(pathlib.Path(args.in_path).read_text(encoding="utf-8"))
     rendered = render_meta_module(payload)
     out_path = pathlib.Path(args.out_path)
+    definition_count = sum("reprint_of" not in card for card in payload["cards"])
 
     if args.check:
         if not out_path.exists():
@@ -183,14 +202,14 @@ def main() -> int:
             return 1
         existing = out_path.read_text(encoding="utf-8")
         if existing != rendered:
-            print(f"STALE generated file: {out_path} (run python3 scripts/gen_lean.py)", file=sys.stderr)
+            print(f"STALE generated file: {out_path} (run uv run scripts/gen_lean.py)", file=sys.stderr)
             return 1
-        print(f"gen_lean --check: OK ({out_path}, {payload['card_count']} cards)")
+        print(f"gen_lean --check: OK ({out_path}, {definition_count} definitions)")
         return 0
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(rendered, encoding="utf-8")
-    print(f"Generated {out_path} ({payload['card_count']} cards)")
+    print(f"Generated {out_path} ({definition_count} definitions)")
     return 0
 
 
