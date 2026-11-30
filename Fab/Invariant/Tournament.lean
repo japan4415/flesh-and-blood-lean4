@@ -349,9 +349,8 @@ theorem createTokens_ttr (p : PlayerId) (tokId : CardId) :
   | 0, _ => ⟨rfl, rfl, rfl⟩
   | n + 1, s => by
     unfold createTokens
-    dsimp only
     cases ha : addObject s (.player p .permanent)
-        { kind := .token tokId, owner := p, controller := p, timestamp := ⟨s.nextTimestamp⟩ } .top with
+        (enteringToken s p tokId false) .top with
     | none => exact ⟨rfl, rfl, rfl⟩
     | some res =>
       have h1 := addObject_turn_tournament_result ha
@@ -585,21 +584,31 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
       split <;> exact ⟨rfl, rfl, rfl⟩
     · cases h
   · split at h
-    · split at h
+    · rename_i p _
+      let discarded := discardManyObjs s p [payment.source]
+      change (if discarded.2.isEmpty then none else some (queueRuleEventTriggers discarded.1 discarded.2,
+        discarded.2)) = some (paid, events) at h
+      split at h
       · cases h
-        exact ⟨rfl, rfl, rfl⟩
-      · rename_i kind n _
-        split at h
+      · cases h
+        obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [payment.source] s
+        exact ⟨ht, htn, hr⟩
+    · split at h
+      · split at h
         · cases h
-          let remove := fun obj : Object => obj.removeCounterVal kind n
-          let paid := updateSingleObject s payment.source remove
-          change paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result
-          exact updateSingleObject_turn_tournament_result s payment.source remove
-        · cases h
-    · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-      cases h
-      obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
-      exact ⟨ht, htn, hr⟩
+          exact ⟨rfl, rfl, rfl⟩
+        · rename_i kind n _
+          split at h
+          · cases h
+            let remove := fun obj : Object => obj.removeCounterVal kind n
+            let paid := updateSingleObject s payment.source remove
+            change paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result
+            exact updateSingleObject_turn_tournament_result s payment.source remove
+          · cases h
+      · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+        cases h
+        obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
+        exact ⟨ht, htn, hr⟩
 
 private theorem payActivationSource_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}

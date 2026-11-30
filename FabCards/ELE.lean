@@ -168,9 +168,22 @@ def ELE_158_Y : CardDef := { icyEncounter ELE_158_Y_meta with status := .full }
 /-- Icy Encounter, blue. -/
 def ELE_159_B : CardDef := { icyEncounter ELE_159_B_meta with status := .full }
 
+/-- Break Ground can trade one arsenal card for a draw on attack. -/
+def breakGround (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none { body := .prim (.privateCardMove .cycleArsenal) }]
+
+/-- Break Ground, red. -/
+def ELE_131_R : CardDef := { breakGround ELE_131_R_meta with status := .full }
+
+/-- Break Ground, yellow. -/
+def ELE_132_Y : CardDef := { breakGround ELE_132_Y_meta with status := .full }
+
+/-- Break Ground, blue. -/
+def ELE_133_B : CardDef := { breakGround ELE_133_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [
+  [ELE_131_R, ELE_132_Y, ELE_133_B,
    ELE_111, ELE_157_R, ELE_158_Y, ELE_159_B,
    ELE_148_R, ELE_149_Y, ELE_150_B,
    ELE_177_R, ELE_178_Y, ELE_179_B,

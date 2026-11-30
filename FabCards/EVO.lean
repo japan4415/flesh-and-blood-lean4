@@ -26,7 +26,7 @@ def EVO_021 : CardDef := { EVO_021_meta with status := .full }
 /-- Offer Galvanize when the card defends. -/
 def galvanizeBlock (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onDefend false none none {
-    body := .prim (.galvanizeDefense 2) }]
+    body := .prim (.galvanize (.defense 2)) }]
 
 /-- Cognition Field, red. -/
 def EVO_117_R : CardDef := { galvanizeBlock EVO_117_R_meta with status := .full }

@@ -154,6 +154,14 @@ public import FabTest.GalvanizeSimulations
 public import FabTest.PrintedRevealSimulations
 public import FabTest.FragmentSimulations
 public import FabTest.MorePrintedAbilities
+public import FabTest.CrankSimulations
+public import FabTest.CogRewardSimulations
+public import FabTest.OptAndDrawSimulations
+public import FabTest.HandActivationSimulations
+public import FabTest.RiseToTheChallengeSimulations
+public import FabTest.PrivateCardSelections
+public import FabTest.PrintedPreparationSimulations
+public import FabTest.SuspenseSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

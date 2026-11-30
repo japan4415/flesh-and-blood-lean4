@@ -117,8 +117,78 @@ def SEA_185 : CardDef := { WTR.draftCard SEA_185_meta [
       body := .grant (.player .controller) .nextNonAttackActionGoAgain .thisTurn }]
   with status := .full }
 
+/-- Golden Cog enters with steam, and consumes one counter or expires at the start of the turn. -/
+def SEA_042 : CardDef :=
+  let destroy := Effect.prim (.destroy .self_)
+  let spend := Effect.prim (.removeCounter .self_ .steam (.const 1))
+  { SEA_042_meta with
+    front :=
+      { SEA_042_meta.front with
+        entryCounters := [(.steam, 1)]
+        abilities := [.triggered .onStartOfTurn false none none {
+          body := .ifThen (.sourceCounterLt .steam 1) destroy (.chooseOneL [spend, destroy]) }] }
+    status := .full }
+
+/-- On defense, Cogwerx Tinker Rings make one Golden Cog before Blade Break applies. -/
+def SEA_008 : CardDef := { WTR.draftCard SEA_008_meta [
+    .triggered .onDefend false none none { body := .prim (.createToken .controller SEA_042.id 1) }]
+  with status := .full }
+
+/-- A defender can destroy one controlled Item to create a Golden Cog. -/
+def galvanizeCog (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .prim (.galvanize (.token SEA_042.id)) }]
+
+/-- Goldwing Turbine prepares the next Mechanologist attack and creates one Golden Cog. -/
+def goldwingTurbine (base : CardDef) (bonus : Int) : CardDef :=
+  let target : CardFilter := { supertypes := [.class_ .mechanologist] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack target) (.addPower (.const bonus)) .thisTurn,
+    .prim (.createToken .controller SEA_042.id 1) ] })
+
+/-- Teeth of the Cog, red. -/
+def SEA_030_R : CardDef := { galvanizeCog SEA_030_R_meta with status := .full }
+
+/-- Teeth of the Cog, yellow. -/
+def SEA_031_Y : CardDef := { galvanizeCog SEA_031_Y_meta with status := .full }
+
+/-- Teeth of the Cog, blue. -/
+def SEA_032_B : CardDef := { galvanizeCog SEA_032_B_meta with status := .full }
+
+/-- Tough Old Wrench, red. -/
+def SEA_033_R : CardDef := { galvanizeCog SEA_033_R_meta with status := .full }
+
+/-- Tough Old Wrench, yellow. -/
+def SEA_034_Y : CardDef := { galvanizeCog SEA_034_Y_meta with status := .full }
+
+/-- Tough Old Wrench, blue. -/
+def SEA_035_B : CardDef := { galvanizeCog SEA_035_B_meta with status := .full }
+
+/-- Goldwing Turbine, red. -/
+def SEA_036_R : CardDef := { goldwingTurbine SEA_036_R_meta 3 with status := .full }
+
+/-- Goldwing Turbine, yellow. -/
+def SEA_037_Y : CardDef := { goldwingTurbine SEA_037_Y_meta 2 with status := .full }
+
+/-- Goldwing Turbine, blue. -/
+def SEA_038_B : CardDef := { goldwingTurbine SEA_038_B_meta 1 with status := .full }
+
+/-- Golden Skywarden can repeat Galvanize after each Golden Cog it destroys. -/
+def SEA_004_Y : CardDef := { WTR.draftCard SEA_004_Y_meta [
+    .triggered .onDefend false none none { body := .prim (.galvanize (.defenseAndGold 1 DYN.DYN_243.id true)) }]
+  with status := .full }
+
+/-- Patch the Hole recovers a card from the controller's arsenal. -/
+def SEA_096 : CardDef := { WTR.draftCard SEA_096_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .prim (.privateCardMove .recoverArsenal) }]
+  with status := .full }
+
 /-- High Seas definitions with native effects. -/
-def overrides : List CardDef := [SEA_185, SEA_094, SEA_097, SEA_182,
+def overrides : List CardDef := [
+  SEA_004_Y, SEA_008, SEA_042, SEA_096,
+  SEA_030_R, SEA_031_Y, SEA_032_B, SEA_033_R, SEA_034_Y, SEA_035_B, SEA_036_R, SEA_037_Y, SEA_038_B,
+  SEA_185, SEA_094, SEA_097, SEA_182,
   SEA_092_B, SEA_102_R, SEA_106_R, SEA_110_R, SEA_126, SEA_127, SEA_128, SEA_129,
   SEA_152_R, SEA_153_Y, SEA_154_B, SEA_166_R, SEA_167_Y, SEA_168_B,
   SEA_229_R, SEA_230_Y, SEA_231_B, SEA_257]

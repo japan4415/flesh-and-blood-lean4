@@ -30,9 +30,15 @@ def MPG_062_Y : CardDef := { clashOfMountains MPG_062_Y_meta with status := .ful
 /-- Clash of Mountains, blue. -/
 def MPG_063_B : CardDef := { clashOfMountains MPG_063_B_meta with status := .full }
 
+/-- Hostile Encroachment gives the attacked hero a draw and a discard on Crush. -/
+def MPG_033_R : CardDef := { WTR.draftCard MPG_033_R_meta [
+    .triggered .onAttackHero false none none { body := .prim (.draw .defendingHero (.const 1)) },
+    .triggered .onCrush false none none { body := .prim (.discardChoice .defendingHero .any (.const 1)) }]
+  with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
-  let overrides := [MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
+  let overrides := [MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.MPG

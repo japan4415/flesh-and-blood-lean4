@@ -1,6 +1,7 @@
 module
 
 public import FabCards.OMN.Meta
+public import FabCards.UPR
 public import FabCards.ARC
 public import FabCards.DYN
 public import FabCards.ELE
@@ -166,10 +167,89 @@ def OMN_033_Y : CardDef := { wardDeparture OMN_033_Y_meta OMN_203.id with status
 /-- Nebulus Cycle leaves a Ponder. -/
 def OMN_035_Y : CardDef := { wardDeparture OMN_035_Y_meta DYN.DYN_244.id with status := .full }
 
+/-- Opt once when Conflicting Thoughts attacks. -/
+def conflictingThoughts (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none { body := .prim (.opt .controller 1) }]
+
+/-- Conflicting Thoughts, red. -/
+def OMN_219_R : CardDef := { conflictingThoughts OMN_219_R_meta with status := .full }
+
+/-- Conflicting Thoughts, yellow. -/
+def OMN_220_Y : CardDef := { conflictingThoughts OMN_220_Y_meta with status := .full }
+
+/-- Conflicting Thoughts, blue. -/
+def OMN_221_B : CardDef := { conflictingThoughts OMN_221_B_meta with status := .full }
+
+/-- The three Duality families can discard themselves to damage a hero and make a Lightning Flow. -/
+def duality (base : CardDef) : CardDef :=
+  let ability := Ability.discardFromHand {
+    targets := [{ kind := .hero }]
+    body := .seqL [.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)),
+      .prim (.createToken .controller OMN_203.id 1)] } 1
+  { base with front := { base.front with abilities := base.front.abilities ++ [ability] } }
+
+/-- Cosmic Duality, red. -/
+def OMN_015_R : CardDef :=
+  { duality OMN_015_R_meta with status := .full }
+
+/-- Cosmic Duality, yellow. -/
+def OMN_016_Y : CardDef :=
+  { duality OMN_016_Y_meta with status := .full }
+
+/-- Cosmic Duality, blue. -/
+def OMN_017_B : CardDef :=
+  { duality OMN_017_B_meta with status := .full }
+
+/-- Voltbound Duality, red. -/
+def OMN_077_R : CardDef :=
+  { duality OMN_077_R_meta with status := .full }
+
+/-- Voltbound Duality, yellow. -/
+def OMN_078_Y : CardDef :=
+  { duality OMN_078_Y_meta with status := .full }
+
+/-- Voltbound Duality, blue. -/
+def OMN_079_B : CardDef :=
+  { duality OMN_079_B_meta with status := .full }
+
+/-- Nebula Duality, red. -/
+def OMN_121_R : CardDef :=
+  { duality (UPR.arcaneToLiving OMN_121_R_meta 3) with status := .full }
+
+/-- Nebula Duality, yellow. -/
+def OMN_122_Y : CardDef :=
+  { duality (UPR.arcaneToLiving OMN_122_Y_meta 2) with status := .full }
+
+/-- Nebula Duality, blue. -/
+def OMN_123_B : CardDef :=
+  { duality (UPR.arcaneToLiving OMN_123_B_meta 1) with status := .full }
+
+/-- Make a Lightning Flow and strengthen the next Runeblade or Lightning attack. -/
+def joltstep (base : CardDef) (bonus : Nat) : CardDef :=
+  let matching : CardFilter := { anySupertypes := [.class_ .runeblade, .talent .lightning] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack matching) (.addPower (.const bonus)) .thisTurn,
+    .prim (.createToken .controller OMN_203.id 1)] })
+
+/-- Electryn Joltstep, red. -/
+def OMN_080_R : CardDef :=
+  { joltstep OMN_080_R_meta 3 with status := .full }
+
+/-- Electryn Joltstep, yellow. -/
+def OMN_081_Y : CardDef :=
+  { joltstep OMN_081_Y_meta 2 with status := .full }
+
+/-- Electryn Joltstep, blue. -/
+def OMN_082_B : CardDef :=
+  { joltstep OMN_082_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides := [
-    OMN_033_Y, OMN_035_Y, OMN_004_R, OMN_007_R, OMN_008_R, OMN_009_R, OMN_010_Y, OMN_011_B,
+    OMN_080_R, OMN_081_Y, OMN_082_B,
+    OMN_015_R, OMN_016_Y, OMN_017_B, OMN_077_R, OMN_078_Y, OMN_079_B,
+    OMN_121_R, OMN_122_Y, OMN_123_B,
+    OMN_219_R, OMN_220_Y, OMN_221_B, OMN_033_Y, OMN_035_Y, OMN_004_R, OMN_007_R, OMN_008_R, OMN_009_R, OMN_010_Y, OMN_011_B,
     OMN_018_R, OMN_019_Y, OMN_020_B, OMN_021_R, OMN_022_Y, OMN_023_B,
     OMN_024_R, OMN_025_Y, OMN_026_B, OMN_044_R, OMN_045_Y, OMN_046_B,
     OMN_056_R, OMN_057_Y, OMN_058_B, OMN_163_R, OMN_164_Y, OMN_165_B, OMN_106_R, OMN_107_Y, OMN_108_B, OMN_133_B, OMN_187_R, OMN_188_Y, OMN_189_B, OMN_203, OMN_209, OMN_210, OMN_211, OMN_212, OMN_230]

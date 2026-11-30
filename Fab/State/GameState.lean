@@ -35,7 +35,7 @@ structure ActivationPayment where
   source : ObjId
   /-- Index of the printed ability on its source. -/
   index : Nat
-  /-- Arena zone of the source at declaration. -/
+  /-- Zone of the activation source at declaration. -/
   origin : Zone
   /-- Owner whose graveyard takes the source if destroyed. -/
   owner : PlayerId

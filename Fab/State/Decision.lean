@@ -206,7 +206,8 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
 def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSearchChoice) : Bool :=
   search.all fun choice =>
     match choice.bottomSelection with
-    | some (.order count) | some (.moveToBottom count) => selected.length == count
+    | some (.order count) => selected.length == count
+    | some (.moveToBottom count) => selected.length == count || (choice.mayFail && selected.isEmpty)
     | _ => choice.mayFail || !selected.isEmpty
 
 /-- A direct deck-bottom selection preserves the order chosen by the player. -/

@@ -250,8 +250,23 @@ def MPW_003 : CardDef := { sharpenAsHala MPW_003_meta with status := .full }
 /-- Hala, young. -/
 def MPW_004 : CardDef := { sharpenAsHala MPW_004_meta with status := .full }
 
+/-- Play the reaction on a weapon attack or spend it from hand to create the printed aura. -/
+def bladeAuraReaction (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.discardFromHand { body := .prim (.createToken .controller token 1) }] (some {
+    targets := [WTR.targetWeaponAttack]
+    body := .grant (.obj (.slot 0)) (.addPower (.const 3)) .thisChainLink })
+
+/-- Gleam of the Blade. -/
+def MPW_045_R : CardDef :=
+  { bladeAuraReaction MPW_045_R_meta MPW_135.id with status := .full }
+
+/-- Shimmer of the Blade. -/
+def MPW_051_R : CardDef :=
+  { bladeAuraReaction MPW_051_R_meta MPW_134.id with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
-def overrides : List CardDef := [MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
+def overrides : List CardDef := [
+    MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
   MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,

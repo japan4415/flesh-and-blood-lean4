@@ -3,6 +3,7 @@ module
 public import FabCards.PEN.Meta
 public import FabCards.WTR
 public import FabCards.ELE
+public import FabCards.DYN
 
 @[expose] public section
 
@@ -93,10 +94,38 @@ def PEN_150_B : CardDef := { WTR.draftCard PEN_150_B_meta [] (some {
     body := .prim (.createTokenForEachHero ELE.ELE_111.id false) })
   with status := .full }
 
+/-- mBrio Base Walkers use the standard Quell 1 prevention. -/
+def PEN_061 : CardDef := { PEN_061_meta with status := .full }
+
+/-- Skywarden gives defense and creates Gold after destroying a Golden Cog. -/
+def PEN_165_Y : CardDef := { WTR.draftCard PEN_165_Y_meta [
+    .triggered .onDefend false none none {
+      body := .prim (.galvanize (.defenseAndGold 1 DYN.DYN_243.id false)) }]
+  with status := .full }
+
+/-- Reduce the power of the attack that this card defends. -/
+def dragDown (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .grant (.obj .currentAttack) (.addPower (.const (-Int.ofNat amount))) .thisChainLink }]
+
+/-- Drag Down, red. -/
+def PEN_331_R : CardDef :=
+  { dragDown PEN_331_R_meta 3 with status := .full }
+
+/-- Drag Down, yellow. -/
+def PEN_332_Y : CardDef :=
+  { dragDown PEN_332_Y_meta 2 with status := .full }
+
+/-- Drag Down, blue. -/
+def PEN_333_B : CardDef :=
+  { dragDown PEN_333_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
-  let overrides := [PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
-    PEN_006_B, PEN_049_Y, PEN_150_B, PEN_219_R, PEN_220_Y, PEN_221_B,
+  let overrides := [
+    PEN_331_R, PEN_332_Y, PEN_333_B,
+    PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
+    PEN_006_B, PEN_049_Y, PEN_061, PEN_150_B, PEN_165_Y, PEN_219_R, PEN_220_Y, PEN_221_B,
     PEN_222_R, PEN_223_Y, PEN_224_B, PEN_117_R, PEN_118_Y, PEN_119_B, PEN_120]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 

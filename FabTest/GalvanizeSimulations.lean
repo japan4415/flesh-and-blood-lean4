@@ -68,7 +68,7 @@ private def defendWith (card : CardDef) (selection : Selection) : Option Bool :=
       let optionIndex ← if selection == .decline then some 0 else do
         let id ← target
         choices.findIdx? fun
-          | .prim (.finishGalvanizeDefense 2 candidate) => candidate == id
+          | .prim (.finishGalvanize (.defense 2) candidate) => candidate == id
           | _ => false
       if choices.length == 3 && (step 64 waiting ⟨.player opponent, .pickMode 3⟩).isOk == false then
         runActions waiting [⟨.player opponent, .pickMode optionIndex⟩]

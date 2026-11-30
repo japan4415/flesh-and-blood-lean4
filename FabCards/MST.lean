@@ -129,8 +129,15 @@ def MST_150_Y : CardDef := { solitaryCompanion MST_150_Y_meta with status := .fu
 def MST_151_B : CardDef := { solitaryCompanion MST_151_B_meta with status := .full }
 
 
+/-- Emissary of Moon exchanges a chosen card from hand for a draw. -/
+def MST_197_R : CardDef :=
+  let exchange := Effect.may (.prim (.putHandOnDeck .controller .bottom))
+    (.prim (.draw .controller (.const 1)))
+  { WTR.draftCard MST_197_R_meta [.triggered .onAttack false none none {
+      body := .ifThen (.zoneEmpty .controller .hand) .nop exchange }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
-def overrides : List CardDef := [MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
+def overrides : List CardDef := [MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
   MST_092_B, MST_093_B, MST_096_B, MST_100_B, MST_101_B,
   MST_185_R, MST_186_Y, MST_187_B, MST_212_R, MST_213_Y, MST_214_B, MST_218_R, MST_219_Y, MST_220_B]
 
