@@ -14,6 +14,9 @@ public import FabCards.DTD.Meta
 public import FabCards.TCC.Meta
 public import FabCards.EVO.Meta
 public import FabCards.HVY.Meta
+public import FabCards.MST.Meta
+public import FabCards.FST.Meta
+public import FabCards.ROS.Meta
 public import FabCards.HistoryPack2
 
 /-!
@@ -626,12 +629,14 @@ def earlyPrintingCardId? : String → Option CardId
   | "LGS096" => some ⟨"EVR_091_R"⟩
   | "LGS097" => some ⟨"EVR_092_Y"⟩
   | "LGS098" => some ⟨"EVR_093_B"⟩
+  -- Mask of Momentum has a Japanese-only printing in Part the Mistveil.
+  | "MST239" | "JA_MST239" => some ⟨"WTR_079"⟩
   | number => CRU.Meta.printingCardId? number <|> MON.Meta.printingCardId? number <|> ELE.Meta.printingCardId? number
       <|> EVR.Meta.printingCardId? number <|> historyPack1CardId? number <|> RVD.Meta.printingCardId? number
       <|> UPR.Meta.printingCardId? number
       <|> DYN.Meta.printingCardId? number <|> historyPack2CardId? number <|> historyPack1BlitzCardId? number
       <|> OUT.Meta.printingCardId? number <|> DTD.Meta.printingCardId? number
-      <|> TCC.Meta.printingCardId? number <|> EVO.Meta.printingCardId? number <|> HVY.Meta.printingCardId? number
+      <|> TCC.Meta.printingCardId? number <|> EVO.Meta.printingCardId? number <|> HVY.Meta.printingCardId? number <|> MST.Meta.printingCardId? number <|> FST.Meta.printingCardId? number <|> ROS.Meta.printingCardId? number
 
 end FabCards
 

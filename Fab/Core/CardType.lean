@@ -84,6 +84,8 @@ inductive Subtype where
   | bow
   /-- Chest equipment subtype. -/
   | chest
+  /-- Chi resource subtype (CR 2.10). -/
+  | chi
   /-- Claw weapon subtype. -/
   | claw
   /-- Club weapon subtype (WTR). -/
@@ -140,12 +142,16 @@ inductive Subtype where
   | quiver
   /-- Rock weapon subtype. -/
   | rock
+  /-- Rosetta macro subtype. -/
+  | rosetta
   /-- Scepter weapon subtype. -/
   | scepter
   /-- Shuriken subtype. -/
   | shuriken
   /-- Scythe weapon subtype. -/
   | scythe
+  /-- Scroll subtype. -/
+  | scroll
   /-- Song subtype. -/
   | song
   /-- Staff weapon subtype. -/

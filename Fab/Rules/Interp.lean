@@ -179,6 +179,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.contains ctrl
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
+  | .playedOtherColorThisTurn color =>
+    s.playedOtherColorThisTurn ctrl color src
+  | .transcendedThisTurn => s.transcendedThisTurn.contains ctrl
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .sourceInArena =>
@@ -1162,6 +1165,93 @@ def modifiedDamageAmount (s : GameState) (source : ObjId) (kind : DamageKind) (a
         if object == source && !effect.waitsForNextTurn then total + additional else total
       | _, _ => total) amount
 
+/-- **Transcend** (CR 8.5.48): flip double-faced card `id` from `.front` to `.back` and move it to
+its owner's hand, preserving `faceState = .back` on the newly created hand object so its back face
+(e.g. Inner Chi) can be pitched for `{c}`. -/
+def transcendCard (s : GameState) (id : ObjId) : Option (GameState × ObjId × List Event) :=
+  match s.locate id, s.obj? id, s.cardDefOf? id with
+  | some srcZ, some o, some c =>
+    if c.back.isSome && o.faceState == .front then
+      let sFlipped := updateSingleObject s id fun obj => { obj with faceState := .back }
+      match moveObj sFlipped id (.player o.owner .hand) .top false with
+      | some (s1, id') => some (s1, id', [.moved id id' srcZ (.player o.owner .hand)])
+      | none => none
+    else
+      none
+  | _, _, _ => none
+
+/-- `transcendCard` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
+theorem transcendCard_inv {s s' : GameState} {id id' : ObjId} {es : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (h : transcendCard s id = some (s', id', es)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+    s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold transcendCard at h
+  cases hloc : s.locate id with
+  | none => rw [hloc] at h; cases h
+  | some srcZ =>
+    cases ho : s.obj? id with
+    | none => rw [hloc, ho] at h; cases h
+    | some o =>
+      cases hc : s.cardDefOf? id with
+      | none => rw [hloc, ho, hc] at h; cases h
+      | some c =>
+        rw [hloc, ho, hc] at h
+        dsimp only at h
+        split at h
+        · let f : Object → Object := fun obj => { obj with faceState := .back }
+          have hwf1 := updateSingleObject_wf hwf id f
+          have hok1 := updateSingleObject_ownerOk (f := f) hok id (fun _ => rfl)
+          have hp1 := updateSingleObject_physIds (f := f) s id (fun _ => rfl)
+          have hm1 := updateSingleObject_meta s id f
+          cases hm : moveObj (updateSingleObject s id f)
+              id (.player o.owner .hand) .top false with
+          | none => rw [hm] at h; cases h
+          | some res =>
+            obtain ⟨s1, newId⟩ := res
+            rw [hm] at h
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, rfl, -⟩ := h
+            have hmeta := moveObj_config_rollback hm
+            exact ⟨moveObj_wf hwf1 hm, moveObj_ownerOk hwf1 hok1 hm,
+                   (moveObj_physIds hwf1 hm).trans (by rw [hp1]),
+                   hmeta.1.trans hm1.1, hmeta.2.trans hm1.2⟩
+        · cases h
+
+/-- `transcendCard` preserves the turn, tournament, and result. -/
+theorem transcendCard_ttr {s s' : GameState} {id id' : ObjId} {es : List Event}
+    (h : transcendCard s id = some (s', id', es)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold transcendCard at h
+  cases hloc : s.locate id with
+  | none => rw [hloc] at h; cases h
+  | some srcZ =>
+    cases ho : s.obj? id with
+    | none => rw [hloc, ho] at h; cases h
+    | some o =>
+      cases hc : s.cardDefOf? id with
+      | none => rw [hloc, ho, hc] at h; cases h
+      | some c =>
+        rw [hloc, ho, hc] at h
+        dsimp only at h
+        split at h
+        · let f : Object → Object := fun obj => { obj with faceState := .back }
+          cases hm : moveObj (updateSingleObject s id f)
+              id (.player o.owner .hand) .top false with
+          | none => rw [hm] at h; cases h
+          | some res =>
+            obtain ⟨s1, newId⟩ := res
+            rw [hm] at h
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, rfl, -⟩ := h
+            have ht := moveObj_ttr_core hm
+            have preserved : (updateSingleObject s id f).turn = s.turn ∧
+                (updateSingleObject s id f).tournament = s.tournament ∧
+                (updateSingleObject s id f).result = s.result := by
+              unfold updateSingleObject
+              split <;> exact ⟨rfl, rfl, rfl⟩
+            exact ⟨ht.1.trans preserved.1, ht.2.1.trans preserved.2.1, ht.2.2.trans preserved.2.2⟩
+        · cases h
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -1308,6 +1398,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           | some (s1, oid') => (s1, ruleMoveEvents s oid oid' srcZ dstZ, [])
           | none => (s, [], [])
       | _, _ => (s, [], [])
+  | .transcendSelf =>
+    match transcendCard s src with
+    | some (after, _, events) =>
+      ({ after with transcendedThisTurn := insertUnique ctrl after.transcendedThisTurn }, events, [])
+    | none => (s, [], [])
   | .putHandOnDeck pref dpos =>
     let target := evalPlayerRef s ctrl pref
     if (s.zone (.player target .hand)).isEmpty then
@@ -1759,6 +1854,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                    moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | transcendSelf =>
+    cases h : transcendCard s src with
+    | none => rw [execPrim, h]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some result =>
+      obtain ⟨after, id, events⟩ := result
+      have hi := transcendCard_inv hwf hok h
+      rw [execPrim, h]
+      exact ⟨GameState.WF.congr hi.1 rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hi.2.1 rfl rfl, hi.2.2.1, hi.2.2.2⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | cycleArsenal pref subtype _ =>
@@ -2102,6 +2206,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
           · exact ⟨rfl, rfl, id⟩
       · exact ⟨rfl, rfl, id⟩
+  | transcendSelf =>
+    cases h : transcendCard s src with
+    | none => rw [execPrim, h]; exact ⟨rfl, rfl, id⟩
+    | some result =>
+      obtain ⟨after, id, events⟩ := result
+      have ht := transcendCard_ttr h
+      rw [execPrim, h]
+      exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | cycleArsenal pref subtype _ =>

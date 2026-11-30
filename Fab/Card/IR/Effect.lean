@@ -81,6 +81,8 @@ inductive Trigger where
   | onWeaponAttackHit
   /-- When you play an attack action card or activate a weapon attack (Quicken). -/
   | onPlayAttackOrWeapon
+  /-- When the controller plays an attack action card. -/
+  | onPlayAttackAction
   /-- When an attack action card you control is the `minLink`-th or higher chain link in a row to hit (Mask of Momentum). -/
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
@@ -211,6 +213,8 @@ inductive Prim where
   | banish (o : ObjRef) (faceDown : Bool)
   /-- Move object `o` to zone `dst` with deck position `pos` and facing `faceDown`. -/
   | moveCard (o : ObjRef) (dst : ZoneRef) (pos : DeckPos) (faceDown : Bool)
+  /-- Flip the source to its back face and return it to its owner's hand (CR 8.5.48). -/
+  | transcendSelf
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
   /-- Put a card from player `p`'s arsenal on the bottom of its owner's deck (Disable). -/

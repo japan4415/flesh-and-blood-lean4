@@ -1275,8 +1275,12 @@ def controlledPermanentTriggers (s : GameState) (p : PlayerId) (event : Trigger)
 /-- Collect arena triggers caused by paying for a card or weapon attack (CR 5.1.10, 6.6.5). -/
 def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
     List PendingTrigger :=
-  if (attackLayerFace? s layerId).isNone then [] else
-    (controlledPermanentTriggers s p .onPlayAttackOrWeapon).map fun trigger =>
+  match attackLayerFace? s layerId with
+  | none => []
+  | some (face, isProxy) =>
+    let attack := controlledPermanentTriggers s p .onPlayAttackOrWeapon
+    let card := if !isProxy && face.hasType .action then controlledPermanentTriggers s p .onPlayAttackAction else []
+    (attack ++ card).map fun trigger =>
       { trigger with effect := trigger.effect.bindPlayedAttack layerId }
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
@@ -1463,6 +1467,8 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
   let queued := queueCardTriggers s
     (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p ++ delayed)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+  let color := (s.obj? layerId).bind fun obj =>
+    if obj.kind.phys?.isSome then (s.objectFace? layerId).bind (·.color) else none
   { s with
     activeEffects := effects
     pendingTriggers := queued.pendingTriggers
@@ -1476,6 +1482,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
       p :: s.attackActionCardsPlayedThisTurn else s.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := (s.objectFace? layerId).toList.map (fun face => (p, face.name)) ++
       s.cardNamesPlayedThisTurn
+    cardColorsPlayedThisTurn := color.toList.map (fun c => (p, c, layerId)) ++ s.cardColorsPlayedThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
 /-- Pay the declared boost cost before returning priority and grant its keyword to the paid layer
@@ -2655,6 +2662,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       nonAttackActionsThisTurn := []
       attackActionCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
+      cardColorsPlayedThisTurn := []
+      transcendedThisTurn := []
       arcaneDamageThisTurn := []
       attacksThisTurn := []
       triggeredThisTurn := [] }

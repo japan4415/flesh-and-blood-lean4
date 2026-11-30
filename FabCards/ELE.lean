@@ -1,6 +1,7 @@
 module
 
 public import FabCards.ELE.Meta
+public import FabCards.WTR
 
 @[expose] public section
 
@@ -62,9 +63,23 @@ def ELE_161_Y : CardDef := { ELE_161_Y_meta with status := .full }
 /-- Blue Winter's Grasp. -/
 def ELE_162_B : CardDef := { ELE_162_B_meta with status := .full }
 
+/-- Embodiment of Earth protects using non-attack actions until its controller's next action phase. -/
+def ELE_109 : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard ELE_109_meta [
+      .static_ none (.allMatching .controller nonAttack) (.addDefense (.const 1)),
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
+/-- Embodiment of Lightning grants Go Again to the attack action that consumes it. -/
+def ELE_110 : CardDef :=
+  { WTR.draftCard ELE_110_meta [.triggered .onPlayAttackAction false none none { body := .seqL [
+      .prim (.destroy .self_), .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink ] }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [ELE_128_R, ELE_129_Y, ELE_130_B, ELE_160_R, ELE_161_Y, ELE_162_B,
+  [ELE_109, ELE_110, ELE_128_R, ELE_129_Y, ELE_130_B, ELE_160_R, ELE_161_Y, ELE_162_B,
    ELE_189_R, ELE_190_Y, ELE_191_B, ELE_192_R, ELE_193_Y, ELE_194_B, ELE_204, ELE_235]
 
 /-- Logical cards first printed in the Tales of Aria release. -/

@@ -117,6 +117,16 @@ inductive KeywordInst where
   | wardVariable
   /-- Optional additional cost of discarding a card with at least six power (CR 8.3.33). -/
   | beatChest
+  /-- Marks a conditional ability based on an Earth card pitched to pay for this card. -/
+  | earthBond
+  /-- Marks a conditional ability based on playing a Lightning card. -/
+  | lightningFlow
+  /-- Marks an ability requiring cards to be banished from the graveyard (CR 8.4.14). -/
+  | decompose
+  /-- Destroy the source to prevent an amount of arcane damage (CR 8.3.37). -/
+  | arcaneShelter (amount : Nat)
+  /-- Spellvoid whose amount is printed as a variable. -/
+  | spellvoidVariable
 deriving DecidableEq, Repr, Hashable
 
 end Fab
