@@ -305,4 +305,234 @@ private def fullDamagePreventionScenario (prior next : DamageKind) : Option Bool
 #guard fullDamagePreventionScenario .arcane .generic == some true
 #guard fullDamagePreventionScenario .generic .physical == some true
 
+-- CRU126–CRU128 are played from arsenal and give the attacker a single
+-- payment choice before the corresponding effect is applied (CR 5.1, 6.6, 7.4).
+private inductive TrapPenalty where
+  | silenceHit
+  | dealDamage
+  | reducePower
+deriving DecidableEq, Repr
+
+private def resolveTrapChoice (state : GameState) (source : ObjId)
+    (penalty : TrapPenalty) (pay : Bool) : Option (GameState × Bool) := do
+  if pay then
+    let paid ← spendAssetCost state payer { resources := 1 }
+    return (paid, false)
+  else
+    match penalty with
+    | .silenceHit => return (state, true)
+    | .dealDamage => return ((applyDamageWithPrevention state payer .generic 2).1, false)
+    | .reducePower =>
+      return (applyChainLinkMod state opponent source [] (.obj .currentAttack)
+        (.addPower (.const (-2))) .thisChainLink, false)
+
+private def isPrintedHitTrigger (state : GameState) (pending : PendingTrigger) : Bool :=
+  let ability := (state.objectFace? pending.source).bind (·.abilities[pending.abilityIdx]?)
+  match ability with
+  | some (.triggered trigger _ _ _ _) =>
+    match trigger with
+    | .onHit | .onHitHero | .onCrush | .onWeaponAttackHit | .onAttackActionHit
+    | .onConsecutiveHitLink _ => true
+    | _ => false
+  | _ => false
+
+private def trapScenario (penalty : TrapPenalty) (pay prevent : Bool) : Option Bool := do
+  let armor : Nat := match penalty with
+    | .silenceHit => 4
+    | .dealDamage => 3
+    | .reducePower => 2
+  let trap : CardDef :=
+    { id := ⟨"simulation-arsenal-only-trap"⟩
+      front := { name := "Test trap", types := [.defenseReaction], subtypes := [.trap]
+                 defense := some armor } }
+  let buff : Effect := .prim (.gainLife .controller (.const 1))
+  let strike : CardDef :=
+    { id := ⟨"simulation-trapped-attack"⟩
+      front := { name := "Test attack", types := [.action], subtypes := [.attack], power := some 6
+                 cost := some { actionPoints := 1 }
+                 abilities := [.triggered .onHit false none none { body := buff }] } }
+  let watcher : CardDef :=
+    { id := ⟨"simulation-damage-not-hit-trigger"⟩
+      front := { name := "Test damage watcher", types := [.action], subtypes := [.item]
+                 abilities := [.triggered .onControllerDamaged false none none
+                   { body := buff }] } }
+  let initial := rangerBoard [trap, strike, watcher]
+  let (withWatcher, watcherId) ← placeCard initial opponent .permanent watcher
+  let (withAttack, id) ← placeInHand withWatcher payer strike
+  let (withHand, handId) ← placeInHand withAttack opponent trap
+  let (ready, arsenalId) ← placeCard withHand opponent .arsenal trap
+  let defending ← beginAttack ready id
+  let reacting ← advanceForDefensiveReaction defending
+  let canPlayTrap (id : ObjId) :=
+    (reacting.zone (.player opponent .arsenal)).contains id && canPlayCard reacting opponent id
+  let placed ← runActions reacting ([⟨.player payer, .pass⟩,
+    ⟨.player opponent, .playCard arsenalId⟩] ++ passBoth.reverse)
+  let link ← placed.combat.bind CombatChain.activeLink?
+  let source ← link.defending.head?
+  let guard := if prevent then
+    (execPrim placed payer id [] (.preventDamageOnce .controller (.const 2))).1
+    else placed
+  let (prepared, suppress) ← resolveTrapChoice guard source penalty pay
+  let noFunds := guard.setPool payer {}
+  let damaged ← runActions prepared passBoth
+  let final ← damaged.combat.bind CombatChain.activeLink?
+  let triggers := if suppress then damaged.pendingTriggers.filter (!isPrintedHitTrigger damaged ·)
+    else damaged.pendingTriggers
+  let expectedPower := if penalty == .reducePower && !pay then 4 else 6
+  let life := if penalty == .dealDamage && !pay && !prevent then 28 else 30
+  return !canPlayTrap handId && canPlayTrap arsenalId && linkTotalDefense placed link == armor &&
+    (resolveTrapChoice noFunds source penalty true).isNone &&
+    (prepared.poolOf payer).resources == (if pay then 3 else 4) &&
+    damaged.lifeOf payer == life && final.damageDealt == expectedPower - armor &&
+    damaged.lifeOf opponent == 30 - Int.ofNat final.damageDealt &&
+    damaged.pendingTriggers.length == 2 && triggers.any (·.source == watcherId) &&
+    triggers.length == (if penalty == .silenceHit && !pay then 1 else 2)
+
+#guard trapScenario .silenceHit true false == some true
+#guard trapScenario .silenceHit false false == some true
+#guard trapScenario .dealDamage true false == some true
+#guard trapScenario .dealDamage false false == some true
+#guard trapScenario .dealDamage false true == some true
+#guard trapScenario .reducePower true false == some true
+#guard trapScenario .reducePower false false == some true
+
+private def passHitWindow (state : GameState) : Option GameState :=
+  runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+
+private def resolveArrowHit (state : GameState) : Option GameState := do
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+
+-- CRU129–CRU131 can refill an empty arsenal after a hit and let the player
+-- decline or choose any hand card to load face down (CR 3.3, 7.5).
+private def reloadOnHitScenario (power : Int) (hit occupied accept : Bool) : Option Bool := do
+  let base := arrowFixture "Test reload-on-hit arrow" power
+  let arrow := { base with front := { base.front with
+    abilities := [.triggered .onHit false none (some (.zoneEmpty .controller .arsenal))
+      { body := .prim (.reload .controller) }] } }
+  let bow := bowFixture []
+  let action : CardDef :=
+    { id := ⟨"simulation-reload-non-arrow"⟩, front := { name := "Test hand card", types := [.action] } }
+  let (armed, _) ← placeCard (rangerBoard [arrow, bow, action]) payer .weapon bow
+  let (loaded, attackId) ← placeCard armed payer .arsenal arrow
+  let (ready, id) ← placeInHand loaded payer action
+  let defending ← beginAttack ready attackId
+  let arsenal := Zone.player payer .arsenal
+  let withArsenal ← if occupied then (placeCard defending payer .arsenal action).map Prod.fst
+    else some defending
+  let shielded := if hit then withArsenal else
+    (execPrim withArsenal opponent attackId []
+      (.preventDamageOnce .controller (.const power))).1
+  let damaged ← passHitWindow shielded
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let checked := link.damageDealt == (if hit then power.toNat else 0)
+  if !hit || occupied then
+    return checked && damaged.pendingTriggers.isEmpty && damaged.zone arsenal == withArsenal.zone arsenal
+  else
+    let choosing ← resolveArrowHit damaged
+    let action : ActionKind := if accept then .arsenalPut id else .arsenalSkip
+    let resolved ← runActions choosing [⟨.player payer, action⟩]
+    return checked && (resolved.zone arsenal).length == (if accept then 1 else 0) &&
+      (resolved.zone arsenal).all (fun id => (resolved.obj? id).any (·.faceDown)) &&
+      (resolved.zone (.player payer .hand)) == (if accept then [] else [id])
+
+#guard reloadOnHitScenario 4 true false true == some true
+#guard reloadOnHitScenario 3 true false false == some true
+#guard reloadOnHitScenario 2 true false true == some true
+#guard reloadOnHitScenario 4 false false true == some true
+#guard reloadOnHitScenario 4 true true true == some true
+
+-- CRU132–CRU134 remove abilities through the end of the damaged hero's
+-- next turn, including the preceding turns (CR 4.4, 6.2, 7.5).
+private def heroAbilityLossScenario (power : Int) (hit : Bool) : Option Bool := do
+  let base := arrowFixture "Test hero ability suppressor" power
+  let arrow := { base with front := { base.front with
+    cost := some { actionPoints := 1, resources := 1 }
+    abilities := [.triggered .onHitHero false none none
+      { body := .grant (.hero .defendingHero) .loseAllAbilities .untilEndOfNextTurn }] } }
+  let hero : CardDef :=
+    { id := ⟨"simulation-hero-with-ability"⟩
+      front := { name := "Test hero", types := [.hero], life := some 30, intellect := some 4
+                 abilities := [.activated .instant false {} [] none false { body := .nop }] } }
+  let bow := bowFixture []
+  let start := rangerBoard [arrow, bow, hero]
+  let (armed, _) ← placeCard start payer .weapon bow
+  let (withOwnHero, ownHero) ← placeCard armed payer .hero hero
+  let (withHero, heroId) ← placeCard withOwnHero opponent .hero hero
+  let (ready, id) ← placeCard withHero payer .arsenal arrow
+  let defending ← beginAttack ready id
+  let shielded := if hit then defending else
+    (execPrim defending opponent id [] (.preventDamageOnce .controller (.const power))).1
+  let damaged ← passHitWindow shielded
+  let affected ← if hit then resolveArrowHit damaged else some damaged
+  let afterAttacker := affected.finishTurnEffects
+  let next := { afterAttacker with active := some opponent, turn := 4 }
+  let defenderTurn := next.startTurnEffects
+  let beforeEnd := { defenderTurn with phase := .endPhase }
+  let afterEnd := beforeEnd.finishTurnEffects
+  let canActivate (state : GameState) (p : PlayerId) (object : ObjId) :=
+    (activationPlan? state p object 0 none).isSome
+  return ((affected.characteristics heroId).any (·.abilitiesLost)) == hit &&
+    (damaged.pendingTriggers.length == (if hit then 1 else 0)) &&
+    (damaged.poolOf payer).resources == 3 && canActivate affected payer ownHero &&
+    canActivate afterAttacker opponent heroId == !hit &&
+    canActivate defenderTurn opponent heroId == !hit &&
+    canActivate beforeEnd opponent heroId == !hit && canActivate afterEnd opponent heroId
+
+#guard heroAbilityLossScenario 5 true == some true
+#guard heroAbilityLossScenario 4 true == some true
+#guard heroAbilityLossScenario 3 true == some true
+#guard heroAbilityLossScenario 5 false == some true
+
+-- CRU135–CRU137 consume a single arrow-only power grant and prevent defense
+-- reactions from the hand during that arrow's link (CR 6.2, 7.4, 8.2.6).
+private def nextArrowRestrictionScenario (bonus : Int) : Option Bool := do
+  let power := Effect.grant (.nextCardPlayed arrows) (.addPower (.const bonus)) .thisTurn
+  let setup : CardDef :=
+    { id := ⟨"simulation-next-arrow-bonus-setup"⟩
+      front := { name := "Test next arrow buff", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1, resources := 1 }, playEffect := some { body := power } } }
+  let strike := arrowFixture "Test restricted arrow"
+  let arrow := { strike with front := { strike.front with keywords := [.goAgain] } }
+  let nonArrow : CardDef :=
+    { id := ⟨"simulation-arrow-bonus-bypass"⟩
+      front := { name := "Test normal action attack", types := [.action], subtypes := [.attack]
+                 power := some 3, cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let defenseReaction : CardDef :=
+    { id := ⟨"simulation-arrow-defense-response"⟩
+      front := { name := "Test defense reaction", types := [.defenseReaction], defense := some 2 } }
+  let bow := bowFixture []
+  let (armed, _) ← placeCard (rangerBoard [setup, arrow, nonArrow, defenseReaction, bow])
+    payer .weapon bow
+  let (withSetup, setupId) ← placeInHand armed payer setup
+  let (withOrdinary, plainId) ← placeInHand withSetup payer nonArrow
+  let (loaded, arrowId) ← placeCard withOrdinary payer .arsenal arrow
+  let (withDefense, handId) ← placeInHand loaded opponent defenseReaction
+  let (ready, arsenalId) ← placeCard withDefense opponent .arsenal defenseReaction
+  let buffed ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let plainDefense ← beginAttack buffed plainId
+  let plain ← finishAttack plainDefense
+  let plainLink ← plain.combat.bind CombatChain.activeLink?
+  let first ← beginAttack plain arrowId
+  let firstLink ← first.combat.bind CombatChain.activeLink?
+  let reacting ← advanceForDefensiveReaction first
+  let allowed (state : GameState) (restrict : Bool) (card : ObjId) :=
+    canPlayCard state opponent card &&
+      !(restrict && (state.zone (.player opponent .hand)).contains card)
+  let applied := plain.activeEffects.length == 1 && first.activeEffects.isEmpty
+  let after ← finishAttack first
+  let (reloaded, secondId) ← placeCard after payer .arsenal arrow
+  let second ← beginAttack reloaded secondId
+  let secondLink ← second.combat.bind CombatChain.activeLink?
+  let secondReaction ← advanceForDefensiveReaction second
+  return applied && linkAttackPower plain plainLink == 3 &&
+    linkAttackPower first firstLink == (3 + bonus).toNat &&
+    !allowed reacting applied handId && allowed reacting applied arsenalId &&
+    linkAttackPower second secondLink == 3 && allowed secondReaction false handId
+
+#guard nextArrowRestrictionScenario 3 == some true
+#guard nextArrowRestrictionScenario 2 == some true
+#guard nextArrowRestrictionScenario 1 == some true
+
 end FabTest.CruRangerSimulations
