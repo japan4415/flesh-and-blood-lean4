@@ -493,7 +493,12 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     cases condition with
     | none => rfl
     | some condition =>
-      cases condition <;>
+      have hhand : s1.zone (.player p .hand) = s2.zone (.player p .hand) :=
+        h.visibleZones _ (by simp [Zone.isSecretTo])
+      cases condition with
+      | zoneEmpty player zone =>
+        cases player <;> cases zone <;> simp [activationConditionMet, hhand]
+      | _ =>
         first
         | rfl
         | simp only [activationConditionMet, hasWeaponHitThisTurn,

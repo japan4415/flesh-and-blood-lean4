@@ -1579,7 +1579,7 @@ def activationResolution? (s : GameState) (effect : EffectDef) (target : Option 
     else none
   | _, _, _ => none
 
-/-- Check supported activation requirements using public turn information (CR 5.2.2). -/
+/-- Check supported activation requirements using the acting player’s hand and turn state (CR 5.2.2). -/
 def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition → Bool
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
@@ -1587,6 +1587,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
   | some (.boostedThisTurn n) => decide (n ≤ s.boostsThisTurn.count p)
+  | some (.zoneEmpty .controller .hand) => (s.zone (.player p .hand)).isEmpty
   | some _ => false
 
 /-- A player can pay a face-up cost with a face-down card in their arsenal (CR 3.3, 5.2.2b). -/

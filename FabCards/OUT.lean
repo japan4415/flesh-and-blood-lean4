@@ -1,0 +1,177 @@
+module
+
+public import FabCards.OUT.Meta
+public import FabCards.DYN
+
+@[expose] public section
+
+namespace FabCards.OUT
+
+open Fab FabCards.OUT.Meta
+
+/-- Prevent defense reactions from being played to this attack. -/
+def backStab (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .forbidDefenseReactionsOnAttack]
+
+/-- Back Stab, red. -/
+def OUT_015_R : CardDef := { backStab OUT_015_R_meta with status := .full }
+
+/-- Back Stab, yellow. -/
+def OUT_016_Y : CardDef := { backStab OUT_016_Y_meta with status := .full }
+
+/-- Back Stab, blue. -/
+def OUT_017_B : CardDef := { backStab OUT_017_B_meta with status := .full }
+
+/-- Red Isolate uses the standard Stealth and Dominate rules. -/
+def OUT_027_R : CardDef := { OUT_027_R_meta with status := .full }
+
+/-- Yellow Isolate uses the standard Stealth and Dominate rules. -/
+def OUT_028_Y : CardDef := { OUT_028_Y_meta with status := .full }
+
+/-- Blue Isolate uses the standard Stealth and Dominate rules. -/
+def OUT_029_B : CardDef := { OUT_029_B_meta with status := .full }
+
+/-- Give a targeted Stealth attack action a color-dependent power bonus. -/
+def razorEdge (base : CardDef) (power : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackAction, filter := { keywords := [.stealth] } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink })
+
+/-- Razor's Edge, red. -/
+def OUT_042_R : CardDef := { razorEdge OUT_042_R_meta 3 with status := .full }
+
+/-- Razor's Edge, yellow. -/
+def OUT_043_Y : CardDef := { razorEdge OUT_043_Y_meta 2 with status := .full }
+
+/-- Razor's Edge, blue. -/
+def OUT_044_B : CardDef := { razorEdge OUT_044_B_meta 1 with status := .full }
+
+/-- Silverwind Shuriken grants a bonus to a targeted Combo attack action. -/
+def OUT_054_B : CardDef :=
+  { WTR.draftCard OUT_054_B_meta [.activated .attackReaction false {} [{ cost := .destroySelf }]
+      none false {
+        targets := [{ kind := .attackAction, filter := WTR.comboFilter }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink }]
+    with status := .full }
+
+/-- On a hit, grant a bonus to one subsequent dagger attack. -/
+def plunge (base : CardDef) : CardDef :=
+  let dagger := { CardFilter.weaponAttack with subtypes := [.dagger] }
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .grant (.nextAttack dagger) (.addPower (.const 1)) .thisTurn }]
+
+/-- Plunge, red. -/
+def OUT_151_R : CardDef := { plunge OUT_151_R_meta with status := .full }
+
+/-- Plunge, yellow. -/
+def OUT_152_Y : CardDef := { plunge OUT_152_Y_meta with status := .full }
+
+/-- Plunge, blue. -/
+def OUT_153_B : CardDef := { plunge OUT_153_B_meta with status := .full }
+
+/-- Destroy the equipment to install a one-point prevention shield and opt. -/
+def seeker (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false { resources := 1 } [{ cost := .destroySelf }]
+    none false { body := .seqL [
+      .prim (.preventNextDamage .controller (.const 1) .thisTurn),
+      .prim (.opt .controller 1) ] }]
+
+/-- Seeker's Hood. -/
+def OUT_175 : CardDef := { seeker OUT_175_meta with status := .full }
+
+/-- Seeker's Gilet. -/
+def OUT_176 : CardDef := { seeker OUT_176_meta with status := .full }
+
+/-- Seeker's Mitts. -/
+def OUT_177 : CardDef := { seeker OUT_177_meta with status := .full }
+
+/-- Seeker's Leggings. -/
+def OUT_178 : CardDef := { seeker OUT_178_meta with status := .full }
+
+/-- Threadbare Tunic may be activated only while its controller's hand is empty. -/
+def OUT_180 : CardDef :=
+  { WTR.draftCard OUT_180_meta [.activated .instant false {} [{ cost := .destroySelf }]
+      (some (.zoneEmpty .controller .hand)) false { body := .prim (.gainResource .controller (.const 1)) }]
+    with status := .full }
+
+/-- Fisticuffs boosts a targeted attack action. -/
+def OUT_181 : CardDef :=
+  { WTR.draftCard OUT_181_meta [.activated .attackReaction false { resources := 2 }
+      [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .attackAction }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink }]
+    with status := .full }
+
+/-- On a hero hit, remove their abilities through the end of their next turn. -/
+def humble (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .grant (.hero .defendingHero) .loseAllAbilities .untilEndOfNextTurn }]
+
+/-- Humble, red. -/
+def OUT_189_R : CardDef := { humble OUT_189_R_meta with status := .full }
+
+/-- Humble, yellow. -/
+def OUT_190_Y : CardDef := { humble OUT_190_Y_meta with status := .full }
+
+/-- Humble, blue. -/
+def OUT_191_B : CardDef := { humble OUT_191_B_meta with status := .full }
+
+/-- On a hero hit, check their hand size before making them discard. -/
+def cutDown (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .ifThen (.zoneCountGe .defendingHero .hand .any 4)
+      (.prim (.discardChoice .defendingHero .any (.const 1))) .nop }]
+
+/-- Cut Down to Size, red. -/
+def OUT_201_R : CardDef := { cutDown OUT_201_R_meta with status := .full }
+
+/-- Cut Down to Size, yellow. -/
+def OUT_202_Y : CardDef := { cutDown OUT_202_Y_meta with status := .full }
+
+/-- Cut Down to Size, blue. -/
+def OUT_203_B : CardDef := { cutDown OUT_203_B_meta with status := .full }
+
+/-- Create Ponder under the attacker's control when this hits a hero. -/
+def deliberation (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .prim (.createToken .controller DYN.DYN_244.id 1) }]
+
+/-- Destructive Deliberation, red. -/
+def OUT_204_R : CardDef := { deliberation OUT_204_R_meta with status := .full }
+
+/-- Destructive Deliberation, yellow. -/
+def OUT_205_Y : CardDef := { deliberation OUT_205_Y_meta with status := .full }
+
+/-- Destructive Deliberation, blue. -/
+def OUT_206_B : CardDef := { deliberation OUT_206_B_meta with status := .full }
+
+/-- When this attacks, grant the color-dependent bonus if its controller has no cards in hand. -/
+def springLoad (base : CardDef) (power : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.zoneEmpty .controller .hand)
+      (.grant .self_ (.addPower (.const power)) .thisChainLink) .nop }]
+
+/-- Spring Load, red. -/
+def OUT_219_R : CardDef := { springLoad OUT_219_R_meta 3 with status := .full }
+
+/-- Spring Load, yellow. -/
+def OUT_220_Y : CardDef := { springLoad OUT_220_Y_meta 2 with status := .full }
+
+/-- Spring Load, blue. -/
+def OUT_221_B : CardDef := { springLoad OUT_221_B_meta 1 with status := .full }
+
+/-- Card definitions with native behavior in the simulation database. -/
+def overrides : List CardDef := [
+  OUT_015_R, OUT_016_Y, OUT_017_B, OUT_027_R, OUT_028_Y, OUT_029_B,
+  OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
+  OUT_175, OUT_176, OUT_177, OUT_178, OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
+  OUT_201_R, OUT_202_Y, OUT_203_B, OUT_204_R, OUT_205_Y, OUT_206_B,
+  OUT_219_R, OUT_220_Y, OUT_221_B]
+
+/-- Logical cards first printed in Outsiders and its launch decks. -/
+def outCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.OUT
+
+end

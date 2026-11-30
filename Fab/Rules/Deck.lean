@@ -56,12 +56,18 @@ def deckBuildingSupertypes (hero : CardDef) : List Supertype :=
     | .essence supertypes => supertypes
     | _ => []
 
+/-- Hybrid cards use either printed group to qualify for inclusion (CR 1.1.3b). -/
+def CardFace.deckSupertypesMatch (face : CardFace) (hero : List Supertype) : Bool :=
+  match face.hybridSupertypes with
+  | none => decide (Supertype.matchesHero hero face.supertypes)
+  | some (left, right) => decide (Supertype.matchesHero hero left ∨ Supertype.matchesHero hero right)
+
 /-- Whether a single pool card `cid` satisfies hero supertype, specialization, and non-hero
 requirements relative to `heroDef` (CR 1.1.3, 2.11, 8.3.16). -/
 def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :=
   ∃ c, db.find? cid = some c ∧
     c.isHero = false ∧
-    (c.isUniversal = true ∨ Supertype.matchesHero (deckBuildingSupertypes heroDef) c.front.supertypes) ∧
+    (c.isUniversal = true ∨ c.front.deckSupertypesMatch (deckBuildingSupertypes heroDef) = true) ∧
     (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)
 
 /-- Decidability of `∃ a, o = some a ∧ P a` when `P` is decidable. -/

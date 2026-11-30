@@ -98,6 +98,9 @@ def fmt_face_fields(card: dict) -> str:
         f"supertypes := [{supers}]",
         f"types := [{tys}]",
     ]
+    if hybrid := card.get("hybrid_supertypes"):
+        left, right = (", ".join(fmt_supertype(s) for s in group) for group in hybrid)
+        fields.append(f"hybridSupertypes := some ([{left}], [{right}])")
     if subs:
         fields.append(f"subtypes := [{subs}]")
     if card["color"] is not None:
