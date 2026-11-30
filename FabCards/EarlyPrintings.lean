@@ -509,6 +509,14 @@ def earlyPrintingCardId? : String → Option CardId
   | "FAB036" => some ⟨"MON_027_Y"⟩
   | "FAB037" => some ⟨"MON_028_B"⟩
   | "FAB038" => some ⟨"MON_203_R"⟩
+  | "FAB039" => some ⟨"MON_204_Y"⟩
+  | "FAB040" => some ⟨"MON_205_B"⟩
+  | "FAB041" => some ⟨"MON_219"⟩
+  | "FAB042" => some ⟨"MON_220"⟩
+  | "FAB043" => some ⟨"PSM_002"⟩
+  | "FAB044" => some ⟨"BOL_002"⟩
+  | "FAB045" => some ⟨"LEV_002"⟩
+  | "FAB046" => some ⟨"CHN_002"⟩
   | "XXX001" => some ⟨"WTR_114"⟩
   | "XXX002" => some ⟨"WTR_039"⟩
   | "XXX003" => some ⟨"WTR_002"⟩
