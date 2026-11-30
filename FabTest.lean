@@ -58,6 +58,14 @@ public import FabTest.MonGenericDefenseSimulations
 public import FabTest.MonGenericFinishSimulations
 public import FabTest.MonLaunchDeckSimulations
 public import FabTest.EleCatalog
+public import FabTest.EleLandmarkSimulations
+public import FabTest.EleGuardianWeaponsSimulations
+public import FabTest.EleGuardianFusionSimulations
+public import FabTest.EleGuardianAuraSimulations
+public import FabTest.EleRangerHeroSimulations
+public import FabTest.EleRangerArrowSupportSimulations
+public import FabTest.EleRangerArrowSimulations
+public import FabTest.EleRangerDamageSimulations
 
 /-!
 # FabTest

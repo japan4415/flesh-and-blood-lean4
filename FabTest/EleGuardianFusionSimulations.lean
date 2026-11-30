@@ -1,0 +1,373 @@
+module
+
+import FabTest.EleFusionFixtures
+meta import FabTest.EleFusionFixtures
+
+/-! # Tales of Aria Guardian Fusion reactions and attacks -/
+
+namespace FabTest.EleGuardianFusionSimulations
+
+open Fab FabTest.CruSimulationFixtures FabTest.EleFusionFixtures
+
+private def board (cards : List CardDef) : GameState :=
+  let initial : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨cards⟩, turn := 3, active := some payer
+      turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority payer 0] }
+  ((initial.setLife payer 30).setLife opponent 30).setPool payer { resources := 8, actionPoints := 1 }
+
+private def strike (name : String) (power : Int) (cost : Nat) (defense : Int := 3) : CardDef :=
+  { id := ⟨name⟩
+    front := { name, types := [.action], subtypes := [.attack], power := some power, defense := some defense
+               cost := some { resources := cost, actionPoints := 1 } } }
+
+private def material (name : String) (talents : List Talent) : CardDef :=
+  { id := ⟨name⟩
+    front := { name, types := [.action], supertypes := talents.map Supertype.talent } }
+
+private def frost : CardDef :=
+  { id := ⟨"simulation-guardian-fusion-frost"⟩
+    front := { name := "Test frost aura", types := [.token], subtypes := [.aura],
+               supertypes := [.talent .elemental] } }
+
+private def resolveTrigger (state : GameState) (player : PlayerId) (passes : List Action) :
+    Option GameState := do
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player player, .pickTriggerStart player⟩, ⟨.player player, .pickTrigger trigger.id⟩] ++ passes)
+
+private def runRule (state : GameState) (player : PlayerId) (source : ObjId) (effects : List Effect) :
+    Option (GameState × List Event) :=
+  (advance 64 { state with pending := .run player source false [] effects :: state.pending } []).toOption
+
+private def damage (state : GameState) : Option GameState :=
+  runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+
+private def revealed (events : List Event) : List ObjId :=
+  events.filterMap fun
+    | .revealed player id _ => if player == payer then some id else none
+    | _ => none
+
+-- ELE007–ELE012 are defense reactions. Earth increases the defense of the
+-- reaction itself. The Ice branch offers the attacker payment before discarding.
+private def reactionScenario (defense : Int) (timber fused accept funded : Bool) : Option Bool := do
+  let bonus := Effect.ifThen .additionalCostPaid
+    (.grant .self_ (.addDefense (.const 2)) .thisChainLink) .nop
+  let card : CardDef :=
+    { id := ⟨"simulation-talent-reveal-defense"⟩
+      front := { name := "Test defense reaction with Fusion", types := [.defenseReaction],
+                 defense := some defense, cost := some { resources := 2 },
+                 playEffect := some { body := if timber then bonus else .nop } } }
+  let talent := if timber then Talent.earth else .ice
+  let revealCard := material "Test eligible Fusion material" [talent]
+  let wrongCard := material "Test mismatched Fusion material" [.lightning]
+  let foe := strike "Test incoming Fusion reaction attack" 9 0
+  let ready := ((board [card, revealCard, wrongCard, foe]).setPool payer { resources := 2 }).setPool
+    opponent { resources := if funded then 2 else 0, actionPoints := 1 }
+  let (held, source) ← placeInHand { ready with active := some opponent, pending := [.priority opponent 0] } payer card
+  let (withReveal, good) ← placeInHand held payer revealCard
+  let (withWrong, bad) ← placeInHand withReveal payer wrongCard
+  let (withThreat, attack) ← placeInHand withWrong opponent foe
+  let (setup, discarded) ← placeInHand withThreat opponent foe
+  let rival := passBoth.reverse
+  let defending ← runActions setup (⟨.player opponent, .playCard attack⟩ :: (rival ++ rival))
+  let reactions ← runActions defending (⟨.player payer, .defendDone⟩ :: rival ++ [⟨.player opponent, .pass⟩])
+  let types := [Supertype.talent talent]
+  let (paid, events) ← playWithFusion reactions payer source types true (if fused then [good] else [])
+  let paidId ← (paid.zone .stack).head?
+  let inChain ← runActions paid passBoth
+  let pays := fused && !timber && funded && accept
+  let asks := fused && !timber && funded
+  let (offered, _) ← if asks then runRule inChain opponent paidId [.may .nop .nop] else some (inChain, [])
+  let choice ← if asks then runActions offered [⟨.player opponent, .pickMay accept⟩] else some offered
+  let ramp ← if pays then spendAssetCost choice opponent { resources := 2 } else some choice
+  let mustDiscard := fused && !timber && !pays
+  let (taxed, discardEvents) ← if mustDiscard then
+      runRule ramp opponent paidId [.prim (.discardChoice .controller .any (.const 1))]
+    else some (ramp, [])
+  let hit ← runActions taxed rival
+  let current ← hit.combat.bind CombatChain.activeLink?
+  let extra := if timber && fused then 2 else 0
+  return (playWithFusion reactions payer source types true [bad]).isNone &&
+    (playWithFusion reactions payer source types true [discarded]).isNone &&
+    (playWithFusion reactions payer source types true [good, good]).isNone &&
+    revealed events == (if fused then [good] else []) &&
+    ((paid.layerMeta.get? paidId.n).any (·.additionalCostPaid)) == fused &&
+    paid.locate good == some (.player payer .hand) &&
+    (paid.poolOf payer).resources == 0 &&
+    ((taxed.locate discarded).isNone == mustDiscard) &&
+    discardEvents.any (fun | .discarded player _ => player == opponent | _ => false) == mustDiscard &&
+    (taxed.poolOf opponent).resources == (if funded && !pays then 2 else 0) &&
+    linkTotalDefense hit current == (defense + extra).toNat &&
+    hit.lifeOf payer == 21 + defense + extra
+
+#guard [4, 3, 2].all fun defense =>
+  [true, false].all fun fused => [true, false].all fun accept => [true, false].all fun funded =>
+    reactionScenario defense false fused accept funded == some true
+#guard [6, 5, 4].all fun defense =>
+  [true, false].all fun fused => reactionScenario defense true fused true true == some true
+
+private inductive Rider where
+  | slow | dominate | mulch | frost
+  deriving BEq
+
+private def laterAttack (state : GameState) (opening : ObjId) :
+    Option (GameState × Nat) := do
+  let rival := passBoth.reverse
+  let staged ← runActions state (⟨.player opponent, .playCard opening⟩ :: (rival ++ rival))
+  let link ← staged.combat.bind CombatChain.activeLink?
+  let hit ← runActions staged (⟨.player payer, .defendDone⟩ :: (rival ++ rival))
+  let resolved ← runActions hit rival
+  return (resolved, linkAttackPower staged link)
+
+-- ELE013–ELE024 use the actual Fusion payment and distinguish hitting,
+-- declaring defense, and expiry of a next-turn modifier.
+private def attackScenario (power : Int) (cost : Nat) (rider : Rider) (fused hit : Bool) :
+    Option Bool := do
+  let ice := rider == .frost || rider == .dominate
+  let materialCard := material "Test required Fusion card" [if ice then .ice else .earth]
+  let defense := strike "Test wall for Fusion attack" 1 0 (if hit then 1 else 12)
+  let marker := strike "Test arsenal card or follow-up" 3 0
+  let base := strike "Test Guardian Fusion attack" power cost
+  let builtIn : Effect := .ifThen .additionalCostPaid
+    (.grant .self_ (.grantKeyword .dominate) .thisChainLink) .nop
+  let playEffect := if rider == .dominate then some { body := builtIn } else none
+  let attack := { base with front := { base.front with playEffect } }
+  let (held, source) ← placeInHand (board [attack, materialCard, defense, marker, frost]) payer attack
+  let (withReveal, id) ← placeInHand held payer materialCard
+  let (withWall, wall) ← placeInHand withReveal opponent defense
+  let (withAnother, another) ← placeInHand withWall opponent marker
+  let (withDeck, priorTop) ← placeCard withAnother opponent .deck defense
+  let (ready, arsenal) ← placeCard withDeck opponent .arsenal marker
+  let (paid, events) ← playWithFusion ready payer source [Supertype.talent (if ice then .ice else .earth)]
+    true (if fused then [id] else [])
+  let layer ← (paid.zone .stack).head?
+  let info ← paid.layerMeta.get? layer.n
+  let onHit := match rider with
+    | .slow => Effect.grant (.firstAttackNextTurn .defendingHero) (.addPower (.const (-2))) .untilEndOfNextTurn
+    | .mulch => .prim (.moveCard (.declared arsenal) .deck .bottom false)
+    | .frost => .prim (.createToken .defendingHero frost.id 1)
+    | .dominate => .nop
+  let granted := if fused && rider != .dominate then [.triggered .onHit false none none { body := onHit }] else []
+  let staged := { paid with layerMeta := paid.layerMeta.insert layer.n { info with attackAbilities := granted } }
+  let defending ← runActions staged (passBoth ++ passBoth)
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let blocked ← runActions defending [⟨.player opponent, .defendCard wall⟩]
+  let dealt ← damage blocked
+  let triggered := fused && hit && rider != .dominate
+  let result ← if triggered then resolveTrigger dealt payer passBoth else some dealt
+  let closed ← runActions result (passBoth ++ passBoth)
+  let (withFirst, first) ← placeInHand closed opponent marker
+  let (withSecond, second) ← placeInHand withFirst opponent marker
+  let next := withSecond.setPool opponent {}
+  let initialNext := { next with
+    turn := next.turn + 1, active := some opponent, phase := .startPhase
+    pending := [.startPhaseWork opponent, .actionPhaseStart opponent] }
+  let (nextPhase, _) ← (advance 64 initialNext []).toOption
+  let withTwo := nextPhase.setPool opponent { actionPoints := 2 }
+  let (once, firstPower) ← laterAttack withTwo first
+  let (_, secondPower) ← laterAttack once second
+  let dominate := fused && rider == .dominate
+  let expectMulch := triggered && rider == .mulch
+  let expectFrost := triggered && rider == .frost
+  return revealed events == (if fused then [id] else []) && paid.locate id == some (.player payer .hand) &&
+    (paid.poolOf payer).resources == 8 - cost && info.additionalCostPaid == fused &&
+    link.additionalCostPaid == fused && linkHasKeyword defending link .dominate == dominate &&
+    (legalActions blocked).contains ⟨.player opponent, .defendCard another⟩ == !dominate &&
+    dealt.lifeOf opponent == (if hit then 31 - power else 30) &&
+    dealt.pendingTriggers.length == (if triggered then 1 else 0) &&
+    (closed.locate arsenal).isNone == expectMulch &&
+    (closed.zone (.player opponent .deck)).head? == some priorTop &&
+    (closed.zone (.player opponent .deck)).length == (if expectMulch then 2 else 1) &&
+    (closed.zone (.player opponent .permanent)).length == (if expectFrost then 1 else 0) &&
+    firstPower == (if triggered && rider == .slow then 1 else 3) && secondPower == 3
+
+#guard [7, 6, 5].all fun power => [true, false].all fun fuse => [true, false].all fun hit =>
+  attackScenario power 3 .slow fuse hit == some true
+#guard [10, 9, 8].all fun power => [true, false].all fun fuse => [true, false].all fun hit =>
+  attackScenario power 6 .dominate fuse hit == some true
+#guard [8, 7, 6].all fun power => [true, false].all fun fuse => [true, false].all fun hit =>
+  attackScenario power 4 .mulch fuse hit == some true
+#guard [7, 6, 5].all fun power => [true, false].all fun fuse => [true, false].all fun hit =>
+  attackScenario power 3 .frost fuse hit == some true
+
+
+-- ELE004 distinguishes defense declarations from ordinary paid activations
+-- and carries its hit effect through the target's next turn.
+private def endlessScenario (fused hit : Bool) : Option Bool := do
+  let base := strike "Test defensive-trigger Guardian attack" 8 4
+  let card := { base with front := { base.front with keywords := [.specialization "Test Guardian Hero"] } }
+  let ice := material "Test Ice Fusion input" [.ice]
+  let wall := strike "Test Endless Winter defender" 1 0 (if hit then 2 else 4)
+  let gear (name : String) (slot : Subtype) : CardDef :=
+    { id := ⟨name⟩
+      front := { name, types := [.equipment], subtypes := [slot], defense := some 1
+                 abilities := [.activated .instant true {} [] none false { body := .nop }] } }
+  let arms := gear "Test first opposing activation" .arms
+  let boots := gear "Test second opposing activation" .legs
+  let (held, id) ← placeInHand (board [card, ice, wall, frost, arms, boots]) payer card
+  let (withIce, proof) ← placeInHand held payer ice
+  let (withShield, one) ← placeInHand withIce opponent wall
+  let (withSecond, two) ← placeInHand withShield opponent wall
+  let (withArms, gauntlet) ← placeCard withSecond opponent .arms arms
+  let (ready, feet) ← placeCard withArms opponent .legs boots
+  let (paid, es) ← playWithFusion ready payer id [.talent .ice] true (if fused then [proof] else [])
+  let defending ← runActions paid (passBoth ++ passBoth)
+  let source ← (defending.combat.bind CombatChain.activeLink?).bind (·.attack)
+  let addBlock (state : GameState) (id : ObjId) : Option GameState := do
+    let (blocked, events) ← (step 64 state ⟨.player opponent, .defendCard id⟩).toOption
+    let amount := events.countP fun
+      | .moved old _ _ .combatChain => old == id
+      | _ => false
+    if fused && amount > 0 then
+      (runRule blocked payer source [.prim (.createToken (.seated opponent) frost.id amount)]).map Prod.fst
+    else some blocked
+  let first ← addBlock defending one
+  let second ← addBlock first two
+  let dealt ← damage second
+  let resolved ← runActions dealt (passBoth ++ passBoth)
+  let active ← dealt.combat.bind CombatChain.activeLink?
+  let nextTime := resolved.turn + 1
+  let afterTurn := { resolved with
+    turn := nextTime, active := some opponent, phase := .actionPhase
+    pending := [.priority opponent 0], activatedThisTurn := [] }
+  let observe (state : GameState) (id : ObjId) : Option GameState := do
+    let waiting ← runActions state [⟨.player opponent, .activateAbility id 0 none⟩]
+    let qualifies := active.hit && state.turn <= nextTime &&
+      waiting.activatedThisTurn.contains (id, 0) && !(state.activatedThisTurn.contains (id, 0))
+    let (applied, _) ← if qualifies then
+        runRule waiting payer source [.prim (.createToken (.seated opponent) frost.id 1)]
+      else some (waiting, [])
+    runActions applied passBoth.reverse
+  let oneMore ← observe afterTurn gauntlet
+  let both ← observe oneMore feet
+  let following := { both with turn := nextTime + 2, activatedThisTurn := [] }
+  let expired ← observe following gauntlet
+  let total := fun state : GameState => (state.zone (.player opponent .permanent)).length
+  return revealed es == (if fused then [proof] else []) &&
+    total first == (if fused then 1 else 0) && total second == (if fused then 2 else 0) &&
+    active.hit == hit && dealt.lifeOf opponent == (if hit then 26 else 30) &&
+    total oneMore == total second + (if hit then 1 else 0) &&
+    total both == total second + (if hit then 2 else 0) &&
+    total expired == total both && (expired.zone (.player payer .permanent)).isEmpty
+
+#guard [true, false].all fun fused => [true, false].all fun hit => endlessScenario fused hit == some true
+
+private inductive DualChoice where
+  | decline | separate | dual | iceOnly
+  deriving BEq
+
+-- ELE005 recognizes one card with both required talents, as well as two
+-- cards. On a hit the chance frame selects the two cards before ordering them.
+private def oakenScenario (choice : DualChoice) (hit swap : Bool) : Option Bool := do
+  let card := strike "Test dual-earth-ice attack" 7 3
+  let earth := material "Test Earth-only material" [.earth]
+  let ice := material "Test Ice-only material" [.ice]
+  let dual := material "Test dual talent material" [.earth, .ice]
+  let wall := strike "Test dual-Fusion defender" 1 0 (if hit then 2 else 10)
+  let marker := strike "Test retained random card" 2 0
+  let (held, source) ← placeInHand (board [card, earth, ice, dual, wall, marker]) payer card
+  let (withEarth, e) ← placeInHand held payer earth
+  let (withIce, i) ← placeInHand withEarth payer ice
+  let (withDual, both) ← placeInHand withIce payer dual
+  let (withDeck, top) ← placeCard withDual opponent .deck dual
+  let (withWall, blocks) ← placeInHand withDeck opponent wall
+  let (withFirst, first) ← placeInHand withWall opponent earth
+  let (withSecond, second) ← placeInHand withFirst opponent ice
+  let (ready, stays) ← placeInHand withSecond opponent marker
+  let required := [Supertype.talent .earth, .talent .ice]
+  let choices := match choice with
+    | .decline => []
+    | .separate => [e, i]
+    | .dual => [both]
+    | .iceOnly => [i]
+  let fused := choice == .separate || choice == .dual
+  let paid := playWithFusion ready payer source required true choices
+  if choice == .iceOnly then return paid.isNone else
+    let (paid, events) ← paid
+    let attacking ← runActions paid passBoth
+    let link ← attacking.combat.bind CombatChain.activeLink?
+    let live ← link.attack
+    let boosted := if fused then
+        applyChainLinkMod
+          (applyChainLinkMod attacking payer live [] (.obj .currentAttack) (.addPower (.const 2)) .thisChainLink)
+          payer live [] (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink
+      else attacking
+    let defending ← runActions boosted passBoth
+    let actual ← defending.combat.bind CombatChain.activeLink?
+    let blocked ← runActions defending [⟨.player opponent, .defendCard blocks⟩]
+    let dealt ← damage blocked
+    let onHit := fused && hit
+    let hand := Zone.player opponent .hand
+    let awaitChance := { dealt with pending := .chanceShuffle hand :: dealt.pending }
+    let order := [second, first, stays]
+    let (sampled, _) ← if onHit then (step 64 awaitChance ⟨.chance, .shuffleOrder order⟩).toOption
+      else some (dealt, [])
+    let taken := if swap then (sampled.zone hand).take 2 |>.reverse else (sampled.zone hand).take 2
+    let put := taken.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom true)
+    let (finished, _) ← if onHit then runRule sampled payer live put else some (sampled, [])
+    let deck := finished.zone (.player opponent .deck)
+    let topNames := ((deck.drop 1).filterMap finished.cardDefOf?).map (·.id)
+    return revealed events == choices && [e, i, both].all (paid.zone (.player payer .hand)).contains &&
+      linkAttackPower defending actual == (if fused then 9 else 7) &&
+      linkHasKeyword defending actual .dominate == fused &&
+      (legalActions blocked).contains ⟨.player opponent, .defendCard stays⟩ == !fused &&
+      dealt.lifeOf opponent == (if !hit then 30 else if fused then 23 else 25) &&
+      !((step 64 awaitChance ⟨.chance, .shuffleOrder [first, first, stays]⟩).isOk) &&
+      deck.head? == some top &&
+      topNames == (if onHit then (if swap then [earth.id, ice.id] else [ice.id, earth.id]) else []) &&
+      (finished.zone hand).length == (if onHit then 1 else 3) &&
+      (finished.zone hand).contains stays
+
+#guard [.decline, .separate, .dual, .iceOnly].all fun choice =>
+  [true, false].all fun hit => [true, false].all fun swap => oakenScenario choice hit swap == some true
+
+-- ELE006 uses the live life difference and includes Seismic Surges already
+-- controlled at resolution when it searches the deck.
+private def awakeningScenario (life : Int) (fused takeCard : Bool) : Option Bool := do
+  let instant : CardDef :=
+    { id := ⟨"simulation-seismic-search-instant"⟩
+      front := { name := "Test life-difference instant", types := [.instant], cost := some { resources := 2 } } }
+  let earth := material "Test Earth reveal for instant" [.earth]
+  let surge : CardDef :=
+    { id := ⟨"simulation-existing-seismic-token"⟩
+      front := { name := "Test seismic aura", types := [.token], subtypes := [.aura] } }
+  let amount := (30 - life).toNat * if fused then 2 else 1
+  let limit := amount + 1
+  let atLimit := strike "Test maximum Guardian attack" 5 limit
+  let attack := { atLimit with front := { atLimit.front with supertypes := [.class_ .guardian] } }
+  let tooLarge := strike "Test above-cost Guardian attack" 5 (limit + 1)
+  let expensive := { tooLarge with front := { tooLarge.front with supertypes := [.class_ .guardian] } }
+  let ordinary := strike "Test below-cost other class" 5 0
+  let initial := (board [instant, earth, surge, attack, expensive, ordinary]).setLife payer life
+  let (held, source) ← placeInHand initial payer instant
+  let (withReveal, e) ← placeInHand held payer earth
+  let (withToken, prior) ← placeCard withReveal payer .permanent surge
+  let (withOpponent, _) ← placeCard withToken opponent .permanent surge
+  let (withCandidate, chosen) ← placeCard withOpponent payer .deck attack
+  let (withLarge, larger) ← placeCard withCandidate payer .deck expensive
+  let (ready, wrongClass) ← placeCard withLarge payer .deck ordinary
+  let (paid, es) ← playWithFusion ready payer source [.talent .earth] true (if fused then [e] else [])
+  let [layer] ← some (paid.zone .stack) | none
+  let info ← paid.layerMeta.get? layer.n
+  let gap := (paid.lifeOf opponent - paid.lifeOf payer).toNat
+  let produced := if info.additionalCostPaid then 2 * gap else gap
+  let (created, _) ← runRule paid payer layer [.prim (.createToken .controller surge.id produced)]
+  let count := (created.zone (.player payer .permanent)).length
+  let filter := { CardFilter.attackAction with supertypes := [.class_ .guardian], maxCost := some count }
+  let (picking, _) ← runRule created payer layer [.prim (.searchDeck .controller filter (some 1) .hand true none)]
+  let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
+  let selected ← runActions picking ((if takeCard then [pick (some chosen)] else []) ++ [pick none])
+  let shuffled ← runActions selected [⟨.chance, .shuffleOrder (selected.zone (.player payer .deck)).reverse⟩]
+  let resolved ← runActions shuffled passBoth
+  return revealed es == (if fused then [e] else []) && produced == amount && info.additionalCostPaid == fused &&
+    created.locate prior == some (.player payer .permanent) &&
+    count == limit && (created.zone (.player opponent .permanent)).length == 1 &&
+    (legalActions picking).contains (pick (some chosen)) &&
+    !(legalActions picking).contains (pick (some larger)) && !(legalActions picking).contains (pick (some wrongClass)) &&
+    (resolved.poolOf payer).resources == 6 && (resolved.poolOf payer).actionPoints == 1 &&
+    (resolved.zone (.player payer .hand)).length == (if takeCard then 2 else 1) &&
+    (resolved.zone (.player payer .deck)).length == (if takeCard then 2 else 3)
+
+#guard [28, 30, 31].all fun life => [true, false].all fun fused =>
+  [true, false].all fun takeCard => awakeningScenario life fused takeCard == some true
+
+end FabTest.EleGuardianFusionSimulations
