@@ -62,6 +62,8 @@ inductive Subtype where
   | affliction
   /-- Ally subtype. -/
   | ally
+  /-- Angel ally subtype. -/
+  | angel
   /-- Arms equipment subtype. -/
   | arms
   /-- Arrow subtype. -/
@@ -76,6 +78,8 @@ inductive Subtype where
   | axe
   /-- Base equipment subtype (for Evo). -/
   | base
+  /-- Book equipment subtype. -/
+  | book
   /-- Bow weapon subtype. -/
   | bow
   /-- Chest equipment subtype. -/
@@ -126,6 +130,8 @@ inductive Subtype where
   | pitFighter
   /-- Polearm weapon subtype. -/
   | polearm
+  /-- Rock weapon subtype. -/
+  | rock
   /-- Scepter weapon subtype. -/
   | scepter
   /-- Scythe weapon subtype. -/

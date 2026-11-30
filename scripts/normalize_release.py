@@ -23,34 +23,44 @@ RELEASES = {
         (("UPR", 0, 225), ("FAI", 1, 27), ("DRO", 1, 28)),
         ("cru", "mon", "ele", "evr", "rvd"),
     ),
+    "DYN": ((("DYN", 0, 246),), ("cru", "mon", "ele", "evr", "rvd", "upr")),
 }
 
 
-def uprising_dragon_faces(product: list[dict]) -> tuple[list[dict], dict[str, dict]]:
-    front_printings = {f"UPR{number:03}" for number in range(6, 18)}
+DOUBLE_FACES = {
+    "UPR": {f"UPR{n:03}": ({"Action", "Invocation"}, {"Ally", "Dragon"}) for n in range(6, 18)},
+    "DYN": {
+        "DYN092": ({"Action", "Construct"}, {"Equipment", "Weapon"}),
+        "DYN212": ({"Action", "Invocation"}, {"Ally", "Angel"}),
+    },
+}
+
+
+def pair_printing_faces(
+    product: list[dict], pairs: dict[str, tuple[set[str], set[str]]],
+) -> tuple[list[dict], dict[str, dict]]:
     backs: dict[str, dict] = {}
     fronts: set[str] = set()
     first_faces = []
     for card in product:
         numbers = card["target_print_ids"]
-        if len(numbers) != 1 or numbers[0] not in front_printings:
+        if len(numbers) != 1 or numbers[0] not in pairs:
             first_faces.append(card)
             continue
         number = numbers[0]
+        front_types, back_types = pairs[number]
         types = set(card["types"])
         if not card["double_sided"]:
             raise ValueError(f"{number} is missing a double-sided printing")
-        if {"Dragon", "Ally"} <= types:
-            if number in backs:
-                raise ValueError(f"{number} has multiple Dragon backs")
+        if back_types <= types and number not in backs:
             backs[number] = card
-        elif {"Action", "Invocation"} <= types and number not in fronts:
+        elif front_types <= types and number not in fronts:
             first_faces.append(card)
             fronts.add(number)
         else:
             raise ValueError(f"{number} has an unexpected face: {sorted(types)}")
-    if fronts != front_printings or backs.keys() != front_printings:
-        raise ValueError("Incomplete Uprising Invocation / Dragon print pairs")
+    if fronts != pairs.keys() or backs.keys() != pairs.keys():
+        raise ValueError("Incomplete double-sided print pairs")
     return first_faces, backs
 
 
@@ -69,8 +79,8 @@ def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
     for code, first, last in products:
         product = filter_set_cards(cards, code)
         backs: dict[str, dict] = {}
-        if code == "UPR":
-            product, backs = uprising_dragon_faces(product)
+        if pairs := DOUBLE_FACES.get(code):
+            product, backs = pair_printing_faces(product, pairs)
         found = sorted(number for raw in product for number in raw["target_print_ids"])
         expected = [f"{code}{number:03}" for number in range(first, last + 1)]
         if found != expected:
