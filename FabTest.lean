@@ -40,6 +40,7 @@ public import FabTest.MonShadowSimulations
 public import FabTest.MonAuraSimulations
 public import FabTest.MonWarriorSimulations
 public import FabTest.MonLightSimulations
+public import FabTest.MonLightEquipmentSimulations
 
 /-!
 # FabTest

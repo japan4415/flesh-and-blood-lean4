@@ -41,12 +41,14 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     (hcc : s.combat = some cc)
     (hlinks : cc.links = link :: older)
     (hga : link.attackLki.keywords.contains .goAgain = true)
+    (habsent : link.attack.bind s.characteristics = none)
     (hallowed : s.hasActionPhaseEffect link.attacker .cantGainGoAgain = false)
     (hnot : link.goAgainGranted = false)
     (hm : microStep s = some (s', es)) :
     (s'.poolOf link.attacker).actionPoints = (s.poolOf link.attacker).actionPoints + 1 := by
   have hhas : linkHasKeyword s link .goAgain = true := by
     unfold linkHasKeyword
+    simp only [habsent, Option.map_none, Option.getD_none]
     rw [hga]
     simp [hallowed]
   unfold microStep at hm
