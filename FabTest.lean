@@ -50,6 +50,9 @@ public import FabTest.MonSharedShadowSimulations
 public import FabTest.MonShadowSoulSimulations
 public import FabTest.MonGenericBruteSimulations
 public import FabTest.MonRunebladeArcaneSimulations
+public import FabTest.MonGenericEquipmentSimulations
+public import FabTest.MonGenericCombatSimulations
+public import FabTest.MonGenericCostSimulations
 
 /-!
 # FabTest
