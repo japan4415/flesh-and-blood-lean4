@@ -377,10 +377,10 @@ private theorem confirmShuffleCards_preserves {s : GameState} (hwf : s.WF) (hok 
   let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
   obtain ⟨hw, ho, hp, hc, hr⟩ := moveManyObjs_inv
     ((search.map (·.destination)).getD (.player p .deck))
-    (if search.isSome then .top else .bottom) false movers hwf hok
+    (shuffleSelectionPosition search) false movers hwf hok
   have hm := applySelectionEntryCounter_preserves hw ho (GameState.RollbackOk.preserve hrb hc hr hp)
     (moveManyObjs s movers ((search.map (·.destination)).getD (.player p .deck))
-      (if search.isSome then .top else .bottom) false).2 search
+      (shuffleSelectionPosition search) false).2 search
   unfold confirmShuffleCards
   exact ⟨GameState.WF.congr hm.wf rfl rfl rfl rfl, GameState.OwnerOk.congr hm.ownerOk rfl rfl,
     GameState.RollbackOk.preserve hm.rollbackOk rfl rfl (List.Perm.refl _),

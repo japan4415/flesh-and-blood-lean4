@@ -1111,9 +1111,9 @@ private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected
   let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
   obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr
     ((search.map (·.destination)).getD (.player p .deck))
-    (if search.isSome then .top else .bottom) false movers s
+    (shuffleSelectionPosition search) false movers s
   let moved := moveManyObjs s movers ((search.map (·.destination)).getD (.player p .deck))
-    (if search.isSome then .top else .bottom) false
+    (shuffleSelectionPosition search) false
   obtain ⟨ht', htour', hr'⟩ := applySelectionEntryCounter_ttr moved.1 moved.2 search
   exact ⟨ht'.trans ht, htour'.trans htour, hr'.trans hr⟩
 

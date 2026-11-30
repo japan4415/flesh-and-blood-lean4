@@ -159,6 +159,8 @@ inductive ModScope where
   | firstAttackNextTurn (p : PlayerRef)
   /-- Player `p`'s action cards, activated abilities, and attacks (Spinal Crush). -/
   | playerActionsAndAttacks (p : PlayerRef)
+  /-- The controller's weapon attacks and attack action cards played from arsenal. -/
+  | weaponAndArsenalAttacks
 deriving DecidableEq, Repr
 
 /-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
@@ -295,6 +297,8 @@ inductive Prim where
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish up to `n` cards matching `f` from player `p`'s graveyard (MON: Levia / Shadow Brute) (CR 3.3). -/
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
+  /-- Move all cards from hand and arsenal to the player's deck bottom in their chosen order. -/
+  | putHandAndArsenalOnDeckBottom (p : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/

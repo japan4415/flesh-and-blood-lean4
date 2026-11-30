@@ -158,6 +158,8 @@ inductive DeckBottomSelection where
   | lookedAt (cards : List ObjId)
   /-- The chooser must select every remaining viewed card in the final bottom-deck order. -/
   | order (count : Nat)
+  /-- The chooser must put all these cards from other zones on the bottom of the deck. -/
+  | moveToBottom (count : Nat)
 deriving DecidableEq, Repr
 
 /-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
@@ -202,8 +204,16 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
 def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSearchChoice) : Bool :=
   search.all fun choice =>
     match choice.bottomSelection with
-    | some (.order count) => selected.length == count
+    | some (.order count) | some (.moveToBottom count) => selected.length == count
     | _ => choice.mayFail || !selected.isEmpty
+
+/-- A direct deck-bottom selection preserves the order chosen by the player. -/
+def shuffleSelectionPosition (search : Option DeckSearchChoice) : Pos :=
+  match search with
+  | none => .bottom
+  | some choice => match choice.bottomSelection with
+    | some (.moveToBottom _) => .bottom
+    | _ => .top
 
 /-- The continuation of the prevention stage of an arcane damage event (CR 6.5.1, 8.3.8). -/
 inductive ArcaneDamageStep where

@@ -65,6 +65,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .firstActionNextTurn p => p.wfBool numSlots
   | .firstAttackNextTurn p => p.wfBool numSlots
   | .playerActionsAndAttacks p => p.wfBool numSlots
+  | .weaponAndArsenalAttacks => true
 
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
 def TargetKind.wfBool (numSlots : Nat) : TargetKind → Bool
@@ -110,7 +111,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transcendSelf | .markHero _ => true
   | .putHandOnDeck p _ => p.wfBool numSlots
   | .cycleArsenal p _ _ => p.wfBool numSlots
-  | .putArsenalOnDeckBottom p => p.wfBool numSlots
+  | .putArsenalOnDeckBottom p | .putHandAndArsenalOnDeckBottom p => p.wfBool numSlots
   | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
   | .searchDeck p _ _ _ _ _ _ price =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)

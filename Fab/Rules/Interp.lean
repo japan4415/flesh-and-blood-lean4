@@ -201,6 +201,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       (s.zone (.player link.defender .hero)).any fun hero =>
         (s.characteristics hero).any (·.supertypes.contains supertype)
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
+  | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .sourceInArena =>
     (s.locate src).any fun
@@ -1653,6 +1654,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (deckBottomOrder (s.zone deck) ids), [], [])
     else (s, [], [])
+  | .putHandAndArsenalOnDeckBottom pref =>
+    let player := evalPlayerRef s ctrl pref
+    let cards := s.zone (.player player .hand) ++ s.zone (.player player .arsenal)
+    let choice : DeckSearchChoice :=
+      { destination := .player player .deck, reveal := false, mayFail := false
+        shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom cards.length) }
+    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards player cards.length cards [] false (some choice)])
   | .revealTopPairToHand pref first second =>
     let player := evalPlayerRef s ctrl pref
     let top := (s.zone (.player player .deck)).take 2
@@ -2035,7 +2043,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ =>
+  | putGraveyardCardOnDeck _ _ | putHandAndArsenalOnDeckBottom _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -2379,7 +2387,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ =>
+  | putGraveyardCardOnDeck _ _ | putHandAndArsenalOnDeckBottom _ =>
     exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩

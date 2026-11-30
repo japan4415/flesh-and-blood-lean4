@@ -326,6 +326,8 @@ inductive Condition where
   | or_ (a b : Condition)
   /-- Negation of a condition. -/
   | not_ (c : Condition)
+  /-- The controller has dealt positive arcane damage this turn. -/
+  | dealtArcaneDamageThisTurn (opposingHeroOnly : Bool := false)
 deriving DecidableEq, Repr
 
 end Fab
