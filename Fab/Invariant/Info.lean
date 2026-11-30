@@ -525,7 +525,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
       simp only [nextActionSurcharge, h.activeEffects]
-    simp only [hresolution, hcanPitch, hcondition, hcost, hturn, hsurcharge, hgraveTarget]
+    have hpayment : paymentResourceSurcharge s1 p = paymentResourceSurcharge s2 p := by
+      simp only [paymentResourceSurcharge, h.activeEffects, h.arenaContents_eq]
+    simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hgraveTarget]
   have hface (id : ObjId) := (h.cardDef_face id).2
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)

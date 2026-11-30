@@ -180,7 +180,7 @@ def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
 /-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
 live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  if kw = .goAgain ∧ s.hasActionPhaseEffect link.attacker .cantGainGoAgain then false else
+  if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
     let live := link.attack.bind s.characteristics
     let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
       (link.attackLki.keywords.contains kw)

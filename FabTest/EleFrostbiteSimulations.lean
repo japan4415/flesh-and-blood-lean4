@@ -25,21 +25,18 @@ private def board (otherCards : List CardDef) (count : Nat) : GameState :=
       turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority payer 0] }
   let funded := ((initial.setLife payer 30).setLife opponent 30).setPool payer { resources := 8, actionPoints := 1 }
   let ready := funded.setPool opponent { resources := 2 }
-  (execPrim ready payer ⟨0⟩ [] (.createToken .controller frost.id count)).1
+  let created := (execPrim ready payer ⟨0⟩ [] (.createToken .controller frost.id count)).1
+  let taxes : List ContinuousEffect := (tokens created).zipIdx.map fun (source, index) =>
+    let time := created.nextTimestamp + index
+    { id := time, source, controller := payer, target := .player payer, op := .addCostRes 1
+      duration := .whileSourceInArena, timestamp := ⟨time⟩ }
+  { created with activeEffects := created.activeEffects ++ taxes
+                 nextTimestamp := created.nextTimestamp + taxes.length }
 
 private def stack (state : GameState) (turnPlayer : PlayerId) : Option GameState :=
   let choices := state.pendingTriggers.map fun trigger => Action.mk (.player payer) (.pickTrigger trigger.id)
   if choices.isEmpty then some state else
     runActions state (⟨.player turnPlayer, .pickTriggerStart payer⟩ :: choices)
-
-private def announce (state : GameState) (action : Action) :
-    Option (GameState × List Event) := do
-  let (announced, events) ← applyFrame state action
-  let .playPayCost player layer arsenal mode base :: rest := announced.pending | none
-  let surcharge := if player == payer then (tokens state).length else 0
-  let cost := { base with resources := base.resources + surcharge }
-  let marked := { announced with pending := .playPayCost player layer arsenal mode cost :: rest }
-  (advance 64 marked events).toOption
 
 private def spell : CardDef :=
   { id := ⟨"simulation-frost-taxes-instant"⟩
@@ -54,15 +51,15 @@ private def responses (count : Nat) : Option Bool := do
   let (withThird, third) ← placeInHand withSecond payer spell
   let (ready, rival) ← placeInHand withThird opponent spell
   let play (player : PlayerId) (id : ObjId) : Action := ⟨.player player, .playCard id⟩
-  let (failed, _) ← announce (ready.setPool payer {}) (play payer first)
+  let failed ← runActions (ready.setPool payer {}) [play payer first]
   let otherPriority := { ready with pending := [.priority opponent 0] }
-  let (otherPlayer, _) ← announce otherPriority (play opponent rival)
-  let (paidFirst, _) ← announce ready (play payer first)
+  let otherPlayer ← runActions otherPriority [play opponent rival]
+  let paidFirst ← runActions ready [play payer first]
   let waits ← stack paidFirst payer
-  let (paidSecond, _) ← announce waits (play payer second)
+  let paidSecond ← runActions waits [play payer second]
   let layers ← stack paidSecond payer
   let resolved ← runActions layers ((List.replicate (2 * count + 2) passBoth).flatten)
-  let (thirdPaid, _) ← announce resolved (play payer third)
+  let thirdPaid ← runActions resolved [play payer third]
   return tokens failed == tokens ready && failed.locate first == some (.player payer .hand) &&
     failed.pendingTriggers.isEmpty && (otherPlayer.poolOf opponent).resources == 1 &&
     otherPlayer.pendingTriggers.isEmpty && (tokens waits).length == count && paidFirst.pendingTriggers.length == count &&
@@ -101,7 +98,7 @@ private def activationAndEnd (count : Nat) : Option Bool := do
                  abilities := [.activated .instant true { resources := 1 } [] none false { body := .nop }] } }
   let (ready, equip) ← placeCard (board [tool, spell] count) payer .head tool
   let action : Action := ⟨.player payer, .activateAbility equip 0 none⟩
-  let (paid, _) ← announce ready action
+  let paid ← runActions ready [action]
   let layer ← (paid.zone .stack).head?
   let activationPaid := (paid.layerMeta.get? layer.n).any (fun info => info.activationPayment.isNone)
   let candidates := (tokens paid).map fun source =>

@@ -42,7 +42,7 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     (hlinks : cc.links = link :: older)
     (hga : link.attackLki.keywords.contains .goAgain = true)
     (habsent : link.attack.bind s.characteristics = none)
-    (hallowed : s.hasActionPhaseEffect link.attacker .cantGainGoAgain = false)
+    (hallowed : attackCannotGainGoAgain s link = false)
     (hnot : link.goAgainGranted = false)
     (hm : microStep s = some (s', es)) :
     (s'.poolOf link.attacker).actionPoints = (s.poolOf link.attacker).actionPoints + 1 := by
@@ -66,7 +66,7 @@ is absent, subject to the current restriction on gaining Go Again (CR 3.5.4b, 7.
 theorem linkHasGoAgain_of_conditionalEntry {s : GameState} {link : ChainLink}
     (hentry : link.conditionalGoAgainAtEntry = true)
     (habsent : link.attack.bind s.characteristics = none)
-    (hallowed : s.hasActionPhaseEffect link.attacker .cantGainGoAgain = false) :
+    (hallowed : attackCannotGainGoAgain s link = false) :
     linkHasKeyword s link .goAgain = true := by
   simp [linkHasKeyword, hentry, habsent, hallowed]
 
