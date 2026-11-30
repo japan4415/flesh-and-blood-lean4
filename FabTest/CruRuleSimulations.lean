@@ -394,4 +394,78 @@ private def selectItemsAfterRoll : Option Bool := do
 
 #guard selectItemsAfterRoll == some true
 
+private def passBoth : List Action := [⟨.player payer, .pass⟩, ⟨.player opponent, .pass⟩]
+
+private def grantActiveAttack (state : GameState) (keyword : KeywordInst) : GameState :=
+  { state with combat := state.combat.map fun chain =>
+    chain.updateActiveLink fun link =>
+      { link with grantedKeywords := keyword :: link.grantedKeywords } }
+
+-- CRU010–012 motivate testing a random play cost separately from a defender-count condition
+-- at combat resolution (CR 5.1.9, 7.6, 8.3.5).
+private def discardAttack (power : Int) (keywords : List KeywordInst := []) : CardDef :=
+  { id := ⟨"simulation-attack-with-discard-cost"⟩
+    front := { attack power with
+      defense := some 3, keywords := keywords
+      cost := some { actionPoints := 1, resources := 2 }
+      playEffect := some { extraCosts := [{ cost := .discardRandom 1 }] } } }
+
+private def finishDefenderCountAttack (state : GameState) : Option GameState := do
+  let defended ← runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  let link ← defended.combat.bind CombatChain.activeLink?
+  let id ← link.attack
+  let eligible := evalCondition defended payer id false (.defendedByFewerNonEquip 2)
+  runActions (if eligible then grantActiveAttack defended .goAgain else defended) passBoth
+
+private def discardCostAndDefenderCount (power : Int) : Option Bool := do
+  let attacker := discardAttack power
+  let block : CardDef :=
+    { id := ⟨"simulation-ordinary-defense"⟩, front := { attack 2 with defense := some 2 } }
+  let armor : CardDef :=
+    { id := ⟨"simulation-armor-defense"⟩
+      front := { name := "Test equipment", types := [.equipment], subtypes := [.head]
+                 defense := some 1 } }
+  let start : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[attacker, payment, block, armor]⟩, turn := 2
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
+      pending := [.priority payer 0] }
+  let ready := ((start.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 3 }
+  let (withAttack, attackerId) ← placeInHand ready payer attacker
+  let (withDiscard, paymentId) ← placeInHand withAttack payer payment
+  let (withReserve, reserveId) ← placeInHand withDiscard payer block
+  let (withArmor, armorId) ← placeCard withReserve opponent .head armor
+  let (withFirst, first) ← placeInHand withArmor opponent block
+  let (equipped, second) ← placeInHand withFirst opponent block
+  let announce : Action := ⟨.player payer, .playCard attackerId⟩
+  let rolledBack ← runActions withAttack [announce]
+  let picking ← runActions equipped [announce]
+  let resolving ← runActions picking [⟨.chance, .shuffleOrder [paymentId, reserveId]⟩]
+  let otherChoice ← runActions picking [⟨.chance, .shuffleOrder [reserveId, paymentId]⟩]
+  let defending ← runActions resolving (passBoth ++ passBoth)
+  let defend (id : ObjId) : Action := ⟨.player opponent, .defendCard id⟩
+  let armored ← runActions defending [defend armorId]
+  let mixed ← runActions armored [defend first]
+  let twoCards ← runActions mixed [defend second]
+  let unblocked ← finishDefenderCountAttack defending
+  let armorOnly ← finishDefenderCountAttack armored
+  let oneCard ← finishDefenderCountAttack mixed
+  let two ← finishDefenderCountAttack twoCards
+  let graveyard := Zone.player payer .graveyard
+  let paidCost := (defending.zone graveyard).any fun id =>
+    (defending.cardDefOf? id).any (·.id == payment.id)
+  let results := [unblocked, armorOnly, oneCard, two]
+  let actionPoints := results.map (fun s => (s.poolOf payer).actionPoints)
+  let hand := Zone.player payer .hand
+  let activePower := (defending.combat.bind CombatChain.activeLink?).map (linkAttackPower defending)
+  return rolledBack.zone hand == [attackerId] && (rolledBack.zone .stack).isEmpty &&
+    rolledBack.poolOf payer == withAttack.poolOf payer &&
+    picking.pending.head? == some (.chanceShuffle hand) &&
+    defending.zone hand == [reserveId] && otherChoice.zone hand == [paymentId] &&
+    paidCost && activePower == some power.toNat && (defending.poolOf payer).resources == 1 &&
+    (defending.poolOf payer).actionPoints == 0 &&
+    actionPoints == [1, 1, 1, 0]
+
+#guard ([7, 6, 5] : List Int).all fun power => discardCostAndDefenderCount power == some true
+
 end FabTest.CruRuleSimulations
