@@ -304,4 +304,170 @@ private def runeBarrierScenario : Option Bool := do
 
 #guard runeBarrierScenario == some true
 
+private def runebladeAttack : CardFilter :=
+  { CardFilter.attackAction with supertypes := [runeblade] }
+
+-- CRU145–CRU147 attach both effects to the same next Runeblade attack
+-- action, with the token effect requiring a hit (CR 6.2, 6.6, 7.5, 7.6.2).
+private def nextRunebladeScenario (tokens : Nat) (hits : Bool) : Option Bool := do
+  let modifier := Effect.seqL
+    [.grant (.nextAttack runebladeAttack) (.grantKeyword .goAgain) .thisTurn,
+     .grant (.nextAttack runebladeAttack)
+       (.grantTrigger .onHit none (.prim (.createToken .controller chant.id tokens))) .thisTurn]
+  let setup : CardDef :=
+    { id := ⟨"simulation-next-runeblade-setup"⟩
+      front := { name := "Test Runeblade setup", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1 }, playEffect := some { body := modifier } } }
+  let attack := attackFixture "Test Runeblade attack" 3 0
+  let base := attackFixture "Test foreign-class attack" 3 0
+  let next := { base with front := { base.front with supertypes := [.generic], keywords := [.goAgain] } }
+  let (hand, setupId) ← placeInHand (board [setup, attack, next]) payer setup
+  let (withNext, nextId) ← placeInHand hand payer next
+  let (ready, attackId) ← placeInHand withNext payer attack
+  let buffed ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let other ← announceAttack buffed nextId >>= finishDamage
+  let finished ← runActions other passBoth
+  let defending ← announceAttack finished attackId
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let shielded := if hits then defending else
+    (execPrim defending opponent attackId [] (.preventDamageOnce .controller (.const 3))).1
+  let damaged ← finishDamage shielded
+  let resolved ← if hits then resolveOne damaged else some damaged
+  let regains ← runActions resolved passBoth
+  let dormant ← announceAttack (finished.expireEffects .thisTurn) attackId >>= finishDamage
+  return other.pendingTriggers.isEmpty && other.activeEffects.length == 2 &&
+    defending.activeEffects.isEmpty && linkHasKeyword defending link .goAgain &&
+    damaged.pendingTriggers.length == (if hits then 1 else 0) &&
+    chantCount regains == (if hits then tokens else 0) &&
+    (regains.poolOf payer).actionPoints == 1 && dormant.pendingTriggers.isEmpty
+
+#guard nextRunebladeScenario 3 true == some true
+#guard nextRunebladeScenario 2 true == some true
+#guard nextRunebladeScenario 1 true == some true
+#guard nextRunebladeScenario 3 false == some true
+
+-- CRU148–CRU150 use the damage dealer's own arcane history at the point
+-- when the hit trigger can fire (CR 6.6, 7.5, 8.5.3, 8.5.5).
+private def accountArcane (state : GameState) (source : ObjId) (target : PlayerId)
+    (available : Bool) : GameState :=
+  if available then
+    (applyDamageWithPrevention state target .arcane 1 (some (payer, source))).1
+  else state
+
+private def arcaneEnablesDiscard (power : Int) (arcane hit : Bool) : Option Bool := do
+  let attack := attackFixture "Test arcane-conditional discard" power 1
+  let card : CardDef :=
+    { id := ⟨"simulation-arcane-discard-candidate"⟩
+      front := { name := "Test discard candidate", types := [.action] } }
+  let (holding, id) ← placeInHand (board [attack, card]) payer attack
+  let (other, keep) ← placeInHand holding opponent card
+  let (ready, target) ← placeInHand other opponent card
+  let defending ← announceAttack ready id
+  let afterArcane := accountArcane defending id payer arcane
+  let ownsArcane := afterArcane.arcaneDamageThisTurn.any fun event =>
+    event.controller == payer && event.amount > 0
+  let warned := if ownsArcane then applyChainLinkMod afterArcane payer id [] (.obj .currentAttack)
+    (.grantTrigger .onHitHero none (.prim (.discardChoice .defendingHero .any (.const 1))))
+    .thisChainLink else afterArcane
+  let shielded := if hit then warned else
+    (execPrim warned opponent id [] (.preventDamageOnce .controller (.const power))).1
+  let damaged ← finishDamage shielded
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let checked := ownsArcane == arcane && link.damageDealt == (if hit then power.toNat else 0) &&
+    damaged.lifeOf payer == (if arcane then 29 else 30) && (damaged.poolOf payer).resources == 3
+  if !arcane || !hit then return checked && damaged.pendingTriggers.isEmpty
+  else
+    let deciding ← resolveOne damaged
+    let selected ← runActions deciding [⟨.player opponent, .pickDiscardCard target⟩]
+    return checked && selected.zone (.player opponent .hand) == [keep] &&
+      (selected.zone (.player opponent .graveyard)).length == 1
+
+#guard arcaneEnablesDiscard 4 true true == some true
+#guard arcaneEnablesDiscard 3 true true == some true
+#guard arcaneEnablesDiscard 2 true true == some true
+#guard arcaneEnablesDiscard 4 true false == some true
+#guard arcaneEnablesDiscard 4 false true == some true
+
+-- CRU151–CRU153 can gain Go Again before resolution even after damage,
+-- while token creation requires a hit independently (CR 7.5, 7.6.2, 8.5.3).
+private def arcaneGoAgainScenario (power : Int) (hit damageLate : Bool)
+    (arcaneTarget : Option PlayerId) : Option Bool := do
+  let base := attackFixture "Test arcane-enabled Go Again" power 1
+  let attack := { base with front := { base.front with
+    abilities := [.triggered .onHit false none none
+      { body := .prim (.createToken .controller chant.id 1) }] } }
+  let (ready, id) ← placeInHand (board [attack]) payer attack
+  let before := if damageLate then ready else
+    arcaneTarget.elim ready (fun target => accountArcane ready id target true)
+  let defending ← announceAttack before id
+  let shielded := if hit then defending else
+    (execPrim defending opponent id [] (.preventDamageOnce .controller (.const power))).1
+  let damaged ← finishDamage shielded
+  let resolved ← if hit then resolveOne damaged else some damaged
+  let after := if damageLate then
+    arcaneTarget.elim resolved (fun target => accountArcane resolved id target true)
+    else resolved
+  let granted := if dealtArcane after then applyChainLinkMod after payer id [] (.obj .currentAttack)
+    (.grantKeyword .goAgain) .thisChainLink else after
+  let finished ← runActions granted passBoth
+  let link ← finished.combat.bind CombatChain.activeLink?
+  let expected := arcaneTarget == some opponent
+  return link.hit == hit && chantCount finished == (if hit then 1 else 0) &&
+    linkHasKeyword finished link .goAgain == expected &&
+    (finished.poolOf payer).actionPoints == (if expected then 1 else 0)
+
+#guard arcaneGoAgainScenario 4 true true (some opponent) == some true
+#guard arcaneGoAgainScenario 3 true false (some opponent) == some true
+#guard arcaneGoAgainScenario 2 true false none == some true
+#guard arcaneGoAgainScenario 2 false false (some opponent) == some true
+#guard arcaneGoAgainScenario 3 true true (some payer) == some true
+
+-- CRU154–CRU156 reveal exactly the observed prefix, mint only for Runeblade
+-- attack actions there, and allow reordering that prefix (CR 3.7, 8.5.17).
+private def orderRevealedRuneblade (state : GameState) (count : Nat) (order : List ObjId) :
+    Option (GameState × List Event) := do
+  let zone := Zone.player payer .deck
+  let deck := state.zone zone
+  let seen := deck.take count
+  if !seen.isPerm order then none else
+    let reveals := seen.filterMap fun id =>
+      (state.cardDefOf? id).map (fun card => Event.revealed payer id card.id)
+    let eligible := seen.countP (fun id => (state.objectFace? id).any (cardFaceMatches runebladeAttack))
+    return ((mint state eligible).setZone zone (order ++ deck.drop count), reveals)
+
+private def runebladeRevealScenario (count : Nat) : Option Bool := do
+  let attack := attackFixture "Test eligible revealed attack" 3 0
+  let other := attackFixture "Test foreign revealed attack" 3 0
+  let foreign := { other with front := { other.front with supertypes := [.generic] } }
+  let nonAttack : CardDef :=
+    { id := ⟨"simulation-revealed-nonattack"⟩
+      front := { name := "Test Runeblade nonattack", types := [.action], supertypes := [runeblade] } }
+  let spell : CardDef :=
+    { id := ⟨"simulation-reveal-and-reorder-action"⟩
+      front := { name := "Test reveal action", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1, resources := 1 } } }
+  let zone := Zone.player payer .deck
+  let (bottom, bottomId) ← placeCard (board [attack, foreign, nonAttack, spell]) payer .deck attack
+  let (withNonAttack, actionId) ← placeCard bottom payer .deck nonAttack
+  let (withForeign, otherId) ← placeCard withNonAttack payer .deck foreign
+  let (top, firstId) ← placeCard withForeign payer .deck attack
+  let (ready, spellId) ← placeInHand top payer spell
+  let prepared ← runActions ready (⟨.player payer, .playCard spellId⟩ :: passBoth)
+  let deck := [firstId, otherId, actionId, bottomId]
+  let values := [attack.id, foreign.id, nonAttack.id, attack.id]
+  let order := (deck.take count).reverse
+  let (reordered, log) ← orderRevealedRuneblade prepared count order
+  return reordered.zone zone == order ++ deck.drop count &&
+    log == ((deck.zip values).take count).map (fun (id, card) => .revealed payer id card) &&
+    (reordered.poolOf payer).resources == 3 && (reordered.poolOf payer).actionPoints == 1 &&
+    chantCount reordered == (if count >= 4 then 2 else if count > 0 then 1 else 0) &&
+    (orderRevealedRuneblade ready count [bottomId]).isNone &&
+    (orderRevealedRuneblade ready count []).isNone
+
+#guard runebladeRevealScenario 3 == some true
+#guard runebladeRevealScenario 2 == some true
+#guard runebladeRevealScenario 1 == some true
+#guard runebladeRevealScenario 4 == some true
+#guard runebladeRevealScenario 5 == some true
+
 end FabTest.CruRunebladeSimulations
