@@ -210,4 +210,73 @@ private def drawThenRandomDiscard : Option Bool := do
 
 #guard drawThenRandomDiscard == some true
 
+-- CRU007 motivates a repeat effect whose natural limit can be defeat on an empty deck
+-- (CR 4.5.1, 4.5.3a, 8.5.27b).
+private def repeatDeckSearch (source : ObjId) : Nat → GameState → Option GameState
+  | 0, state => if state.result.isSome then some state else none
+  | remaining + 1, state => do
+    let (banished, events, _) :=
+      execPrim state payer source [] (.banishTopDeck .controller 1 false)
+    let (paid, _, _) := execPrim banished payer source [] (.loseLife .controller (.const 1))
+    if paid.result.isSome then return paid
+    let matchId := events.findSome? fun
+      | .banished _ id false =>
+        if (paid.characteristics id).any (·.power.any (fun p => decide (6 ≤ p))) then
+          some id
+        else none
+      | _ => none
+    match matchId with
+    | some id => (moveRuleObj paid id (.player payer .hand) .top false).map Prod.fst
+    | none => repeatDeckSearch source remaining paid
+
+private def graveyardSearch (life : Int) (deckCards : List CardDef) (origin : Zone) :
+    Option GameState := do
+  let start : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨payment :: deckCards⟩
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase }
+  let deck := Zone.player payer .deck
+  let ready := (start.setLife payer life).setLife opponent 20
+  let withDeck ← deckCards.foldlM (fun state card =>
+    let obj : Object :=
+      { kind := .card ⟨state.nextId⟩ card.id, owner := payer, controller := payer
+        timestamp := ⟨0⟩ }
+    (addObject state deck obj .bottom).map Prod.fst) ready
+  let (prepared, source) ← addObject withDeck origin
+    { kind := .card ⟨withDeck.nextId⟩ payment.id, owner := payer, controller := payer
+      timestamp := ⟨0⟩ } .top
+  let graveyard := Zone.player payer .graveyard
+  let (moved, destination) ← moveRuleObj prepared source graveyard .top false
+  let events := ruleMoveEvents prepared source destination origin graveyard
+  if events.any (fun
+      | .moved _ id src dst =>
+        id == destination && src != .combatChain && src != dst && dst == graveyard
+      | _ => false) then
+    repeatDeckSearch destination (moved.lifeOf payer).toNat moved
+  else return moved
+
+private def repeatDeckSearchScenario : Option Bool := do
+  let low : CardDef := { id := ⟨"simulation-search-low"⟩, front := attack 5 }
+  let blank : CardDef := { id := ⟨"simulation-search-blank"⟩, front := payment.front }
+  let threshold : CardDef := { id := ⟨"simulation-search-threshold"⟩, front := attack 6 }
+  let later : CardDef := { id := ⟨"simulation-search-later"⟩, front := attack 7 }
+  let deckCards := [low, blank, threshold, later]
+  let hand := Zone.player payer .hand
+  let deck := Zone.player payer .deck
+  let banished := Zone.player payer .banished
+  let found ← graveyardSearch 5 deckCards hand
+  let empty ← graveyardSearch 3 [] hand
+  let lethal ← graveyardSearch 1 [threshold, later] hand
+  let fromCombat ← graveyardSearch 5 deckCards .combatChain
+  let ids (state : GameState) (zone : Zone) :=
+    (state.zone zone).filterMap (fun id => (state.cardDefOf? id).map (·.id))
+  return found.lifeOf payer == 2 && ids found hand == [threshold.id] &&
+    ids found banished == [blank.id, low.id] && ids found deck == [later.id] &&
+    empty.lifeOf payer == 0 && empty.result == some (.won [opponent]) &&
+    lethal.lifeOf payer == 0 && lethal.result == some (.won [opponent]) &&
+    ids lethal banished == [threshold.id] && (lethal.zone hand).isEmpty &&
+    ids lethal deck == [later.id] &&
+    fromCombat.lifeOf payer == 5 && ids fromCombat deck == deckCards.map (·.id)
+
+#guard repeatDeckSearchScenario == some true
+
 end FabTest.CruRuleSimulations
