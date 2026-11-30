@@ -162,6 +162,14 @@ def WTR_217_B : CardDef := { WTR_217_B.meta with front := { WTR_217_B.meta.front
 
 `data/normalized/cru_cards.json` の `source_commit` をチェックアウトしたデータリポジトリから `uv run scripts/normalize_cru.py <checkout>` で特性と番号を再生成する。カードの本文と画像は CRU のスナップショットに含めない。
 
+### Monarch の初版と同日発売の Blitz デッキ
+
+2021年5月7日発売のブースター307番号と Blitz デッキ4種119番号を `throughMonDB` で扱う。同日発売の製品に共通するカードはブースター、デッキコード順で初出 ID を決める。ブースターで306種、デッキでさらに7種が加わり、それ以前の製品を含めて931論理カードになる。両面印刷のトークンは各面が別の収録番号を持つため、それぞれの ID で解決する。 [公式収録表](https://legacy.fabtcg.com/en/collectors-centre/monarch/) · [公式 Blitz 製品案内](https://legacy.fabtcg.com/en/products/booster-set/monarch/monarch-blitz-decks/)
+
+`data/normalized/mon_cards.json` の `source_commit` をチェックアウトし、`uv run --no-project scripts/normalize_mon.py <checkout>` で収録データを再生成する。`uv run --no-project scripts/gen_lean.py --in data/normalized/mon_cards.json --out FabCards/MON/Meta.lean` で Lean 定義を再生成する。
+
+`FabTest/MonCatalog.lean` は全番号の解決を、`FabTest/MonIllusionistSimulations.lean` は命中後の Soul 移動、Phantasm によるチェイン終了、Ward のダメージ軽減を検証する。 [公式リリースノート](https://legacy.fabtcg.com/en/resources/rules-and-policy-center/release-notes/monarch/)
+
 ---
 
 ## 7. モデルにとって難しいカード（先に設計で考慮しておくもの）

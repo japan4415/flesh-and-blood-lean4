@@ -25,6 +25,8 @@ uv run --no-project scripts/gen_lean.py --check \
   --in data/normalized/arc_cards.json --out FabCards/ARC/Meta.lean
 uv run --no-project scripts/gen_lean.py --check \
   --in data/normalized/cru_cards.json --out FabCards/CRU/Meta.lean
+uv run --no-project scripts/gen_lean.py --check \
+  --in data/normalized/mon_cards.json --out FabCards/MON/Meta.lean
 
 step "5/5 rule citations"
 uv run --no-project scripts/cr_citations.py

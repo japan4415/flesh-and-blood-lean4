@@ -26,8 +26,12 @@ def lean_str(s: str) -> str:
 
 def lean_docstring(card: dict) -> str:
     header = f"{card['name']} ({card['primary_print_id']} — {card['type_text']})"
-    if card.get("variable_power"):
+    if card.get("variable_power") and card.get("variable_defense"):
+        header += " · variable printed power and defense"
+    elif card.get("variable_power"):
         header += " · printed power X"
+    elif card.get("variable_defense"):
+        header += " · variable printed defense"
     if "functional_text" not in card:
         return f"/-- {header} -/"
     text = card["functional_text"] or "(No functional text)"
@@ -53,8 +57,8 @@ def fmt_supertype(st: dict) -> str:
 def fmt_keyword(kw: dict) -> str:
     if kw["kind"] == "specialization":
         return f".specialization {lean_str(kw['arg'])}"
-    if kw["kind"] == "arcaneBarrier":
-        return f".arcaneBarrier {kw['arg']}"
+    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward"):
+        return f".{kw['kind']} {kw['arg']}"
     return f".{kw['kind']}"
 
 
