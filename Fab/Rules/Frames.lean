@@ -424,6 +424,19 @@ def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
       (livingPermanent? s target).any (fun (controller, _) => !opposingOnly || controller != p)
     some (heroes ++ permanents).eraseDups
 
+/-- A mandatory cost that discards one selected card as part of playing a card (CR 5.1.9). -/
+def singleDiscardPlayCost? (card : CardDef) : Option CardFilter :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .discardChoice filter 1, optional := false, cond := none }], .. } =>
+    some filter
+  | _ => none
+
+/-- Determine if the hand contains a payment candidate besides the card being played. -/
+def hasSingleDiscardPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) : Bool :=
+  (singleDiscardPlayCost? card).all fun filter =>
+    (s.zone (.player p .hand)).any fun candidate =>
+      candidate != id && (s.objectFace? candidate).any (cardFaceMatches filter)
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -455,7 +468,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         effect.target == .player p && effect.op == .onlyPlayFromArsenal && !effect.waitsForNextTurn
       let hasTimingPermission := s.activeEffects.any (·.appliesNextInstant p c.front)
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
-          !c.isDeckCard || !meetsRequirement ||
+          !c.isDeckCard || !meetsRequirement || !hasSingleDiscardPlayCost s p id c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) ||
           (cardPlayLivingChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
@@ -1265,9 +1278,13 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count) => .prim (.createToken (.seated p) token count)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .banishChosen .defendingHero zone optional classify yes no =>
     .banishChosen (.seated p) zone optional classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
+  | .discardChosen chooser eligible classify yes no =>
+    let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
+    .discardChosen chooser eligible classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
   | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
   | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
@@ -1281,7 +1298,12 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .ifThen condition hit other =>
     .ifThen condition (hit.bindDefendingHero p) (other.bindDefendingHero p)
   | .seq effects => .seq (effects.bindDefendingHero p)
-  | .chooseOne effects => .chooseOne (effects.bindDefendingHero p)
+  | .chooseOne effects chooser =>
+    let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
+    .chooseOne (effects.bindDefendingHero p) chooser
+  | .destroyPermanentChoice chooser filter optional yes no =>
+    let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
+    .destroyPermanentChoice chooser filter optional (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .may body done => .may (body.bindDefendingHero p) (done.bindDefendingHero p)
   | other => other
 
@@ -1291,6 +1313,21 @@ def EffectList.bindDefendingHero (p : PlayerId) : EffectList → EffectList
   | .cons effect rest => .cons (effect.bindDefendingHero p) (rest.bindDefendingHero p)
 
 end
+
+/-- Collect abilities on the combat chain that observe an attack action card hitting a hero. -/
+def chainAttackActionHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
+  match attackActionHitController? s link with
+  | none => []
+  | some controller =>
+    (s.zone .combatChain).flatMap fun source =>
+      if (s.obj? source).any (fun obj => !obj.faceDown) &&
+          (s.characteristics source).any (fun chars => chars.controller == controller && !chars.abilitiesLost) then
+        let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+        (matchingCardTriggers s source controller false abilities
+          (damageRecipient := some link.defender) fun trigger condition =>
+            trigger == .onAttackActionHit && condition.all (evalCondition s controller source false)).map
+          fun (trigger, once) => ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
+      else []
 
 /-- Collect hit triggers on the source weapon, including exact per-turn hit ordinals (CR 6.6.5d). -/
 def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
@@ -1372,6 +1409,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let damageTriggers := if hit && withDamage.result.isNone then
         (attackDamageTriggers withDamage damagedLink).map (fun trigger => (trigger, false)) ++
           installedHitTriggers withDamage damagedLink ++ weaponHitTriggers withDamage damagedLink ++
+          chainAttackActionHitTriggers withDamage damagedLink ++
           delayedTriggers ++
           installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged)
         else []
@@ -1721,7 +1759,7 @@ def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
       some (.putOnDeck .bottom)
     | some { extraCosts := [{ cost := .revealHandCard f, optional := false, cond := none }], .. } =>
       some (.reveal f)
-    | _ => none
+    | _ => (s.cardDefOf? layerId).bind singleDiscardPlayCost? |>.map HandCardCost.discard
 
 /-- Read the public identity of a card that meets a reveal cost. -/
 def revealCostCard? (s : GameState) (id : ObjId) (filter : CardFilter) : Option CardId := do
@@ -1733,7 +1771,7 @@ def canPickHandCostCard (s : GameState) (p : PlayerId) (cost : HandCardCost) (id
   (s.zone (.player p .hand)).contains id &&
     match cost with
     | .putOnDeck _ | .charge => true
-    | .reveal filter => (revealCostCard? s id filter).isSome
+    | .reveal filter | .discard filter => (revealCostCard? s id filter).isSome
 
 /-- Find the source and index of a limited weapon attack when its payment completes (CR 5.2.2). -/
 def paidWeaponActivation? (s : GameState) (layerId : ObjId) : Option (ObjId × Nat) := do
@@ -2440,6 +2478,10 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
       let paid := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
       some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest, events)
     | none => none
+  | .discard _ =>
+    let (discarded, events) := discardManyObjs s p [id]
+    let paid := queueRuleEventTriggers discarded events (before := some s)
+    some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFace? id), events)
   | .reveal filter =>
     match revealCostCard? s id filter with
     | some card =>
@@ -2777,8 +2819,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let next := if accept then Frame.payEffectResources payment else payment.onDecline
       some ({ s with pending := next :: rest }, [])
     else none
-  | .chooseModal ctrl src fromArsenal env modes :: rest, .player q, .pickMode idx =>
-    if ctrl = q ∧ idx < modes.length then
+  | .chooseModal ctrl src fromArsenal env modes chooser :: rest, .player q, .pickMode idx =>
+    if chooser.getD ctrl = q ∧ idx < modes.length then
       let chosen := modes.getD idx .nop
       some ({ s with pending := .run ctrl src fromArsenal env [chosen] :: rest }, [])
     else

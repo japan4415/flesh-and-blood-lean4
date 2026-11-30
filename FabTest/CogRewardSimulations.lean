@@ -20,7 +20,7 @@ private def ids (s : GameState) (card : CardDef) : List ObjId :=
     (s.cardDefOf? id).any (·.id == card.id)
 
 private def chooseItem (s : GameState) (item : ObjId) : Option GameState := do
-  let .chooseModal chooser _ _ _ choices :: _ := s.pending | none
+  let .chooseModal chooser _ _ _ choices _ :: _ := s.pending | none
   let index ← choices.findIdx? fun
     | .prim (.finishGalvanize _ candidate) => candidate == item
     | _ => false

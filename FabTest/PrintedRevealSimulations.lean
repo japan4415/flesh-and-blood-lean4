@@ -55,7 +55,7 @@ private def naming (asAttack exact : Bool) : Option Bool := do
     runActions window (⟨.player opponent, .playCard held⟩ :: passBoth.reverse)
   let stacked ← stackOnlyTrigger prompt
   let (choices, beforeChoice) ← resolve stacked
-  let some (.chooseModal chooser _ _ _ options) := choices.pending.head? | none
+  let some (.chooseModal chooser _ _ _ options _) := choices.pending.head? | none
   let name := (if exact then victim else decoy).front.name
   let index ← options.findIdx? fun
     | .prim (.banishNamedDeckTop _ _ (some choice)) => choice == name

@@ -34,7 +34,7 @@ private def cogs (s : GameState) (owner : PlayerId) : List ObjId :=
 private def paidForCogs (s : GameState) (player : PlayerId) (count paid : Nat) : Option Bool := do
   let request := Effect.prim (.createToken (.seated player) cog.id count)
   let (waiting, before) ← (advance 64 { s with pending := [.run payer ⟨0⟩ false [] [request]] } []).toOption
-  let .chooseModal chooser _ _ _ modes :: _ := waiting.pending | none
+  let .chooseModal chooser _ _ _ modes _ :: _ := waiting.pending | none
   let (done, events) ← (step 64 waiting ⟨.player player, .pickMode paid⟩).toOption
   let made := cogs done player
   let spent := made.countP (fun id => (done.obj? id).any (fun token => token.counterCount .steam == 0))

@@ -242,8 +242,32 @@ def ROS_205_Y : CardDef := { discardableArcaneAmp ROS_205_Y_meta 3 with status :
 /-- Photon Splicing, blue. -/
 def ROS_206_B : CardDef := { discardableArcaneAmp ROS_206_B_meta 2 with status := .full }
 
+/-- Destroy a controlled aura to make the hit hero discard a card. -/
+def ROS_117_R : CardDef :=
+  let reward := Effect.prim (.discardChoice .defendingHero .any (.const 1))
+  { WTR.draftCard ROS_117_R_meta [.triggered .onHitHero false none none {
+    body := .destroyPermanentChoice .controller { subtypes := [.aura] } true reward .nop }]
+    with status := .full }
+
+/-- On attack and on hit, a controller can exchange an aura for a Runechant. -/
+def splinteringDeadwood (base : CardDef) : CardDef :=
+  let reward := Effect.prim (.createToken .controller ARC.runechantToken.id 1)
+  let ability : EffectDef := { body := .destroyPermanentChoice .controller { subtypes := [.aura] } true reward .nop }
+  WTR.draftCard base [.triggered .onAttack false none none ability, .triggered .onHit false none none ability]
+
+/-- Splintering Deadwood, red. -/
+def ROS_121_R : CardDef := { splinteringDeadwood ROS_121_R_meta with status := .full }
+
+/-- Splintering Deadwood, yellow. -/
+def ROS_122_Y : CardDef := { splinteringDeadwood ROS_122_Y_meta with status := .full }
+
+/-- Splintering Deadwood, blue. -/
+def ROS_123_B : CardDef := { splinteringDeadwood ROS_123_B_meta with status := .full }
+
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_117_R, ROS_121_R, ROS_122_Y, ROS_123_B,
   ROS_078_B, ROS_165, ROS_192_R, ROS_193_Y,
   ROS_194_B, ROS_186_R, ROS_187_Y, ROS_188_B,
   ROS_204_R, ROS_205_Y, ROS_206_B,

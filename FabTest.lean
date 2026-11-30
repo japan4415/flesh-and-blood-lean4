@@ -178,6 +178,12 @@ public import FabTest.DraconicChainSimulations
 public import FabTest.UnpreventableDamageSimulations
 public import FabTest.SpecialRunechantSimulations
 public import FabTest.AmpEventSimulations
+public import FabTest.OpponentChoiceSimulations
+public import FabTest.DiscardAndConcealSimulations
+public import FabTest.AssassinChainObserverSimulations
+public import FabTest.ShadowHungerSimulations
+public import FabTest.PermanentDestructionSimulations
+public import FabTest.ConcealChoiceSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

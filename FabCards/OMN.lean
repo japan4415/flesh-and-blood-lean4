@@ -248,9 +248,54 @@ def OMN_097 : CardDef :=
   { WTR.draftCard OMN_097_meta [.activated .instant false {} [{ cost := .tapHero }, { cost := .destroySelf }]
     none false { body := .prim (.amp .controller 1) }] with status := .full }
 
+/-- Match a face-up Lightning Flow that the effect's chooser controls. -/
+def lightningFlowFilter : CardFilter := { nameIn := ["Lightning Flow"] }
+
+/-- Amplify the next arcane damage event and spend a Lightning Flow to gain Go Again. -/
+def arcRamp (base : CardDef) (amount : Nat) : CardDef :=
+  let reward := Effect.grant .self_ (.grantKeyword .goAgain) .thisTurn
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.amp .controller amount),
+    .destroyPermanentChoice .controller lightningFlowFilter true reward .nop ] })
+
+/-- An attacking card can spend a Lightning Flow for its printed modifier. -/
+def lightningFlowAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  let reward := Effect.grant .self_ modifier .thisChainLink
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .destroyPermanentChoice .controller lightningFlowFilter true reward .nop }]
+
+/-- Arc Ramp, amount 3. -/
+def OMN_100_R : CardDef := { arcRamp OMN_100_R_meta 3 with status := .full }
+
+/-- Arc Ramp, amount 2. -/
+def OMN_101_Y : CardDef := { arcRamp OMN_101_Y_meta 2 with status := .full }
+
+/-- Arc Ramp, amount 1. -/
+def OMN_102_B : CardDef := { arcRamp OMN_102_B_meta 1 with status := .full }
+
+/-- Astral Assault, red. -/
+def OMN_160_R : CardDef := { lightningFlowAttack OMN_160_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Astral Assault, yellow. -/
+def OMN_161_Y : CardDef := { lightningFlowAttack OMN_161_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Astral Assault, blue. -/
+def OMN_162_B : CardDef := { lightningFlowAttack OMN_162_B_meta (.addPower (.const 2)) with status := .full }
+
+/-- Stellar Glide, red. -/
+def OMN_175_R : CardDef := { lightningFlowAttack OMN_175_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Stellar Glide, yellow. -/
+def OMN_176_Y : CardDef := { lightningFlowAttack OMN_176_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Stellar Glide, blue. -/
+def OMN_177_B : CardDef := { lightningFlowAttack OMN_177_B_meta (.grantKeyword .goAgain) with status := .full }
+
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides := [
+    OMN_100_R, OMN_101_Y, OMN_102_B, OMN_160_R, OMN_161_Y, OMN_162_B, OMN_175_R, OMN_176_Y, OMN_177_B,
     OMN_097,
     OMN_080_R, OMN_081_Y, OMN_082_B,
     OMN_015_R, OMN_016_Y, OMN_017_B, OMN_077_R, OMN_078_Y, OMN_079_B,

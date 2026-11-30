@@ -32,7 +32,7 @@ private def pay (card : CardDef) (runes : Nat) (zone : ZoneKind := .hand) : Opti
   let (announced, initialEvents) ← (step 64 s ⟨.player payer, .playCard id⟩).toOption
   let selected := own.getLast?
   let (paid, events) ← if runes < 2 then some (announced, initialEvents) else do
-    let .chooseModal player _ _ _ choices :: _ := announced.pending | none
+    let .chooseModal player _ _ _ choices _ :: _ := announced.pending | none
     let id ← selected
     let index ← choices.findIdx? fun effect => effect == .prim (.payUsurp id)
     if player == payer && choices.length == runes && ownTokens announced payer rune == own then

@@ -288,7 +288,8 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ ctrl src fa env b i rest, s.pending = .chooseMay ctrl src fa env b i :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
-    (∀ ctrl src fa env m ms rest, s.pending = .chooseModal ctrl src fa env (m :: ms) :: rest →
+    (∀ ctrl src fa env m ms chooser rest,
+      s.pending = .chooseModal ctrl src fa env (m :: ms) chooser :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p pos c cs rest, s.pending = .chooseHandToDeck p pos :: rest →
       s.zone (.player p .hand) = c :: cs →
@@ -328,8 +329,8 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     refine ⟨⟨.player ctrl, .pickMay false⟩, ?_, by simp⟩
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
-  · intro ctrl src fa env m ms rest hp
-    refine ⟨⟨.player ctrl, .pickMode 0⟩, ?_, by simp⟩
+  · intro ctrl src fa env m ms chooser rest hp
+    refine ⟨⟨.player (chooser.getD ctrl), .pickMode 0⟩, ?_, by simp⟩
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
   · intro p pos c cs rest hp hne

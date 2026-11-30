@@ -360,6 +360,8 @@ inductive Condition where
   | attackingInfectedHero
   /-- The card banished to Boost this source matched at least one printed filter. -/
   | boostBanishedMatches (filters : List CardFilter)
+  /-- The controller has an eligible face-up permanent they can select for destruction. -/
+  | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
   /-- The hero who controls the active attack has the indicated supertype. -/

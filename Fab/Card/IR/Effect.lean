@@ -293,6 +293,20 @@ inductive ClashAward where
   | loserDiscards
 deriving DecidableEq, Repr
 
+/-- Instructions for turning selected cards in a banished zone face down. -/
+structure BanishedConcealChoice where
+  /-- Whose banished zone provides the public cards. -/
+  target : PlayerRef
+  /-- Characteristics required to choose a card. -/
+  filter : CardFilter := .any
+  /-- Maximum number of distinct objects to turn face down. -/
+  limit : Nat := 1
+  /-- Whether the controller may resolve without choosing any card. -/
+  optional : Bool := false
+  /-- Create a token for each actually concealed card matching this additional filter. -/
+  reward : Option (CardFilter × CardId) := none
+deriving DecidableEq, Repr
+
 /-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
@@ -311,6 +325,12 @@ inductive Prim where
   | discardChoice (p : PlayerRef) (f : CardFilter) (n : NumExpr)
   /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
   | destroyArsenal (p : PlayerRef)
+  /-- Turn face up cards in the indicated player's banished zone face down in place. -/
+  | concealBanished (p : PlayerRef)
+  /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
+  | chooseBanishedToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
+  /-- Turn the chosen cards face down and create any reward from their previous properties. -/
+  | concealChosenBanished (choice : BanishedConcealChoice) (selected : List ObjId)
   /-- Deal `n` damage of kind `kind` to player `p`'s hero (CR 7.5, 8.5.3). -/
   | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr)
   /-- Deal arcane damage to two declared heroes simultaneously. Targets may repeat. -/
@@ -447,6 +467,11 @@ inductive Prim where
   | banishTopDeckForAttackDamage
   /-- Create the named token for each living hero, optionally skipping the controller. -/
   | createTokenForEachHero (token : CardId) (includeController : Bool := true)
+  /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/
+  | chooseOpposingTokens (tokens : List CardId) (createUnchosen : Bool)
+  /-- Continue collecting opponents' choices, then create rewards in seating order. -/
+  | chooseOpposingTokensStep (tokens : List CardId) (createUnchosen : Bool)
+      (waiting : List PlayerId) (awards : List (PlayerId × CardId))
   /-- Choose Disease cards during resolution and apply the printed follow-up. -/
   | cure (scope : CureScope) (award : CureAward)
   /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
@@ -473,6 +498,8 @@ inductive Prim where
   | privateCardMove (mode : PrivateCardMove)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
   | revealDeckTopForDefense (filter : CardFilter) (amount : Nat)
+  /-- Reveal a top card, leave a match on top, and put other revealed cards on the bottom. -/
+  | revealDeckTopForNextAttack (filter : CardFilter) (keywordOnMatch : Option KeywordInst := none)
   /-- Finish payment of the selected Runechant as an additional play cost (CR 8.3.49). -/
   | payUsurp (rune : ObjId)
   /-- Permit the controller to play the declared banished action this turn. -/
@@ -502,7 +529,7 @@ inductive Effect where
   /-- Optional choice: controller may perform `body`; if performed, execute `ifDone` (I18). -/
   | may (body : Effect) (ifDone : Effect)
   /-- Modal choice: choose 1 branch from `modes` (Enlightened Strike, Pummel, Razor Reflex). -/
-  | chooseOne (modes : EffectList)
+  | chooseOne (modes : EffectList) (chooser : PlayerRef := .controller)
   /-- Roll a 6-sided die, bind the result (1-6) to `bindVar`, run matching `branches`, then `cont`. -/
   | rollDie6 (bindVar : VarId) (branches : DieBranchList) (cont : Effect)
   /-- Reveal the top `n` cards of `p`'s deck, bind the count matching `f` to `bindVar`, then run `cont` (Blessing of Deliverance). -/
@@ -524,6 +551,12 @@ inductive Effect where
   /-- Choose and banish a card from a player's hand or arsenal, then branch on its face. -/
   | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
       (ifMatches otherwise : Effect)
+  /-- The indicated player chooses a matching permanent they control to destroy (CR 1.8.6, 8.5.4). -/
+  | destroyPermanentChoice (player : PlayerRef) (filter : CardFilter) (optional : Bool)
+      (ifDestroyed otherwise : Effect)
+  /-- Complete a declared permanent destruction choice during resolution. -/
+  | finishDestroyPermanentChoice (player : PlayerId) (filter : CardFilter) (selected : ObjId)
+      (ifDestroyed otherwise : Effect)
   /-- Apply a continuous modification `mod` over `scope` for duration `dur` (CR 6.2). -/
   | grant (scope : ModScope) (mod : ContinuousMod) (dur : Duration)
   /-- Rare escape hatch for card-specific logic that does not yet fit IR (design.md §7.1). -/
@@ -662,8 +695,8 @@ where
   | .cons other rest => (bindSequence rest).map (.cons other)
 
 /-- Convenience constructor for `Effect.chooseOne` from a `List Effect`. -/
-def Effect.chooseOneL (modes : List Effect) : Effect :=
-  .chooseOne (EffectList.ofList modes)
+def Effect.chooseOneL (modes : List Effect) (chooser : PlayerRef := .controller) : Effect :=
+  .chooseOne (EffectList.ofList modes) chooser
 
 mutual
 
@@ -671,7 +704,7 @@ mutual
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
-  | .seq effects | .chooseOne effects => effects.hasArcaneDamage
+  | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
   | .banishChosen _ _ _ _ first second =>
@@ -680,6 +713,9 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .bindRevealTopPitch _ _ next _ =>
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
+  | .destroyPermanentChoice _ _ _ ifDestroyed otherwise
+  | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>
+    ifDestroyed.hasArcaneDamage || otherwise.hasArcaneDamage
   | .unlessPayResources _ _ otherwise => otherwise.hasArcaneDamage
   | _ => false
 

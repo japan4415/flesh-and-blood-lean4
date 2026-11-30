@@ -90,7 +90,7 @@ private def pinpoint (eligible : Bool) : Option Bool := do
   let priority ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
   let choosing ← runActions priority (⟨.player payer, .playCard reaction⟩ :: passBoth)
   let name := if eligible then ordinary.front.name else shadow.front.name
-  let .chooseModal controller _ _ _ modes :: _ := choosing.pending | none
+  let .chooseModal controller _ _ _ modes _ :: _ := choosing.pending | none
   let index ← modes.findIdx? fun
     | .prim (.banishNamedDeckTop _ _ (some choice)) => choice == name
     | _ => false
