@@ -383,13 +383,15 @@ def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerI
   Action cards) in Resolution Step to continue a combat chain.
 - Attack Reactions: Reaction Step as the attacking player (CR 7.4).
 - Defense Reactions: Reaction Step as the defending player, respecting Dominate from hand (CR 7.4, 8.3.4). -/
-def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false) : Bool :=
+def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false)
+    (mode : MeldMode := .left) : Bool :=
   let fromHand := id ∈ s.zone (.player p .hand)
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
   if fromHand || fromArsenal || canPlayFromBanished s p id then
-    match s.cardDefOf? id with
+    match s.baseCardDefOf? id with
     | none => false
-    | some c =>
+    | some registered =>
+      let c := { registered with front := registered.declaredSplitFace mode }
       let meetsRequirement := c.front.playRequirement.all fun
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
@@ -404,11 +406,13 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let arsenalRequired := s.activeEffects.any fun effect =>
         effect.target == .player p && effect.op == .onlyPlayFromArsenal && !effect.waitsForNextTurn
       let hasTimingPermission := s.activeEffects.any (·.appliesNextInstant p c.front)
-      if s.isCardNameRestricted id || !c.isDeckCard || !meetsRequirement ||
+      if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
+          !c.isDeckCard || !meetsRequirement ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) ||
           (asInstant && !hasTimingPermission) then
         false
-      else if c.front.hasType .instant then
+      else if c.front.hasType .instant &&
+          (registered.splitRight.isNone || !c.front.hasType .action) then
         true
       else if c.front.hasType .action && (asInstant || canPlayFromBanished s p id true) then
         s.canTakeAction p && (cardWeaponTargetChoices s p c).all (fun targets => !targets.isEmpty)
@@ -548,8 +552,12 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef) : Int
 /-- Apply the announcing player's action and next-attack cost modifiers (CR 5.1.7). -/
 def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
     (additionalResources : Nat := 0) (banishedDiscount : Nat := 0)
-    (replaceBaseResources : Bool := false) : AssetCost :=
-  let printed := cardPlayCost card
+    (replaceBaseResources : Bool := false) (baseCost : Option AssetCost := none) : AssetCost :=
+  let printed := match baseCost with
+    | none => cardPlayCost card
+    | some cost =>
+      if card.front.hasType .action then { cost with actionPoints := max cost.actionPoints 1 }
+      else cost
   let base := Int.ofNat ((if replaceBaseResources then 0 else printed.resources) + additionalResources)
   { printed with resources := clampNonNeg (base + cardResourceAdjustment s p card - Int.ofNat banishedDiscount) }
 
@@ -1515,8 +1523,8 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
     nonAttackActionsThisTurn := if nonAttack then p :: s.nonAttackActionsThisTurn else s.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := if isAttack && card.any (fun c => c.front.hasType .action) then
       p :: s.attackActionCardsPlayedThisTurn else s.attackActionCardsPlayedThisTurn
-    cardNamesPlayedThisTurn := (s.objectFace? layerId).toList.map (fun face => (p, face.name)) ++
-      s.cardNamesPlayedThisTurn
+    cardNamesPlayedThisTurn := (s.objectFace? layerId).toList.flatMap
+      (fun face => face.names.map (p, ·)) ++ s.cardNamesPlayedThisTurn
     cardColorsPlayedThisTurn := color.toList.map (fun c => (p, c, layerId)) ++ s.cardColorsPlayedThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
@@ -1970,26 +1978,32 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         some ({ s with pending := .resolveStack :: rest }, [])
     else
       none
-  | .priority p _ :: rest, .player q, .playCard id asInstant =>
-    if p = q ∧ canPlayCard s p id asInstant = true then
+  | .priority p _ :: rest, .player q, .playCard id asInstant mode =>
+    if p = q ∧ canPlayCard s p id asInstant mode = true then
       let fromArsenal := id ∈ s.zone (.player p .arsenal)
       let srcZone := (s.locate id).getD (.player p .hand)
       let snap := s.snapshot
       let discount := banishedPlayDiscount s p id
-      let printedCost := match s.cardDefOf? id with
-        | some c => modifiedCardPlayCost s p c (banishedDiscount := discount)
+      let original := s.baseCardDefOf? id
+      let selected := original.map fun c => { c with front := c.declaredSplitFace mode }
+      let baseCost := original.bind fun card =>
+        if card.splitRight.isSome then some (meldEffectiveCost card mode) else none
+      let printedCost := match selected with
+        | some c => modifiedCardPlayCost s p c (banishedDiscount := discount) (baseCost := baseCost)
         | none => {}
       let cost := if asInstant || canPlayFromBanished s p id true then
           { printedCost with actionPoints := 0 }
         else printedCost
-      let modes := match s.cardDefOf? id with | some c => cardModeCount c | none => 0
-      let isAtkCard := match s.cardDefOf? id with
+      let modes := match selected with | some c => cardModeCount c | none => 0
+      let isAtkCard := match selected with
         | some c => c.front.hasType .action && c.front.hasSubtype .attack
         | none => false
       let rest' := if isAtkCard then dropPendingClose rest else rest
       match moveObj s id .stack .top false with
       | none => none
-      | some (moved, layerId) =>
+      | some (board, layerId) =>
+        let declaration := if original.any (·.splitRight.isSome) then some mode else none
+        let moved := updateSingleObject board layerId (fun obj => { obj with splitPlay := declaration })
         let layerMeta := if discount = 0 then moved.layerMeta else
           moved.layerMeta.insert layerId.n { controller := p, banishedResourceDiscount := discount }
         let s1 := { moved with layerMeta }
@@ -2701,6 +2715,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardColorsPlayedThisTurn := []
       transcendedThisTurn := []
       arcaneDamageThisTurn := []
+      lifeGainsThisTurn := []
       attacksThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp

@@ -1,6 +1,7 @@
 module
 
 public import Fab.State.Lki
+public import Fab.Card.Meld
 
 /-!
 # Game objects
@@ -64,6 +65,8 @@ structure Object where
   faceDown : Bool := false
   /-- Active face for double-faced cards. -/
   faceState : FaceState := .front
+  /-- Announced side or sides of a split card for this object instance (CR 9.2.3). -/
+  splitPlay : Option MeldMode := none
   /-- Number of `-1{d}` counters from Battleworn, Temper, or Guardwell (CR 8.3). -/
   minusDefenseCounters : Nat := 0
   /-- Number of `+1{p}` counters. -/
@@ -83,6 +86,7 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     controller := o.owner
     tapped := false
     faceDown := faceDown
+    splitPlay := none
     minusDefenseCounters := 0
     plusPowerCounters := 0
     extraCounters := []

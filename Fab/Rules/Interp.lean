@@ -93,6 +93,10 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.zone (.player target .banished)).length
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
+  | .lifeGainedThisTurn pref =>
+    let player := evalPlayerRef s ctrl pref
+    Int.ofNat (s.lifeGainsThisTurn.foldl (fun total (target, amount) =>
+      if target == player then total + amount else total) 0)
 
 /-- The required single-attack target of a card or its chosen mode (CR 5.1.4a). -/
 def singleAttackTargetSpec (card : CardDef) (modeIdx : Option Nat) : Option TargetSpec := do
@@ -187,6 +191,15 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       (link.attack == some src || link.attackSource == some src) && isPlayerMarked s link.defender)
   | .controllerInfected => s.isInfected ctrl
   | .activeDefenderInfected => (s.combat.bind CombatChain.activeLink?).any (fun link => s.isInfected link.defender)
+  | .defendingAttackSubtype subtype =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.defending.contains src &&
+        let live := (link.attackSource.or link.attack).bind s.characteristics
+        (live.map DerivedChars.subtypes |>.getD link.attackLki.subtypes).contains subtype
+  | .activeDefenderSupertype supertype =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      (s.zone (.player link.defender .hero)).any fun hero =>
+        (s.characteristics hero).any (·.supertypes.contains supertype)
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .sourceInArena =>
@@ -1283,7 +1296,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let amt := if s.hasActionPhaseEffect target .cantGainLife then 0
       else clampNonNeg (evalNumExpr s ctrl env n (some src))
     let events := if amt = 0 then [] else [.lifeGained target amt]
-    (s.setLife target (s.lifeOf target + Int.ofNat amt), events, [])
+    let history := if amt = 0 then s.lifeGainsThisTurn else (target, amt) :: s.lifeGainsThisTurn
+    ({ s.setLife target (s.lifeOf target + Int.ofNat amt) with lifeGainsThisTurn := history }, events, [])
   | .loseLife pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -1372,6 +1386,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       ({ s with unopenedBoosters := remaining }, [.boosterOpened ctrl cards], after)
   | .createToken pref tokId n =>
     let target := evalPlayerRef s ctrl pref
+    (createTokens s target tokId (tokenCreationCount s target tokId n), [], [])
+  | .createTokenAmount pref tokId amount =>
+    let target := evalPlayerRef s ctrl pref
+    let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     (createTokens s target tokId (tokenCreationCount s target tokId n), [], [])
   | .createTokenForAttackDamage _ _ =>
     (s, [], [])
@@ -1804,6 +1822,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     have hm := createTokens_meta target tokId count s
     exact ⟨createTokens_wf _ _ _ hwf, createTokens_ownerOk _ _ _ hwf hok,
            createTokens_physIds _ _ _ hwf, hm.1, hm.2⟩
+  | createTokenAmount pref tokId amount =>
+    let target := evalPlayerRef s ctrl pref
+    let count := tokenCreationCount s target tokId (clampNonNeg (evalNumExpr s ctrl env amount (some src)))
+    have hm := createTokens_meta target tokId count s
+    exact ⟨createTokens_wf _ _ _ hwf, createTokens_ownerOk _ _ _ hwf hok,
+           createTokens_physIds _ _ _ hwf, hm.1, hm.2⟩
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -2113,6 +2137,26 @@ theorem execPrim_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Pla
     (execPrim s ctrl src env p).1.playRollback = s.playRollback :=
   ⟨(execPrim_inv hwf hok ctrl src env p).2.2.2.1, (execPrim_inv hwf hok ctrl src env p).2.2.2.2⟩
 
+private theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) :
+    (createTokens st p tokId k).turn = st.turn ∧
+    (createTokens st p tokId k).tournament = st.tournament ∧
+    (createTokens st p tokId k).result = st.result := by
+  induction k generalizing st with
+  | zero => exact ⟨rfl, rfl, rfl⟩
+  | succ k ih =>
+    unfold createTokens; dsimp only
+    cases ha : addObject st (.player p .permanent)
+        { kind := .token tokId, owner := p,
+          controller := p, timestamp := ⟨st.nextTimestamp⟩ } .top with
+    | none => exact ⟨rfl, rfl, rfl⟩
+    | some res =>
+      have h1 : res.1.turn = st.turn ∧ res.1.tournament = st.tournament ∧ res.1.result = st.result := by
+        unfold addObject at ha; split at ha
+        · simp only [Option.some.injEq] at ha; subst ha; exact ⟨rfl, rfl, rfl⟩
+        · cases ha
+      have h2 := ih res.1
+      exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -2144,28 +2188,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         (some (ctrl, src))
   | dealArcaneDamageToPair _ _ _ => exact ⟨rfl, rfl, id⟩
   | createToken pref tokId n =>
-    have hc : ∀ (k : Nat) (st : GameState),
-        (createTokens st (evalPlayerRef s ctrl pref) tokId k).turn = st.turn ∧
-        (createTokens st (evalPlayerRef s ctrl pref) tokId k).tournament = st.tournament ∧
-        (createTokens st (evalPlayerRef s ctrl pref) tokId k).result = st.result := by
-      intro k
-      induction k with
-      | zero => intro _; exact ⟨rfl, rfl, rfl⟩
-      | succ k ih =>
-        intro st
-        unfold createTokens; dsimp only
-        cases ha : addObject st (.player (evalPlayerRef s ctrl pref) .permanent)
-            { kind := .token tokId, owner := evalPlayerRef s ctrl pref,
-              controller := evalPlayerRef s ctrl pref, timestamp := ⟨st.nextTimestamp⟩ } .top with
-        | none => exact ⟨rfl, rfl, rfl⟩
-        | some res =>
-          have h1 : res.1.turn = st.turn ∧ res.1.tournament = st.tournament ∧ res.1.result = st.result := by
-            unfold addObject at ha; split at ha
-            · simp only [Option.some.injEq] at ha; subst ha; exact ⟨rfl, rfl, rfl⟩
-            · cases ha
-          have h2 := ih res.1
-          exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
-    have h := hc (tokenCreationCount s (evalPlayerRef s ctrl pref) tokId n) s
+    let target := evalPlayerRef s ctrl pref
+    have h := createTokens_ttr target tokId (tokenCreationCount s target tokId n) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | createTokenAmount pref tokId amount =>
+    let target := evalPlayerRef s ctrl pref
+    let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
+    have h := createTokens_ttr target tokId (tokenCreationCount s target tokId n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | destroy oref =>
     unfold execPrim; dsimp only

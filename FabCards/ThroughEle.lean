@@ -13,25 +13,23 @@ open Fab
 def throughEleDB : CardDB :=
   ⟨ELE.eleCards ++ throughMonDB.cards⟩
 
-private def eleId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'E' :: 'L' :: 'E' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughEleCatalogCodes : List String :=
+  ["ELE"] ++ throughMonCatalogCodes
 
-private theorem eleCards_wf : (⟨ELE.eleCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem eleCards_wf : (⟨ELE.eleCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem eleCards_tagged : (ELE.eleCards.map CardDef.id).all eleId = true := by
-  decide +kernel
+private theorem eleCodes : (⟨ELE.eleCards⟩ : CardDB).catalogCodesIn ["ELE"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughMonCards_not_ele : (throughMonDB.cards.map CardDef.id).all
-    (fun id => !eleId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughEleCatalogCodes_valid : throughEleDB.catalogCodesIn throughEleCatalogCodes :=
+  CardDB.catalogCodesIn_append eleCodes throughMonCatalogCodes_valid
 
-/-- Tales of Aria preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughEleDB_wf : throughEleDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨ELE.eleCards⟩ throughMonDB eleId
-    eleCards_wf throughMonDB_wf eleCards_tagged throughMonCards_not_ele
+  CardDB.append_wf_of_catalogCodes eleCards_wf throughMonDB_wf
+    eleCodes throughMonCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

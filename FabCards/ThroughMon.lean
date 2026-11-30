@@ -13,29 +13,23 @@ open Fab
 def throughMonDB : CardDB :=
   ⟨MON.monCards ++ throughCruDB.cards⟩
 
-private def monId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'M' :: 'O' :: 'N' :: '_' :: _
-  | 'B' :: 'O' :: 'L' :: '_' :: _
-  | 'C' :: 'H' :: 'N' :: '_' :: _
-  | 'L' :: 'E' :: 'V' :: '_' :: _
-  | 'P' :: 'S' :: 'M' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughMonCatalogCodes : List String :=
+  ["MON", "BOL", "CHN", "LEV", "PSM"] ++ throughCruCatalogCodes
 
-private theorem monCards_wf : (⟨MON.monCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem monCards_wf : (⟨MON.monCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem monCards_tagged : (MON.monCards.map CardDef.id).all monId = true := by
-  decide +kernel
+private theorem monCodes : (⟨MON.monCards⟩ : CardDB).catalogCodesIn ["MON", "BOL", "CHN", "LEV", "PSM"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughCruCards_not_mon : (throughCruDB.cards.map CardDef.id).all
-    (fun id => !monId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughMonCatalogCodes_valid : throughMonDB.catalogCodesIn throughMonCatalogCodes :=
+  CardDB.catalogCodesIn_append monCodes throughCruCatalogCodes_valid
 
-/-- The release preserves unique logical IDs and the catalog's static checks. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughMonDB_wf : throughMonDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨MON.monCards⟩ throughCruDB monId
-    monCards_wf throughCruDB_wf monCards_tagged throughCruCards_not_mon
+  CardDB.append_wf_of_catalogCodes monCards_wf throughCruDB_wf
+    monCodes throughCruCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

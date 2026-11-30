@@ -55,8 +55,39 @@ def IAR_241_B : CardDef := { whispers IAR_241_B_meta with status := .full }
 /-- The two separately selectable token faces represented by IAR158. -/
 def twoTokenPrintingCardIds : List CardId := [ARC.runechantToken.id, ⟨"IAR_222"⟩]
 
+/-- Create a Gate to I’arathael token on hit. -/
+def breach (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onHit false none none {
+    body := .prim (.createToken .controller IAR_222_meta.id 1) }]
+
+/-- Breach Flesh, red. -/
+def IAR_182_R : CardDef :=
+  { breach IAR_182_R_meta with status := .full }
+
+/-- Breach Flesh, yellow. -/
+def IAR_183_Y : CardDef :=
+  { breach IAR_183_Y_meta with status := .full }
+
+/-- Breach Flesh, blue. -/
+def IAR_184_B : CardDef :=
+  { breach IAR_184_B_meta with status := .full }
+
+/-- Corporeal Chasm, red. -/
+def IAR_185_R : CardDef :=
+  { breach IAR_185_R_meta with status := .full }
+
+/-- Corporeal Chasm, yellow. -/
+def IAR_186_Y : CardDef :=
+  { breach IAR_186_Y_meta with status := .full }
+
+/-- Corporeal Chasm, blue. -/
+def IAR_187_B : CardDef :=
+  { breach IAR_187_B_meta with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
-def overrides : List CardDef := [IAR_011_R, IAR_012_Y, IAR_013_B, IAR_029_R, IAR_030_Y, IAR_031_B,
+def overrides : List CardDef := [
+  IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,
+  IAR_011_R, IAR_012_Y, IAR_013_B, IAR_029_R, IAR_030_Y, IAR_031_B,
   IAR_239_R, IAR_240_Y, IAR_241_B]
 
 /-- Logical cards first printed in Usurp the Shadow Throne. -/

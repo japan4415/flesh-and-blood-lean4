@@ -1,10 +1,12 @@
 module
 
 import FabCards.FST
+import FabCards.HNT
 import FabCards.IAR
 import FabCards.MPA
 import FabTest.CruSimulationFixtures
 meta import FabCards.FST
+meta import FabCards.HNT
 meta import FabCards.IAR
 meta import FabCards.MPA
 meta import FabTest.CruSimulationFixtures
@@ -82,5 +84,41 @@ private def viral : Option Bool := do
     (complete.zone (.player opponent .permanent)).isEmpty
 
 #guard viral == some true
+
+private def armorBonus (weapon : CardDef) (isDagger : Bool) : Option Bool := do
+  let cowl := FabCards.MPA.MPA_137
+  let (armed, source) ← placeCard (board [weapon, cowl]) payer .weapon weapon
+  let (equipped, armor) ← placeCard armed opponent .head cowl
+  let ready ← runActions equipped (⟨.player payer, .attackWeapon source⟩ :: (passBoth ++ passBoth))
+  let declared ← runActions ready [⟨.player opponent, .defendCard armor⟩, ⟨.player opponent, .defendDone⟩]
+  if isDagger then
+    let stacked ← choosePendingTrigger declared
+    let resolved ← runActions stacked passBoth
+    let link ← resolved.combat.bind CombatChain.activeLink?
+    return linkTotalDefense resolved link == 2
+  else
+    let link ← declared.combat.bind CombatChain.activeLink?
+    return declared.pendingTriggers.isEmpty && linkTotalDefense declared link == 1
+
+#guard armorBonus FabCards.HNT.HNT_009 true == some true
+#guard armorBonus FabCards.WTR.WTR_115 false == some true
+
+private def spawnAgainst (hero : CardDef) (isAssassin : Bool) : Option Bool := do
+  let spawn := FabCards.MPA.MPA_100_R
+  let pox := FabCards.OUT.Meta.OUT_234_meta
+  let (configured, _) ← placeCard (board [spawn, hero, pox]) opponent .hero hero
+  let (ready, id) ← placeInHand configured payer spawn
+  let attacked ← runActions ready (⟨.player payer, .playCard id⟩ :: (passBoth ++ passBoth))
+  let hit ← runActions attacked (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  if isAssassin then
+    let stacked ← choosePendingTrigger hit
+    let resolved ← runActions stacked passBoth
+    let [token] ← some (resolved.zone (.player opponent .permanent)) | none
+    return (resolved.cardDefOf? token).any (·.id == pox.id)
+  else
+    return hit.pendingTriggers.isEmpty && (hit.zone (.player opponent .permanent)).isEmpty
+
+#guard spawnAgainst FabCards.MPA.Meta.MPA_003_meta true == some true
+#guard spawnAgainst FabCards.WTR.WTR_114 false == some true
 
 end FabTest.DefenseTriggerSimulations

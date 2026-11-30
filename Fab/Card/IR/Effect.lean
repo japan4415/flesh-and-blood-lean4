@@ -205,6 +205,8 @@ inductive Prim where
   | openBoosters (name : Option String := none)
   /-- Create `n` copies of token `tokenId` under player `p`'s control (CR 8.5.2). -/
   | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat)
+  /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
+  | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
   /-- Create one token per damage actually dealt by the attack that queued this hit trigger. -/
   | createTokenForAttackDamage (p : PlayerRef) (tokenId : CardId)
   /-- Destroy object `o` (CR 8.5.5). -/

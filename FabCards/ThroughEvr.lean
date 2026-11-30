@@ -13,25 +13,23 @@ open Fab
 def throughEvrDB : CardDB :=
   ⟨EVR.evrCards ++ throughEleDB.cards⟩
 
-private def evrId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'E' :: 'V' :: 'R' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughEvrCatalogCodes : List String :=
+  ["EVR"] ++ throughEleCatalogCodes
 
-private theorem evrCards_wf : (⟨EVR.evrCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem evrCards_wf : (⟨EVR.evrCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem evrCards_tagged : (EVR.evrCards.map CardDef.id).all evrId = true := by
-  decide +kernel
+private theorem evrCodes : (⟨EVR.evrCards⟩ : CardDB).catalogCodesIn ["EVR"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughEleCards_not_evr : (throughEleDB.cards.map CardDef.id).all
-    (fun id => !evrId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughEvrCatalogCodes_valid : throughEvrDB.catalogCodesIn throughEvrCatalogCodes :=
+  CardDB.catalogCodesIn_append evrCodes throughEleCatalogCodes_valid
 
-/-- Everfest preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughEvrDB_wf : throughEvrDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨EVR.evrCards⟩ throughEleDB evrId
-    evrCards_wf throughEleDB_wf evrCards_tagged throughEleCards_not_evr
+  CardDB.append_wf_of_catalogCodes evrCards_wf throughEleDB_wf
+    evrCodes throughEleCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

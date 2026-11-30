@@ -1334,6 +1334,15 @@ def nextAttackCardPower (base : CardDef) (filter : CardFilter) (bonus : Int) : C
   draftCard base []
     (some { body := .grant (.nextCardPlayed filter) (.addPower (.const bonus)) .thisTurn })
 
+/-- Add power while an attack was played from arsenal. -/
+def arsenalAttackPower (card : CardDef) (bonus : Int) : CardDef :=
+  draftCard card [.static_ (some .playedFromArsenal) .self_ (.addPower (.const bonus))]
+
+/-- Give power to the next matching card attack or attack-proxy this turn. -/
+def nextMatchingAttackPower (base : CardDef) (filter : CardFilter) (bonus : Int) : CardDef :=
+  draftCard base []
+    (some { body := .grant (.nextAttack filter) (.addPower (.const bonus)) .thisTurn })
+
 /-- Nimblism Red. -/
 def WTR_218_R : CardDef := { nextAttackCardPower WTR_218_R_meta { maxCost := some 1 } 3 with status := .full }
 /-- Nimblism Yellow. -/

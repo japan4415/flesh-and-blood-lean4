@@ -1,7 +1,7 @@
 module
 
 public import FabCards.ThroughMpg
-public import FabCards.SUP.Meta
+public import FabCards.SUP
 
 @[expose] public section
 
@@ -11,16 +11,16 @@ open Fab
 
 /-- Logical cards through Super Slam. -/
 def throughSupDB : CardDB :=
-  ⟨SUP.Meta.allMeta ++ throughMpgDB.cards⟩
+  ⟨SUP.supCards ++ throughMpgDB.cards⟩
 
 /-- The collector-code prefixes guaranteed by the cumulative card database. -/
 def throughSupCatalogCodes : List String :=
   ["SUP"] ++ throughMpgCatalogCodes
 
-private theorem supCards_wf : (⟨SUP.Meta.allMeta⟩ : CardDB).WF :=
+private theorem supCards_wf : (⟨SUP.supCards⟩ : CardDB).WF :=
   CardDB.wf_of_distinctIdsCheck _ (by decide +kernel) (by decide +kernel)
 
-private theorem supCodes : (⟨SUP.Meta.allMeta⟩ : CardDB).catalogCodesIn ["SUP"] :=
+private theorem supCodes : (⟨SUP.supCards⟩ : CardDB).catalogCodesIn ["SUP"] :=
   CardDB.catalogCodesIn_of_check (by decide +kernel)
 
 /-- Every logical ID uses a recorded collector-code prefix. -/

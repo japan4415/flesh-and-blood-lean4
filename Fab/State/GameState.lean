@@ -178,6 +178,8 @@ structure BoardSnapshot where
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
+  /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
+  lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Saved turn attack history, including attacks that did not hit. -/
   attacksThisTurn : List PlayerId := []
   /-- Saved unopened outside-game boosters (CR 1.9.1a). -/
@@ -260,6 +262,8 @@ structure GameState where
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
+  /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
+  lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Players who attacked this turn, with one entry per attack. -/
   attacksThisTurn : List PlayerId := []
   /-- Unopened outside-game boosters, in supplied order, each with its tracked physical cards. -/
@@ -376,29 +380,26 @@ def setZone (s : GameState) (z : Zone) (l : List ObjId) : GameState :=
 def obj? (s : GameState) (id : ObjId) : Option Object :=
   s.objects[id.n]?
 
-/-- Look up the `CardDef` of an object in `s.cards`. -/
-def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
-  match s.obj? id with
-  | none => none
-  | some o =>
-    match o.kind.cardId? with
-    | none => none
-    | some cid => s.cards.find? cid
+/-- Look up the registered definition, before selecting a split-card view. -/
+def baseCardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
+  let obj ← s.obj? id
+  let card ← obj.kind.cardId?
+  s.cards.find? card
 
-/-- Look up the `CardFace` of an object in `s.cards` (front or back based on `faceState`). -/
-def objectFace? (s : GameState) (id : ObjId) : Option CardFace :=
-  match s.obj? id with
-  | none => none
-  | some o =>
-    match o.kind.cardId? with
-    | none => none
-    | some cid =>
-      match s.cards.find? cid with
-      | none => none
-      | some def_ =>
-        match o.faceState with
-        | .front => some def_.front
-        | .back => def_.back
+/-- The current rules-visible definition of a physical card or token (CR 9.2.2, 9.2.3). -/
+def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
+  let obj ← s.obj? id
+  let card ← s.baseCardDefOf? id
+  if card.splitRight.isNone then return card
+  return { card with front := card.declaredSplitFace (obj.splitPlay.getD .both) }
+
+/-- Look up the current face of an object, including double-faced and split cards. -/
+def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
+  let obj ← s.obj? id
+  let card ← s.cardDefOf? id
+  match obj.faceState with
+  | .front => some card.front
+  | .back => card.back
 
 /-- Current turn-scoped asset pool of player `p` (CR 1.14.2). -/
 def poolOf (s : GameState) (p : PlayerId) : AssetPool :=
@@ -583,6 +584,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
+    lifeGainsThisTurn := s.lifeGainsThisTurn
     attacksThisTurn := s.attacksThisTurn
     unopenedBoosters := s.unopenedBoosters
     triggeredThisTurn := s.triggeredThisTurn }
@@ -617,6 +619,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
+    lifeGainsThisTurn := snap.lifeGainsThisTurn
     attacksThisTurn := snap.attacksThisTurn
     unopenedBoosters := snap.unopenedBoosters
     triggeredThisTurn := snap.triggeredThisTurn
@@ -688,6 +691,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.lessLifeThanOpponent, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromArsenal) .self_ (.grantKeyword keyword) =>
       some (Condition.playedFromArsenal, EffectOp.grantKeyword keyword)
+    | .static_ (some .playedFromArsenal) .self_ (.addPower (.const amount)) =>
+      some (Condition.playedFromArsenal, EffectOp.addPower amount)
     | .static_ (some .precedingAttackHit) .self_ (.addPower (.const amount)) =>
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
     | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.grantKeyword keyword) =>
@@ -783,12 +788,18 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
   | _, _ => none
 
 /-- Whether an arena source forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
-def isCardNameRestricted (s : GameState) (id : ObjId) : Bool :=
+def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none) : Bool :=
+  let mode := declaration.or ((s.obj? id).bind (·.splitPlay))
+  let names := match s.baseCardDefOf? id with
+    | some card =>
+      if card.splitRight.isSome then card.splitNames mode
+      else ((s.characteristics id).map DerivedChars.name).toList
+    | none => ((s.characteristics id).map DerivedChars.name).toList
   s.activeEffects.any fun effect =>
     match effect.op with
     | .restrictCardName name =>
       ((activationArenaZones s).flatMap s.zone).contains effect.source &&
-        (s.characteristics id).any (fun chars => chars.name.toLower == name.toLower)
+        names.any (fun exposedName => exposedName.toLower == name.toLower)
     | _ => false
 
 /-- Expire all active continuous effects matching duration `dur` (CR 4.4.3, 7.7). -/

@@ -229,14 +229,22 @@ theorem HiddenEquiv.playerCount {p : PlayerId} {s1 s2 : GameState} (h : HiddenEq
     s1.playerCount = s2.playerCount := by
   simp [GameState.playerCount, h.config]
 
+private theorem HiddenEquiv.baseCardDef_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) :
+    s1.baseCardDefOf? id = s2.baseCardDefOf? id := by
+  simp only [GameState.baseCardDefOf?, GameState.obj?, h.objects, h.cards]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `cardDefOf?` and `objectFace?`. -/
 theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) :
     s1.cardDefOf? id = s2.cardDefOf? id ∧ s1.objectFace? id = s2.objectFace? id := by
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   constructor
-  · unfold GameState.cardDefOf?; rw [ho, h.cards]
-  · unfold GameState.objectFace?; rw [ho, h.cards]
+  · unfold GameState.cardDefOf?; rw [ho, h.baseCardDef_eq id]
+  · unfold GameState.objectFace?; rw [ho]
+    have hd : s1.cardDefOf? id = s2.cardDefOf? id := by
+      unfold GameState.cardDefOf?; rw [ho, h.baseCardDef_eq id]
+    rw [hd]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `loadoutEquipDest? s p id`. -/
 theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
@@ -357,10 +365,11 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     h.visibleZones .stack rfl, h.arenaContents_eq]
 
 private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (id : ObjId) :
-    s1.isCardNameRestricted id = s2.isCardNameRestricted id := by
+    (h : HiddenEquiv p s1 s2) (id : ObjId) (mode : Option MeldMode := none) :
+    s1.isCardNameRestricted id mode = s2.isCardNameRestricted id mode := by
+  have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   delta GameState.isCardNameRestricted
-  rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id]
+  rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id]
 
 private theorem HiddenEquiv.canTakeAction_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.canTakeAction p = s2.canTakeAction p := by
@@ -393,8 +402,8 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPlayCard s p id`. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
-    (id : ObjId) (asInstant : Bool := false) :
-    canPlayCard s1 p id asInstant = canPlayCard s2 p id asInstant := by
+    (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
+    canPlayCard s1 p id asInstant mode = canPlayCard s2 p id asInstant mode := by
   have hh : s1.zone (.player p .hand) = s2.zone (.player p .hand) :=
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have ha : s1.zone (.player p .arsenal) = s2.zone (.player p .arsenal) :=
@@ -429,10 +438,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
   unfold canPlayCard
   simp only [hbanished]
-  rw [hh, ha, (h.cardDef_face id).1, hs, hp, h.phase, h.active, h.combat,
+  rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, h.characteristics_eq, h.nameRestricted_eq, h.arenaContents_eq, GameState.obj?, h.objects] <;> rfl
+    hweapon, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
+    GameState.obj?, h.objects] <;> rfl
 
 /-- The current weapon attack candidates depend on the visible weapon zone and combat chain. -/
 theorem HiddenEquiv.weaponAttackCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -648,10 +658,11 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               have hwep : canAttackWithWeapon s1 q = canAttackWithWeapon s2 q :=
                 funext h.canAttackWithWeapon_eq
               have hplay :
-                  (fun play : ObjId × Bool => canPlayCard s1 q play.1 play.2) =
-                    (fun play : ObjId × Bool => canPlayCard s2 q play.1 play.2) := by
+                  (fun (play : ObjId × Bool × MeldMode) => canPlayCard s1 q play.1 play.2.1 play.2.2) =
+                    (fun (play : ObjId × Bool × MeldMode) => canPlayCard s2 q play.1 play.2.1 play.2.2) := by
                 funext play
-                exact h.canPlayCard_eq play.1 play.2
+                rcases play with ⟨id, instant, mode⟩
+                exact h.canPlayCard_eq id instant mode
               rw [hcards, h.weaponAttackCandidateIds_eq, hwep, h.availableActivations_eq, hplay]
             · have hne : (Actor.player q == Actor.player p) = false := by simp [hqp]
               simp only [List.filter_cons, hne, List.filter_append]

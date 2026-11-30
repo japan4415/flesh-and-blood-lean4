@@ -1,6 +1,7 @@
 module
 
 public import Fab.State.Zone
+public import Fab.Card.Meld
 public import Fab.State.Combat
 public import Fab.Core.Cost
 public import Fab.Core.Property
@@ -68,7 +69,7 @@ inductive ActionKind where
   /-- Pass priority (CR 1.11, 4.3.3). -/
   | pass
   /-- Announce playing card `id` from hand or arsenal while holding priority (CR 5.1.1). -/
-  | playCard (id : ObjId) (asInstant : Bool := false)
+  | playCard (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left)
   /-- Activate a weapon attack using weapon `weaponId` in the player's weapon zone (CR 1.4.3, 7.1). -/
   | attackWeapon (weaponId : ObjId)
   /-- Activate an indexed ability while holding priority. If the ability needs one target

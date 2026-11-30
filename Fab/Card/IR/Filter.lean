@@ -129,6 +129,8 @@ deriving DecidableEq, Repr
 structure CardFilter where
   /-- Required supertypes (all listed must be present, e.g., Brute, Guardian, Ninja). -/
   supertypes : List Supertype := []
+  /-- Any of these supertypes must be present when non-empty. -/
+  anySupertypes : List Supertype := []
   /-- Required functional card types (all listed must be present). -/
   types : List CardType := []
   /-- Any of these subtypes must be present when non-empty (e.g., club or hammer). -/
@@ -248,6 +250,8 @@ inductive NumExpr where
   | arcaneDamageDealtTo (p : PlayerRef)
   /-- Resolved arcane damage dealt by the current effect source this turn. -/
   | sourceArcaneDamage
+  /-- Amount of life the indicated player has gained during the current turn. -/
+  | lifeGainedThisTurn (p : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- Boolean condition checked by static abilities, triggers, or `ifThen` combinators. -/
@@ -298,6 +302,10 @@ inductive Condition where
   | sourceDealtArcaneDamage
   /-- Source is defending a weapon attack (Steelblade Shunt). -/
   | defendingWeaponAttack
+  /-- The source is defending against an attack with this subtype (CR 7.0.5c). -/
+  | defendingAttackSubtype (subtype : Subtype)
+  /-- The hero defending the current attack has this supertype (CR 7.2.3b). -/
+  | activeDefenderSupertype (supertype : Supertype)
   /-- Source weapon has not hit this turn (Dawnblade). -/
   | sourceNotHitThisTurn
   /-- The source is still an object in the arena (CR 3.0.5, 3.0.9). -/

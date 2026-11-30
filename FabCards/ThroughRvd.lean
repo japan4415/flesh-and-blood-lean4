@@ -13,26 +13,23 @@ open Fab
 def throughRvdDB : CardDB :=
   ⟨RVD.rvdCards ++ throughEvrDB.cards⟩
 
-private def classicBattlesId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'R' :: 'V' :: 'D' :: '_' :: _
-  | 'D' :: 'V' :: 'R' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughRvdCatalogCodes : List String :=
+  ["RVD", "DVR"] ++ throughEvrCatalogCodes
 
-private theorem rvdCards_wf : (⟨RVD.rvdCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem rvdCards_wf : (⟨RVD.rvdCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem rvdCards_tagged : (RVD.rvdCards.map CardDef.id).all classicBattlesId = true := by
-  decide +kernel
+private theorem rvdCodes : (⟨RVD.rvdCards⟩ : CardDB).catalogCodesIn ["RVD", "DVR"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughEvrCards_not_rvd : (throughEvrDB.cards.map CardDef.id).all
-    (fun id => !classicBattlesId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughRvdCatalogCodes_valid : throughRvdDB.catalogCodesIn throughRvdCatalogCodes :=
+  CardDB.catalogCodesIn_append rvdCodes throughEvrCatalogCodes_valid
 
-/-- Classic Battles preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughRvdDB_wf : throughRvdDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨RVD.rvdCards⟩ throughEvrDB classicBattlesId
-    rvdCards_wf throughEvrDB_wf rvdCards_tagged throughEvrCards_not_rvd
+  CardDB.append_wf_of_catalogCodes rvdCards_wf throughEvrDB_wf
+    rvdCodes throughEvrCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

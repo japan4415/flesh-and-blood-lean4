@@ -13,26 +13,23 @@ open Fab
 def throughFstDB : CardDB :=
   ⟨FST.firstStrikeCards ++ throughMstDB.cards⟩
 
-private def fstId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'A' :: 'U' :: 'R' :: '_' :: _ => true
-  | 'T' :: 'E' :: 'R' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughFstCatalogCodes : List String :=
+  ["AUR", "TER"] ++ throughMstCatalogCodes
 
-private theorem firstStrikeCards_wf : (⟨FST.firstStrikeCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem fstCards_wf : (⟨FST.firstStrikeCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem firstStrikeCards_tagged : (FST.firstStrikeCards.map CardDef.id).all fstId = true := by
-  decide +kernel
+private theorem fstCodes : (⟨FST.firstStrikeCards⟩ : CardDB).catalogCodesIn ["AUR", "TER"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughMstCards_not_fst : (throughMstDB.cards.map CardDef.id).all
-    (fun id => !fstId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughFstCatalogCodes_valid : throughFstDB.catalogCodesIn throughFstCatalogCodes :=
+  CardDB.catalogCodesIn_append fstCodes throughMstCatalogCodes_valid
 
-/-- 1st Strike preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughFstDB_wf : throughFstDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨FST.firstStrikeCards⟩ throughMstDB fstId
-    firstStrikeCards_wf throughMstDB_wf firstStrikeCards_tagged throughMstCards_not_fst
+  CardDB.append_wf_of_catalogCodes fstCards_wf throughMstDB_wf
+    fstCodes throughMstCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

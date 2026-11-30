@@ -13,27 +13,23 @@ open Fab
 def throughUprDB : CardDB :=
   ⟨UPR.uprCards ++ throughRvdDB.cards⟩
 
-private def uprId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'U' :: 'P' :: 'R' :: '_' :: _
-  | 'F' :: 'A' :: 'I' :: '_' :: _
-  | 'D' :: 'R' :: 'O' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughUprCatalogCodes : List String :=
+  ["UPR"] ++ throughRvdCatalogCodes
 
-private theorem uprCards_wf : (⟨UPR.uprCards⟩ : CardDB).WF := by
-  decide +kernel
+private theorem uprCards_wf : (⟨UPR.uprCards⟩ : CardDB).WF := by decide +kernel
 
-private theorem uprCards_tagged : (UPR.uprCards.map CardDef.id).all uprId = true := by
-  decide +kernel
+private theorem uprCodes : (⟨UPR.uprCards⟩ : CardDB).catalogCodesIn ["UPR"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughRvdCards_not_upr : (throughRvdDB.cards.map CardDef.id).all
-    (fun id => !uprId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughUprCatalogCodes_valid : throughUprDB.catalogCodesIn throughUprCatalogCodes :=
+  CardDB.catalogCodesIn_append uprCodes throughRvdCatalogCodes_valid
 
-/-- Uprising preserves unique logical IDs and static card validity. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughUprDB_wf : throughUprDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨UPR.uprCards⟩ throughRvdDB uprId
-    uprCards_wf throughRvdDB_wf uprCards_tagged throughRvdCards_not_upr
+  CardDB.append_wf_of_catalogCodes uprCards_wf throughRvdDB_wf
+    uprCodes throughRvdCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

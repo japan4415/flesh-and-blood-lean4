@@ -16,6 +16,16 @@ def AUR_008_R : CardDef := { AUR_008_R_meta with status := .full }
 /-- Fry, yellow, uses printed Go Again. -/
 def AUR_016_Y : CardDef := { AUR_016_Y_meta with status := .full }
 
+/-- Sizzle strengthens the next Lightning or Elemental attack. -/
+def sizzle (base : CardDef) (power : Int) : CardDef :=
+  WTR.nextMatchingAttackPower base { anySupertypes := [.talent .lightning, .talent .elemental] } power
+
+/-- Sizzle, red. -/
+def AUR_014_R : CardDef := { sizzle AUR_014_R_meta 3 with status := .full }
+
+/-- Sizzle, yellow. -/
+def AUR_021_Y : CardDef := { sizzle AUR_021_Y_meta 2 with status := .full }
+
 /-- Install prevention for the next damage event. -/
 def nextDamage (base : CardDef) (amount : Nat) : CardDef :=
   WTR.draftCard base [] (some { body := .prim (.preventDamageOnce .controller (.const amount)) })
@@ -34,7 +44,7 @@ def TER_027_B : CardDef := { WTR.draftCard TER_027_B_meta [.triggered .onDefend 
     body := .prim (.createToken .controller TCC.TCC_105.id 1) }] with status := .full }
 
 /-- Card definitions with native behavior in the simulation database. -/
-def overrides : List CardDef := [AUR_008_R, AUR_016_Y, AUR_023_Y, TER_020_Y, TER_026_B, TER_027_B]
+def overrides : List CardDef := [AUR_008_R, AUR_014_R, AUR_016_Y, AUR_021_Y, AUR_023_Y, TER_020_Y, TER_026_B, TER_027_B]
 
 /-- Logical cards first printed in the two 1st Strike decks. -/
 def firstStrikeCards : List CardDef :=

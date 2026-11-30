@@ -415,6 +415,12 @@ theorem timeLimitBounded_of_eq {deadline : Nat} {s s' : GameState}
   obtain ⟨k, hk, hle⟩ := hb (hres hr')
   exact ⟨k, by rw [htourn]; exact hk, by rw [ht]; exact hle⟩
 
+private theorem updateSingleObject_ttr (s : GameState) (id : ObjId) (f : Object → Object) :
+    let next := updateSingleObject s id f
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold updateSingleObject
+  cases s.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
+
 private theorem afterPermanentEntry_turn_tournament_result (s : GameState)
     (triggers : List PendingTrigger) (rest : List Frame) :
     (afterPermanentEntry s triggers rest).turn = s.turn ∧
@@ -1171,13 +1177,17 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- priority playCard
     split at h
-    · dsimp only at h
+    · rename_i p passCount tail q id instant mode hpending hactor hkind hplay
+      dsimp only at h
       split at h
       · cases h
-      · rename_i _ _ hm
+      · rename_i moved layerId hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+        let declaration := if (s.baseCardDefOf? id).any (·.splitRight.isSome) then some mode else none
+        let select (obj : Object) := { obj with splitPlay := declaration }
         have hm' := moveObj_turn_tournament_result hm
-        exact ⟨hm'.1, hm'.2.1, hm'.2.2⟩
+        have ht := updateSingleObject_ttr moved layerId select
+        exact ⟨ht.1.trans hm'.1, ht.2.1.trans hm'.2.1, ht.2.2.trans hm'.2.2⟩
     · cases h
   · -- priority attackWeapon
     split at h

@@ -48,8 +48,12 @@ def scuttle (base : CardDef) : CardDef :=
 
 /-- Increase the power of the next Dagger attack this turn. -/
 def cutDeep (base : CardDef) (power : Nat) : CardDef :=
-  let dagger : CardFilter := { subtypes := [.dagger] }
-  WTR.draftCard base [] (some { body := .grant (.nextAttack dagger) (.addPower (.const power)) .thisTurn })
+  WTR.nextMatchingAttackPower base { subtypes := [.dagger] } (Int.ofNat power)
+
+/-- Tooth of the Dragon strengthens the next Draconic attack. -/
+def HNT_166_R : CardDef :=
+  { WTR.nextMatchingAttackPower HNT_166_R_meta { supertypes := [.talent .draconic] } 3
+    with status := .full }
 
 /-- Mark the Prey, red. -/
 def HNT_038_R : CardDef := { markingAttack HNT_038_R_meta with status := .full }
@@ -111,12 +115,38 @@ def HNT_224_R : CardDef := { markingAttack HNT_224_R_meta with status := .full }
 /-- Pursue to the Pits of Despair, red. -/
 def HNT_225_R : CardDef := { markingAttack HNT_225_R_meta with status := .full }
 
+/-- Strengthen the next Dagger attack and make its hit mark the opposing hero. -/
+def daggerMarks (card : CardDef) (bonus : Int) : CardDef :=
+  let scope : ModScope := .nextAttack { subtypes := [.dagger] }
+  WTR.draftCard card [] (some { body := .seqL [
+    .grant scope (.addPower (.const bonus)) .thisTurn,
+    .grant scope (.grantTrigger .onHitHero none markDefender) .thisTurn ] })
+
+/-- Hunt a Killer, red. -/
+def HNT_131_R : CardDef := { daggerMarks HNT_131_R_meta 4 with status := .full }
+
+/-- Hunt a Killer, yellow. -/
+def HNT_132_Y : CardDef := { daggerMarks HNT_132_Y_meta 3 with status := .full }
+
+/-- Hunt a Killer, blue. -/
+def HNT_133_B : CardDef := { daggerMarks HNT_133_B_meta 2 with status := .full }
+
+/-- Sworn Vengeance, red. -/
+def HNT_140_R : CardDef := { daggerMarks HNT_140_R_meta 3 with status := .full }
+
+/-- Sworn Vengeance, yellow. -/
+def HNT_141_Y : CardDef := { daggerMarks HNT_141_Y_meta 2 with status := .full }
+
+/-- Sworn Vengeance, blue. -/
+def HNT_142_B : CardDef := { daggerMarks HNT_142_B_meta 1 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_131_R, HNT_132_Y, HNT_133_B, HNT_140_R, HNT_141_Y, HNT_142_B,
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
   HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,
   HNT_092_R, HNT_093_Y, HNT_094_B, HNT_095_R, HNT_096_Y, HNT_097_B,
-  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_224_R, HNT_225_R]
+  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_224_R, HNT_225_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=

@@ -18,26 +18,23 @@ def throughArcAdditions : List CardDef :=
 def throughArcDB : CardDB :=
   ⟨throughArcAdditions ++ throughWtrDB.cards⟩
 
-private def arcAdditionId (id : CardId) : Bool :=
-  match id.val.toList with
-  | 'A' :: 'R' :: 'C' :: '_' :: _ | 'L' :: 'S' :: 'S' :: '_' :: _ => true
-  | _ => false
+/-- The collector-code prefixes guaranteed by the cumulative card database. -/
+def throughArcCatalogCodes : List String :=
+  ["ARC", "LSS"] ++ throughWtrCatalogCodes
 
-private theorem throughArcAdditions_wf : (⟨throughArcAdditions⟩ : CardDB).WF := by
-  decide +kernel
+private theorem arcCards_wf : (⟨throughArcAdditions⟩ : CardDB).WF := by decide +kernel
 
-private theorem throughArcAdditions_tagged :
-    (throughArcAdditions.map CardDef.id).all arcAdditionId = true := by
-  decide +kernel
+private theorem arcCodes : (⟨throughArcAdditions⟩ : CardDB).catalogCodesIn ["ARC", "LSS"] :=
+  CardDB.catalogCodesIn_of_check (by decide +kernel)
 
-private theorem throughWtrCards_not_tagged :
-    (throughWtrDB.cards.map CardDef.id).all (fun id => !arcAdditionId id) = true := by
-  decide +kernel
+/-- Every logical ID uses a recorded collector-code prefix. -/
+theorem throughArcCatalogCodes_valid : throughArcDB.catalogCodesIn throughArcCatalogCodes :=
+  CardDB.catalogCodesIn_append arcCodes throughWtrCatalogCodes_valid
 
-/-- Registered card IDs are unique and the effect syntax of each registered card is valid. -/
+/-- The cumulative catalog preserves unique logical IDs and static card validity. -/
 theorem throughArcDB_wf : throughArcDB.WF :=
-  CardDB.append_wf_of_separated_ids ⟨throughArcAdditions⟩ throughWtrDB arcAdditionId
-    throughArcAdditions_wf throughWtrDB_wf throughArcAdditions_tagged throughWtrCards_not_tagged
+  CardDB.append_wf_of_catalogCodes arcCards_wf throughWtrDB_wf
+    arcCodes throughWtrCatalogCodes_valid (by decide +kernel)
 
 end FabCards
 

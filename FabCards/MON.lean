@@ -8,6 +8,20 @@ namespace FabCards.MON
 
 open Fab FabCards.MON.Meta
 
+/-- Create the printed number of Spectral Shields. -/
+def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
+  let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
+  { card with front := { card.front with playEffect := some effect } }
+
+/-- Prismatic Shield, red. -/
+def MON_092_R : CardDef := { prismaticShield MON_092_R_meta 3 with status := .full }
+
+/-- Prismatic Shield, yellow. -/
+def MON_093_Y : CardDef := { prismaticShield MON_093_Y_meta 2 with status := .full }
+
+/-- Prismatic Shield, blue. -/
+def MON_094_B : CardDef := { prismaticShield MON_094_B_meta 1 with status := .full }
+
 /-- Red Smash with Big Tree. -/
 def MON_226_R : CardDef := { MON_226_R_meta with status := .full }
 
@@ -53,7 +67,7 @@ def PSM_007 : CardDef := { PSM_007_meta with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [MON_098_R, MON_099_Y, MON_100_B, MON_101_R, MON_102_Y, MON_103_B,
-   MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_006, CHN_006, PSM_007]
+   MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_006, CHN_006, PSM_007, MON_092_R, MON_093_Y, MON_094_B]
 
 /-- Logical cards introduced in the Monarch booster and its four launch-day Blitz decks. -/
 def monCards : List CardDef :=

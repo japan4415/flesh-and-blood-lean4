@@ -78,7 +78,12 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .loadoutToDeck id => ("deck", some id, "")
   | .loadoutDone => ("ready", none, "")
   | .pass => ("pass", none, "")
-  | .playCard id instant => (if instant then "instant" else "play", some id, "")
+  | .playCard id instant mode =>
+    let title := match mode with
+      | .left => if instant then "instant" else "play"
+      | .right => "play-right"
+      | .both => "meld"
+    (title, some id, "")
   | .attackWeapon id => ("attack", some id, "")
   | .activateAbility obj idx target second =>
     ("ability", some obj, String.intercalate " " ([toString (idx + 1)] ++
