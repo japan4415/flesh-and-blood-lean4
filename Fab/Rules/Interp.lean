@@ -273,6 +273,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .chargedThisTurn => s.chargedThisTurn.contains ctrl
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
+  | .runeGated =>
+    (s.layerMeta.get? src.n).any (·.runeGated) ||
+      s.combat.any (fun chain => chain.links.any (fun link => link.attack == some src && link.runeGated))
   | .playedFromBanished =>
     match s.locate src with
     | some (.player _ .banished) => true

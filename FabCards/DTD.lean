@@ -97,8 +97,37 @@ def DTD_224 : CardDef := { frontline DTD_224_meta with status := .full }
 /-- Frontline Legs. -/
 def DTD_225 : CardDef := { frontline DTD_225_meta with status := .full }
 
+/-- Rift Skitter, red, using the native Rune Gate and Blood Debt rules. -/
+def DTD_152_R : CardDef := { DTD_152_R_meta with status := .full }
+
+/-- Rift Skitter, yellow, using the native Rune Gate and Blood Debt rules. -/
+def DTD_153_Y : CardDef := { DTD_153_Y_meta with status := .full }
+
+/-- Rift Skitter, blue, using the native Rune Gate and Blood Debt rules. -/
+def DTD_154_B : CardDef := { DTD_154_B_meta with status := .full }
+
+/-- Vantom Banshee, red, using the native Rune Gate and Blood Debt rules. -/
+def DTD_155_R : CardDef := { DTD_155_R_meta with status := .full }
+
+/-- Vantom Banshee, yellow, using the native Rune Gate and Blood Debt rules. -/
+def DTD_156_Y : CardDef := { DTD_156_Y_meta with status := .full }
+
+/-- Vantom Banshee, blue, using the native Rune Gate and Blood Debt rules. -/
+def DTD_157_B : CardDef := { DTD_157_B_meta with status := .full }
+
+/-- Vantom Wraith, red, using the native Rune Gate and Blood Debt rules. -/
+def DTD_158_R : CardDef := { DTD_158_R_meta with status := .full }
+
+/-- Vantom Wraith, yellow, using the native Rune Gate and Blood Debt rules. -/
+def DTD_159_Y : CardDef := { DTD_159_Y_meta with status := .full }
+
+/-- Vantom Wraith, blue, using the native Rune Gate and Blood Debt rules. -/
+def DTD_160_B : CardDef := { DTD_160_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_152_R, DTD_153_Y, DTD_154_B, DTD_155_R, DTD_156_Y, DTD_157_B,
+  DTD_158_R, DTD_159_Y, DTD_160_B,
   DTD_091_R, DTD_092_Y, DTD_093_B, DTD_097_R, DTD_098_Y, DTD_099_B,
   DTD_115_R, DTD_116_Y, DTD_117_B, DTD_121_R, DTD_122_Y, DTD_123_B,
   DTD_207, DTD_211, DTD_213_R, DTD_222, DTD_223, DTD_224, DTD_225, DTD_232]

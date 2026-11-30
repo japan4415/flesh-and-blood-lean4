@@ -2,6 +2,7 @@ module
 
 public import FabCards.EVR.Meta
 public import FabCards.WTR
+public import FabCards.ELE.Meta
 
 @[expose] public section
 
@@ -116,10 +117,16 @@ def EVR_195 : CardDef :=
       .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .destroySelf }]
         none true { body := .prim (.draw .controller (.const 1)) }] with status := .full }
 
+/-- Stalagmite gives the attacking hero Frostbite when it becomes a defending card. -/
+def EVR_018 : CardDef :=
+  { WTR.draftCard EVR_018_meta [.triggered .onDefend false none none {
+      body := .prim (.createToken .attackingHero FabCards.ELE.Meta.ELE_111_meta.id 1) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
-   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_027_R, EVR_028_Y, EVR_029_B,
+   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_018, EVR_027_R, EVR_028_Y, EVR_029_B,
    EVR_030_R, EVR_031_Y, EVR_032_B, EVR_044_R, EVR_045_Y, EVR_046_B, EVR_155, EVR_195]
 
 /-- Logical cards first printed in Everfest. -/

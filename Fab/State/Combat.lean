@@ -122,6 +122,8 @@ structure ChainLink where
   attackReactionUsed : Bool := false
   /-- Wagers pending for the damage step of this link. -/
   pendingWagers : List PendingWager := []
+  /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
+  runeGated : Bool := false
 deriving DecidableEq, Repr
 
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/

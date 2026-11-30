@@ -235,6 +235,8 @@ inductive OptionalPlayCost where
   | boost
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
+  /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/
+  | runeGate (adjustedCost : AssetCost)
 deriving DecidableEq, Repr
 
 /-- Check an X declaration. An optional cost can be declined without choosing a value. -/

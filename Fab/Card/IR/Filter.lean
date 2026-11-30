@@ -338,6 +338,8 @@ inductive Condition where
   | controllerSharpenedSword
   /-- The weapon sourcing the active attack was sharpened this turn. -/
   | attackSourceSharpened
+  /-- The source card was played using Rune Gate (CR 8.3.27a). -/
+  | runeGated
 deriving DecidableEq, Repr
 
 end Fab

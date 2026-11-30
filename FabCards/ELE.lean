@@ -108,9 +108,72 @@ def ELE_202 : CardDef := { WTR.draftCard ELE_202_meta [
     .static_ (some (.zoneCountGe .controller .pitch { minCost := some 3 } 1))
       .self_ (.addPower (.const 1)) ] with status := .full }
 
+/-- Allow the hit hero to pay resources instead of discarding a card. -/
+def frostFang (base : CardDef) : CardDef :=
+  let discard := Effect.prim (.discardChoice .defendingHero .any (.const 1))
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .unlessPayResources .defendingHero 2 discard }]
+
+/-- Give the next action card of sufficient base cost Go Again. -/
+def flashAction (base : CardDef) (floor : Nat) : CardDef :=
+  let filter : CardFilter := { types := [.action], minCost := some floor }
+  WTR.draftCard base [] (some {
+    body := .grant (.nextCardPlayed filter) (.grantKeyword .goAgain) .thisTurn })
+
+/-- Frost Fang, red. -/
+def ELE_148_R : CardDef :=
+  { frostFang ELE_148_R_meta with status := .full }
+
+/-- Frost Fang, yellow. -/
+def ELE_149_Y : CardDef :=
+  { frostFang ELE_149_Y_meta with status := .full }
+
+/-- Frost Fang, blue. -/
+def ELE_150_B : CardDef :=
+  { frostFang ELE_150_B_meta with status := .full }
+
+/-- Flash, red. -/
+def ELE_177_R : CardDef :=
+  { flashAction ELE_177_R_meta 0 with status := .full }
+
+/-- Flash, yellow. -/
+def ELE_178_Y : CardDef :=
+  { flashAction ELE_178_Y_meta 1 with status := .full }
+
+/-- Flash, blue. -/
+def ELE_179_B : CardDef :=
+  { flashAction ELE_179_B_meta 2 with status := .full }
+
+/-- Frostbite taxes payments until one of its own destruction triggers resolves. -/
+def ELE_111 : CardDef :=
+  let destroy : EffectDef := { body := .prim (.destroy .self_) }
+  { WTR.draftCard ELE_111_meta [
+      .static_ none (.player .controller) (.addPaymentCost 1),
+      .triggered (.onPlayCard .any) false none none destroy,
+      .triggered .onActivateAbility false none none destroy,
+      .triggered .onStartOfEndPhase false none none destroy ]
+    with status := .full }
+
+/-- Icy Encounter creates Frostbite under the hero hit by the attack. -/
+def icyEncounter (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .prim (.createToken .defendingHero ELE_111.id 1) }]
+
+/-- Icy Encounter, red. -/
+def ELE_157_R : CardDef := { icyEncounter ELE_157_R_meta with status := .full }
+
+/-- Icy Encounter, yellow. -/
+def ELE_158_Y : CardDef := { icyEncounter ELE_158_Y_meta with status := .full }
+
+/-- Icy Encounter, blue. -/
+def ELE_159_B : CardDef := { icyEncounter ELE_159_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+   ELE_111, ELE_157_R, ELE_158_Y, ELE_159_B,
+   ELE_148_R, ELE_149_Y, ELE_150_B,
+   ELE_177_R, ELE_178_Y, ELE_179_B,
    ELE_176_B, ELE_202,
    ELE_134_R, ELE_135_Y, ELE_136_B,ELE_109, ELE_110, ELE_128_R, ELE_129_Y, ELE_130_B, ELE_137_R, ELE_138_Y, ELE_139_B,
    ELE_160_R, ELE_161_Y, ELE_162_B,

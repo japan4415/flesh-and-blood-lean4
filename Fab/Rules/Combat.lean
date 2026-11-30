@@ -68,6 +68,8 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
         let defenders := nonEquipmentDefenderCount s attack
         let bonus := face.abilities.foldl (fun total ability =>
           match ability with
+          | .static_ none scope (.addPowerPerNonEquipmentDefender delta) =>
+            if scope.isSelf then total + delta * Int.ofNat defenders else total
           | .static_ none scope (.addPower .chainHits) =>
             if scope.isSelf then total + evalNumExpr s chars.controller [] .chainHits else total
           | .static_ (some (.defendedByFewerNonEquip limit)) scope (.addPower (.const delta)) =>
@@ -859,6 +861,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       playedFromArsenal := attackInfo.fromArsenal
       attackLki := lki
       discardedForPlay := attackInfo.discardedForPlay
+      runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
       powerBonus := attackInfo.attackPowerBonus
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
