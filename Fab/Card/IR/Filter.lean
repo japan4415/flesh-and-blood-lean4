@@ -332,6 +332,12 @@ inductive Condition where
   | dealtArcaneDamageThisTurn (opposingHeroOnly : Bool := false)
   /-- The controller played or activated an attack reaction on the active link. -/
   | attackReactionUsedOnLink
+  /-- The weapon declared in the single target slot has at least this many counters. -/
+  | targetWeaponCounterGe (kind : CounterKind) (minimum : Nat)
+  /-- The controller sharpened a sword during this turn (CR 8.5.58a). -/
+  | controllerSharpenedSword
+  /-- The weapon sourcing the active attack was sharpened this turn. -/
+  | attackSourceSharpened
 deriving DecidableEq, Repr
 
 end Fab

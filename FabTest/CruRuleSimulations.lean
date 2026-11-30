@@ -212,7 +212,7 @@ private def repeatDeckSearch (source : ObjId) : Nat → GameState → Option Gam
     let (paid, _, _) := execPrim banished payer source [] (.loseLife .controller (.const 1))
     if paid.result.isSome then return paid
     let matchId := events.findSome? fun
-      | .banished _ id false =>
+      | .banished _ id false _ =>
         if (paid.characteristics id).any (·.power.any (fun p => decide (6 ≤ p))) then
           some id
         else none

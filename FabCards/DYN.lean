@@ -2,6 +2,7 @@ module
 
 public import FabCards.DYN.Meta
 public import FabCards.WTR
+public import FabCards.EVR
 
 @[expose] public section
 
@@ -158,6 +159,98 @@ def DYN_077_Y : CardDef := { precisionPress DYN_077_Y_meta 2 with status := .ful
 /-- Precision Press, blue. -/
 def DYN_078_B : CardDef := { precisionPress DYN_078_B_meta 1 with status := .full }
 
+/-- A Contract creates Silver per qualifying banish while this attack remains on the chain. -/
+def contractAttack (base : CardDef) (filter : ContractBanishFilter) : CardDef :=
+  WTR.draftCard base [
+    .triggered (.onCompleteBanishContract filter) false none none {
+      body := .prim (.createToken .controller FabCards.EVR.EVR_195.id 1) },
+    .triggered .onHitHero false none none {
+      body := .prim (.banishTopDeck .defendingHero 1 false) } ]
+
+/-- Plunder the Poor, red. -/
+def DYN_124_R : CardDef :=
+  { contractAttack DYN_124_R_meta (.matching { maxCost := some 1 }) with status := .full }
+
+/-- Plunder the Poor, yellow. -/
+def DYN_125_Y : CardDef :=
+  { contractAttack DYN_125_Y_meta (.matching { maxCost := some 1 }) with status := .full }
+
+/-- Plunder the Poor, blue. -/
+def DYN_126_B : CardDef :=
+  { contractAttack DYN_126_B_meta (.matching { maxCost := some 1 }) with status := .full }
+
+/-- Rob the Rich, red. -/
+def DYN_127_R : CardDef :=
+  { contractAttack DYN_127_R_meta (.matching { minCost := some 2 }) with status := .full }
+
+/-- Rob the Rich, yellow. -/
+def DYN_128_Y : CardDef :=
+  { contractAttack DYN_128_Y_meta (.matching { minCost := some 2 }) with status := .full }
+
+/-- Rob the Rich, blue. -/
+def DYN_129_B : CardDef :=
+  { contractAttack DYN_129_B_meta (.matching { minCost := some 2 }) with status := .full }
+
+/-- Annihilate the Armed, red. -/
+def DYN_133_R : CardDef :=
+  { contractAttack DYN_133_R_meta (.matching .attackAction) with status := .full }
+
+/-- Annihilate the Armed, yellow. -/
+def DYN_134_Y : CardDef :=
+  { contractAttack DYN_134_Y_meta (.matching .attackAction) with status := .full }
+
+/-- Annihilate the Armed, blue. -/
+def DYN_135_B : CardDef :=
+  { contractAttack DYN_135_B_meta (.matching .attackAction) with status := .full }
+
+/-- Fleece the Frail, red. -/
+def DYN_136_R : CardDef :=
+  { contractAttack DYN_136_R_meta (.defenseAtMost 2) with status := .full }
+
+/-- Fleece the Frail, yellow. -/
+def DYN_137_Y : CardDef :=
+  { contractAttack DYN_137_Y_meta (.defenseAtMost 2) with status := .full }
+
+/-- Fleece the Frail, blue. -/
+def DYN_138_B : CardDef :=
+  { contractAttack DYN_138_B_meta (.defenseAtMost 2) with status := .full }
+
+/-- Nix the Nimble, red. -/
+def DYN_139_R : CardDef :=
+  { contractAttack DYN_139_R_meta (.reaction) with status := .full }
+
+/-- Nix the Nimble, yellow. -/
+def DYN_140_Y : CardDef :=
+  { contractAttack DYN_140_Y_meta (.reaction) with status := .full }
+
+/-- Nix the Nimble, blue. -/
+def DYN_141_B : CardDef :=
+  { contractAttack DYN_141_B_meta (.reaction) with status := .full }
+
+/-- Sack the Shifty, red. -/
+def DYN_142_R : CardDef :=
+  { contractAttack DYN_142_R_meta (.matching { keywords := [.goAgain] }) with status := .full }
+
+/-- Sack the Shifty, yellow. -/
+def DYN_143_Y : CardDef :=
+  { contractAttack DYN_143_Y_meta (.matching { keywords := [.goAgain] }) with status := .full }
+
+/-- Sack the Shifty, blue. -/
+def DYN_144_B : CardDef :=
+  { contractAttack DYN_144_B_meta (.matching { keywords := [.goAgain] }) with status := .full }
+
+/-- Slay the Scholars, red. -/
+def DYN_145_R : CardDef :=
+  { contractAttack DYN_145_R_meta (.matching { types := [.action], excludeSubtypes := [.attack] }) with status := .full }
+
+/-- Slay the Scholars, yellow. -/
+def DYN_146_Y : CardDef :=
+  { contractAttack DYN_146_Y_meta (.matching { types := [.action], excludeSubtypes := [.attack] }) with status := .full }
+
+/-- Slay the Scholars, blue. -/
+def DYN_147_B : CardDef :=
+  { contractAttack DYN_147_B_meta (.matching { types := [.action], excludeSubtypes := [.attack] }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
    DYN_013_R, DYN_014_Y, DYN_015_B, DYN_016_R, DYN_017_Y,
@@ -166,7 +259,11 @@ def overrides : List CardDef := [DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_2
    DYN_073_R, DYN_074_Y, DYN_075_B, DYN_076_R, DYN_077_Y, DYN_078_B,
    DYN_179_R, DYN_180_Y,
    DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_243, DYN_244,
-   DYN_246]
+   DYN_246,
+   DYN_124_R, DYN_125_Y, DYN_126_B, DYN_127_R, DYN_128_Y, DYN_129_B,
+   DYN_133_R, DYN_134_Y, DYN_135_B, DYN_136_R, DYN_137_Y, DYN_138_B,
+   DYN_139_R, DYN_140_Y, DYN_141_B, DYN_142_R, DYN_143_Y, DYN_144_B,
+   DYN_145_R, DYN_146_Y, DYN_147_B]
 
 /-- Logical cards first printed in the Dynasty booster. -/
 def dynCards : List CardDef :=

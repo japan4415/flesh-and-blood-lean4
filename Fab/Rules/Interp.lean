@@ -166,6 +166,14 @@ def hasWeaponHitThisTurn (s : GameState) (p : PlayerId) : Bool :=
   s.weaponHitsThisTurn.any fun weapon =>
     (s.characteristics weapon).any fun c => c.controller == p && c.types.contains .weapon
 
+/-- Read the public weapon declared for the resolving layer. -/
+def declaredWeapon (s : GameState) (source : ObjId) : Option ObjId :=
+  (s.layerMeta.get? source.n).bind (·.weaponTarget)
+
+/-- Whether a successful Sharpen effect was applied to a sword by this player. -/
+def GameState.hasSharpenedSword (s : GameState) (player : PlayerId) : Bool :=
+  s.sharpenedThisTurn.any fun event => event.player == player && event.wasSword
+
 /-- Evaluate an IR condition in the current game state. -/
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
     Condition → Bool
@@ -255,6 +263,12 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       let types := (source.bind s.characteristics).map (·.types) |>.getD cur.attackLki.types
       types.contains .weapon
     | none => false
+  | .targetWeaponCounterGe kind minimum =>
+    ((declaredWeapon s src).bind s.obj?).any (fun obj => decide (minimum ≤ obj.counterCount kind))
+  | .controllerSharpenedSword => s.hasSharpenedSword ctrl
+  | .attackSourceSharpened =>
+    let weapon := (s.combat.bind CombatChain.activeLink?).bind (·.attackSource)
+    weapon.any fun id => s.sharpenedThisTurn.any (·.target == id)
   | .sourceNotHitThisTurn => !s.weaponHitsThisTurn.contains src
   | .chargedThisTurn => s.chargedThisTurn.contains ctrl
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
@@ -278,6 +292,12 @@ def livingPermanent? (s : GameState) (target : ObjId) : Option (PlayerId × Int)
     let chars ← s.characteristics target
     let life ← obj.life.or chars.life
     if !obj.faceDown && life > 0 then some (chars.controller, life) else none
+
+/-- Resolve a weapon slot or an already bound reference to a public arena object. -/
+def sharpenTarget (s : GameState) (src : ObjId) (target : ObjRef) : Option ObjId := do
+  let id ← if target == .slot 0 then declaredWeapon s src else evalObjRef src target
+  if (s.locate id).any Zone.isArena && (s.obj? id).any (fun obj => !obj.faceDown) then
+    some id else none
 
 /-- Create `n` copies of token `tokId` in `p`'s permanent zone (CR 8.5.2). -/
 def createTokens (s : GameState) (p : PlayerId) (tokId : CardId) : Nat → GameState
@@ -644,7 +664,7 @@ def banishManyObjs (s : GameState) (p : PlayerId) (fd : Bool) :
         | none => false
       | none => false
     let (s1, es1) :=
-      match banishOne s id fd with
+      match banishOne s id fd (some p) with
       | some (sb, _, es) =>
         let sb' :=
           if isSix && !(sb.banishedSixPowerThisTurn.contains p) then
@@ -672,7 +692,7 @@ theorem banishManyObjs_inv (p : PlayerId) (fd : Bool) :
       match s.objectFace? id with
       | some face => match face.power with | some pw => decide (6 ≤ pw) | none => false
       | none => false
-    have h1 : let p1 := match banishOne s id fd with
+    have h1 : let p1 := match banishOne s id fd (some p) with
         | some (sb, _, es) =>
           let sb' :=
             if isSix && !(sb.banishedSixPowerThisTurn.contains p) then
@@ -682,7 +702,7 @@ theorem banishManyObjs_inv (p : PlayerId) (fd : Bool) :
         | none => (s, [])
         p1.1.WF ∧ p1.1.OwnerOk ∧ p1.1.physIds.Perm s.physIds ∧
         p1.1.config = s.config ∧ p1.1.playRollback = s.playRollback := by
-      cases hb : banishOne s id fd with
+      cases hb : banishOne s id fd (some p) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some res =>
         obtain ⟨sb, idb, esb⟩ := res
@@ -727,7 +747,7 @@ theorem banishManyObjs_ttr (p : PlayerId) (fd : Bool) :
       match s.objectFace? id with
       | some face => match face.power with | some pw => decide (6 ≤ pw) | none => false
       | none => false
-    let p1 := match banishOne s id fd with
+    let p1 := match banishOne s id fd (some p) with
       | some (sb, _, es) =>
         let sb' :=
           if isSix && !(sb.banishedSixPowerThisTurn.contains p) then
@@ -737,7 +757,7 @@ theorem banishManyObjs_ttr (p : PlayerId) (fd : Bool) :
       | none => (s, [])
     have h1 : p1.1.turn = s.turn ∧ p1.1.tournament = s.tournament ∧ p1.1.result = s.result := by
       dsimp only [p1]
-      cases hb : banishOne s id fd with
+      cases hb : banishOne s id fd (some p) with
       | none => exact ⟨rfl, rfl, rfl⟩
       | some res =>
         obtain ⟨sb, idb, esb⟩ := res
@@ -1287,6 +1307,16 @@ theorem transcendCard_ttr {s s' : GameState} {id id' : ObjId} {es : List Event}
             exact ⟨ht.1.trans preserved.1, ht.2.1.trans preserved.2.1, ht.2.2.trans preserved.2.2⟩
         · cases h
 
+/-- Record a delayed effect and its source identity at creation (CR 6.6.3). -/
+def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (watch : DelayedTriggerWatch) (body : Effect) : GameState :=
+  let delayed : DelayedTrigger :=
+    { id := s.nextTimestamp, controller := ctrl, source := src
+      sourceLki := some (captureLki s src ctrl)
+      watch := watch
+      effect := body }
+  { s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -1433,7 +1463,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match evalObjRef src oref with
     | none => (s, [], [])
     | some oid =>
-      match banishOne s oid fd with
+      match banishOne s oid fd (some ctrl) with
       | some (s1, _, es) => (s1, es, [])
       | none => (s, [], [])
   | .moveCard oref dstRef dpos fd =>
@@ -1498,6 +1528,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | some (s1, aid') => (s1, [.moved aid aid' (.player target .arsenal) (.player target .deck)], [])
       | none => (s, [], [])
     | [] => (s, [], [])
+  | .sharpen target =>
+    match sharpenTarget s src target with
+    | none => (s, [], [])
+    | some id =>
+      let sharpened := updateSingleObject s id (·.addCounterVal .plusOnePower 1)
+      let cleanup := Effect.prim (.removeAllCounters (.declared id) .plusOnePower)
+      let scheduled := registerDelayedEffect sharpened ctrl src (.phase .endPhase) cleanup
+      let record : Sharpening :=
+        { player := ctrl
+          target := id
+          wasSword := (s.characteristics id).any (·.subtypes.contains .sword) }
+      ({ scheduled with sharpenedThisTurn := record :: s.sharpenedThisTurn }, [.sharpened ctrl id], [])
   | .addCounter oref k n =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -1799,7 +1841,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .banishTopDeck pref n fd =>
     let target := evalPlayerRef s ctrl pref
     let picked := (s.zone (.player target .deck)).take n
-    let (s1, es) := banishManyObjs s target fd picked
+    let (s1, es) := banishManyObjs s ctrl fd picked
     (s1, es, [])
   | .banishFromGraveyard pref f n =>
     let target := evalPlayerRef s ctrl pref
@@ -1913,7 +1955,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some oid =>
       dsimp only
-      cases hb : banishOne s oid fd with
+      cases hb : banishOne s oid fd (some ctrl) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some res =>
         obtain ⟨s1, id1, es1⟩ := res
@@ -2014,6 +2056,20 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         have hmeta := moveObj_config_rollback hm
         exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
                moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+  | sharpen target =>
+    unfold execPrim; dsimp only
+    cases sharpenTarget s src target with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      let add := fun obj : Object => obj.addCounterVal .plusOnePower 1
+      have hm := updateSingleObject_meta s id add
+      exact ⟨GameState.WF.congr (updateSingleObject_wf hwf id add) rfl rfl rfl rfl,
+        GameState.OwnerOk.congr
+          (updateSingleObject_ownerOk hok id (fun obj => Object.addCounterVal_owner obj .plusOnePower 1)) rfl rfl,
+        by
+          change (updateSingleObject s id add).physIds.Perm s.physIds
+          rw [updateSingleObject_physIds s id (fun obj => Object.addCounterVal_kind obj .plusOnePower 1)],
+        hm.1, hm.2⟩
   | addCounter oref k n =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -2171,8 +2227,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                hp, hmeta.1, hmeta.2⟩
   | banishFromSoul pref n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
-  | banishTopDeck pref n fd =>
-    exact banishManyObjs_inv (evalPlayerRef s ctrl pref) fd _ hwf hok
+  | banishTopDeck _ _ fd =>
+    exact banishManyObjs_inv ctrl fd _ hwf hok
   | banishFromGraveyard pref f n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
 
@@ -2289,7 +2345,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | none => exact ⟨rfl, rfl, id⟩
     | some oid =>
       dsimp only
-      cases hb : banishOne s oid fd with
+      cases hb : banishOne s oid fd (some ctrl) with
       | none => exact ⟨rfl, rfl, id⟩
       | some res =>
         obtain ⟨s1, _, _⟩ := res; dsimp only
@@ -2374,6 +2430,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | some _ =>
         have h := moveObj_ttr_core hm
         exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | sharpen target =>
+    unfold execPrim; dsimp only
+    cases sharpenTarget s src target with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some id =>
+      dsimp only [registerDelayedEffect]; unfold updateSingleObject
+      cases s.objects[id.n]? <;> exact ⟨rfl, rfl, fun unchanged => unchanged⟩
   | addCounter oref _ _ =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -2494,7 +2557,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       ((s.zone (.player (evalPlayerRef s ctrl pref) .soul)).take n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishTopDeck pref n fd =>
-    have h := banishManyObjs_ttr (evalPlayerRef s ctrl pref) fd
+    have h := banishManyObjs_ttr ctrl fd
       ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishFromGraveyard pref f n =>
@@ -2666,7 +2729,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | none => s
   | .thisTurn, _ | .thisCombatChain, _ =>
-    let weaponTarget := (s.layerMeta.get? src.n).bind (·.weaponTarget)
+    let weaponTarget := declaredWeapon s src
     let op? : Option EffectOp :=
       match mod with
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
@@ -2742,6 +2805,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .paidAttack id, _ => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
+        | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _ =>
+          (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
         | .arenaObjectsOfType player kind, _ =>
           let affected := evalPlayerRef s ctrl player
           let arena := (allZones s.playerCount).filter Zone.isArena
@@ -2780,16 +2845,6 @@ theorem applyChainLinkMod_fields (s : GameState) (ctrl : PlayerId) (src : ObjId)
       first
       | exact ⟨rfl, rfl, rfl, rfl, rfl⟩
       | (dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
-
-/-- Record a delayed effect and its source identity at creation (CR 6.6.3). -/
-def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
-    (watch : DelayedTriggerWatch) (body : Effect) : GameState :=
-  let delayed : DelayedTrigger :=
-    { id := s.nextTimestamp, controller := ctrl, source := src
-      sourceLki := some (captureLki s src ctrl)
-      watch := watch
-      effect := body }
-  { s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }
 
 /-- Execute a single step of `Frame.run ctrl src fromArsenal env todo :: rest` (CR 1.7, 6.0).
 Always succeeds (total), never returning `none`. -/
@@ -2850,7 +2905,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let top := (s.zone (.player player .deck)).take n
     let (banished, events) := banishManyObjs s player false top
     let matched := events.countP fun
-      | .banished _ id false => (banished.objectFace? id).any (cardFaceMatches filter)
+      | .banished _ id false _ => (banished.objectFace? id).any (cardFaceMatches filter)
       | _ => false
     ({ banished with
         pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [cont] ::

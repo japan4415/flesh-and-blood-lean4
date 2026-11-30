@@ -364,6 +364,8 @@ inductive EffectTarget where
   | allAttacks (filter : CardFilter)
   /-- Applies to cards defending one identified attack, while its link is active. -/
   | attackDefenders (attack : ObjId)
+  /-- The next paid attack with the specified weapon. -/
+  | nextWeaponAttack (weapon : ObjId)
 deriving DecidableEq, Repr
 
 /-- Whether `target` currently matches object `id` with derived characteristics `c`. -/
@@ -373,7 +375,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .arsenalCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextDefend _ | .allAttacks _ | .attackDefenders _ => false
+  | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attackDefenders _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && !filter.isWeaponAttack &&
       cardFaceMatches filter {

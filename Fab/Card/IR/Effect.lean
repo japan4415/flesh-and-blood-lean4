@@ -37,6 +37,16 @@ inductive DefendCriterion where
   | attackAboveBasePower
 deriving DecidableEq, Repr
 
+/-- Printed characteristics that can fulfill a banishing Contract (CR 8.4.7, 8.5.39). -/
+inductive ContractBanishFilter where
+  /-- Match the banished card's public face against a card filter. -/
+  | matching (filter : CardFilter)
+  /-- Match either type of reaction. -/
+  | reaction
+  /-- Require a defense value no greater than this limit. -/
+  | defenseAtMost (maximum : Int)
+deriving DecidableEq, Repr
+
 /-- Trigger condition for a triggered ability (CR 6.6). -/
 inductive Trigger where
   /-- When this card is played (CR 5.1). -/
@@ -101,6 +111,8 @@ inductive Trigger where
   | onActivateWeaponAttack
   /-- When this defends and the attack meets the event-time criterion. -/
   | onDefendAttack (criterion : DefendCriterion)
+  /-- A face-up attacking card's controller fulfills its Contract by banishing an opposing card. -/
+  | onCompleteBanishContract (criterion : ContractBanishFilter)
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -177,6 +189,8 @@ inductive ModScope where
   | weaponAndArsenalAttacks
   /-- Cards defending the active attack for the duration of that link. -/
   | defendingCards
+  /-- The next weapon attack with the weapon declared in the card's target slot. -/
+  | nextTargetedWeaponAttack
 deriving DecidableEq, Repr
 
 /-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
@@ -319,6 +333,8 @@ inductive Prim where
   | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
   /-- Deal damage to a living card selected by object identity (CR 8.5.3). -/
   | dealDamageToLiving (kind : DamageKind) (target : ObjRef) (amount : NumExpr)
+  /-- Sharpen the indicated arena card and schedule removal of its power counters (CR 8.5.58). -/
+  | sharpen (target : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/

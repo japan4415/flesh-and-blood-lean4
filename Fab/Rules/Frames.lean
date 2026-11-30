@@ -527,6 +527,16 @@ def nextAttackSurcharge (s : GameState) (p : PlayerId) : Nat :=
       if player == p && !effect.waitsForNextTurn then total + amount else total
     | _, _ => total) 0
 
+/-- Apply the modifiers waiting for this weapon's next paid attack (CR 5.2.2b). -/
+def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId) (base : Nat) : Nat :=
+  (s.activeEffects.foldl (fun total effect =>
+    if effect.controller == p && effect.target == .nextWeaponAttack weapon && !effect.waitsForNextTurn then
+      match effect.op with
+      | .addCostRes amount => total + Int.ofNat amount
+      | .subCostRes amount => total - Int.ofNat amount
+      | _ => total
+    else total) (Int.ofNat base)).toNat
+
 /-- Add the increases applying to every card play and activation by this player (CR 5.1.7, 5.2.2b). -/
 def paymentResourceSurcharge (s : GameState) (p : PlayerId) : Nat :=
   s.activeEffects.foldl (fun total effect =>
@@ -993,6 +1003,34 @@ def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger �
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   queueCardTriggers after (events.flatMap (leavingArenaTriggers before))
 
+/-- Classify the public face of an opposing card banished for a Contract. -/
+def ContractBanishFilter.matches (criterion : ContractBanishFilter) (face : CardFace) : Bool :=
+  match criterion with
+  | .matching filter => cardFaceMatches filter face
+  | .reaction => face.hasType .attackReaction || face.hasType .defenseReaction
+  | .defenseAtMost maximum => face.defense.any (fun defense => decide (defense ≤ maximum))
+
+/-- Contracts on face-up attacks remain active on the combat chain (CR 8.4.7, 8.5.39). -/
+def contractBanishTriggers (before after : GameState) : Event → List (PendingTrigger × Bool)
+  | .banished owner card false (some banisher) =>
+    if owner == banisher then [] else
+    match after.objectFace? card with
+    | none => []
+    | some face =>
+      ((before.combat.map (·.links)).getD []).flatMap fun link =>
+        if link.attacker != banisher then [] else
+        match link.attack with
+        | none => []
+        | some source =>
+          matchingCardTriggers before source banisher link.playedFromArsenal
+            (activeAttackPrintedAbilities before source) fun trigger condition =>
+              match trigger with
+              | .onCompleteBanishContract criterion =>
+                criterion.matches face &&
+                  condition.all (evalCondition before banisher source link.playedFromArsenal)
+              | _ => false
+  | _ => []
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none) : GameState :=
@@ -1021,6 +1059,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       | none => []
     | _ => []
     (before.map (leavingArenaTriggers · event)).getD [] ++ standard ++
+      contractBanishTriggers (before.getD s) s event ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else []))
 
 /-- Queue triggers for events returned by discard effects (CR 6.6). -/
@@ -1120,6 +1159,11 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         { trigger with effect := .prim (.createToken (.seated link.defender) token count) }
       | .prim (.destroyArsenal .defendingHero) =>
         { trigger with effect := .prim (.destroyArsenal (.seated link.defender)) }
+      | .prim (.sharpen .currentAttack) =>
+        { trigger with effect := (link.attackSource.map fun weapon =>
+            .prim (.sharpen (.declared weapon))).getD .nop }
+      | .prim (.banishTopDeck .defendingHero count faceDown) =>
+        { trigger with effect := .prim (.banishTopDeck (.seated link.defender) count faceDown) }
       | .prim (.loseLife .defendingHero amount) =>
         { trigger with effect := .prim (.loseLife (.seated link.defender) amount) }
       | _ => { trigger with effect := trigger.effect.bindMarkedDefender link.defender }
@@ -1302,6 +1346,11 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .nextAttack filter | .allAttacks filter =>
           (!filter.isWeaponAttack || isWeapon) && cardFaceMatches filter face
         | .nextAttackBy _ => true
+        | .nextWeaponAttack weapon =>
+          isWeapon && (s.obj? layerId).any fun obj =>
+            match obj.kind with
+            | .attackProxy source _ => source == weapon
+            | _ => false
         | _ => false
       if affected == info.controller && eligible && !effect.waitsForNextTurn then
         match effect.op with
@@ -1320,7 +1369,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           ({ layer with attackAbilities := ability :: layer.attackAbilities }, rest)
         | .addCostRes _ | .subCostRes _ =>
           match effect.target with
-          | .nextAttackCard _ | .nextAttackBy _ => (layer, rest)
+          | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ => (layer, rest)
           | _ => (layer, effect :: rest)
         | _ => (layer, effect :: rest)
       else (layer, effect :: rest)) (info, [])
@@ -1732,6 +1781,7 @@ def activationResolution? (s : GameState) (effect : EffectDef) (target : Option 
 def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition → Bool
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
+  | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
@@ -2130,7 +2180,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let snap := s.snapshot
       let base := match s.cardDefOf? wid with | some c => weaponAttackCost c | none => { actionPoints := 1 }
       let cost := { base with
-        resources := base.resources + paymentResourceSurcharge s p + nextActionSurcharge s p + nextAttackSurcharge s p }
+        resources := nextWeaponAttackResourceCost s p wid
+          (base.resources + paymentResourceSurcharge s p + nextActionSurcharge s p + nextAttackSurcharge s p) }
       let lki := captureLki s wid p
       let proxyObj : Object :=
         { kind := .attackProxy wid (some lki)
@@ -2838,6 +2889,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       transcendedThisTurn := []
       arcaneDamageThisTurn := []
       lifeGainsThisTurn := []
+      sharpenedThisTurn := []
       attacksThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp

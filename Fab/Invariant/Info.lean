@@ -105,6 +105,8 @@ structure PlayerView where
   pendingTriggers : List PendingTrigger
   /-- Card identities for the current player's visible selections. -/
   selectionChoices : List (ObjId × CardId)
+  /-- Public Sharpen events during the current turn. -/
+  sharpenedThisTurn : List Sharpening
 deriving DecidableEq, Repr
 
 /-- Compute observer `p`'s observable view `view p s` of `GameState` `s` (**I10**). -/
@@ -133,6 +135,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     combat := s.combat
     weaponHitsThisTurn := s.weaponHitsThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
+    sharpenedThisTurn := s.sharpenedThisTurn
     tournament := s.tournament
     pending := s.pending.map fun frame =>
       match frame with
@@ -206,6 +209,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponHitsThisTurn : s1.weaponHitsThisTurn = s2.weaponHitsThisTurn
   /-- Same public arcane damage history. -/
   arcaneDamageThisTurn : s1.arcaneDamageThisTurn = s2.arcaneDamageThisTurn
+  /-- Same public history of Sharpen effects. -/
+  sharpenedThisTurn : s1.sharpenedThisTurn = s2.sharpenedThisTurn
   /-- Same public history of paid boost costs this turn. -/
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
   /-- Same history of which players banished a card with at least six power this turn. -/
@@ -552,7 +557,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         | rfl
         | simp only [activationConditionMet, hasWeaponHitThisTurn,
             h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
-            h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn]
+            h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn,
+            GameState.hasSharpenedSword, h.sharpenedThisTurn]
   have ha : s1.zone (.player p .arsenal) = s2.zone (.player p .arsenal) :=
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have hturn : canTurnArsenalCardFaceUp s1 p = canTurnArsenalCardFaceUp s2 p := by
@@ -856,7 +862,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
-      result := rfl, combat := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, tournament := rfl,
+      result := rfl, combat := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, sharpenedThisTurn := rfl,
+      tournament := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       stackPlayFromArsenal := by
@@ -912,7 +919,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
   exact
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
-      result := rfl, combat := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, tournament := rfl,
+      result := rfl, combat := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, sharpenedThisTurn := rfl,
+      tournament := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       stackPlayFromArsenal := by

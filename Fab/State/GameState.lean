@@ -127,6 +127,16 @@ structure ArcaneDamage where
   permanentTarget : Option ObjId := none
 deriving DecidableEq, Repr
 
+/-- Public facts recorded when a Sharpen effect applies (CR 8.5.58a). -/
+structure Sharpening where
+  /-- The player who applied Sharpen. -/
+  player : PlayerId
+  /-- The exact weapon affected by the effect. -/
+  target : ObjId
+  /-- Whether the target was a sword at the time. -/
+  wasSword : Bool
+deriving DecidableEq, Repr
+
 /-- Snapshot of mutable board state saved at the start of playing a card so illegal or unpayable
 plays roll back cleanly to the exact pre-play state (CR 5.1.1). -/
 structure BoardSnapshot where
@@ -192,6 +202,8 @@ structure BoardSnapshot where
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Saved once-per-turn triggered ability usages `(objId, abilityIdx)`. -/
   triggeredThisTurn : List (ObjId × Nat) := []
+  /-- Saved Sharpen events from this turn. -/
+  sharpenedThisTurn : List Sharpening := []
 deriving DecidableEq, Repr
 
 /-- Complete state of a Flesh and Blood game (M2-M5 core). -/
@@ -276,6 +288,8 @@ structure GameState where
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Once-per-turn triggered abilities already triggered this turn (CR 6.6). -/
   triggeredThisTurn : List (ObjId × Nat) := []
+  /-- Successful Sharpen effects during the current turn (CR 8.5.58a). -/
+  sharpenedThisTurn : List Sharpening := []
 deriving DecidableEq, Repr
 
 /-- Whether player `p` is currently **Marked** (CR 9.3). -/
@@ -600,6 +614,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     lifeGainsThisTurn := s.lifeGainsThisTurn
     attacksThisTurn := s.attacksThisTurn
     unopenedBoosters := s.unopenedBoosters
+    sharpenedThisTurn := s.sharpenedThisTurn
     triggeredThisTurn := s.triggeredThisTurn }
 
 /-- Restore a saved `BoardSnapshot` and clear `playRollback` (CR 5.1.1). -/
@@ -635,6 +650,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     lifeGainsThisTurn := snap.lifeGainsThisTurn
     attacksThisTurn := snap.attacksThisTurn
     unopenedBoosters := snap.unopenedBoosters
+    sharpenedThisTurn := snap.sharpenedThisTurn
     triggeredThisTurn := snap.triggeredThisTurn
     playRollback := none }
 
