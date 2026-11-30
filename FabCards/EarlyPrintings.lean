@@ -425,6 +425,7 @@ def earlyPrintingCardId? : String → Option CardId
   | "XXX006" => some ⟨"WTR_040"⟩
   | "XXX007" => some ⟨"WTR_115"⟩
   | "XXX008" => some ⟨"WTR_078"⟩
+  | "XXX009" => some ⟨"WTR_225"⟩
   | number => CRU.Meta.printingCardId? number
 
 end FabCards
