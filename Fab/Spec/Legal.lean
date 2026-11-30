@@ -74,6 +74,9 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p ∧ validVariableResources limit optional amount = true
   | .chooseVariableResources p _ _ _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
+  | .choosePermanentCost p _ _ _ _ _ candidates _ :: _, .player q, .pickObjectTarget id =>
+    q = p ∧ id ∈ candidates
+  | .choosePermanentCost p _ _ _ _ _ _ _ :: _, .player q, .cancelPlay => q = p
   | .chooseGraveyardCost p _ _ _ _ candidates :: _, .player q, .pickGraveyardCost choice =>
     q = p ∧ choice.all candidates.contains = true
   | .chooseGraveyardCost p _ _ _ _ _ :: _, .player q, .cancelPlay =>

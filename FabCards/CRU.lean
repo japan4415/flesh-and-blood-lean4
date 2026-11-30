@@ -366,9 +366,29 @@ def CRU_089_Y : CardDef := { outForBlood CRU_089_Y_meta 2 with status := .full }
 /-- Out for Blood, blue. -/
 def CRU_090_B : CardDef := { outForBlood CRU_090_B_meta 1 with status := .full }
 
+/-- Boost the next arrow and bar defense reactions played from hand. -/
+def increaseTheTension (base : CardDef) (bonus : Int) : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const bonus)) .thisTurn,
+    .grant (.nextAttack arrow) (.forbidDefenseReactionsFrom .hand) .thisTurn ] })
+
+/-- Increase the Tension, red. -/
+def CRU_135_R : CardDef :=
+  { increaseTheTension CRU_135_R_meta 3 with status := .full }
+
+/-- Increase the Tension, yellow. -/
+def CRU_136_Y : CardDef :=
+  { increaseTheTension CRU_136_Y_meta 2 with status := .full }
+
+/-- Increase the Tension, blue. -/
+def CRU_137_B : CardDef :=
+  { increaseTheTension CRU_137_B_meta 1 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_135_R, CRU_136_Y, CRU_137_B,
    CRU_082_Y, CRU_088_R, CRU_089_Y, CRU_090_B,
    CRU_064_Y, CRU_065_B,
    CRU_004, CRU_010_R, CRU_011_Y, CRU_012_B, CRU_013_R, CRU_014_Y, CRU_015_B,

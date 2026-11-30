@@ -307,12 +307,15 @@ def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
   link.defender == p &&
     !(fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)
 
-/-- Whether a printed ability prohibits playing defense reactions to this specific link. -/
-def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) : Bool :=
-  link.attack.any fun id =>
-    (activeAttackPrintedAbilities s id).any fun
-      | .static_ none .self_ .forbidDefenseReactionsOnAttack => true
-      | _ => false
+/-- Whether a card play from this zone is prohibited by this attack's defense-reaction restrictions. -/
+def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) (origin : ZoneKind) : Bool :=
+  let printed := (link.attack.map (activeAttackPrintedAbilities s)).getD []
+  (printed ++ link.grantedAbilities).any fun
+    | .static_ none .self_ .forbidDefenseReactionsOnAttack => true
+    | .static_ (some .playedFromBanished) .self_ .forbidDefenseReactionsOnAttack => link.playedFromBanished
+    | .static_ none .self_ (.forbidDefenseReactionsFrom .hand) => origin == .hand
+    | .static_ none .self_ (.forbidDefenseReactionsFrom .arsenal) => origin == .arsenal
+    | _ => false
 
 /-- A card or selected mode with a required single-attack target needs a matching active attack. -/
 def hasRequiredAttackTarget (s : GameState) (card : CardDef) (modeIdx : Option Nat) : Bool :=
@@ -437,6 +440,18 @@ def hasSingleDiscardPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card :
     (s.zone (.player p .hand)).any fun candidate =>
       candidate != id && (s.objectFace? candidate).any (cardFaceMatches filter)
 
+/-- A supported mandatory payment that destroys a number of matching controlled permanents. -/
+def singlePermanentPlayCost? (card : CardDef) : Option (CardFilter × Nat) :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .destroyPermanent filter count, optional := false, cond := none }], .. } =>
+    some (filter, count)
+  | _ => none
+
+/-- Each declared permanent must be available before a player starts paying. -/
+def hasPermanentPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  (singlePermanentPlayCost? card).all fun (filter, count) =>
+    decide (count ≤ (permanentDestructionChoices s p filter).length)
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -469,7 +484,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         effect.target == .player p && effect.op == .onlyPlayFromArsenal && !effect.waitsForNextTurn
       let hasTimingPermission := s.activeEffects.any (·.appliesNextInstant p c.front)
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
-          !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c ||
+          !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) ||
           (cardPlayLivingChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
@@ -506,6 +521,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           match cc.activeLink? with
           | some link => canLinkTakeDefenseReaction s link p fromHand &&
               !linkForbidsDefenseReactions s link
+                (if fromHand then .hand else if fromArsenal then .arsenal else .banished)
           | none => false
         | none => false
       else
@@ -735,6 +751,9 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       (s.objectFace? id).any (cardFaceMatches filter)
     if candidates.isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
     else .chooseGraveyardCost p layerId fromArsenal modeIdx cost candidates
+  | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := false, cond := none }], .. } =>
+    let candidates := permanentDestructionChoices s p filter
+    .choosePermanentCost p layerId fromArsenal modeIdx cost (count + 1) candidates []
   | _ => .playPayCost p layerId fromArsenal modeIdx cost
 
 /-- Legal candidates for a hero declared before paying for a card (CR 5.1.4a). -/
@@ -1287,6 +1306,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count) => .prim (.createToken (.seated p) token count)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
   | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .banishChosen .defendingHero zone optional classify yes no =>
@@ -2799,6 +2819,21 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else none
   | .chooseVariableResources p _ _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none
+  | .choosePermanentCost p layerId fromArsenal modeIdx cost remaining candidates selected :: rest,
+      .player q, .pickObjectTarget picked =>
+    if p = q ∧ picked ∈ candidates then
+      let selected := picked :: selected
+      if remaining > 1 then
+        let choose := Frame.choosePermanentCost p layerId fromArsenal modeIdx cost
+          (remaining - 1) (candidates.erase picked) selected
+        some ({ s with pending := choose :: rest }, [])
+      else
+        let info := s.layerMeta.getD layerId.n { controller := p }
+        let layers := s.layerMeta.insert layerId.n { info with permanentCost := some selected.reverse }
+        some ({ s with layerMeta := layers, pending := .playPayCost p layerId fromArsenal modeIdx cost :: rest }, [])
+    else none
+  | .choosePermanentCost p _ _ _ _ _ _ _ :: rest, .player q, .cancelPlay =>
+    if p = q then some (rollbackPlay s rest, []) else none
   | .chooseGraveyardCost p layerId fromArsenal modeIdx cost candidates :: rest, .player q,
       .pickGraveyardCost choice =>
     if p = q ∧ choice.all candidates.contains = true then
@@ -3030,6 +3065,25 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame) : GameStat
     pending := triggerFrames ++ [.endPhaseArsenal tp] ++
       s.turnOrder.map Frame.returnPitch ++ [.endTurnCleanup tp] ++ rest }
 
+/-- Settle a mandatory destruction payment only if every declared object was destroyed. -/
+def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (fromArsenal : Bool) (modeIdx : Option Nat) (selected : List ObjId) (rest : List Frame) :
+    Option (GameState × List Event) := do
+  let card ← s.cardDefOf? layerId
+  let (filter, count) ← singlePermanentPlayCost? card
+  let candidates := permanentDestructionChoices s p filter
+  if selected.length != count || selected.eraseDups != selected ||
+      !selected.all candidates.contains then none
+  else
+    let (destroyed, events) := destroyManyObjs s selected
+    if selected.all (fun id => events.contains (.destroyed id)) then
+      let prior := destroyed.layerMeta.getD layerId.n { controller := p }
+      let paidInfo := { prior with additionalCostPaid := true }
+      let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
+      let queued := queueRuleEventTriggers paid events (before := some s)
+      some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
+    else none
+
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
@@ -3095,6 +3149,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | none => some (rollbackPlay s rest, [])
       else if let some choose := usurpPaymentFrame? s1 p layerId then
         some ({ s1 with pending := choose :: .playPayCost p layerId fromArsenal modeIdx {} :: rest }, [])
+      else if let some selected := (s.layerMeta.get? layerId.n).bind (·.permanentCost) then
+        match paySelectedPlayPermanents s1 p layerId fromArsenal modeIdx selected rest with
+        | some outcome => some outcome
+        | none => some (rollbackPlay s rest, [])
       else if let some selected := (s.layerMeta.get? layerId.n).bind (·.graveyardCost) then
         let graveyard := Zone.player p .graveyard
         let banished := Zone.player p .banished

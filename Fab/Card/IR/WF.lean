@@ -105,10 +105,12 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .discardHandPrefix _ => true
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .destroyArsenal p | .concealBanished p => p.wfBool numSlots
+  | .destroyArsenal p | .banishArsenal p | .concealBanished p => p.wfBool numSlots
   | .chooseBanishedToConceal choice selected =>
     choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
   | .concealChosenBanished _ _ => false
+  | .recoverBanished _ _ _ => true
+  | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
@@ -226,7 +228,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
   | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _ => true
-  | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
+  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
+  | .forbidDefenseReactionsFrom _ => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack
   | .allowAttackActionDefendFromArsenal => true
   | .destroySelfToPreventDamage amount => decide (0 < amount)

@@ -142,9 +142,29 @@ def EVR_101_Y : CardDef :=
 def EVR_102_B : CardDef :=
   { readTheGlidePath EVR_102_B_meta 1 with status := .full }
 
+/-- Boost the next arrow and bar defense reactions played from arsenal. -/
+def releaseTheTension (base : CardDef) (bonus : Int) : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const bonus)) .thisTurn,
+    .grant (.nextAttack arrow) (.forbidDefenseReactionsFrom .arsenal) .thisTurn ] })
+
+/-- Release the Tension, red. -/
+def EVR_091_R : CardDef :=
+  { releaseTheTension EVR_091_R_meta 3 with status := .full }
+
+/-- Release the Tension, yellow. -/
+def EVR_092_Y : CardDef :=
+  { releaseTheTension EVR_092_Y_meta 2 with status := .full }
+
+/-- Release the Tension, blue. -/
+def EVR_093_B : CardDef :=
+  { releaseTheTension EVR_093_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+   EVR_091_R, EVR_092_Y, EVR_093_B,
   EVR_100_R, EVR_101_Y, EVR_102_B,
   EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
    EVR_014_R, EVR_015_Y, EVR_016_B, EVR_018, EVR_027_R, EVR_028_Y, EVR_029_B,

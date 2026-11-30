@@ -151,6 +151,8 @@ deriving DecidableEq, Repr
 inductive ExtraCost where
   /-- Destroy the source permanent (equipment / item activation cost). -/
   | destroySelf
+  /-- Destroy a chosen set of controlled permanents (CR 5.1.5, 5.1.9). -/
+  | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
   | turnArsenalFaceUp
   /-- Add one resource to the activation cost for each controlled permanent of this card ID. -/
@@ -327,6 +329,18 @@ inductive CreatedCardDestination where
   | banished (permission : CreatedCardPlayPermission := .none) (power : Int := 0)
 deriving DecidableEq, Repr
 
+/-- A reward for returning a Zombie from banishment to its owner's graveyard. -/
+inductive BanishedRecoveryReward where
+  /-- Move the card without a reward. -/
+  | none
+  /-- Gain life if the revealed card is a Zombie. -/
+  | life (amount : Nat)
+  /-- The next attack gains power if the revealed card is a Zombie. -/
+  | power (amount : Int)
+  /-- The next attack gains Go Again if the revealed card is a Zombie. -/
+  | goAgain
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
@@ -351,12 +365,18 @@ inductive Prim where
   | discardChoice (p : PlayerRef) (f : CardFilter) (n : NumExpr)
   /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
   | destroyArsenal (p : PlayerRef)
+  /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
+  | banishArsenal (p : PlayerRef)
   /-- Turn face up cards in the indicated player's banished zone face down in place. -/
   | concealBanished (p : PlayerRef)
   /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
   | chooseBanishedToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
   /-- Turn the chosen cards face down and create any reward from their previous properties. -/
   | concealChosenBanished (choice : BanishedConcealChoice) (selected : List ObjId)
+  /-- Choose a card in the player's banished zone and return it to its owner's graveyard. -/
+  | recoverBanished (player : PlayerRef) (optional : Bool) (reward : BanishedRecoveryReward := .none)
+  /-- Resolve the declared return and check the revealed card for a Zombie reward. -/
+  | recoverSelectedBanished (player : PlayerId) (card : ObjId) (reward : BanishedRecoveryReward)
   /-- Deal `n` damage of kind `kind` to player `p`'s hero (CR 7.5, 8.5.3). -/
   | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr)
   /-- Deal arcane damage to two declared heroes simultaneously. Targets may repeat. -/
@@ -545,6 +565,14 @@ inductive ReplacementWatch where
   | selfWouldDealDamageToHero
 deriving DecidableEq, Repr
 
+/-- The two original zones that can be restricted by a prepared arrow attack. -/
+inductive DefenseReactionOrigin where
+  /-- Restrict defense reaction cards played from hand. -/
+  | hand
+  /-- Restrict defense reaction cards played from arsenal. -/
+  | arsenal
+deriving DecidableEq, Repr
+
 mutual
 
 /-- Deeply embedded discrete effect syntax (CR 1.7, 6.0). -/
@@ -646,6 +674,8 @@ inductive ContinuousMod where
   | nextNonAttackActionGoAgain
   /-- Defense reactions cannot be played to this card's attack link. -/
   | forbidDefenseReactionsOnAttack
+  /-- Defense reaction cards cannot be played from the indicated zone on this attack. -/
+  | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
   /-- The affected player may defend with attack action cards from arsenal. -/
   | allowAttackActionDefendFromArsenal
   /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
@@ -682,6 +712,8 @@ inductive ContinuousMod where
   | cantCreateDiseaseTokens
   /-- Opponents cannot create tokens under control of the affected player. -/
   | cantReceiveOpposingTokens
+  /-- The next batch of ephemeral cards created by the affected player produces extra copies. -/
+  | addToNextEphemeralCreation (copies : Nat)
   /-- Increase the resource cost the player pays to play cards and activate abilities. -/
   | addPaymentCost (amount : Nat)
   /-- Add this much power per live non-equipment defender on the same attack. -/

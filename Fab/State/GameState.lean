@@ -95,6 +95,8 @@ structure LayerInfo where
   variableResources : Option Nat := none
   /-- Selected graveyard card, held until the play pays its assets (CR 5.1.6, 5.1.9). -/
   graveyardCost : Option ObjId := none
+  /-- Permanents declared for a mandatory additional cost on this play (CR 5.1.5). -/
+  permanentCost : Option (List ObjId) := none
   /-- Whether the optional additional cost has actually been paid (CR 5.1.9). -/
   additionalCostPaid : Bool := false
   /-- Whether the player declared the optional Charge cost for this card. -/

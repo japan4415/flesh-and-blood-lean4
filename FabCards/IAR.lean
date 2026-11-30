@@ -272,6 +272,13 @@ def handBanish (base : CardDef) (body : Effect) : CardDef :=
 def IAR_005 : CardDef :=
   { handBanish IAR_005_meta (.prim (.gainResource .controller (.const 3))) with status := .full }
 
+/-- Corrupt and Conquer blocks reactions when played from banishment and clears the arsenal on a hero hit. -/
+def IAR_164_R : CardDef :=
+  { WTR.draftCard IAR_164_R_meta [
+      .static_ (some .playedFromBanished) .self_ .forbidDefenseReactionsOnAttack,
+      .triggered .onHitHero false none none { body := .prim (.banishArsenal .defendingHero) }]
+    with status := .full }
+
 /-- Fallen Herald reserves four points of prevention for this turn. -/
 def IAR_165_Y : CardDef :=
   { handBanish IAR_165_Y_meta (.prim (.preventNextDamage .controller (.const 4) .thisTurn none))
@@ -743,6 +750,36 @@ def restlessUtility (base : CardDef) (benefit : Effect) : CardDef :=
 def IAR_084_R : CardDef :=
   { restlessUtility IAR_084_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
 
+/-- Restless Corporal taps to recover a card and gives Go Again. -/
+def IAR_085_R : CardDef :=
+  { restlessUtility IAR_085_R_meta (.prim (.recoverBanished .controller false)) with status := .full }
+
+/-- Offer to recover a banished card and reward a revealed Zombie. -/
+def shadowrealm (base : CardDef) (reward : BanishedRecoveryReward) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.recoverBanished .controller true reward) })
+
+/-- Shadowrealm Solace grants life for a recovered Zombie. -/
+def IAR_081_B : CardDef := { shadowrealm IAR_081_B_meta (.life 1) with status := .full }
+
+/-- Shadowrealm Strength powers up the next attack for a recovered Zombie. -/
+def IAR_082_R : CardDef := { shadowrealm IAR_082_R_meta (.power 3) with status := .full }
+
+/-- Shadowrealm Swiftness gives the next attack Go Again for a recovered Zombie. -/
+def IAR_083_Y : CardDef := { shadowrealm IAR_083_Y_meta .goAgain with status := .full }
+
+/-- Recover a banished card after discarding a Zombie on attack. -/
+def malignantMigration (base : CardDef) : CardDef :=
+  discardZombieOnAttack base (.prim (.recoverBanished .controller false))
+
+/-- Malignant Migration, red. -/
+def IAR_075_R : CardDef := { malignantMigration IAR_075_R_meta with status := .full }
+
+/-- Malignant Migration, yellow. -/
+def IAR_076_Y : CardDef := { malignantMigration IAR_076_Y_meta with status := .full }
+
+/-- Malignant Migration, blue. -/
+def IAR_077_B : CardDef := { malignantMigration IAR_077_B_meta with status := .full }
+
 /-- Restless Plowman gives one resource to its controller. -/
 def IAR_087_R : CardDef :=
   { restlessUtility IAR_087_R_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
@@ -824,7 +861,8 @@ def overrides : List CardDef := [
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
   IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,
-  IAR_063_R, IAR_084_R, IAR_087_R,
+  IAR_063_R, IAR_084_R, IAR_085_R, IAR_087_R,
+  IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
   IAR_093_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,
@@ -840,7 +878,7 @@ def overrides : List CardDef := [
   IAR_200_R, IAR_201_Y, IAR_202_B,
   IAR_167_R, IAR_168_Y, IAR_169_B,
   IAR_178_R, IAR_218_R, IAR_219_Y, IAR_220_B,
-  IAR_222, IAR_005, IAR_165_Y, IAR_177_R, IAR_181_B, IAR_020_R,
+  IAR_222, IAR_005, IAR_164_R, IAR_165_Y, IAR_177_R, IAR_181_B, IAR_020_R,
   IAR_021_Y, IAR_022_B, IAR_032_R, IAR_033_Y, IAR_034_B, IAR_078_R,
   IAR_079_Y, IAR_080_B, IAR_135_R, IAR_136_Y, IAR_137_B, IAR_212_R,
   IAR_213_Y, IAR_214_B, IAR_215_R, IAR_216_Y, IAR_217_B,

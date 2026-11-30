@@ -197,10 +197,20 @@ def ELE_220_Y : CardDef := { overFlex ELE_220_Y_meta 3 with status := .full }
 /-- Over Flex, blue. -/
 def ELE_221_B : CardDef := { overFlex ELE_221_B_meta 2 with status := .full }
 
+/-- Prepare a Guardian attack with power, dominate, and a two-card discard on a hero hit. -/
+def ELE_205_B : CardDef :=
+  let guardian : CardFilter := { supertypes := [.class_ .guardian] }
+  let next := ModScope.nextAttack guardian
+  let hit := Effect.prim (.discardChoice .defendingHero .any (.const 2))
+  { WTR.draftCard ELE_205_B_meta [] (some { body := .seqL [
+      .grant next (.addPower (.const 1)) .thisTurn,
+      .grant next (.grantKeyword .dominate) .thisTurn,
+      .grant next (.grantTrigger .onHitHero none hit) .thisTurn ] }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-    ELE_219_R, ELE_220_Y, ELE_221_B,ELE_131_R, ELE_132_Y, ELE_133_B,
+    ELE_205_B, ELE_219_R, ELE_220_Y, ELE_221_B, ELE_131_R, ELE_132_Y, ELE_133_B,
    ELE_111, ELE_157_R, ELE_158_Y, ELE_159_B,
    ELE_148_R, ELE_149_Y, ELE_150_B,
    ELE_177_R, ELE_178_Y, ELE_179_B,

@@ -424,6 +424,29 @@ def finishCreatedCard (s : GameState) (owner : PlayerId) (source id : ObjId)
       activeEffects := s.activeEffects ++ effects
       nextTimestamp := first + effects.length }
 
+/-- Adjust one actual ephemeral creation batch and consume its applicable one-shot effects (CR 8.5.40). -/
+def adjustEphemeralCreation (s : GameState) (creator : PlayerId) (card : CardId)
+    (requested : Nat) : GameState × Nat :=
+  if requested != 0 && (s.cards.find? card).any (·.front.keywords.contains .ephemeral) then
+    let bonusFor (effect : ContinuousEffect) : Option Nat :=
+      match effect.target, effect.op with
+      | .player player, .addToNextEphemeralCreation bonus =>
+        if player == creator && !effect.waitsForNextTurn then some bonus else none
+      | _, _ => none
+    let (used, remaining) := s.activeEffects.partition (fun effect => (bonusFor effect).isSome)
+    let bonus := (used.filterMap bonusFor).sum
+    ({ s with activeEffects := remaining }, requested + bonus)
+  else (s, requested)
+
+private theorem adjustEphemeralCreation_fields (s : GameState) (creator : PlayerId)
+    (card : CardId) (count : Nat) :
+    let ready := (adjustEphemeralCreation s creator card count).1
+    ready.config = s.config ∧ ready.zones = s.zones ∧ ready.objects = s.objects ∧
+      ready.nextId = s.nextId ∧ ready.physIds = s.physIds ∧ ready.playRollback = s.playRollback ∧
+      ready.turn = s.turn ∧ ready.tournament = s.tournament ∧ ready.result = s.result := by
+  unfold adjustEphemeralCreation
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 /-- A newly created card has a card identity but consumes no starting-pool card (CR 8.5.40b). -/
 def createdCardObject (s : GameState) (owner : PlayerId) (card : CardId) : Object :=
   { kind := .createdCard card
@@ -2091,7 +2114,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if (s.cards.find? card).any CardDef.isDeckCardType then
       let recipient := evalPlayerRef s ctrl pref
       let copies := clampNonNeg (evalNumExpr s ctrl env count (some src))
-      let (created, events) := createCards s ctrl recipient src card destination copies
+      let (ready, copies) := adjustEphemeralCreation s ctrl card copies
+      let (created, events) := createCards ready ctrl recipient src card destination copies
       (created, events, [])
     else (s, [], [])
   | .createToken pref tokId n =>
@@ -2325,6 +2349,37 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s1, es, [])
   | .chooseBanishedToConceal choice selected =>
     (s, [], [banishedConcealFrame s ctrl src env choice selected])
+  | .recoverBanished pref optional reward =>
+    let player := evalPlayerRef s ctrl pref
+    let cards := (s.zone (.player player .banished)).filter fun id =>
+      (s.obj? id).any (·.kind.isCard)
+    let moves := cards.map fun id => Effect.prim (.recoverSelectedBanished player id reward)
+    let frames := match moves with
+      | [] => []
+      | [only] =>
+        if optional then [.chooseModal ctrl src false env [.nop, only] (some player)]
+        else [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env (if optional then .nop :: moves else moves) (some player)]
+    (s, [], frames)
+  | .recoverSelectedBanished player id reward =>
+    let away := Zone.player player .banished
+    let graveyard := Zone.player player .graveyard
+    if s.locate id == some away && (s.obj? id).any (·.kind.isCard) then
+      match moveRuleObj s id graveyard .top false with
+      | none => (s, [], [])
+      | some (after, moved) =>
+        let zombie := after.locate moved == some graveyard &&
+          (after.objectFace? moved).any (·.hasSubtype .zombie)
+        let followUp : List Effect := if zombie then
+          match reward with
+          | .none => []
+          | .life amount => [.prim (.gainLife .controller (.const amount))]
+          | .power amount => [.grant (.nextAttack .any) (.addPower (.const amount)) .thisTurn]
+          | .goAgain => [.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn]
+          else []
+        let frames := if followUp.isEmpty then [] else [.run ctrl src false env followUp]
+        (after, ruleMoveEvents s id moved away graveyard, frames)
+    else (s, [], [])
   | .concealChosenBanished choice selected =>
     let eligible := selectedBanishedConceal s ctrl choice selected
     let rewards := choice.reward.toList.flatMap fun (filter, token) =>
@@ -2338,6 +2393,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
     (s1, events, [])
+  | .banishArsenal pref =>
+    let target := evalPlayerRef s ctrl pref
+    let (after, events) := banishManyObjs s ctrl false (s.zone (.player target .arsenal))
+    (after, events, [])
   | .intimidate pref =>
     let target := evalPlayerRef s ctrl pref
     let hand := Zone.player target .hand
@@ -2726,8 +2785,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim
     dsimp only
     split
-    · exact createCards_inv ctrl (evalPlayerRef s ctrl pref) src card destination
-        (clampNonNeg (evalNumExpr s ctrl env count (some src))) hwf hok
+    · let n := clampNonNeg (evalNumExpr s ctrl env count (some src))
+      let adjusted := adjustEphemeralCreation s ctrl card n
+      obtain ⟨hc, hz, ho, hid, hp, hr, _, _, _⟩ := adjustEphemeralCreation_fields s ctrl card n
+      have board := GameState.WF.congr hwf hc ho hz hid
+      have owners := GameState.OwnerOk.congr hok ho hz
+      obtain ⟨hw, hok', physical, sameCfg, rollback⟩ :=
+        createCards_inv ctrl (evalPlayerRef s ctrl pref) src card destination adjusted.2 board owners
+      exact ⟨hw, hok', hp ▸ physical, sameCfg.trans hc, rollback.trans hr⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | createToken pref token requested =>
     let recipient := evalPlayerRef s ctrl pref
@@ -2950,6 +3015,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | chooseBanishedToConceal _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | recoverBanished _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | recoverSelectedBanished player oid reward =>
+    unfold execPrim
+    dsimp only
+    split
+    · split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · rename_i moved newId hm
+        have hmeta := moveObj_config_rollback hm
+        exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | concealChosenBanished choice selected =>
     let ids := selectedBanishedConceal s ctrl choice selected
     obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
@@ -2962,6 +3038,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hw, ho, hperm, hc, hr⟩
   | destroyArsenal pref =>
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
+  | banishArsenal pref =>
+    exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -3224,9 +3302,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split
-    · obtain ⟨ht, hc, hr⟩ := createCards_ttr ctrl (evalPlayerRef s ctrl pref) src card destination
-        (clampNonNeg (evalNumExpr s ctrl env count (some src))) s
-      exact ⟨ht, hc, fun noneResult => hr.symm.trans noneResult⟩
+    · let n := clampNonNeg (evalNumExpr s ctrl env count (some src))
+      let adjusted := adjustEphemeralCreation s ctrl card n
+      obtain ⟨_, _, _, _, _, _, ht, hc, hr⟩ := adjustEphemeralCreation_fields s ctrl card n
+      obtain ⟨ht', hc', hr'⟩ := createCards_ttr ctrl (evalPlayerRef s ctrl pref) src card destination
+        adjusted.2 adjusted.1
+      exact ⟨ht'.trans ht, hc'.trans hc, fun noneResult => (hr'.trans hr).symm.trans noneResult⟩
     · exact ⟨rfl, rfl, id⟩
   | createToken pref token requested =>
     let recipient := evalPlayerRef s ctrl pref
@@ -3413,6 +3494,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (clampNonNeg (evalNumExpr s ctrl env n (some src)))) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | chooseBanishedToConceal _ _ => exact ⟨rfl, rfl, id⟩
+  | recoverBanished _ _ _ => exact ⟨rfl, rfl, id⟩
+  | recoverSelectedBanished player oid reward =>
+    unfold execPrim
+    dsimp only
+    split
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · rename_i moved newId hm
+        have fields := moveObj_ttr_core hm
+        exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
+    · exact ⟨rfl, rfl, id⟩
   | concealChosenBanished choice selected =>
     obtain ⟨ht, htn, hr⟩ := concealCards_ttr (selectedBanishedConceal s ctrl choice selected) s
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
@@ -3421,6 +3513,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
   | destroyArsenal pref =>
     have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishArsenal pref =>
+    have h := banishManyObjs_ttr ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
@@ -3696,6 +3791,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .modifyCost d =>
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
+      | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
       | .addToNextArcaneCard amount =>
@@ -3706,6 +3802,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
+      | .forbidDefenseReactionsFrom origin =>
+        match scope with
+        | .nextAttack _ => some (.grantAttackAbility (.static_ none .self_ (.forbidDefenseReactionsFrom origin)))
+        | _ => none
       | .grantTrigger trigger cond body =>
         match scope with
         | .nextAttack _ | .paidAttack _ =>
@@ -3743,6 +3843,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | _ => .objects []
         | .player player, .addCostRes _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
+        | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain =>
           .player (evalPlayerRef s ctrl player)

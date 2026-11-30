@@ -193,10 +193,23 @@ def PEN_246_R : CardDef := { cloudCover PEN_246_R_meta 3 with status := .full }
 /-- Cloud Cover, blue. -/
 def PEN_248_B : CardDef := { cloudCover PEN_248_B_meta 1 with status := .full }
 
+/-- Prepare the next attack and increase the next ephemeral creation batch. -/
+def augmentMist (base : CardDef) (boost : ContinuousMod) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .any) boost .thisTurn,
+    .grant (.player .controller) (.addToNextEphemeralCreation 1) .thisTurn ] })
+
+/-- Billowing Mist gives the next attack power and the next ephemeral creation an extra card. -/
+def PEN_272_B : CardDef := { augmentMist PEN_272_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Spreading Mist gives the next attack go again and the next ephemeral creation an extra card. -/
+def PEN_274_B : CardDef := { augmentMist PEN_274_B_meta (.grantKeyword .goAgain) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
+    PEN_272_B, PEN_274_B,
     PEN_324_R, PEN_325_R, PEN_326_R,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
