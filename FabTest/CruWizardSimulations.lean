@@ -241,4 +241,142 @@ private def negateNonInstantScenario : Option Bool := do
 
 #guard negateNonInstantScenario == some true
 
+private def arcaneSpell (name : String) (cost damage : Nat) (after : Effect := .nop) : CardDef :=
+  let base := spell name .action cost .nop
+  let effect : EffectDef :=
+    { targets := [{ kind := .hero }]
+      body := .seqL [.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const damage)), after] }
+  { base with front := { base.front with playEffect := some effect } }
+
+private def castAtHero (state : GameState) (card : ObjId) (target : PlayerId)
+    (asInstant : Bool := false) : Option GameState :=
+  runActions state ([⟨.player payer, .playCard card asInstant⟩,
+    ⟨.player payer, .pickHeroTarget target⟩] ++ passBoth)
+
+private def nextArcaneBonus : Effect :=
+  .grant (.player .controller) (.addToNextArcaneCard (.const 1)) .thisTurn
+
+private def permitInstantTiming (state : GameState) (source : ObjId) (card : CardDef) :
+    GameState :=
+  applyChainLinkMod state payer source [] (.player .controller)
+    (.nextCardAsInstant { nameIn := [card.front.name] }) .thisTurn
+
+-- CRU165–CRU167 can be played at instant speed on the other player's turn.
+-- Opt size changes by strip, and the boost is spent only on a qualifying card
+-- (CR 5.1, 6.4, 8.5.22).
+private def foresightScenario (count : Nat) : Option Bool := do
+  let setup := spell "Test arcane setup" .action 0
+    (.seqL [nextArcaneBonus, .prim (.opt .controller count)])
+  let ordinary := spell "Test ordinary instant" .instant 0 .nop
+  let strike := spell "Test arcane instant" .instant 0
+    (.prim (.dealDamage .arcane .opposingHero (.const 2)))
+  let initial := wizardBoard [setup, ordinary, strike]
+  let (withSetup, id) ← placeInHand initial payer setup
+  let (withOrdinary, other) ← placeInHand withSetup payer ordinary
+  let (holding, first) ← placeInHand withOrdinary payer strike
+  let (withAttacks, second) ← placeInHand holding payer strike
+  let stocked ← (List.range 4).foldlM (fun state _ =>
+    (placeCard state payer .deck ordinary).map Prod.fst) withAttacks
+  let otherTurn := { stocked.setPool payer { resources := 6 } with active := some opponent }
+  let enabled := permitInstantTiming otherTurn id setup
+  let choosing ← runActions enabled (⟨.player payer, .playCard id true⟩ :: passBoth)
+  let choice : Action := ⟨.player payer, .optPick false⟩
+  let checked := (List.range count).map (fun _ => choice)
+  let resolved ← runActions choosing checked
+  let afterOtherPass (state : GameState) (card : ObjId) := runActions state
+    ([⟨.player opponent, .pass⟩, ⟨.player payer, .playCard card⟩] ++ passBoth)
+  let ordinaryResolved ← afterOtherPass resolved other
+  let damaged ← afterOtherPass ordinaryResolved first
+  let next ← afterOtherPass damaged second
+  let noCarry ← afterOtherPass (ordinaryResolved.expireEffects .thisTurn) first
+  let deck := Zone.player payer .deck
+  return !canPlayCard stocked payer id true && !canPlayCard enabled payer id &&
+    (stocked.zone deck).drop count ++ (stocked.zone deck).take count == resolved.zone deck &&
+    !(legalActions resolved).contains choice &&
+    ordinaryResolved.activeEffects.length == 1 && damaged.lifeOf opponent == 27 &&
+    next.lifeOf opponent == 25 && noCarry.lifeOf opponent == 28 &&
+    (next.poolOf payer).actionPoints == 0 && (next.poolOf payer).resources == 6
+
+#guard foresightScenario 3 == some true
+#guard foresightScenario 2 == some true
+#guard foresightScenario 1 == some true
+
+-- CRU168–CRU170 settle the selected hero's arcane damage, including
+-- prevention, before asking for the Opt choice (CR 6.4, 8.5.3, 8.5.22).
+private def damageBeforeOptScenario (damage : Nat) (target : PlayerId) : Option Bool := do
+  let card := arcaneSpell "Test arcane damage then Opt" 1 damage (.prim (.opt .controller 1))
+  let initial := wizardBoard [card]
+  let (deck, bottom) ← placeCard initial payer .deck card
+  let (withTop, top) ← placeCard deck payer .deck card
+  let (ready, id) ← placeInHand withTop payer card
+  let prepared := (execPrim ready target id [] (.preventDamageOnce .controller (.const 1))).1
+  let choosing ← castAtHero prepared id target
+  let opt : Action := ⟨.player payer, .optPick false⟩
+  let resolved ← runActions choosing [opt]
+  return choosing.lifeOf target == 30 - Int.ofNat (damage - 1) &&
+    choosing.lifeOf (if target == payer then opponent else payer) == 30 &&
+    (legalActions choosing).contains opt && resolved.lifeOf target == choosing.lifeOf target &&
+    resolved.zone (.player payer .deck) == [bottom, top] &&
+    (resolved.poolOf payer).resources == 5
+
+#guard damageBeforeOptScenario 3 opponent == some true
+#guard damageBeforeOptScenario 2 payer == some true
+#guard damageBeforeOptScenario 1 opponent == some true
+
+-- CRU171–CRU173 do their own damage before creating a one-card modifier
+-- for the next arcane-damage effect (CR 6.4, 6.7, 8.5.3).
+private def subsequentDamageScenario (damage : Nat) : Option Bool := do
+  let card := arcaneSpell "Test damage plus next damage" 2 damage nextArcaneBonus
+  let instant := spell "Test follow-up arcane effect" .instant 0
+    (.prim (.dealDamage .arcane .opposingHero (.const 2)))
+  let ordinary := spell "Test non-arcane instant" .instant 0 .nop
+  let (set, id) ← placeInHand (wizardBoard [card, instant, ordinary]) payer card
+  let (withOrdinary, other) ← placeInHand set payer ordinary
+  let (holding, first) ← placeInHand withOrdinary payer instant
+  let (ready, second) ← placeInHand holding payer instant
+  let resolved ← castAtHero ready id opponent
+  let noUse ← runActions resolved (⟨.player payer, .playCard other⟩ :: passBoth)
+  let firstHit ← runActions noUse (⟨.player payer, .playCard first⟩ :: passBoth)
+  let last ← runActions firstHit (⟨.player payer, .playCard second⟩ :: passBoth)
+  return resolved.lifeOf opponent == 30 - Int.ofNat damage &&
+    noUse.lifeOf opponent == resolved.lifeOf opponent && noUse.activeEffects.length == 1 &&
+    firstHit.lifeOf opponent == resolved.lifeOf opponent - 3 &&
+    last.lifeOf opponent == firstHit.lifeOf opponent - 2 &&
+    (last.poolOf payer).resources == 4
+
+#guard subsequentDamageScenario 4 == some true
+#guard subsequentDamageScenario 3 == some true
+#guard subsequentDamageScenario 2 == some true
+
+-- CRU174–CRU176 allow instant timing after another Wizard non-attack action
+-- has actually been played this turn (CR 5.1, 8.5.3).
+private def actionTimingScenario (damage : Nat) (priorWizard : Bool) : Option Bool := do
+  let card := arcaneSpell "Test conditionally instant damage" 1 damage
+  let base := spell "Test other action" .action 0 .nop
+  let earlier := { base with front := { base.front with
+    supertypes := if priorWizard then [.class_ .wizard] else [.generic] } }
+  let initial := wizardBoard [card, earlier]
+  let (withCard, id) ← placeInHand initial payer card
+  let (ready, otherId) ← placeInHand withCard payer earlier
+  let ordinary ← castAtHero ready id opponent
+  let offTurn := { ready.setPool payer { resources := 6 } with active := some opponent }
+  let permitted := permitInstantTiming offTurn otherId earlier
+  let previously ← runActions permitted (⟨.player payer, .playCard otherId true⟩ :: passBoth)
+  let eligible := if wizardPlays previously > 0 then permitInstantTiming previously id card
+    else previously
+  let checked := !canPlayCard offTurn payer id true && !canPlayCard previously payer id true &&
+    canPlayCard eligible payer id true == priorWizard &&
+    ordinary.lifeOf opponent == 30 - Int.ofNat damage && (ordinary.poolOf payer).actionPoints == 0
+  if !priorWizard then return checked
+  else
+    let offered ← runActions eligible [⟨.player opponent, .pass⟩]
+    let cast ← castAtHero offered id opponent true
+    return checked && cast.lifeOf opponent == 30 - Int.ofNat damage &&
+      (cast.poolOf payer).actionPoints == 0 && (cast.poolOf payer).resources == 5
+
+#guard actionTimingScenario 3 true == some true
+#guard actionTimingScenario 2 true == some true
+#guard actionTimingScenario 1 true == some true
+#guard actionTimingScenario 3 false == some true
+
 end FabTest.CruWizardSimulations
