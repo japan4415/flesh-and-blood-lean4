@@ -132,7 +132,8 @@ Flesh and Blood の公式 **Tournament Rules and Policy（TRP）** のうち、L
 
 | 論点 | 決定 |
 |---|---|
-| `RuleSet` / `Format` | `GameConfig` に `ruleSet`（`coreOnly` / `tournament (swiss / topCut)`）、`format`（`cc` / `blitz` / `livingLegend` / `sealed` / `draft` / `commoner` / `upf`）、`mode`（`duel` / `upf`）を保持する |
+| `RuleSet` / `Format` | `GameConfig` に `ruleSet`（`coreOnly` / `tournament (swiss / topCut)`）、`format`（`cc` / `blitz` / `silverAge` / `livingLegend` / `sealed` / `draft` / `commoner` / `upf`）、`mode`（`duel` / `upf`）を保持する |
 | ロードアウト | セットアップ（M2）の正規手順として `Inventory → (Arena, Deck, Inventory)` の選択フレームをコアに組み込む |
 | 時間切れ | `Actor.clock` の `Action` で受け取り、残りターン数カウンタ（現行＋1）で管理し、終了時に未決着なら `GameResult.draw .timeLimit` にする |
 | 禁止・LL リスト | 時期により変動するため、`FormatBanList` データとして外から渡せる構造にし、定理は任意の `FormatBanList` について述べる |
+| Silver Age の印刷履歴 | TRP 7.4 に従い、Basic（旧 Token）、Common、Rare の公式印刷がある `(name, pitch)` を `GameConfig` に渡す。カードの版違いは同一として扱う。 |

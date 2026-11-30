@@ -1,4 +1,8 @@
 import { createDraftPlay } from "./draft-play.js";
+import { createSilverAgePlay } from "./silver-age.js";
+
+const silverAge = location.pathname === "/silver-age";
+const roomPath = silverAge ? "/silver-age" : "/draft";
 
 const enter = document.querySelector("#enter");
 const reconnect = document.querySelector("#reconnect");
@@ -10,7 +14,7 @@ const status = document.querySelector("#draft-status");
 const count = document.querySelector("#connection-count");
 const table = document.querySelector("#connections");
 const invitedRoom = new URL(location.href).searchParams.get("room");
-const savedSeat = `draft-seat:${invitedRoom}`;
+const savedSeat = `${silverAge ? "silver-age" : "draft"}-seat:${invitedRoom}`;
 const batchSize = 10;
 const connectTimeout = 20_000;
 const links = new Map();
@@ -19,9 +23,10 @@ let pollTimer;
 let reconnectTimer;
 let reconnecting = false;
 let run = 0;
+let iceServers = [];
 
 async function signal(message, keepalive = false) {
-  const response = await fetch("/draft/signal", {
+  const response = await fetch(`${roomPath}/signal`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(message),
@@ -34,7 +39,7 @@ async function signal(message, keepalive = false) {
 
 const ready = (link) => link?.pc.connectionState === "connected" && link.channel?.readyState === "open";
 const connected = () => [...links.values()].filter(ready);
-const play = createDraftPlay({
+const play = (silverAge ? createSilverAgePlay : createDraftPlay)({
   session: () => session,
   connected,
   lock: (room, peers) => signal({ ...room, action: "lock", peers: peers.map((peer) => peer.id) }),
@@ -51,14 +56,14 @@ const play = createDraftPlay({
 
 function render() {
   const host = session?.seat !== undefined ? session.seat === 1 : !invitedRoom;
-  const seats = host ? [2, 3, 4, 5, 6, 7, 8] : [1];
+  const seats = host ? (silverAge ? [2] : [2, 3, 4, 5, 6, 7, 8]) : [1];
   const active = connected().length;
   reconnect.hidden = !session || host || active > 0;
   reconnect.disabled = reconnecting;
   const total = `${active} / ${seats.length} 接続`;
   if (count.textContent !== total) count.textContent = total;
-  probe.disabled = active === 0;
-  table.replaceChildren(...seats.map((seat) => {
+  if (probe) probe.disabled = active === 0;
+  table?.replaceChildren(...seats.map((seat) => {
     const link = [...links.values()].find((peer) => peer.seat === seat);
     const row = document.createElement("tr");
     row.dataset.seat = seat;
@@ -84,11 +89,11 @@ function receive(link, data) {
   let message;
   try { message = JSON.parse(data); } catch { return; }
   if (typeof message?.kind !== "string") return;
-  if (message.kind.startsWith("draft-")) {
+  if (message.kind.startsWith(silverAge ? "silver-" : "draft-")) {
     play.receive(link, message);
     return;
   }
-  if (!Number.isSafeInteger(message.run) || !Number.isSafeInteger(message.number) ||
+  if (silverAge || !Number.isSafeInteger(message.run) || !Number.isSafeInteger(message.number) ||
       message.number < 1 || message.number > batchSize) return;
   if (message.kind === "ping") {
     if (message.number === 1 && message.run > link.incomingRun) {
@@ -135,7 +140,7 @@ function connectionChanged(link) {
 }
 
 function createLink({ id, seat, generation }) {
-  const pc = new RTCPeerConnection({ iceServers: [] });
+  const pc = new RTCPeerConnection({ iceServers });
   const previous = links.get(id);
   const link = { id, seat, generation, pc, state: "connecting", sent: 0, acked: 0, received: 0, incomingRun: 0 };
   links.set(id, link);
@@ -150,7 +155,7 @@ function createLink({ id, seat, generation }) {
     connectionChanged(link);
   });
   pc.addEventListener("datachannel", ({ channel }) => {
-    if (link.channel || channel.label !== "draft-test") channel.close();
+    if (link.channel || channel.label !== (silverAge ? "silver-age" : "draft-test")) channel.close();
     else attachChannel(link, channel);
   });
   render();
@@ -192,7 +197,7 @@ async function handleEvent(event, current) {
   try {
     if (event.kind === "joined") {
       const link = createLink(event);
-      attachChannel(link, link.pc.createDataChannel("draft-test", { ordered: true }));
+      attachChannel(link, link.pc.createDataChannel(silverAge ? "silver-age" : "draft-test", { ordered: true }));
       await publishDescription(link, current);
     } else if (event.kind === "description") {
       const existing = links.get(event.id);
@@ -284,6 +289,11 @@ enter.addEventListener("click", async () => {
   enter.disabled = true;
   status.textContent = "ルームに接続中…";
   try {
+    if (silverAge) {
+      const response = await fetch("/silver-age/ice");
+      if (!response.ok) throw new Error("WebRTC設定の読み込みに失敗しました。");
+      iceServers = await response.json();
+    }
     let room;
     const key = invitedRoom && sessionStorage.getItem(savedSeat);
     if (key) {
@@ -301,7 +311,7 @@ enter.addEventListener("click", async () => {
     leave.hidden = false;
     status.textContent = room.seat === 1 ? "ホストとして参加中" : `席 ${room.seat} として参加中`;
     if (room.seat === 1) {
-      const url = new URL("/draft", location.origin);
+      const url = new URL(roomPath, location.origin);
       url.searchParams.set("room", room.roomId);
       inviteUrl.value = url.href;
       invite.hidden = false;
@@ -314,7 +324,7 @@ enter.addEventListener("click", async () => {
   }
 });
 
-probe.addEventListener("click", () => {
+probe?.addEventListener("click", () => {
   run++;
   for (const link of connected()) {
     link.outgoingRun = run;

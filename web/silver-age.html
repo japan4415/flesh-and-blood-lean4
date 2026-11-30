@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>Silver Age | オンライン対戦</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/draft.css">
+    <link rel="stylesheet" href="/silver-age.css">
+    <script type="module" src="/draft.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="frame header-inner">
+        <a href="/">パック開封</a>
+        <a href="/draft">8人ドラフト</a>
+      </div>
+    </header>
+    <main class="frame draft-main">
+      <div class="draft-heading">
+        <h1>Silver Age</h1>
+        <p class="draft-intro">Fabraryのデッキを使って、招待した相手と1対1で対戦できます。</p>
+      </div>
+      <section id="duel" class="draft-panel" aria-labelledby="duel-title" hidden>
+        <header class="duel-header">
+          <div class="draft-summary">
+            <h1 id="duel-title">Silver Age</h1>
+            <p id="duel-seats"></p>
+          </div>
+          <p id="duel-status" role="status" tabindex="-1"></p>
+        </header>
+        <div class="duel-layout">
+          <div id="duel-board"></div>
+          <div class="duel-bottom">
+            <div id="duel-hand"></div>
+            <aside class="duel-dock" aria-label="カードと対戦操作">
+              <div id="duel-preview" aria-hidden="true">
+                <p id="duel-preview-title">カード詳細</p>
+                <div id="duel-preview-image"></div>
+              </div>
+              <p id="duel-feedback" role="status"></p>
+              <div id="duel-controls" aria-label="対戦操作" role="group"></div>
+            </aside>
+          </div>
+        </div>
+        <dialog id="duel-inspect" aria-labelledby="duel-inspect-title">
+          <div class="draft-summary">
+            <h3 id="duel-inspect-title"></h3>
+            <form class="draft-actions" method="dialog"><button>閉じる</button></form>
+          </div>
+          <div id="duel-inspect-image"></div>
+        </dialog>
+      </section>
+      <section class="draft-panel" aria-label="ルーム操作">
+        <div class="draft-summary">
+          <h2>ルーム</h2>
+          <p id="connection-count" role="status">0 / 1 接続</p>
+        </div>
+        <div class="draft-actions">
+          <button id="enter" type="button">ルームを作成</button>
+          <button id="reconnect" type="button" hidden>再接続</button>
+          <button id="leave" type="button" hidden>退出</button>
+        </div>
+        <label id="invite" hidden>参加用リンク
+          <input id="invite-url" type="url" readonly>
+        </label>
+        <p id="draft-status" role="status">ルームを作成して、参加用リンクを共有します。</p>
+      </section>
+      <section id="silver-lobby" class="draft-panel" aria-labelledby="silver-lobby-title">
+        <h2 id="silver-lobby-title">デッキ登録</h2>
+        <label for="silver-deck">Fabraryのカードリスト</label>
+        <p id="silver-deck-help">Fabraryで「Deck actions」から「Copy card list」を選び、貼り付けてください。共有URLからの取り込みは、サーバーにAPIキーがある場合に使えます。</p>
+        <textarea id="silver-deck" rows="7" maxlength="12000" spellcheck="false"
+                  aria-describedby="silver-deck-help silver-feedback"></textarea>
+        <div class="draft-actions">
+          <button id="silver-register" type="button" disabled>デッキを登録</button>
+          <button id="silver-start" type="button" hidden disabled>対戦を開始</button>
+        </div>
+        <p id="silver-feedback" role="status"></p>
+        <p id="silver-ready" role="status">ルームに接続すると登録できます。</p>
+      </section>
+    </main>
+  </body>
+</html>

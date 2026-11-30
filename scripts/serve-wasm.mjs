@@ -15,6 +15,11 @@ const paths = new Map([
   ["/duel.js", ["web/duel.js", "text/javascript; charset=utf-8"]],
   ["/swiss.js", ["web/swiss.js", "text/javascript; charset=utf-8"]],
   ["/draft.css", ["web/draft.css", "text/css; charset=utf-8"]],
+  ["/silver-age", ["web/silver-age.html", "text/html; charset=utf-8"]],
+  ["/silver-age.js", ["web/silver-age.js", "text/javascript; charset=utf-8"]],
+  ["/silver-age.css", ["web/silver-age.css", "text/css; charset=utf-8"]],
+  ["/fabrary.mjs", ["web/fabrary.mjs", "text/javascript; charset=utf-8"]],
+  ["/silver-age/cards.json", ["data/normalized/silver-age-cards.json", "application/json"]],
   ["/wasm/fab.js", [".lake/wasm/output/fab.js", "text/javascript; charset=utf-8"]],
   ["/wasm/fab.wasm", [".lake/wasm/output/fab.wasm", "application/wasm"]],
 ]);
@@ -30,13 +35,45 @@ const cards = JSON.stringify(Object.fromEntries(source.cards.map((card) => [
 
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.FAB_HOST ?? "127.0.0.1";
+const iceServers = JSON.parse(process.env.FAB_ICE_SERVERS ?? '[{"urls":"stun:stun.l.google.com:19302"}]');
+if (!Array.isArray(iceServers)) throw new Error("FAB_ICE_SERVERS must be a JSON array");
+const fabraryApiKey = process.env.FABRARY_API_KEY;
+
+function json(response, status, body) {
+  response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
+}
+
+async function fetchFabraryDeck(id, response) {
+  if (!fabraryApiKey) {
+    json(response, 503, { error: "このサーバーでは共有URLから取り込めません。Fabraryの Copy card list を貼り付けてください。" });
+    return;
+  }
+  try {
+    const result = await fetch(`https://atofkpq0x8.execute-api.us-east-2.amazonaws.com/prod/v1/decks/${id}`, {
+      headers: { "x-api-key": fabraryApiKey, Accept: "application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!result.ok) {
+      json(response, result.status === 404 ? 404 : 502, { error: "Fabraryで共有URLと公開設定を確認してください。" });
+      return;
+    }
+    const deck = await result.json();
+    if (!Array.isArray(deck.cards)) throw new Error("Invalid Fabrary deck");
+    json(response, 200, { cards: deck.cards.map(({ identifier, cardIdentifier, total, sideboardTotal }) =>
+      ({ identifier: identifier ?? cardIdentifier, total, sideboardTotal })) });
+  } catch {
+    json(response, 502, { error: "Fabraryからデッキを取得できませんでした。" });
+  }
+}
+
 const server = createServer(async (request, response) => {
   response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   response.setHeader("Cross-Origin-Embedder-Policy", "credentialless");
   response.setHeader("Cache-Control", "no-store");
   const path = request.url.split("?")[0];
-  if (path === "/draft/signal") {
-    await draftSignal(request, response);
+  if (path === "/draft/signal" || path === "/silver-age/signal") {
+    await draftSignal(request, response, path === "/draft/signal" ? "draft" : "silver-age");
     return;
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -45,6 +82,15 @@ const server = createServer(async (request, response) => {
   }
   if (path === "/cards.json") {
     response.writeHead(200, { "Content-Type": "application/json" }).end(cards);
+    return;
+  }
+  if (path === "/silver-age/ice") {
+    json(response, 200, iceServers);
+    return;
+  }
+  const fabrary = /^\/silver-age\/fabrary\/([0-9A-HJKMNP-TV-Z]{26})$/i.exec(path);
+  if (fabrary) {
+    await fetchFabraryDeck(fabrary[1].toUpperCase(), response);
     return;
   }
   const asset = paths.get(path);
@@ -63,5 +109,5 @@ const server = createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`WTR booster simulator http://${host}:${server.address().port}/`);
+  console.log(`Flesh and Blood simulator http://${host}:${server.address().port}/`);
 });

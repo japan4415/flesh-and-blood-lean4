@@ -132,6 +132,7 @@ theorem addDecks_inv {s s' : GameState} {seat ph ph' : Nat} {decks : List DeckLi
 def deckLegalForConfig (cfg : GameConfig) (db : CardDB) (d : DeckList) : Bool :=
   match cfg.format with
   | .classicConstructed => decide (CCDeckValid db cfg.banList d)
+  | .silverAge => decide (SilverAgeDeckValid db cfg.banList cfg.silverAgeEligible d)
   | .draft => decide (DraftDeckValid db d)
   | _ => decide (CoreDeckValid db d)
 

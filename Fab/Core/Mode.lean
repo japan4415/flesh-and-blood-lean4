@@ -35,6 +35,8 @@ inductive Format where
   | commoner
   /-- Ultimate Pit Fight multiplayer format. -/
   | upf
+  /-- Silver Age: Young hero, max 55 card-pool, exact 40 deck, max 2, rarity restricted. -/
+  | silverAge
 deriving DecidableEq, Repr, Hashable
 
 /-- Deck-size constraint shape for a format. -/
@@ -77,6 +79,11 @@ def Format.spec : Format → FormatSpec
   | .blitz =>
       { requiresAdultHero := false
         maxCardPool := some 52
+        deckSize := .exact 40
+        maxCopies := some 2 }
+  | .silverAge =>
+      { requiresAdultHero := false
+        maxCardPool := some 55
         deckSize := .exact 40
         maxCopies := some 2 }
   | .livingLegend =>

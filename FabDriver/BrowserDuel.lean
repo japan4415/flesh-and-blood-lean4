@@ -56,6 +56,12 @@ private def chance : Nat → BrowserDuel → Option BrowserDuel
       let result ← (step 2048 duel.game ⟨.chance, kind⟩).toOption
       chance n ⟨result.1, rng⟩
 
+/-- Start a browser game from registered card-pools and an explicit format. -/
+def startConstructedBrowserDuel (cfg : GameConfig) (db : CardDB) (first second : DeckList)
+    (seed : UInt32) : Option BrowserDuel := do
+  let game ← GameState.initial cfg db [first, second]
+  chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
+
 /-- Start a Swiss best-of-one game from two seats' drafted cards and basic supplies. -/
 def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (first second : String)
     (seed : UInt32) : Option BrowserDuel := do
@@ -155,7 +161,8 @@ def browserDuelMove (duel : BrowserDuel) (seat index : UInt32) : Option BrowserD
     let s := duel.game
     let actions := legalActionsFor p s
     if index.toNat == fillerIndex actions && canFill s p then
-      let next ← fillDeck p 31 s
+      let count := match s.config.format.spec.deckSize with | .exact n | .atLeast n => n
+      let next ← fillDeck p (count + 1) s
       return { duel with game := next }
     else
       let action ← actions[index.toNat]?

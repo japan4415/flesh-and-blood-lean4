@@ -21,6 +21,7 @@ public import FabTest.Advanced
 public import FabTest.MultiAndInfo
 public import FabTest.CoreRulesComplete
 public import FabTest.EarlyCards
+public import FabTest.SilverAge
 
 /-!
 # FabTest

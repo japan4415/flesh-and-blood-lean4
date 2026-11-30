@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 const rooms = new Map();
 const leaseMs = 120_000;
-const seatCount = 8;
+const capacity = { draft: 8, "silver-age": 2 };
 
 function reply(response, status, body) {
   response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
@@ -64,7 +64,7 @@ async function readMessage(request) {
   return message;
 }
 
-export async function draftSignal(request, response) {
+export async function draftSignal(request, response, mode = "draft") {
   if (request.method !== "POST") {
     response.setHeader("Allow", "POST");
     reply(response, 405, { error: "POST required" });
@@ -83,24 +83,24 @@ export async function draftSignal(request, response) {
   }
   const { action, roomId, key } = message;
   if (action === "create") {
-    const room = { id: randomUUID(), members: new Map() };
+    const room = { id: randomUUID(), members: new Map(), mode, seatCount: capacity[mode] };
     room.host = addMember(room, 1);
     rooms.set(room.id, room);
     reply(response, 201, credentials(room, room.host));
     return;
   }
   const room = rooms.get(roomId);
-  if (!room) {
+  if (!room || room.mode !== mode) {
     reply(response, 404, { error: "ルームが見つかりません" });
     return;
   }
   if (action === "join") {
     if (room.locked) {
-      reply(response, 409, { error: "ドラフトは開始済みです" });
+      reply(response, 409, { error: "ルームは開始済みです" });
       return;
     }
     const occupied = new Set([...room.members.values()].map((member) => member.seat));
-    const seat = Array.from({ length: seatCount - 1 }, (_, i) => i + 2)
+    const seat = Array.from({ length: room.seatCount - 1 }, (_, i) => i + 2)
       .find((number) => !occupied.has(number));
     if (!seat) {
       reply(response, 409, { error: "ルームは満員です" });
@@ -146,11 +146,11 @@ export async function draftSignal(request, response) {
   const host = member === room.host;
   if (action === "lock") {
     if (!host) {
-      reply(response, 403, { error: "ホストだけがドラフトを開始できます" });
+      reply(response, 403, { error: "ホストだけがルームを開始できます" });
       return;
     }
     const { peers } = message;
-    if (!Array.isArray(peers) || peers.length !== seatCount - 1 || room.members.size !== seatCount ||
+    if (!Array.isArray(peers) || peers.length !== room.seatCount - 1 || room.members.size !== room.seatCount ||
         [...room.members.values()].some((peer) => peer !== member && !peers.includes(peer.id))) {
       reply(response, 409, { error: "参加者が変わりました。接続状況を確認してください。" });
       return;
