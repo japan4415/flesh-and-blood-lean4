@@ -492,8 +492,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
   have hdom (link : ChainLink) : linkHasKeyword s1 link .dominate = linkHasKeyword s2 link .dominate :=
     h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide)
-  have hdefense (link : ChainLink) :
-      linkForbidsDefenseReactions s1 link = linkForbidsDefenseReactions s2 link := by
+  have hdefense (link : ChainLink) (origin : ZoneKind) :
+      linkForbidsDefenseReactions s1 link origin = linkForbidsDefenseReactions s2 link origin := by
     unfold linkForbidsDefenseReactions
     rw [h.activeAttackPrintedAbilities_eq]
   have hweapon (card : CardDef) : cardWeaponTargetChoices s1 p card = cardWeaponTargetChoices s2 p card := by
@@ -523,12 +523,18 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2
     simp only [hasSingleDiscardPlayCost, hh, hface]
+  have hpermanent (card : CardDef) :
+      hasPermanentPlayCost s1 p card = hasPermanentPlayCost s2 p card := by
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    unfold hasPermanentPlayCost permanentDestructionChoices
+    simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, hliving, hdiscard, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
+    hweapon, hliving, hdiscard, hpermanent, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.obj?, h.objects] <;> rfl
 
 /-- The current weapon attack candidates depend on the visible weapon zone and combat chain. -/
@@ -870,6 +876,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             · have hp' : (Actor.player payment.payer == Actor.player p) = false := by simp [hp]
               by_cases h1 : canAnswerEffectPayment s1 payment true = true <;>
                 by_cases h2 : canAnswerEffectPayment s2 payment true = true <;> simp [h1, h2, hp']
+          | choosePermanentCost _ _ _ _ _ _ _ _
           | chooseGraveyardCost _ _ _ _ _ _ | chooseVariableResources _ _ _ _ _ _ _ => rfl
           | chooseHandCardCost q _ _ _ cost =>
             dsimp only

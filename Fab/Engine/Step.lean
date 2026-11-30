@@ -107,6 +107,8 @@ def legalFrameActions (s : GameState) : List Action :=
     (if optional then [⟨.player p, .pickVariableResources none⟩] else []) ++
       (⟨.player p, .cancelPlay⟩ ::
         (List.range (limit + 1)).map fun x => ⟨.player p, .pickVariableResources (some x)⟩)
+  | .choosePermanentCost p _ _ _ _ _ candidates _ :: _ =>
+    (candidates.map fun id => ⟨.player p, .pickObjectTarget id⟩) ++ [⟨.player p, .cancelPlay⟩]
   | .chooseGraveyardCost p _ _ _ _ candidates :: _ =>
     [⟨.player p, .pickGraveyardCost none⟩, ⟨.player p, .cancelPlay⟩] ++
       candidates.map fun id => ⟨.player p, .pickGraveyardCost (some id)⟩

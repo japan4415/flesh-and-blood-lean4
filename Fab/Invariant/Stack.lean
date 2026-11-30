@@ -104,6 +104,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     {fromArsenal : Bool} {modeIdx : Option Nat} {cost : AssetCost} {rest : List Frame}
     (hp : s.pending = .playPayCost p layerId fromArsenal modeIdx cost :: rest)
     (hcard : (s.layerMeta.get? layerId.n).bind (·.activationPayment) = none)
+    (hpermanent : (s.layerMeta.get? layerId.n).bind (·.permanentCost) = none)
     (hgrave : (s.layerMeta.get? layerId.n).bind (·.graveyardCost) = none)
     (husurp : usurpPaymentFrame? s p layerId = none)
     (hpay : (s.poolOf p).canPay cost) (hhand : cardPlayHandCost? s layerId = none)
@@ -138,7 +139,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
   rw [hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     exact husurp
-  simp only [hcard, hgrave, hhand, hdiscard, husurpPaid, ↓reduceIte]
+  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, husurpPaid, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
         .priority p 0 :: rest ∨
@@ -281,6 +282,9 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     (∀ p lid fa mi cost limit optional rest,
       s.pending = .chooseVariableResources p lid fa mi cost limit optional :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
+    (∀ p lid fa mi cost count candidates selected rest,
+      s.pending = .choosePermanentCost p lid fa mi cost count candidates selected :: rest →
+      ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p lid fa mi cost candidates rest,
       s.pending = .chooseGraveyardCost p lid fa mi cost candidates :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
@@ -300,7 +304,7 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     (∀ ctrl src fa env bv br ct extra highest rest,
       s.pending = .chanceDie6 ctrl src fa env bv br ct extra highest :: rest →
       ∃ a, Legal s a ∧ a.actor = .chance) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p lid fa mc cost rest hp
     refine ⟨⟨.player p, .cancelPlay⟩, ?_, by simp⟩
     rw [legalActions_iff]
@@ -317,6 +321,10 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     refine ⟨⟨.player p, .pickVariableResources (some 0)⟩, ?_, by simp⟩
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp, validVariableResources])⟩, rfl⟩
+  · intro p lid fa mi cost count candidates selected rest hp
+    refine ⟨⟨.player p, .cancelPlay⟩, ?_, by simp⟩
+    rw [legalActions_iff]
+    exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
   · intro p lid fa mi cost candidates rest hp
     refine ⟨⟨.player p, .pickGraveyardCost none⟩, ?_, by simp⟩
     rw [legalActions_iff]

@@ -346,6 +346,10 @@ inductive Frame where
   /-- Player decision: pay the additional cost by choosing a card from hand (CR 5.1.9). -/
   | chooseHandCardCost (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : HandCardCost)
+  /-- Player decision: declare the permanents to destroy for an additional cost (CR 5.1.5). -/
+  | choosePermanentCost (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+      (modeIdx : Option Nat) (cost : AssetCost) (remaining : Nat)
+      (candidates selected : List ObjId)
   /-- Work frame: begin resolving the top layer of the stack LIFO (CR 5.3). -/
   | resolveStack
   /-- Work frame: finish resolving `layerId` (Go Again +1 AP, move to graveyard/arena, priority to active) (CR 5.3.4, 5.3.5). -/

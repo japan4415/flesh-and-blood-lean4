@@ -464,9 +464,25 @@ def MPA_142_B : CardDef :=
   { WTR.draftCard MPA_142_B_meta [.activated .instant false {} [{ cost := .discardSelf }] none false { body }]
     with status := .full }
 
+/-- Destroy a controlled Silver to play this attack and create two Silver on a hit. -/
+def spidersCut (base : CardDef) : CardDef :=
+  WTR.draftCard base
+    [.triggered .onHitHero false none none { body := .prim (.createToken .controller EVR.EVR_195.id 2) }]
+    (some { extraCosts := [{ cost := .destroyPermanent { nameIn := ["Silver"] } 1 }] })
+
+/-- The Spider's Cut, red. -/
+def MPA_046_R : CardDef := { spidersCut MPA_046_R_meta with status := .full }
+
+/-- The Spider's Cut, yellow. -/
+def MPA_047_Y : CardDef := { spidersCut MPA_047_Y_meta with status := .full }
+
+/-- The Spider's Cut, blue. -/
+def MPA_048_B : CardDef := { spidersCut MPA_048_B_meta with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
   MPA_141_B, MPA_142_B,
+  MPA_046_R, MPA_047_Y, MPA_048_B,
   MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,
   MPA_049_R, MPA_050_R, MPA_051_R,
   MPA_068_B,

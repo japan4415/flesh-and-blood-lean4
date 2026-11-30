@@ -534,6 +534,34 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
       obtain ⟨rfl, -⟩ := h
       exact finishPaidPlay_preserves_board hwf hok p layerId fromArsenal modeIdx rest
 
+private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
+    {selected : List ObjId} {rest : List Frame} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : paySelectedPlayPermanents s p layerId fromArsenal modeIdx selected rest = some (s', events)) :
+    StepPreserves s s' := by
+  unfold paySelectedPlayPermanents at h
+  obtain ⟨card, _, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
+  dsimp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+      let destroyed := destroyManyObjs s selected
+      let prior := destroyed.1.layerMeta.getD layerId.n { controller := p }
+      let paidInfo := { prior with additionalCostPaid := true }
+      let paid := { destroyed.1 with layerMeta := destroyed.1.layerMeta.insert layerId.n paidInfo }
+      obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv selected hwf hok
+      have hpaid : StepPreserves s paid :=
+        ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
+          GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+      have queued := queueRuleEventTriggers_preserves hpaid.wf hpaid.ownerOk hpaid.rollbackOk
+        destroyed.2 (before := some s)
+      exact hpaid.trans (queued.trans
+        (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest))
+    · cases h
+
 set_option maxHeartbeats 2600000 in
 /-- Applying a legal frame answer preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config`. -/
 theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
@@ -759,6 +787,17 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
   · -- chooseVariableResources cancelPlay
+    split at h
+    · cases h
+      exact rollbackPlay_preserves hwf hok hrb _
+    · cases h
+  · -- choosePermanentCost pickObjectTarget
+    split at h
+    · split at h <;>
+      · cases h
+        exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · cases h
+  · -- choosePermanentCost cancelPlay
     split at h
     · cases h
       exact rollbackPlay_preserves hwf hok hrb _
@@ -1184,34 +1223,41 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
           · split at h
             · split at h
-              · split at h
-                · rename_i moved id hm
-                  cases h
-                  have hmove := moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
-                  exact hp1.trans ⟨GameState.WF.congr hmove.wf rfl rfl rfl rfl,
-                    GameState.OwnerOk.congr hmove.ownerOk rfl rfl,
-                    GameState.RollbackOk.of_none rfl, hmove.physIds, hmove.config⟩
-                · cases h
-                  exact rollbackPlay_preserves hwf hok hrb _
+              · rename_i result hpaid
+                cases h
+                exact hp1.trans (selectedPermanentCost_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hpaid)
               · cases h
                 exact rollbackPlay_preserves hwf hok hrb _
             · split at h
               · split at h
-                · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                  exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
-                · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                · split at h
+                  · rename_i moved id hm
+                    cases h
+                    have hmove := moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
+                    exact hp1.trans ⟨GameState.WF.congr hmove.wf rfl rfl rfl rfl,
+                      GameState.OwnerOk.congr hmove.ownerOk rfl rfl,
+                      GameState.RollbackOk.of_none rfl, hmove.physIds, hmove.config⟩
+                  · cases h
+                    exact rollbackPlay_preserves hwf hok hrb _
+                · cases h
                   exact rollbackPlay_preserves hwf hok hrb _
               · split at h
-                · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                  exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
-                         GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
-                         GameState.RollbackOk.of_none rfl,
-                         hp1.physIds, hp1.config⟩
                 · split at h
                   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                     exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
                   · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                     exact rollbackPlay_preserves hwf hok hrb _
+                · split at h
+                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                    exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
+                           GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
+                           GameState.RollbackOk.of_none rfl,
+                           hp1.physIds, hp1.config⟩
+                  · split at h
+                    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                      exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
+                    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                      exact rollbackPlay_preserves hwf hok hrb _
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -1863,6 +1909,13 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | exact eq_comm
         | rename_i amount
           cases amount <;> simp [validVariableResources, Nat.lt_succ_iff] <;> grind
+    | choosePermanentCost p _ _ _ _ _ candidates _ =>
+      cases actor <;> cases kind <;> simp [Actor.isPlayer, eq_comm, and_comm]
+      constructor
+      · rintro ⟨_, ⟨rfl, same⟩, member⟩
+        exact ⟨same, member⟩
+      · rintro ⟨same, member⟩
+        exact ⟨_, ⟨rfl, same⟩, member⟩
     | chooseGraveyardCost p _ _ _ _ candidates =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals
@@ -2422,6 +2475,14 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
     | chooseVariableResources p _ _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       all_goals first | exact hlf.symm | obtain ⟨rfl, h⟩ := hlf; simp [h]
+    | choosePermanentCost p _ _ _ _ _ _ _ =>
+      cases actor <;> cases kind <;> simp at hlf ⊢
+      all_goals
+        first
+        | exact hlf.symm
+        | obtain ⟨rfl, h⟩ := hlf
+          simp only [h, and_self, ↓reduceIte]
+          split <;> rfl
     | chooseGraveyardCost p _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
     | chooseHandCardCost p _ _ _ cost =>
@@ -2766,14 +2827,16 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
         · split
           · rfl
           · split
+            · split <;> rfl
             · split
-              · split <;> rfl
-              · rfl
-            · split
-              · split <;> rfl
               · split
-                · rfl
                 · split <;> rfl
+                · rfl
+              · split
+                · split <;> rfl
+                · split
+                  · rfl
+                  · split <;> rfl
     · split <;> rfl
   | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payEffectResources _ => rfl
   | resolveStack =>

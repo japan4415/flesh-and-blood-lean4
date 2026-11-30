@@ -193,6 +193,11 @@ public import FabTest.CruWeaponActionSimulations
 public import FabTest.AttackPreparationSimulations
 public import FabTest.UntapAndToughnessSimulations
 public import FabTest.AmbushSimulations
+public import FabTest.PermanentPlayCostSimulations
+public import FabTest.EphemeralCreationBonusSimulations
+public import FabTest.BanishedRecoverySimulations
+public import FabTest.PreparedReactionRestrictionSimulations
+public import FabTest.ArsenalSweepSimulations
 public import FabTest.RegisteredCruSimulations
 public import FabTest.DiscardHistorySimulations
 public import FabTest.AttackOrdinalAndEarthloreSimulations
