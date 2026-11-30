@@ -43,6 +43,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
+  | .targetWeaponCounterGe _ _ => decide (0 < numSlots)
   | .and_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .or_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .not_ c => c.wfBool numSlots
@@ -53,7 +54,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .self_ => true
   | .obj ref => ref.wfBool numSlots env
   | .paidAttack _ => false
-  | .targetedWeaponAttacks => decide (0 < numSlots)
+  | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ => true
   | .nextAttack _ => true
   | .allAttacks _ => true
@@ -85,6 +86,7 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
   | .restrictNamedCard name => name.all fun value => !value.isEmpty
   | .weaponAttack => true
+  | .sharpen target => target.wfBool numSlots env
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX

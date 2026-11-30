@@ -205,7 +205,7 @@ def applyBoost (s : GameState) (p : PlayerId) (grantActiveLink : Bool := true) :
     GameState × Bool × List Event :=
   let (banished, events) := banishManyObjs s p false ((s.zone (.player p .deck)).take 1)
   let isMechanologist := events.any fun
-    | .banished _ id false =>
+    | .banished _ id false _ =>
       (banished.objectFace? id).any (fun face => face.supertypes.contains (.class_ .mechanologist))
     | _ => false
   let paid := !events.isEmpty
@@ -244,7 +244,7 @@ theorem applyBoost_pools (s : GameState) (p : PlayerId) (grantActiveLink : Bool)
   | nil => rfl
   | cons top rest =>
     simp only [List.take_succ_cons, List.take_zero, banishManyObjs]
-    cases hb : banishOne s top false with
+    cases hb : banishOne s top false (some p) with
     | none => rfl
     | some answer =>
       obtain ⟨banished, newId, events⟩ := answer

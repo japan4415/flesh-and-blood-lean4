@@ -122,7 +122,7 @@ private def beliefScenario (power : Int) (additional : Nat) : Option Bool := do
   let first ← (banished.zone (.player payer .banished)).head?
   let (movedOut, _) ← moveRuleObj banished first (.player payer .graveyard) .top false
   let count := events.countP fun
-    | .banished recipient _ _ => recipient == payer
+    | .banished recipient _ _ _ => recipient == payer
     | _ => false
   let adjusted := if count >= 3 then installEffect movedOut defendingId defendingId opponent (.addDefense 2) .thisChainLink
     else movedOut

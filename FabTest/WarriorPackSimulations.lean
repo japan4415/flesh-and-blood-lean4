@@ -148,4 +148,189 @@ private def steelToTheDome (warrior : Bool) : Option Bool := do
 #guard steelToTheDome true == some true
 #guard steelToTheDome false == some true
 
+private def saber : CardDef :=
+  FabCards.WTR.draftCard FabCards.CRU.Meta.CRU_079_meta [FabCards.WTR.weaponAttackAbility 1]
+
+private def swordCounter (state : GameState) (id : ObjId) : Nat :=
+  ((state.obj? id).map (·.counterCount .plusOnePower)).getD 0
+
+private def resolveSharpen
+    (start : GameState) (card : CardDef) (weapon : ObjId) : Option GameState := do
+  let (ready, source) ← placeInHand start payer card
+  runActions ready ([⟨.player payer, .playCard source⟩, ⟨.player payer, .pickWeaponTarget weapon⟩] ++ passBoth)
+
+private def tokenThreshold (card token : CardDef) (initial : Nat) (createsToken : Bool) : Option Bool := do
+  let (placed, weapon) ← placeCard (arena [card, saber, token]) payer .weapon saber
+  let ready := if initial == 0 then placed else
+    updateSingleObject placed weapon (·.addCounterVal .plusOnePower initial)
+  let resolved ← resolveSharpen ready card weapon
+  let permanents := resolved.zone (.player payer .permanent)
+  return swordCounter resolved weapon == initial + 1 &&
+    (permanents.filter (fun id => (resolved.cardDefOf? id).any (·.id == token.id))).length ==
+      (if createsToken then 1 else 0) && (resolved.poolOf payer).actionPoints == 2
+
+#guard tokenThreshold FabCards.MPW.MPW_103_R FabCards.MPW.MPW_135 0 true == some true
+#guard tokenThreshold FabCards.MPW.MPW_104_Y FabCards.MPW.MPW_135 0 false == some true
+#guard tokenThreshold FabCards.MPW.MPW_104_Y FabCards.MPW.MPW_135 1 true == some true
+#guard tokenThreshold FabCards.MPW.MPW_105_B FabCards.MPW.MPW_135 1 false == some true
+#guard tokenThreshold FabCards.MPW.MPW_105_B FabCards.MPW.MPW_135 2 true == some true
+
+#guard [ (FabCards.MPW.MPW_123_R, 0), (FabCards.MPW.MPW_124_Y, 1), (FabCards.MPW.MPW_125_B, 2) ].all
+  fun (card, initial) => tokenThreshold card FabCards.MPW.MPW_134 initial true == some true
+
+#guard tokenThreshold FabCards.MPW.MPW_124_Y FabCards.MPW.MPW_134 0 false == some true
+#guard tokenThreshold FabCards.MPW.MPW_125_B FabCards.MPW.MPW_134 1 false == some true
+
+private def sharpenAtEnd (removesAll : Bool) : Option Bool := do
+  let incline := FabCards.MPW.MPW_120_Y
+  let (withSword, selected) ← placeCard (arena [incline, saber]) payer .weapon saber
+  let (withTwo, other) ← placeCard withSword payer .weapon saber
+  let ready := [selected, other].foldl (fun state id =>
+    updateSingleObject state id (·.addCounterVal .plusOnePower 2)) withTwo
+  let resolved ← if removesAll then do
+      let first ← resolveSharpen ready incline selected
+      resolveSharpen first incline selected
+    else pure ready
+  if !removesAll then return (beginEndPhase resolved payer []).pendingTriggers.isEmpty
+  let atEnd := beginEndPhase resolved payer []
+  let (ordered, _) ← (advance 64 atEnd []).toOption
+  let [first, second] ← some ordered.pendingTriggers | none
+  let cleaned ← runActions ordered ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger first.id⟩, ⟨.player payer, .pickTrigger second.id⟩])
+  return swordCounter resolved selected == 4 && swordCounter cleaned selected == 0 &&
+    swordCounter cleaned other == 2 && cleaned.delayedTriggers.isEmpty
+
+#guard sharpenAtEnd true == some true
+#guard sharpenAtEnd false == some true
+
+private def inclineCost (card : CardDef) (initial : Nat) (discounted : Bool) : Option Bool := do
+  let (withFirst, selected) ← placeCard (arena [card, saber]) payer .weapon saber
+  let (withSecond, other) ← placeCard withFirst payer .weapon saber
+  let ready := if initial == 0 then withSecond else
+    updateSingleObject withSecond selected (·.addCounterVal .plusOnePower initial)
+  let resolved ← resolveSharpen ready card selected
+  let (paidOther, _) ← (step 64 resolved ⟨.player payer, .attackWeapon other⟩).toOption
+  let (paidSelected, _) ← (step 64 resolved ⟨.player payer, .attackWeapon selected⟩).toOption
+  let entered ← runActions paidSelected passBoth
+  let link ← entered.combat.bind CombatChain.activeLink?
+  let cost := if discounted then 0 else 1
+  let keepsDiscount (state : GameState) :=
+    state.activeEffects.any (fun effect => effect.target == .nextWeaponAttack selected)
+  return (paidOther.poolOf payer).resources == 5 &&
+    keepsDiscount paidOther == discounted && !keepsDiscount paidSelected &&
+    (paidSelected.poolOf payer).resources == 6 - cost && linkAttackPower entered link == initial + 3
+
+#guard inclineCost FabCards.MPW.MPW_119_R 0 true == some true
+#guard inclineCost FabCards.MPW.MPW_120_Y 0 false == some true
+#guard inclineCost FabCards.MPW.MPW_120_Y 1 true == some true
+#guard inclineCost FabCards.MPW.MPW_121_B 1 false == some true
+#guard inclineCost FabCards.MPW.MPW_121_B 2 true == some true
+
+private def unavailableSword (removeAfterDeclaration : Bool) : Option Bool := do
+  let edict := FabCards.MPW.MPW_103_R
+  let flurry := FabCards.MPW.MPW_135
+  let hammer := FabCards.WTR.WTR_040
+  let (withEnemy, enemy) ← placeCard (arena [edict, flurry, saber, hammer]) opponent .weapon saber
+  let (withHammer, _) ← placeCard withEnemy payer .weapon hammer
+  let (ready, action) ← placeInHand withHammer payer edict
+  let play : Action := ⟨.player payer, .playCard action⟩
+  if !removeAfterDeclaration then return !(legalActions ready).contains play && swordCounter ready enemy == 0
+  let (withSword, selected) ← placeCard ready payer .weapon saber
+  let staged ← runActions withSword [play]
+  let choices := legalActions staged
+  let declared ← runActions staged [⟨.player payer, .pickWeaponTarget selected⟩]
+  let (removed, moved) ← moveObj declared selected (.player payer .graveyard) .top false
+  let resolved ← runActions removed passBoth
+  return choices.contains ⟨.player payer, .pickWeaponTarget selected⟩ &&
+    !choices.contains ⟨.player payer, .pickWeaponTarget enemy⟩ && swordCounter resolved moved == 0 &&
+    resolved.delayedTriggers.isEmpty && (resolved.zone (.player payer .permanent)).isEmpty &&
+    (resolved.poolOf payer).actionPoints == 2
+
+#guard unavailableSword false == some true
+#guard unavailableSword true == some true
+
+private def jiveCreatesBladeDance : Option Bool := do
+  let jive := FabCards.MPW.MPW_115_B
+  let dance := FabCards.MPW.MPW_134
+  let (ready, source) ← placeInHand (arena [jive, dance]) payer jive
+  let resolved ← runActions ready (⟨.player payer, .playCard source⟩ :: passBoth)
+  let [token] ← some (resolved.zone (.player payer .permanent)) | none
+  return (resolved.cardDefOf? token).any (·.id == dance.id) &&
+    (resolved.poolOf payer).actionPoints == 1
+
+#guard jiveCreatesBladeDance == some true
+
+private def overbear (withWeapon : Bool) : Option Bool := do
+  let card := FabCards.MPW.MPW_151_R
+  let (ready, id) ← placeInHand (arena [card, sword, attackCard]) payer card
+  let resolved ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
+  let entered ← attack resolved withWeapon
+  let link ← entered.combat.bind CombatChain.activeLink?
+  return linkHasKeyword entered link .dominate == withWeapon && entered.activeEffects.isEmpty == withWeapon
+
+#guard overbear true == some true
+#guard overbear false == some true
+
+private def sharpenBeforeActivation : Option Bool := do
+  let plate := FabCards.MPW.MPW_014
+  let incline := FabCards.MPW.MPW_121_B
+  let (withWeapon, weapon) ← placeCard (arena [plate, incline, saber]) payer .weapon saber
+  let (ready, armor) ← placeCard withWeapon payer .chest plate
+  let preexisting := updateSingleObject ready weapon (·.addCounterVal .plusOnePower 1)
+  let activate : Action := ⟨.player payer, .activateAbility armor 0 none⟩
+  let sharpened ← resolveSharpen ready incline weapon
+  let (away, _) ← moveObj sharpened weapon (.player payer .graveyard) .top false
+  let (nextTurn, _) ← microStep { away with pending := [.endTurnCleanup payer] }
+  let paid ← runActions away [activate]
+  let finished ← runActions paid passBoth
+  return !(legalActions preexisting).contains activate && (legalActions away).contains activate &&
+    nextTurn.sharpenedThisTurn.isEmpty && (paid.zone (.player payer .chest)).isEmpty &&
+    (paid.poolOf payer).resources == 6 && (finished.poolOf payer).resources == 7
+
+#guard sharpenBeforeActivation == some true
+
+private def reactToWeapon (state : GameState) (weapon : ObjId) (reaction : CardDef) :
+    Option (GameState × ObjId) := do
+  let (ready, card) ← placeInHand state payer reaction
+  let defending ← runActions ready (⟨.player payer, .attackWeapon weapon⟩ :: (passBoth ++ passBoth))
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  return (reacting, card)
+
+private def deadlyDisplay (reaction : CardDef) (bonus : Int) (sharpened : Bool) : Option Bool := do
+  let incline := FabCards.MPW.MPW_121_B
+  let flurry := FabCards.MPW.MPW_135
+  let (ready, weapon) ← placeCard (arena [reaction, incline, flurry, saber]) payer .weapon saber
+  let prepared ← if sharpened then resolveSharpen ready incline weapon else
+    some (updateSingleObject ready weapon (·.addCounterVal .plusOnePower 1))
+  let (reacting, card) ← reactToWeapon prepared weapon reaction
+  let after ← runActions reacting (⟨.player payer, .playCard card⟩ :: passBoth)
+  let link ← after.combat.bind CombatChain.activeLink?
+  let damaged ← runActions after passBoth
+  let remains := linkAttackPower after link == 3 + bonus && damaged.lifeOf opponent == 17 - bonus
+  if !sharpened then return remains && damaged.pendingTriggers.isEmpty
+  let stacked ← resolveTrigger damaged
+  let created ← runActions stacked passBoth
+  return remains && controlledPermanentCount created payer flurry.id == 1
+
+#guard [ (FabCards.MPW.MPW_080_R, 3), (FabCards.MPW.MPW_081_Y, 2), (FabCards.MPW.MPW_082_B, 1) ].all
+  fun (reaction, bonus) => [true, false].all (deadlyDisplay reaction bonus · == some true)
+
+private def sparks (weaponCard : CardDef) (expectSuccess : Bool) : Option Bool := do
+  let reaction := FabCards.MPW.MPW_026_R
+  let (ready, weapon) ← placeCard (arena [reaction, weaponCard]) payer .weapon weaponCard
+  let (reacting, card) ← reactToWeapon ready weapon reaction
+  let play : Action := ⟨.player payer, .playCard card⟩
+  if !expectSuccess then return !(legalActions reacting).contains play
+  let enhanced ← runActions reacting (play :: passBoth)
+  let link ← enhanced.combat.bind CombatChain.activeLink?
+  let damaging ← runActions enhanced passBoth
+  let stacked ← resolveTrigger damaging
+  let (resolved, events) ← (step 64 (← runActions stacked [⟨.player payer, .pass⟩]) ⟨.player opponent, .pass⟩).toOption
+  return linkAttackPower enhanced link == 4 && resolved.lifeOf opponent == 16 &&
+    swordCounter resolved weapon == 1 && events.contains (.sharpened payer weapon) &&
+    resolved.sharpenedThisTurn == [{ player := payer, target := weapon, wasSword := true }]
+
+#guard sparks saber true == some true
+#guard sparks FabCards.WTR.WTR_040 false == some true
+
 end FabTest.WarriorPackSimulations

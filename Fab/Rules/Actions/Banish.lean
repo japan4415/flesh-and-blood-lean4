@@ -14,7 +14,8 @@ Debt) or face-down (private, as with Intimidate) (CR 3.3, 8.3.12).
 namespace Fab
 
 /-- Banish object `id` to its owner's banished zone with face-down flag `faceDown` (CR 3.3). -/
-def banishOne (s : GameState) (id : ObjId) (faceDown : Bool := false) :
+def banishOne (s : GameState) (id : ObjId) (faceDown : Bool := false)
+    (banisher : Option PlayerId := none) :
     Option (GameState × ObjId × List Event) :=
   match s.locate id, s.obj? id with
   | some src, some o =>
@@ -22,12 +23,12 @@ def banishOne (s : GameState) (id : ObjId) (faceDown : Bool := false) :
     match moveObj s id dst .top faceDown with
     | none => none
     | some (s', id') =>
-      some (s', id', [.moved id id' src dst, .banished o.owner id' faceDown])
+      some (s', id', [.moved id id' src dst, .banished o.owner id' faceDown banisher])
   | _, _ => none
 
 /-- `banishOne` preserves `WF`. -/
-theorem banishOne_wf {s s' : GameState} {id id' : ObjId} {fd : Bool} {es : List Event}
-    (hwf : s.WF) (h : banishOne s id fd = some (s', id', es)) : s'.WF := by
+theorem banishOne_wf {s s' : GameState} {id id' : ObjId} {fd : Bool} {banisher : Option PlayerId} {es : List Event}
+    (hwf : s.WF) (h : banishOne s id fd banisher = some (s', id', es)) : s'.WF := by
   unfold banishOne at h
   split at h
   · rename_i src o _ _
@@ -42,8 +43,8 @@ theorem banishOne_wf {s s' : GameState} {id id' : ObjId} {fd : Bool} {es : List 
   · cases h
 
 /-- `banishOne` preserves the multiset of physical card identifiers (I1). -/
-theorem banishOne_physIds {s s' : GameState} {id id' : ObjId} {fd : Bool} {es : List Event}
-    (hwf : s.WF) (h : banishOne s id fd = some (s', id', es)) : s'.physIds.Perm s.physIds := by
+theorem banishOne_physIds {s s' : GameState} {id id' : ObjId} {fd : Bool} {banisher : Option PlayerId} {es : List Event}
+    (hwf : s.WF) (h : banishOne s id fd banisher = some (s', id', es)) : s'.physIds.Perm s.physIds := by
   unfold banishOne at h
   split at h
   · rename_i src o _ _
@@ -58,8 +59,8 @@ theorem banishOne_physIds {s s' : GameState} {id id' : ObjId} {fd : Bool} {es : 
   · cases h
 
 /-- `banishOne` preserves `OwnerOk`. -/
-theorem banishOne_ownerOk {s s' : GameState} {id id' : ObjId} {fd : Bool} {es : List Event}
-    (hwf : s.WF) (hok : s.OwnerOk) (h : banishOne s id fd = some (s', id', es)) : s'.OwnerOk := by
+theorem banishOne_ownerOk {s s' : GameState} {id id' : ObjId} {fd : Bool} {banisher : Option PlayerId} {es : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (h : banishOne s id fd banisher = some (s', id', es)) : s'.OwnerOk := by
   unfold banishOne at h
   split at h
   · rename_i src o _ _

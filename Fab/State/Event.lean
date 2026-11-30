@@ -39,8 +39,8 @@ inductive Event where
   | pitched (player : PlayerId) (obj : ObjId) (resources chi : Nat)
   /-- Player `player` discarded object `obj` from hand, including a replaced destination (CR 8.5.5c). -/
   | discarded (player : PlayerId) (obj : ObjId)
-  /-- Object `obj` was banished to `owner`'s banished zone, optionally face-down (CR 3.3). -/
-  | banished (owner : PlayerId) (obj : ObjId) (faceDown : Bool)
+  /-- An object was banished to its owner's zone, with the performing player when known (CR 8.5.1). -/
+  | banished (owner : PlayerId) (obj : ObjId) (faceDown : Bool) (banisher : Option PlayerId := none)
   /-- The given layer declared a hero as a target (CR 6.6.6a). -/
   | targetedHero (layer : ObjId) (target : PlayerId)
   /-- The given layer declared an attack as a target (CR 5.1.4a). -/
@@ -61,6 +61,8 @@ inductive Event where
   | targetedLivingCard (layer target : ObjId)
   /-- A non-hero living card was dealt damage (CR 8.5.3). -/
   | damageDealtToLivingCard (target : ObjId) (kind : DamageKind) (amount : Nat)
+  /-- The player sharpened the indicated public arena object (CR 8.5.58a). -/
+  | sharpened (player : PlayerId) (target : ObjId)
 deriving DecidableEq, Repr
 
 end Fab

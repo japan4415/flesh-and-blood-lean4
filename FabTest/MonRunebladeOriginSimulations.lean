@@ -307,7 +307,7 @@ private def invertScenario (choice : BanishChoice) (fromBanished : Bool) : Optio
     let effects := selected.map fun card => Effect.prim (.banish (.declared card) false)
     let (banished, movements) ← runEffect paid source effects
     let moved := movements.filterMap fun
-      | .banished player card false => if player == opponent then banished.characteristics card else none
+      | .banished player card false _ => if player == opponent then banished.characteristics card else none
       | _ => none
     let qualifies := moved.any (fun c => c.types.contains .action && c.subtypes.contains .attack) &&
       moved.any (fun c => c.types.contains .action && !c.subtypes.contains .attack)
