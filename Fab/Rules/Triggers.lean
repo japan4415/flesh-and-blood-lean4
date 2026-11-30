@@ -61,9 +61,8 @@ def Effect.bindOpposingHeroDamage (effect : Effect) (hero : PlayerId) : Option E
 def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
     List (Option PlayerId) :=
   if t.requiresOpposingHero then (players.filter (· != t.controller)).map some
-  else match t.effect with
-  | .prim (.intimidate (.ownerOfSlot 0)) => players.map some
-  | _ => [none]
+  else if (t.effect.bindHeroTarget t.controller).isSome then players.map some
+  else [none]
 
 /-- Bind the declared target into the supported triggered effect. -/
 def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)

@@ -75,9 +75,104 @@ def OMN_230 : CardDef :=
       .triggered .onAttack false none none { body := HVY.optionalWager (.tokens [DYN.DYN_243.id]) }]
     with status := .full }
 
+/-- Stinging Sprite's attack and defense triggers each declare a hero target. -/
+def stingingSprite (base : CardDef) : CardDef :=
+  let effect : EffectDef :=
+    { targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) }
+  WTR.draftCard base [.triggered .onAttack false none none effect,
+    .triggered .onDefend false none none effect]
+
+/-- Stinging Sprite, red. -/
+def OMN_056_R : CardDef := { stingingSprite OMN_056_R_meta with status := .full }
+
+/-- Stinging Sprite, yellow. -/
+def OMN_057_Y : CardDef := { stingingSprite OMN_057_Y_meta with status := .full }
+
+/-- Stinging Sprite, blue. -/
+def OMN_058_B : CardDef := { stingingSprite OMN_058_B_meta with status := .full }
+
+/-- Give a Fragment card a native effect for its Fragment completion. -/
+def onFragment (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onFragment false none none { body }]
+
+/-- Unwinding Finality rewards hits and lets a fragment recover a Lightning instant. -/
+def OMN_004_R : CardDef := { WTR.draftCard OMN_004_R_meta [
+    .triggered .onHit false none none { body := .prim (.draw .controller (.const 1)) },
+    .triggered .onFragment false none none {
+      body := .prim (.putGraveyardCardOnDeck .controller {
+        types := [.instant], supertypes := [.talent .lightning] }) }]
+  with status := .full }
+
+/-- Fraying Lifeforce, red. -/
+def OMN_007_R : CardDef := { onFragment OMN_007_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Scattering Conflux, red. -/
+def OMN_008_R : CardDef := { onFragment OMN_008_R_meta (.prim (.createToken .controller ELE.ELE_110.id 1)) with status := .full }
+
+/-- Polarus Pulse Ray, red. -/
+def OMN_009_R : CardDef := { onFragment OMN_009_R_meta (.prim (.dealDamage .arcane .defendingHero (.const 1))) with status := .full }
+
+/-- Polarus Pulse Ray, yellow. -/
+def OMN_010_Y : CardDef := { onFragment OMN_010_Y_meta (.prim (.dealDamage .arcane .defendingHero (.const 1))) with status := .full }
+
+/-- Polarus Pulse Ray, blue. -/
+def OMN_011_B : CardDef := { onFragment OMN_011_B_meta (.prim (.dealDamage .arcane .defendingHero (.const 1))) with status := .full }
+
+/-- Ebbing Arcstride, red. -/
+def OMN_018_R : CardDef := { onFragment OMN_018_R_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Ebbing Arcstride, yellow. -/
+def OMN_019_Y : CardDef := { onFragment OMN_019_Y_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Ebbing Arcstride, blue. -/
+def OMN_020_B : CardDef := { onFragment OMN_020_B_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Pulsing Cardia, red. -/
+def OMN_021_R : CardDef := { onFragment OMN_021_R_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Pulsing Cardia, yellow. -/
+def OMN_022_Y : CardDef := { onFragment OMN_022_Y_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Pulsing Cardia, blue. -/
+def OMN_023_B : CardDef := { onFragment OMN_023_B_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Shattering Flowtide, red. -/
+def OMN_024_R : CardDef := { onFragment OMN_024_R_meta (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Shattering Flowtide, yellow. -/
+def OMN_025_Y : CardDef := { onFragment OMN_025_Y_meta (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Shattering Flowtide, blue. -/
+def OMN_026_B : CardDef := { onFragment OMN_026_B_meta (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Erode Authority, red. -/
+def OMN_044_R : CardDef := { OMN_044_R_meta with status := .full }
+
+/-- Erode Authority, yellow. -/
+def OMN_045_Y : CardDef := { OMN_045_Y_meta with status := .full }
+
+/-- Erode Authority, blue. -/
+def OMN_046_B : CardDef := { OMN_046_B_meta with status := .full }
+
+/-- Create the specified token when this aura leaves the arena. -/
+def wardDeparture (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onLeaveArena false none none {
+    body := .prim (.createToken .controller token 1) }]
+
+/-- Circular Flowtide leaves a Lightning Flow. -/
+def OMN_033_Y : CardDef := { wardDeparture OMN_033_Y_meta OMN_203.id with status := .full }
+
+/-- Nebulus Cycle leaves a Ponder. -/
+def OMN_035_Y : CardDef := { wardDeparture OMN_035_Y_meta DYN.DYN_244.id with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
-  let overrides := [OMN_163_R, OMN_164_Y, OMN_165_B, OMN_106_R, OMN_107_Y, OMN_108_B, OMN_133_B, OMN_187_R, OMN_188_Y, OMN_189_B, OMN_203, OMN_209, OMN_210, OMN_211, OMN_212, OMN_230]
+  let overrides := [
+    OMN_033_Y, OMN_035_Y, OMN_004_R, OMN_007_R, OMN_008_R, OMN_009_R, OMN_010_Y, OMN_011_B,
+    OMN_018_R, OMN_019_Y, OMN_020_B, OMN_021_R, OMN_022_Y, OMN_023_B,
+    OMN_024_R, OMN_025_Y, OMN_026_B, OMN_044_R, OMN_045_Y, OMN_046_B,
+    OMN_056_R, OMN_057_Y, OMN_058_B, OMN_163_R, OMN_164_Y, OMN_165_B, OMN_106_R, OMN_107_Y, OMN_108_B, OMN_133_B, OMN_187_R, OMN_188_Y, OMN_189_B, OMN_203, OMN_209, OMN_210, OMN_211, OMN_212, OMN_230]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.OMN

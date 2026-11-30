@@ -75,6 +75,8 @@ inductive Event where
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
   /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/
   | clashed (first second : PlayerId) (winner : Option PlayerId)
+  /-- The Fragment triggered layer resolved, with the original defending hero (CR 8.3.43a). -/
+  | fragmented (attack : ObjId) (attacker defender : PlayerId)
 deriving DecidableEq, Repr
 
 end Fab

@@ -77,10 +77,26 @@ def PEN_093 : CardDef := { PEN_093_meta with status := .full }
 /-- Aetherstorm Wellingtons has Arcane Barrier 2. -/
 def PEN_110 : CardDef := { PEN_110_meta with status := .full }
 
+/-- Reckless Arithmetic adds the result of a six-sided die roll to its power. -/
+def PEN_006_B : CardDef := { WTR.draftCard PEN_006_B_meta [.triggered .onAttack false none none {
+    body := .rollDie6 ⟨0⟩ .nil (.grant .self_ (.addPower (.varVal ⟨0⟩)) .thisChainLink) }]
+  with status := .full }
+
+/-- Blunten makes the attacking hero choose a discard when defending a weapon attack. -/
+def PEN_049_Y : CardDef := { WTR.draftCard PEN_049_Y_meta [
+    .triggered .onDefend false none (some .defendingWeaponAttack) {
+      body := .prim (.discardChoice .attackingHero .any (.const 1)) }]
+  with status := .full }
+
+/-- Song of Larinkmorth White creates a Frostbite for each other living hero. -/
+def PEN_150_B : CardDef := { WTR.draftCard PEN_150_B_meta [] (some {
+    body := .prim (.createTokenForEachHero ELE.ELE_111.id false) })
+  with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
-    PEN_219_R, PEN_220_Y, PEN_221_B,
+    PEN_006_B, PEN_049_Y, PEN_150_B, PEN_219_R, PEN_220_Y, PEN_221_B,
     PEN_222_R, PEN_223_Y, PEN_224_B, PEN_117_R, PEN_118_Y, PEN_119_B, PEN_120]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 

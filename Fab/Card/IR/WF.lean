@@ -85,11 +85,15 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 /-- Check whether a `Prim` stays within `numSlots`, `env`, and `hasX`. -/
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
   | .restrictNamedCard name => name.all fun value => !value.isEmpty
+  | .banishNamedDeckTop p _ none => p.wfBool numSlots
+  | .banishNamedDeckTop _ _ (some _) => false
+  | .revealDeckTopForKeyword _ _ => true
+  | .resolveFragment _ => false
   | .weaponAttack => true
   | .sharpen target => target.wfBool numSlots env
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
-  | .banishTopDeckForAttackDamage | .createTokenForEachHero _ | .cure _ _ => true
+  | .banishTopDeckForAttackDamage | .createTokenForEachHero _ _ | .cure _ _ => true
   | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash opposing _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -115,6 +119,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env
+  | .galvanizeDefense _ => true
+  | .finishGalvanizeDefense _ _ => false
   | .banish o _ => o.wfBool numSlots env
   | .moveCard o _ _ _ => o.wfBool numSlots env
   | .transcendSelf | .markHero _ => true

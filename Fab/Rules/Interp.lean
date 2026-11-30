@@ -1468,6 +1468,34 @@ def faceUpArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
         searchesDeck := false, arsenalPowerBonus := powerBonus.map (source, ·) }
     [.chooseShuffleCards player 1 matching [] drawAfter (some choice)]
 
+/-- Deduplicate the full card names available to a naming effect (CR 8.5.21). -/
+def knownCardNames (s : GameState) : List String :=
+  (s.cards.cards.flatMap fun card =>
+    card.front.name :: (card.back.map (·.name)).toList ++ (card.splitRight.map (·.name)).toList)
+    |>.filter (fun name => !name.isEmpty)
+    |>.eraseDups
+
+/-- Read the current top card when a resolving effect instructs a reveal (CR 8.5.17). -/
+def revealedDeckTop (s : GameState) (player : PlayerId) : Option (ObjId × CardDef) := do
+  let id ← (s.zone (.player player .deck)).head?
+  let card ← s.cardDefOf? id
+  some (id, card)
+
+/-- The revealed top card eligible for a named-card banishment (CR 8.5.1). -/
+def banishMatchingDeckTop (s : GameState) (player : PlayerId) (name : String) : List ObjId :=
+  (revealedDeckTop s player).toList.filterMap fun (id, _) =>
+    if (s.objectFace? id).any (·.name == name) then some id else none
+
+/-- Check whether the visible object remains a controlled Item. -/
+def controlledItem (s : GameState) (controller : PlayerId) (id : ObjId) : Bool :=
+  (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (s.characteristics id).any (fun chars =>
+      chars.controller == controller && chars.subtypes.contains .item)
+
+/-- Public Items the resolver may select for Galvanize (CR 8.4.12). -/
+def galvanizeTargets (s : GameState) (controller : PlayerId) : List ObjId :=
+  ((activationArenaZones s).flatMap s.zone).filter (controlledItem s controller)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -1559,10 +1587,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if choices.isEmpty then (s, [], [])
     else (s, [], [.chooseModal ctrl src false env choices])
   | .restrictNamedCard none =>
-    let names := (s.cards.cards.flatMap fun card =>
-      card.front.name :: (card.back.map (·.name)).toList ++ (card.splitRight.map (·.name)).toList).eraseDups
-    let choices := names.filterMap fun name =>
-      if name.isEmpty then none else some (Effect.prim (.restrictNamedCard (some name)))
+    let choices := (knownCardNames s).map fun name => Effect.prim (.restrictNamedCard (some name))
     if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
   | .restrictNamedCard (some name) =>
     let declared := [Event.namedCard ctrl name]
@@ -1574,6 +1599,32 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 },
         declared, [])
     else (s, declared, [])
+  | .banishNamedDeckTop pref token none =>
+    let choices := (knownCardNames s).map fun name =>
+      Effect.prim (.banishNamedDeckTop pref token (some name))
+    if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
+  | .banishNamedDeckTop pref token (some name) =>
+    let player := evalPlayerRef s ctrl pref
+    let reveals := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
+    let matching := banishMatchingDeckTop s player name
+    let (after, banished) := banishManyObjs s ctrl false matching
+    let reward : List Frame := if matching.isEmpty then [] else
+      [.run ctrl src false env [.prim (.createToken .controller token 1)]]
+    (after, .namedCard ctrl name :: reveals ++ banished, reward)
+  | .revealDeckTopForKeyword filter keyword =>
+    match revealedDeckTop s ctrl with
+    | none => (s, [], [])
+    | some (id, card) =>
+      let activeAttack := (s.combat.bind CombatChain.activeLink?).any (·.attack == some src)
+      let matching := (s.objectFace? id).any (cardFaceMatches filter)
+      let reward : List Frame := if activeAttack && matching then
+        [.run ctrl src false env [.grant .self_ (.grantKeyword keyword) .thisChainLink]] else []
+      (s, [.revealed ctrl id card.id], reward)
+  | .resolveFragment defender =>
+    let live := (s.zone .combatChain).contains src
+    let combat := s.combat.map fun chain => chain.updateActiveLink fun link =>
+      if live && link.attack == some src then { link with powerBonus := link.powerBonus - 2 } else link
+    ({ s with combat }, [.fragmented src ctrl defender], [])
   | .openBoosters (some name) =>
     match s.unopenedBoosters.find? (fun pack => pack.1 == ctrl) with
     | none => (s, [], [])
@@ -1600,8 +1651,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     createTokenBatch s ctrl target tokId n
   | .createTokenForAttackDamage _ _ | .banishTopDeckForAttackDamage =>
     (s, [], [])
-  | .createTokenForEachHero token =>
-    let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter (fun player => decide (0 < s.lifeOf player))
+  | .createTokenForEachHero token includeController =>
+    let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
+      (includeController || player != ctrl) && decide (0 < s.lifeOf player)
     let effects := players.map fun player => Effect.prim (.createToken (.seated player) token 1)
     (s, [], [.run ctrl src false [] effects])
   | .clash opposing award =>
@@ -1620,6 +1672,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .tokensPerDisease token amount => .prim (.createToken .controller token (amount * cured.length))
     let extra := if cured.isEmpty then [] else [.run ctrl src false [] [followUp]]
     (after, destroyed ++ cured, extra)
+  | .galvanizeDefense bonus =>
+    let targets := galvanizeTargets s ctrl
+    if targets.isEmpty then (s, [], [])
+    else
+      let options := targets.map fun target => Effect.prim (.finishGalvanizeDefense bonus target)
+      (s, [], [.chooseModal ctrl src false env (.nop :: options)])
+  | .finishGalvanizeDefense bonus chosen =>
+    let eligible := (galvanizeTargets s ctrl).filter (· == chosen)
+    let (after, events) := destroyManyObjs s eligible
+    let destroyed := eligible.contains chosen && !(after.locate chosen).any Zone.isArena
+    let defending := (after.combat.bind CombatChain.activeLink?).any (·.defending.contains src)
+    let followUp : List Frame := if destroyed && defending then
+      [.run ctrl src false env [Effect.grant .self_ (.addDefense (.const bonus)) .thisChainLink]]
+    else []
+    (after, events, followUp)
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -2050,8 +2117,29 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _
-  | banishTopDeckForAttackDamage | createTokenForEachHero _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | banishTopDeckForAttackDamage | createTokenForEachHero _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | banishNamedDeckTop pref _ chosen =>
+    cases chosen with
+    | none =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some name =>
+      exact banishManyObjs_inv ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) hwf hok
+  | revealDeckTopForKeyword _ _ =>
+    unfold execPrim
+    dsimp only
+    split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | resolveFragment _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | galvanizeDefense _ =>
+    unfold execPrim
+    dsimp only
+    split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | finishGalvanizeDefense _ chosen =>
+    exact destroyManyObjs_inv ((galvanizeTargets s ctrl).filter (· == chosen)) hwf hok
   | finishCure scope _ selected =>
     exact destroyManyObjs_inv (selectedCureCards s ctrl scope selected) hwf hok
   | openBoosters name =>
@@ -2483,9 +2571,31 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
-  | closeCombatChain | createTokenForAttackDamage _ _ | banishTopDeckForAttackDamage | createTokenForEachHero _
+  | closeCombatChain | createTokenForAttackDamage _ _ | banishTopDeckForAttackDamage | createTokenForEachHero _ _
   | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
+  | banishNamedDeckTop pref _ chosen =>
+    cases chosen with
+    | none =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
+    | some name =>
+      have h := banishManyObjs_ttr ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | revealDeckTopForKeyword _ _ =>
+    unfold execPrim
+    dsimp only
+    split <;> exact ⟨rfl, rfl, id⟩
+  | resolveFragment _ =>
+    exact ⟨rfl, rfl, id⟩
+  | galvanizeDefense _ =>
+    unfold execPrim
+    dsimp only
+    split <;> exact ⟨rfl, rfl, id⟩
+  | finishGalvanizeDefense _ chosen =>
+    have h := destroyManyObjs_ttr ((galvanizeTargets s ctrl).filter (· == chosen)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | finishCure scope _ selected =>
     have h := destroyManyObjs_ttr (selectedCureCards s ctrl scope selected) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -2812,7 +2922,7 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
       else none
     | _, _, _, _ => none
 
-/-- Put a resolving defense reaction's self-granted defense on the card (CR 5.3.4, 6.3.2h). -/
+/-- Put self-granted defense on a resolving reaction or defending card (CR 5.3.4, 6.3.2h). -/
 def linkDefenseGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) :
     Option ContinuousEffect := do
@@ -2822,8 +2932,9 @@ def linkDefenseGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .defendingCards => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map EffectTarget.attackDefenders
       | _ => do
         let face ← s.objectFace? src
-        if scope.isSelf && s.locate src == some .stack && face.hasType .defenseReaction then some (.obj src)
-        else none
+        let resolvingReaction := s.locate src == some .stack && face.hasType .defenseReaction
+        let defending := (s.combat.bind CombatChain.activeLink?).any (·.defending.contains src)
+        if scope.isSelf && (resolvingReaction || defending) then some (.obj src) else none
     some { id := s.nextTimestamp
            source := src
            controller := ctrl

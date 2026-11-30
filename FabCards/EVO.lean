@@ -23,6 +23,38 @@ def EVO_020 : CardDef := { EVO_020_meta with status := .full }
 /-- Teklo Base Legs uses Blade Break. -/
 def EVO_021 : CardDef := { EVO_021_meta with status := .full }
 
+/-- Offer Galvanize when the card defends. -/
+def galvanizeBlock (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .prim (.galvanizeDefense 2) }]
+
+/-- Cognition Field, red. -/
+def EVO_117_R : CardDef := { galvanizeBlock EVO_117_R_meta with status := .full }
+
+/-- Cognition Field, yellow. -/
+def EVO_118_Y : CardDef := { galvanizeBlock EVO_118_Y_meta with status := .full }
+
+/-- Cognition Field, blue. -/
+def EVO_119_B : CardDef := { galvanizeBlock EVO_119_B_meta with status := .full }
+
+/-- Infuse Alloy, red. -/
+def EVO_120_R : CardDef := { galvanizeBlock EVO_120_R_meta with status := .full }
+
+/-- Infuse Alloy, yellow. -/
+def EVO_121_Y : CardDef := { galvanizeBlock EVO_121_Y_meta with status := .full }
+
+/-- Infuse Alloy, blue. -/
+def EVO_122_B : CardDef := { galvanizeBlock EVO_122_B_meta with status := .full }
+
+/-- Infuse Titanium, red. -/
+def EVO_123_R : CardDef := { galvanizeBlock EVO_123_R_meta with status := .full }
+
+/-- Infuse Titanium, yellow. -/
+def EVO_124_Y : CardDef := { galvanizeBlock EVO_124_Y_meta with status := .full }
+
+/-- Infuse Titanium, blue. -/
+def EVO_125_B : CardDef := { galvanizeBlock EVO_125_B_meta with status := .full }
+
 /-- Increase the next Mechanologist attack's power by the printed amount. -/
 def gigawatt (base : CardDef) (bonus : Nat) : CardDef :=
   let filter : CardFilter := { supertypes := [.class_ .mechanologist] }
@@ -132,7 +164,9 @@ def EVO_241_B : CardDef := { WTR.draftCard EVO_241_B_meta [.triggered .onHitHero
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  EVO_018, EVO_019, EVO_020, EVO_021, EVO_156_R, EVO_157_Y,
+  EVO_018, EVO_019, EVO_020, EVO_021,
+  EVO_117_R, EVO_118_Y, EVO_119_B, EVO_120_R, EVO_121_Y, EVO_122_B,
+  EVO_123_R, EVO_124_Y, EVO_125_B, EVO_156_R, EVO_157_Y,
   EVO_158_B, EVO_162_R, EVO_163_Y, EVO_164_B, EVO_165_R, EVO_166_Y,
   EVO_167_B, EVO_168_R, EVO_169_Y, EVO_170_B, EVO_171_R, EVO_172_Y,
   EVO_173_B, EVO_186_R, EVO_187_Y, EVO_188_B, EVO_189_R, EVO_190_Y,

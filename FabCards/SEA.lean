@@ -111,8 +111,14 @@ def SEA_182 : CardDef :=
     none false { body := .prim (.gainResource .controller (.const 1)) }]
     with status := .full }
 
+/-- Quartermaster's Boots grant Go Again to the next non-attack action card. -/
+def SEA_185 : CardDef := { WTR.draftCard SEA_185_meta [
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .destroySelf }] none true {
+      body := .grant (.player .controller) .nextNonAttackActionGoAgain .thisTurn }]
+  with status := .full }
+
 /-- High Seas definitions with native effects. -/
-def overrides : List CardDef := [SEA_094, SEA_097, SEA_182,
+def overrides : List CardDef := [SEA_185, SEA_094, SEA_097, SEA_182,
   SEA_092_B, SEA_102_R, SEA_106_R, SEA_110_R, SEA_126, SEA_127, SEA_128, SEA_129,
   SEA_152_R, SEA_153_Y, SEA_154_B, SEA_166_R, SEA_167_Y, SEA_168_B,
   SEA_229_R, SEA_230_Y, SEA_231_B, SEA_257]

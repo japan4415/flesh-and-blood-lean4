@@ -88,11 +88,56 @@ def IAR_187_B : CardDef :=
 def IAR_040_B : CardDef :=
   { WTR.nextMatchingAttackPower IAR_040_B_meta { minPower := some 6 } 6 with status := .full }
 
+/-- Reveal the top card on attack, adding the printed keyword on six or more base power. -/
+def topPowerKeyword (base : CardDef) (keyword : KeywordInst) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .prim (.revealDeckTopForKeyword { minPower := some 6 } keyword) }]
+
+/-- Peak Power, red. -/
+def IAR_041_R : CardDef := { topPowerKeyword IAR_041_R_meta .overpower with status := .full }
+
+/-- Peak Power, yellow. -/
+def IAR_042_Y : CardDef := { topPowerKeyword IAR_042_Y_meta .overpower with status := .full }
+
+/-- Peak Power, blue. -/
+def IAR_043_B : CardDef := { topPowerKeyword IAR_043_B_meta .overpower with status := .full }
+
+/-- Headstrong Stampede, red. -/
+def IAR_047_R : CardDef := { topPowerKeyword IAR_047_R_meta .goAgain with status := .full }
+
+/-- Headstrong Stampede, yellow. -/
+def IAR_048_Y : CardDef := { topPowerKeyword IAR_048_Y_meta .goAgain with status := .full }
+
+/-- Headstrong Stampede, blue. -/
+def IAR_049_B : CardDef := { topPowerKeyword IAR_049_B_meta .goAgain with status := .full }
+
+/-- Grasp of the Darknight opts before creating a Runechant. -/
+def IAR_109 : CardDef := { WTR.draftCard IAR_109_meta [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .destroySelf }] none true {
+      body := .seqL [.prim (.opt .controller 1), .prim (.createToken .controller ARC.runechantToken.id 1)] }]
+  with status := .full }
+
+/-- Battle Prep opts in either case and registers a bonus when played from arsenal. -/
+def battlePrep (base : CardDef) (bonus : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .seqL [.prim (.opt .controller 2),
+      .ifThen .playedFromArsenal (.grant (.nextAttack .any) (.addPower (.const bonus)) .thisTurn) .nop] })
+
+/-- Battle Prep, red. -/
+def IAR_233_R : CardDef := { battlePrep IAR_233_R_meta 3 with status := .full }
+
+/-- Battle Prep, yellow. -/
+def IAR_234_Y : CardDef := { battlePrep IAR_234_Y_meta 2 with status := .full }
+
+/-- Battle Prep, blue. -/
+def IAR_235_B : CardDef := { battlePrep IAR_235_B_meta 1 with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
-  IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,
+  IAR_109, IAR_233_R, IAR_234_Y, IAR_235_B, IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,
   IAR_011_R, IAR_012_Y, IAR_013_B, IAR_029_R, IAR_030_Y, IAR_031_B,
-  IAR_040_B, IAR_239_R, IAR_240_Y, IAR_241_B]
+  IAR_040_B, IAR_041_R, IAR_042_Y, IAR_043_B, IAR_047_R, IAR_048_Y, IAR_049_B,
+  IAR_239_R, IAR_240_Y, IAR_241_B]
 
 /-- Logical cards first printed in Usurp the Shadow Throne. -/
 def iarCards : List CardDef :=
