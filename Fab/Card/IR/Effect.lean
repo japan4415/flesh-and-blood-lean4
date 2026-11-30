@@ -129,6 +129,8 @@ inductive Trigger where
   | onAttackHero
   /-- The controller fulfills a Contract by hitting a qualifying hero. -/
   | onCompleteHitContract (criterion : ContractHitFilter)
+  /-- When the controller finishes paying for any activated ability. -/
+  | onActivateAbility
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -521,6 +523,10 @@ inductive ContinuousMod where
   | allowSecondWeaponAttack
   /-- Disease tokens cannot be created under the affected player's control. -/
   | cantCreateDiseaseTokens
+  /-- Increase the resource cost the player pays to play cards and activate abilities. -/
+  | addPaymentCost (amount : Nat)
+  /-- Add this much power per live non-equipment defender on the same attack. -/
+  | addPowerPerNonEquipmentDefender (amount : Int)
 deriving DecidableEq, Repr
 
 end
@@ -543,6 +549,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
 where
   bindPrimitive : Prim → Option Prim
   | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
+  | .createToken (.ownerOfSlot 0) token count =>
+    some (.createToken (.seated hero) token count)
   | .dealDamage kind (.ownerOfSlot 0) amount =>
     let amount := match amount with
       | .arcaneDamageDealtTo (.ownerOfSlot 0) => .arcaneDamageDealtTo (.seated hero)

@@ -26,9 +26,15 @@ def SUP_187_Y : CardDef :=
 def SUP_188_B : CardDef :=
   { WTR.arsenalAttackPower SUP_188_B_meta 5 with status := .full }
 
+/-- Asking for Trouble gives the attacking hero a Vigor token when it defends. -/
+def SUP_140_Y : CardDef :=
+  { WTR.draftCard SUP_140_Y_meta [.triggered .onDefend false none none {
+    body := .prim (.createToken .attackingHero TCC.TCC_107.id 1) }]
+    with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
-  let overrides := [SUP_118_R, SUP_186_R, SUP_187_Y, SUP_188_B]
+  let overrides := [SUP_118_R, SUP_140_Y, SUP_186_R, SUP_187_Y, SUP_188_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.SUP

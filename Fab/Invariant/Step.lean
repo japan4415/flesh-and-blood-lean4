@@ -308,6 +308,7 @@ private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {l
     GameState.OwnerOk.congr hb.2.1 rfl rfl, GameState.RollbackOk.of_none rfl,
     hb.2.2.1, hb.2.2.2.1⟩
 
+set_option maxHeartbeats 1200000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)

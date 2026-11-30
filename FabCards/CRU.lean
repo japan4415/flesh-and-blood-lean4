@@ -106,9 +106,107 @@ def CRU_152_Y : CardDef := { meatAndGreet CRU_152_Y_meta with status := .full }
 /-- Meat and Greet, blue. -/
 def CRU_153_B : CardDef := { meatAndGreet CRU_153_B_meta with status := .full }
 
+/-- Give the hitting attack Go Again for the remainder of its link. -/
+def hittingGoAgain (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }]
+
+/-- Suppress the hit hero's abilities until their next turn ends. -/
+def sleepDart (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .grant (.hero .defendingHero) .loseAllAbilities .untilEndOfNextTurn }]
+
+/-- Soulbead Strike, red. -/
+def CRU_066_R : CardDef :=
+  { hittingGoAgain CRU_066_R_meta with status := .full }
+
+/-- Soulbead Strike, yellow. -/
+def CRU_067_Y : CardDef :=
+  { hittingGoAgain CRU_067_Y_meta with status := .full }
+
+/-- Soulbead Strike, blue. -/
+def CRU_068_B : CardDef :=
+  { hittingGoAgain CRU_068_B_meta with status := .full }
+
+/-- Torrent of Tempo, yellow. -/
+def CRU_070_Y : CardDef :=
+  { hittingGoAgain CRU_070_Y_meta with status := .full }
+
+/-- Torrent of Tempo, blue. -/
+def CRU_071_B : CardDef :=
+  { hittingGoAgain CRU_071_B_meta with status := .full }
+
+/-- Sleep Dart, red. -/
+def CRU_132_R : CardDef :=
+  { sleepDart CRU_132_R_meta with status := .full }
+
+/-- Sleep Dart, yellow. -/
+def CRU_133_Y : CardDef :=
+  { sleepDart CRU_133_Y_meta with status := .full }
+
+/-- Sleep Dart, blue. -/
+def CRU_134_B : CardDef :=
+  { sleepDart CRU_134_B_meta with status := .full }
+
+/-- Pay a random discard as an additional cost while declaring the attack. -/
+def swingFist (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some { extraCosts := [{ cost := .discardRandom 1 }], body := .nop })
+
+/-- Prevent physical damage at its next event, leaving other damage kinds alone. -/
+def blessingOfSerenity (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .prim (.preventNextDamage .controller (.const amount) .thisTurn (some .physical)) })
+
+/-- Optionally load a card face down after a hit while the controller's arsenal is empty. -/
+def pathingHelix (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none (some (.zoneEmpty .controller .arsenal)) {
+    body := .prim (.reload .controller) }]
+
+/-- Swing Fist, Think Later, red. -/
+def CRU_019_R : CardDef :=
+  { swingFist CRU_019_R_meta with status := .full }
+
+/-- Swing Fist, Think Later, yellow. -/
+def CRU_020_Y : CardDef :=
+  { swingFist CRU_020_Y_meta with status := .full }
+
+/-- Swing Fist, Think Later, blue. -/
+def CRU_021_B : CardDef :=
+  { swingFist CRU_021_B_meta with status := .full }
+
+/-- Blessing of Serenity, red. -/
+def CRU_041_R : CardDef :=
+  { blessingOfSerenity CRU_041_R_meta 3 with status := .full }
+
+/-- Blessing of Serenity, yellow. -/
+def CRU_042_Y : CardDef :=
+  { blessingOfSerenity CRU_042_Y_meta 2 with status := .full }
+
+/-- Blessing of Serenity, blue. -/
+def CRU_043_B : CardDef :=
+  { blessingOfSerenity CRU_043_B_meta 1 with status := .full }
+
+/-- Pathing Helix, red. -/
+def CRU_129_R : CardDef :=
+  { pathingHelix CRU_129_R_meta with status := .full }
+
+/-- Pathing Helix, yellow. -/
+def CRU_130_Y : CardDef :=
+  { pathingHelix CRU_130_Y_meta with status := .full }
+
+/-- Pathing Helix, blue. -/
+def CRU_131_B : CardDef :=
+  { pathingHelix CRU_131_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_019_R, CRU_020_Y, CRU_021_B,
+   CRU_041_R, CRU_042_Y, CRU_043_B,
+   CRU_129_R, CRU_130_Y, CRU_131_B,
+   CRU_066_R, CRU_067_Y, CRU_068_B,
+   CRU_070_Y, CRU_071_B,
+   CRU_132_R, CRU_133_Y, CRU_134_B,
    CRU_029_R, CRU_030_Y, CRU_031_B, CRU_038_R, CRU_039_Y, CRU_040_B,
    CRU_142_B, CRU_145_R, CRU_146_Y, CRU_147_B, CRU_148_R, CRU_149_Y, CRU_150_B,
    CRU_151_R, CRU_152_Y, CRU_153_B,

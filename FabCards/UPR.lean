@@ -1,6 +1,7 @@
 module
 
 public import FabCards.UPR.Meta
+public import FabCards.ELE.Meta
 
 @[expose] public section
 
@@ -113,6 +114,21 @@ def UPR_216_Y : CardDef := { healingBalm UPR_216_Y_meta 2 with status := .full }
 /-- Healing Balm, blue. -/
 def UPR_217_B : CardDef := { healingBalm UPR_217_B_meta 1 with status := .full }
 
+/-- Create the printed number of Frostbite tokens for the declared hero. -/
+def arcticIncarceration (base : CardDef) (amount : Nat) : CardDef :=
+  { base with front := { base.front with playEffect := some {
+      targets := [{ kind := .hero }]
+      body := .prim (.createToken (.ownerOfSlot 0) FabCards.ELE.Meta.ELE_111_meta.id amount) } } }
+
+/-- Arctic Incarceration, red. -/
+def UPR_144_R : CardDef := { arcticIncarceration UPR_144_R_meta 3 with status := .full }
+
+/-- Arctic Incarceration, yellow. -/
+def UPR_145_Y : CardDef := { arcticIncarceration UPR_145_Y_meta 2 with status := .full }
+
+/-- Arctic Incarceration, blue. -/
+def UPR_146_B : CardDef := { arcticIncarceration UPR_146_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
@@ -121,7 +137,7 @@ def overrides : List CardDef :=
    UPR_127_R, UPR_128_Y, UPR_129_B,
    UPR_130_R, UPR_131_Y, UPR_132_B,
    UPR_133_R, UPR_134_Y, UPR_135_B,
-   UPR_173_R, UPR_174_Y, UPR_175_B,
+   UPR_144_R, UPR_145_Y, UPR_146_B, UPR_173_R, UPR_174_Y, UPR_175_B,
    UPR_184, UPR_185, UPR_186,
    UPR_206_R, UPR_207_Y, UPR_208_B, UPR_215_R, UPR_216_Y, UPR_217_B]
 

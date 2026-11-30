@@ -3706,7 +3706,8 @@ meta def mageMasterBootsScenario : Option Bool := do
   let (ready, instant) ← earlyPlace withFast p hand quickEffect.id.val
   let activate : Action := ⟨.player p, .activateAbility boots 0 none⟩
   let play (s : GameState) (id : ObjId) := earlySteps s (⟨.player p, .playCard id⟩ :: earlyPass)
-  let waiting (s : GameState) := s.activeEffects.any (·.appliesNextNonAttackGoAgain p)
+  let waiting (s : GameState) := s.activeEffects.any fun effect =>
+    (withFirst.objectFace? first).any (effect.appliesNextNonAttackGoAgain p)
   let paid ← earlySteps ready [activate]
   let granted ← earlySteps paid earlyPass
   let attacking ← earlyAttack granted (.playCard attack)

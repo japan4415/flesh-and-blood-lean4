@@ -160,9 +160,229 @@ def MON_297_Y : CardDef := { minnowism MON_297_Y_meta 2 with status := .full }
 /-- Minnowism, blue. -/
 def MON_298_B : CardDef := { minnowism MON_298_B_meta 1 with status := .full }
 
+/-- Move a hitting attack to Soul and resolve any additional hit effect. -/
+def soulStrike (base : CardDef) (additional : List Effect := []) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .seqL (.prim (.moveCard .self_ .soul .top false) :: additional) }]
+
+/-- Herald of Protection also creates one Spectral Shield on hit. -/
+def protectiveHerald (base : CardDef) : CardDef :=
+  soulStrike base [.prim (.createToken .controller MON_104.id 1)]
+
+/-- Apply a self-modifier while the controller has charged this turn. -/
+def chargedAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.static_ (some .chargedThisTurn) .self_ modifier]
+
+/-- Complete the printed Opt before banishing the resulting top card. -/
+def bloodTribute (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.opt .controller count), .prim (.banishTopDeck .controller 1 false) ] })
+
+/-- Herald of Protection, red. -/
+def MON_014_R : CardDef :=
+  { protectiveHerald MON_014_R_meta with status := .full }
+
+/-- Herald of Protection, yellow. -/
+def MON_015_Y : CardDef :=
+  { protectiveHerald MON_015_Y_meta with status := .full }
+
+/-- Herald of Protection, blue. -/
+def MON_016_B : CardDef :=
+  { protectiveHerald MON_016_B_meta with status := .full }
+
+/-- Herald of Tenacity, red. -/
+def MON_023_R : CardDef :=
+  { soulStrike MON_023_R_meta with status := .full }
+
+/-- Herald of Tenacity, yellow. -/
+def MON_024_Y : CardDef :=
+  { soulStrike MON_024_Y_meta with status := .full }
+
+/-- Herald of Tenacity, blue. -/
+def MON_025_B : CardDef :=
+  { soulStrike MON_025_B_meta with status := .full }
+
+/-- Wartune Herald, red. -/
+def MON_026_R : CardDef :=
+  { soulStrike MON_026_R_meta with status := .full }
+
+/-- Wartune Herald, yellow. -/
+def MON_027_Y : CardDef :=
+  { soulStrike MON_027_Y_meta with status := .full }
+
+/-- Wartune Herald, blue. -/
+def MON_028_B : CardDef :=
+  { soulStrike MON_028_B_meta with status := .full }
+
+/-- Battlefield Blitz, red. -/
+def MON_036_R : CardDef :=
+  { chargedAttack MON_036_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Battlefield Blitz, yellow. -/
+def MON_037_Y : CardDef :=
+  { chargedAttack MON_037_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Battlefield Blitz, blue. -/
+def MON_038_B : CardDef :=
+  { chargedAttack MON_038_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Valiant Thrust, red. -/
+def MON_039_R : CardDef :=
+  { chargedAttack MON_039_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Valiant Thrust, yellow. -/
+def MON_040_Y : CardDef :=
+  { chargedAttack MON_040_Y_meta (.addPower (.const 3)) with status := .full }
+
+/-- Valiant Thrust, blue. -/
+def MON_041_B : CardDef :=
+  { chargedAttack MON_041_B_meta (.addPower (.const 3)) with status := .full }
+
+/-- Illuminate, red. -/
+def MON_072_R : CardDef :=
+  { soulStrike MON_072_R_meta with status := .full }
+
+/-- Illuminate, yellow. -/
+def MON_073_Y : CardDef :=
+  { soulStrike MON_073_Y_meta with status := .full }
+
+/-- Illuminate, blue. -/
+def MON_074_B : CardDef :=
+  { soulStrike MON_074_B_meta with status := .full }
+
+/-- Rising Solartide, red. -/
+def MON_078_R : CardDef :=
+  { soulStrike MON_078_R_meta with status := .full }
+
+/-- Rising Solartide, yellow. -/
+def MON_079_Y : CardDef :=
+  { soulStrike MON_079_Y_meta with status := .full }
+
+/-- Rising Solartide, blue. -/
+def MON_080_B : CardDef :=
+  { soulStrike MON_080_B_meta with status := .full }
+
+/-- Blood Tribute, red. -/
+def MON_215_R : CardDef :=
+  { bloodTribute MON_215_R_meta 3 with status := .full }
+
+/-- Blood Tribute, yellow. -/
+def MON_216_Y : CardDef :=
+  { bloodTribute MON_216_Y_meta 2 with status := .full }
+
+/-- Blood Tribute, blue. -/
+def MON_217_B : CardDef :=
+  { bloodTribute MON_217_B_meta 1 with status := .full }
+
+/-- Strengthen the next attack action and give it a hit trigger that moves the card. -/
+def nextAttackHitMove (base : CardDef) (bonus : Int) (zone : ZoneRef) (pos : DeckPos) : CardDef :=
+  let target := ModScope.nextAttack .attackAction
+  let hit := Effect.prim (.moveCard .self_ zone pos false)
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant target (.addPower (.const bonus)) .thisTurn,
+    .grant target (.grantTrigger .onHit none hit) .thisTurn ] })
+
+/-- Allow this attack action to be played from its own face-up banishment. -/
+def banishedAttack (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .playableFromBanished]
+
+/-- Add the printed power while fewer than two non-equipment cards are defending. -/
+def stonyWoottonhog (base : CardDef) (bonus : Int) : CardDef :=
+  WTR.draftCard base [.static_ (some (.defendedByFewerNonEquip 2)) .self_ (.addPower (.const bonus))]
+
+/-- Add one power for each non-equipment card defending this attack. -/
+def surgingMilitia (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.addPowerPerNonEquipmentDefender 1)]
+
+/-- Seek Enlightenment, red. -/
+def MON_081_R : CardDef :=
+  { nextAttackHitMove MON_081_R_meta 3 .soul .top with status := .full }
+
+/-- Seek Enlightenment, yellow. -/
+def MON_082_Y : CardDef :=
+  { nextAttackHitMove MON_082_Y_meta 2 .soul .top with status := .full }
+
+/-- Seek Enlightenment, blue. -/
+def MON_083_B : CardDef :=
+  { nextAttackHitMove MON_083_B_meta 1 .soul .top with status := .full }
+
+/-- Ghostly Visit, red. -/
+def MON_203_R : CardDef :=
+  { banishedAttack MON_203_R_meta with status := .full }
+
+/-- Ghostly Visit, yellow. -/
+def MON_204_Y : CardDef :=
+  { banishedAttack MON_204_Y_meta with status := .full }
+
+/-- Ghostly Visit, blue. -/
+def MON_205_B : CardDef :=
+  { banishedAttack MON_205_B_meta with status := .full }
+
+/-- Void Wraith, red. -/
+def MON_209_R : CardDef :=
+  { banishedAttack MON_209_R_meta with status := .full }
+
+/-- Void Wraith, yellow. -/
+def MON_210_Y : CardDef :=
+  { banishedAttack MON_210_Y_meta with status := .full }
+
+/-- Void Wraith, blue. -/
+def MON_211_B : CardDef :=
+  { banishedAttack MON_211_B_meta with status := .full }
+
+/-- Stony Woottonhog, red. -/
+def MON_284_R : CardDef :=
+  { stonyWoottonhog MON_284_R_meta 1 with status := .full }
+
+/-- Stony Woottonhog, yellow. -/
+def MON_285_Y : CardDef :=
+  { stonyWoottonhog MON_285_Y_meta 1 with status := .full }
+
+/-- Stony Woottonhog, blue. -/
+def MON_286_B : CardDef :=
+  { stonyWoottonhog MON_286_B_meta 1 with status := .full }
+
+/-- Surging Militia, red. -/
+def MON_287_R : CardDef :=
+  { surgingMilitia MON_287_R_meta with status := .full }
+
+/-- Surging Militia, yellow. -/
+def MON_288_Y : CardDef :=
+  { surgingMilitia MON_288_Y_meta with status := .full }
+
+/-- Surging Militia, blue. -/
+def MON_289_B : CardDef :=
+  { surgingMilitia MON_289_B_meta with status := .full }
+
+/-- Warmonger's Recital, red. -/
+def MON_299_R : CardDef :=
+  { nextAttackHitMove MON_299_R_meta 3 .deck .bottom with status := .full }
+
+/-- Warmonger's Recital, yellow. -/
+def MON_300_Y : CardDef :=
+  { nextAttackHitMove MON_300_Y_meta 2 .deck .bottom with status := .full }
+
+/-- Warmonger's Recital, blue. -/
+def MON_301_B : CardDef :=
+  { nextAttackHitMove MON_301_B_meta 1 .deck .bottom with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   MON_081_R, MON_082_Y, MON_083_B,
+   MON_203_R, MON_204_Y, MON_205_B,
+   MON_209_R, MON_210_Y, MON_211_B,
+   MON_284_R, MON_285_Y, MON_286_B,
+   MON_287_R, MON_288_Y, MON_289_B,
+   MON_299_R, MON_300_Y, MON_301_B,
+   MON_014_R, MON_015_Y, MON_016_B,
+   MON_023_R, MON_024_Y, MON_025_B,
+   MON_026_R, MON_027_Y, MON_028_B,
+   MON_036_R, MON_037_Y, MON_038_B,
+   MON_039_R, MON_040_Y, MON_041_B,
+   MON_072_R, MON_073_Y, MON_074_B,
+   MON_078_R, MON_079_Y, MON_080_B,
+   MON_215_R, MON_216_Y, MON_217_B,
    MON_110_R, MON_111_Y, MON_112_B, MON_296_R, MON_297_Y, MON_298_B,
    MON_263_R, MON_264_Y, MON_265_B, MON_269_R, MON_270_Y, MON_271_B,
    MON_275_R, MON_276_Y, MON_277_B, MON_278_R, MON_279_Y, MON_280_B,

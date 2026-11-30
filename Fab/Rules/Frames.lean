@@ -345,18 +345,41 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ s.zone (.player p .banished)
 
-/-- A face-up banished card requires a live play permission belonging to this player (CR 5.1.1a). -/
-def canPlayFromBanished (s : GameState) (p : PlayerId) (id : ObjId)
+/-- A face-up banished card needs an applicable origin permission (CR 5.1.1a). -/
+def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
     (asInstant : Bool := false) : Bool :=
-  (s.zone (.player p .banished)).contains id &&
-    (s.obj? id).any (fun obj => !obj.faceDown) &&
-    s.activeEffects.any fun effect =>
-      effect.controller == p && effect.target == .obj id &&
+  let printed := !asInstant &&
+    (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
+    (s.objectFace? id).any fun face =>
+      face.abilities.contains (.static_ none .self_ .playableFromBanished)
+  let granted := s.activeEffects.any fun effect =>
+    effect.controller == p && effect.target == .obj id &&
       match effect.op with
       | .allowBanishedPlayAsInstant _ => true
       | .allowBanishedPlay attack =>
         !asInstant && attack.all (fun source => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)) == some source)
       | _ => false
+  (s.zone (.player p .banished)).contains id &&
+    (s.obj? id).any (fun obj => !obj.faceDown) && (printed || granted)
+
+/-- Check Rune Gate using only face-up Runechants the acting player currently controls (CR 8.3.27). -/
+def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
+  (s.zone (.player p .banished)).contains id &&
+    (s.obj? id).any (fun card => !card.faceDown && card.owner == p) &&
+    (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.keywords.contains .runeGate) &&
+    (s.objectFace? id).any fun face =>
+      face.cost.any fun cost =>
+        let runechants := ((installedArenaZones s).flatMap s.zone).countP fun source =>
+          (s.obj? source).any (fun token => !token.faceDown) &&
+            (s.characteristics source).any fun chars =>
+              chars.controller == p && chars.name == "Runechant"
+        decide (cost.resources ≤ runechants)
+
+/-- Check origin permission, or a specific grant to play the banished card at instant speed. -/
+def canPlayFromBanished (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false) : Bool :=
+  (s.zone (.player p .banished)).contains id &&
+    (s.obj? id).any (fun object => !object.faceDown) &&
+    (hasBanishedPlayPermission s p id asInstant || (!asInstant && canRuneGate s p id))
 
 /-- Resource discount granted by this player's instant-speed permission for a banished card. -/
 def banishedPlayDiscount (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
@@ -537,6 +560,18 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
       | _ => total
     else total) (Int.ofNat base)).toNat
 
+/-- Read payment surcharges from currently functional installed cards. -/
+def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
+  ((installedArenaZones s).flatMap s.zone).foldl (fun total source =>
+    if (s.obj? source).any (fun object => !object.faceDown) &&
+        (s.characteristics source).any (fun chars => chars.controller == p && !chars.abilitiesLost) then
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      abilities.foldl (fun running ability =>
+        match ability with
+        | .static_ none (.player .controller) (.addPaymentCost amount) => running + amount
+        | _ => running) total
+    else total) 0
+
 /-- Add the increases applying to every card play and activation by this player (CR 5.1.7, 5.2.2b). -/
 def paymentResourceSurcharge (s : GameState) (p : PlayerId) : Nat :=
   s.activeEffects.foldl (fun total effect =>
@@ -545,7 +580,7 @@ def paymentResourceSurcharge (s : GameState) (p : PlayerId) : Nat :=
       let active := effect.duration != .whileSourceInArena ||
         ((activationArenaZones s).flatMap s.zone).contains effect.source
       if player == p && !effect.waitsForNextTurn && active then total + amount else total
-    | _, _ => total) 0
+    | _, _ => total) (installedPaymentSurcharge s p)
 
 /-- Count face-up permanents with a given card ID using their effective controller. -/
 def controlledPermanentCount (s : GameState) (p : PlayerId) (card : CardId) : Nat :=
@@ -647,7 +682,9 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let discount := ((s.layerMeta.get? layerId.n).map (·.banishedResourceDiscount)).getD 0
   let printedLimit := card.bind fun c =>
     if c.front.xCostFactor > 0 then some (printedXLimit s p c discount) else none
-  if let some limit := printedLimit then
+  if let some alternate := (s.layerMeta.get? layerId.n).bind (·.runeGateAlternative) then
+    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.runeGate alternate)
+  else if let some limit := printedLimit then
     .chooseVariableResources p layerId fromArsenal modeIdx cost limit false
   else if face.any (fun face => face.keywords.contains .boost) && !(s.zone (.player p .deck)).isEmpty then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost .boost
@@ -1140,6 +1177,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .grant (.firstAttackNextTurn (.seated p)) mod dur
   | .grant (.firstActionNextTurn .defendingHero) mod dur =>
     .grant (.firstActionNextTurn (.seated p)) mod dur
+  | .unlessPayResources .defendingHero amount declined =>
+    .unlessPayResources (.seated p) amount (declined.bindDefendingHero p)
   | .seq effects => .seq (effects.bindDefendingHero p)
   | .chooseOne effects => .chooseOne (effects.bindDefendingHero p)
   | .may body done => .may (body.bindDefendingHero p) (done.bindDefendingHero p)
@@ -1352,13 +1391,19 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
     let printed := ((s.objectFace? source).map (·.abilities)).getD []
     collectCardTriggers s source controller fromArsenal (printed ++ granted) (onAttack source)
 
+/-- Read the announced layer's unmodified cost, including any chosen X (CR 2.2.4, 5.1.3). -/
+def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :=
+  let x := ((s.layerMeta.get? layer.n).bind (·.variableResources)).getD 0
+  { face with cost := face.cost.map fun cost =>
+      { cost with resources := cost.resources + face.xCostFactor * x } }
+
 /-- Read the face used to match a pending attack and whether the attack is a proxy (CR 1.4.3a). -/
 def attackLayerFace? (s : GameState) (layerId : ObjId) : Option (CardFace × Bool) :=
   match (s.obj? layerId).map Object.kind with
   | some (.attackProxy source _) => (s.objectFace? source).map fun face => (face, true)
   | some (.card _ _) => do
     let face ← s.objectFace? layerId
-    if face.hasType .action && face.hasSubtype .attack then some (face, false) else none
+    if face.hasType .action && face.hasSubtype .attack then some (announcedFace s layerId face, false) else none
   | _ => none
 
 /-- Apply matching attack modifiers after successful payment. Card-cost filters read
@@ -1457,12 +1502,15 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
 def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) : List (PendingTrigger × Bool) :=
-  match s.objectFace? layerId with
-  | none => []
-  | some face =>
-    installedCardTriggers s p fun
-      | .onPlayCard filter => cardFaceMatches filter face
-      | _ => false
+  match (s.obj? layerId).map Object.kind with
+  | some (.attackProxy _ _) => installedCardTriggers s p (· == .onActivateAbility)
+  | _ =>
+    match s.objectFace? layerId with
+    | none => []
+    | some face =>
+      installedCardTriggers s p fun
+        | .onPlayCard filter => cardFaceMatches filter face
+        | _ => false
 
 /-- Collect a card's abilities after it becomes a defender on the active link (CR 7.0.5a). -/
 def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
@@ -1596,9 +1644,15 @@ def bindNextArcaneCard (effects : List ContinuousEffect) (p : PlayerId)
       else effect
     | _, _ => effect
 
-/-- Whether this permission is waiting for the player's next non-attack action. -/
-def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p : PlayerId) : Bool :=
-  effect.target == .player p && !effect.waitsForNextTurn && effect.op == .nextNonAttackActionGoAgain
+/-- Whether this Go Again effect is consumed by the paid non-attack action. -/
+def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p : PlayerId)
+    (face : CardFace) : Bool :=
+  !effect.waitsForNextTurn &&
+    match effect.target, effect.op with
+    | .player player, .nextNonAttackActionGoAgain => player == p
+    | .nextAttackCard filter, .grantKeyword .goAgain =>
+      effect.controller == p && !filter.isWeaponAttack && cardFaceMatches filter face
+    | _, _ => false
 
 /-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
 def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool) : Option CombatChain :=
@@ -1614,7 +1668,9 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
   let isAttack := card.any (fun c => c.front.hasSubtype .attack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
   let nonAttack := card.any (fun c => c.front.hasType .action && !c.front.hasSubtype .attack)
-  let grantedGoAgain := nonAttack && s.activeEffects.any (·.appliesNextNonAttackGoAgain p)
+  let consumesGoAgain (effect : ContinuousEffect) : Bool :=
+    nonAttack && card.any (fun c => effect.appliesNextNonAttackGoAgain p (announcedFace s layerId c.front))
+  let grantedGoAgain := s.activeEffects.any consumesGoAgain
   let hasGoAgain :=
     (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain || grantedGoAgain) &&
     !isAttack && s.active == some p && layerCanGainGoAgain s layerId p
@@ -1632,6 +1688,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
       attackTarget := (s.layerMeta.get? layerId.n).bind (·.attackTarget)
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       livingCardTarget := (s.layerMeta.get? layerId.n).bind (·.livingCardTarget)
+      runeGated := (s.layerMeta.get? layerId.n).any (·.runeGated)
       variableResources := (s.layerMeta.get? layerId.n).bind (·.variableResources)
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
         (fun info => info.payAdditionalResources || info.additionalCostPaid || info.variableResources.isSome)
@@ -1654,7 +1711,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
       | _ => none
     else some effect
   let remainingEffects := if grantedGoAgain then
-    remainingEffects.filter (fun effect => !effect.appliesNextNonAttackGoAgain p)
+    remainingEffects.filter (fun effect => !consumesGoAgain effect)
     else remainingEffects
   let isAction := card.any (fun c => c.front.hasType .action) ||
     (s.obj? layerId).any (fun obj => match obj.kind with | .attackProxy _ _ => true | _ => false)
@@ -1948,21 +2005,23 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
-  let flush := if paid.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let isWeaponAttack := (paid.obj? layerId).any fun layer =>
     match layer.kind with
     | .attackProxy _ _ => true
     | _ => false
   let finished := if isWeaponAttack then
       finishPaidPlay paid p layerId false none rest
-    else { paid with
-      combat := combatAfterPayment paid p payment.isAttackReaction
-      activatedThisTurn := uses
-      activeEffects := if payment.isAction then effectsAfterPayingAction paid.activeEffects p
-        else paid.activeEffects
-      layerMeta := paid.layerMeta.insert layerId.n { info with activationPayment := none }
-      playRollback := none
-      pending := flush ++ (.priority p 0 :: rest) }
+    else
+      let queued := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
+      let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      { queued with
+        combat := combatAfterPayment queued p payment.isAttackReaction
+        activatedThisTurn := uses
+        activeEffects := if payment.isAction then effectsAfterPayingAction queued.activeEffects p
+          else queued.activeEffects
+        layerMeta := queued.layerMeta.insert layerId.n { info with activationPayment := none }
+        playRollback := none
+        pending := flush ++ (.priority p 0 :: rest) }
   return (finished, events)
 
 /-- Announce an activation and enter the normal asset payment procedure (CR 5.2.2). -/
@@ -2176,9 +2235,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let printedCost := match selected with
         | some c => modifiedCardPlayCost s p c (banishedDiscount := discount) (baseCost := baseCost)
         | none => {}
-      let cost := if asInstant || canPlayFromBanished s p id true then
-          { printedCost with actionPoints := 0 }
-        else printedCost
+      let instantSpeed := asInstant || canPlayFromBanished s p id true
+      let timed (value : AssetCost) : AssetCost :=
+        if instantSpeed then { value with actionPoints := 0 } else value
+      let canGate := canRuneGate s p id
+      let mustGate := canGate && !hasBanishedPlayPermission s p id
+      let gatedCost := selected.map fun card => timed (modifiedCardPlayCost s p card
+        (replaceBaseResources := true) (baseCost := baseCost))
+      let cost := if mustGate then gatedCost.getD (timed printedCost) else timed printedCost
       let modes := match selected with | some c => cardModeCount c | none => 0
       let isAtkCard := match selected with
         | some c => c.front.hasType .action && c.front.hasSubtype .attack
@@ -2189,8 +2253,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       | some (board, layerId) =>
         let declaration := if original.any (·.splitRight.isSome) then some mode else none
         let moved := updateSingleObject board layerId (fun obj => { obj with splitPlay := declaration })
-        let layerMeta := if discount = 0 then moved.layerMeta else
-          moved.layerMeta.insert layerId.n { controller := p, banishedResourceDiscount := discount }
+        let layerMeta := if discount = 0 && !canGate then moved.layerMeta else
+          moved.layerMeta.insert layerId.n {
+            controller := p
+            banishedResourceDiscount := if mustGate then 0 else discount
+            runeGated := mustGate
+            runeGateAlternative := if canGate && !mustGate then gatedCost else none }
         let s1 := { moved with layerMeta }
         let effects := if fromArsenal then s1.activeEffects.map (·.followArsenalCard id layerId)
           else s1.activeEffects
@@ -2355,14 +2423,21 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             { modifiedCardPlayCost s p card n (d + 1) with actionPoints := cost.actionPoints }
           | _, _ => { cost with resources := cost.resources + n }
         | .boost => cost
-        | .handCardInsteadOfResources adjusted => if accept then adjusted else cost
+        | .handCardInsteadOfResources adjusted | .runeGate adjusted => if accept then adjusted else cost
       let declared := match extra with
         | .resources _ => { info with payAdditionalResources := accept }
         | .boost => { info with boostChosen := accept }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
-      some ({ s with
-                layerMeta := s.layerMeta.insert layerId.n declared
-                pending := .playPayCost p layerId fromArsenal modeIdx total :: rest }, [])
+        | .runeGate _ =>
+          { info with
+            runeGateAlternative := none
+            runeGated := accept
+            banishedResourceDiscount := if accept then 0 else info.banishedResourceDiscount }
+      let recorded := { s with layerMeta := s.layerMeta.insert layerId.n declared }
+      let next := match extra with
+        | .runeGate _ => cardPaymentFrame recorded p layerId fromArsenal modeIdx total
+        | _ => .playPayCost p layerId fromArsenal modeIdx total
+      some ({ recorded with pending := next :: rest }, [])
     else
       none
   | .chooseOptionalPlayCost p _ _ _ _ _ :: rest, .player q, .cancelPlay =>

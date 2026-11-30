@@ -111,6 +111,10 @@ structure LayerInfo where
   triggerOpposingHero : Option PlayerId := none
   /-- An announced living-card target, rechecked when the card resolves. -/
   livingCardTarget : Option ObjId := none
+  /-- Was Rune Gate declared to play this layer from banishment (CR 8.3.27a). -/
+  runeGated : Bool := false
+  /-- The waived base cost when another banished play permission also exists. -/
+  runeGateAlternative : Option AssetCost := none
 deriving DecidableEq, Repr
 
 /-- A resolved arcane damage event credited to its originating effect. -/
@@ -746,6 +750,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.transcendedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .transcendedThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.transcendedThisTurn, EffectOp.addPower amount)
+    | .static_ (some .chargedThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.chargedThisTurn, EffectOp.addPower amount)
+    | .static_ (some .chargedThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.chargedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .banishedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.banishedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .banishedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
@@ -791,6 +799,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .transcendedThisTurn =>
             s.transcendedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .chargedThisTurn =>
+            s.chargedThisTurn.contains base.controller &&
+              ((s.zone .stack).contains id ||
+                s.combat.any (fun chain => chain.links.any (·.attack == some id)))
           | .banishedSixPowerThisTurn =>
             s.banishedSixPowerThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)

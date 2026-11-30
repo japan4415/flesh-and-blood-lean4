@@ -1,6 +1,12 @@
 module
 
+import FabCards.ELE
+import FabCards.EVR
+import FabCards.UPR
 import FabTest.CruSimulationFixtures
+meta import FabCards.ELE
+meta import FabCards.EVR
+meta import FabCards.UPR
 meta import FabTest.CruSimulationFixtures
 
 /-! # Tales of Aria Frostbite payment windows and lifetime -/
@@ -9,12 +15,7 @@ namespace FabTest.EleFrostbiteSimulations
 
 open Fab FabTest.CruSimulationFixtures
 
-private def frost : CardDef :=
-  let destroy : EffectDef := { body := .prim (.destroy .self_) }
-  { id := ⟨"simulation-stacking-frost-taxes"⟩
-    front := { name := "Test cost-increasing token", types := [.token], subtypes := [.aura],
-               abilities := [.triggered (.onPlayCard .any) false none none destroy,
-                 .triggered .onStartOfEndPhase false none none destroy] } }
+private def frost := FabCards.ELE.ELE_111
 
 private def tokens (state : GameState) : List ObjId :=
   (state.zone (.player payer .permanent)).filter fun id => (state.cardDefOf? id).any (·.id == frost.id)
@@ -25,13 +26,7 @@ private def board (otherCards : List CardDef) (count : Nat) : GameState :=
       turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority payer 0] }
   let funded := ((initial.setLife payer 30).setLife opponent 30).setPool payer { resources := 8, actionPoints := 1 }
   let ready := funded.setPool opponent { resources := 2 }
-  let created := (execPrim ready payer ⟨0⟩ [] (.createToken .controller frost.id count)).1
-  let taxes : List ContinuousEffect := (tokens created).zipIdx.map fun (source, index) =>
-    let time := created.nextTimestamp + index
-    { id := time, source, controller := payer, target := .player payer, op := .addCostRes 1
-      duration := .whileSourceInArena, timestamp := ⟨time⟩ }
-  { created with activeEffects := created.activeEffects ++ taxes
-                 nextTimestamp := created.nextTimestamp + taxes.length }
+  createTokens ready payer frost.id count
 
 private def stack (state : GameState) (turnPlayer : PlayerId) : Option GameState :=
   let choices := state.pendingTriggers.map fun trigger => Action.mk (.player payer) (.pickTrigger trigger.id)
@@ -101,24 +96,69 @@ private def activationAndEnd (count : Nat) : Option Bool := do
   let paid ← runActions ready [action]
   let layer ← (paid.zone .stack).head?
   let activationPaid := (paid.layerMeta.get? layer.n).any (fun info => info.activationPayment.isNone)
-  let candidates := (tokens paid).map fun source =>
-    let trigger : PendingTrigger :=
-      { id := 0, source, controller := payer, sourceLki := captureLki paid source payer
-        effect := .prim (.destroy .self_) }
-    (trigger, false)
-  let queued := if activationPaid then queueCardTriggers paid candidates else paid
-  let (afterActivation, _) ← (advance 64 { queued with pending := .flushTriggers :: queued.pending } []).toOption
-  let stacked ← stack afterActivation payer
+  let stacked ← stack paid payer
   let consumed ← runActions stacked ((List.replicate (count + 1) passBoth).flatten)
   let theirEnd := { ready with active := some opponent, pending := [.endPhaseStart opponent] }
   let (passed, _) ← (advance 64 theirEnd []).toOption
   let (ourEnd, _) ← (advance 64 { ready with pending := [.endPhaseStart payer] } []).toOption
   let expired ← stack ourEnd payer
   return activationPaid && paid.activatedThisTurn.contains (equip, 0) &&
-    (paid.poolOf payer).resources == 7 - count && afterActivation.pendingTriggers.length == count &&
+    (paid.poolOf payer).resources == 7 - count && paid.pendingTriggers.length == count &&
     (tokens consumed).isEmpty && (tokens passed).length == count &&
     ourEnd.pendingTriggers.length == count && (tokens expired).isEmpty
 
 #guard [1, 2].all fun count => activationAndEnd count == some true
+
+private def arctic (card : CardDef) (target : PlayerId) (amount : Nat) : Option Bool := do
+  let (s, source) ← placeInHand (board [card] 0) payer card
+  let offered ← runActions s [⟨.player payer, .playCard source⟩]
+  let choose : Action := ⟨.player payer, .pickHeroTarget target⟩
+  let resolved ← runActions offered (choose :: passBoth)
+  let other := if target == payer then opponent else payer
+  return (legalActions offered).contains choose &&
+    controlledPermanentCount resolved target frost.id == amount &&
+    controlledPermanentCount resolved other frost.id == 0 &&
+    paymentResourceSurcharge resolved target == amount
+
+#guard [(FabCards.UPR.UPR_144_R, 3), (FabCards.UPR.UPR_145_Y, 2), (FabCards.UPR.UPR_146_B, 1)].all
+  fun (card, amount) => arctic card payer amount == some true && arctic card opponent amount == some true
+
+private def arcticHit (attack frozenDefense : CardDef) (defend : Bool) : Option Bool := do
+  let (withAttack, source) ← placeInHand (board [attack, frozenDefense] 0) payer attack
+  let (s, shield) ← placeCard withAttack opponent .weapon frozenDefense
+  let defending ← runActions s (⟨.player payer, .playCard source⟩ :: (passBoth ++ passBoth))
+  let blocks := if defend then [⟨.player opponent, .defendCard shield⟩] else []
+  let relevant := if defend then [] else passBoth ++ passBoth
+  let waiting ← runActions defending (blocks ++ (⟨.player opponent, .defendDone⟩ :: relevant))
+  let [trigger] ← some waiting.pendingTriggers | none
+  let ready ← runActions waiting [⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player trigger.controller, .pickTrigger trigger.id⟩]
+  let resolved ← runActions ready passBoth
+  let chilled := if defend then payer else opponent
+  let unaffected := if defend then opponent else payer
+  return paymentResourceSurcharge resolved chilled == 1 &&
+    controlledPermanentCount resolved chilled frost.id == 1 &&
+    controlledPermanentCount resolved unaffected frost.id == 0
+
+#guard [FabCards.ELE.ELE_157_R, FabCards.ELE.ELE_158_Y, FabCards.ELE.ELE_159_B].all fun card =>
+  arcticHit card FabCards.EVR.EVR_018 false == some true
+
+private def plainAttack : CardDef :=
+  { id := ⟨"frostbite-stalagmite-test-attack"⟩
+    front := { name := "Attack fixture", types := [.action], subtypes := [.attack]
+               cost := some { actionPoints := 1 }, power := some 5 } }
+
+#guard arcticHit plainAttack FabCards.EVR.EVR_018 true == some true
+
+private def weaponTriggers : Option Bool := do
+  let weapon := FabCards.WTR.WTR_115
+  let (s, source) ← placeCard (board [weapon] 2) payer .weapon weapon
+  let paid ← runActions s [⟨.player payer, .attackWeapon source⟩]
+  let locked := (paid.poolOf payer).resources == 5 && paid.pendingTriggers.length == 2
+  let ready ← stack paid payer
+  let resolved ← runActions ready (passBoth ++ passBoth)
+  return locked && (tokens resolved).isEmpty && (resolved.poolOf payer).resources == 5
+
+#guard weaponTriggers == some true
 
 end FabTest.EleFrostbiteSimulations
