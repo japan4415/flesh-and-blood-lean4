@@ -1230,6 +1230,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
+  | .banishChosen .defendingHero zone optional classify yes no =>
+    .banishChosen (.seated p) zone optional classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
   | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
   | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
@@ -1776,6 +1778,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
   let info : LayerInfo :=
     { controller := p
       fromArsenal := fromArsenal
+      fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       modeIdx := modeIdx
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
@@ -1935,6 +1938,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .anyWeapon => ((activationArenaZones s).flatMap s.zone).contains id && matchesFace .weapon none
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
+  | .cardInZone .controller .banished => matchesBanishedAction s p spec.filter id
   | _ => false
 
 /-- Check a declared graveyard target against its public location and card filter (CR 1.8). -/
@@ -1978,6 +1982,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .weapon _ | .anyWeapon => some (.prim (.sharpen (.declared id)))
     | _ => none
+  | .prim (.permitBanishedAction (.slot 0)) =>
+    if spec.kind == .cardInZone .controller .banished then
+      some (.prim (.permitBanishedAction (.declared id)))
+    else none
   | _ => none
 
 /-- Bind the required declared hero, attack, or weapon of an activated effect (CR 5.2.2b). -/
@@ -2033,7 +2041,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       entry.cost == .tapSource || entry.cost == .tapHero
     let extra := allCosts.filter (!isTap ·)
     let discard := allCosts == [{ cost := .discardSelf }]
-    if fromHand != discard || (fromHand && (speed != .instant || obj.owner != p)) then none else
+    let banishHand := allCosts == [{ cost := .banishSelfFromHand }]
+    let handCost := discard || banishHand
+    if fromHand != handCost || (fromHand && (speed != .instant || obj.owner != p)) then none else
     let tap ← match allCosts.filter isTap with
       | [] => some none
       | [{ cost := .tapSource, optional := false, cond := none }] => some (some source)
@@ -2060,7 +2070,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         !activationConditionMet s p condition ||
         (once && s.activatedThisTurn.contains (source, index)) ||
         !tap.all (canPayTapCost s p) ||
-        !(extra.isEmpty || discard || destroy || canRemove || arsenalCard.isSome || surcharge.isSome) ||
+        !(extra.isEmpty || handCost || destroy || canRemove || arsenalCard.isSome || surcharge.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack then none else
     let (body, declared, graveyard) ← match activationGraveyardTargetSpecs? effect with
@@ -2076,8 +2086,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         let (body, declared) ← activationResolution? s p effect (if turnArsenalFaceUp then none else target)
         some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard, tap))
-  let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard, tap) := terms
+    some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard, tap, banishHand))
+  let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard, tap, banishHand) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -2090,7 +2100,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
-        tapTarget := tap.map (p, ·) }
+        tapTarget := tap.map (p, ·), banishHandSource := banishHand }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
   else none
 
@@ -2114,11 +2124,18 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
           | none =>
             let ids := match effect.targets with
               | [{ kind := .hero, .. }] | [{ kind := .opposingHero, .. }] => activationHeroTargetIds s
+              | [{ kind := .cardInZone .controller .banished, .. }] => s.zone (.player p .banished)
               | _ => (activationTargetZones s).flatMap s.zone
             ids.map fun id => (source, index, some id, none)
       | _ => []
   candidates.filter fun (source, index, target, secondTarget) =>
     (activationPlan? s p source index target secondTarget).isSome
+
+/-- Move the reserved hand source to the required destination when paying its effect-cost. -/
+def payHandSource (s : GameState) (p : PlayerId) (source : ObjId) (banishSource : Bool) :
+    GameState × List Event :=
+  let selected := (s.zone (.player p .hand)).filter (· == source)
+  if banishSource then banishManyObjs s p false selected else discardManyObjs s p selected
 
 /-- Pay the cost taken from an activation's source before returning priority (CR 5.2.2b). -/
 def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
@@ -2133,7 +2150,7 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
   | none =>
     match payment.origin with
     | .player p .hand =>
-      let (paid, events) := discardManyObjs s p [payment.source]
+      let (paid, events) := payHandSource s p payment.source payment.banishHandSource
       if events.isEmpty then none else some (queueRuleEventTriggers paid events, events)
     | _ =>
       if !payment.destroySource then
@@ -2216,6 +2233,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       match spec.kind with
       | .weapon _ | .anyWeapon => [.targetedWeapon layerId id]
       | .hero | .opposingHero => (activationHeroTarget? s id).toList.map (.targetedHero layerId)
+      | .cardInZone .controller .banished => [.targetedBanishedAction layerId id]
       | _ => [.targetedAttack layerId id]))
 
 /-- The scope of a deck-search play permission (CR 5.1.1a). -/
@@ -2295,11 +2313,25 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
         let timestamp := entered.nextTimestamp + permissions.length + index
         { id := timestamp, source, controller := p, target := .arsenalCard id
           op := .addPower amount, timestamp := ⟨timestamp⟩ }
+  let continuation := search.bind (·.banishContinuation)
+  let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
+    let branch := if (entered.objectFace? id).any (cardFaceMatches plan.classify) then plan.ifMatches
+      else plan.otherwise
+    Frame.run plan.controller plan.source plan.fromArsenal plan.env [branch]).toList
+  let powerSix := { CardFilter.any with minPower := some 6 }
+  let banishedSix := (continuation.map (·.controller)).filter fun _ =>
+    banished.any fun id => (entered.objectFace? id).any (cardFaceMatches powerSix)
+  let sixPowerHistory := match banishedSix with
+    | some player => if entered.banishedSixPowerThisTurn.contains player then entered.banishedSixPowerThisTurn
+      else player :: entered.banishedSixPowerThisTurn
+    | none => entered.banishedSixPowerThisTurn
   let finished := { entered with
-    pending := shuffle ++ placeOnTop ++ bottomSelection ++ draw ++ rest
+    pending := shuffle ++ placeOnTop ++ bottomSelection ++ draw ++ afterBanish ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses
+    banishedSixPowerThisTurn := sixPowerHistory
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length }
-  let recorded := revealed ++ events ++ banished.map (fun id => .banished p id false)
+  let recorded := revealed ++ events ++ banished.map (fun id =>
+    .banished p id false (continuation.map (·.controller)))
   (queueRuleEventTriggers finished recorded (resolvingActionOrActivation s rest), recorded)
 
 /-- Add a triggered layer with its declared targets, then continue trigger ordering (CR 6.6.6). -/
@@ -2401,6 +2433,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = q ∧ canPlayCard s p id asInstant mode = true then
       let fromArsenal := id ∈ s.zone (.player p .arsenal)
       let srcZone := (s.locate id).getD (.player p .hand)
+      let fromBanished := match srcZone with | .player _ .banished => true | _ => false
       let snap := s.snapshot
       let discount := banishedPlayDiscount s p id
       let original := s.baseCardDefOf? id
@@ -2428,9 +2461,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       | some (board, layerId) =>
         let declaration := if original.any (·.splitRight.isSome) then some mode else none
         let moved := updateSingleObject board layerId (fun obj => { obj with splitPlay := declaration })
-        let layerMeta := if discount = 0 && !canGate then moved.layerMeta else
+        let layerMeta := if discount = 0 && !canGate && !fromBanished then moved.layerMeta else
           moved.layerMeta.insert layerId.n {
             controller := p
+            fromBanished
             banishedResourceDiscount := if mustGate then 0 else discount
             runeGated := mustGate
             runeGateAlternative := if canGate && !mustGate then gatedCost else none }

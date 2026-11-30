@@ -281,8 +281,40 @@ def DYN_105_Y : CardDef := { controlledDriverDiscount DYN_105_Y_meta with status
 /-- Jump Start, blue. -/
 def DYN_106_B : CardDef := { controlledDriverDiscount DYN_106_B_meta with status := .full }
 
+/-- Add printed power while this arrow has an aim counter. -/
+def aimedArrow (base : CardDef) (power : Nat) (disease : Option CardId := none) : CardDef :=
+  let bonus := Ability.static_ (some (.not_ (.sourceCounterLt .aim 1))) .self_ (.addPower (.const power))
+  let hit := disease.toList.map fun id => Ability.triggered .onHitHero false none none {
+    body := .prim (.createToken .defendingHero id 1) }
+  WTR.draftCard base (bonus :: hit)
+
+/-- At the start of turn, opt and load the revealed arrow face up with aim if possible. -/
+def focusBlessing (base : CardDef) (count : Nat) : CardDef :=
+  blessing base (.seqL [.prim (.opt .controller count),
+    .prim (.revealTopToArsenalIf .controller { subtypes := [.arrow] } true)])
+
+/-- Blessing of Focus, red. -/
+def DYN_159_R : CardDef := { focusBlessing DYN_159_R_meta 3 with status := .full }
+
+/-- Blessing of Focus, yellow. -/
+def DYN_160_Y : CardDef := { focusBlessing DYN_160_Y_meta 2 with status := .full }
+
+/-- Blessing of Focus, blue. -/
+def DYN_161_B : CardDef := { focusBlessing DYN_161_B_meta 1 with status := .full }
+
+/-- Long Shot, red. -/
+def DYN_165_R : CardDef := { aimedArrow DYN_165_R_meta 2 with status := .full }
+
+/-- Long Shot, yellow. -/
+def DYN_166_Y : CardDef := { aimedArrow DYN_166_Y_meta 2 with status := .full }
+
+/-- Long Shot, blue. -/
+def DYN_167_B : CardDef := { aimedArrow DYN_167_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_159_R, DYN_160_Y, DYN_161_B,
+  DYN_165_R, DYN_166_Y, DYN_167_B,
   DYN_104_R, DYN_105_Y, DYN_106_B,
   DYN_217_B, DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
    DYN_013_R, DYN_014_Y, DYN_015_B, DYN_016_R, DYN_017_Y,

@@ -377,7 +377,8 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _
+    | banishChosen _ _ _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ =>
@@ -585,14 +586,21 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
     · cases h
   · split at h
     · rename_i p _
-      let discarded := discardManyObjs s p [payment.source]
-      change (if discarded.2.isEmpty then none else some (queueRuleEventTriggers discarded.1 discarded.2,
-        discarded.2)) = some (paid, events) at h
+      let movedFromHand := payHandSource s p payment.source payment.banishHandSource
+      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2,
+        movedFromHand.2)) = some (paid, events) at h
       split at h
       · cases h
       · cases h
-        obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [payment.source] s
-        exact ⟨ht, htn, hr⟩
+        have hpaid : movedFromHand.1.turn = s.turn ∧ movedFromHand.1.tournament = s.tournament ∧
+            movedFromHand.1.result = s.result := by
+          let selected := (s.zone (.player p .hand)).filter (· == payment.source)
+          dsimp only [movedFromHand]
+          unfold payHandSource
+          split
+          · exact banishManyObjs_ttr p false selected s
+          · exact discardManyObjs_ttr p selected s
+        exact hpaid
     · split at h
       · split at h
         · cases h

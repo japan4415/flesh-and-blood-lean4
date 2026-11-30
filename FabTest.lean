@@ -168,6 +168,9 @@ public import FabTest.HyperDriverConditions
 public import FabTest.PrintedBanishSimulations
 public import FabTest.PrintedDiscardChoices
 public import FabTest.PrintedChainHitSimulations
+public import FabTest.GateAndHandBanishSimulations
+public import FabTest.AimCounterSimulations
+public import FabTest.ChosenBanishSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

@@ -171,6 +171,8 @@ inductive ExtraCost where
   | tapHero
   /-- Discard the source from its owner's hand (CR 1.7.4b, 3.10). -/
   | discardSelf
+  /-- Banish the source from its owner's hand, face-up. -/
+  | banishSelfFromHand
 deriving DecidableEq, Repr
 
 /-- Specification of an additional cost on a card or activated ability (CR 5.1.5). -/
@@ -395,7 +397,7 @@ inductive Prim where
   | shuffleZoneIntoDeck (p : PlayerRef) (src : ZoneRef) (f : CardFilter)
       (maxCount : Option Nat) (drawSame : Bool)
   /-- Reveal the top card of `p`'s deck; if it matches `f`, put it into `p`'s arsenal (Nature's Path Pilgrimage). -/
-  | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter)
+  | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
@@ -461,6 +463,8 @@ inductive Prim where
   | revealDeckTopForDefense (filter : CardFilter) (amount : Nat)
   /-- Finish payment of the selected Runechant as an additional play cost (CR 8.3.49). -/
   | payUsurp (rune : ObjId)
+  /-- Permit the controller to play the declared banished action this turn. -/
+  | permitBanishedAction (card : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -505,6 +509,9 @@ inductive Effect where
   | discardTopOfHand (p : PlayerRef) (f : CardFilter) (ifMatches otherwise : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
+  /-- Choose and banish a card from a player's hand or arsenal, then branch on its face. -/
+  | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
+      (ifMatches otherwise : Effect)
   /-- Apply a continuous modification `mod` over `scope` for duration `dur` (CR 6.2). -/
   | grant (scope : ModScope) (mod : ContinuousMod) (dur : Duration)
   /-- Rare escape hatch for card-specific logic that does not yet fit IR (design.md §7.1). -/
@@ -646,7 +653,8 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamageToLiving .arcane _ _) => true
   | .seq effects | .chooseOne effects => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
-  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second =>
+  | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
+  | .banishChosen _ _ _ _ first second =>
     first.hasArcaneDamage || second.hasArcaneDamage
   | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next
   | .bindRevealTopPitch _ _ next _ =>
@@ -733,6 +741,10 @@ deriving DecidableEq, Repr
 /-- An instant ability that discards its own card after paying its assets (CR 1.7.4b, 5.2.2b). -/
 def Ability.discardFromHand (effect : EffectDef) (resources : Nat := 0) : Ability :=
   .activated .instant false { resources } [{ cost := .discardSelf }] none false effect
+
+/-- An instant ability that banishes its own source from hand to resolve the given effect. -/
+def Ability.banishFromHand (body : Effect) : Ability :=
+  .activated .instant false {} [{ cost := .banishSelfFromHand }] none false { body }
 
 end Fab
 

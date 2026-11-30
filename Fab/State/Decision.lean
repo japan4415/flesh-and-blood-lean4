@@ -164,6 +164,24 @@ inductive DeckBottomSelection where
   | moveToBottom (count : Nat)
 deriving DecidableEq, Repr
 
+/-- Resume an effect after a chosen card moves. -/
+structure SelectionContinuation where
+  /-- Player controlling the effect being resumed. -/
+  controller : PlayerId
+  /-- Source object of the suspended effect. -/
+  source : ObjId
+  /-- Whether the source was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Numeric bindings available to the resumed effect. -/
+  env : List (VarId × Int)
+  /-- Predicate that determines which branch to run after the move. -/
+  classify : CardFilter
+  /-- Effect to run when the selected card matches the predicate. -/
+  ifMatches : Effect
+  /-- Effect to run when the selected card does not match. -/
+  otherwise : Effect
+deriving DecidableEq, Repr
+
 /-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
@@ -192,6 +210,8 @@ structure DeckSearchChoice where
   arsenalPowerBonus : Option (ObjId × Int) := none
   /-- Keep the selected card in its deck and place it on top after any shuffle. -/
   putOnTopAfterShuffle : Bool := false
+  /-- Resume a hand or arsenal effect after the chosen card is banished. -/
+  banishContinuation : Option SelectionContinuation := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
 deriving DecidableEq, Repr
@@ -244,24 +264,6 @@ deriving DecidableEq, Repr
 def validVariableResources (limit : Nat) (optional : Bool) : Option Nat → Bool
   | none => optional
   | some value => decide (value ≤ limit)
-
-/-- Resume an effect after a card is chosen and discarded. -/
-structure DiscardContinuation where
-  /-- Player controlling the effect being resumed. -/
-  controller : PlayerId
-  /-- Source object of the suspended effect. -/
-  source : ObjId
-  /-- Whether the source was played from arsenal. -/
-  fromArsenal : Bool
-  /-- Numeric bindings available to the resumed effect. -/
-  env : List (VarId × Int)
-  /-- Predicate that determines which branch to run after the discard. -/
-  classify : CardFilter
-  /-- Effect to run when the discarded card matches the predicate. -/
-  ifMatches : Effect
-  /-- Effect to run when the discarded card does not match. -/
-  otherwise : Effect
-deriving DecidableEq, Repr
 
 /-- The pending optional resource payment of a resolving effect. -/
 structure EffectResourcePayment where
@@ -365,7 +367,7 @@ inductive Frame where
   | chooseHandToDeck (p : PlayerId) (pos : DeckPos)
   /-- Player selects cards before discarding them together (CR 8.5.5). -/
   | chooseDiscard (p : PlayerId) (remaining : Nat) (candidates selected : List ObjId)
-      (resume : Option DiscardContinuation := none)
+      (resume : Option SelectionContinuation := none)
   /-- Player selects cards for a single shuffle effect. Cards move when the selection is confirmed. -/
   | chooseShuffleCards (p : PlayerId) (remaining : Nat) (candidates selected : List ObjId)
       (drawSame : Bool) (search : Option DeckSearchChoice := none)

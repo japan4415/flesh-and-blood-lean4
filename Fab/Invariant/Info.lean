@@ -568,13 +568,19 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [activationHeroTargetIds, h.turnOrder, hheroZones]
   have hheroTarget (id : ObjId) : activationHeroTarget? s1 id = activationHeroTarget? s2 id := by
     simp only [activationHeroTarget?, h.turnOrder, hheroZones]
+  have hbanished : s1.zone (.player p .banished) = s2.zone (.player p .banished) :=
+    h.visibleZones _ (by simp [Zone.isSecretTo])
+  have hbanishedTarget (filter : CardFilter) (id : ObjId) :
+      matchesBanishedAction s1 p filter id = matchesBanishedAction s2 p filter id := by
+    simp only [matchesBanishedAction, hbanished, GameState.obj?, h.objects,
+      (h.cardDef_face id).2, h.characteristics_eq id]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq,
-      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id, hheroTarget]
+      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id, hheroTarget, hbanishedTarget]
   have hresolution (effect : EffectDef) (target : Option ObjId) :
       activationResolution? s1 p effect target = activationResolution? s2 p effect target := by
     unfold activationResolution?
@@ -652,7 +658,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
-  simp only [hz, hsources, hface, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets]
+  simp only [hz, hsources, hface, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets, hbanished]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}

@@ -381,8 +381,14 @@ def MPA_039_R : CardDef := { nameAndBanish MPA_039_R_meta .onAttack .defendingHe
 /-- Just My Type tests the attacking hero's top card. -/
 def MPA_064_R : CardDef := { nameAndBanish MPA_064_R_meta .onDefend .attackingHero with status := .full }
 
+/-- Name a card and test the defending hero's top card for a match. -/
+def MPA_055_B : CardDef :=
+  { WTR.draftCard MPA_055_B_meta [] (some {
+    body := .prim (.banishNamedDeckTop .defendingHero EVR.EVR_195.id) }) with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_055_B,
   AMO_002, AMO_003, AMO_025_B, MPA_002, MPA_003, MPA_013, MPA_014, MPA_016, MPA_027_R,
   MPA_066_B, MPA_067_B, MPA_070_R, MPA_071_Y, MPA_072_B, MPA_031_B, MPA_089_B, MPA_118_Y, MPA_119_Y, MPA_120_Y,
   MPA_069_B, MPA_125_B, MPA_126_B, MPA_127_B, MPA_132,

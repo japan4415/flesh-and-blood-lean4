@@ -283,16 +283,23 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
     · cases h
   · split at h
     · rename_i p _
-      let discarded := discardManyObjs s p [payment.source]
-      change (if discarded.2.isEmpty then none else some (queueRuleEventTriggers discarded.1 discarded.2,
-        discarded.2)) = some (paid, events) at h
+      let movedFromHand := payHandSource s p payment.source payment.banishHandSource
+      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2,
+        movedFromHand.2)) = some (paid, events) at h
       split at h
       · cases h
       · cases h
-        obtain ⟨hw, ho, hp, hc, hr⟩ := discardManyObjs_inv p [payment.source] hwf hok
-        have moved : StepPreserves s discarded.1 :=
+        have invariant : movedFromHand.1.WF ∧ movedFromHand.1.OwnerOk ∧ movedFromHand.1.physIds.Perm s.physIds ∧
+            movedFromHand.1.config = s.config ∧ movedFromHand.1.playRollback = s.playRollback := by
+          let selected := (s.zone (.player p .hand)).filter (· == payment.source)
+          dsimp only [movedFromHand, payHandSource]
+          split
+          · exact banishManyObjs_inv p false selected hwf hok
+          · exact discardManyObjs_inv p selected hwf hok
+        obtain ⟨hw, ho, hp, hc, hr⟩ := invariant
+        have moved : StepPreserves s movedFromHand.1 :=
           ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk discarded.2)
+        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2)
     · split at h
       · split at h
         · cases h

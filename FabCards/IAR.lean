@@ -233,13 +233,16 @@ def IAR_207_B : CardDef := { abyssal IAR_207_B_meta (.grantKeyword .overpower) w
 def IAR_208_B : CardDef := { abyssal IAR_208_B_meta
     (.grantTrigger .onHit none (.grant .self_ (.grantKeyword .goAgain) .thisChainLink)) with status := .full }
 
-/-- A Zombie discarded on attack strengthens the controller's next attack. -/
-def boneMass (base : CardDef) : CardDef :=
+/-- Discard a Zombie on attack to resolve the printed reward. -/
+def discardZombieOnAttack (base : CardDef) (reward : Effect) : CardDef :=
   let zombie : CardFilter := { subtypes := [.zombie] }
-  let reward : Effect := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn
   let pay := Effect.discardChosen .controller zombie zombie reward .nop
   WTR.draftCard base [.triggered .onAttack false none none {
     body := .ifThen (.zoneCountGe .controller .hand zombie 1) (.may pay .nop) .nop }]
+
+/-- A Zombie discarded on attack strengthens the controller's next attack. -/
+def boneMass (base : CardDef) : CardDef :=
+  discardZombieOnAttack base (.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn)
 
 /-- Bone Mass, red. -/
 def IAR_072_R : CardDef := { boneMass IAR_072_R_meta with status := .full }
@@ -250,8 +253,200 @@ def IAR_073_Y : CardDef := { boneMass IAR_073_Y_meta with status := .full }
 /-- Bone Mass, blue. -/
 def IAR_074_B : CardDef := { boneMass IAR_074_B_meta with status := .full }
 
+/-- Trade the Gate for permission to play a face-up Blood Debt action from banishment. -/
+def IAR_222 : CardDef :=
+  { WTR.draftCard IAR_222_meta [.activated .instant false { resources := 1 }
+      [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .cardInZone .controller .banished, filter := { keywords := [.bloodDebt] } }]
+        body := .prim (.permitBanishedAction (.slot 0)) }] with status := .full }
+
+/-- Create a Gate controlled by the player resolving this effect. -/
+def createGate : Effect := .prim (.createToken .controller IAR_222.id 1)
+
+/-- Add an instant effect whose cost is banishing the card from hand. -/
+def handBanish (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.banishFromHand body]
+
+/-- Blood Harvest generates three resources at instant speed. -/
+def IAR_005 : CardDef :=
+  { handBanish IAR_005_meta (.prim (.gainResource .controller (.const 3))) with status := .full }
+
+/-- Fallen Herald reserves four points of prevention for this turn. -/
+def IAR_165_Y : CardDef :=
+  { handBanish IAR_165_Y_meta (.prim (.preventNextDamage .controller (.const 4) .thisTurn none))
+    with status := .full }
+
+/-- Tribute to Greater Power grants Overpower to the controller's next attack. -/
+def IAR_177_R : CardDef :=
+  { handBanish IAR_177_R_meta (.grant (.nextAttack .any) (.grantKeyword .overpower) .thisTurn)
+    with status := .full }
+
+/-- Rites of Nightfall creates one Gate. -/
+def IAR_181_B : CardDef :=
+  { WTR.draftCard IAR_181_B_meta [] (some { body := createGate }) with status := .full }
+
+/-- The Gloomblade creates one Gate if the attack hits. -/
+def shadowakeGloomblade (base : CardDef) : CardDef :=
+  gloomblade base [.triggered .onHit false none none { body := createGate }]
+
+/-- Inspect the deck, then create a Gate if the banished card has the matching color. -/
+def pullFromBeyond (base : CardDef) (color : ColorStrip) : CardDef :=
+  let prize : Effect := .prim (.createTokenAmount .controller IAR_222.id (.varVal ⟨0⟩))
+  let body : Effect := .seqL [
+    .prim (.opt .controller 2), .bindBanishTopCount .controller 1 { color := some color } ⟨0⟩ prize]
+  let card := WTR.draftCard base [] (some { body })
+  if card.front.keywords.contains .goAgain then card else
+    { card with front := { card.front with keywords := .goAgain :: card.front.keywords } }
+
+/-- Improve the next Shadow attack and let it create a Gate when it hits. -/
+def stepThroughRealms (base : CardDef) (power : Nat) : CardDef :=
+  let scope : ModScope := .nextAttack { supertypes := [.talent .shadow] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.addPower (.const power)) .thisTurn,
+    .grant scope (.grantTrigger .onHit none createGate) .thisTurn ] })
+
+/-- Cleave the Heavens, red. -/
+def IAR_020_R : CardDef := { handBanish IAR_020_R_meta createGate with status := .full }
+
+/-- Cleave the Heavens, yellow. -/
+def IAR_021_Y : CardDef := { handBanish IAR_021_Y_meta createGate with status := .full }
+
+/-- Cleave the Heavens, blue. -/
+def IAR_022_B : CardDef := { handBanish IAR_022_B_meta createGate with status := .full }
+
+/-- Satiate Bloodthirst, red. -/
+def IAR_032_R : CardDef := { handBanish IAR_032_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Satiate Bloodthirst, yellow. -/
+def IAR_033_Y : CardDef := { handBanish IAR_033_Y_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Satiate Bloodthirst, blue. -/
+def IAR_034_B : CardDef := { handBanish IAR_034_B_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Ominous Toll, red. -/
+def IAR_078_R : CardDef := { discardZombieOnAttack IAR_078_R_meta createGate with status := .full }
+
+/-- Ominous Toll, yellow. -/
+def IAR_079_Y : CardDef := { discardZombieOnAttack IAR_079_Y_meta createGate with status := .full }
+
+/-- Ominous Toll, blue. -/
+def IAR_080_B : CardDef := { discardZombieOnAttack IAR_080_B_meta createGate with status := .full }
+
+/-- Shadowake Gloomblade, red. -/
+def IAR_135_R : CardDef := { shadowakeGloomblade IAR_135_R_meta with status := .full }
+
+/-- Shadowake Gloomblade, yellow. -/
+def IAR_136_Y : CardDef := { shadowakeGloomblade IAR_136_Y_meta with status := .full }
+
+/-- Shadowake Gloomblade, blue. -/
+def IAR_137_B : CardDef := { shadowakeGloomblade IAR_137_B_meta with status := .full }
+
+/-- Pull from Beyond, red. -/
+def IAR_212_R : CardDef := { pullFromBeyond IAR_212_R_meta .red with status := .full }
+
+/-- Pull from Beyond, yellow. -/
+def IAR_213_Y : CardDef := { pullFromBeyond IAR_213_Y_meta .yellow with status := .full }
+
+/-- Pull from Beyond, blue. -/
+def IAR_214_B : CardDef := { pullFromBeyond IAR_214_B_meta .blue with status := .full }
+
+/-- Step through Realms, red. -/
+def IAR_215_R : CardDef := { stepThroughRealms IAR_215_R_meta 4 with status := .full }
+
+/-- Step through Realms, yellow. -/
+def IAR_216_Y : CardDef := { stepThroughRealms IAR_216_Y_meta 3 with status := .full }
+
+/-- Step through Realms, blue. -/
+def IAR_217_B : CardDef := { stepThroughRealms IAR_217_B_meta 2 with status := .full }
+
+/-- Unbound by Shadow creates a Gate only if the attack was played from banishment. -/
+def IAR_178_R : CardDef :=
+  { WTR.draftCard IAR_178_R_meta [.triggered .onAttack false none (some .playedFromBanished) {
+    body := createGate }] with status := .full }
+
+/-- Create a Gate when this card defends the attack of a Shadow hero. -/
+def damTheShadowake (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none (some (.activeAttackerSupertype (.talent .shadow))) {
+    body := createGate }]
+
+/-- Dam the Shadowake, red. -/
+def IAR_218_R : CardDef := { damTheShadowake IAR_218_R_meta with status := .full }
+
+/-- Dam the Shadowake, yellow. -/
+def IAR_219_Y : CardDef := { damTheShadowake IAR_219_Y_meta with status := .full }
+
+/-- Dam the Shadowake, blue. -/
+def IAR_220_B : CardDef := { damTheShadowake IAR_220_B_meta with status := .full }
+
+/-- Create a Gate on attack and offer the named search when it hits. -/
+def countdown (base : CardDef) : CardDef :=
+  let search := Effect.prim (.searchDeck .controller { nameIn := ["Darkest Hour"] } (some 1) .banished false none)
+  WTR.draftCard base [
+    .triggered .onAttack false none none { body := createGate },
+    .triggered .onHit false none none { body := .may search .nop } ]
+
+/-- Countdown to Extinction, red. -/
+def IAR_167_R : CardDef := { countdown IAR_167_R_meta with status := .full }
+
+/-- Countdown to Extinction, yellow. -/
+def IAR_168_Y : CardDef := { countdown IAR_168_Y_meta with status := .full }
+
+/-- Countdown to Extinction, blue. -/
+def IAR_169_B : CardDef := { countdown IAR_169_B_meta with status := .full }
+
+/-- Offer to banish a card in hand and reward it when that card is Shadow. -/
+def shadowBanishAttack (base : CardDef) (reward : Effect) : CardDef :=
+  let shadow : CardFilter := { supertypes := [.talent .shadow] }
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .banishChosen .controller .hand true shadow reward .nop }]
+
+/-- Shadowrealm Bloodhound, red. -/
+def IAR_194_R : CardDef :=
+  { shadowBanishAttack IAR_194_R_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Shadowrealm Bloodhound, yellow. -/
+def IAR_195_Y : CardDef :=
+  { shadowBanishAttack IAR_195_Y_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Shadowrealm Bloodhound, blue. -/
+def IAR_196_B : CardDef :=
+  { shadowBanishAttack IAR_196_B_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Shadowrealm Ripper, red. -/
+def IAR_197_R : CardDef :=
+  { shadowBanishAttack IAR_197_R_meta (.grant .self_ (.addPower (.const 2)) .thisChainLink) with status := .full }
+
+/-- Shadowrealm Ripper, yellow. -/
+def IAR_198_Y : CardDef :=
+  { shadowBanishAttack IAR_198_Y_meta (.grant .self_ (.addPower (.const 2)) .thisChainLink) with status := .full }
+
+/-- Shadowrealm Ripper, blue. -/
+def IAR_199_B : CardDef :=
+  { shadowBanishAttack IAR_199_B_meta (.grant .self_ (.addPower (.const 2)) .thisChainLink) with status := .full }
+
+/-- Shadowrealm Walker, red. -/
+def IAR_200_R : CardDef :=
+  { shadowBanishAttack IAR_200_R_meta (createGate) with status := .full }
+
+/-- Shadowrealm Walker, yellow. -/
+def IAR_201_Y : CardDef :=
+  { shadowBanishAttack IAR_201_Y_meta (createGate) with status := .full }
+
+/-- Shadowrealm Walker, blue. -/
+def IAR_202_B : CardDef :=
+  { shadowBanishAttack IAR_202_B_meta (createGate) with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_194_R, IAR_195_Y, IAR_196_B,
+  IAR_197_R, IAR_198_Y, IAR_199_B,
+  IAR_200_R, IAR_201_Y, IAR_202_B,
+  IAR_167_R, IAR_168_Y, IAR_169_B,
+  IAR_178_R, IAR_218_R, IAR_219_Y, IAR_220_B,
+  IAR_222, IAR_005, IAR_165_Y, IAR_177_R, IAR_181_B, IAR_020_R,
+  IAR_021_Y, IAR_022_B, IAR_032_R, IAR_033_Y, IAR_034_B, IAR_078_R,
+  IAR_079_Y, IAR_080_B, IAR_135_R, IAR_136_Y, IAR_137_B, IAR_212_R,
+  IAR_213_Y, IAR_214_B, IAR_215_R, IAR_216_Y, IAR_217_B,
   IAR_072_R, IAR_073_Y, IAR_074_B,
   IAR_206_B, IAR_207_B, IAR_208_B,
   IAR_146_R, IAR_147_Y, IAR_148_B, IAR_149_R, IAR_150_Y, IAR_151_B,
