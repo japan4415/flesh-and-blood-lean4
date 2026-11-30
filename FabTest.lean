@@ -112,6 +112,9 @@ public import FabTest.UprCatalog
 public import FabTest.UprBasicSimulations
 public import FabTest.PrintedWardSimulations
 public import FabTest.UprQuellSimulations
+public import FabTest.DynCatalog
+public import FabTest.DynOpeningSimulations
+public import FabTest.DynFamilySimulations
 
 /-!
 # FabTest
