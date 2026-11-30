@@ -91,11 +91,27 @@ def EVR_031_Y : CardDef := { seismicStir EVR_031_Y_meta 2 with status := .full }
 /-- Blue Seismic Stir. -/
 def EVR_032_B : CardDef := { seismicStir EVR_032_B_meta 1 with status := .full }
 
+/-- On hit, grant Go Again to the next attack action of base power at most two on this chain. -/
+def rideTheTailwind (base : CardDef) : CardDef :=
+  let qualifying := { CardFilter.attackAction with maxPower := some 2 }
+  WTR.draftCard base [
+    .triggered .onHit false none none {
+      body := .grant (.nextCardPlayed qualifying) (.grantKeyword .goAgain) .thisCombatChain } ]
+
+/-- Red Ride the Tailwind. -/
+def EVR_044_R : CardDef := { rideTheTailwind EVR_044_R_meta with status := .full }
+
+/-- Yellow Ride the Tailwind. -/
+def EVR_045_Y : CardDef := { rideTheTailwind EVR_045_Y_meta with status := .full }
+
+/-- Blue Ride the Tailwind. -/
+def EVR_046_B : CardDef := { rideTheTailwind EVR_046_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
    EVR_014_R, EVR_015_Y, EVR_016_B, EVR_027_R, EVR_028_Y, EVR_029_B,
-   EVR_030_R, EVR_031_Y, EVR_032_B]
+   EVR_030_R, EVR_031_Y, EVR_032_B, EVR_044_R, EVR_045_Y, EVR_046_B]
 
 /-- Logical cards first printed in Everfest. -/
 def evrCards : List CardDef :=

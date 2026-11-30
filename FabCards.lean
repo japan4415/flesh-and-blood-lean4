@@ -13,6 +13,8 @@ public import FabCards.ThroughCru
 public import FabCards.ThroughMon
 public import FabCards.ThroughEle
 public import FabCards.ThroughEvr
+public import FabCards.HistoryPack1
+public import FabCards.ThroughRvd
 public import FabCards.Draft
 public import FabCards.Booster
 public import FabCards.SilverAge
