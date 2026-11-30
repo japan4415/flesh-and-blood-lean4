@@ -29,10 +29,24 @@ RELEASES = {
          ("KAT", 1, 26), ("RIP", 1, 30), ("UZU", 1, 31)),
         ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn"),
     ),
+    "DTD": ((("DTD", 0, 235),), ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out")),
+    "TCC": ((("TCC", 1, 108),), ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd")),
+    "EVO": ((("EVO", 0, 250),), ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc")),
+    # HVY255 is a perforated physical sheet representing four separate tokens.
+    "HVY": (
+        (("HVY", 0, 254), ("BET", 1, 30), ("KSI", 1, 30), ("KYO", 1, 29),
+         ("OLA", 1, 30), ("RHI", 1, 29), ("VIC", 1, 30)),
+        ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc", "evo"),
+    ),
 }
 
 
 DOUBLE_FACES = {
+    "EVO": {"EVO010": ({"Action", "Construct"}, {"Demi-Hero", "Equipment"})},
+    "DTD": {
+        **{f"DTD{n:03}": ({"Instant", "Figment"}, {"Ally", "Angel"}) for n in range(5, 13)},
+        "DTD164": ({"Demi-Hero"}, {"Demi-Hero", "Demon"}),
+    },
     "UPR": {f"UPR{n:03}": ({"Action", "Invocation"}, {"Ally", "Dragon"}) for n in range(6, 18)},
     "DYN": {
         "DYN092": ({"Action", "Construct"}, {"Equipment", "Weapon"}),

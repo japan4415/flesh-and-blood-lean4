@@ -332,8 +332,14 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     rw [h.playerCount, h.heroLife]
   have hconditional : s1.conditionalSelfStaticEffects id = s2.conditionalSelfStaticEffects id := by
     funext obj face effects
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
+    have hpitch (controller : PlayerId) :
+        s1.zone (.player controller .pitch) = s2.zone (.player controller .pitch) :=
+      h.visibleZones _ rfl
     delta GameState.conditionalSelfStaticEffects
-    rw [h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn]
+    rw [h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
+      h.banishedSixPowerThisTurn, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
+    simp only [hpitch, hface]
   unfold GameState.characteristics
   rw [ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase,
     h.visibleZones .stack rfl, h.arenaContents_eq]

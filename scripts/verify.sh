@@ -40,6 +40,14 @@ uv run --no-project scripts/gen_lean.py --check --in data/normalized/dyn_cards.j
 
 uv run --no-project scripts/gen_lean.py --check --in data/normalized/out_cards.json --out FabCards/OUT/Meta.lean
 
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/dtd_cards.json --out FabCards/DTD/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/tcc_cards.json --out FabCards/TCC/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/evo_cards.json --out FabCards/EVO/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/hvy_cards.json --out FabCards/HVY/Meta.lean
+
 step "5/5 rule citations"
 uv run --no-project scripts/cr_citations.py
 

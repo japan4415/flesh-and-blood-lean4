@@ -100,6 +100,8 @@ inductive Subtype where
   | dragon
   /-- Evo equipment subtype. -/
   | evo
+  /-- Fiddle subtype. -/
+  | fiddle
   /-- Figment subtype. -/
   | figment
   /-- Flail weapon subtype. -/
@@ -120,6 +122,8 @@ inductive Subtype where
   | landmark
   /-- Legs equipment subtype. -/
   | legs
+  /-- Mercenary subtype. -/
+  | mercenary
   /-- Off-Hand equipment subtype (occupies a weapon zone). -/
   | offHand
   /-- One-handed weapon subtype (1H). -/
@@ -142,6 +146,8 @@ inductive Subtype where
   | shuriken
   /-- Scythe weapon subtype. -/
   | scythe
+  /-- Song subtype. -/
+  | song
   /-- Staff weapon subtype. -/
   | staff
   /-- Sword weapon subtype (WTR). -/

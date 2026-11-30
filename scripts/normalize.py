@@ -91,6 +91,7 @@ SUBTYPE_MAP = {
     "Disease": "disease",
     "Dragon": "dragon",
     "Evo": "evo",
+    "Fiddle": "fiddle",
     "Figment": "figment",
     "Flail": "flail",
     "Gem": "gem",
@@ -101,6 +102,7 @@ SUBTYPE_MAP = {
     "Item": "item",
     "Landmark": "landmark",
     "Legs": "legs",
+    "Mercenary": "mercenary",
     "Off-Hand": "offHand",
     "1H": "oneHanded",
     "Orb": "orb",
@@ -112,6 +114,7 @@ SUBTYPE_MAP = {
     "Scepter": "scepter",
     "Shuriken": "shuriken",
     "Scythe": "scythe",
+    "Song": "song",
     "Staff": "staff",
     "Sword": "sword",
     "Trap": "trap",
@@ -123,7 +126,7 @@ SUBTYPE_MAP = {
 PITCH_SUFFIX = {1: ("R", "red"), 2: ("Y", "yellow"), 3: ("B", "blue")}
 
 # Effect keywords (CR 8.5) that the-fab-cube puts in card_keywords but belong in IR Prim.
-EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate", "Attack Reaction"}
+EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate", "Attack Reaction", "Instant", "Freeze", "Clash", "Wager"}
 
 
 def parse_opt_int(val: object) -> int | None:
@@ -209,8 +212,18 @@ def extract_keywords(card: dict) -> list[dict]:
             result.append({"kind": "spectra"})
         elif kw in ("Material", "Rupture", "Contract", "Ephemeral", "Surge", "Stealth"):
             result.append({"kind": kw.lower()})
+        elif kw in ("Solflare", "Unity", "Rune Gate", "Mirage"):
+            result.append({"kind": "runeGate" if kw == "Rune Gate" else kw.lower()})
+        elif kw == "Beat Chest":
+            result.append({"kind": "beatChest"})
+        elif kw == "Evo Upgrade":
+            result.append({"kind": "evoUpgrade"})
+        elif kw in ("Crank", "Scrap", "Galvanize", "Protect", "Tower", "Modular", "Ambush"):
+            result.append({"kind": kw.lower()})
         elif kw == "Blood Debt":
             result.append({"kind": "bloodDebt"})
+        elif kw == "Ward X":
+            result.append({"kind": "wardVariable"})
         elif kw.startswith(("Spellvoid ", "Ward ", "Heave ", "Quell ", "Piercing ")):
             keyword, _, amount = kw.partition(" ")
             if not amount.isdecimal():
@@ -287,7 +300,7 @@ def normalize_card(card: dict) -> dict:
     multiplied_cost = re.fullmatch(r"X([1-9]\d*)", str(printed_cost))
     variable_factor = (
         int(multiplied_cost.group(1)) if multiplied_cost
-        else len(printed_cost) if printed_cost in ("X", "XX")
+        else len(printed_cost) if re.fullmatch(r"X+", str(printed_cost))
         else 0
     )
     cost_res = 0 if variable_factor else parse_opt_int(printed_cost)
@@ -302,6 +315,7 @@ def normalize_card(card: dict) -> dict:
     text_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
     variable_power = card.get("power") in ("X", "*")
     variable_defense = card.get("defense") == "*"
+    variable_life = card.get("health") == "*"
 
     card_id = make_card_id(card["primary_print_id"], pitch)
     type_text = card.get("type_text") or ""
@@ -325,7 +339,8 @@ def normalize_card(card: dict) -> dict:
         "defense": None if variable_defense else parse_opt_int(card.get("defense")),
         **({"variable_defense": True} if variable_defense else {}),
         "intellect": parse_opt_int(card.get("intelligence")),
-        "life": parse_opt_int(card.get("health")),
+        "life": None if variable_life else parse_opt_int(card.get("health")),
+        **({"variable_life": True} if variable_life else {}),
         "keywords": extract_keywords(card),
         "sets": [card.get("target_set", "WTR")],
         "all_print_sets": card.get("set_ids") or [],

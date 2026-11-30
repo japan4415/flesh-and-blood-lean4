@@ -1,0 +1,112 @@
+module
+
+public import FabCards.DTD.Meta
+public import FabCards.WTR
+public import FabCards.ARC
+
+@[expose] public section
+
+namespace FabCards.DTD
+
+open Fab FabCards.DTD.Meta
+
+/-- A yellow card in the controller's pitch zone enables the printed attack modifier. -/
+def yellowPitch (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  let condition := Condition.zoneCountGe .controller .pitch { color := some .yellow } 1
+  WTR.draftCard base [.static_ (some condition) .self_ modifier]
+
+/-- Blistering Assault, red. -/
+def DTD_091_R : CardDef := { yellowPitch DTD_091_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Blistering Assault, yellow. -/
+def DTD_092_Y : CardDef := { yellowPitch DTD_092_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Blistering Assault, blue. -/
+def DTD_093_B : CardDef := { yellowPitch DTD_093_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Searing Ray, red. -/
+def DTD_097_R : CardDef := { yellowPitch DTD_097_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Searing Ray, yellow. -/
+def DTD_098_Y : CardDef := { yellowPitch DTD_098_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Searing Ray, blue. -/
+def DTD_099_B : CardDef := { yellowPitch DTD_099_B_meta (.addPower (.const 2)) with status := .full }
+
+/-- While this attack is active, reward the banishment of a card with at least six power this turn. -/
+def shadowThreshold (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.static_ (some .banishedSixPowerThisTurn) .self_ modifier]
+
+/-- Wall Breaker, red. -/
+def DTD_115_R : CardDef := { shadowThreshold DTD_115_R_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Wall Breaker, yellow. -/
+def DTD_116_Y : CardDef := { shadowThreshold DTD_116_Y_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Wall Breaker, blue. -/
+def DTD_117_B : CardDef := { shadowThreshold DTD_117_B_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Battlefield Breaker, red. -/
+def DTD_121_R : CardDef := { shadowThreshold DTD_121_R_meta (.addPower (.const 1)) with status := .full }
+
+/-- Battlefield Breaker, yellow. -/
+def DTD_122_Y : CardDef := { shadowThreshold DTD_122_Y_meta (.addPower (.const 1)) with status := .full }
+
+/-- Battlefield Breaker, blue. -/
+def DTD_123_B : CardDef := { shadowThreshold DTD_123_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Courage is consumed by the next attack action played or weapon attack activated. -/
+def DTD_232 : CardDef := { WTR.draftCard DTD_232_meta [
+    .triggered .onPlayAttackOrWeapon false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.obj .currentAttack) (.addPower (.const 1)) .thisChainLink ] }] with status := .full }
+
+/-- Ironsong Versus arms the next sword attack with a reward for hitting a hero. -/
+def DTD_207 : CardDef :=
+  let sword := { CardFilter.weaponAttack with subtypes := [.sword] }
+  let reward := Effect.prim (.createToken .controller DTD_232.id 1)
+  { WTR.draftCard DTD_207_meta [.activated .action true { actionPoints := 1, resources := 1 }
+      [] none true {
+        body := .grant (.nextAttack sword) (.grantTrigger .onHitHero none reward) .thisTurn }]
+    with status := .full }
+
+/-- Dyadic Carapace uses the standard Arcane Barrier and Temper rules. -/
+def DTD_211 : CardDef := { DTD_211_meta with status := .full }
+
+/-- Runic Reckoning reduces its own resource cost and strengthens one future Runeblade attack action. -/
+def DTD_213_R : CardDef :=
+  let runeblade := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  { WTR.draftCard DTD_213_R_meta [ARC.runechantPlayDiscount] (some {
+      body := .grant (.nextCardPlayed runeblade) (.addPower (.const 3)) .thisTurn })
+    with status := .full }
+
+/-- Frontline armor gets a defense counter at the start of its controller's end phase. -/
+def frontline (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfEndPhase false none none {
+    body := .prim (.addCounter .self_ .minusOneDefense (.const 1)) }]
+
+/-- Frontline Helm. -/
+def DTD_222 : CardDef := { frontline DTD_222_meta with status := .full }
+
+/-- Frontline Plating. -/
+def DTD_223 : CardDef := { frontline DTD_223_meta with status := .full }
+
+/-- Frontline Gauntlets. -/
+def DTD_224 : CardDef := { frontline DTD_224_meta with status := .full }
+
+/-- Frontline Legs. -/
+def DTD_225 : CardDef := { frontline DTD_225_meta with status := .full }
+
+/-- Card definitions with native behavior in the simulation database. -/
+def overrides : List CardDef := [
+  DTD_091_R, DTD_092_Y, DTD_093_B, DTD_097_R, DTD_098_Y, DTD_099_B,
+  DTD_115_R, DTD_116_Y, DTD_117_B, DTD_121_R, DTD_122_Y, DTD_123_B,
+  DTD_207, DTD_211, DTD_213_R, DTD_222, DTD_223, DTD_224, DTD_225, DTD_232]
+
+/-- Logical cards first printed in the Dusk till Dawn booster. -/
+def dtdCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.DTD
+
+end

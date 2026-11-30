@@ -1,0 +1,4647 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "TCC",
+  "card_count": 107,
+  "printing_count": 108,
+  "cards": [
+    {
+      "card_id": "TCC_001",
+      "unique_id": "BLCMLHnwnbRKbdhPJ9DQp",
+      "primary_print_id": "TCC001",
+      "name": "Professor Teklovossen",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "HER",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Hero - Young",
+      "text_hash": "0765d4104595",
+      "printing_ids": [
+        "TCC001"
+      ]
+    },
+    {
+      "card_id": "TCC_002",
+      "unique_id": "fwNFw9pTWMpgz8t9dCgMD",
+      "primary_print_id": "TCC002",
+      "name": "Teklo Blaster",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "gun",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Mechanologist Weapon - Gun (2H)",
+      "text_hash": "a223aefd325e",
+      "printing_ids": [
+        "TCC002"
+      ]
+    },
+    {
+      "card_id": "TCC_003",
+      "unique_id": "MfJzLNc8CpcPLnpqfQGtN",
+      "primary_print_id": "TCC003",
+      "name": "Proto Base Head",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "base",
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Equipment - Base Head",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "TCC003"
+      ]
+    },
+    {
+      "card_id": "TCC_004",
+      "unique_id": "cNNm9qpcDKNGdmMgr9htd",
+      "primary_print_id": "TCC004",
+      "name": "Proto Base Chest",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "base",
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Equipment - Base Chest",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "TCC004"
+      ]
+    },
+    {
+      "card_id": "TCC_005",
+      "unique_id": "kWMK7khntdgCmPBhqmkJ9",
+      "primary_print_id": "TCC005",
+      "name": "Proto Base Arms",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "base",
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Equipment - Base Arms",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "TCC005"
+      ]
+    },
+    {
+      "card_id": "TCC_006",
+      "unique_id": "nggPgQmcj9hBWttfDrKtn",
+      "primary_print_id": "TCC006",
+      "name": "Proto Base Legs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "base",
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Equipment - Base Legs",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "TCC006"
+      ]
+    },
+    {
+      "card_id": "TCC_007_B",
+      "unique_id": "qCj8gpDLNQpKTNfhM8jbL",
+      "primary_print_id": "TCC007",
+      "name": "Evo Tekloscope",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action",
+        "equipment"
+      ],
+      "subtypes": [
+        "evo",
+        "head"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action Equipment - Evo Head",
+      "text_hash": "fb5018d9e65e",
+      "printing_ids": [
+        "TCC007"
+      ]
+    },
+    {
+      "card_id": "TCC_008_B",
+      "unique_id": "6B8TGFRbgK6dQQLKfP8qD",
+      "primary_print_id": "TCC008",
+      "name": "Evo Energy Matrix",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action",
+        "equipment"
+      ],
+      "subtypes": [
+        "evo",
+        "chest"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action Equipment - Evo Chest",
+      "text_hash": "c1546853c661",
+      "printing_ids": [
+        "TCC008"
+      ]
+    },
+    {
+      "card_id": "TCC_009_B",
+      "unique_id": "CJ9PkdfKF78Khqf88zDmM",
+      "primary_print_id": "TCC009",
+      "name": "Evo Scatter Shot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action",
+        "equipment"
+      ],
+      "subtypes": [
+        "evo",
+        "arms"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action Equipment - Evo Arms",
+      "text_hash": "30f132f77b69",
+      "printing_ids": [
+        "TCC009"
+      ]
+    },
+    {
+      "card_id": "TCC_010_B",
+      "unique_id": "RMcmPNFfqQp6rpn6dkJ9H",
+      "primary_print_id": "TCC010",
+      "name": "Evo Rapid Fire",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action",
+        "equipment"
+      ],
+      "subtypes": [
+        "evo",
+        "legs"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action Equipment - Evo Legs",
+      "text_hash": "c9eec5c07486",
+      "printing_ids": [
+        "TCC010"
+      ]
+    },
+    {
+      "card_id": "TCC_011_R",
+      "unique_id": "mHnppNNqw9hMncFgCJdCB",
+      "primary_print_id": "TCC011",
+      "name": "Apocalypse Automaton",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "evoUpgrade"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "a3225b7d2b64",
+      "printing_ids": [
+        "TCC011"
+      ]
+    },
+    {
+      "card_id": "TCC_012_R",
+      "unique_id": "p7QGFtHCDtj6b8r6wLFwB",
+      "primary_print_id": "TCC012",
+      "name": "Liquid-Cooled Mayhem",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "evoUpgrade"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "2a000079c256",
+      "printing_ids": [
+        "TCC012"
+      ]
+    },
+    {
+      "card_id": "TCC_013_R",
+      "unique_id": "KFh8LdDmdJdmn9RJc8hhJ",
+      "primary_print_id": "TCC013",
+      "name": "Mechanical Strength",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "evoUpgrade"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "592de4e90047",
+      "printing_ids": [
+        "TCC013"
+      ]
+    },
+    {
+      "card_id": "TCC_014_R",
+      "unique_id": "RrjhFCHBwjJHg7PQc6Prk",
+      "primary_print_id": "TCC014",
+      "name": "Over Loop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "371769ff6ac2",
+      "printing_ids": [
+        "TCC014"
+      ],
+      "reprint_of": "ARC_020_R"
+    },
+    {
+      "card_id": "TCC_015_R",
+      "unique_id": "BHKdPc9mGc9CtNCzQJHnF",
+      "primary_print_id": "TCC015",
+      "name": "Throttle",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AIO",
+        "AMX",
+        "ARC",
+        "SDA",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "0d791a0a6f01",
+      "printing_ids": [
+        "TCC015"
+      ],
+      "reprint_of": "ARC_023_R"
+    },
+    {
+      "card_id": "TCC_016_R",
+      "unique_id": "gmR7DG76HhtdgwwTqQngT",
+      "primary_print_id": "TCC016",
+      "name": "Under Loop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "SDA",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "45e4fd769782",
+      "printing_ids": [
+        "TCC016"
+      ]
+    },
+    {
+      "card_id": "TCC_017_R",
+      "unique_id": "FgPpQpjMRLqL88FKhFPq6",
+      "primary_print_id": "TCC017",
+      "name": "Zero to Sixty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AIO",
+        "AMX",
+        "ARC",
+        "FAB",
+        "SDA",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "0d791a0a6f01",
+      "printing_ids": [
+        "TCC017"
+      ],
+      "reprint_of": "ARC_026_R"
+    },
+    {
+      "card_id": "TCC_018_R",
+      "unique_id": "H9hHm8NHT7B6LMrLJ8wbW",
+      "primary_print_id": "TCC018",
+      "name": "Zipper Hit",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AIO",
+        "AMX",
+        "ARC",
+        "SDA",
+        "TCC",
+        "TNP"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "0d791a0a6f01",
+      "printing_ids": [
+        "TCC018"
+      ],
+      "reprint_of": "ARC_029_R"
+    },
+    {
+      "card_id": "TCC_019_R",
+      "unique_id": "kHP6QW9GNhJzkDjq7nGpk",
+      "primary_print_id": "TCC019",
+      "name": "Firewall",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Block",
+      "text_hash": "03d81096862e",
+      "printing_ids": [
+        "TCC019"
+      ]
+    },
+    {
+      "card_id": "TCC_020_Y",
+      "unique_id": "6bkFRTMhgjKWfftkpqtD6",
+      "primary_print_id": "TCC020",
+      "name": "Throttle",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "0d791a0a6f01",
+      "printing_ids": [
+        "TCC020"
+      ],
+      "reprint_of": "ARC_024_Y"
+    },
+    {
+      "card_id": "TCC_021_Y",
+      "unique_id": "nLGBDgFP78ChRnBtmPbHD",
+      "primary_print_id": "TCC021",
+      "name": "Zipper Hit",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AIO",
+        "ARC",
+        "SDA",
+        "TCC",
+        "TNP"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "0d791a0a6f01",
+      "printing_ids": [
+        "TCC021"
+      ],
+      "reprint_of": "ARC_030_Y"
+    },
+    {
+      "card_id": "TCC_022_Y",
+      "unique_id": "zRdT7QbmBfgd7DKBwjfGd",
+      "primary_print_id": "TCC022",
+      "name": "Firewall",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Block",
+      "text_hash": "03d81096862e",
+      "printing_ids": [
+        "TCC022"
+      ]
+    },
+    {
+      "card_id": "TCC_023_B",
+      "unique_id": "WrpTBBHz9Qgf79MwRGtCP",
+      "primary_print_id": "TCC023",
+      "name": "Liquid-Cooled Mayhem",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "evoUpgrade"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "2a000079c256",
+      "printing_ids": [
+        "TCC023"
+      ]
+    },
+    {
+      "card_id": "TCC_024_B",
+      "unique_id": "7FfRqNrB8z7L6HjzTpbJd",
+      "primary_print_id": "TCC024",
+      "name": "Mechanical Strength",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "evoUpgrade"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "592de4e90047",
+      "printing_ids": [
+        "TCC024"
+      ]
+    },
+    {
+      "card_id": "TCC_025_B",
+      "unique_id": "PMqDKT6PGBHdmFKzcnCFB",
+      "primary_print_id": "TCC025",
+      "name": "Throttle",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "SDA",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "0d791a0a6f01",
+      "printing_ids": [
+        "TCC025"
+      ],
+      "reprint_of": "ARC_025_B"
+    },
+    {
+      "card_id": "TCC_026_B",
+      "unique_id": "qQQr98pt8gmgGdttPNTH7",
+      "primary_print_id": "TCC026",
+      "name": "Firewall",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVO",
+        "TCC"
+      ],
+      "type_text": "Mechanologist Block",
+      "text_hash": "03d81096862e",
+      "printing_ids": [
+        "TCC026"
+      ]
+    },
+    {
+      "card_id": "TCC_027",
+      "unique_id": "jBtHRMcRntDhhGzKtzKFB",
+      "primary_print_id": "TCC027",
+      "name": "Brevant, Civic Protector",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "HER",
+        "TCC"
+      ],
+      "type_text": "Guardian Hero - Young",
+      "text_hash": "731167a01b3e",
+      "printing_ids": [
+        "TCC027"
+      ]
+    },
+    {
+      "card_id": "TCC_028",
+      "unique_id": "DLCqPPF6cRwMCgdhRBj6F",
+      "primary_print_id": "TCC028",
+      "name": "Hammer of Havenhold",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "hammer",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Weapon - Hammer (1H)",
+      "text_hash": "f68e0ab3bfa0",
+      "printing_ids": [
+        "TCC028"
+      ]
+    },
+    {
+      "card_id": "TCC_029",
+      "unique_id": "8QrLPLnBTwCjng6NzNtgp",
+      "primary_print_id": "TCC029",
+      "name": "Bastion of Duty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "protect"
+        },
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "56b69002636f",
+      "printing_ids": [
+        "TCC029"
+      ]
+    },
+    {
+      "card_id": "TCC_030",
+      "unique_id": "CjRzTWJcLTzzfkhwCRK7K",
+      "primary_print_id": "TCC030",
+      "name": "Civic Peak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Equipment - Head",
+      "text_hash": "06ce954de00a",
+      "printing_ids": [
+        "TCC030"
+      ]
+    },
+    {
+      "card_id": "TCC_031",
+      "unique_id": "TwcL67rLrL9CfqgFdPF9t",
+      "primary_print_id": "TCC031",
+      "name": "Civic Duty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Equipment - Chest",
+      "text_hash": "4dc84e3da1a1",
+      "printing_ids": [
+        "TCC031"
+      ]
+    },
+    {
+      "card_id": "TCC_032",
+      "unique_id": "zFTw6RPr76Gc7cqPMFBzz",
+      "primary_print_id": "TCC032",
+      "name": "Civic Guide",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Equipment - Arms",
+      "text_hash": "587ae8291f64",
+      "printing_ids": [
+        "TCC032"
+      ]
+    },
+    {
+      "card_id": "TCC_033",
+      "unique_id": "qQ9JC8BtngfRq7n9pqpKM",
+      "primary_print_id": "TCC033",
+      "name": "Civic Steps",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "JDG",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Equipment - Legs",
+      "text_hash": "a273cdba136d",
+      "printing_ids": [
+        "TCC033"
+      ]
+    },
+    {
+      "card_id": "TCC_034_R",
+      "unique_id": "p89Wnh7dDNTLmhGjhMkKD",
+      "primary_print_id": "TCC034",
+      "name": "Colossal Bearing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "tower"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "3a969f2909a3",
+      "printing_ids": [
+        "TCC034"
+      ]
+    },
+    {
+      "card_id": "TCC_035_R",
+      "unique_id": "trdLjTnNnn6NjM7DzrcQh",
+      "primary_print_id": "TCC035",
+      "name": "Lay Down the Law",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "tower"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "5240a92c33e4",
+      "printing_ids": [
+        "TCC035"
+      ]
+    },
+    {
+      "card_id": "TCC_036_R",
+      "unique_id": "bbLpjmWJ6cpDGhhgmCBTR",
+      "primary_print_id": "TCC036",
+      "name": "Smack of Reality",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "tower"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "BET",
+        "HVY",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "9347ab8768b5",
+      "printing_ids": [
+        "TCC036"
+      ]
+    },
+    {
+      "card_id": "TCC_037_R",
+      "unique_id": "bzBJdKw6Brc9KmtcNrJKp",
+      "primary_print_id": "TCC037",
+      "name": "Crash Down",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "3922eac5d905",
+      "printing_ids": [
+        "TCC037"
+      ]
+    },
+    {
+      "card_id": "TCC_038_R",
+      "unique_id": "pMKqgFjgdR8rmMKpdjP7q",
+      "primary_print_id": "TCC038",
+      "name": "Earthlore Empowerment",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "6c4030d5d4f3",
+      "printing_ids": [
+        "TCC038"
+      ]
+    },
+    {
+      "card_id": "TCC_039_Y",
+      "unique_id": "jLqRGt6GqBn9NbHrzbKKm",
+      "primary_print_id": "TCC039",
+      "name": "Boulder Drop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC",
+        "TNP"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8999347aa416",
+      "printing_ids": [
+        "TCC039"
+      ]
+    },
+    {
+      "card_id": "TCC_040_Y",
+      "unique_id": "NQtBMGcTc8mwL9Whpm6RQ",
+      "primary_print_id": "TCC040",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "TCC040"
+      ],
+      "reprint_of": "CRU_036_Y"
+    },
+    {
+      "card_id": "TCC_041_Y",
+      "unique_id": "fgrK7Mbp8qQcbMtQDwk9F",
+      "primary_print_id": "TCC041",
+      "name": "Disable",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "b40219b6d115",
+      "printing_ids": [
+        "TCC041"
+      ],
+      "reprint_of": "WTR_049_Y"
+    },
+    {
+      "card_id": "TCC_042_Y",
+      "unique_id": "TgrNMPfTmLkB9DtNtkccP",
+      "primary_print_id": "TCC042",
+      "name": "Crash Down",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "8cfa5edf01fc",
+      "printing_ids": [
+        "TCC042"
+      ]
+    },
+    {
+      "card_id": "TCC_043_Y",
+      "unique_id": "gdK9Qh67JW8FkFB6MWPrC",
+      "primary_print_id": "TCC043",
+      "name": "Earthlore Empowerment",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "2ee4b1a88b27",
+      "printing_ids": [
+        "TCC043"
+      ]
+    },
+    {
+      "card_id": "TCC_044_B",
+      "unique_id": "wwKjnd7RF7HJwWCLkN78L",
+      "primary_print_id": "TCC044",
+      "name": "Boulder Drop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "APS",
+        "SBR",
+        "TCC",
+        "TNP"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8999347aa416",
+      "printing_ids": [
+        "TCC044"
+      ]
+    },
+    {
+      "card_id": "TCC_045_B",
+      "unique_id": "hTcPj7fQfqChgCnpMCDPB",
+      "primary_print_id": "TCC045",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "SBR",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "TCC045"
+      ],
+      "reprint_of": "CRU_037_B"
+    },
+    {
+      "card_id": "TCC_046_B",
+      "unique_id": "wc9L9bCGdNwhFrRD9Ntr6",
+      "primary_print_id": "TCC046",
+      "name": "Cranial Crush",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "44d3ccd75d02",
+      "printing_ids": [
+        "TCC046"
+      ],
+      "reprint_of": "WTR_045_B"
+    },
+    {
+      "card_id": "TCC_047_B",
+      "unique_id": "7LPnw9zFRhGmKHzCzMpdJ",
+      "primary_print_id": "TCC047",
+      "name": "Disable",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BDD",
+        "BVO",
+        "MPG",
+        "SBR",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "b40219b6d115",
+      "printing_ids": [
+        "TCC047"
+      ],
+      "reprint_of": "WTR_050_B"
+    },
+    {
+      "card_id": "TCC_048_B",
+      "unique_id": "WtQz7cpTHPLGqtFLFJwjj",
+      "primary_print_id": "TCC048",
+      "name": "Chivalry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "protect"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "JDG",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "806c20d1d565",
+      "printing_ids": [
+        "TCC048"
+      ]
+    },
+    {
+      "card_id": "TCC_049",
+      "unique_id": "npDPz98H6BnJGDzHBmdGk",
+      "primary_print_id": "TCC049",
+      "name": "Melody, Sing-along",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "HER",
+        "TCC"
+      ],
+      "type_text": "Bard Hero - Young",
+      "text_hash": "f6b7bd3bdb1d",
+      "printing_ids": [
+        "TCC049"
+      ]
+    },
+    {
+      "card_id": "TCC_050",
+      "unique_id": "GK6TKkztnwHHwqKPrGR9k",
+      "primary_print_id": "TCC050",
+      "name": "Jinglewood, Smash Hit",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "fiddle",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Weapon - Fiddle (2H)",
+      "text_hash": "0d2017757700",
+      "printing_ids": [
+        "TCC050"
+      ]
+    },
+    {
+      "card_id": "TCC_051",
+      "unique_id": "GkMGqFmbbrpwRCGHJknjt",
+      "primary_print_id": "TCC051",
+      "name": "Nom de Plume",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Equipment - Head",
+      "text_hash": "73e0182e05a5",
+      "printing_ids": [
+        "TCC051"
+      ]
+    },
+    {
+      "card_id": "TCC_052",
+      "unique_id": "h7NLHrBf7dNmKLN8zqRLn",
+      "primary_print_id": "TCC052",
+      "name": "Heart-throb",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Equipment - Chest",
+      "text_hash": "d80ec50aae07",
+      "printing_ids": [
+        "TCC052"
+      ]
+    },
+    {
+      "card_id": "TCC_053",
+      "unique_id": "p7CLrzj7kGMtt8cLfMdqT",
+      "primary_print_id": "TCC053",
+      "name": "Fiddle-dee",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Equipment - Arms",
+      "text_hash": "f0b602f7d8dd",
+      "printing_ids": [
+        "TCC053"
+      ]
+    },
+    {
+      "card_id": "TCC_054",
+      "unique_id": "DmpnhzMR7WhCgkFWncRkk",
+      "primary_print_id": "TCC054",
+      "name": "Quickstep",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Equipment - Legs",
+      "text_hash": "51d527bd3d07",
+      "printing_ids": [
+        "TCC054"
+      ]
+    },
+    {
+      "card_id": "TCC_055_R",
+      "unique_id": "LzjkDR6QcL9WBztfDTRt9",
+      "primary_print_id": "TCC055",
+      "name": "Coax a Commotion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "TCC"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "3cd3628a30e6",
+      "printing_ids": [
+        "TCC055"
+      ],
+      "reprint_of": "CRU_180_R"
+    },
+    {
+      "card_id": "TCC_056_R",
+      "unique_id": "LJ9FRbpjJLcpHMM6wk6HW",
+      "primary_print_id": "TCC056",
+      "name": "Life of the Party",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "306ec2c347b2",
+      "printing_ids": [
+        "TCC056"
+      ],
+      "reprint_of": "EVR_161_R"
+    },
+    {
+      "card_id": "TCC_057_R",
+      "unique_id": "wrn8fmpTQHjKLzzHtqwNG",
+      "primary_print_id": "TCC057",
+      "name": "Final Act",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Action - Attack",
+      "text_hash": "835de1d1d9f3",
+      "printing_ids": [
+        "TCC057"
+      ]
+    },
+    {
+      "card_id": "TCC_058_R",
+      "unique_id": "cRRDRFWcfMpkDcWtTphFT",
+      "primary_print_id": "TCC058",
+      "name": "Interlude",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Instant",
+      "text_hash": "193afa1642ef",
+      "printing_ids": [
+        "TCC058"
+      ]
+    },
+    {
+      "card_id": "TCC_059_R",
+      "unique_id": "kzW8BKdWcm9LwtTCTdqRK",
+      "primary_print_id": "TCC059",
+      "name": "Sigil of Solace",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ANQ",
+        "DRO",
+        "FAB",
+        "HNT",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "ca14e653dd2f",
+      "printing_ids": [
+        "TCC059"
+      ],
+      "reprint_of": "WTR_173_R"
+    },
+    {
+      "card_id": "TCC_060_R",
+      "unique_id": "DfkBWGW6Wqk8P6NdGjtrz",
+      "primary_print_id": "TCC060",
+      "name": "Crowd Control",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Block",
+      "text_hash": "b057115f68af",
+      "printing_ids": [
+        "TCC060"
+      ]
+    },
+    {
+      "card_id": "TCC_061_Y",
+      "unique_id": "dzwfFWGJkBjbWtjK6qbtM",
+      "primary_print_id": "TCC061",
+      "name": "Encore",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Action",
+      "text_hash": "a43bd34547cb",
+      "printing_ids": [
+        "TCC061"
+      ]
+    },
+    {
+      "card_id": "TCC_062_Y",
+      "unique_id": "hkmQgBRgHRJJh6jmzGW8G",
+      "primary_print_id": "TCC062",
+      "name": "Interlude",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Instant",
+      "text_hash": "d016b63264a5",
+      "printing_ids": [
+        "TCC062"
+      ]
+    },
+    {
+      "card_id": "TCC_063_Y",
+      "unique_id": "9MMPg6FzLBnGmNtjnFtCQ",
+      "primary_print_id": "TCC063",
+      "name": "Crowd Control",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Block",
+      "text_hash": "b057115f68af",
+      "printing_ids": [
+        "TCC063"
+      ]
+    },
+    {
+      "card_id": "TCC_064_B",
+      "unique_id": "PCLwwwtFMQmLLpj6TD7hj",
+      "primary_print_id": "TCC064",
+      "name": "Song of Jack-be-Quick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "song"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Action - Song",
+      "text_hash": "0b11b34271c3",
+      "printing_ids": [
+        "TCC064"
+      ]
+    },
+    {
+      "card_id": "TCC_065_B",
+      "unique_id": "GRqLrz7CNrwQB8RKfqKnM",
+      "primary_print_id": "TCC065",
+      "name": "Song of Sweet Nectar",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "song"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Action - Song",
+      "text_hash": "47546c7c25a6",
+      "printing_ids": [
+        "TCC065"
+      ]
+    },
+    {
+      "card_id": "TCC_066_B",
+      "unique_id": "jRGGnkWgcLPMMQ6D7bdnk",
+      "primary_print_id": "TCC066",
+      "name": "Song of the Rosen Matador",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "song"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Action - Song",
+      "text_hash": "347206bcd4eb",
+      "printing_ids": [
+        "TCC066"
+      ]
+    },
+    {
+      "card_id": "TCC_067_B",
+      "unique_id": "NqkBRhGqcjNCjBhMq8qpF",
+      "primary_print_id": "TCC067",
+      "name": "Song of the Shining Knight",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "song"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Action - Song",
+      "text_hash": "f587839beead",
+      "printing_ids": [
+        "TCC067"
+      ]
+    },
+    {
+      "card_id": "TCC_068_B",
+      "unique_id": "mdMHPhNzNwbQnHLrgLccp",
+      "primary_print_id": "TCC068",
+      "name": "Song of the Wandering Mind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "song"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Action - Song",
+      "text_hash": "0a8ebb33da92",
+      "printing_ids": [
+        "TCC068"
+      ]
+    },
+    {
+      "card_id": "TCC_069_B",
+      "unique_id": "nzRWpgWz8fR6ChrGQWWdm",
+      "primary_print_id": "TCC069",
+      "name": "Song of Yesteryears",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "song"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Bard Action - Song",
+      "text_hash": "b25fa225362f",
+      "printing_ids": [
+        "TCC069"
+      ]
+    },
+    {
+      "card_id": "TCC_070_B",
+      "unique_id": "zHBTDcDtMLgTrqfnmTB9q",
+      "primary_print_id": "TCC070",
+      "name": "Crazy Brew",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "FAB",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "bd66bfa8c522",
+      "printing_ids": [
+        "TCC070"
+      ],
+      "reprint_of": "WTR_162_B"
+    },
+    {
+      "card_id": "TCC_071_B",
+      "unique_id": "nHTP6hGgLz6zfpdFH9Fpt",
+      "primary_print_id": "TCC071",
+      "name": "Energy Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "FAB",
+        "KSU",
+        "MPW",
+        "SDO",
+        "SFA",
+        "TCC",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "002a3d43897a",
+      "printing_ids": [
+        "TCC071"
+      ],
+      "reprint_of": "WTR_170_B"
+    },
+    {
+      "card_id": "TCC_072_B",
+      "unique_id": "mRhKjfhKd6K6DPB8f6Twg",
+      "primary_print_id": "TCC072",
+      "name": "Healing Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TCC"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "350192fbb6e6",
+      "printing_ids": [
+        "TCC072"
+      ],
+      "reprint_of": "EVR_183_B"
+    },
+    {
+      "card_id": "TCC_073_B",
+      "unique_id": "fNMMHHpLGMCjHh8KQG8nW",
+      "primary_print_id": "TCC073",
+      "name": "Potion of Strength",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "FAB",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "315928b334a5",
+      "printing_ids": [
+        "TCC073"
+      ],
+      "reprint_of": "WTR_171_B"
+    },
+    {
+      "card_id": "TCC_074_B",
+      "unique_id": "mjww7bNnkN6g7DtDfRcmW",
+      "primary_print_id": "TCC074",
+      "name": "Timesnap Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AGB",
+        "FAB",
+        "MPW",
+        "RNR",
+        "SGB",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "85bf6bb10748",
+      "printing_ids": [
+        "TCC074"
+      ],
+      "reprint_of": "WTR_172_B"
+    },
+    {
+      "card_id": "TCC_075_B",
+      "unique_id": "WLwb8QhpFqc69mcwQGg9n",
+      "primary_print_id": "TCC075",
+      "name": "Interlude",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Instant",
+      "text_hash": "9c45d215c50a",
+      "printing_ids": [
+        "TCC075"
+      ]
+    },
+    {
+      "card_id": "TCC_076_B",
+      "unique_id": "WDTM8c7DNBzkphfGWtBkN",
+      "primary_print_id": "TCC076",
+      "name": "Crowd Control",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "bard"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Bard Block",
+      "text_hash": "b057115f68af",
+      "printing_ids": [
+        "TCC076"
+      ]
+    },
+    {
+      "card_id": "TCC_077",
+      "unique_id": "GCRQMpBtqBHWrk68GqnGP",
+      "primary_print_id": "TCC077",
+      "name": "Ira, Crimson Haze",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Hero - Young",
+      "text_hash": "f827944d97aa",
+      "printing_ids": [
+        "TCC077"
+      ],
+      "reprint_of": "IRA_001"
+    },
+    {
+      "card_id": "TCC_078",
+      "unique_id": "FfRMHD8fbLP7FjLJdmbtM",
+      "primary_print_id": "TCC078",
+      "name": "Edge of Autumn",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "CRU",
+        "FAB",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Weapon - Sword (2H)",
+      "text_hash": "3e85ed370fbc",
+      "printing_ids": [
+        "TCC078"
+      ],
+      "reprint_of": "IRA_002"
+    },
+    {
+      "card_id": "TCC_079",
+      "unique_id": "pdCLkLqDkmFhBtp7MFMfP",
+      "primary_print_id": "TCC079",
+      "name": "Mask of Three Tails",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Ninja Equipment - Head",
+      "text_hash": "443ff2e8bcf2",
+      "printing_ids": [
+        "TCC079"
+      ]
+    },
+    {
+      "card_id": "TCC_080",
+      "unique_id": "WQzcLfDqKwCFFJMBcddJ6",
+      "primary_print_id": "TCC080",
+      "name": "Blood Scent",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "SFA",
+        "TCC"
+      ],
+      "type_text": "Ninja Equipment - Chest",
+      "text_hash": "33fbd9ed6cae",
+      "printing_ids": [
+        "TCC080"
+      ]
+    },
+    {
+      "card_id": "TCC_081",
+      "unique_id": "hwnbrjRKLGTmzF8wf6QDH",
+      "primary_print_id": "TCC081",
+      "name": "Tearing Shuko",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "SFA",
+        "TCC"
+      ],
+      "type_text": "Ninja Equipment - Arms",
+      "text_hash": "22523f1fc3e5",
+      "printing_ids": [
+        "TCC081"
+      ],
+      "reprint_of": "DYN_046"
+    },
+    {
+      "card_id": "TCC_082",
+      "unique_id": "HjFKhRGTDGJDk8NGmdFjB",
+      "primary_print_id": "TCC082",
+      "name": "Pouncing Paws",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "SFA",
+        "TCC"
+      ],
+      "type_text": "Ninja Equipment - Legs",
+      "text_hash": "fd8ea514f564",
+      "printing_ids": [
+        "TCC082"
+      ]
+    },
+    {
+      "card_id": "TCC_083_R",
+      "unique_id": "dLdBfMKhPbj8qppT6LgdL",
+      "primary_print_id": "TCC083",
+      "name": "Bittering Thorns",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "ASR",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "8ddf509893c8",
+      "printing_ids": [
+        "TCC083"
+      ]
+    },
+    {
+      "card_id": "TCC_084_R",
+      "unique_id": "HNQqczGWgqmCzqGqnWkwk",
+      "primary_print_id": "TCC084",
+      "name": "Flex Claws",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "TCC",
+        "ZEN"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "4edd7d3e7c44",
+      "printing_ids": [
+        "TCC084"
+      ],
+      "reprint_of": "DYN_050_R"
+    },
+    {
+      "card_id": "TCC_085_R",
+      "unique_id": "fRMpqdL8MjMKkPq9rG8J8",
+      "primary_print_id": "TCC085",
+      "name": "Flying Kick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "ASR",
+        "CRU",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "baa93c760dd4",
+      "printing_ids": [
+        "TCC085"
+      ],
+      "reprint_of": "IRA_007_R"
+    },
+    {
+      "card_id": "TCC_086_R",
+      "unique_id": "gqJnkdRN8WkHKtFNtPTgN",
+      "primary_print_id": "TCC086",
+      "name": "Growl",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "06df8cc21635",
+      "printing_ids": [
+        "TCC086"
+      ]
+    },
+    {
+      "card_id": "TCC_087_R",
+      "unique_id": "Thbcg9RW9t8WNfMCpgNmk",
+      "primary_print_id": "TCC087",
+      "name": "Leg Tap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "KSU",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "260b02bb5b88",
+      "printing_ids": [
+        "TCC087"
+      ],
+      "reprint_of": "WTR_101_R"
+    },
+    {
+      "card_id": "TCC_088_R",
+      "unique_id": "Dg8tJh9RNQKhFWfqd8qDT",
+      "primary_print_id": "TCC088",
+      "name": "Mauling Qi",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "b112f50e7a18",
+      "printing_ids": [
+        "TCC088"
+      ]
+    },
+    {
+      "card_id": "TCC_089_R",
+      "unique_id": "jDjbmKWW9RHJwwncKDDfK",
+      "primary_print_id": "TCC089",
+      "name": "Pouncing Qi",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "TCC",
+        "ZEN"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "f5732a8e742d",
+      "printing_ids": [
+        "TCC089"
+      ],
+      "reprint_of": "DYN_056_R"
+    },
+    {
+      "card_id": "TCC_090_R",
+      "unique_id": "twGn8N6Pm6ctFgKnjCpL7",
+      "primary_print_id": "TCC090",
+      "name": "Qi Unleashed",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "TCC",
+        "ZEN"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "1fd7b7926a9f",
+      "printing_ids": [
+        "TCC090"
+      ],
+      "reprint_of": "DYN_059_R"
+    },
+    {
+      "card_id": "TCC_091_R",
+      "unique_id": "TjwzWpWmkqtGd6WhLCmwN",
+      "primary_print_id": "TCC091",
+      "name": "Blessing of Qi",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Aura",
+      "text_hash": "3dba0db817da",
+      "printing_ids": [
+        "TCC091"
+      ],
+      "reprint_of": "DYN_053_R"
+    },
+    {
+      "card_id": "TCC_092_Y",
+      "unique_id": "HQPwgkmgJzK6ncfgQ7QBC",
+      "primary_print_id": "TCC092",
+      "name": "Bittering Thorns",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "8ddf509893c8",
+      "printing_ids": [
+        "TCC092"
+      ],
+      "reprint_of": "IRA_005_Y"
+    },
+    {
+      "card_id": "TCC_093_Y",
+      "unique_id": "MGFhzzHdwLqwChD6TLkjk",
+      "primary_print_id": "TCC093",
+      "name": "Flex Claws",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "4edd7d3e7c44",
+      "printing_ids": [
+        "TCC093"
+      ],
+      "reprint_of": "DYN_051_Y"
+    },
+    {
+      "card_id": "TCC_094_Y",
+      "unique_id": "p7gwqttrJdHDgWjpCHhtk",
+      "primary_print_id": "TCC094",
+      "name": "Growl",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "06df8cc21635",
+      "printing_ids": [
+        "TCC094"
+      ]
+    },
+    {
+      "card_id": "TCC_095_Y",
+      "unique_id": "9K6tW9Kcqfc67PtcgmNTP",
+      "primary_print_id": "TCC095",
+      "name": "Leg Tap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "KSU",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "260b02bb5b88",
+      "printing_ids": [
+        "TCC095"
+      ],
+      "reprint_of": "WTR_102_Y"
+    },
+    {
+      "card_id": "TCC_096_Y",
+      "unique_id": "zKtm8BQzLMCwJRgqcGLNm",
+      "primary_print_id": "TCC096",
+      "name": "Salt the Wound",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BEN",
+        "CRU",
+        "IRA",
+        "SFA",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "275ad12722c6",
+      "printing_ids": [
+        "TCC096"
+      ],
+      "reprint_of": "IRA_004_Y"
+    },
+    {
+      "card_id": "TCC_097_Y",
+      "unique_id": "fgtKgMrhTRwMmQqMfg9FH",
+      "primary_print_id": "TCC097",
+      "name": "Predatory Streak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Ninja Action",
+      "text_hash": "b87a827959eb",
+      "printing_ids": [
+        "TCC097"
+      ],
+      "reprint_of": "DYN_063_Y"
+    },
+    {
+      "card_id": "TCC_098_Y",
+      "unique_id": "gftbNkkj9bNCBFRpnbdtq",
+      "primary_print_id": "TCC098",
+      "name": "Tiger Eye Reflex",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "ambush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Ninja Block",
+      "text_hash": "3c2ed2af5c76",
+      "printing_ids": [
+        "TCC098"
+      ]
+    },
+    {
+      "card_id": "TCC_099_B",
+      "unique_id": "MCtGBgjzJWb8rPmNPTDWp",
+      "primary_print_id": "TCC099",
+      "name": "Flying Kick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "ASR",
+        "CRU",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "baa93c760dd4",
+      "printing_ids": [
+        "TCC099"
+      ],
+      "reprint_of": "CRU_065_B"
+    },
+    {
+      "card_id": "TCC_100_B",
+      "unique_id": "G9WT8dKmmQFdP7jmtqwqC",
+      "primary_print_id": "TCC100",
+      "name": "Blessing of Qi",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Aura",
+      "text_hash": "e174c78c1d72",
+      "printing_ids": [
+        "TCC100"
+      ],
+      "reprint_of": "DYN_055_B"
+    },
+    {
+      "card_id": "TCC_101_B",
+      "unique_id": "fdfdpDhwBKNpbGPntGkKd",
+      "primary_print_id": "TCC101",
+      "name": "Predatory Streak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Ninja Action",
+      "text_hash": "b390e80ea504",
+      "printing_ids": [
+        "TCC101"
+      ],
+      "reprint_of": "DYN_064_B"
+    },
+    {
+      "card_id": "TCC_102_B",
+      "unique_id": "6tj9kHRWLHbCbF6mG6tDh",
+      "primary_print_id": "TCC102",
+      "name": "Tiger Eye Reflex",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "ambush"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "TCC"
+      ],
+      "type_text": "Ninja Block",
+      "text_hash": "3c2ed2af5c76",
+      "printing_ids": [
+        "TCC102"
+      ]
+    },
+    {
+      "card_id": "TCC_103",
+      "unique_id": "gzDGmdfm6gHWctgrcgfKf",
+      "primary_print_id": "TCC103",
+      "name": "Copper",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "EVR",
+        "FAB",
+        "TCC"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "fb046e830342",
+      "printing_ids": [
+        "TCC103",
+        "TCC108"
+      ],
+      "reprint_of": "CRU_197"
+    },
+    {
+      "card_id": "TCC_104",
+      "unique_id": "fw9LtHDQTMHgTrdcK9gP6",
+      "primary_print_id": "TCC104",
+      "name": "Crouching Tiger",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 0,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "ephemeral"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MST",
+        "SFA",
+        "TCC",
+        "ZEN"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "4238c307be81",
+      "printing_ids": [
+        "TCC104"
+      ],
+      "reprint_of": "DYN_065"
+    },
+    {
+      "card_id": "TCC_105",
+      "unique_id": "6gqTwGnmHjkCLDqKPWt8c",
+      "primary_print_id": "TCC105",
+      "name": "Might",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "ARR",
+        "BET",
+        "FAB",
+        "HVY",
+        "KYO",
+        "LGS",
+        "RHI",
+        "SKA",
+        "SLY",
+        "SUP",
+        "TCC",
+        "TER",
+        "VIC"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "063bfd145e67",
+      "printing_ids": [
+        "TCC105"
+      ]
+    },
+    {
+      "card_id": "TCC_106",
+      "unique_id": "cDpMQnr8LwPFGMdgffNb8",
+      "primary_print_id": "TCC106",
+      "name": "Quicken",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASB",
+        "CRU",
+        "DTD",
+        "DVR",
+        "EVO",
+        "EVR",
+        "FAB",
+        "RNR",
+        "TCC",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "17ce27a37ff8",
+      "printing_ids": [
+        "TCC106"
+      ],
+      "reprint_of": "WTR_225"
+    },
+    {
+      "card_id": "TCC_107",
+      "unique_id": "DBhPCQqjnj6qqd9DtBB7W",
+      "primary_print_id": "TCC107",
+      "name": "Vigor",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TCC"
+      ],
+      "all_print_sets": [
+        "BET",
+        "FAB",
+        "HVY",
+        "KSI",
+        "KYO",
+        "LGS",
+        "OLA",
+        "SBR",
+        "SDO",
+        "SKA",
+        "SUP",
+        "TCC",
+        "VIC"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "a6bd09f1a1fa",
+      "printing_ids": [
+        "TCC107"
+      ]
+    }
+  ]
+}
