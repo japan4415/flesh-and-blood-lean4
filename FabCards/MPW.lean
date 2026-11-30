@@ -264,8 +264,16 @@ def MPW_045_R : CardDef :=
 def MPW_051_R : CardDef :=
   { bladeAuraReaction MPW_051_R_meta MPW_134.id with status := .full }
 
+/-- Draw and put one hand card on top of the deck before strengthening the next sword attack. -/
+def MPW_032_R : CardDef :=
+  { WTR.draftCard MPW_032_R_meta [] (some { body := .seqL [
+    .prim (.draw .controller (.const 1)),
+    .prim (.putHandOnDeck .controller .top),
+    .grant (.nextAttack swordAttack) (.addPower (.const 3)) .thisTurn ] }) with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+    MPW_032_R,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,

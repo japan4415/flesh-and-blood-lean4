@@ -362,7 +362,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
     (s.objectFace? id).any fun face =>
       face.abilities.contains (.static_ none .self_ .playableFromBanished)
   let granted := s.activeEffects.any fun effect =>
-    effect.controller == p && effect.target == .obj id &&
+    effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
       match effect.op with
       | .allowBanishedPlayAsInstant _ => true
       | .allowBanishedPlay attack =>
@@ -469,7 +469,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         effect.target == .player p && effect.op == .onlyPlayFromArsenal && !effect.waitsForNextTurn
       let hasTimingPermission := s.activeEffects.any (·.appliesNextInstant p c.front)
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
-          !c.isDeckCard || !meetsRequirement || !hasSingleDiscardPlayCost s p id c ||
+          !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) ||
           (cardPlayLivingChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
@@ -521,7 +521,7 @@ def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
   | some o =>
     match o.kind with
     | .attackProxy _ _ => true
-    | .card _ _ =>
+    | .card _ _ | .createdCard _ =>
       match s.cardDefOf? id with
       | some c => c.front.hasType .action && c.front.hasSubtype .attack
       | none => false
@@ -1026,7 +1026,7 @@ def resolvingActionOrActivation (s : GameState) (rest : List Frame) : Bool :=
   resolving.any fun layer =>
     let qualifying := match (s.obj? layer).map Object.kind with
       | some (.layer _ _ _ false) => true
-      | some (.card _ _) => (s.characteristics layer).any (fun card => card.types.contains .action)
+      | some (.card _ _) | some (.createdCard _) => (s.characteristics layer).any (fun card => card.types.contains .action)
       | _ => false
     (s.zone .stack).head? == some layer && qualifying
 
@@ -1075,7 +1075,7 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
     else match before.characteristics source, before.objectFace? source with
       | some chars, some face =>
         if chars.abilitiesLost then [] else
-          let ceased := wanted == .onDestroy && (before.obj? source).any (·.kind.phys?.isNone)
+          let ceased := wanted == .onDestroy && (before.obj? source).any (fun obj => !obj.kind.isCard)
           let triggers := matchingCardTriggers before source chars.controller false face.abilities fun trigger cond =>
             (trigger == wanted || (ceased && trigger == .onLeaveArena)) &&
               cond.all (evalCondition before chars.controller source false)
@@ -1566,7 +1566,7 @@ def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :
 def attackLayerFace? (s : GameState) (layerId : ObjId) : Option (CardFace × Bool) :=
   match (s.obj? layerId).map Object.kind with
   | some (.attackProxy source _) => (s.objectFace? source).map fun face => (face, true)
-  | some (.card _ _) => do
+  | some (.card _ _) | some (.createdCard _) => do
     let face ← s.objectFace? layerId
     if face.hasType .action && face.hasSubtype .attack then some (announcedFace s layerId face, false) else none
   | _ => none
@@ -1939,7 +1939,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
     (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p ++ delayed)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
-    if obj.kind.phys?.isSome then (s.objectFace? layerId).bind (·.color) else none
+    if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
   { s with
     combat := combatAfterPayment s p (card.any (fun definition => definition.front.hasType .attackReaction))
     activeEffects := effects
@@ -2037,7 +2037,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
 def matchesActivationGraveyardTarget (s : GameState) (p : PlayerId) (spec : TargetSpec)
     (id : ObjId) : Bool :=
   (s.zone (.player p .graveyard)).contains id &&
-    (s.obj? id).any (fun obj => match obj.kind with | .card _ _ => true | _ => false) &&
+    (s.obj? id).any (·.kind.isCard) &&
     (s.objectFace? id).any (cardFaceMatches spec.filter)
 
 /-- Two independently targeted cards that the controller orders on top of their deck. -/
@@ -2406,7 +2406,7 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
         | _ => none
       loaded.zipIdx.map fun (id, index) =>
         let timestamp := entered.nextTimestamp + permissions.length + index
-        { id := timestamp, source, controller := p, target := .arsenalCard id
+        { id := timestamp, source, controller := p, target := .playTrackedCard id
           op := .addPower amount, timestamp := ⟨timestamp⟩ }
   let continuation := search.bind (·.banishContinuation)
   let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
@@ -2597,7 +2597,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             runeGated := mustGate
             runeGateAlternative := if canGate && !mustGate then gatedCost else none }
         let s1 := { moved with layerMeta }
-        let effects := if fromArsenal then s1.activeEffects.map (·.followArsenalCard id layerId)
+        let effects := if fromArsenal || fromBanished then s1.activeEffects.map (·.followPlayedCard id layerId)
           else s1.activeEffects
         let target := if 0 < modes then none else cardAttackTarget? s1 layerId none
         let nextFrame :=
@@ -3067,7 +3067,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             [])
   | .startPhaseWork tp :: rest =>
     let starting := { s.startTurnEffects with phase := .startPhase }
-    let queued := queueCardTriggers starting (installedCardTriggers starting tp (· == .onStartOfTurn))
+    let opponents := (allPlayers starting.playerCount).filter (· != tp)
+    let others := opponents.flatMap fun player =>
+      installedCardTriggers starting player (· == .onOpponentStartOfTurn)
+    let queued := queueCardTriggers starting
+      (installedCardTriggers starting tp (· == .onStartOfTurn) ++ others)
     let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
     some ({ queued with pending := triggers ++ rest }, [])
   | .actionPhaseStart tp :: rest =>

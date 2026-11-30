@@ -105,6 +105,8 @@ inductive Trigger where
   | onDiscard (f : CardFilter) (duringActionPhase : Bool)
   /-- At the start of controller's turn (Fyendal's Spring Tunic). -/
   | onStartOfTurn
+  /-- At the start of a turn taken by one of the controller's opponents (CR 4.2.2). -/
+  | onOpponentStartOfTurn
   /-- At the beginning of controller's action phase (Guardian Auras, Seismic Surge). -/
   | onStartOfActionPhase
   /-- At the beginning of controller's end phase (Dawnblade, Blood Debt). -/
@@ -307,12 +309,36 @@ structure BanishedConcealChoice where
   reward : Option (CardFilter × CardId) := none
 deriving DecidableEq, Repr
 
-/-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
+/-- A granted window to play an object created in a banished zone (CR 5.1.1a). -/
+inductive CreatedCardPlayPermission where
+  /-- This creation effect grants no permission to play the card. -/
+  | none
+  /-- Permission expires at the end of the current turn. -/
+  | thisTurn
+  /-- Permission starts at the beginning of its owner's next turn. -/
+  | nextTurn
+deriving DecidableEq, Repr
+
+/-- Non-arena destinations for cards produced by an effect (CR 8.5.40). -/
+inductive CreatedCardDestination where
+  /-- Create a new card in the player's hand. -/
+  | hand
+  /-- Create a face-up card in the player's banished zone, with any granted play permission and power. -/
+  | banished (permission : CreatedCardPlayPermission := .none) (power : Int := 0)
+deriving DecidableEq, Repr
+
+/-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
   | restrictNamedCard (name : Option String := none)
   /-- Initiate a weapon attack using the source weapon (CR 1.4.3, 7.2). -/
   | weaponAttack
+  /-- Untap the specified player's hero (CR 8.5.56). -/
+  | untapHero (p : PlayerRef)
+  /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
+  | untapPermanents (p : PlayerRef) (filter : CardFilter) (maximum : Nat) (optional : Bool)
+  /-- Runtime continuation carrying one chosen permanent. -/
+  | untapSelected (p : PlayerId) (filter : CardFilter) (selected : ObjId) (remaining : Nat)
   /-- Player `p` draws `n` cards (CR 8.5.7). -/
   | draw (p : PlayerRef) (n : NumExpr)
   /-- Draw once when the controller's next attack action card hits during this turn. -/
@@ -357,6 +383,9 @@ inductive Prim where
   | openBoosters (name : Option String := none)
   /-- Create `n` copies of token `tokenId` under player `p`'s control (CR 8.5.2). -/
   | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat)
+  /-- Produce card objects in a non-arena zone (CR 8.5.40). -/
+  | createCard (p : PlayerRef) (card : CardId) (count : NumExpr)
+      (destination : CreatedCardDestination)
   /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
   /-- Create one token per damage actually dealt by the attack that queued this hit trigger. -/

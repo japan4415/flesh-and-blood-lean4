@@ -225,8 +225,71 @@ def SEA_221_Y : CardDef := { nimby SEA_221_Y_meta with status := .full }
 /-- Nimby, blue. -/
 def SEA_222_B : CardDef := { nimby SEA_222_B_meta with status := .full }
 
+/-- Prepare an arrow attack and offer to load a selected arrow face up. -/
+def callInBigGuns (base : CardDef) (power : Int) : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const power)) .thisTurn,
+    .prim (.putHandArsenal .controller arrow false) ] })
+
+/-- Call in the Big Guns, red. -/
+def SEA_120_R : CardDef := { callInBigGuns SEA_120_R_meta 3 with status := .full }
+
+/-- Call in the Big Guns, yellow. -/
+def SEA_121_Y : CardDef := { callInBigGuns SEA_121_Y_meta 2 with status := .full }
+
+/-- Call in the Big Guns, blue. -/
+def SEA_122_B : CardDef := { callInBigGuns SEA_122_B_meta 1 with status := .full }
+
+/-- Sacrifice Unicycle to untap one controlled Cog. -/
+def SEA_010 : CardDef :=
+  { WTR.draftCard SEA_010_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .prim (.untapPermanents .controller { subtypes := [.cog] } 1 false) }] with status := .full }
+
+/-- Lubricate allows the player to untap up to three different Cogs. -/
+def SEA_022_B : CardDef :=
+  { WTR.draftCard SEA_022_B_meta [] (some {
+    body := .prim (.untapPermanents .controller { subtypes := [.cog] } 3 true) }) with status := .full }
+
+/-- Strengthen the next matching attack before offering an untap. -/
+def prepareAndUntap (base : CardDef) (attack : CardFilter) (power : Int) (untap : Effect) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack attack) (.addPower (.const power)) .thisTurn, untap ] })
+
+/-- The three Mechanologist preparations apply to a Mechanologist attack. -/
+def mechanologistAttack : CardFilter := { supertypes := [.class_ .mechanologist] }
+
+/-- Draw Back the Hammer may untap a Gun. -/
+def SEA_039_R : CardDef :=
+  { prepareAndUntap SEA_039_R_meta mechanologistAttack 4
+      (.prim (.untapPermanents .controller { subtypes := [.gun] } 1 true)) with status := .full }
+
+/-- Perk Up may untap the hero who controls it. -/
+def SEA_040_R : CardDef :=
+  { prepareAndUntap SEA_040_R_meta mechanologistAttack 4
+      (.may (.prim (.untapHero .controller)) .nop) with status := .full }
+
+/-- Tighten the Screws may untap a Cog. -/
+def SEA_041_R : CardDef :=
+  { prepareAndUntap SEA_041_R_meta mechanologistAttack 4
+      (.prim (.untapPermanents .controller { subtypes := [.cog] } 1 true)) with status := .full }
+
+/-- Fire in the Hole may untap a Bow. -/
+def SEA_101_R : CardDef :=
+  { prepareAndUntap SEA_101_R_meta { subtypes := [.arrow] } 3
+      (.prim (.untapPermanents .controller { subtypes := [.bow] } 1 true)) with status := .full }
+
+/-- Regain Composure's next attack untaps the controlling hero only if it hits. -/
+def SEA_210_B : CardDef :=
+  { WTR.draftCard SEA_210_B_meta [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn,
+    .grant (.nextAttack .any)
+      (.grantTrigger .onHit none (.prim (.untapHero .controller))) .thisTurn ] }) with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_010, SEA_022_B, SEA_039_R, SEA_040_R, SEA_041_R, SEA_101_R, SEA_210_B,
+    SEA_120_R, SEA_121_Y, SEA_122_B,
   SEA_220_R, SEA_221_Y, SEA_222_B,
   SEA_159_R, SEA_160_Y, SEA_161_B, SEA_169_R, SEA_170_Y, SEA_171_B,
   SEA_004_Y, SEA_008, SEA_042, SEA_096,

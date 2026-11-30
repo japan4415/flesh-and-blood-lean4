@@ -158,8 +158,110 @@ def MST_234_R : CardDef :=
     .ifThen (.zoneEmpty .controller .hand) (.prim (.draw .controller (.const 1))) .nop ] })
     with status := .full }
 
+/-- Stride of Reprisal creates a Tiger when it defends. -/
+def MST_050 : CardDef :=
+  { WTR.draftCard MST_050_meta [.triggered .onDefend false none none { body := DYN.createTiger 1 .hand }]
+    with status := .full }
+
+/-- The controller has pitched at least one blue card this turn. -/
+def pitchedBlue : Condition := .zoneCountGe .controller .pitch { color := some .blue } 1
+
+/-- On attack, a blue card in pitch enables a Tiger. -/
+def tigerAfterBluePitch (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none (some pitchedBlue) { body := DYN.createTiger 1 .hand }]
+
+/-- Grant increased power to the next Tiger and create one when a blue card was pitched. -/
+def tigerFormIncantation (base : CardDef) (power : Int) : CardDef :=
+  let filter : CardFilter := { nameIn := ["Crouching Tiger"] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextCardPlayed filter) (.addPower (.const power)) .thisTurn,
+    .ifThen pitchedBlue (DYN.createTiger 1 .hand) .nop ] })
+
+/-- Companion of the Claw, red. -/
+def MST_057_R : CardDef := { tigerAfterBluePitch MST_057_R_meta with status := .full }
+
+/-- Companion of the Claw, yellow. -/
+def MST_058_Y : CardDef := { tigerAfterBluePitch MST_058_Y_meta with status := .full }
+
+/-- Companion of the Claw, blue. -/
+def MST_059_B : CardDef := { tigerAfterBluePitch MST_059_B_meta with status := .full }
+
+/-- Harmony of the Hunt, red. -/
+def MST_060_R : CardDef := { tigerAfterBluePitch MST_060_R_meta with status := .full }
+
+/-- Harmony of the Hunt, yellow. -/
+def MST_061_Y : CardDef := { tigerAfterBluePitch MST_061_Y_meta with status := .full }
+
+/-- Harmony of the Hunt, blue. -/
+def MST_062_B : CardDef := { tigerAfterBluePitch MST_062_B_meta with status := .full }
+
+/-- Tiger Form Incantation, red. -/
+def MST_063_R : CardDef := { tigerFormIncantation MST_063_R_meta 3 with status := .full }
+
+/-- Tiger Form Incantation, yellow. -/
+def MST_064_Y : CardDef := { tigerFormIncantation MST_064_Y_meta 2 with status := .full }
+
+/-- Tiger Form Incantation, blue. -/
+def MST_065_B : CardDef := { tigerFormIncantation MST_065_B_meta 1 with status := .full }
+
+/-- Follow an attack action of the given color with Go Again and a playable Tiger. -/
+def aspectOfTiger (base : CardDef) (color : ColorStrip) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none (some (.precedingAttackActionColor color)) { body := .seqL [
+      .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
+      DYN.createTiger 1 (.banished .thisTurn) ] }]
+
+/-- Aspect of Tiger: Body follows a red attack action. -/
+def MST_164_R : CardDef := { aspectOfTiger MST_164_R_meta .red with status := .full }
+
+/-- Aspect of Tiger: Soul follows a yellow attack action. -/
+def MST_165_Y : CardDef := { aspectOfTiger MST_165_Y_meta .yellow with status := .full }
+
+/-- Aspect of Tiger: Mind follows a blue attack action. -/
+def MST_166_B : CardDef := { aspectOfTiger MST_166_B_meta .blue with status := .full }
+
+/-- Create one playable Tiger when the attack hits. -/
+def bitingBreeze (base : CardDef) : CardDef := WTR.draftCard base [
+  .triggered .onHit false none none { body := DYN.createTiger 1 (.banished .thisTurn) }]
+
+/-- When this attacks directly after a Tiger, grant Go Again and create another. -/
+def breedAnger (base : CardDef) : CardDef := WTR.draftCard base [
+  .triggered .onAttack false none (some (.prevChainLinkNamed "Crouching Tiger")) { body := .seqL [
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
+    DYN.createTiger 1 (.banished .thisTurn) ] }]
+
+/-- Biting Breeze, red. -/
+def MST_173_R : CardDef := { bitingBreeze MST_173_R_meta with status := .full }
+
+/-- Biting Breeze, yellow. -/
+def MST_174_Y : CardDef := { bitingBreeze MST_174_Y_meta with status := .full }
+
+/-- Biting Breeze, blue. -/
+def MST_175_B : CardDef := { bitingBreeze MST_175_B_meta with status := .full }
+
+/-- Breed Anger, red. -/
+def MST_176_R : CardDef := { breedAnger MST_176_R_meta with status := .full }
+
+/-- Breed Anger, yellow. -/
+def MST_177_Y : CardDef := { breedAnger MST_177_Y_meta with status := .full }
+
+/-- Breed Anger, blue. -/
+def MST_178_B : CardDef := { breedAnger MST_178_B_meta with status := .full }
+
+/-- Give each color an independent bonus for the next attack of that color. -/
+def MST_193_Y : CardDef :=
+  let bonus (color : ColorStrip) (power : Int) : Effect :=
+    .grant (.nextAttack { color := some color }) (.addPower (.const power)) .thisTurn
+  { WTR.draftCard MST_193_Y_meta [] (some { body := .seqL [
+    bonus .red 1, bonus .yellow 2, bonus .blue 3 ] }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+    MST_193_Y,
+  MST_164_R, MST_165_Y, MST_166_B,
+  MST_173_R, MST_174_Y, MST_175_B, MST_176_R, MST_177_Y, MST_178_B,
+  MST_050, MST_057_R, MST_058_Y, MST_059_B,
+  MST_060_R, MST_061_Y, MST_062_B, MST_063_R, MST_064_Y, MST_065_B,
   MST_234_R,
   MST_127_R, MST_128_Y, MST_129_B,
   MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,

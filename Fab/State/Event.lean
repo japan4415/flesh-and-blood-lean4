@@ -21,6 +21,8 @@ inductive Event where
   | moved (oldId newId : ObjId) (src dst : Zone)
   /-- A destroy instruction succeeded on this object, identified before it left its zone (CR 8.5.4). -/
   | destroyed (source : ObjId)
+  /-- An effect produced a new card in the specified destination (CR 8.5.40). -/
+  | cardCreated (creator owner : PlayerId) (object : ObjId) (card : CardId) (zone : Zone)
   /-- Player `player` drew object `obj` from deck to hand (CR 4.1.6, 4.4.3f). -/
   | drawn (player : PlayerId) (obj : ObjId)
   /-- A private card's identity became public through a reveal effect (CR 8.5.17). -/
@@ -75,6 +77,8 @@ inductive Event where
   | wagerWon (winner : PlayerId) (attack : ObjId)
   /-- The indicated permanent changed from untapped to tapped (CR 8.5.55). -/
   | tapped (player : PlayerId) (permanent : ObjId)
+  /-- The indicated permanent changed from tapped to untapped (CR 8.5.56). -/
+  | untapped (player : PlayerId) (permanent : ObjId)
   /-- A token was actually created under the indicated player's control (CR 8.5.2). -/
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
   /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/

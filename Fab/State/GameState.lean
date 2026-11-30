@@ -964,12 +964,12 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target with
       | .matchingControlledCard _ _ =>
-        if !o.faceDown && o.kind.phys?.isSome &&
+        if !o.faceDown && o.kind.isCard &&
           ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
           some effect else none
       | .attackDefenders attack => do
         let link ← s.combat.bind CombatChain.activeLink?
-        if link.attack == some attack && link.defending.contains id && o.kind.phys?.isSome then
+        if link.attack == some attack && link.defending.contains id && o.kind.isCard then
           some { effect with target := .obj id } else none
       | _ => some effect) ++ s.arenaDefenseEffects id
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id

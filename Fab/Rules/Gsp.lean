@@ -27,6 +27,7 @@ def isStrayNonPhys (s : GameState) (id : ObjId) : Bool :=
     match o.kind with
     | .token _ => true
     | .attackProxy source _ => s.locate id != some .stack || (s.obj? source).isNone
+    | .createdCard _ => s.locate id == some (.player o.owner .outside)
     | .card _ _ | .layer _ _ _ _ => false
   | none => false
 
@@ -154,7 +155,7 @@ def gspStep (s : GameState) : Option GameState :=
       | id :: _ =>
         match s.obj? id with
         | some o =>
-          if o.kind.phys?.isNone then
+          if !o.kind.isCard then
             some (removeNonPhysObj s id)
           else
             match moveRuleObj s id (.player o.owner .graveyard) .top false with
@@ -380,7 +381,9 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
                   objects := s.objects.erase id.n } := by
               unfold removeNonPhysObj
               rw [hloc, ho]
-              simp [hnp]
+              have hnoPhys : o.kind.phys?.isNone = true := by
+                cases hkind : o.kind <;> simp_all [ObjectKind.isCard, ObjectKind.phys?]
+              simp [hnoPhys]
             have hres : (removeNonPhysObj s id).result = s.result := removeNonPhysObj_result s id
             have hna_eq : nonArenaObjCount (removeNonPhysObj s id) = nonArenaObjCount s := by
               rw [hrem_eq]
@@ -424,7 +427,7 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
               have hchoice := graveyardRuleDestination s id o.owner .top false o ho
               have hnon : dst.isArena = false := by
                 rw [hdst, hchoice.1]
-                rcases hchoice.2 with hdest | hdest <;> simp [hdest, Zone.isArena, ZoneKind.isArena]
+                rcases hchoice.2 with hdest | hdest | hdest <;> simp [hdest, Zone.isArena, ZoneKind.isArena]
               have hp_ne (q : PlayerId) : Zone.player q .permanent ≠ dst := by
                 intro hEq
                 rw [← hEq] at hnon
@@ -655,7 +658,7 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
                 rw [hloc, ho]
                 dsimp only
                 rw [hchoice.1]
-                rcases hchoice.2 with hdst | hdst
+                rcases hchoice.2 with hdst | hdst | hdst
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .graveyard
                   have hne : Zone.player p .permanent ≠ Zone.player o.owner .graveyard := by
@@ -664,6 +667,11 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .deck
                   have hne : Zone.player p .permanent ≠ Zone.player o.owner .deck := by
+                    intro heq; cases heq
+                  simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
+                · rw [hdst]
+                  have hvalid := Zone.valid_player (hown_seated id o ho) .outside
+                  have hne : Zone.player p .permanent ≠ Zone.player o.owner .outside := by
                     intro heq; cases heq
                   simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
               cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with

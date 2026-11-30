@@ -68,7 +68,7 @@ def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :
   let hero := deckBuildingSupertypes heroDef
   ∃ c, db.find? cid = some c ∧
     c.isHero = false ∧ c.front.hasType .placeholder = false ∧ c.front.hasType .event = false ∧
-    c.front.keywords.contains .incarnate = false ∧
+    c.front.keywords.contains .incarnate = false ∧ c.front.keywords.contains .ephemeral = false ∧
     (c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
     c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
     (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)

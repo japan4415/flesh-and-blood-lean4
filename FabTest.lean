@@ -188,6 +188,11 @@ public import FabTest.DecaySimulations
 public import FabTest.ShadowResistSimulations
 public import FabTest.ShadowPaymentComboSimulations
 public import FabTest.AssassinTokenBoundarySimulations
+public import FabTest.CreatedCardSimulations
+public import FabTest.CruWeaponActionSimulations
+public import FabTest.AttackPreparationSimulations
+public import FabTest.UntapAndToughnessSimulations
+public import FabTest.AmbushSimulations
 public import FabTest.RegisteredCruSimulations
 public import FabTest.DiscardHistorySimulations
 public import FabTest.AttackOrdinalAndEarthloreSimulations

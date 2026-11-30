@@ -136,12 +136,22 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
     rw [hnorm]
     simp only [hne, false_or, hdst_valid, not_true_eq_false, ↓reduceIte, hnot_cross,
       Bool.false_eq_true, Pos.insert]
+  have hremoval : replacesMoveWithRemoval s1 id dst = false := by
+    unfold replacesMoveWithRemoval
+    cases slot <;> cases s1.characteristics id <;> simp [dst, Zone.isArena, ZoneKind.isArena, Option.any]
+  have hparams : ruleMoveParameters s1 id dst .top false = (dst, .top, false) := by
+    cases slot <;> simp [dst, ruleMoveParameters, ho1, hremoval]
   cases slot <;> (
-    dsimp only [dst] at hmove ⊢
-    simp only [moveRuleObj, ruleMoveParameters]
-    change id ∈ (match moveObj s1 id _ .top false with
-        | some (s2, id') => (s2, [Event.moved id id' .combatChain _])
-        | none => (s1, [])).1.zone _ ∧ _
+    dsimp only [dst]
+    change
+      let returned := match moveRuleObj s1 id dst .top false with
+        | some (next, id') => (next, [Event.moved id id' .combatChain dst])
+        | none => (s1, [])
+      id ∈ returned.1.zone dst ∧
+        returned.2 = [.moved id id .combatChain dst] ∧
+        (returned.1.obj? id).map (·.minusDefenseCounters) = some (o.minusDefenseCounters + 1)
+    dsimp only
+    simp only [moveRuleObj, hparams]
     rw [hmove]
     dsimp only
     refine ⟨by simp [GameState.zone_setZone_self], rfl, ?_⟩
@@ -158,7 +168,8 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     (hc : s.cardDefOf? id = some c)
     (hown : o.owner.n < s.playerCount)
     (hbb : c.front.keywords.contains .bladeBreak = true)
-    (hnoReplacement : replacesGraveyardWithDeckBottom s id = false) :
+    (hnoReplacement : replacesGraveyardWithDeckBottom s id = false)
+    (hnoRemoval : replacesMoveWithRemoval s id (.player o.owner .graveyard) = false) :
     let (s', _) := applyEquipmentWear s id
     (s'.zone (.player o.owner .graveyard)).length = (s.zone (.player o.owner .graveyard)).length + 1 := by
   unfold applyEquipmentWear
@@ -185,7 +196,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     simp only [hne, false_or, hval, not_true_eq_false, ↓reduceIte, hcross, Pos.insert] <;> rfl
   have hmove : moveRuleObj s id (.player o.owner .graveyard) .top false =
       moveObj s id (.player o.owner .graveyard) .top false := by
-    simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement]
+    simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement, hnoRemoval]
   rw [hmove, hm]
   dsimp only
   have hz : ({ (s.setZone .combatChain ((s.zone .combatChain).erase id)).setZone
@@ -257,7 +268,7 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
         | id :: _ =>
           match t.obj? id with
           | some o =>
-            if o.kind.phys?.isNone then some (removeNonPhysObj { t with pending := rest } id)
+            if !o.kind.isCard then some (removeNonPhysObj { t with pending := rest } id)
             else
               match moveRuleObj { t with pending := rest } id (.player o.owner .graveyard) .top false with
               | some (s', _) => some s'
