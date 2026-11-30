@@ -164,4 +164,50 @@ private def discardHistoryScenario : Option Bool := do
 
 #guard discardHistoryScenario == some true
 
+-- CRU006 motivates the ordering of a destruction cost, draw, and random discard
+-- (CR 5.2.2, 8.3.5, 8.3.8, 8.5.5).
+private def drawThenRandomDiscard : Option Bool := do
+  let equipment : CardDef :=
+    { id := ⟨"simulation-draw-discard"⟩
+      front := { name := "Test head equipment", types := [.equipment], subtypes := [.head]
+                 keywords := [.arcaneBarrier 2]
+                 abilities := [.activated .action false { actionPoints := 1, resources := 0 }
+                   [{ cost := .destroySelf }] none true
+                   { body := .seqL [.prim (.draw .controller (.const 1)),
+                                     .prim (.discardRandom .controller (.const 1))] }] } }
+  let top : CardDef := { id := ⟨"simulation-top"⟩, front := attack 4 }
+  let state : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[equipment, payment, top]⟩
+      turn := 2, turnOrder := [payer, opponent], active := some payer
+      phase := .actionPhase, pending := [.priority payer 0] }
+  let ready := ((state.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1 }
+  let hand := Zone.player payer .hand
+  let deck := Zone.player payer .deck
+  let head := Zone.player payer .head
+  let graveyard := Zone.player payer .graveyard
+  let (holding, held) ← placeInHand ready payer payment
+  let (prepared, _) ← addObject holding deck
+    { kind := .card ⟨holding.nextId⟩ top.id, owner := payer, controller := payer
+      timestamp := ⟨0⟩ } .top
+  let (equipped, worn) ← addObject prepared head
+    { kind := .card ⟨prepared.nextId⟩ equipment.id, owner := payer, controller := payer
+      timestamp := ⟨0⟩ } .top
+  let paid ← runActions equipped [⟨.player payer, .activateAbility worn 0 none⟩]
+  let awaiting ← runActions paid [⟨.player payer, .pass⟩, ⟨.player opponent, .pass⟩]
+  let drawn ← (awaiting.zone hand).find? fun id => (awaiting.cardDefOf? id).any (·.id == top.id)
+  let keptOriginal ← runActions awaiting [⟨.chance, .shuffleOrder [drawn, held]⟩]
+  let keptDrawn ← runActions awaiting [⟨.chance, .shuffleOrder [held, drawn]⟩]
+  let inGraveyard (s : GameState) (card : CardId) :=
+    (s.zone graveyard).any fun id => (s.cardDefOf? id).any (·.id == card)
+  return (arcaneBarrierEffects equipped payer).map (·.action) == [.arcaneBarrierPrevent 2] &&
+    (arcaneBarrierEffects paid payer).isEmpty && (paid.zone head).isEmpty &&
+    inGraveyard paid equipment.id && (paid.zone deck).length == 1 &&
+    (paid.poolOf payer).actionPoints == 0 &&
+    awaiting.pending.head? == some (.chanceShuffle hand) && (awaiting.zone deck).isEmpty &&
+    keptOriginal.zone hand == [held] && inGraveyard keptOriginal top.id &&
+    keptDrawn.zone hand == [drawn] && inGraveyard keptDrawn payment.id &&
+    (keptOriginal.poolOf payer).actionPoints == 1 && (keptDrawn.poolOf payer).actionPoints == 1
+
+#guard drawThenRandomDiscard == some true
+
 end FabTest.CruRuleSimulations
