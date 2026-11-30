@@ -199,7 +199,8 @@ private def resolveNamedDeckPrefix (state : GameState) (link : ChainLink)
 
 private def sameNameDeckScenario : Option Bool := do
   let entry (id name : String) (pitch : Nat) (color : ColorStrip) : CardDef :=
-    { id := ⟨id⟩, front := { name, types := [.action], pitch := some pitch, color := some color } }
+    { id := ⟨id⟩
+      front := { name, types := [.action], pitch := some pitch, color := some color } }
   let red := entry "simulation-same-name-first" "Same name" 1 .red
   let blue := entry "simulation-same-name-second" "Same name" 3 .blue
   let other := entry "simulation-different-name" "Different name" 2 .yellow
@@ -235,5 +236,110 @@ private def sameNameDeckScenario : Option Bool := do
     (resolveNamedDeckPrefix ready link [first, third] [bottom, second, fourth]).isNone
 
 #guard sameNameDeckScenario == some true
+
+private def startActionPhase (state : GameState) (turnPlayer : PlayerId) : Option GameState :=
+  let ready := { state with
+    active := some turnPlayer, phase := .startPhase, pending := [.actionPhaseStart turnPlayer] }
+  ((advance 64 ready []).toOption).map Prod.fst
+
+private def resolveSingleTrigger (state : GameState) (controller : PlayerId) : Option GameState := do
+  let trigger ← state.pendingTriggers.head?
+  if state.pendingTriggers.length != 1 || trigger.controller != controller then none else
+    let other := if controller == payer then opponent else payer
+    runActions state [⟨.player controller, .pickTriggerStart controller⟩,
+      ⟨.player controller, .pickTrigger trigger.id⟩, ⟨.player controller, .pass⟩,
+      ⟨.player other, .pass⟩]
+
+-- CRU028 motivates filtering hit-event triggers by source, including the last-known source
+-- of a delayed trigger (CR 1.2.3, 6.6, 7.5).
+private def simulatedHitSources (state : GameState) (attack : ObjId) (damage : Nat)
+    (restrictingAura : CardId) : List ObjId :=
+  let installed := ((installedArenaZones state).flatMap state.zone).any fun id =>
+    (state.cardDefOf? id).any (·.id == restrictingAura) &&
+      (state.obj? id).any (fun obj => !obj.faceDown)
+  let result := finishCombatDamage { state with pendingTriggers := [] } attack damage []
+  let generated := result.pendingTriggers
+  (generated.filter fun trigger =>
+    !installed || !(trigger.sourceLki.types.contains .action &&
+                    trigger.sourceLki.subtypes.contains .attack)).map (·.source)
+
+private def hitTriggerSourceScenario (state : GameState) (aura : CardId)
+    (strike watcher : CardDef) : Option (List ObjId × ObjId × List ObjId) := do
+  let (withWatcher, observer) ← placeCard state opponent .permanent watcher
+  let (ready, id) ← addObject withWatcher .combatChain
+    { kind := .card ⟨withWatcher.nextId⟩ strike.id, owner := opponent, controller := opponent
+      timestamp := ⟨0⟩ } .top
+  let oldSource : ObjId := ⟨ready.nextId + 1⟩
+  let lki := captureLki ready id opponent
+  let link : ChainLink :=
+    { linkId := ⟨1⟩, attacker := opponent, defender := payer, attack := some id
+      attackLki := lki
+      grantedAbilities := [.triggered .onHitHero false none none { body := .nop }] }
+  let delayed : DelayedTrigger :=
+    { id := ready.nextTimestamp, controller := opponent, source := oldSource, sourceLki := some lki
+      watch := .nextAttackActionHitThisTurn ready.turn }
+  let board := { ready with
+    combat := some { step := .reaction, links := [link] }
+    delayedTriggers := [delayed], nextTimestamp := ready.nextTimestamp + 1 }
+  let sources := simulatedHitSources board id 4 aura
+  let sourcesOnMiss := simulatedHitSources board id 0 aura
+  if !sourcesOnMiss.isEmpty then none
+  else return (sources, observer, [id, id, id, observer, oldSource])
+
+private def hitSuppressingAuraScenario (qualified : Bool) : Option Bool := do
+  let aura : CardDef :=
+    { id := ⟨"simulation-hit-suppression-aura"⟩
+      front := { name := "Test aura", types := [.action], subtypes := [.aura]
+                 cost := some { actionPoints := 1, resources := 3 }
+                 abilities := [.triggered .onEnterArena false none none
+                   { body := .ifThen (.zoneCountGe .controller .pitch { minCost := some 3 } 2)
+                         (.grant (.hero .controller) (.addIntellect 1) .thisTurn) .nop },
+                   .triggered .onStartOfActionPhase false none none
+                     { body := .prim (.destroy .self_) }] } }
+  let pitched (name : String) (cost : Nat) : CardDef :=
+    { id := ⟨name⟩, front := { name, types := [.action], cost := some { resources := cost } } }
+  let high := pitched "simulation-high-cost-pitch" 3
+  let low := pitched "simulation-low-cost-pitch" 2
+  let hero : CardDef :=
+    { id := ⟨"simulation-intellect-hero"⟩
+      front := { name := "Test hero", types := [.hero], intellect := some 4, life := some 20 } }
+  let strike : CardDef :=
+    { id := ⟨"simulation-hit-source"⟩
+      front := { name := "Test attack", types := [.action], subtypes := [.attack], power := some 4
+                 abilities := [.triggered .onHit false none none { body := .nop },
+                   .triggered .onCrush false none none { body := .nop }] } }
+  let watcher : CardDef :=
+    { id := ⟨"simulation-external-hit-source"⟩
+      front := { name := "Test hit watcher", types := [.action], subtypes := [.item]
+                 abilities := [.triggered .onAttackActionHit false none none
+                   { body := .nop }] } }
+  let start : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[aura, high, low, hero, strike, watcher]⟩, turn := 3
+      active := some payer, turnOrder := [payer, opponent], phase := .actionPhase
+      pending := [.priority payer 0] }
+  let funded := ((start.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 3 }
+  let (withHero, heroId) ← placeCard funded payer .hero hero
+  let (withPitch, _) ← placeCard withHero payer .pitch high
+  let (prepared, _) ← placeCard withPitch payer .pitch (if qualified then high else low)
+  let (ready, cardId) ← placeInHand prepared payer aura
+  let entering ← runActions ready (⟨.player payer, .playCard cardId⟩ :: passBoth)
+  let emerged ← resolveSingleTrigger entering payer
+  let intellect (board : GameState) := (board.characteristics heroId).bind (·.intellect)
+  let outsideTurn := emerged.expireEffects .thisTurn
+  let otherPhase ← startActionPhase { outsideTurn with turn := 4 } opponent
+  let (suppressed, observer, _) ← hitTriggerSourceScenario otherPhase aura.id strike watcher
+  let ownPhase ← startActionPhase { otherPhase with turn := 5 } payer
+  let destroyed ← resolveSingleTrigger ownPhase payer
+  let (restored, _, expected) ← hitTriggerSourceScenario destroyed aura.id strike watcher
+  return intellect emerged == some (if qualified then 5 else 4) &&
+    intellect outsideTurn == some 4 && otherPhase.pendingTriggers.isEmpty &&
+    suppressed == [observer] && restored.isPerm expected &&
+    (destroyed.zone (.player payer .permanent)).isEmpty &&
+    (destroyed.zone (.player payer .graveyard)).any fun id =>
+      (destroyed.cardDefOf? id).any (·.id == aura.id)
+
+#guard hitSuppressingAuraScenario true == some true
+#guard hitSuppressingAuraScenario false == some true
 
 end FabTest.CruGuardianSimulations
