@@ -66,6 +66,10 @@ public import FabTest.EleRangerHeroSimulations
 public import FabTest.EleRangerArrowSupportSimulations
 public import FabTest.EleRangerArrowSimulations
 public import FabTest.EleRangerDamageSimulations
+public import FabTest.EleRangerBowTimingSimulations
+public import FabTest.EleRangerEquipmentSimulations
+public import FabTest.EleRangerTaxSimulations
+public import FabTest.EleRunebladeHeroSimulations
 
 /-!
 # FabTest
