@@ -392,6 +392,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
     | some c =>
       let meetsRequirement := c.front.playRequirement.all fun
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
+        | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
       -- An arrow can only be played from arsenal while its player controls a bow (CR 8.2.6).
       let arrowAllowed :=
         if (s.characteristics id).any (fun chars => chars.subtypes.contains .arrow) then

@@ -46,6 +46,8 @@ deriving DecidableEq, Repr
 inductive PlayRequirement where
   /-- The player has already paid at least this many boost costs this turn. -/
   | boostedAtLeast (count : Nat)
+  /-- A card with at least six power entered the player's banished zone this turn. -/
+  | banishedSixPowerThisTurn
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
