@@ -246,4 +246,70 @@ private def drawReturnScenario (power : Int) (qualified hits : Bool) : Option Bo
 #guard drawReturnScenario 3 false true == some true
 #guard drawReturnScenario 3 true false == some true
 
+-- CRU064–CRU065 use the current chain link ordinal, even when every prior
+-- attack missed (CR 3.5.4, 7.2, 7.7).
+private def laterLinkBonusScenario (power : Int) (preceding : Nat) : Option Bool := do
+  let base := strike "simulation-later-link-bonus" power []
+  let addBonus := Effect.ifThen (.chainLinkAtLeast 3)
+    (.grant .self_ (.addPower (.const 2)) .thisChainLink) .nop
+  let attack := { base with front := { base.front with
+    cost := some { actionPoints := 1, resources := 2 }
+    playEffect := some { body := addBonus } } }
+  let history := ((List.range preceding).map fun i => priorLink (i + 1) "Test prior miss" false).reverse
+  let initial := chainFixture [attack] history
+  let (defending, link) ← beginLink initial attack
+  let closed := (closeCombatChainStep initial).1
+  let (fresh, first) ← beginLink closed attack
+  let bonus := if preceding >= 2 then 2 else 0
+  return link.linkId.n == preceding + 1 && linkAttackPower defending link == (power + bonus).toNat &&
+    (defending.poolOf payer).resources == 0 &&
+    first.linkId.n == 1 && linkAttackPower fresh first == power.toNat
+
+#guard laterLinkBonusScenario 4 0 == some true
+#guard laterLinkBonusScenario 4 1 == some true
+#guard laterLinkBonusScenario 4 2 == some true
+#guard laterLinkBonusScenario 3 2 == some true
+#guard laterLinkBonusScenario 3 4 == some true
+
+-- CRU066–CRU068 and CRU070–CRU071 grant Go Again to the current link only
+-- after positive damage remains after prevention (CR 6.6, 7.5, 7.6.2).
+private def goAgainOnHitScenario (power cost prevention : Nat) : Option Bool := do
+  let fixture := strike "simulation-hit-returns-action-point" power []
+  let attack := { fixture with front := { fixture.front with
+    cost := some { actionPoints := 1, resources := cost }
+    abilities := [.triggered .onHit false none none
+      { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }] } }
+  let board := chainFixture [attack] []
+  let shielded := (execPrim board opponent ⟨0⟩ []
+    (.preventDamageOnce .controller (.const prevention))).1
+  let (defending, _) ← beginLink shielded attack
+  let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth)
+  let damaged ← runActions defending finish
+  let before ← damaged.combat.bind CombatChain.activeLink?
+  let expectedDamage := power - prevention
+  let checked := !linkHasKeyword damaged before .goAgain &&
+    before.damageDealt == expectedDamage && damaged.lifeOf opponent == 40 - Int.ofNat expectedDamage &&
+    (damaged.poolOf payer).resources == 2 - cost
+  if expectedDamage == 0 then
+    let finished ← runActions damaged passBoth
+    return checked && damaged.pendingTriggers.isEmpty && (finished.poolOf payer).actionPoints == 0
+  else
+    let [trigger] ← some damaged.pendingTriggers | none
+    let ordered ← runActions damaged ([⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+    let finished ← runActions ordered passBoth
+    let after ← finished.combat.bind CombatChain.activeLink?
+    let (_, next) ← beginLink finished attack
+    return checked && some trigger.source == before.attack &&
+      linkHasKeyword finished after .goAgain && (finished.poolOf payer).actionPoints == 1 &&
+      !next.grantedKeywords.contains .goAgain
+
+#guard goAgainOnHitScenario 4 0 3 == some true
+#guard goAgainOnHitScenario 3 0 0 == some true
+#guard goAgainOnHitScenario 2 0 0 == some true
+#guard goAgainOnHitScenario 4 1 0 == some true
+#guard goAgainOnHitScenario 3 1 0 == some true
+#guard goAgainOnHitScenario 4 0 4 == some true
+#guard goAgainOnHitScenario 3 1 3 == some true
+
 end FabTest.CruNinjaChainSimulations
