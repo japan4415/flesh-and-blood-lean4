@@ -397,4 +397,132 @@ private def nextGuardianAttackScenario (bonus : Int) : Option Bool := do
 #guard nextGuardianAttackScenario 9 == some true
 #guard nextGuardianAttackScenario 8 == some true
 
+-- CRU032–CRU037 motivate a restriction scoped to the damaged hero's next action phase
+-- (CR 4.3, 6.3.2, 7.5, 8.3.7).
+private structure CrushPhase where
+  player : PlayerId
+  attackTurn : Nat
+  actionTurn : Option Nat := none
+
+private def CrushPhase.enter (window : CrushPhase) (state : GameState) : CrushPhase :=
+  if window.actionTurn.isNone && window.attackTurn < state.turn &&
+      state.phase == .actionPhase && state.active == some window.player then
+    { window with actionTurn := some state.turn }
+  else window
+
+private def crushPhaseApplies (window : Option CrushPhase) (state : GameState)
+    (player : PlayerId) : Bool :=
+  window.any fun window =>
+    window.player == player && window.actionTurn == some state.turn &&
+      state.active == some player && state.phase == .actionPhase
+
+private def isAttackAction (chars : DerivedChars) : Bool :=
+  chars.types.contains .action && chars.subtypes.contains .attack
+
+private def restrictLowPowerPlays (window : Option CrushPhase) (state : GameState) :
+    List Action :=
+  (legalActions state).filter fun
+    | ⟨.player player, .playCard id⟩ =>
+      !crushPhaseApplies window state player || !(state.characteristics id).any (fun chars =>
+        isAttackAction chars && chars.basePower.any (· <= 3))
+    | _ => true
+
+private def restrictAdditivePower (window : Option CrushPhase) (state : GameState)
+    (id : ObjId) : Option Int := do
+  let chars ← state.characteristics id
+  if !isAttackAction chars || !crushPhaseApplies window state chars.controller then
+    chars.power
+  else
+    let effects := state.activeEffects.filter fun effect =>
+      match effect.op with
+      | .addPower value => value <= 0
+      | _ => true
+    ({ state with activeEffects := effects }.characteristics id).bind (·.power)
+
+private def crushPhaseScenario (playRestriction : Bool) (printedPower prevention : Nat) :
+    Option Bool := do
+  let crushAttack : CardDef :=
+    { id := ⟨"simulation-phase-crush"⟩
+      front := { name := "Test crush attack", types := [.action], subtypes := [.attack]
+                 power := some printedPower, keywords := [.crush]
+                 cost := some { actionPoints := 1, resources := if playRestriction then 3 else 4 } } }
+  let candidate (name : String) (power : Int) (subtypes : List Subtype) : CardDef :=
+    { id := ⟨name⟩
+      front := { name, types := [.action], subtypes, power := some power
+                 cost := some { actionPoints := 1 } } }
+  let low := candidate "Test power three" 3 [.attack]
+  let high := candidate "Test power four" 4 [.attack]
+  let nonAttack := candidate "Test nonattack" 3 []
+  let weapon : CardDef :=
+    { id := ⟨"simulation-phase-weapon"⟩
+      front := { name := "Test weapon", types := [.weapon], power := some 3
+                 abilities := [.activated .action false { actionPoints := 1 }
+                   [] none false { body := .prim .weaponAttack }] } }
+  let initial : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[crushAttack, low, high, nonAttack, weapon]⟩
+      turn := 3, active := some payer, phase := .actionPhase, turnOrder := [payer, opponent]
+      pending := [.priority payer 0] }
+  let funded := ((initial.setLife payer 30).setLife opponent 30).setPool payer
+    { actionPoints := 1, resources := 4 }
+  let (withLow, lowId) ← placeInHand funded opponent low
+  let (withHigh, highId) ← placeInHand withLow opponent high
+  let (withNonAttack, nonAttackId) ← placeInHand withHigh opponent nonAttack
+  let (withWeapon, weaponId) ← placeCard withNonAttack opponent .weapon weapon
+  let (withOther, otherId) ← placeInHand withWeapon payer low
+  let shielded := (execPrim withOther payer otherId []
+    (.preventNextDamage .opposingHero (.const prevention) .thisTurn)).1
+  let (damaged, damage) ← attackWithoutDefense shielded crushAttack
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let scheduled := if crushTriggered link then some (⟨link.defender, damaged.turn, none⟩ : CrushPhase)
+    else none
+  let (effectBoard, _) := closeCombatChainStep damaged
+  let ready ← startActionPhase { effectBoard with turn := 4 } opponent
+  let during := scheduled.map (·.enter ready)
+  let nextOwn ← startActionPhase { ready with turn := 6 } opponent
+  let nextOther ← startActionPhase { ready with turn := 5 } payer
+  let active := 4 <= printedPower - prevention
+  let checkedWindow := damage == printedPower - prevention &&
+    !crushPhaseApplies scheduled effectBoard opponent &&
+    crushPhaseApplies during ready opponent == active &&
+    !crushPhaseApplies (during.map (·.enter nextOwn)) nextOwn opponent &&
+    !crushPhaseApplies during { ready with phase := .endPhase } opponent &&
+    !crushPhaseApplies during nextOther payer
+  let effect (id : Nat) (target : ObjId) (op : EffectOp) : ContinuousEffect :=
+    { id, source := target, target := .obj target, op, controller := opponent
+      timestamp := ⟨id⟩, duration := .thisTurn }
+  let modified := { ready with
+    activeEffects := [effect 1 lowId (.addPower 4), effect 2 lowId (.subPower 1),
+      effect 3 highId (.subPower 2), effect 4 otherId (.addPower 4),
+      effect 5 weaponId (.addPower 4), effect 6 nonAttackId (.addPower 4)] }
+  let play (id : ObjId) : Action := ⟨.player opponent, .playCard id⟩
+  if playRestriction then
+    let normallyAllowed := legalActions modified
+    let allowed := restrictLowPowerPlays during modified
+    let changedBase := { modified with
+      activeEffects := modified.activeEffects ++ [effect 7 lowId (.setBasePower 4)] }
+    return checkedWindow && normallyAllowed.contains (play lowId) &&
+      (allowed.contains (play lowId) == !active) &&
+      allowed.contains (play highId) && allowed.contains (play nonAttackId) &&
+      allowed.contains ⟨.player opponent, .attackWeapon weaponId⟩ &&
+      (restrictLowPowerPlays during changedBase).contains (play lowId)
+  else
+    let changedBase := { modified with
+      activeEffects := modified.activeEffects ++ [effect 7 lowId (.setBasePower 5)] }
+    return checkedWindow &&
+      restrictAdditivePower during modified lowId == some (if active then 2 else 6) &&
+      restrictAdditivePower during changedBase lowId == some (if active then 4 else 8) &&
+      restrictAdditivePower during modified highId == some 2 &&
+      restrictAdditivePower during modified weaponId == some 7 &&
+      restrictAdditivePower during modified nonAttackId == some 7 &&
+      restrictAdditivePower during modified otherId == some 7
+
+#guard crushPhaseScenario true 7 3 == some true
+#guard crushPhaseScenario true 6 2 == some true
+#guard crushPhaseScenario true 5 1 == some true
+#guard crushPhaseScenario true 7 4 == some true
+#guard crushPhaseScenario false 8 4 == some true
+#guard crushPhaseScenario false 7 3 == some true
+#guard crushPhaseScenario false 6 2 == some true
+#guard crushPhaseScenario false 8 5 == some true
+
 end FabTest.CruGuardianSimulations
