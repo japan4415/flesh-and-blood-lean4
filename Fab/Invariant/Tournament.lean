@@ -379,7 +379,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ =>
+    | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -571,11 +571,12 @@ theorem timeLimitBounded_gspRun_pending {deadline : Nat} {s s1 : GameState}
   exact timeLimitBounded_of_eq hb (hg.1.trans ht) (hg.2.trans htourn)
     (fun hr => hres (gspRun_result_none hr))
 
-private theorem payActivationSource_turn_tournament_result {s paid : GameState}
+set_option maxHeartbeats 600000 in
+private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}
-    (h : payActivationSource s payment = some (paid, events)) :
+    (h : payActivationSourceCosts s payment = some (paid, events)) :
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
-  unfold payActivationSource at h
+  unfold payActivationSourceCosts at h
   split at h
   · split at h
     · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
@@ -587,15 +588,40 @@ private theorem payActivationSource_turn_tournament_result {s paid : GameState}
     · split at h
       · cases h
         exact ⟨rfl, rfl, rfl⟩
-      · split at h
+      · rename_i kind n _
+        split at h
         · cases h
-          unfold updateSingleObject
-          split <;> exact ⟨rfl, rfl, rfl⟩
+          let remove := fun obj : Object => obj.removeCounterVal kind n
+          let paid := updateSingleObject s payment.source remove
+          change paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result
+          exact updateSingleObject_turn_tournament_result s payment.source remove
         · cases h
     · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
       obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
       exact ⟨ht, htn, hr⟩
+
+private theorem payActivationSource_turn_tournament_result {s paid : GameState}
+    {payment : ActivationPayment} {events : List Event}
+    (h : payActivationSource s payment = some (paid, events)) :
+    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
+  unfold payActivationSource at h
+  split at h
+  · exact payActivationSourceCosts_turn_tournament_result h
+  · rename_i player id _
+    obtain ⟨tapped, ht, h⟩ := Option.bind_eq_some_iff.mp h
+    unfold payTapCost at ht
+    split at ht
+    · cases ht
+      obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+      cases h
+      obtain ⟨hTurn, hTournament, hResult⟩ := payActivationSourceCosts_turn_tournament_result hs
+      have hTap : (tapObject s id).turn = s.turn ∧ (tapObject s id).tournament = s.tournament ∧
+          (tapObject s id).result = s.result := by
+        unfold tapObject updateSingleObject
+        split <;> exact ⟨rfl, rfl, rfl⟩
+      exact ⟨hTurn.trans hTap.1, hTournament.trans hTap.2.1, hResult.trans hTap.2.2⟩
+    · cases ht
 
 private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {fa : Bool} {modeIdx : Option Nat} {rest : List Frame} {es : List Event}
@@ -631,6 +657,7 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
       have withoutResult := gspRun_result_none hr
       exact withoutResult
 
+set_option maxHeartbeats 600000 in
 private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
     (result : ReplacementState) (batch : ArcaneDamageBatch) (rest : List Frame) :
     let next := (finishArcaneBatch s p result batch rest).1
@@ -643,9 +670,19 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
   · let prevention := settleDamagePrevention s result
     let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)
     let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
-    have hd := checkHeroDefeat_ttr_core (applyArcaneBatchLosses prepared completed)
-    exact ⟨hd.1.trans hb.1, hd.2.1.trans hb.2.1, fun hr => hb.2.2 ▸ hd.2.2 hr⟩
-  · exact ⟨hb.1, hb.2.1, fun hr => hb.2.2 ▸ hr⟩
+    let damaged := applyArcaneBatchLosses prepared completed
+    have hPrev : damaged.turn = s.turn ∧ damaged.tournament = s.tournament ∧
+        damaged.result = s.result := hb
+    have hd := checkHeroDefeat_ttr_core damaged
+    change (checkHeroDefeat damaged).turn = s.turn ∧
+      (checkHeroDefeat damaged).tournament = s.tournament ∧
+      ((checkHeroDefeat damaged).result = none → s.result = none)
+    exact ⟨hd.1.trans hPrev.1, hd.2.1.trans hPrev.2.1,
+      fun hr => hPrev.2.2.symm.trans (hd.2.2 hr)⟩
+  · let prepared := (settleDamagePrevention s result).1
+    change prepared.turn = s.turn ∧ prepared.tournament = s.tournament ∧
+      (prepared.result = none → s.result = none)
+    exact ⟨hb.1, hb.2.1, fun hr => hb.2.2.symm.trans hr⟩
 
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
@@ -708,7 +745,7 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
   exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2,
     fun noneResult => gspRun_result_none (s := cleared) (ha.2.2.symm.trans noneResult)⟩
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 800000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
 `turn` by 1 while decrementing `timeLimitTurnsLeft` by 1, preserving `turn + k ≤ deadline` (TRP 4). -/
@@ -1022,11 +1059,17 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rename_i ctrl src fa env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fa env todo rest
-    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s) :=
-      congrArg Prod.fst h.symm
+    let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s)
+    have hs' : s' = queued := congrArg Prod.fst h.symm
     subst hs'
     have hi := interpRunStep_ttr s ctrl src fa env todo rest
-    exact timeLimitBounded_of_eq hb hi.1 hi.2.1 hi.2.2
+    refine timeLimitBounded_of_eq (s' := queued) hb ?_ ?_ ?_
+    · change ran.1.turn = s.turn
+      exact hi.1
+    · change ran.1.tournament = s.tournament
+      exact hi.2.1
+    · change ran.1.result = none → s.result = none
+      exact hi.2.2
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1114,18 +1157,19 @@ private theorem applySelectionEntryCounter_ttr (s : GameState) (events : List Ev
     · rename_i id _
       exact updateSingleObject_turn_tournament_result s id (fun obj => obj.addCounterVal kind 1)
 
+set_option maxHeartbeats 600000 in
 private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected : List ObjId)
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
     let moved := (confirmShuffleCards s p selected drawSame search rest).1
     moved.turn = s.turn ∧ moved.tournament = s.tournament ∧ moved.result = s.result := by
-  unfold confirmShuffleCards
   let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
-  obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr
-    ((search.map (·.destination)).getD (.player p .deck))
-    (shuffleSelectionPosition search) false movers s
-  let moved := moveManyObjs s movers ((search.map (·.destination)).getD (.player p .deck))
-    (shuffleSelectionPosition search) false
+  let destination := (search.map (·.destination)).getD (.player p .deck)
+  let position := shuffleSelectionPosition search
+  let moved := moveManyObjs s movers destination position false
+  let counted := applySelectionEntryCounter moved.1 moved.2 search
+  obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr destination position false movers s
   obtain ⟨ht', htour', hr'⟩ := applySelectionEntryCounter_ttr moved.1 moved.2 search
+  change counted.turn = s.turn ∧ counted.tournament = s.tournament ∧ counted.result = s.result
   exact ⟨ht'.trans ht, htour'.trans htour, hr'.trans hr⟩
 
 private theorem stackPendingTrigger_turn_tournament_result

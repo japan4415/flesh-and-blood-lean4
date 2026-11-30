@@ -151,24 +151,15 @@ theorem payTapCost_taps_and_blocks_second_tap {s s' : GameState} {p : PlayerId} 
     simp only [Option.some.injEq] at h
     subst h
     unfold canPayTapCost at hcan ⊢
-    cases hloc : s.locate id with
-    | none => rw [hloc] at hcan; cases hcan
-    | some z =>
-      cases ho : s.obj? id with
-      | none => rw [hloc, ho] at hcan; cases hcan
-      | some o =>
-        have hloc' : (tapObject s id).locate id = some z := by
-          unfold tapObject updateSingleObject
-          have hoRaw : s.objects[id.n]? = some o := ho
-          rw [hoRaw]
-          exact hloc
-        have ho' : (tapObject s id).obj? id = some { o with tapped := true } := by
-          unfold tapObject updateSingleObject GameState.obj?
-          have hoRaw : s.objects[id.n]? = some o := ho
-          rw [hoRaw]
-          simp
-        rw [hloc', ho']
+    cases ho : s.obj? id with
+    | none => simp [ho] at hcan
+    | some o =>
+      have tapped : (tapObject s id).obj? id = some { o with tapped := true } := by
+        unfold tapObject updateSingleObject GameState.obj?
+        have hoRaw : s.objects[id.n]? = some o := ho
+        rw [hoRaw]
         simp
+      simp [tapped]
   · cases h
 
 /-- **Clash symmetry** (CR 8.5.39): swapping the two clashing players `pA` and `pB` produces the

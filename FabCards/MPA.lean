@@ -10,6 +10,15 @@ namespace FabCards.MPA
 
 open Fab FabCards.MPA.Meta
 
+/-- Tap to attack with Humour Plunge. The power bonus follows the current defender's infection. -/
+def AMO_002 : CardDef :=
+  { WTR.draftCard AMO_002_meta [
+      .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .tapSource }]
+        none false { body := .prim .weaponAttack },
+      .static_ none .self_ (.grantKeyword .goAgain),
+      .static_ (some .attackingInfectedHero) .self_ (.addPower (.const 1)) ]
+    with status := .full }
+
 /-- Plague Mask protects its controller against Disease creation for the rest of the turn. -/
 def AMO_003 : CardDef :=
   { WTR.draftCard AMO_003_meta [.activated .instant false {} [{ cost := .destroySelf }]
@@ -280,9 +289,91 @@ def MPA_069_B : CardDef :=
       body := .prim (.cure .distinctOpposing (.tokensPerDisease EVR.EVR_195.id 2)) })
     with status := .full }
 
+/-- Mortimer can tap to Cure a Disease of an opponent and create Silver. -/
+def mortimerCure (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false {} [{ cost := .tapSource }] none false {
+    body := .prim (.cure .opposing (.tokensPerDisease EVR.EVR_195.id 1)) }]
+
+/-- Dr. Mortimer, Blight of the Pits, with the Cure ability. -/
+def MPA_002 : CardDef := { mortimerCure MPA_002_meta with status := .«partial» }
+
+/-- Dr. Mortimer, young, with the Cure ability. -/
+def MPA_003 : CardDef := { mortimerCure MPA_003_meta with status := .«partial» }
+
+/-- Reward each later Contract completion for an Arakni who activates Bounty Brim. -/
+def MPA_013 : CardDef :=
+  let silver := Effect.prim (.createToken .controller EVR.EVR_195.id 1)
+  { WTR.draftCard MPA_013_meta [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      (some (.heroNamed "Arakni")) true { body := .onContractCompletedThisTurn false silver }]
+    with status := .full }
+
+/-- On resolution, perform the reward only if the source was successfully destroyed. -/
+def destroyFor (reward : Effect) : Effect :=
+  .ifThen .sourceInArena (.seqL [.prim (.destroy .self_),
+    .ifThen (.not_ .sourceInArena) reward .nop]) .nop
+
+/-- An Uzuri may sacrifice the vest for two resources after a Contract completion. -/
+def MPA_014 : CardDef :=
+  let paid := destroyFor (.prim (.gainResource .controller (.const 2)))
+  let body := Effect.ifThen (.and_ (.heroNamed "Uzuri") .sourceInArena) (.may paid .nop) .nop
+  { WTR.draftCard MPA_014_meta [.triggered .onContractCompleted false none none { body }]
+    with status := .full }
+
+/-- Reward the next Contract completion this turn with an action point. -/
+def MPA_016 : CardDef :=
+  let point := Effect.prim (.gainAP .controller (.const 1))
+  { WTR.draftCard MPA_016_meta [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      none true { body := .onContractCompletedThisTurn true point }]
+    with status := .full }
+
+/-- The attacking hero chooses a named Disease to create under the hero they hit. -/
+def diseaseAfterHit : Effect :=
+  let diseases := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
+  .chooseOneL (diseases.map fun disease => .prim (.createToken .defendingHero disease 1))
+
+/-- Sick Intent rewards each actual Disease created for an opponent. -/
+def MPA_027_R : CardDef :=
+  { WTR.draftCard MPA_027_R_meta [
+      .triggered .onCompleteDiseaseCreationContract false none none {
+        body := .prim (.createToken .controller EVR.EVR_195.id 1) },
+      .triggered .onHitHero false none none { body := diseaseAfterHit }]
+    with status := .full }
+
+/-- The lockbox sacrifices itself to reward one completed Contract. -/
+def rewardLockbox (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onContractCompleted false none none { body := destroyFor reward }]
+
+/-- Serums awards an action point during the controller's action phase. -/
+def MPA_066_B : CardDef :=
+  { rewardLockbox MPA_066_B_meta (.prim (.gainAP .controller (.const 1))) with status := .full }
+
+/-- Valuables creates two Silver after destroying itself. -/
+def MPA_067_B : CardDef :=
+  { rewardLockbox MPA_067_B_meta (.prim (.createToken .controller EVR.EVR_195.id 2)) with status := .full }
+
+/-- Arakni can banish a defending hero's top card and complete the Assassin Contract. -/
+def breakDownBloodline (base : CardDef) : CardDef :=
+  let arakni := Condition.heroNamed "Arakni"
+  let assassin : CardFilter := { supertypes := [.class_ .assassin] }
+  let reward := Effect.prim (.createToken .controller EVR.EVR_195.id 1)
+  let banish := Effect.prim (.banishTopDeck .defendingHero 1 false)
+  WTR.draftCard base [
+    .triggered (.onCompleteBanishContract (.matching assassin)) false none (some arakni) { body := reward },
+    .triggered .onHitHero false none none { body := .ifThen arakni banish .nop } ]
+
+/-- Break Down the Bloodline, red. -/
+def MPA_070_R : CardDef := { breakDownBloodline MPA_070_R_meta with status := .full }
+
+/-- Break Down the Bloodline, yellow. -/
+def MPA_071_Y : CardDef := { breakDownBloodline MPA_071_Y_meta with status := .full }
+
+/-- Break Down the Bloodline, blue. -/
+def MPA_072_B : CardDef := { breakDownBloodline MPA_072_B_meta with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
-  AMO_003, AMO_025_B, MPA_031_B, MPA_089_B, MPA_118_Y, MPA_119_Y, MPA_120_Y,
+  AMO_002, AMO_003, AMO_025_B, MPA_002, MPA_003, MPA_013, MPA_014, MPA_016, MPA_027_R,
+  MPA_066_B, MPA_067_B, MPA_070_R, MPA_071_Y, MPA_072_B, MPA_031_B, MPA_089_B, MPA_118_Y, MPA_119_Y, MPA_120_Y,
   MPA_069_B, MPA_125_B, MPA_126_B, MPA_127_B, MPA_132,
   MPA_033_R, MPA_034_Y, MPA_035_B,
   MPA_079_R, MPA_080_Y, MPA_081_B,

@@ -51,6 +51,8 @@ structure ActivationPayment where
   turnArsenalFaceUp : Option (PlayerId × ObjId) := none
   /-- Whether the announced ability is an Attack Reaction (CR 7.4). -/
   isAttackReaction : Bool := false
+  /-- The activating player and permanent that must be tapped after asset payment. -/
+  tapTarget : Option (PlayerId × ObjId) := none
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/

@@ -83,6 +83,8 @@ inductive DelayedTriggerWatch where
   | nextAttackActionHitThisTurn (turn : Nat)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
+  /-- Watch qualifying completions on the same turn, optionally consuming the first. -/
+  | contractCompletedThisTurn (turn : Nat) (once : Bool)
 deriving DecidableEq, Repr
 
 /-- A delayed triggered ability waiting for a future phase/event even if its source leaves the

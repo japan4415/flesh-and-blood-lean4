@@ -146,6 +146,10 @@ public import FabTest.CureSimulations
 public import FabTest.PrintedHitAndActionSimulations
 public import FabTest.RuneGateSimulations
 public import FabTest.CombatFamilyCards
+public import FabTest.TapPaymentSimulations
+public import FabTest.WeaponTapSimulations
+public import FabTest.ContractCompletionSimulations
+public import FabTest.ClashSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
