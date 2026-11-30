@@ -134,6 +134,8 @@ inductive ActionKind where
   | pickTriggerGraveyardCard (id : ObjId)
   /-- Affected player chooses an optional/competing replacement effect ID or declines (CR 6.5.1). -/
   | pickReplacement (choice : Option Nat)
+  /-- Declare a public object targeted by a card being played (CR 5.1.4a). -/
+  | pickObjectTarget (id : ObjId)
 deriving DecidableEq, Repr
 
 /-- A single decision input paired with its `Actor`. -/
@@ -410,6 +412,9 @@ inductive Frame where
   | chooseEffectPayment (payment : EffectResourcePayment)
   /-- Work: pay from the pool or ask the paying player to pitch. -/
   | payEffectResources (payment : EffectResourcePayment)
+  /-- Announce the required living-card target before paying for a play (CR 5.1.4a). -/
+  | choosePlayLivingCard (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+      (modeIdx : Option Nat) (cost : AssetCost) (candidates : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Whether a frame is an automatic work frame processed by `microStep`. -/

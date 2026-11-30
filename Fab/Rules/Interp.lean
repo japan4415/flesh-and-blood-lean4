@@ -270,6 +270,15 @@ def evalObjRef (src : ObjId) : ObjRef → Option ObjId
   | .declared id => some id
   | _ => none
 
+/-- A public non-hero living card and its current life (CR 1.8.5, 8.5.3c). -/
+def livingPermanent? (s : GameState) (target : ObjId) : Option (PlayerId × Int) := do
+  if !(allPlayers s.playerCount).any (fun p => (s.zone (.player p .permanent)).contains target) then none
+  else
+    let obj ← s.obj? target
+    let chars ← s.characteristics target
+    let life ← obj.life.or chars.life
+    if !obj.faceDown && life > 0 then some (chars.controller, life) else none
+
 /-- Create `n` copies of token `tokId` in `p`'s permanent zone (CR 8.5.2). -/
 def createTokens (s : GameState) (p : PlayerId) (tokId : CardId) : Nat → GameState
   | 0 => s
@@ -1316,6 +1325,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | none =>
       let (s1, es) := applyDamageWithPrevention s target kind amt (some (ctrl, src))
       (s1, es, [])
+  | .dealDamageToLiving kind ref n =>
+    let amount := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+    match (evalObjRef src ref).bind (fun id => (livingPermanent? s id).map (id, ·)) with
+    | none => (s, [], [])
+    | some (id, controller, life) =>
+      if amount == 0 then (s, [], []) else
+        let hit := updateSingleObject s id (fun obj => { obj with life := some (life - Int.ofNat amount) })
+        let history := if kind == .arcane then
+            { controller := ctrl, source := src, target := controller, amount, permanentTarget := some id } ::
+              s.arcaneDamageThisTurn
+          else s.arcaneDamageThisTurn
+        ({ hit with arcaneDamageThisTurn := history }, [.damageDealtToLivingCard id kind amount], [])
   | .dealArcaneDamageToPair first second amount =>
     let p := evalPlayerRef s ctrl first
     let q := evalPlayerRef s ctrl second
@@ -1842,6 +1863,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
   | dealArcaneDamageToPair _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | dealDamageToLiving kind ref n =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · rename_i id owner life _
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · let amount := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+        let hurt (obj : Object) := { obj with life := some (life - Int.ofNat amount) }
+        have hw := updateSingleObject_wf hwf id hurt
+        have ho := updateSingleObject_ownerOk hok id (f := hurt) (fun _ => rfl)
+        have hp := updateSingleObject_physIds s id (f := hurt) (fun _ => rfl)
+        have hm := updateSingleObject_meta s id hurt
+        have hperm : (updateSingleObject s id hurt).physIds.Perm s.physIds := by rw [hp]
+        exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
+          hperm, hm.1, hm.2⟩
   | createToken pref tokId n =>
     let target := evalPlayerRef s ctrl pref
     let count := tokenCreationCount s target tokId n
@@ -2213,6 +2251,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
   | dealArcaneDamageToPair _ _ _ => exact ⟨rfl, rfl, id⟩
+  | dealDamageToLiving _ _ _ =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · unfold updateSingleObject
+        split <;> exact ⟨rfl, rfl, id⟩
   | createToken pref tokId n =>
     let target := evalPlayerRef s ctrl pref
     have h := createTokens_ttr target tokId (tokenCreationCount s target tokId n) s

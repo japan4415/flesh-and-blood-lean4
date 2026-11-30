@@ -94,6 +94,8 @@ def legalFrameActions (s : GameState) : List Action :=
     (damages.map Prod.fst).map fun hero => ⟨.player p, .pickHeroTarget hero⟩
   | .choosePlayWeapon p _ _ _ _ candidates :: _ =>
     candidates.map (fun id => ⟨.player p, .pickWeaponTarget id⟩) ++ [⟨.player p, .cancelPlay⟩]
+  | .choosePlayLivingCard p _ _ _ _ candidates :: _ =>
+    candidates.map (fun id => ⟨.player p, .pickObjectTarget id⟩) ++ [⟨.player p, .cancelPlay⟩]
   | .choosePitch p _ _ _ _ :: _ =>
     ((pitchableCards s p).map fun id => ⟨.player p, .pitchCard id⟩) ++
       [⟨.player p, .cancelPlay⟩]

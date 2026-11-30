@@ -95,6 +95,7 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .pickMode idx => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")
+  | .pickObjectTarget id => ("objectTarget", some id, "")
   | .pickMay yes => (if yes then "yes" else "no", none, "")
   | .pickVariableResources x => ("resources", none, (x.map toString).getD "-")
   | .handToDeckPick id => ("handToDeck", some id, "")

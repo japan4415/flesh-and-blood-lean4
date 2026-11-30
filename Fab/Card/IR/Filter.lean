@@ -194,6 +194,8 @@ inductive TargetKind where
   | defendingCard
   /-- A card in a specific player's zone (e.g., graveyard for Lord of Wind / Remembrance). -/
   | cardInZone (p : PlayerRef) (z : ZoneRef)
+  /-- A public living card in the arena, with an optional opposing-controller restriction (CR 1.8.5). -/
+  | livingCard (opposingOnly : Bool := false)
 deriving DecidableEq, Repr
 
 /-- Specification of a single target slot declared when playing or activating (CR 5.1.2c). -/

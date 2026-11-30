@@ -140,9 +140,26 @@ def HNT_141_Y : CardDef := { daggerMarks HNT_141_Y_meta 2 with status := .full }
 /-- Sworn Vengeance, blue. -/
 def HNT_142_B : CardDef := { daggerMarks HNT_142_B_meta 1 with status := .full }
 
+/-- Strengthen the next dagger attack and allow its weapon to attack again on a hit. -/
+def twistAndTurn (base : CardDef) (power : Int) : CardDef :=
+  let scope := ModScope.nextAttack { CardFilter.weaponAttack with subtypes := [.dagger] }
+  let hit := Effect.may (.grant (.obj .currentAttack) .additionalWeaponAttack .thisTurn) .nop
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.addPower (.const power)) .thisTurn,
+    .grant scope (.grantTrigger .onHit none hit) .thisTurn ] })
+
+/-- Twist and Turn, red. -/
+def HNT_122_R : CardDef := { twistAndTurn HNT_122_R_meta 4 with status := .full }
+
+/-- Twist and Turn, yellow. -/
+def HNT_123_Y : CardDef := { twistAndTurn HNT_123_Y_meta 3 with status := .full }
+
+/-- Twist and Turn, blue. -/
+def HNT_124_B : CardDef := { twistAndTurn HNT_124_B_meta 2 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
-  HNT_131_R, HNT_132_Y, HNT_133_B, HNT_140_R, HNT_141_Y, HNT_142_B,
+  HNT_122_R, HNT_123_Y, HNT_124_B, HNT_131_R, HNT_132_Y, HNT_133_B, HNT_140_R, HNT_141_Y, HNT_142_B,
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
   HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,
   HNT_092_R, HNT_093_Y, HNT_094_B, HNT_095_R, HNT_096_Y, HNT_097_B,

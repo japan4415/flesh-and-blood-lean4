@@ -376,6 +376,26 @@ def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerI
     | .nextCardAsInstant filter _ => cardFaceMatches filter face
     | _ => false
 
+/-- Targets printed on the card or selected play-time mode (CR 5.1.4a). -/
+def cardPlayTargets (card : CardDef) (modeIdx : Option Nat) : List TargetSpec :=
+  (card.front.playEffect.map fun effect =>
+    (modeIdx.bind (fun idx => effect.modes[idx]?)).map (·.targets) |>.getD effect.targets).getD []
+
+/-- Public living cards satisfying the declared target restriction (CR 1.8.5). -/
+def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
+    (modeIdx : Option Nat) : Option (List ObjId) := do
+  let [spec] := cardPlayTargets card modeIdx | none
+  let .livingCard opposingOnly := spec.kind | none
+  if spec != { kind := .livingCard opposingOnly } then none else
+    let players := allPlayers s.playerCount
+    let heroes := players.flatMap fun player =>
+      if s.lifeOf player > 0 && (!opposingOnly || player != p) then
+        (s.zone (.player player .hero)).filter (fun target => (s.obj? target).any (fun obj => !obj.faceDown))
+      else []
+    let permanents := (players.flatMap fun player => s.zone (.player player .permanent)).filter fun target =>
+      (livingPermanent? s target).any (fun (controller, _) => !opposingOnly || controller != p)
+    some (heroes ++ permanents).eraseDups
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -409,6 +429,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCard || !meetsRequirement ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) ||
+          (cardPlayLivingChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
       else if c.front.hasType .instant &&
@@ -641,11 +662,6 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     else .chooseGraveyardCost p layerId fromArsenal modeIdx cost candidates
   | _ => .playPayCost p layerId fromArsenal modeIdx cost
 
-/-- Targets printed on the card or selected play-time mode (CR 5.1.4a). -/
-def cardPlayTargets (card : CardDef) (modeIdx : Option Nat) : List TargetSpec :=
-  (card.front.playEffect.map fun effect =>
-    (modeIdx.bind (fun idx => effect.modes[idx]?)).map (·.targets) |>.getD effect.targets).getD []
-
 /-- Legal candidates for a hero declared before paying for a card (CR 5.1.4a). -/
 def cardPlayHeroChoices (s : GameState) (p : PlayerId) (layerId : ObjId)
     (modeIdx : Option Nat) : List PlayerId :=
@@ -660,9 +676,10 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
   | none => pay
   | some card =>
     let targets := cardPlayTargets card modeIdx
-    match cardWeaponTargetChoices s p card with
-    | some weapons => .choosePlayWeapon p layerId fromArsenal modeIdx cost weapons
-    | none =>
+    match cardPlayLivingChoices s p card modeIdx, cardWeaponTargetChoices s p card with
+    | some targets, _ => .choosePlayLivingCard p layerId fromArsenal modeIdx cost targets
+    | none, some weapons => .choosePlayWeapon p layerId fromArsenal modeIdx cost weapons
+    | none, none =>
       let body := cardResolveEffect card modeIdx
       let needsPair := targets == [{ kind := .hero }, { kind := .hero }] &&
         match body with
@@ -696,6 +713,14 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     let effect := cardResolveEffect card info.modeIdx
     if info.weaponTarget.any (fun id => !(cardWeaponTargetChoices s info.controller card).any (·.contains id)) then
       .nop
+    else if let some target := info.livingCardTarget then
+      if !(cardPlayLivingChoices s info.controller card info.modeIdx).any (·.contains target) then .nop
+      else match effect with
+        | .prim (.dealDamageToLiving kind (.slot 0) amount) =>
+          match s.locate target with
+          | some (.player hero .hero) => .prim (.dealDamage kind (.seated hero) amount)
+          | _ => .prim (.dealDamageToLiving kind (.declared target) amount)
+        | _ => .nop
     else match effect, info.heroTarget, info.secondHeroTarget with
     | .prim (.dealArcaneDamageToPair (.ownerOfSlot 0) (.ownerOfSlot 1) amount), some first, some second =>
       .prim (.dealArcaneDamageToPair (.seated first) (.seated second) amount)
@@ -1524,6 +1549,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
       attackTarget := (s.layerMeta.get? layerId.n).bind (·.attackTarget)
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
+      livingCardTarget := (s.layerMeta.get? layerId.n).bind (·.livingCardTarget)
       variableResources := (s.layerMeta.get? layerId.n).bind (·.variableResources)
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
         (fun info => info.payAdditionalResources || info.additionalCostPaid || info.variableResources.isSome)
@@ -2210,6 +2236,16 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else none
   | .choosePlayWeapon p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none
+  | .choosePlayLivingCard p layerId fromArsenal modeIdx cost candidates :: rest, .player q, .pickObjectTarget id =>
+    if p = q ∧ id ∈ candidates then
+      let info := s.layerMeta.getD layerId.n { controller := p }
+      some ({ s with
+        layerMeta := s.layerMeta.insert layerId.n { info with livingCardTarget := some id }
+        pending := cardPaymentFrame s p layerId fromArsenal modeIdx cost :: rest },
+        [.targetedLivingCard layerId id])
+    else none
+  | .choosePlayLivingCard p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
+    if p = q then some (rollbackPlay s rest, []) else none
   | .choosePitch p layerId fromArsenal modeIdx cost :: rest, .player q, .pitchCard id =>
     if p = q ∧ canPitchCard s p id = true then
       match pitchOne s p id with
@@ -2649,7 +2685,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             | _ =>
               let isPerm :=
                 match s1.cardDefOf? layerId with
-                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item || c.front.hasSubtype .landmark
+                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
+                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally
                 | none => false
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard

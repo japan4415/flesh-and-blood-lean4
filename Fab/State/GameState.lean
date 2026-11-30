@@ -109,6 +109,8 @@ structure LayerInfo where
   triggerEquipment : Option (PlayerId × ObjId) := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/
   triggerOpposingHero : Option PlayerId := none
+  /-- An announced living-card target, rechecked when the card resolves. -/
+  livingCardTarget : Option ObjId := none
 deriving DecidableEq, Repr
 
 /-- A resolved arcane damage event credited to its originating effect. -/
@@ -117,10 +119,12 @@ structure ArcaneDamage where
   controller : PlayerId
   /-- Originating object of the damage event. -/
   source : ObjId
-  /-- Hero receiving the damage. -/
+  /-- Hero receiving the damage, or the controller of the non-hero recipient. -/
   target : PlayerId
   /-- Arcane damage dealt after applying replacements. -/
   amount : Nat
+  /-- Identifier of a non-hero living card that took the damage. -/
+  permanentTarget : Option ObjId := none
 deriving DecidableEq, Repr
 
 /-- Snapshot of mutable board state saved at the start of playing a card so illegal or unpayable
@@ -290,7 +294,8 @@ def clearMark (s : GameState) (p : PlayerId) : GameState :=
 /-- Total arcane damage one player has dealt to a particular hero this turn. -/
 def GameState.arcaneDamageDealtTo (s : GameState) (controller target : PlayerId) : Nat :=
   s.arcaneDamageThisTurn.foldl (fun acc damage =>
-    if damage.controller == controller && damage.target == target then acc + damage.amount else acc) 0
+    if damage.controller == controller && damage.target == target && damage.permanentTarget.isNone then
+      acc + damage.amount else acc) 0
 
 /-- Total arcane damage dealt by this source during the current turn. -/
 def GameState.arcaneDamageFrom (s : GameState) (source : ObjId) : Nat :=
@@ -300,7 +305,8 @@ def GameState.arcaneDamageFrom (s : GameState) (source : ObjId) : Nat :=
 /-- Whether the player has dealt positive arcane damage this turn. -/
 def GameState.hasDealtArcaneDamage (s : GameState) (player : PlayerId) (opposingHeroOnly : Bool) : Bool :=
   s.arcaneDamageThisTurn.any fun damage =>
-    damage.controller == player && damage.amount > 0 && (!opposingHeroOnly || damage.target != player)
+    damage.controller == player && damage.amount > 0 &&
+      (!opposingHeroOnly || (damage.permanentTarget.isNone && damage.target != player))
 
 /-- List of every valid zone in an `n`-player game (CR 3.0). -/
 def allZones (n : Nat) : List Zone :=

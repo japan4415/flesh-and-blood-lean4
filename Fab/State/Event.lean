@@ -57,6 +57,10 @@ inductive Event where
   | lifeGained (player : PlayerId) (amount : Nat)
   /-- Player `player` lost `amount` life. -/
   | lifeLost (player : PlayerId) (amount : Nat)
+  /-- The given layer declared a public living card as a target (CR 5.1.4a). -/
+  | targetedLivingCard (layer target : ObjId)
+  /-- A non-hero living card was dealt damage (CR 8.5.3). -/
+  | damageDealtToLivingCard (target : ObjId) (kind : DamageKind) (amount : Nat)
 deriving DecidableEq, Repr
 
 end Fab

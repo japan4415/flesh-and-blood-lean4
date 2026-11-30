@@ -110,11 +110,17 @@ def EVR_046_B : CardDef := { rideTheTailwind EVR_046_B_meta with status := .full
 /-- Arcane Lantern is off-hand equipment with Arcane Barrier. -/
 def EVR_155 : CardDef := { EVR_155_meta with status := .full }
 
+/-- Silver pays three resources and leaves the arena as the cost of drawing one card. -/
+def EVR_195 : CardDef :=
+  { WTR.draftCard EVR_195_meta [
+      .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .destroySelf }]
+        none true { body := .prim (.draw .controller (.const 1)) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
    EVR_014_R, EVR_015_Y, EVR_016_B, EVR_027_R, EVR_028_Y, EVR_029_B,
-   EVR_030_R, EVR_031_Y, EVR_032_B, EVR_044_R, EVR_045_Y, EVR_046_B, EVR_155]
+   EVR_030_R, EVR_031_Y, EVR_032_B, EVR_044_R, EVR_045_Y, EVR_046_B, EVR_155, EVR_195]
 
 /-- Logical cards first printed in Everfest. -/
 def evrCards : List CardDef :=
