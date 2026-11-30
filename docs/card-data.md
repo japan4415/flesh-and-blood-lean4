@@ -154,8 +154,9 @@ def WTR_217_B : CardDef := { WTR_217_B.meta with front := { WTR_217_B.meta.front
 2020年8月28日発売の初版は `CRU000`〜`CRU197` の198収録番号を持つ。武器の別イラスト4番号は各カードに集約し、残る194種のうち再録31種は IRA・WTR・ARC の既存 ID を参照する。新規163種の特性と全番号の対応は `FabCards/CRU/Meta.lean` に生成し、効果は `FabCards/CRU.lean` で定義する。 [公式リリースノート](https://legacy.fabtcg.com/en/resources/rules-and-policy-center/release-notes/crucible-war/)
 
 - `HER021-P`〜`HER024-P` は CRU の購入特典。既存の WTR 成人ヒーロー4種に紐付ける。
-- `HER000-P`、`HER009-P`〜`HER012-P`、`LGS009-P`〜`LGS016-P`、`FAB002-P`〜`FAB007-P` と `XXX001`〜`XXX008` も既存 ID で解決する。公式資料では2019年印刷、2020年のイベント用途、または両方が確認できる。各カードの最初の配布日は印刷月と分けて扱う。 [公式プロモ一覧](https://legacy.fabtcg.com/en/collectors-centre/promos-and-extras/) · [Gold Foil 公式台帳](https://legacy.fabtcg.com/en/collectors-centre/gold-foil-prize-cards/)
-- `HER025` の Kayo 配布は2020年12月の Armory Kit で確認できる。ほかの2020年8月印刷の Armory・Skirmish プロモも、発売日までの配布はイベント記録と照合する。 [Kayo の公式配布案内](https://legacy.fabtcg.com/en/articles/armory-kit-kayo-now-stores/)
+- `HER000-P`、`HER009-P`〜`HER012-P`、`LGS009-P`〜`LGS016-P`、`FAB002-P`〜`FAB011-P` と `XXX001`〜`XXX008` も既存 ID で解決する。公式資料では2019年印刷、2020年のイベント用途、または両方が確認できる。各カードの最初の配布日は印刷月と分けて扱う。 [公式プロモ一覧](https://legacy.fabtcg.com/en/collectors-centre/promos-and-extras/) · [Gold Foil 公式台帳](https://legacy.fabtcg.com/en/collectors-centre/gold-foil-prize-cards/)
+- `FAB012-P`〜`FAB014-P` は2020年 Road to Nationals の参加賞。ニュージーランドでは2020年7月の大会結果が公式記録に残っている。`FAB015-P` は Team Covenant 限定の Scar for a Scar 赤で、2020年7月印刷。初回配布日は未確認。 [公式プロモ一覧](https://legacy.fabtcg.com/en/collectors-centre/promos-and-extras/) · [公式大会結果](https://legacy.fabtcg.com/en/decklists/?query=matt+rogers+dash)
+- `HER025` の Kayo 配布は2020年12月の Armory Kit で確認できる。`LGS017`〜`LGS019` の配布先である Skirmish シーズン1は2021年2月に開幕した。ほかの2020年8月印刷の Armory プロモの初回配布日はイベント記録と照合する。 [Kayo の公式配布案内](https://legacy.fabtcg.com/en/articles/armory-kit-kayo-now-stores/) · [Skirmish 開幕週の公式記事](https://legacy.fabtcg.com/en/articles/skirmish-week-1-overview/)
 
 `data/normalized/cru_cards.json` の `source_commit` をチェックアウトしたデータリポジトリから `uv run scripts/normalize_cru.py <checkout>` で特性と番号を再生成する。カードの本文と画像は CRU のスナップショットに含めない。
 

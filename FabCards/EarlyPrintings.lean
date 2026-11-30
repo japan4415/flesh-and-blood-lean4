@@ -408,6 +408,15 @@ def earlyPrintingCardId? : String → Option CardId
   | "FAB005" | "FAB005-P" => some ⟨"WTR_079"⟩
   | "FAB006" | "FAB006-P" => some ⟨"WTR_116"⟩
   | "FAB007" | "FAB007-P" => some ⟨"ARC_150"⟩
+  | "FAB008" | "FAB008-P" => some ⟨"ARC_004"⟩
+  | "FAB009" | "FAB009-P" => some ⟨"ARC_041"⟩
+  | "FAB010" | "FAB010-P" => some ⟨"ARC_078"⟩
+  | "FAB011" | "FAB011-P" => some ⟨"ARC_116"⟩
+  -- Participation prizes for 2020 Road to Nationals and the Team Covenant promo.
+  | "FAB012" | "FAB012-P" => some ⟨"WTR_170_B"⟩
+  | "FAB013" | "FAB013-P" => some ⟨"WTR_171_B"⟩
+  | "FAB014" | "FAB014-P" => some ⟨"WTR_172_B"⟩
+  | "FAB015" | "FAB015-P" => some ⟨"WTR_191_R"⟩
   | "XXX001" => some ⟨"WTR_114"⟩
   | "XXX002" => some ⟨"WTR_039"⟩
   | "XXX003" => some ⟨"WTR_002"⟩
