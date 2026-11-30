@@ -74,6 +74,10 @@ public import FabTest.EleRunebladeGraveyardSimulations
 public import FabTest.EleRunebladeTurnSimulations
 public import FabTest.EleRunebladeArcaneSimulations
 public import FabTest.EleRunebladeNextAttackSimulations
+public import FabTest.EleDualFusionSimulations
+public import FabTest.EleSharedFusionAttackSimulations
+public import FabTest.EleEmbodimentSimulations
+public import FabTest.EleFrostbiteSimulations
 
 /-!
 # FabTest
