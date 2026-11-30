@@ -182,13 +182,14 @@ live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
   if kw = .goAgain ∧ s.hasActionPhaseEffect link.attacker .cantGainGoAgain then false else
     let live := link.attack.bind s.characteristics
+    let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
+      (link.attackLki.keywords.contains kw)
     link.grantedKeywords.contains kw ||
-    link.attackLki.keywords.contains kw ||
+    objectKeyword ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
-    (linkWeaponAttackModifiers s link).contains (.grantKeyword kw) ||
-    live.any (fun chars => chars.keywords.contains kw)
+    (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
 
 /-- All currently un-defended armor equipment `ObjId`s in player `p`'s Arena equipment slots. -/
 def equipZoneIds (s : GameState) (p : PlayerId) : List ObjId :=
