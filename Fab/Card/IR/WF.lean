@@ -65,7 +65,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .firstActionNextTurn p => p.wfBool numSlots
   | .firstAttackNextTurn p => p.wfBool numSlots
   | .playerActionsAndAttacks p => p.wfBool numSlots
-  | .weaponAndArsenalAttacks => true
+  | .weaponAndArsenalAttacks | .defendingCards => true
 
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
 def TargetKind.wfBool (numSlots : Nat) : TargetKind → Bool
@@ -104,6 +104,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
   | .createToken p _ _ | .createTokenForAttackDamage p _ => p.wfBool numSlots
+  | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env
   | .banish o _ => o.wfBool numSlots env
@@ -201,7 +202,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .conditionalPower c _ => c.wfBool numSlots
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true
-  | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal => true
+  | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack => true
   | .doubleDamageToHero => true
   | .playableFromBanished => true

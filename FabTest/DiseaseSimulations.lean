@@ -2,12 +2,16 @@ module
 
 import FabCards.CRU
 import FabCards.MPA
+import FabCards.MPW
 import FabCards.OUT
+import FabCards.UPR
 import FabTest.CruSimulationFixtures
 import Fab.Invariant.Info
 meta import FabCards.CRU
 meta import FabCards.MPA
+meta import FabCards.MPW
 meta import FabCards.OUT
+meta import FabCards.UPR
 meta import FabTest.CruSimulationFixtures
 meta import Fab.Invariant.Info
 
@@ -176,5 +180,139 @@ private def sickeningExhaustion : Option Bool := do
     deck.filterMap (fun id => (after.cardDefOf? id).map (·.id)) == [second.id, first.id]
 
 #guard sickeningExhaustion == some true
+
+private inductive ReactionUse where
+  | none
+  | card
+  | equipment
+  | unpayable
+deriving DecidableEq
+
+private def sneakingDisease (attack token : CardDef) (reactionUse : ReactionUse) (hit : Bool) : Option Bool := do
+  let reaction := FabCards.MPA.MPA_057_B
+  let equipment := FabCards.OUT.OUT_181
+  let funded := (sandbox [attack, reaction, equipment, token]).setPool payer { resources := 6, actionPoints := 1 }
+  let (withEquipment, armor) ← placeCard funded payer .arms equipment
+  let (withReaction, reactionId) ← placeInHand withEquipment payer reaction
+  let (ready, attackId) ← placeInHand withReaction payer attack
+  let defending ← runActions ready (⟨.player payer, .playCard attackId⟩ :: (passBoth ++ passBoth))
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let link ← reacting.combat.bind CombatChain.activeLink?
+  let live ← link.attack
+  let after ← match reactionUse with
+    | .none => some reacting
+    | .card => runActions reacting (⟨.player payer, .playCard reactionId⟩ :: passBoth)
+    | .equipment => runActions reacting (⟨.player payer, .activateAbility armor 0 (some live)⟩ :: passBoth)
+    | .unpayable => runActions (reacting.setPool payer {}) [⟨.player payer, .playCard reactionId⟩]
+  let guarded := if hit then after else
+    (execPrim after opponent live [] (.preventDamageOnce .controller (.const 10))).1
+  let damaged ← runActions guarded passBoth
+  let result ← damaged.combat.bind CombatChain.activeLink?
+  let expected := reactionUse == .card || reactionUse == .equipment
+  if result.attackReactionUsed != expected || result.hit != hit then none
+  else if !expected || !hit then return damaged.pendingTriggers.isEmpty
+  else
+    let [trigger] ← some damaged.pendingTriggers | none
+    let created ← runActions damaged ([⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+    return controlledPermanentCount created opponent token.id == 1 &&
+      controlledPermanentCount created payer token.id == 0
+
+#guard sneakingDisease FabCards.MPA.MPA_043_R FabCards.OUT.OUT_236 .card true == some true
+#guard sneakingDisease FabCards.MPA.MPA_044_R FabCards.OUT.OUT_234 .equipment true == some true
+#guard sneakingDisease FabCards.MPA.MPA_045_R FabCards.OUT.OUT_235 .card true == some true
+#guard sneakingDisease FabCards.MPA.MPA_045_R FabCards.OUT.OUT_235 .none true == some true
+#guard sneakingDisease FabCards.MPA.MPA_045_R FabCards.OUT.OUT_235 .unpayable true == some true
+#guard sneakingDisease FabCards.MPA.MPA_045_R FabCards.OUT.OUT_235 .equipment false == some true
+
+private def plagueMask : Option Bool := do
+  let mask := FabCards.MPA.AMO_003
+  let disease := FabCards.OUT.OUT_234
+  let gold := FabCards.DYN.DYN_243
+  let (ready, id) ← placeCard (sandbox [mask, disease, gold]) payer .head mask
+  let protectedState ← runActions ready (⟨.player payer, .activateAbility id 0 none⟩ :: passBoth)
+  let denied := (execPrim protectedState opponent id [] (.createToken .opposingHero disease.id 1)).1
+  let other := (execPrim denied opponent id [] (.createToken .controller disease.id 1)).1
+  let unrelated := (execPrim other payer id [] (.createToken .controller gold.id 1)).1
+  let expired := (execPrim unrelated.finishTurnEffects opponent id [] (.createToken .opposingHero disease.id 1)).1
+  return (protectedState.obj? id).isNone && controlledPermanentCount denied payer disease.id == 0 &&
+    controlledPermanentCount other opponent disease.id == 1 && controlledPermanentCount unrelated payer gold.id == 1 &&
+    controlledPermanentCount expired payer disease.id == 1
+
+#guard plagueMask == some true
+
+private def viralAccelerant : Option Bool := do
+  let frailty := FabCards.OUT.OUT_235
+  let pox := FabCards.OUT.OUT_234
+  let gold := FabCards.DYN.DYN_243
+  let reaction := FabCards.MPA.MPA_063_B
+  let (ready, id) ← reactionPhase reaction [frailty, pox, gold] true
+  let doubled := createTokens (createTokens ready payer frailty.id 2) payer pox.id 1
+  let withGold := createTokens doubled payer gold.id 1
+  let alreadyInfected := createTokens withGold opponent frailty.id 1
+  let resolved ← runActions alreadyInfected (⟨.player payer, .playCard id⟩ :: passBoth)
+  return controlledPermanentCount resolved payer frailty.id == 2 &&
+    controlledPermanentCount resolved opponent frailty.id == 2 &&
+    controlledPermanentCount resolved opponent pox.id == 1 &&
+    controlledPermanentCount resolved opponent gold.id == 0
+
+#guard viralAccelerant == some true
+
+private def sickeningWeakness (infected : Bool) : Option Bool := do
+  let reaction := FabCards.MPA.MPA_059_B
+  let later := FabCards.MPW.MPW_096_R
+  let attack := FabCards.CRU.CRU_192_R
+  let disease := FabCards.OUT.OUT_236
+  let initial := (sandbox [reaction, later, attack, disease]).setPool payer { resources := 5, actionPoints := 1 }
+  let board := if infected then createTokens initial opponent disease.id 1 else initial
+  let (withAttack, original) ← placeInHand board payer attack
+  let (withReaction, weakness) ← placeInHand withAttack payer reaction
+  let (withBlock, early) ← placeInHand withReaction opponent attack
+  let (ready, response) ← placeInHand withBlock opponent later
+  let declared ← runActions ready (⟨.player payer, .playCard original⟩ :: (passBoth ++ passBoth))
+  let defend : List Action := [⟨.player opponent, .defendCard early⟩, ⟨.player opponent, .defendDone⟩]
+  let reacting ← runActions declared (defend ++ passBoth)
+  let weakened ← runActions reacting (⟨.player payer, .playCard weakness⟩ :: passBoth)
+  let responded ← runActions weakened [⟨.player payer, .pass⟩, ⟨.player opponent, .playCard response⟩,
+    ⟨.player opponent, .pass⟩, ⟨.player payer, .pass⟩]
+  let link ← responded.combat.bind CombatChain.activeLink?
+  let finished ← runActions responded passBoth
+  return link.defending.length == 2 &&
+    link.defending.all (fun id => objEffectiveDefense responded id == some (if infected then 2 else 3)) &&
+    linkTotalDefense responded link == (if infected then 4 else 6) &&
+    finished.lifeOf opponent == (if infected then 18 else 20)
+
+#guard sickeningWeakness true == some true
+#guard sickeningWeakness false == some true
+
+private def diseaseTrap (trap token attack : CardDef) (useReaction shouldTrigger : Bool) : Option Bool := do
+  let gloves := FabCards.OUT.OUT_181
+  let funded := (sandbox [trap, token, attack, gloves]).setPool payer { resources := 5, actionPoints := 1 }
+  let start := funded.setPool opponent { resources := 3 }
+  let (withTrap, card) ← placeInHand start opponent trap
+  let (withGloves, armor) ← placeCard withTrap payer .arms gloves
+  let (ready, attacker) ← placeInHand withGloves payer attack
+  let declaring ← runActions ready (⟨.player payer, .playCard attacker⟩ :: (passBoth ++ passBoth))
+  let reacting ← runActions declaring (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let live ← (reacting.combat.bind CombatChain.activeLink?).bind (·.attack)
+  let modified ← if useReaction then
+      runActions reacting (⟨.player payer, .activateAbility armor 0 (some live)⟩ :: passBoth)
+    else some reacting
+  let defended ← runActions modified [⟨.player payer, .pass⟩, ⟨.player opponent, .playCard card⟩,
+    ⟨.player opponent, .pass⟩, ⟨.player payer, .pass⟩]
+  if !shouldTrigger then return defended.pendingTriggers.isEmpty
+  else
+    let [trigger] ← some defended.pendingTriggers | none
+    let resolved ← runActions defended ([⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player opponent, .pickTrigger trigger.id⟩] ++ passBoth)
+    return controlledPermanentCount resolved payer token.id == 1 &&
+      controlledPermanentCount resolved opponent token.id == 0
+
+#guard diseaseTrap FabCards.OUT.OUT_171_R FabCards.OUT.OUT_234 FabCards.CRU.CRU_192_R true true == some true
+#guard diseaseTrap FabCards.OUT.OUT_171_R FabCards.OUT.OUT_234 FabCards.CRU.CRU_192_R false false == some true
+#guard diseaseTrap FabCards.OUT.OUT_172_R FabCards.OUT.OUT_235 FabCards.UPR.UPR_066_R false true == some true
+#guard diseaseTrap FabCards.OUT.OUT_172_R FabCards.OUT.OUT_235 FabCards.CRU.CRU_192_R false false == some true
+#guard diseaseTrap FabCards.OUT.OUT_173_R FabCards.OUT.OUT_236 FabCards.CRU.CRU_192_R true true == some true
+#guard diseaseTrap FabCards.OUT.OUT_173_R FabCards.OUT.OUT_236 FabCards.CRU.CRU_192_R false false == some true
 
 end FabTest.DiseaseSimulations

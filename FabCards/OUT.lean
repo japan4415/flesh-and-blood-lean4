@@ -201,6 +201,20 @@ def OUT_040_Y : CardDef :=
 def OUT_041_B : CardDef :=
   { diseaseOnHit OUT_041_B_meta OUT_235_meta.id with status := .full }
 
+/-- Give the attacker a Disease if the Trap defends an attack meeting its condition. -/
+def diseaseTrap (base : CardDef) (criterion : DefendCriterion) (disease : CardId) : CardDef :=
+  WTR.draftCard base [.triggered (.onDefendAttack criterion) false none none {
+    body := .prim (.createToken .attackingHero disease 1) }]
+
+/-- Bloodrot Trap checks whether the attacker has used a reaction on this link. -/
+def OUT_171_R : CardDef := { diseaseTrap OUT_171_R_meta .attackerUsedReaction OUT_234_meta.id with status := .full }
+
+/-- Frailty Trap checks whether the attack has Go Again. -/
+def OUT_172_R : CardDef := { diseaseTrap OUT_172_R_meta (.attackKeyword .goAgain) OUT_235_meta.id with status := .full }
+
+/-- Inertia Trap checks whether the attack's power is above its base. -/
+def OUT_173_R : CardDef := { diseaseTrap OUT_173_R_meta .attackAboveBasePower OUT_236_meta.id with status := .full }
+
 /-- Bloodrot Pox destroys itself and deals damage unless its controller pays three resources. -/
 def OUT_234 : CardDef :=
   { WTR.draftCard OUT_234_meta [.triggered .onStartOfEndPhase false none none {
@@ -226,7 +240,8 @@ def overrides : List CardDef := [
   OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,
   OUT_015_R, OUT_016_Y, OUT_017_B, OUT_027_R, OUT_028_Y, OUT_029_B,
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
-  OUT_175, OUT_176, OUT_177, OUT_178, OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
+  OUT_171_R, OUT_172_R, OUT_173_R, OUT_175, OUT_176, OUT_177, OUT_178,
+  OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
   OUT_201_R, OUT_202_Y, OUT_203_B, OUT_204_R, OUT_205_Y, OUT_206_B,
   OUT_219_R, OUT_220_Y, OUT_221_B, OUT_234, OUT_235, OUT_236]
 

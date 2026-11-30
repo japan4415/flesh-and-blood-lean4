@@ -49,6 +49,8 @@ structure ActivationPayment where
   isAction : Bool := false
   /-- Player and the face-down arsenal card to expose as an activation cost. -/
   turnArsenalFaceUp : Option (PlayerId × ObjId) := none
+  /-- Whether the announced ability is an Attack Reaction (CR 7.4). -/
+  isAttackReaction : Bool := false
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -790,12 +792,17 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     let face := match o.faceState with
       | .front => c.front
       | .back => c.back.getD c.front
-    let effects := (s.activeEffects.filter fun effect =>
+    let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target with
       | .matchingControlledCard _ _ =>
-        !o.faceDown && o.kind.phys?.isSome &&
-          ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
-      | _ => true) ++ s.arenaDefenseEffects id
+        if !o.faceDown && o.kind.phys?.isSome &&
+          ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
+          some effect else none
+      | .attackDefenders attack => do
+        let link ← s.combat.bind CombatChain.activeLink?
+        if link.attack == some attack && link.defending.contains id && o.kind.phys?.isSome then
+          some { effect with target := .obj id } else none
+      | _ => some effect) ++ s.arenaDefenseEffects id
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id
     if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }

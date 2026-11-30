@@ -27,6 +27,16 @@ inductive ActivationSpeed where
   | defenseReaction
 deriving DecidableEq, Repr
 
+/-- A condition on the attacking object at the moment a card becomes a defender (CR 7.0.5a). -/
+inductive DefendCriterion where
+  /-- The attacker played or activated a reaction on the current link. -/
+  | attackerUsedReaction
+  /-- The attack has the indicated keyword. -/
+  | attackKeyword (keyword : KeywordInst)
+  /-- The attack's effective power exceeds its base power. -/
+  | attackAboveBasePower
+deriving DecidableEq, Repr
+
 /-- Trigger condition for a triggered ability (CR 6.6). -/
 inductive Trigger where
   /-- When this card is played (CR 5.1). -/
@@ -89,6 +99,8 @@ inductive Trigger where
   | onCharge
   /-- When the controller activates and pays for a weapon attack. -/
   | onActivateWeaponAttack
+  /-- When this defends and the attack meets the event-time criterion. -/
+  | onDefendAttack (criterion : DefendCriterion)
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -163,6 +175,8 @@ inductive ModScope where
   | playerActionsAndAttacks (p : PlayerRef)
   /-- The controller's weapon attacks and attack action cards played from arsenal. -/
   | weaponAndArsenalAttacks
+  /-- Cards defending the active attack for the duration of that link. -/
+  | defendingCards
 deriving DecidableEq, Repr
 
 /-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
@@ -301,6 +315,8 @@ inductive Prim where
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
   | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false)
+  /-- Create one copy of each differently named controlled token with the given subtype. -/
+  | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -425,6 +441,8 @@ inductive ContinuousMod where
   | playableFromBanished
   /-- The affected weapon may be used twice during the turn. -/
   | allowSecondWeaponAttack
+  /-- Disease tokens cannot be created under the affected player's control. -/
+  | cantCreateDiseaseTokens
 deriving DecidableEq, Repr
 
 end

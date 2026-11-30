@@ -83,4 +83,21 @@ private def arcaneShelter (card : CardId) : Option Bool := do
 
 #guard [⟨"ROS_045_B"⟩, ⟨"ROS_088_B"⟩].all fun card => arcaneShelter card == some true
 
+private def heartWrencher (id : CardId) (accept mech : Bool) : Option Bool := do
+  let attack ← board.cards.find? id
+  let top ← board.cards.find? (if mech then ⟨"EVO_163_Y"⟩ else ⟨"CRU_192_R"⟩)
+  let (withDeck, _) ← placeCard board payer .deck top
+  let (ready, hand) ← placeInHand withDeck payer attack
+  let paid ← runActions ready [⟨.player payer, .playCard hand⟩, ⟨.player payer, .pickMay accept⟩]
+  let attacking ← runActions paid passBoth
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  return attack.status == .full && linkHasKeyword attacking link .goAgain == (accept && mech) &&
+    linkAttackPower attacking link == (attack.front.power.getD 0).toNat &&
+    (paid.zone (.player payer .banished)).length == (if accept then 1 else 0) &&
+    (paid.zone (.player payer .deck)).length == (if accept then 0 else 1)
+
+#guard [⟨"PEN_075_R"⟩, ⟨"PEN_076_Y"⟩, ⟨"PEN_077_B"⟩].all fun id =>
+  heartWrencher id true true == some true && heartWrencher id true false == some true &&
+  heartWrencher id false true == some true
+
 end FabTest.LaterPackSimulations

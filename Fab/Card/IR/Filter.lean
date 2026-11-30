@@ -328,6 +328,8 @@ inductive Condition where
   | not_ (c : Condition)
   /-- The controller has dealt positive arcane damage this turn. -/
   | dealtArcaneDamageThisTurn (opposingHeroOnly : Bool := false)
+  /-- The controller played or activated an attack reaction on the active link. -/
+  | attackReactionUsedOnLink
 deriving DecidableEq, Repr
 
 end Fab

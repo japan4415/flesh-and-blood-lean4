@@ -406,7 +406,9 @@ deriving DecidableEq, Repr
 
 /-- Resolve a **Wager** once combat hit status is known (CR 8.5.42). -/
 def resolveWager (s : GameState) (w : WagerSpec) (attackHit : Bool) : GameState :=
-  if attackHit then createTokens s w.beneficiary w.prizeToken w.prizeCount else s
+  if attackHit then
+    createTokens s w.beneficiary w.prizeToken (tokenCreationCount s w.beneficiary w.prizeToken w.prizeCount)
+  else s
 
 /-- `resolveWager` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem resolveWager_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -417,10 +419,11 @@ theorem resolveWager_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (resolveWager s w hit).playRollback = s.playRollback := by
   unfold resolveWager
   split
-  · have hm := createTokens_meta w.beneficiary w.prizeToken w.prizeCount s
-    exact ⟨createTokens_wf w.beneficiary w.prizeToken w.prizeCount hwf,
-           createTokens_ownerOk w.beneficiary w.prizeToken w.prizeCount hwf hok,
-           createTokens_physIds w.beneficiary w.prizeToken w.prizeCount hwf,
+  · let count := tokenCreationCount s w.beneficiary w.prizeToken w.prizeCount
+    have hm := createTokens_meta w.beneficiary w.prizeToken count s
+    exact ⟨createTokens_wf w.beneficiary w.prizeToken count hwf,
+           createTokens_ownerOk w.beneficiary w.prizeToken count hwf hok,
+           createTokens_physIds w.beneficiary w.prizeToken count hwf,
            hm.1, hm.2⟩
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
 

@@ -102,6 +102,8 @@ structure ChainLink where
   goAgainGranted : Bool := false
   /-- An effect prevents this exact attack from having Go Again, even after its object leaves the link. -/
   goAgainForbidden : Bool := false
+  /-- The attacker successfully played or activated an attack reaction on this link. -/
+  attackReactionUsed : Bool := false
 deriving DecidableEq, Repr
 
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/

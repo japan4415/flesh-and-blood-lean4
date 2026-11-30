@@ -62,6 +62,15 @@ def PEN_005 : CardDef := { PEN_005_meta with status := .full }
 /-- Enclosed Firemind has Arcane Barrier 1. -/
 def PEN_016 : CardDef := { PEN_016_meta with status := .full }
 
+/-- Heart Wrencher, red, uses the standard Boost rules. -/
+def PEN_075_R : CardDef := { PEN_075_R_meta with status := .full }
+
+/-- Heart Wrencher, yellow, uses the standard Boost rules. -/
+def PEN_076_Y : CardDef := { PEN_076_Y_meta with status := .full }
+
+/-- Heart Wrencher, blue, uses the standard Boost rules. -/
+def PEN_077_B : CardDef := { PEN_077_B_meta with status := .full }
+
 /-- Helm of Might and Magic has Blade Break and Spellvoid 1. -/
 def PEN_093 : CardDef := { PEN_093_meta with status := .full }
 
@@ -70,7 +79,8 @@ def PEN_110 : CardDef := { PEN_110_meta with status := .full }
 
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
-  let overrides := [PEN_005, PEN_016, PEN_093, PEN_110, PEN_219_R, PEN_220_Y, PEN_221_B,
+  let overrides := [PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
+    PEN_219_R, PEN_220_Y, PEN_221_B,
     PEN_222_R, PEN_223_Y, PEN_224_B, PEN_117_R, PEN_118_Y, PEN_119_B, PEN_120]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
