@@ -46,6 +46,7 @@ public import FabTest.MonBruteBanishSimulations
 public import FabTest.MonBruteDebtSimulations
 public import FabTest.MonRunebladeOriginSimulations
 public import FabTest.MonRunebladeBanishSimulations
+public import FabTest.MonSharedShadowSimulations
 
 /-!
 # FabTest
