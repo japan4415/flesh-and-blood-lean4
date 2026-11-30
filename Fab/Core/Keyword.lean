@@ -93,6 +93,30 @@ inductive KeywordInst where
   | ambush
   /-- Card ceases to exist if it would be put into a graveyard or deck. -/
   | ephemeral
+  /-- Labels an ability triggered by the source being charged to a hero's soul (CR 8.4.9). -/
+  | solflare
+  /-- Labels a defense trigger involving another card from hand (CR 8.4.10). -/
+  | unity
+  /-- Permits play from banished without the resource cost if enough Runechants are controlled (CR 8.3.27). -/
+  | runeGate
+  /-- Labels the destruction trigger when defending an eligible non-Illusionist attack (CR 8.3.25). -/
+  | mirage
+  /-- Labels an ability depending on equipped Evo cards (CR 8.4.11). -/
+  | evoUpgrade
+  /-- May remove an entry steam counter to gain an action point (CR 8.3.29). -/
+  | crank
+  /-- Optional additional cost of banishing item or equipment from graveyard (CR 8.3.32). -/
+  | scrap
+  /-- Labels a defense modifier that can destroy a controlled item (CR 8.4.12). -/
+  | galvanize
+  /-- Allows defending another hero (CR 8.3.31). -/
+  | protect
+  /-- Labels a continuous effect dependent on power of thirteen or more (CR 8.4.13). -/
+  | tower
+  /-- Ward whose amount is printed as a variable. -/
+  | wardVariable
+  /-- Optional additional cost of discarding a card with at least six power (CR 8.3.33). -/
+  | beatChest
 deriving DecidableEq, Repr, Hashable
 
 end Fab

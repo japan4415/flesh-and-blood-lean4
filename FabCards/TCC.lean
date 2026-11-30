@@ -1,0 +1,70 @@
+module
+
+public import FabCards.TCC.Meta
+public import FabCards.WTR
+public import FabCards.ARC
+
+@[expose] public section
+
+namespace FabCards.TCC
+
+open Fab FabCards.TCC.Meta
+
+/-- Teklo Blaster attacks once per turn for three resources. -/
+def TCC_002 : CardDef := { WTR.draftCard TCC_002_meta [WTR.weaponAttackAbility 3] with status := .full }
+
+/-- Proto Base Head provides the Base subtype. -/
+def TCC_003 : CardDef := { TCC_003_meta with status := .full }
+
+/-- Proto Base Chest provides the Base subtype. -/
+def TCC_004 : CardDef := { TCC_004_meta with status := .full }
+
+/-- Proto Base Arms provides the Base subtype. -/
+def TCC_005 : CardDef := { TCC_005_meta with status := .full }
+
+/-- Proto Base Legs provides the Base subtype. -/
+def TCC_006 : CardDef := { TCC_006_meta with status := .full }
+
+/-- Red Under Loop uses Boost and returns itself to the deck on a hit. -/
+def TCC_016_R : CardDef := { ARC.overLoop TCC_016_R_meta with status := .full }
+
+/-- Red Bittering Thorns increases the next attack this turn if it hits. -/
+def TCC_083_R : CardDef := { WTR.draftCard TCC_083_R_meta [.triggered .onHit false none none {
+    body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn }] with status := .full }
+
+/-- Growl strengthens the next Crouching Tiger on this combat chain. -/
+def growl (base : CardDef) : CardDef :=
+  let tiger := { CardFilter.attackAction with nameIn := ["Crouching Tiger"] }
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .grant (.nextAttack tiger) (.addPower (.const 1)) .thisCombatChain }]
+
+/-- Growl, red. -/
+def TCC_086_R : CardDef := { growl TCC_086_R_meta with status := .full }
+
+/-- Growl, yellow. -/
+def TCC_094_Y : CardDef := { growl TCC_094_Y_meta with status := .full }
+
+/-- A token is consumed at the start of its controller's turn before rewarding that player. -/
+def startToken (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfTurn false none none {
+    body := .seqL [.prim (.destroy .self_), reward] }]
+
+/-- Might strengthens the controller's next attack. -/
+def TCC_105 : CardDef := { startToken TCC_105_meta
+    (.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn) with status := .full }
+
+/-- Vigor grants one resource point at the start of the controller's turn. -/
+def TCC_107 : CardDef := { startToken TCC_107_meta
+    (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Card definitions with native behavior in the simulation database. -/
+def overrides : List CardDef := [TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
+  TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
+
+/-- Logical cards first printed in Round the Table. -/
+def tccCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.TCC
+
+end

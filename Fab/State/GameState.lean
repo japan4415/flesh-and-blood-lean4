@@ -654,6 +654,14 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.playedFromArsenal, EffectOp.grantKeyword keyword)
     | .static_ (some .precedingAttackHit) .self_ (.addPower (.const amount)) =>
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
+    | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.grantKeyword keyword) =>
+      if filter == { color := filter.color } then some (condition, EffectOp.grantKeyword keyword) else none
+    | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.addPower (.const amount)) =>
+      if filter == { color := filter.color } then some (condition, EffectOp.addPower amount) else none
+    | .static_ (some .banishedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.banishedSixPowerThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .banishedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.banishedSixPowerThisTurn, EffectOp.addPower amount)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.nonAttackActionPlayedThisTurn, EffectOp.grantKeyword keyword)
     | _ => none
@@ -671,6 +679,13 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
           | .precedingAttackHit =>
             (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
+          | .zoneCountGe .controller .pitch filter count =>
+            let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
+              (s.objectFace? id).any (cardFaceMatches filter)
+            decide (count ≤ matching) && ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .banishedSixPowerThisTurn =>
+            s.banishedSixPowerThisTurn.contains base.controller &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .nonAttackActionPlayedThisTurn =>
             s.nonAttackActionsThisTurn.contains base.controller &&
               s.combat.any fun chain => chain.links.any (·.attack == some id)

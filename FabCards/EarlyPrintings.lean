@@ -10,6 +10,10 @@ public import FabCards.RVD.Meta
 public import FabCards.UPR.Meta
 public import FabCards.DYN.Meta
 public import FabCards.OUT.Meta
+public import FabCards.DTD.Meta
+public import FabCards.TCC.Meta
+public import FabCards.EVO.Meta
+public import FabCards.HVY.Meta
 public import FabCards.HistoryPack2
 
 /-!
@@ -626,7 +630,8 @@ def earlyPrintingCardId? : String → Option CardId
       <|> EVR.Meta.printingCardId? number <|> historyPack1CardId? number <|> RVD.Meta.printingCardId? number
       <|> UPR.Meta.printingCardId? number
       <|> DYN.Meta.printingCardId? number <|> historyPack2CardId? number <|> historyPack1BlitzCardId? number
-      <|> OUT.Meta.printingCardId? number
+      <|> OUT.Meta.printingCardId? number <|> DTD.Meta.printingCardId? number
+      <|> TCC.Meta.printingCardId? number <|> EVO.Meta.printingCardId? number <|> HVY.Meta.printingCardId? number
 
 end FabCards
 

@@ -117,6 +117,12 @@ public import FabTest.DynOpeningSimulations
 public import FabTest.DynFamilySimulations
 public import FabTest.OutCatalog
 public import FabTest.OutOpeningSimulations
+public import FabTest.DtdCatalog
+public import FabTest.DtdOpeningSimulations
+public import FabTest.EvoCatalog
+public import FabTest.EvoOpeningSimulations
+public import FabTest.HvyCatalog
+public import FabTest.HvyOpeningSimulations
 
 /-!
 # FabTest
