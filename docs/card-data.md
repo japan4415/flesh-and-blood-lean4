@@ -170,6 +170,11 @@ def WTR_217_B : CardDef := { WTR_217_B.meta with front := { WTR_217_B.meta.front
 
 `FabTest/MonCatalog.lean` は全番号の解決を、`FabTest/MonIllusionistSimulations.lean` は命中後の Soul 移動、Phantasm によるチェイン終了、Ward のダメージ軽減を検証する。 [公式リリースノート](https://legacy.fabtcg.com/en/resources/rules-and-policy-center/release-notes/monarch/)
 
+- `LGS017`〜`LGS043`、`HER025`〜`HER029`、`FAB016` は Skirmish シーズン1または Armory Kit シーズン3のカード。台帳の印刷月は2020年8月で、配布の例として Kayo と Crazy Brew は2020年12月、Skirmish 賞品は2021年2月から確認できる。 [公式台帳](https://legacy.fabtcg.com/en/collectors-centre/promos-and-extras/) · [2021年の公式ギャラリー](https://legacy.fabtcg.com/en/resources/card-galleries/promo-cards-2021/)
+- `LGS044`〜`LGS062`、`HER030`〜`HER041`、`FAB017`〜`FAB038` は、台帳に2021年1月印刷と記載された Monarch 期のプロモ。配布先にはプレリリース、Armory Kit シーズン4、購入特典、ジャッジ報奨、大会景品、地域・販売店限定配布が含まれる。Skirmish シーズン2は同年7月まで開催され、成人ヒーローを景品とする Road to Nationals は7月31日に始まった。各印刷番号は同じ論理カードの既存 ID を参照する。 [公式台帳](https://legacy.fabtcg.com/en/collectors-centre/promos-and-extras/) · [Skirmish 開催記録](https://legacy.fabtcg.com/en/articles/skirmish-season-2-recap/) · [Road to Nationals 開催案内](https://legacy.fabtcg.com/en/articles/road-nationals-2021/)
+
+`FabTest/MonShadowSimulations.lean` では、アクションフェイズ開始時の追放、表向きの追放カードのプレイと Blood Debt、ピッチしたカードの異なるコストに応じた可変特性を検証する。 [公式リリースノート](https://legacy.fabtcg.com/en/resources/rules-and-policy-center/release-notes/monarch/) · [JudgeHub の Ghostly Visit](https://judge.fabtcg.com/cards/detail/935/) · [JudgeHub の Void Wraith](https://judge.fabtcg.com/cards/detail/939/)
+
 ---
 
 ## 7. モデルにとって難しいカード（先に設計で考慮しておくもの）

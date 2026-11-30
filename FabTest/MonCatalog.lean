@@ -47,3 +47,19 @@ private def findPrinting (number : String) : Option CardDef :=
 #guard (findPrinting "MON191").any fun card => card.front.power.isNone && card.front.defense.isNone
 #guard (findPrinting "MON219").any fun card => card.front.hasSubtype .demon
 #guard (findPrinting "MON105").any fun card => card.front.hasSubtype .axe
+
+private def promoNumbers (code : String) (first count : Nat) : List String :=
+  (List.range count).map fun n => collectorNumber code (first + n)
+
+#guard (promoNumbers "LGS" 17 46 ++ promoNumbers "HER" 25 17 ++ promoNumbers "FAB" 16 23).all
+  fun number => (findPrinting number).isSome
+
+#guard earlyPrintingCardId? "LGS019" == earlyPrintingCardId? "IRA008"
+#guard earlyPrintingCardId? "LGS043" == earlyPrintingCardId? "ARC149"
+#guard earlyPrintingCardId? "LGS045" == earlyPrintingCardId? "MON218"
+#guard earlyPrintingCardId? "HER025" == earlyPrintingCardId? "CRU002"
+#guard earlyPrintingCardId? "HER034" == earlyPrintingCardId? "MON002"
+#guard earlyPrintingCardId? "HER038" == earlyPrintingCardId? "MON001"
+#guard earlyPrintingCardId? "FAB016" == some ⟨"WTR_162_B"⟩
+#guard earlyPrintingCardId? "FAB024" == earlyPrintingCardId? "ARC200"
+#guard earlyPrintingCardId? "FAB038" == earlyPrintingCardId? "MON203"
