@@ -251,8 +251,8 @@ theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : Hid
     rw [hwe]
     congr 1; funext wid
     rw [(h.cardDef_face wid).1]
-  unfold loadoutEquipDest?
-  rw [hinv, (h.cardDef_face id).1, hhe, hch, har, hle, hwe, h2h, hp]
+  unfold loadoutEquipDest? loadoutDeckHasRoom
+  rw [hinv, (h.cardDef_face id).1, hhe, hch, har, hle, hwe, h2h, hp, h.config, h.ownDeckLen]
   simp only [hstart]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
@@ -579,7 +579,10 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               have hinv : s1.zone (.player q .inventory) = s2.zone (.player q .inventory) :=
                 h.visibleZones _ (by simp [Zone.isSecretTo])
               have hadd : ∀ id, loadoutCanAddDeck s1 q id = loadoutCanAddDeck s2 q id := by
-                intro id; unfold loadoutCanAddDeck; rw [hinv, (h.cardDef_face id).1]
+                intro id
+                unfold loadoutCanAddDeck loadoutDeckHasRoom
+                rw [hinv, (h.cardDef_face id).1, h.config, h.ownDeckLen,
+                  h.visibleZones (.player q .permanent) rfl]
               have hfin : loadoutCanFinish s1 q = loadoutCanFinish s2 q := by
                 unfold loadoutCanFinish
                 rw [h.config, h.ownDeckLen, h.visibleZones (.player q .permanent) rfl]

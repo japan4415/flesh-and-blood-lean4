@@ -53,6 +53,13 @@ def setupPermanentAllowed (s : GameState) (p : PlayerId) (card : CardDef) : Bool
       | .setupPermanent filter => cardFaceMatches filter card.front
       | _ => false)
 
+/-- Whether another card can be selected for the starting deck (CR 4.1.4). -/
+def loadoutDeckHasRoom (s : GameState) (p : PlayerId) : Bool :=
+  match s.config.format.spec.deckSize with
+  | .exact maxSize =>
+    (s.zone (.player p .deck)).length + (s.zone (.player p .permanent)).length < maxSize
+  | .atLeast _ => true
+
 /-- Determine the target arena zone when player `p` equips card `id` from inventory during
 Start-of-Game loadout, or `none` if `id` cannot be legally equipped right now (CR 4.1.4). -/
 def loadoutEquipDest? (s : GameState) (p : PlayerId) (id : ObjId) : Option Zone :=
@@ -81,7 +88,8 @@ def loadoutEquipDest? (s : GameState) (p : PlayerId) (id : ObjId) : Option Zone 
           else if (s.zone (.player p .arms)).isEmpty then some (.player p .arms)
           else if (s.zone (.player p .legs)).isEmpty then some (.player p .legs)
           else none
-        else if (s.zone (.player p .permanent)).isEmpty && setupPermanentAllowed s p c then
+        else if (s.zone (.player p .permanent)).isEmpty && loadoutDeckHasRoom s p &&
+            setupPermanentAllowed s p c then
           some (.player p .permanent)
         else
           none
@@ -93,7 +101,7 @@ def loadoutEquipDest? (s : GameState) (p : PlayerId) (id : ObjId) : Option Zone 
 def loadoutCanAddDeck (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
   if id ∈ s.zone (.player p .inventory) then
     match s.cardDefOf? id with
-    | some c => c.isDeckCard
+    | some c => c.isDeckCard && loadoutDeckHasRoom s p
     | none => false
   else
     false

@@ -14,9 +14,14 @@ lean_obj_res fab_swiss_move(lean_obj_arg state, uint32_t seat, uint32_t round, u
 lean_obj_res fab_swiss_next(lean_obj_arg state);
 lean_obj_res fab_swiss_public(lean_obj_arg state);
 lean_obj_res fab_swiss_private(lean_obj_arg state, uint32_t seat);
+lean_obj_res fab_silver_validate(lean_obj_arg deck);
+lean_obj_res fab_silver_start(lean_obj_arg first, lean_obj_arg second, uint32_t seed);
+lean_obj_res fab_silver_move(lean_obj_arg state, uint32_t seat, uint32_t action);
+lean_obj_res fab_silver_view(lean_obj_arg state, uint32_t seat);
 
 static lean_object *draft_state;
 static lean_object *swiss_state;
+static lean_object *silver_state;
 
 EMSCRIPTEN_KEEPALIVE int fab_web_init(void) {
     lean_object *result = runtime_initialize_fab_FabWasm(1);
@@ -129,4 +134,29 @@ EMSCRIPTEN_KEEPALIVE const char *fab_web_swiss_private(uint32_t seat) {
     if (!swiss_state) return "";
     lean_inc(swiss_state);
     return keep_response(fab_swiss_private(swiss_state, seat));
+}
+
+EMSCRIPTEN_KEEPALIVE const char *fab_web_silver_validate(const char *deck) {
+    return keep_response(fab_silver_validate(lean_mk_string(deck)));
+}
+
+EMSCRIPTEN_KEEPALIVE int fab_web_silver_start(const char *first, const char *second, uint32_t seed) {
+    return !silver_state && accept_state(&silver_state,
+        fab_silver_start(lean_mk_string(first), lean_mk_string(second), seed));
+}
+
+EMSCRIPTEN_KEEPALIVE int fab_web_silver_move(uint32_t seat, uint32_t action) {
+    if (!silver_state) return 0;
+    lean_inc(silver_state);
+    return accept_state(&silver_state, fab_silver_move(silver_state, seat, action));
+}
+
+EMSCRIPTEN_KEEPALIVE const char *fab_web_silver_view(uint32_t seat) {
+    if (!silver_state) return "";
+    lean_inc(silver_state);
+    return keep_response(fab_silver_view(silver_state, seat));
+}
+
+EMSCRIPTEN_KEEPALIVE void fab_web_silver_reset(void) {
+    clear_state(&silver_state);
 }

@@ -1,0 +1,7863 @@
+{
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "effective_date": "2026-12-01",
+  "cards": {
+    "WTR_000_B": {
+      "name": "Heart of Fyendal",
+      "pitch": 3,
+      "number": "WTR000",
+      "printings": [
+        "WTR000",
+        "ANQ001"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Resource",
+        "Gem"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR000-CF.webp"
+    },
+    "WTR_001": {
+      "name": "Rhinar, Reckless Rampage",
+      "pitch": null,
+      "number": "WTR001",
+      "printings": [
+        "WTR001",
+        "1HP001",
+        "ARR001",
+        "CRU001",
+        "HER001",
+        "HER021",
+        "HER105",
+        "HER159",
+        "HVY003",
+        "RNR001",
+        "WIN001"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR001.webp"
+    },
+    "WTR_002": {
+      "name": "Rhinar",
+      "pitch": null,
+      "number": "WTR002",
+      "printings": [
+        "WTR002",
+        "1HP002",
+        "HER005",
+        "HER054",
+        "HVY004",
+        "PEN334",
+        "RHI001",
+        "RNR002",
+        "RVD001",
+        "XXX003"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR002.webp"
+    },
+    "WTR_003": {
+      "name": "Romping Club",
+      "pitch": null,
+      "number": "WTR003",
+      "printings": [
+        "WTR003",
+        "1HP006",
+        "ARR002",
+        "CRU003",
+        "FAB095",
+        "FAB399",
+        "LGS001",
+        "RNR003",
+        "XXX005"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Weapon",
+        "Club",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR003.webp"
+    },
+    "WTR_004": {
+      "name": "Scabskin Leathers",
+      "pitch": null,
+      "number": "WTR004",
+      "printings": [
+        "WTR004",
+        "1HP007",
+        "FAB003",
+        "LSS018"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR004-CF.webp"
+    },
+    "WTR_005": {
+      "name": "Barkbone Strapping",
+      "pitch": null,
+      "number": "WTR005",
+      "printings": [
+        "WTR005",
+        "1HP008",
+        "RNR005"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR005.webp"
+    },
+    "WTR_006_R": {
+      "name": "Alpha Rampage",
+      "pitch": 1,
+      "number": "WTR006",
+      "printings": [
+        "WTR006",
+        "1HP010",
+        "RVD008"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Attack",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR006.webp"
+    },
+    "WTR_007_Y": {
+      "name": "Bloodrush Bellow",
+      "pitch": 2,
+      "number": "WTR007",
+      "printings": [
+        "WTR007",
+        "1HP014"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR007.webp"
+    },
+    "WTR_008_B": {
+      "name": "Reckless Swing",
+      "pitch": 3,
+      "number": "WTR008",
+      "printings": [
+        "WTR008",
+        "1HP013"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR008.webp"
+    },
+    "WTR_009_B": {
+      "name": "Sand Sketched Plan",
+      "pitch": 3,
+      "number": "WTR009",
+      "printings": [
+        "WTR009",
+        "1HP015"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR009.webp"
+    },
+    "WTR_010_Y": {
+      "name": "Bone Head Barrier",
+      "pitch": 2,
+      "number": "WTR010",
+      "printings": [
+        "WTR010"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR010.webp"
+    },
+    "WTR_011_R": {
+      "name": "Breakneck Battery",
+      "pitch": 1,
+      "number": "WTR011",
+      "printings": [
+        "WTR011",
+        "1HP016",
+        "RNR008"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR011.webp"
+    },
+    "WTR_012_Y": {
+      "name": "Breakneck Battery",
+      "pitch": 2,
+      "number": "WTR012",
+      "printings": [
+        "WTR012",
+        "1HP017"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR012.webp"
+    },
+    "WTR_013_B": {
+      "name": "Breakneck Battery",
+      "pitch": 3,
+      "number": "WTR013",
+      "printings": [
+        "WTR013",
+        "1HP018"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR013.webp"
+    },
+    "WTR_014_R": {
+      "name": "Savage Feast",
+      "pitch": 1,
+      "number": "WTR014",
+      "printings": [
+        "WTR014",
+        "1HP019",
+        "RNR010",
+        "SKA017"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR014.webp"
+    },
+    "WTR_015_Y": {
+      "name": "Savage Feast",
+      "pitch": 2,
+      "number": "WTR015",
+      "printings": [
+        "WTR015",
+        "1HP020"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR015.webp"
+    },
+    "WTR_016_B": {
+      "name": "Savage Feast",
+      "pitch": 3,
+      "number": "WTR016",
+      "printings": [
+        "WTR016",
+        "1HP021"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR016.webp"
+    },
+    "WTR_017_R": {
+      "name": "Barraging Beatdown",
+      "pitch": 1,
+      "number": "WTR017",
+      "printings": [
+        "WTR017",
+        "1HP022",
+        "TNP034"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR017.webp"
+    },
+    "WTR_018_Y": {
+      "name": "Barraging Beatdown",
+      "pitch": 2,
+      "number": "WTR018",
+      "printings": [
+        "WTR018",
+        "1HP023",
+        "RNR018",
+        "RVD021",
+        "TNP035"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR018.webp"
+    },
+    "WTR_019_B": {
+      "name": "Barraging Beatdown",
+      "pitch": 3,
+      "number": "WTR019",
+      "printings": [
+        "WTR019",
+        "1HP024",
+        "ARR024",
+        "RNR025",
+        "TNP036"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR019.webp"
+    },
+    "WTR_020_R": {
+      "name": "Savage Swing",
+      "pitch": 1,
+      "number": "WTR020",
+      "printings": [
+        "WTR020",
+        "1HP031",
+        "RNR011"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR020.webp"
+    },
+    "WTR_021_Y": {
+      "name": "Savage Swing",
+      "pitch": 2,
+      "number": "WTR021",
+      "printings": [
+        "WTR021",
+        "1HP032",
+        "RNR016"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR021.webp"
+    },
+    "WTR_022_B": {
+      "name": "Savage Swing",
+      "pitch": 3,
+      "number": "WTR022",
+      "printings": [
+        "WTR022",
+        "1HP033"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR022.webp"
+    },
+    "WTR_023_R": {
+      "name": "Pack Hunt",
+      "pitch": 1,
+      "number": "WTR023",
+      "printings": [
+        "WTR023",
+        "1HP025",
+        "HVY032",
+        "RHI013",
+        "RNR009",
+        "RVD010"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR023.webp"
+    },
+    "WTR_024_Y": {
+      "name": "Pack Hunt",
+      "pitch": 2,
+      "number": "WTR024",
+      "printings": [
+        "WTR024",
+        "1HP026",
+        "HVY033"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR024.webp"
+    },
+    "WTR_025_B": {
+      "name": "Pack Hunt",
+      "pitch": 3,
+      "number": "WTR025",
+      "printings": [
+        "WTR025",
+        "1HP027",
+        "HVY034",
+        "RHI022"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR025.webp"
+    },
+    "WTR_026_R": {
+      "name": "Smash Instinct",
+      "pitch": 1,
+      "number": "WTR026",
+      "printings": [
+        "WTR026",
+        "1HP034",
+        "RNR012"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR026.webp"
+    },
+    "WTR_027_Y": {
+      "name": "Smash Instinct",
+      "pitch": 2,
+      "number": "WTR027",
+      "printings": [
+        "WTR027",
+        "1HP035",
+        "RNR017",
+        "RVD016"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR027.webp"
+    },
+    "WTR_028_B": {
+      "name": "Smash Instinct",
+      "pitch": 3,
+      "number": "WTR028",
+      "printings": [
+        "WTR028",
+        "1HP036",
+        "AKO025",
+        "SKA031"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR028.webp"
+    },
+    "WTR_029_R": {
+      "name": "Wrecker Romp",
+      "pitch": 1,
+      "number": "WTR029",
+      "printings": [
+        "WTR029",
+        "1HP037",
+        "LGS020",
+        "RNR013"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR029.webp"
+    },
+    "WTR_030_Y": {
+      "name": "Wrecker Romp",
+      "pitch": 2,
+      "number": "WTR030",
+      "printings": [
+        "WTR030",
+        "1HP038",
+        "LGS021"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR030.webp"
+    },
+    "WTR_031_B": {
+      "name": "Wrecker Romp",
+      "pitch": 3,
+      "number": "WTR031",
+      "printings": [
+        "WTR031",
+        "1HP039",
+        "AKO026",
+        "ARR023",
+        "FAB200",
+        "LGS005",
+        "LGS022",
+        "RNR023",
+        "RVD023"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR031.webp"
+    },
+    "WTR_032_R": {
+      "name": "Awakening Bellow",
+      "pitch": 1,
+      "number": "WTR032",
+      "printings": [
+        "WTR032",
+        "RNR014",
+        "RVD014"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR032.webp"
+    },
+    "WTR_033_Y": {
+      "name": "Awakening Bellow",
+      "pitch": 2,
+      "number": "WTR033",
+      "printings": [
+        "WTR033"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR033.webp"
+    },
+    "WTR_034_B": {
+      "name": "Awakening Bellow",
+      "pitch": 3,
+      "number": "WTR034",
+      "printings": [
+        "WTR034",
+        "RNR024"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR034.webp"
+    },
+    "WTR_035_R": {
+      "name": "Primeval Bellow",
+      "pitch": 1,
+      "number": "WTR035",
+      "printings": [
+        "WTR035",
+        "1HP040"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR035.webp"
+    },
+    "WTR_036_Y": {
+      "name": "Primeval Bellow",
+      "pitch": 2,
+      "number": "WTR036",
+      "printings": [
+        "WTR036",
+        "1HP041"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR036.webp"
+    },
+    "WTR_037_B": {
+      "name": "Primeval Bellow",
+      "pitch": 3,
+      "number": "WTR037",
+      "printings": [
+        "WTR037",
+        "1HP042",
+        "RNR026"
+      ],
+      "aliases": [],
+      "types": [
+        "Brute",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR037.webp"
+    },
+    "WTR_038": {
+      "name": "Bravo, Showstopper",
+      "pitch": null,
+      "number": "WTR038",
+      "printings": [
+        "WTR038",
+        "1HP043",
+        "BVO001",
+        "CRU022",
+        "HER002",
+        "HER022",
+        "WIN002"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR038.webp"
+    },
+    "WTR_039": {
+      "name": "Bravo",
+      "pitch": null,
+      "number": "WTR039",
+      "printings": [
+        "WTR039",
+        "1HP044",
+        "BVO002",
+        "HER006",
+        "HER055",
+        "MPG129",
+        "XXX002"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR039.webp"
+    },
+    "WTR_040": {
+      "name": "Anothos",
+      "pitch": null,
+      "number": "WTR040",
+      "printings": [
+        "WTR040",
+        "1HP045",
+        "BVO003",
+        "CRU023",
+        "FAB061",
+        "LGS002",
+        "XXX006"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Weapon",
+        "Hammer",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR040.webp"
+    },
+    "WTR_041": {
+      "name": "Tectonic Plating",
+      "pitch": null,
+      "number": "WTR041",
+      "printings": [
+        "WTR041",
+        "1HP047",
+        "FAB004"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR041-CF.webp"
+    },
+    "WTR_042": {
+      "name": "Helm of Isen's Peak",
+      "pitch": null,
+      "number": "WTR042",
+      "printings": [
+        "WTR042",
+        "1HP048",
+        "BVO004",
+        "MPG005",
+        "OLD004"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR042.webp"
+    },
+    "WTR_043_R": {
+      "name": "Crippling Crush",
+      "pitch": 1,
+      "number": "WTR043",
+      "printings": [
+        "WTR043",
+        "1HP050"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR043.webp"
+    },
+    "WTR_044_R": {
+      "name": "Spinal Crush",
+      "pitch": 1,
+      "number": "WTR044",
+      "printings": [
+        "WTR044",
+        "1HP053",
+        "APS010"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR044.webp"
+    },
+    "WTR_045_B": {
+      "name": "Cranial Crush",
+      "pitch": 3,
+      "number": "WTR045",
+      "printings": [
+        "WTR045",
+        "TCC046"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR045.webp"
+    },
+    "WTR_046_Y": {
+      "name": "Forged for War",
+      "pitch": 2,
+      "number": "WTR046",
+      "printings": [
+        "WTR046"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR046.webp"
+    },
+    "WTR_047_B": {
+      "name": "Show Time!",
+      "pitch": 3,
+      "number": "WTR047",
+      "printings": [
+        "WTR047",
+        "1HP054"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR047.webp"
+    },
+    "WTR_048_R": {
+      "name": "Disable",
+      "pitch": 1,
+      "number": "WTR048",
+      "printings": [
+        "WTR048",
+        "1HP055",
+        "BVO011",
+        "MPG073"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR048.webp"
+    },
+    "WTR_049_Y": {
+      "name": "Disable",
+      "pitch": 2,
+      "number": "WTR049",
+      "printings": [
+        "WTR049",
+        "1HP056",
+        "MPG074",
+        "TCC041"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR049.webp"
+    },
+    "WTR_050_B": {
+      "name": "Disable",
+      "pitch": 3,
+      "number": "WTR050",
+      "printings": [
+        "WTR050",
+        "1HP057",
+        "BDD013",
+        "BVO019",
+        "MPG075",
+        "SBR029",
+        "TCC047"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR050.webp"
+    },
+    "WTR_051_R": {
+      "name": "Staunch Response",
+      "pitch": 1,
+      "number": "WTR051",
+      "printings": [
+        "WTR051",
+        "1HP058",
+        "SBR021",
+        "TNP019"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR051.webp"
+    },
+    "WTR_052_Y": {
+      "name": "Staunch Response",
+      "pitch": 2,
+      "number": "WTR052",
+      "printings": [
+        "WTR052",
+        "1HP059",
+        "TNP020"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR052.webp"
+    },
+    "WTR_053_B": {
+      "name": "Staunch Response",
+      "pitch": 3,
+      "number": "WTR053",
+      "printings": [
+        "WTR053",
+        "1HP060",
+        "BVO020",
+        "TNP021"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR053.webp"
+    },
+    "WTR_054_R": {
+      "name": "Blessing of Deliverance",
+      "pitch": 1,
+      "number": "WTR054",
+      "printings": [
+        "WTR054",
+        "1HP061",
+        "LGS006",
+        "LGS023"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR054.webp"
+    },
+    "WTR_055_Y": {
+      "name": "Blessing of Deliverance",
+      "pitch": 2,
+      "number": "WTR055",
+      "printings": [
+        "WTR055",
+        "1HP062",
+        "LGS024"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR055.webp"
+    },
+    "WTR_056_B": {
+      "name": "Blessing of Deliverance",
+      "pitch": 3,
+      "number": "WTR056",
+      "printings": [
+        "WTR056",
+        "1HP063",
+        "BVO021",
+        "LGS025"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR056.webp"
+    },
+    "WTR_057_R": {
+      "name": "Buckling Blow",
+      "pitch": 1,
+      "number": "WTR057",
+      "printings": [
+        "WTR057",
+        "AJV008",
+        "BVO008",
+        "MPG052",
+        "SBR014"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR057.webp"
+    },
+    "WTR_058_Y": {
+      "name": "Buckling Blow",
+      "pitch": 2,
+      "number": "WTR058",
+      "printings": [
+        "WTR058",
+        "BDD011",
+        "MPG053"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR058.webp"
+    },
+    "WTR_059_B": {
+      "name": "Buckling Blow",
+      "pitch": 3,
+      "number": "WTR059",
+      "printings": [
+        "WTR059",
+        "BVO016",
+        "MPG054",
+        "SBR024"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR059.webp"
+    },
+    "WTR_060_R": {
+      "name": "Cartilage Crush",
+      "pitch": 1,
+      "number": "WTR060",
+      "printings": [
+        "WTR060",
+        "1HP067",
+        "BVO009",
+        "MPG055",
+        "SBR015"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR060.webp"
+    },
+    "WTR_061_Y": {
+      "name": "Cartilage Crush",
+      "pitch": 2,
+      "number": "WTR061",
+      "printings": [
+        "WTR061",
+        "1HP068",
+        "MPG056"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR061.webp"
+    },
+    "WTR_062_B": {
+      "name": "Cartilage Crush",
+      "pitch": 3,
+      "number": "WTR062",
+      "printings": [
+        "WTR062",
+        "1HP069",
+        "BVO017",
+        "MPG057"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR062.webp"
+    },
+    "WTR_063_R": {
+      "name": "Crush Confidence",
+      "pitch": 1,
+      "number": "WTR063",
+      "printings": [
+        "WTR063",
+        "1HP073",
+        "MPG064"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR063.webp"
+    },
+    "WTR_064_Y": {
+      "name": "Crush Confidence",
+      "pitch": 2,
+      "number": "WTR064",
+      "printings": [
+        "WTR064",
+        "1HP074",
+        "MPG065"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR064.webp"
+    },
+    "WTR_065_B": {
+      "name": "Crush Confidence",
+      "pitch": 3,
+      "number": "WTR065",
+      "printings": [
+        "WTR065",
+        "1HP075",
+        "BVO018",
+        "MPG066"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR065.webp"
+    },
+    "WTR_066_R": {
+      "name": "Debilitate",
+      "pitch": 1,
+      "number": "WTR066",
+      "printings": [
+        "WTR066",
+        "1HP076",
+        "BDD007",
+        "BVO010",
+        "MPG070",
+        "SBR017"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR066.webp"
+    },
+    "WTR_067_Y": {
+      "name": "Debilitate",
+      "pitch": 2,
+      "number": "WTR067",
+      "printings": [
+        "WTR067",
+        "1HP077",
+        "BVO013",
+        "MPG071"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR067.webp"
+    },
+    "WTR_068_B": {
+      "name": "Debilitate",
+      "pitch": 3,
+      "number": "WTR068",
+      "printings": [
+        "WTR068",
+        "1HP078",
+        "MPG072",
+        "SBR028"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR068.webp"
+    },
+    "WTR_069_R": {
+      "name": "Emerging Power",
+      "pitch": 1,
+      "number": "WTR069",
+      "printings": [
+        "WTR069",
+        "BVO012",
+        "MPG100"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR069.webp"
+    },
+    "WTR_070_Y": {
+      "name": "Emerging Power",
+      "pitch": 2,
+      "number": "WTR070",
+      "printings": [
+        "WTR070",
+        "BVO014",
+        "MPG101"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR070.webp"
+    },
+    "WTR_071_B": {
+      "name": "Emerging Power",
+      "pitch": 3,
+      "number": "WTR071",
+      "printings": [
+        "WTR071",
+        "MPG102"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR071.webp"
+    },
+    "WTR_072_R": {
+      "name": "Stonewall Confidence",
+      "pitch": 1,
+      "number": "WTR072",
+      "printings": [
+        "WTR072",
+        "1HP082",
+        "MPG106"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR072.webp"
+    },
+    "WTR_073_Y": {
+      "name": "Stonewall Confidence",
+      "pitch": 2,
+      "number": "WTR073",
+      "printings": [
+        "WTR073",
+        "1HP083",
+        "MPG107"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR073.webp"
+    },
+    "WTR_074_B": {
+      "name": "Stonewall Confidence",
+      "pitch": 3,
+      "number": "WTR074",
+      "printings": [
+        "WTR074",
+        "1HP084",
+        "BVO022",
+        "MPG108"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR074.webp"
+    },
+    "WTR_075": {
+      "name": "Seismic Surge",
+      "pitch": null,
+      "number": "WTR075",
+      "printings": [
+        "WTR075",
+        "1HP085",
+        "AJV030",
+        "BDD019",
+        "CRU044",
+        "DTD204",
+        "ELE212",
+        "EVR036",
+        "FAB203",
+        "MPG112",
+        "OLD032",
+        "SBR035",
+        "SMP034"
+      ],
+      "aliases": [],
+      "types": [
+        "Guardian",
+        "Token",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR075.webp"
+    },
+    "WTR_076": {
+      "name": "Katsu, the Wanderer",
+      "pitch": null,
+      "number": "WTR076",
+      "printings": [
+        "WTR076",
+        "1HP086",
+        "CRU045",
+        "HER003",
+        "HER023",
+        "KSU001",
+        "OUT045",
+        "WIN003"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR076.webp"
+    },
+    "WTR_077": {
+      "name": "Katsu",
+      "pitch": null,
+      "number": "WTR077",
+      "printings": [
+        "WTR077",
+        "1HP087",
+        "HER007",
+        "HER056",
+        "KAT001",
+        "KSU002",
+        "OUT046",
+        "XXX004"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR077.webp"
+    },
+    "WTR_078": {
+      "name": "Harmonized Kodachi",
+      "pitch": null,
+      "number": "WTR078",
+      "printings": [
+        "WTR078",
+        "1HP091",
+        "1HP092",
+        "BEN002",
+        "CRU048",
+        "CRU049",
+        "FAB300",
+        "FAB301",
+        "KAT002",
+        "KSU003",
+        "KSU004",
+        "LGS003",
+        "OUT048",
+        "XXX008"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Weapon",
+        "Dagger",
+        "1H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR078.webp"
+    },
+    "WTR_079": {
+      "name": "Mask of Momentum",
+      "pitch": null,
+      "number": "WTR079",
+      "printings": [
+        "WTR079",
+        "1HP095",
+        "FAB005"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR079-CF.webp"
+    },
+    "WTR_080": {
+      "name": "Breaking Scales",
+      "pitch": null,
+      "number": "WTR080",
+      "printings": [
+        "WTR080",
+        "1HP096",
+        "FAB148",
+        "KSU007"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR080.webp"
+    },
+    "WTR_081_B": {
+      "name": "Lord of Wind",
+      "pitch": 3,
+      "number": "WTR081",
+      "printings": [
+        "WTR081",
+        "1HP101"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR081.webp"
+    },
+    "WTR_082_R": {
+      "name": "Ancestral Empowerment",
+      "pitch": 1,
+      "number": "WTR082",
+      "printings": [
+        "WTR082",
+        "1HP103"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR082.webp"
+    },
+    "WTR_083_Y": {
+      "name": "Mugenshi: RELEASE",
+      "pitch": 2,
+      "number": "WTR083",
+      "printings": [
+        "WTR083",
+        "1HP102"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR083.webp"
+    },
+    "WTR_084_Y": {
+      "name": "Hurricane Technique",
+      "pitch": 2,
+      "number": "WTR084",
+      "printings": [
+        "WTR084"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR084.webp"
+    },
+    "WTR_085_R": {
+      "name": "Pounding Gale",
+      "pitch": 1,
+      "number": "WTR085",
+      "printings": [
+        "WTR085"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR085.webp"
+    },
+    "WTR_086_R": {
+      "name": "Fluster Fist",
+      "pitch": 1,
+      "number": "WTR086",
+      "printings": [
+        "WTR086",
+        "KAT011",
+        "KSU010"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR086.webp"
+    },
+    "WTR_087_Y": {
+      "name": "Fluster Fist",
+      "pitch": 2,
+      "number": "WTR087",
+      "printings": [
+        "WTR087"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR087.webp"
+    },
+    "WTR_088_B": {
+      "name": "Fluster Fist",
+      "pitch": 3,
+      "number": "WTR088",
+      "printings": [
+        "WTR088",
+        "KSU022"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR088.webp"
+    },
+    "WTR_089_R": {
+      "name": "Blackout Kick",
+      "pitch": 1,
+      "number": "WTR089",
+      "printings": [
+        "WTR089",
+        "1HP104",
+        "KSU009"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR089.webp"
+    },
+    "WTR_090_Y": {
+      "name": "Blackout Kick",
+      "pitch": 2,
+      "number": "WTR090",
+      "printings": [
+        "WTR090",
+        "1HP105"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR090.webp"
+    },
+    "WTR_091_B": {
+      "name": "Blackout Kick",
+      "pitch": 3,
+      "number": "WTR091",
+      "printings": [
+        "WTR091",
+        "1HP106"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR091.webp"
+    },
+    "WTR_092_R": {
+      "name": "Flic Flak",
+      "pitch": 1,
+      "number": "WTR092",
+      "printings": [
+        "WTR092",
+        "1HP113",
+        "ASR017",
+        "FAB241",
+        "TNP022"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR092.webp"
+    },
+    "WTR_093_Y": {
+      "name": "Flic Flak",
+      "pitch": 2,
+      "number": "WTR093",
+      "printings": [
+        "WTR093",
+        "1HP114",
+        "TNP023"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR093.webp"
+    },
+    "WTR_094_B": {
+      "name": "Flic Flak",
+      "pitch": 3,
+      "number": "WTR094",
+      "printings": [
+        "WTR094",
+        "1HP115",
+        "KSU025",
+        "TNP024"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR094.webp"
+    },
+    "WTR_095_R": {
+      "name": "Open the Center",
+      "pitch": 1,
+      "number": "WTR095",
+      "printings": [
+        "WTR095",
+        "KAT012",
+        "KSU013"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR095.webp"
+    },
+    "WTR_096_Y": {
+      "name": "Open the Center",
+      "pitch": 2,
+      "number": "WTR096",
+      "printings": [
+        "WTR096"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR096.webp"
+    },
+    "WTR_097_B": {
+      "name": "Open the Center",
+      "pitch": 3,
+      "number": "WTR097",
+      "printings": [
+        "WTR097"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR097.webp"
+    },
+    "WTR_098_R": {
+      "name": "Head Jab",
+      "pitch": 1,
+      "number": "WTR098",
+      "printings": [
+        "WTR098",
+        "BEN010",
+        "KAT013",
+        "KSU011",
+        "LGS017",
+        "OUT077"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR098.webp"
+    },
+    "WTR_099_Y": {
+      "name": "Head Jab",
+      "pitch": 2,
+      "number": "WTR099",
+      "printings": [
+        "WTR099",
+        "BEN017",
+        "KAT017",
+        "LGS018",
+        "OUT078"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR099.webp"
+    },
+    "WTR_100_B": {
+      "name": "Head Jab",
+      "pitch": 3,
+      "number": "WTR100",
+      "printings": [
+        "WTR100",
+        "BEN024",
+        "IRA008",
+        "KAT022",
+        "KSU023",
+        "LGS019",
+        "OUT079"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR100.webp"
+    },
+    "WTR_101_R": {
+      "name": "Leg Tap",
+      "pitch": 1,
+      "number": "WTR101",
+      "printings": [
+        "WTR101",
+        "1HP116",
+        "KSU012",
+        "TCC087"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR101.webp"
+    },
+    "WTR_102_Y": {
+      "name": "Leg Tap",
+      "pitch": 2,
+      "number": "WTR102",
+      "printings": [
+        "WTR102",
+        "1HP117",
+        "KSU018",
+        "TCC095"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR102.webp"
+    },
+    "WTR_103_B": {
+      "name": "Leg Tap",
+      "pitch": 3,
+      "number": "WTR103",
+      "printings": [
+        "WTR103",
+        "1HP118"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR103.webp"
+    },
+    "WTR_104_R": {
+      "name": "Rising Knee Thrust",
+      "pitch": 1,
+      "number": "WTR104",
+      "printings": [
+        "WTR104",
+        "1HP119",
+        "KSU014"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR104.webp"
+    },
+    "WTR_105_Y": {
+      "name": "Rising Knee Thrust",
+      "pitch": 2,
+      "number": "WTR105",
+      "printings": [
+        "WTR105",
+        "1HP120",
+        "KSU019"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR105.webp"
+    },
+    "WTR_106_B": {
+      "name": "Rising Knee Thrust",
+      "pitch": 3,
+      "number": "WTR106",
+      "printings": [
+        "WTR106",
+        "1HP121"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR106.webp"
+    },
+    "WTR_107_R": {
+      "name": "Surging Strike",
+      "pitch": 1,
+      "number": "WTR107",
+      "printings": [
+        "WTR107",
+        "1HP125",
+        "KAT010",
+        "KSU015",
+        "OUT083",
+        "TNP043"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR107.webp"
+    },
+    "WTR_108_Y": {
+      "name": "Surging Strike",
+      "pitch": 2,
+      "number": "WTR108",
+      "printings": [
+        "WTR108",
+        "1HP126",
+        "KAT019",
+        "KSU020",
+        "OUT084",
+        "TNP044"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR108.webp"
+    },
+    "WTR_109_B": {
+      "name": "Surging Strike",
+      "pitch": 3,
+      "number": "WTR109",
+      "printings": [
+        "WTR109",
+        "1HP127",
+        "KAT024",
+        "OUT085",
+        "TNP045"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR109.webp"
+    },
+    "WTR_110_R": {
+      "name": "Whelming Gustwave",
+      "pitch": 1,
+      "number": "WTR110",
+      "printings": [
+        "WTR110",
+        "1HP131",
+        "FAB249",
+        "KAT009",
+        "KSU016",
+        "LGS007",
+        "LGS026"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR110.webp"
+    },
+    "WTR_111_Y": {
+      "name": "Whelming Gustwave",
+      "pitch": 2,
+      "number": "WTR111",
+      "printings": [
+        "WTR111",
+        "1HP132",
+        "LGS027"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR111.webp"
+    },
+    "WTR_112_B": {
+      "name": "Whelming Gustwave",
+      "pitch": 3,
+      "number": "WTR112",
+      "printings": [
+        "WTR112",
+        "1HP133",
+        "KAT023",
+        "KSU024",
+        "LGS028"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR112.webp"
+    },
+    "WTR_113": {
+      "name": "Dorinthea Ironsong",
+      "pitch": null,
+      "number": "WTR113",
+      "printings": [
+        "WTR113",
+        "1HP138",
+        "CRU076",
+        "HER004",
+        "HER024",
+        "HER126",
+        "TEA001",
+        "WIN004"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR113.webp"
+    },
+    "WTR_114": {
+      "name": "Dorinthea",
+      "pitch": null,
+      "number": "WTR114",
+      "printings": [
+        "WTR114",
+        "1HP139",
+        "HER008",
+        "HER057",
+        "MPW155",
+        "SDO001",
+        "TEA002",
+        "XXX001"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR114.webp"
+    },
+    "WTR_115": {
+      "name": "Dawnblade",
+      "pitch": null,
+      "number": "WTR115",
+      "printings": [
+        "WTR115",
+        "1HP143",
+        "CRU078",
+        "FAB062",
+        "LGS004",
+        "MPW156",
+        "SDO002",
+        "TEA003",
+        "XXX007"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Weapon",
+        "Sword",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR115.webp"
+    },
+    "WTR_116": {
+      "name": "Braveforge Bracers",
+      "pitch": null,
+      "number": "WTR116",
+      "printings": [
+        "WTR116",
+        "1HP144",
+        "FAB006",
+        "MPW011"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR116-CF.webp"
+    },
+    "WTR_117": {
+      "name": "Refraction Bolters",
+      "pitch": null,
+      "number": "WTR117",
+      "printings": [
+        "WTR117",
+        "1HP145",
+        "FAB365",
+        "MPW020",
+        "SDO009",
+        "TEA007"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR117.webp"
+    },
+    "WTR_118_B": {
+      "name": "Glint the Quicksilver",
+      "pitch": 3,
+      "number": "WTR118",
+      "printings": [
+        "WTR118",
+        "1HP147",
+        "MPW022"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR118.webp"
+    },
+    "WTR_119_R": {
+      "name": "Steelblade Supremacy",
+      "pitch": 1,
+      "number": "WTR119",
+      "printings": [
+        "WTR119",
+        "1HP152"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR119.webp"
+    },
+    "WTR_120_R": {
+      "name": "Rout",
+      "pitch": 1,
+      "number": "WTR120",
+      "printings": [
+        "WTR120",
+        "1HP148"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR120.webp"
+    },
+    "WTR_121_Y": {
+      "name": "Singing Steelblade",
+      "pitch": 2,
+      "number": "WTR121",
+      "printings": [
+        "WTR121",
+        "1HP149"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR121.webp"
+    },
+    "WTR_122_Y": {
+      "name": "Ironsong Determination",
+      "pitch": 2,
+      "number": "WTR122",
+      "printings": [
+        "WTR122"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR122.webp"
+    },
+    "WTR_123_R": {
+      "name": "Overpower",
+      "pitch": 1,
+      "number": "WTR123",
+      "printings": [
+        "WTR123",
+        "1HP153",
+        "SDO015",
+        "TEA010"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR123.webp"
+    },
+    "WTR_124_Y": {
+      "name": "Overpower",
+      "pitch": 2,
+      "number": "WTR124",
+      "printings": [
+        "WTR124",
+        "1HP154"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR124.webp"
+    },
+    "WTR_125_B": {
+      "name": "Overpower",
+      "pitch": 3,
+      "number": "WTR125",
+      "printings": [
+        "WTR125",
+        "1HP155",
+        "SDO027"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR125.webp"
+    },
+    "WTR_126_R": {
+      "name": "Steelblade Shunt",
+      "pitch": 1,
+      "number": "WTR126",
+      "printings": [
+        "WTR126",
+        "1HP156",
+        "MPW056",
+        "TEA011"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR126.webp"
+    },
+    "WTR_127_Y": {
+      "name": "Steelblade Shunt",
+      "pitch": 2,
+      "number": "WTR127",
+      "printings": [
+        "WTR127",
+        "1HP157",
+        "MPW057"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR127.webp"
+    },
+    "WTR_128_B": {
+      "name": "Steelblade Shunt",
+      "pitch": 3,
+      "number": "WTR128",
+      "printings": [
+        "WTR128",
+        "1HP158",
+        "MPW058"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR128.webp"
+    },
+    "WTR_129_R": {
+      "name": "Warrior's Valor",
+      "pitch": 1,
+      "number": "WTR129",
+      "printings": [
+        "WTR129",
+        "1HP159",
+        "DDD010",
+        "DVR011",
+        "MPW072",
+        "SDO020",
+        "TNP010"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR129.webp"
+    },
+    "WTR_130_Y": {
+      "name": "Warrior's Valor",
+      "pitch": 2,
+      "number": "WTR130",
+      "printings": [
+        "WTR130",
+        "1HP160",
+        "SDO024",
+        "TEA018",
+        "TNP011"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR130.webp"
+    },
+    "WTR_131_B": {
+      "name": "Warrior's Valor",
+      "pitch": 3,
+      "number": "WTR131",
+      "printings": [
+        "WTR131",
+        "1HP161",
+        "SDO034",
+        "TEA025",
+        "TNP012"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR131.webp"
+    },
+    "WTR_132_R": {
+      "name": "Ironsong Response",
+      "pitch": 1,
+      "number": "WTR132",
+      "printings": [
+        "WTR132",
+        "1HP162",
+        "AOL008",
+        "DVR016",
+        "LGS008",
+        "LGS029",
+        "MPW085",
+        "SDO013"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR132.webp"
+    },
+    "WTR_133_Y": {
+      "name": "Ironsong Response",
+      "pitch": 2,
+      "number": "WTR133",
+      "printings": [
+        "WTR133",
+        "1HP163",
+        "LGS030"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR133.webp"
+    },
+    "WTR_134_B": {
+      "name": "Ironsong Response",
+      "pitch": 3,
+      "number": "WTR134",
+      "printings": [
+        "WTR134",
+        "1HP164",
+        "LGS031",
+        "SDO025",
+        "TEA021"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR134.webp"
+    },
+    "WTR_135_R": {
+      "name": "Biting Blade",
+      "pitch": 1,
+      "number": "WTR135",
+      "printings": [
+        "WTR135",
+        "TEA008"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR135.webp"
+    },
+    "WTR_136_Y": {
+      "name": "Biting Blade",
+      "pitch": 2,
+      "number": "WTR136",
+      "printings": [
+        "WTR136"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR136.webp"
+    },
+    "WTR_137_B": {
+      "name": "Biting Blade",
+      "pitch": 3,
+      "number": "WTR137",
+      "printings": [
+        "WTR137",
+        "TEA020"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR137.webp"
+    },
+    "WTR_138_R": {
+      "name": "Stroke of Foresight",
+      "pitch": 1,
+      "number": "WTR138",
+      "printings": [
+        "WTR138",
+        "1HP168",
+        "SDO017",
+        "TEA009"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR138.webp"
+    },
+    "WTR_139_Y": {
+      "name": "Stroke of Foresight",
+      "pitch": 2,
+      "number": "WTR139",
+      "printings": [
+        "WTR139",
+        "1HP169",
+        "TEA017"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR139.webp"
+    },
+    "WTR_140_B": {
+      "name": "Stroke of Foresight",
+      "pitch": 3,
+      "number": "WTR140",
+      "printings": [
+        "WTR140",
+        "1HP170"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR140.webp"
+    },
+    "WTR_141_R": {
+      "name": "Sharpen Steel",
+      "pitch": 1,
+      "number": "WTR141",
+      "printings": [
+        "WTR141",
+        "DVR012",
+        "MPW122",
+        "SDO019",
+        "TEA014"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR141.webp"
+    },
+    "WTR_142_Y": {
+      "name": "Sharpen Steel",
+      "pitch": 2,
+      "number": "WTR142",
+      "printings": [
+        "WTR142"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR142.webp"
+    },
+    "WTR_143_B": {
+      "name": "Sharpen Steel",
+      "pitch": 3,
+      "number": "WTR143",
+      "printings": [
+        "WTR143",
+        "TEA024"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR143.webp"
+    },
+    "WTR_144_R": {
+      "name": "Driving Blade",
+      "pitch": 1,
+      "number": "WTR144",
+      "printings": [
+        "WTR144",
+        "1HP171",
+        "MPW102",
+        "TEA012"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR144.webp"
+    },
+    "WTR_145_Y": {
+      "name": "Driving Blade",
+      "pitch": 2,
+      "number": "WTR145",
+      "printings": [
+        "WTR145",
+        "1HP172",
+        "DVR017"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR145.webp"
+    },
+    "WTR_146_B": {
+      "name": "Driving Blade",
+      "pitch": 3,
+      "number": "WTR146",
+      "printings": [
+        "WTR146",
+        "1HP173",
+        "TEA022"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR146.webp"
+    },
+    "WTR_147_R": {
+      "name": "Nature's Path Pilgrimage",
+      "pitch": 1,
+      "number": "WTR147",
+      "printings": [
+        "WTR147",
+        "1HP177",
+        "MPW116",
+        "TEA013"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR147.webp"
+    },
+    "WTR_148_Y": {
+      "name": "Nature's Path Pilgrimage",
+      "pitch": 2,
+      "number": "WTR148",
+      "printings": [
+        "WTR148",
+        "1HP178"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR148.webp"
+    },
+    "WTR_149_B": {
+      "name": "Nature's Path Pilgrimage",
+      "pitch": 3,
+      "number": "WTR149",
+      "printings": [
+        "WTR149",
+        "1HP179",
+        "TEA023"
+      ],
+      "aliases": [],
+      "types": [
+        "Warrior",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR149.webp"
+    },
+    "WTR_150": {
+      "name": "Fyendal's Spring Tunic",
+      "pitch": null,
+      "number": "WTR150",
+      "printings": [
+        "WTR150",
+        "1HP341",
+        "ANQ006",
+        "CRU178",
+        "EVO249",
+        "FAB001",
+        "FAB002",
+        "LSS011",
+        "PEN311"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR150-CF.webp"
+    },
+    "WTR_151": {
+      "name": "Hope Merchant's Hood",
+      "pitch": null,
+      "number": "WTR151",
+      "printings": [
+        "WTR151",
+        "1HP350",
+        "FAI003",
+        "LSS012",
+        "MPG118",
+        "MPW136",
+        "SDA005",
+        "SFA004",
+        "TEA004"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR151.webp"
+    },
+    "WTR_152": {
+      "name": "Heartened Cross Strap",
+      "pitch": null,
+      "number": "WTR152",
+      "printings": [
+        "WTR152",
+        "1HP351",
+        "APR004",
+        "BRI006",
+        "FAB063",
+        "KSU006",
+        "MPG119",
+        "PSM005"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR152.webp"
+    },
+    "WTR_153": {
+      "name": "Goliath Gauntlet",
+      "pitch": null,
+      "number": "WTR153",
+      "printings": [
+        "WTR153",
+        "1HP352",
+        "ARR005",
+        "BVO006",
+        "FAB064",
+        "LEV006",
+        "MPG120",
+        "OLD006"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR153.webp"
+    },
+    "WTR_154": {
+      "name": "Snapdragon Scalers",
+      "pitch": null,
+      "number": "WTR154",
+      "printings": [
+        "WTR154",
+        "1HP353",
+        "ARA006",
+        "ASR006",
+        "BOL008",
+        "CHN007",
+        "FAB065",
+        "LSS017",
+        "RNR007"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR154.webp"
+    },
+    "WTR_155": {
+      "name": "Ironrot Helm",
+      "pitch": null,
+      "number": "WTR155",
+      "printings": [
+        "WTR155",
+        "1HP342",
+        "AUR003",
+        "BDD003",
+        "DDD003",
+        "DVR003",
+        "KSU005",
+        "MPG122",
+        "OXO001",
+        "RNR004",
+        "TER004"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR155.webp"
+    },
+    "WTR_156": {
+      "name": "Ironrot Plate",
+      "pitch": null,
+      "number": "WTR156",
+      "printings": [
+        "WTR156",
+        "1HP343",
+        "BVO005",
+        "MPG123",
+        "OXO002",
+        "TEA005"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR156.webp"
+    },
+    "WTR_157": {
+      "name": "Ironrot Gauntlet",
+      "pitch": null,
+      "number": "WTR157",
+      "printings": [
+        "WTR157",
+        "1HP344",
+        "BRI007",
+        "MPG124",
+        "OXO003",
+        "RNR006",
+        "TEA006"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR157.webp"
+    },
+    "WTR_158": {
+      "name": "Ironrot Legs",
+      "pitch": null,
+      "number": "WTR158",
+      "printings": [
+        "WTR158",
+        "1HP345",
+        "AUR006",
+        "AZL007",
+        "BDD006",
+        "BVO007",
+        "DVR006",
+        "KSU008",
+        "LXI006",
+        "MPG125",
+        "OXO004",
+        "RIP007",
+        "TER007"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR158.webp"
+    },
+    "WTR_159_R": {
+      "name": "Enlightened Strike",
+      "pitch": 1,
+      "number": "WTR159",
+      "printings": [
+        "WTR159",
+        "1HP361",
+        "ANQ000",
+        "PEN320"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR159.webp"
+    },
+    "WTR_160_Y": {
+      "name": "Tome of Fyendal",
+      "pitch": 2,
+      "number": "WTR160",
+      "printings": [
+        "WTR160",
+        "1HP365"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR160.webp"
+    },
+    "WTR_161_B": {
+      "name": "Last Ditch Effort",
+      "pitch": 3,
+      "number": "WTR161",
+      "printings": [
+        "WTR161",
+        "1HP362",
+        "JDG017"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR161.webp"
+    },
+    "WTR_162_B": {
+      "name": "Crazy Brew",
+      "pitch": 3,
+      "number": "WTR162",
+      "printings": [
+        "WTR162",
+        "1HP363",
+        "FAB016",
+        "TCC070"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR162.webp"
+    },
+    "WTR_163_Y": {
+      "name": "Remembrance",
+      "pitch": 2,
+      "number": "WTR163",
+      "printings": [
+        "WTR163",
+        "ANQ026"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR163.webp"
+    },
+    "WTR_164_R": {
+      "name": "Drone of Brutality",
+      "pitch": 1,
+      "number": "WTR164",
+      "printings": [
+        "WTR164",
+        "JDG023",
+        "RNR015"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR164.webp"
+    },
+    "WTR_165_Y": {
+      "name": "Drone of Brutality",
+      "pitch": 2,
+      "number": "WTR165",
+      "printings": [
+        "WTR165"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR165.webp"
+    },
+    "WTR_166_B": {
+      "name": "Drone of Brutality",
+      "pitch": 3,
+      "number": "WTR166",
+      "printings": [
+        "WTR166",
+        "BVO025"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR166.webp"
+    },
+    "WTR_167_R": {
+      "name": "Snatch",
+      "pitch": 1,
+      "number": "WTR167",
+      "printings": [
+        "WTR167",
+        "1HP371",
+        "ANQ031",
+        "ASB012",
+        "ASR013",
+        "AST014",
+        "FAB331",
+        "SBA021",
+        "SBL017",
+        "SFA025"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR167.webp"
+    },
+    "WTR_168_Y": {
+      "name": "Snatch",
+      "pitch": 2,
+      "number": "WTR168",
+      "printings": [
+        "WTR168",
+        "1HP372"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR168.webp"
+    },
+    "WTR_169_B": {
+      "name": "Snatch",
+      "pitch": 3,
+      "number": "WTR169",
+      "printings": [
+        "WTR169",
+        "1HP373"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR169.webp"
+    },
+    "WTR_170_B": {
+      "name": "Energy Potion",
+      "pitch": 3,
+      "number": "WTR170",
+      "printings": [
+        "WTR170",
+        "1HP381",
+        "ASR027",
+        "FAB012",
+        "FAB223",
+        "KSU029",
+        "MPW146",
+        "SDO030",
+        "SFA035",
+        "TCC071",
+        "TEA028"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR170.webp"
+    },
+    "WTR_171_B": {
+      "name": "Potion of Strength",
+      "pitch": 3,
+      "number": "WTR171",
+      "printings": [
+        "WTR171",
+        "1HP382",
+        "BVO028",
+        "FAB013",
+        "TCC073"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR171.webp"
+    },
+    "WTR_172_B": {
+      "name": "Timesnap Potion",
+      "pitch": 3,
+      "number": "WTR172",
+      "printings": [
+        "WTR172",
+        "1HP383",
+        "AGB030",
+        "FAB014",
+        "FAB224",
+        "MPW147",
+        "RNR029",
+        "SGB032",
+        "TCC074"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR172.webp"
+    },
+    "WTR_173_R": {
+      "name": "Sigil of Solace",
+      "pitch": 1,
+      "number": "WTR173",
+      "printings": [
+        "WTR173",
+        "1HP387",
+        "ANQ036",
+        "DRO026",
+        "FAB136",
+        "FAB178",
+        "HNT231",
+        "TCC059"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR173.webp"
+    },
+    "WTR_174_Y": {
+      "name": "Sigil of Solace",
+      "pitch": 2,
+      "number": "WTR174",
+      "printings": [
+        "WTR174",
+        "1HP388"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR174.webp"
+    },
+    "WTR_175_B": {
+      "name": "Sigil of Solace",
+      "pitch": 3,
+      "number": "WTR175",
+      "printings": [
+        "WTR175",
+        "1HP389",
+        "DVR025",
+        "KSU030",
+        "RNR030",
+        "TEA029"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR175.webp"
+    },
+    "WTR_176_R": {
+      "name": "Barraging Brawnhide",
+      "pitch": 1,
+      "number": "WTR176",
+      "printings": [
+        "WTR176"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR176.webp"
+    },
+    "WTR_177_Y": {
+      "name": "Barraging Brawnhide",
+      "pitch": 2,
+      "number": "WTR177",
+      "printings": [
+        "WTR177",
+        "RNR019"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR177.webp"
+    },
+    "WTR_178_B": {
+      "name": "Barraging Brawnhide",
+      "pitch": 3,
+      "number": "WTR178",
+      "printings": [
+        "WTR178",
+        "BVO023"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR178.webp"
+    },
+    "WTR_179_R": {
+      "name": "Demolition Crew",
+      "pitch": 1,
+      "number": "WTR179",
+      "printings": [
+        "WTR179",
+        "UZU010"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR179.webp"
+    },
+    "WTR_180_Y": {
+      "name": "Demolition Crew",
+      "pitch": 2,
+      "number": "WTR180",
+      "printings": [
+        "WTR180"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR180.webp"
+    },
+    "WTR_181_B": {
+      "name": "Demolition Crew",
+      "pitch": 3,
+      "number": "WTR181",
+      "printings": [
+        "WTR181"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR181.webp"
+    },
+    "WTR_182_R": {
+      "name": "Flock of the Feather Walkers",
+      "pitch": 1,
+      "number": "WTR182",
+      "printings": [
+        "WTR182",
+        "1HP390",
+        "DVR026"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR182.webp"
+    },
+    "WTR_183_Y": {
+      "name": "Flock of the Feather Walkers",
+      "pitch": 2,
+      "number": "WTR183",
+      "printings": [
+        "WTR183",
+        "1HP391"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR183.webp"
+    },
+    "WTR_184_B": {
+      "name": "Flock of the Feather Walkers",
+      "pitch": 3,
+      "number": "WTR184",
+      "printings": [
+        "WTR184",
+        "1HP392",
+        "RNR027",
+        "TEA026"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR184.webp"
+    },
+    "WTR_185_R": {
+      "name": "Nimble Strike",
+      "pitch": 1,
+      "number": "WTR185",
+      "printings": [
+        "WTR185",
+        "MST209"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR185.webp"
+    },
+    "WTR_186_Y": {
+      "name": "Nimble Strike",
+      "pitch": 2,
+      "number": "WTR186",
+      "printings": [
+        "WTR186",
+        "MST210"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR186.webp"
+    },
+    "WTR_187_B": {
+      "name": "Nimble Strike",
+      "pitch": 3,
+      "number": "WTR187",
+      "printings": [
+        "WTR187",
+        "MST211"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR187.webp"
+    },
+    "WTR_188_R": {
+      "name": "Raging Onslaught",
+      "pitch": 1,
+      "number": "WTR188",
+      "printings": [
+        "WTR188"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR188.webp"
+    },
+    "WTR_189_Y": {
+      "name": "Raging Onslaught",
+      "pitch": 2,
+      "number": "WTR189",
+      "printings": [
+        "WTR189",
+        "RNR020",
+        "RVD019"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR189.webp"
+    },
+    "WTR_190_B": {
+      "name": "Raging Onslaught",
+      "pitch": 3,
+      "number": "WTR190",
+      "printings": [
+        "WTR190",
+        "BVO024"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR190.webp"
+    },
+    "WTR_191_R": {
+      "name": "Scar for a Scar",
+      "pitch": 1,
+      "number": "WTR191",
+      "printings": [
+        "WTR191",
+        "1HP396",
+        "AGB012",
+        "ANQ030",
+        "ASR011",
+        "FAB015",
+        "IRA009",
+        "KAT015",
+        "KSU017",
+        "SBA019",
+        "SDO011",
+        "SEA218",
+        "SFA024",
+        "UPR209"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR191.webp"
+    },
+    "WTR_192_Y": {
+      "name": "Scar for a Scar",
+      "pitch": 2,
+      "number": "WTR192",
+      "printings": [
+        "WTR192",
+        "1HP397",
+        "UPR210"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR192.webp"
+    },
+    "WTR_193_B": {
+      "name": "Scar for a Scar",
+      "pitch": 3,
+      "number": "WTR193",
+      "printings": [
+        "WTR193",
+        "1HP398",
+        "UPR211"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR193.webp"
+    },
+    "WTR_194_R": {
+      "name": "Scour the Battlescape",
+      "pitch": 1,
+      "number": "WTR194",
+      "printings": [
+        "WTR194"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR194.webp"
+    },
+    "WTR_195_Y": {
+      "name": "Scour the Battlescape",
+      "pitch": 2,
+      "number": "WTR195",
+      "printings": [
+        "WTR195"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR195.webp"
+    },
+    "WTR_196_B": {
+      "name": "Scour the Battlescape",
+      "pitch": 3,
+      "number": "WTR196",
+      "printings": [
+        "WTR196",
+        "KSU026",
+        "RNR028",
+        "TEA027"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR196.webp"
+    },
+    "WTR_197_R": {
+      "name": "Regurgitating Slog",
+      "pitch": 1,
+      "number": "WTR197",
+      "printings": [
+        "WTR197"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR197.webp"
+    },
+    "WTR_198_Y": {
+      "name": "Regurgitating Slog",
+      "pitch": 2,
+      "number": "WTR198",
+      "printings": [
+        "WTR198"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR198.webp"
+    },
+    "WTR_199_B": {
+      "name": "Regurgitating Slog",
+      "pitch": 3,
+      "number": "WTR199",
+      "printings": [
+        "WTR199"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR199.webp"
+    },
+    "WTR_200_R": {
+      "name": "Wounded Bull",
+      "pitch": 1,
+      "number": "WTR200",
+      "printings": [
+        "WTR200",
+        "JDG014",
+        "SBZ011",
+        "SIY012"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR200.webp"
+    },
+    "WTR_201_Y": {
+      "name": "Wounded Bull",
+      "pitch": 2,
+      "number": "WTR201",
+      "printings": [
+        "WTR201",
+        "RNR021",
+        "RVD020"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR201.webp"
+    },
+    "WTR_202_B": {
+      "name": "Wounded Bull",
+      "pitch": 3,
+      "number": "WTR202",
+      "printings": [
+        "WTR202",
+        "BVO026"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR202.webp"
+    },
+    "WTR_203_R": {
+      "name": "Wounding Blow",
+      "pitch": 1,
+      "number": "WTR203",
+      "printings": [
+        "WTR203",
+        "DRO022",
+        "MST215",
+        "TEA015"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR203.webp"
+    },
+    "WTR_204_Y": {
+      "name": "Wounding Blow",
+      "pitch": 2,
+      "number": "WTR204",
+      "printings": [
+        "WTR204",
+        "MST216"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR204.webp"
+    },
+    "WTR_205_B": {
+      "name": "Wounding Blow",
+      "pitch": 3,
+      "number": "WTR205",
+      "printings": [
+        "WTR205",
+        "FAI027",
+        "KSU027",
+        "MST217"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR205.webp"
+    },
+    "WTR_206_R": {
+      "name": "Pummel",
+      "pitch": 1,
+      "number": "WTR206",
+      "printings": [
+        "WTR206",
+        "1HP399",
+        "ANQ032",
+        "FAB375",
+        "JDG012",
+        "SBR020"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR206.webp"
+    },
+    "WTR_207_Y": {
+      "name": "Pummel",
+      "pitch": 2,
+      "number": "WTR207",
+      "printings": [
+        "WTR207",
+        "1HP400"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR207.webp"
+    },
+    "WTR_208_B": {
+      "name": "Pummel",
+      "pitch": 3,
+      "number": "WTR208",
+      "printings": [
+        "WTR208",
+        "1HP401",
+        "BVO027"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR208.webp"
+    },
+    "WTR_209_R": {
+      "name": "Razor Reflex",
+      "pitch": 1,
+      "number": "WTR209",
+      "printings": [
+        "WTR209",
+        "1HP402",
+        "ARK016",
+        "ASR016",
+        "FAB475",
+        "GEM032",
+        "HNT227",
+        "TEA016"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR209.webp"
+    },
+    "WTR_210_Y": {
+      "name": "Razor Reflex",
+      "pitch": 2,
+      "number": "WTR210",
+      "printings": [
+        "WTR210",
+        "1HP403"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR210.webp"
+    },
+    "WTR_211_B": {
+      "name": "Razor Reflex",
+      "pitch": 3,
+      "number": "WTR211",
+      "printings": [
+        "WTR211",
+        "1HP404",
+        "ARK024"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR211.webp"
+    },
+    "WTR_212_R": {
+      "name": "Unmovable",
+      "pitch": 1,
+      "number": "WTR212",
+      "printings": [
+        "WTR212",
+        "1HP411",
+        "FAB306",
+        "SEN012"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR212.webp"
+    },
+    "WTR_213_Y": {
+      "name": "Unmovable",
+      "pitch": 2,
+      "number": "WTR213",
+      "printings": [
+        "WTR213",
+        "1HP412"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR213.webp"
+    },
+    "WTR_214_B": {
+      "name": "Unmovable",
+      "pitch": 3,
+      "number": "WTR214",
+      "printings": [
+        "WTR214",
+        "1HP413",
+        "SEN030",
+        "UZU027"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR214.webp"
+    },
+    "WTR_215_R": {
+      "name": "Sink Below",
+      "pitch": 1,
+      "number": "WTR215",
+      "printings": [
+        "WTR215",
+        "1HP408",
+        "ANQ034",
+        "ASB016",
+        "ASR018",
+        "DRO028",
+        "FAB332",
+        "FAB359",
+        "JDG020"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR215.webp"
+    },
+    "WTR_216_Y": {
+      "name": "Sink Below",
+      "pitch": 2,
+      "number": "WTR216",
+      "printings": [
+        "WTR216",
+        "1HP409"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR216.webp"
+    },
+    "WTR_217_B": {
+      "name": "Sink Below",
+      "pitch": 3,
+      "number": "WTR217",
+      "printings": [
+        "WTR217",
+        "1HP410"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR217.webp"
+    },
+    "WTR_218_R": {
+      "name": "Nimblism",
+      "pitch": 1,
+      "number": "WTR218",
+      "printings": [
+        "WTR218",
+        "1HP417",
+        "GEM065",
+        "MST221",
+        "SAZ025",
+        "SBA026",
+        "SEA238"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR218.webp"
+    },
+    "WTR_219_Y": {
+      "name": "Nimblism",
+      "pitch": 2,
+      "number": "WTR219",
+      "printings": [
+        "WTR219",
+        "1HP418",
+        "MST222",
+        "SBA033",
+        "SEA239"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR219.webp"
+    },
+    "WTR_220_B": {
+      "name": "Nimblism",
+      "pitch": 3,
+      "number": "WTR220",
+      "printings": [
+        "WTR220",
+        "1HP419",
+        "MST223",
+        "SEA240"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR220.webp"
+    },
+    "WTR_221_R": {
+      "name": "Sloggism",
+      "pitch": 1,
+      "number": "WTR221",
+      "printings": [
+        "WTR221",
+        "1HP420"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR221.webp"
+    },
+    "WTR_222_Y": {
+      "name": "Sloggism",
+      "pitch": 2,
+      "number": "WTR222",
+      "printings": [
+        "WTR222",
+        "1HP421"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR222.webp"
+    },
+    "WTR_223_B": {
+      "name": "Sloggism",
+      "pitch": 3,
+      "number": "WTR223",
+      "printings": [
+        "WTR223",
+        "1HP422",
+        "BVO029"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR223.webp"
+    },
+    "WTR_224_Y": {
+      "name": "Cracked Bauble",
+      "pitch": 2,
+      "number": "WTR224",
+      "printings": [
+        "WTR224",
+        "ARC218",
+        "CRU195",
+        "ELE237",
+        "HNT245",
+        "HVY244",
+        "LGS083",
+        "LGS227",
+        "MON306",
+        "MST224",
+        "OMN226",
+        "OUT238",
+        "ROS238",
+        "SEA246",
+        "SUP243",
+        "UPR224"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Resource"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR224.webp"
+    },
+    "WTR_225": {
+      "name": "Quicken",
+      "pitch": null,
+      "number": "WTR225",
+      "printings": [
+        "WTR225",
+        "1HP427",
+        "ASB028",
+        "CRU196",
+        "DTD234",
+        "DVR028",
+        "EVO250",
+        "EVR196",
+        "FAB281",
+        "FAB282",
+        "RNR031",
+        "TCC106",
+        "TEA030",
+        "XXX009"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Token",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/WTR225.webp"
+    },
+    "ARC_000_B": {
+      "name": "Eye of Ophidia",
+      "pitch": 3,
+      "number": "ARC000",
+      "printings": [
+        "ARC000",
+        "ANQ002"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Resource",
+        "Gem"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC000-CF.webp"
+    },
+    "ARC_001": {
+      "name": "Dash, Inventor Extraordinaire",
+      "pitch": null,
+      "number": "ARC001",
+      "printings": [
+        "ARC001",
+        "1HP180",
+        "CRU098",
+        "HER009",
+        "HER017",
+        "WIN005"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC001.webp"
+    },
+    "ARC_002": {
+      "name": "Dash",
+      "pitch": null,
+      "number": "ARC002",
+      "printings": [
+        "ARC002",
+        "1HP181",
+        "HER013",
+        "HER070",
+        "PEN338",
+        "SDA001"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC002.webp"
+    },
+    "ARC_003": {
+      "name": "Teklo Plasma Pistol",
+      "pitch": null,
+      "number": "ARC003",
+      "printings": [
+        "ARC003",
+        "1HP184",
+        "CRU100",
+        "FAB144",
+        "LGS009"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Weapon",
+        "Pistol",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC003.webp"
+    },
+    "ARC_004": {
+      "name": "Teklo Foundry Heart",
+      "pitch": null,
+      "number": "ARC004",
+      "printings": [
+        "ARC004",
+        "1HP185",
+        "EVO012",
+        "FAB008"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC004-CF.webp"
+    },
+    "ARC_005": {
+      "name": "Achilles Accelerator",
+      "pitch": null,
+      "number": "ARC005",
+      "printings": [
+        "ARC005",
+        "1HP186",
+        "FAB101",
+        "SDA010"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC005.webp"
+    },
+    "ARC_006_R": {
+      "name": "High Octane",
+      "pitch": 1,
+      "number": "ARC006",
+      "printings": [
+        "ARC006",
+        "1HP188"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC006.webp"
+    },
+    "ARC_007_B": {
+      "name": "Teklo Core",
+      "pitch": 3,
+      "number": "ARC007",
+      "printings": [
+        "ARC007",
+        "1HP192",
+        "LGS223"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC007.webp"
+    },
+    "ARC_008_R": {
+      "name": "Maximum Velocity",
+      "pitch": 1,
+      "number": "ARC008",
+      "printings": [
+        "ARC008",
+        "AIO010",
+        "EVO139"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC008.webp"
+    },
+    "ARC_009_Y": {
+      "name": "Spark of Genius",
+      "pitch": 2,
+      "number": "ARC009",
+      "printings": [
+        "ARC009",
+        "1HP191"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC009.webp"
+    },
+    "ARC_010_R": {
+      "name": "Induction Chamber",
+      "pitch": 1,
+      "number": "ARC010",
+      "printings": [
+        "ARC010",
+        "1HP189"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC010.webp"
+    },
+    "ARC_011_R": {
+      "name": "Pedal to the Metal",
+      "pitch": 1,
+      "number": "ARC011",
+      "printings": [
+        "ARC011",
+        "1HP196"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC011.webp"
+    },
+    "ARC_012_Y": {
+      "name": "Pedal to the Metal",
+      "pitch": 2,
+      "number": "ARC012",
+      "printings": [
+        "ARC012",
+        "1HP197"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC012.webp"
+    },
+    "ARC_013_B": {
+      "name": "Pedal to the Metal",
+      "pitch": 3,
+      "number": "ARC013",
+      "printings": [
+        "ARC013",
+        "1HP198"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC013.webp"
+    },
+    "ARC_014_R": {
+      "name": "Pour the Mold",
+      "pitch": 1,
+      "number": "ARC014",
+      "printings": [
+        "ARC014"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC014.webp"
+    },
+    "ARC_015_Y": {
+      "name": "Pour the Mold",
+      "pitch": 2,
+      "number": "ARC015",
+      "printings": [
+        "ARC015"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC015.webp"
+    },
+    "ARC_016_B": {
+      "name": "Pour the Mold",
+      "pitch": 3,
+      "number": "ARC016",
+      "printings": [
+        "ARC016"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC016.webp"
+    },
+    "ARC_017_Y": {
+      "name": "Aether Sink",
+      "pitch": 2,
+      "number": "ARC017",
+      "printings": [
+        "ARC017",
+        "1HP199"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC017.webp"
+    },
+    "ARC_018_B": {
+      "name": "Cognition Nodes",
+      "pitch": 3,
+      "number": "ARC018",
+      "printings": [
+        "ARC018",
+        "1HP200"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC018.webp"
+    },
+    "ARC_019_R": {
+      "name": "Convection Amplifier",
+      "pitch": 1,
+      "number": "ARC019",
+      "printings": [
+        "ARC019",
+        "1HP201",
+        "AIO016"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC019.webp"
+    },
+    "ARC_020_R": {
+      "name": "Over Loop",
+      "pitch": 1,
+      "number": "ARC020",
+      "printings": [
+        "ARC020",
+        "1HP205",
+        "EVO219",
+        "LGS013",
+        "LGS032",
+        "TCC014"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC020.webp"
+    },
+    "ARC_021_Y": {
+      "name": "Over Loop",
+      "pitch": 2,
+      "number": "ARC021",
+      "printings": [
+        "ARC021",
+        "1HP206",
+        "EVO220",
+        "LGS033"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC021.webp"
+    },
+    "ARC_022_B": {
+      "name": "Over Loop",
+      "pitch": 3,
+      "number": "ARC022",
+      "printings": [
+        "ARC022",
+        "1HP207",
+        "EVO221",
+        "LGS034"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC022.webp"
+    },
+    "ARC_023_R": {
+      "name": "Throttle",
+      "pitch": 1,
+      "number": "ARC023",
+      "printings": [
+        "ARC023",
+        "1HP208",
+        "AIO011",
+        "AMX014",
+        "SDA018",
+        "TCC015"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC023.webp"
+    },
+    "ARC_024_Y": {
+      "name": "Throttle",
+      "pitch": 2,
+      "number": "ARC024",
+      "printings": [
+        "ARC024",
+        "1HP209",
+        "TCC020"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC024.webp"
+    },
+    "ARC_025_B": {
+      "name": "Throttle",
+      "pitch": 3,
+      "number": "ARC025",
+      "printings": [
+        "ARC025",
+        "1HP210",
+        "SDA032",
+        "TCC025"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC025.webp"
+    },
+    "ARC_026_R": {
+      "name": "Zero to Sixty",
+      "pitch": 1,
+      "number": "ARC026",
+      "printings": [
+        "ARC026",
+        "1HP211",
+        "AIO012",
+        "AMX016",
+        "FAB177",
+        "SDA020",
+        "TCC017"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC026.webp"
+    },
+    "ARC_027_Y": {
+      "name": "Zero to Sixty",
+      "pitch": 2,
+      "number": "ARC027",
+      "printings": [
+        "ARC027",
+        "1HP212",
+        "AIO018",
+        "AMX021",
+        "SDA026"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC027.webp"
+    },
+    "ARC_028_B": {
+      "name": "Zero to Sixty",
+      "pitch": 3,
+      "number": "ARC028",
+      "printings": [
+        "ARC028",
+        "1HP213",
+        "AIO023",
+        "SDA033"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC028.webp"
+    },
+    "ARC_029_R": {
+      "name": "Zipper Hit",
+      "pitch": 1,
+      "number": "ARC029",
+      "printings": [
+        "ARC029",
+        "1HP214",
+        "AIO013",
+        "AMX017",
+        "SDA021",
+        "TCC018",
+        "TNP028"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC029.webp"
+    },
+    "ARC_030_Y": {
+      "name": "Zipper Hit",
+      "pitch": 2,
+      "number": "ARC030",
+      "printings": [
+        "ARC030",
+        "1HP215",
+        "AIO019",
+        "SDA027",
+        "TCC021",
+        "TNP029"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC030.webp"
+    },
+    "ARC_031_B": {
+      "name": "Zipper Hit",
+      "pitch": 3,
+      "number": "ARC031",
+      "printings": [
+        "ARC031",
+        "1HP216",
+        "AIO024",
+        "SDA034",
+        "TNP030"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC031.webp"
+    },
+    "ARC_032_R": {
+      "name": "Locked and Loaded",
+      "pitch": 1,
+      "number": "ARC032",
+      "printings": [
+        "ARC032"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC032.webp"
+    },
+    "ARC_033_Y": {
+      "name": "Locked and Loaded",
+      "pitch": 2,
+      "number": "ARC033",
+      "printings": [
+        "ARC033"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC033.webp"
+    },
+    "ARC_034_B": {
+      "name": "Locked and Loaded",
+      "pitch": 3,
+      "number": "ARC034",
+      "printings": [
+        "ARC034"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC034.webp"
+    },
+    "ARC_035_Y": {
+      "name": "Dissipation Shield",
+      "pitch": 2,
+      "number": "ARC035",
+      "printings": [
+        "ARC035",
+        "1HP217"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC035.webp"
+    },
+    "ARC_036_R": {
+      "name": "Hyper Driver",
+      "pitch": 1,
+      "number": "ARC036",
+      "printings": [
+        "ARC036",
+        "1HP218",
+        "AMX019",
+        "DYN110",
+        "EVO099",
+        "SDA024"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC036.webp"
+    },
+    "ARC_037_B": {
+      "name": "Optekal Monocle",
+      "pitch": 3,
+      "number": "ARC037",
+      "printings": [
+        "ARC037",
+        "1HP219"
+      ],
+      "aliases": [],
+      "types": [
+        "Mechanologist",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC037.webp"
+    },
+    "ARC_038": {
+      "name": "Azalea, Ace in the Hole",
+      "pitch": null,
+      "number": "ARC038",
+      "printings": [
+        "ARC038",
+        "1HP221",
+        "AAZ001",
+        "CRU119",
+        "HER010",
+        "HER018",
+        "OUT089",
+        "WIN006"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC038.webp"
+    },
+    "ARC_039": {
+      "name": "Azalea",
+      "pitch": null,
+      "number": "ARC039",
+      "printings": [
+        "ARC039",
+        "1HP222",
+        "AZL001",
+        "HER014",
+        "HER071",
+        "OUT090",
+        "PEN340",
+        "SAZ001"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC039.webp"
+    },
+    "ARC_040": {
+      "name": "Death Dealer",
+      "pitch": null,
+      "number": "ARC040",
+      "printings": [
+        "ARC040",
+        "1HP223",
+        "AAZ002",
+        "CRU120",
+        "FAB096",
+        "LGS010",
+        "SAZ002"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Weapon",
+        "Bow",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC040.webp"
+    },
+    "ARC_041": {
+      "name": "Skullbone Crosswrap",
+      "pitch": null,
+      "number": "ARC041",
+      "printings": [
+        "ARC041",
+        "1HP225",
+        "FAB009"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC041-CF.webp"
+    },
+    "ARC_042": {
+      "name": "Bull's Eye Bracers",
+      "pitch": null,
+      "number": "ARC042",
+      "printings": [
+        "ARC042",
+        "1HP226",
+        "FAB102",
+        "SAZ007"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC042.webp"
+    },
+    "ARC_043_R": {
+      "name": "Red in the Ledger",
+      "pitch": 1,
+      "number": "ARC043",
+      "printings": [
+        "ARC043",
+        "1HP229",
+        "AAZ013"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC043.webp"
+    },
+    "ARC_044_R": {
+      "name": "Three of a Kind",
+      "pitch": 1,
+      "number": "ARC044",
+      "printings": [
+        "ARC044",
+        "1HP232"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC044.webp"
+    },
+    "ARC_045_R": {
+      "name": "Endless Arrow",
+      "pitch": 1,
+      "number": "ARC045",
+      "printings": [
+        "ARC045",
+        "1HP228"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC045.webp"
+    },
+    "ARC_046_B": {
+      "name": "Nock the Deathwhistle",
+      "pitch": 3,
+      "number": "ARC046",
+      "printings": [
+        "ARC046",
+        "1HP231",
+        "AAZ029"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC046.webp"
+    },
+    "ARC_047_Y": {
+      "name": "Rapid Fire",
+      "pitch": 2,
+      "number": "ARC047",
+      "printings": [
+        "ARC047"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC047.webp"
+    },
+    "ARC_048_R": {
+      "name": "Take Cover",
+      "pitch": 1,
+      "number": "ARC048",
+      "printings": [
+        "ARC048",
+        "1HP234"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC048.webp"
+    },
+    "ARC_049_Y": {
+      "name": "Take Cover",
+      "pitch": 2,
+      "number": "ARC049",
+      "printings": [
+        "ARC049",
+        "1HP235"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC049.webp"
+    },
+    "ARC_050_B": {
+      "name": "Take Cover",
+      "pitch": 3,
+      "number": "ARC050",
+      "printings": [
+        "ARC050",
+        "1HP236"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC050.webp"
+    },
+    "ARC_051_R": {
+      "name": "Silver the Tip",
+      "pitch": 1,
+      "number": "ARC051",
+      "printings": [
+        "ARC051"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC051.webp"
+    },
+    "ARC_052_Y": {
+      "name": "Silver the Tip",
+      "pitch": 2,
+      "number": "ARC052",
+      "printings": [
+        "ARC052"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC052.webp"
+    },
+    "ARC_053_B": {
+      "name": "Silver the Tip",
+      "pitch": 3,
+      "number": "ARC053",
+      "printings": [
+        "ARC053"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC053.webp"
+    },
+    "ARC_054_R": {
+      "name": "Take Aim",
+      "pitch": 1,
+      "number": "ARC054",
+      "printings": [
+        "ARC054",
+        "1HP237",
+        "LXI028",
+        "SAZ029",
+        "TNP049"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC054.webp"
+    },
+    "ARC_055_Y": {
+      "name": "Take Aim",
+      "pitch": 2,
+      "number": "ARC055",
+      "printings": [
+        "ARC055",
+        "1HP238",
+        "TNP050"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC055.webp"
+    },
+    "ARC_056_B": {
+      "name": "Take Aim",
+      "pitch": 3,
+      "number": "ARC056",
+      "printings": [
+        "ARC056",
+        "1HP239",
+        "TNP051"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC056.webp"
+    },
+    "ARC_057_R": {
+      "name": "Head Shot",
+      "pitch": 1,
+      "number": "ARC057",
+      "printings": [
+        "ARC057",
+        "1HP240",
+        "SEA111"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC057.webp"
+    },
+    "ARC_058_Y": {
+      "name": "Head Shot",
+      "pitch": 2,
+      "number": "ARC058",
+      "printings": [
+        "ARC058",
+        "1HP241",
+        "SEA112"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC058.webp"
+    },
+    "ARC_059_B": {
+      "name": "Head Shot",
+      "pitch": 3,
+      "number": "ARC059",
+      "printings": [
+        "ARC059",
+        "1HP242",
+        "SEA113"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC059.webp"
+    },
+    "ARC_060_R": {
+      "name": "Hamstring Shot",
+      "pitch": 1,
+      "number": "ARC060",
+      "printings": [
+        "ARC060"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC060.webp"
+    },
+    "ARC_061_Y": {
+      "name": "Hamstring Shot",
+      "pitch": 2,
+      "number": "ARC061",
+      "printings": [
+        "ARC061"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC061.webp"
+    },
+    "ARC_062_B": {
+      "name": "Hamstring Shot",
+      "pitch": 3,
+      "number": "ARC062",
+      "printings": [
+        "ARC062"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC062.webp"
+    },
+    "ARC_063_R": {
+      "name": "Ridge Rider Shot",
+      "pitch": 1,
+      "number": "ARC063",
+      "printings": [
+        "ARC063",
+        "1HP243",
+        "SAZ016"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC063.webp"
+    },
+    "ARC_064_Y": {
+      "name": "Ridge Rider Shot",
+      "pitch": 2,
+      "number": "ARC064",
+      "printings": [
+        "ARC064",
+        "1HP244"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC064.webp"
+    },
+    "ARC_065_B": {
+      "name": "Ridge Rider Shot",
+      "pitch": 3,
+      "number": "ARC065",
+      "printings": [
+        "ARC065",
+        "1HP245"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC065.webp"
+    },
+    "ARC_066_R": {
+      "name": "Salvage Shot",
+      "pitch": 1,
+      "number": "ARC066",
+      "printings": [
+        "ARC066",
+        "1HP246",
+        "AZL011",
+        "RIP017",
+        "SEA114"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC066.webp"
+    },
+    "ARC_067_Y": {
+      "name": "Salvage Shot",
+      "pitch": 2,
+      "number": "ARC067",
+      "printings": [
+        "ARC067",
+        "1HP247",
+        "SEA115"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC067.webp"
+    },
+    "ARC_068_B": {
+      "name": "Salvage Shot",
+      "pitch": 3,
+      "number": "ARC068",
+      "printings": [
+        "ARC068",
+        "1HP248",
+        "SEA116"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC068.webp"
+    },
+    "ARC_069_R": {
+      "name": "Searing Shot",
+      "pitch": 1,
+      "number": "ARC069",
+      "printings": [
+        "ARC069",
+        "1HP249",
+        "RIP018",
+        "SAZ017"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC069.webp"
+    },
+    "ARC_070_Y": {
+      "name": "Searing Shot",
+      "pitch": 2,
+      "number": "ARC070",
+      "printings": [
+        "ARC070",
+        "1HP250"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC070.webp"
+    },
+    "ARC_071_B": {
+      "name": "Searing Shot",
+      "pitch": 3,
+      "number": "ARC071",
+      "printings": [
+        "ARC071",
+        "1HP251"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC071.webp"
+    },
+    "ARC_072_R": {
+      "name": "Sic 'Em Shot",
+      "pitch": 1,
+      "number": "ARC072",
+      "printings": [
+        "ARC072",
+        "1HP252",
+        "LGS014",
+        "LGS035",
+        "SEA117"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC072.webp"
+    },
+    "ARC_073_Y": {
+      "name": "Sic 'Em Shot",
+      "pitch": 2,
+      "number": "ARC073",
+      "printings": [
+        "ARC073",
+        "1HP253",
+        "LGS036",
+        "SEA118"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC073.webp"
+    },
+    "ARC_074_B": {
+      "name": "Sic 'Em Shot",
+      "pitch": 3,
+      "number": "ARC074",
+      "printings": [
+        "ARC074",
+        "1HP254",
+        "LGS037",
+        "SEA119"
+      ],
+      "aliases": [],
+      "types": [
+        "Ranger",
+        "Action",
+        "Arrow",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC074.webp"
+    },
+    "ARC_075": {
+      "name": "Viserai, Rune Blood",
+      "pitch": null,
+      "number": "ARC075",
+      "printings": [
+        "ARC075",
+        "1HP258",
+        "AVS001",
+        "CRU138",
+        "HER011",
+        "HER019",
+        "HER127",
+        "WIN007"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC075.webp"
+    },
+    "ARC_076": {
+      "name": "Viserai",
+      "pitch": null,
+      "number": "ARC076",
+      "printings": [
+        "ARC076",
+        "1HP259",
+        "HER015",
+        "HER068",
+        "SVI001"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC076.webp"
+    },
+    "ARC_077": {
+      "name": "Nebula Blade",
+      "pitch": null,
+      "number": "ARC077",
+      "printings": [
+        "ARC077",
+        "1HP260",
+        "AVS002",
+        "CRU139",
+        "LGS011"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Weapon",
+        "Sword",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC077.webp"
+    },
+    "ARC_078": {
+      "name": "Grasp of the Arknight",
+      "pitch": null,
+      "number": "ARC078",
+      "printings": [
+        "ARC078",
+        "1HP262",
+        "FAB010"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC078-CF.webp"
+    },
+    "ARC_079": {
+      "name": "Crown of Dichotomy",
+      "pitch": null,
+      "number": "ARC079",
+      "printings": [
+        "ARC079",
+        "1HP263",
+        "SBA005",
+        "SVI004"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC079.webp"
+    },
+    "ARC_080_R": {
+      "name": "Arknight Ascendancy",
+      "pitch": 1,
+      "number": "ARC080",
+      "printings": [
+        "ARC080",
+        "1HP265",
+        "AVS008"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC080.webp"
+    },
+    "ARC_081_R": {
+      "name": "Mordred Tide",
+      "pitch": 1,
+      "number": "ARC081",
+      "printings": [
+        "ARC081",
+        "1HP268",
+        "AVS016"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC081.webp"
+    },
+    "ARC_082_Y": {
+      "name": "Ninth Blade of the Blood Oath",
+      "pitch": 2,
+      "number": "ARC082",
+      "printings": [
+        "ARC082",
+        "AVS020"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC082.webp"
+    },
+    "ARC_083_B": {
+      "name": "Become the Arknight",
+      "pitch": 3,
+      "number": "ARC083",
+      "printings": [
+        "ARC083",
+        "1HP267",
+        "AVS026"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC083.webp"
+    },
+    "ARC_084_B": {
+      "name": "Tome of the Arknight",
+      "pitch": 3,
+      "number": "ARC084",
+      "printings": [
+        "ARC084",
+        "AVS029"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC084.webp"
+    },
+    "ARC_085_R": {
+      "name": "Spellblade Assault",
+      "pitch": 1,
+      "number": "ARC085",
+      "printings": [
+        "ARC085",
+        "1HP270",
+        "SVI017"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC085.webp"
+    },
+    "ARC_086_Y": {
+      "name": "Spellblade Assault",
+      "pitch": 2,
+      "number": "ARC086",
+      "printings": [
+        "ARC086",
+        "1HP271"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC086.webp"
+    },
+    "ARC_087_B": {
+      "name": "Spellblade Assault",
+      "pitch": 3,
+      "number": "ARC087",
+      "printings": [
+        "ARC087",
+        "1HP272",
+        "SVI027"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC087.webp"
+    },
+    "ARC_088_R": {
+      "name": "Reduce to Runechant",
+      "pitch": 1,
+      "number": "ARC088",
+      "printings": [
+        "ARC088",
+        "1HP273",
+        "LGS015",
+        "LGS038",
+        "SVI018"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC088.webp"
+    },
+    "ARC_089_Y": {
+      "name": "Reduce to Runechant",
+      "pitch": 2,
+      "number": "ARC089",
+      "printings": [
+        "ARC089",
+        "1HP274",
+        "LGS039"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC089.webp"
+    },
+    "ARC_090_B": {
+      "name": "Reduce to Runechant",
+      "pitch": 3,
+      "number": "ARC090",
+      "printings": [
+        "ARC090",
+        "1HP275",
+        "LGS040"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC090.webp"
+    },
+    "ARC_091_R": {
+      "name": "Oath of the Arknight",
+      "pitch": 1,
+      "number": "ARC091",
+      "printings": [
+        "ARC091",
+        "1HP279",
+        "FLR016",
+        "ROS158"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC091.webp"
+    },
+    "ARC_092_Y": {
+      "name": "Oath of the Arknight",
+      "pitch": 2,
+      "number": "ARC092",
+      "printings": [
+        "ARC092",
+        "1HP280",
+        "ROS159"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC092.webp"
+    },
+    "ARC_093_B": {
+      "name": "Oath of the Arknight",
+      "pitch": 3,
+      "number": "ARC093",
+      "printings": [
+        "ARC093",
+        "1HP281",
+        "ROS160"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC093.webp"
+    },
+    "ARC_094_R": {
+      "name": "Amplify the Arknight",
+      "pitch": 1,
+      "number": "ARC094",
+      "printings": [
+        "ARC094",
+        "1HP282",
+        "AVS007",
+        "SVI011"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC094.webp"
+    },
+    "ARC_095_Y": {
+      "name": "Amplify the Arknight",
+      "pitch": 2,
+      "number": "ARC095",
+      "printings": [
+        "ARC095",
+        "1HP283"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC095.webp"
+    },
+    "ARC_096_B": {
+      "name": "Amplify the Arknight",
+      "pitch": 3,
+      "number": "ARC096",
+      "printings": [
+        "ARC096",
+        "1HP284",
+        "AVS023"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC096.webp"
+    },
+    "ARC_097_R": {
+      "name": "Drawn to the Dark Dimension",
+      "pitch": 1,
+      "number": "ARC097",
+      "printings": [
+        "ARC097",
+        "AVS009"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC097.webp"
+    },
+    "ARC_098_Y": {
+      "name": "Drawn to the Dark Dimension",
+      "pitch": 2,
+      "number": "ARC098",
+      "printings": [
+        "ARC098"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC098.webp"
+    },
+    "ARC_099_B": {
+      "name": "Drawn to the Dark Dimension",
+      "pitch": 3,
+      "number": "ARC099",
+      "printings": [
+        "ARC099"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC099.webp"
+    },
+    "ARC_100_R": {
+      "name": "Rune Flash",
+      "pitch": 1,
+      "number": "ARC100",
+      "printings": [
+        "ARC100",
+        "1HP288",
+        "AVS011",
+        "SVI013"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC100.webp"
+    },
+    "ARC_101_Y": {
+      "name": "Rune Flash",
+      "pitch": 2,
+      "number": "ARC101",
+      "printings": [
+        "ARC101",
+        "1HP289"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC101.webp"
+    },
+    "ARC_102_B": {
+      "name": "Rune Flash",
+      "pitch": 3,
+      "number": "ARC102",
+      "printings": [
+        "ARC102",
+        "1HP290",
+        "AVS024"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC102.webp"
+    },
+    "ARC_103_R": {
+      "name": "Spellblade Strike",
+      "pitch": 1,
+      "number": "ARC103",
+      "printings": [
+        "ARC103"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC103.webp"
+    },
+    "ARC_104_Y": {
+      "name": "Spellblade Strike",
+      "pitch": 2,
+      "number": "ARC104",
+      "printings": [
+        "ARC104"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC104.webp"
+    },
+    "ARC_105_B": {
+      "name": "Spellblade Strike",
+      "pitch": 3,
+      "number": "ARC105",
+      "printings": [
+        "ARC105"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC105.webp"
+    },
+    "ARC_106_R": {
+      "name": "Bloodspill Invocation",
+      "pitch": 1,
+      "number": "ARC106",
+      "printings": [
+        "ARC106",
+        "1HP291"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC106.webp"
+    },
+    "ARC_107_Y": {
+      "name": "Bloodspill Invocation",
+      "pitch": 2,
+      "number": "ARC107",
+      "printings": [
+        "ARC107",
+        "1HP292"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC107.webp"
+    },
+    "ARC_108_B": {
+      "name": "Bloodspill Invocation",
+      "pitch": 3,
+      "number": "ARC108",
+      "printings": [
+        "ARC108",
+        "1HP293"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC108.webp"
+    },
+    "ARC_109_R": {
+      "name": "Read the Runes",
+      "pitch": 1,
+      "number": "ARC109",
+      "printings": [
+        "ARC109",
+        "1HP294",
+        "AVS017",
+        "SVI023",
+        "TNP052"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC109.webp"
+    },
+    "ARC_110_Y": {
+      "name": "Read the Runes",
+      "pitch": 2,
+      "number": "ARC110",
+      "printings": [
+        "ARC110",
+        "1HP295",
+        "TNP053"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC110.webp"
+    },
+    "ARC_111_B": {
+      "name": "Read the Runes",
+      "pitch": 3,
+      "number": "ARC111",
+      "printings": [
+        "ARC111",
+        "1HP296",
+        "TNP054"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC111.webp"
+    },
+    "ARC_112": {
+      "name": "Runechant",
+      "pitch": null,
+      "number": "ARC112",
+      "printings": [
+        "ARC112",
+        "1HP300",
+        "AUA028",
+        "AVS030",
+        "CRU157",
+        "DTD214",
+        "DYN191",
+        "EVR119",
+        "FAB152",
+        "FAB265",
+        "FAB266",
+        "FAB283",
+        "FAB284",
+        "FLR028",
+        "ROS162",
+        "ROS257",
+        "SBA036",
+        "SVI034"
+      ],
+      "aliases": [],
+      "types": [
+        "Runeblade",
+        "Token",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC112.webp"
+    },
+    "ARC_113": {
+      "name": "Kano, Dracai of Aether",
+      "pitch": null,
+      "number": "ARC113",
+      "printings": [
+        "ARC113",
+        "1HP301",
+        "CRU158",
+        "HER012",
+        "HER020",
+        "WIN008"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Hero"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC113.webp"
+    },
+    "ARC_114": {
+      "name": "Kano",
+      "pitch": null,
+      "number": "ARC114",
+      "printings": [
+        "ARC114",
+        "1HP302",
+        "HER016",
+        "HER072",
+        "PEN342"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC114.webp"
+    },
+    "ARC_115": {
+      "name": "Crucible of Aetherweave",
+      "pitch": null,
+      "number": "ARC115",
+      "printings": [
+        "ARC115",
+        "1HP303",
+        "CRU159",
+        "FAB097",
+        "LGS012",
+        "SBZ002",
+        "SIY002"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Weapon",
+        "Staff",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC115.webp"
+    },
+    "ARC_116": {
+      "name": "Storm Striders",
+      "pitch": null,
+      "number": "ARC116",
+      "printings": [
+        "ARC116",
+        "1HP305",
+        "FAB011"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC116-CF.webp"
+    },
+    "ARC_117": {
+      "name": "Robe of Rapture",
+      "pitch": null,
+      "number": "ARC117",
+      "printings": [
+        "ARC117",
+        "1HP306"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC117.webp"
+    },
+    "ARC_118_R": {
+      "name": "Blazing Aether",
+      "pitch": 1,
+      "number": "ARC118",
+      "printings": [
+        "ARC118",
+        "1HP308"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC118.webp"
+    },
+    "ARC_119_Y": {
+      "name": "Sonic Boom",
+      "pitch": 2,
+      "number": "ARC119",
+      "printings": [
+        "ARC119",
+        "1HP312"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC119.webp"
+    },
+    "ARC_120_R": {
+      "name": "Forked Lightning",
+      "pitch": 1,
+      "number": "ARC120",
+      "printings": [
+        "ARC120",
+        "1HP310"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC120.webp"
+    },
+    "ARC_121_Y": {
+      "name": "Lesson in Lava",
+      "pitch": 2,
+      "number": "ARC121",
+      "printings": [
+        "ARC121",
+        "1HP311"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC121.webp"
+    },
+    "ARC_122_R": {
+      "name": "Tome of Aetherwind",
+      "pitch": 1,
+      "number": "ARC122",
+      "printings": [
+        "ARC122",
+        "1HP313"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC122.webp"
+    },
+    "ARC_123_R": {
+      "name": "Absorb in Aether",
+      "pitch": 1,
+      "number": "ARC123",
+      "printings": [
+        "ARC123",
+        "SBZ012",
+        "SIY013"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC123.webp"
+    },
+    "ARC_124_Y": {
+      "name": "Absorb in Aether",
+      "pitch": 2,
+      "number": "ARC124",
+      "printings": [
+        "ARC124"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC124.webp"
+    },
+    "ARC_125_B": {
+      "name": "Absorb in Aether",
+      "pitch": 3,
+      "number": "ARC125",
+      "printings": [
+        "ARC125"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC125.webp"
+    },
+    "ARC_126_R": {
+      "name": "Aether Spindle",
+      "pitch": 1,
+      "number": "ARC126",
+      "printings": [
+        "ARC126",
+        "1HP314",
+        "SBZ013"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC126.webp"
+    },
+    "ARC_127_Y": {
+      "name": "Aether Spindle",
+      "pitch": 2,
+      "number": "ARC127",
+      "printings": [
+        "ARC127",
+        "1HP315"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC127.webp"
+    },
+    "ARC_128_B": {
+      "name": "Aether Spindle",
+      "pitch": 3,
+      "number": "ARC128",
+      "printings": [
+        "ARC128",
+        "1HP316",
+        "SBZ025"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC128.webp"
+    },
+    "ARC_129_R": {
+      "name": "Stir the Aetherwinds",
+      "pitch": 1,
+      "number": "ARC129",
+      "printings": [
+        "ARC129",
+        "1HP320"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC129.webp"
+    },
+    "ARC_130_Y": {
+      "name": "Stir the Aetherwinds",
+      "pitch": 2,
+      "number": "ARC130",
+      "printings": [
+        "ARC130",
+        "1HP321"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC130.webp"
+    },
+    "ARC_131_B": {
+      "name": "Stir the Aetherwinds",
+      "pitch": 3,
+      "number": "ARC131",
+      "printings": [
+        "ARC131",
+        "1HP322",
+        "SIY031"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC131.webp"
+    },
+    "ARC_132_R": {
+      "name": "Aether Flare",
+      "pitch": 1,
+      "number": "ARC132",
+      "printings": [
+        "ARC132",
+        "1HP323"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC132.webp"
+    },
+    "ARC_133_Y": {
+      "name": "Aether Flare",
+      "pitch": 2,
+      "number": "ARC133",
+      "printings": [
+        "ARC133",
+        "1HP324"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC133.webp"
+    },
+    "ARC_134_B": {
+      "name": "Aether Flare",
+      "pitch": 3,
+      "number": "ARC134",
+      "printings": [
+        "ARC134",
+        "1HP325"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC134.webp"
+    },
+    "ARC_135_R": {
+      "name": "Index",
+      "pitch": 1,
+      "number": "ARC135",
+      "printings": [
+        "ARC135"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC135.webp"
+    },
+    "ARC_136_Y": {
+      "name": "Index",
+      "pitch": 2,
+      "number": "ARC136",
+      "printings": [
+        "ARC136"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC136.webp"
+    },
+    "ARC_137_B": {
+      "name": "Index",
+      "pitch": 3,
+      "number": "ARC137",
+      "printings": [
+        "ARC137"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC137.webp"
+    },
+    "ARC_138_R": {
+      "name": "Reverberate",
+      "pitch": 1,
+      "number": "ARC138",
+      "printings": [
+        "ARC138",
+        "1HP326"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC138.webp"
+    },
+    "ARC_139_Y": {
+      "name": "Reverberate",
+      "pitch": 2,
+      "number": "ARC139",
+      "printings": [
+        "ARC139",
+        "1HP327"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC139.webp"
+    },
+    "ARC_140_B": {
+      "name": "Reverberate",
+      "pitch": 3,
+      "number": "ARC140",
+      "printings": [
+        "ARC140",
+        "1HP328"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC140.webp"
+    },
+    "ARC_141_R": {
+      "name": "Scalding Rain",
+      "pitch": 1,
+      "number": "ARC141",
+      "printings": [
+        "ARC141",
+        "1HP329"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC141.webp"
+    },
+    "ARC_142_Y": {
+      "name": "Scalding Rain",
+      "pitch": 2,
+      "number": "ARC142",
+      "printings": [
+        "ARC142",
+        "1HP330"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC142.webp"
+    },
+    "ARC_143_B": {
+      "name": "Scalding Rain",
+      "pitch": 3,
+      "number": "ARC143",
+      "printings": [
+        "ARC143",
+        "1HP331"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC143.webp"
+    },
+    "ARC_144_R": {
+      "name": "Zap",
+      "pitch": 1,
+      "number": "ARC144",
+      "printings": [
+        "ARC144",
+        "1HP338"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC144.webp"
+    },
+    "ARC_145_Y": {
+      "name": "Zap",
+      "pitch": 2,
+      "number": "ARC145",
+      "printings": [
+        "ARC145",
+        "1HP339"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC145.webp"
+    },
+    "ARC_146_B": {
+      "name": "Zap",
+      "pitch": 3,
+      "number": "ARC146",
+      "printings": [
+        "ARC146",
+        "1HP340"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC146.webp"
+    },
+    "ARC_147_R": {
+      "name": "Voltic Bolt",
+      "pitch": 1,
+      "number": "ARC147",
+      "printings": [
+        "ARC147",
+        "1HP335",
+        "LGS016",
+        "LGS041",
+        "SBZ018"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC147.webp"
+    },
+    "ARC_148_Y": {
+      "name": "Voltic Bolt",
+      "pitch": 2,
+      "number": "ARC148",
+      "printings": [
+        "ARC148",
+        "1HP336",
+        "LGS042"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC148.webp"
+    },
+    "ARC_149_B": {
+      "name": "Voltic Bolt",
+      "pitch": 3,
+      "number": "ARC149",
+      "printings": [
+        "ARC149",
+        "1HP337",
+        "LGS043",
+        "SBZ031",
+        "SIY032"
+      ],
+      "aliases": [],
+      "types": [
+        "Wizard",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC149.webp"
+    },
+    "ARC_150": {
+      "name": "Arcanite Skullcap",
+      "pitch": null,
+      "number": "ARC150",
+      "printings": [
+        "ARC150",
+        "EVR154",
+        "FAB007"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC150-CF.webp"
+    },
+    "ARC_151": {
+      "name": "Talismanic Lens",
+      "pitch": null,
+      "number": "ARC151",
+      "printings": [
+        "ARC151",
+        "1HP354",
+        "FAB066",
+        "SAZ005",
+        "SBZ003"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC151.webp"
+    },
+    "ARC_152": {
+      "name": "Vest of the First Fist",
+      "pitch": null,
+      "number": "ARC152",
+      "printings": [
+        "ARC152",
+        "1HP356",
+        "FAB100"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC152.webp"
+    },
+    "ARC_153": {
+      "name": "Bracers of Belief",
+      "pitch": null,
+      "number": "ARC153",
+      "printings": [
+        "ARC153",
+        "1HP355",
+        "AZL006"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC153.webp"
+    },
+    "ARC_154": {
+      "name": "Mage Master Boots",
+      "pitch": null,
+      "number": "ARC154",
+      "printings": [
+        "ARC154",
+        "1HP357",
+        "APR006",
+        "FAB067",
+        "SGB008"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC154.webp"
+    },
+    "ARC_155": {
+      "name": "Nullrune Hood",
+      "pitch": null,
+      "number": "ARC155",
+      "printings": [
+        "ARC155",
+        "1HP346",
+        "FAB068",
+        "FAB245",
+        "LGS369",
+        "SDA006",
+        "SDO004",
+        "SEN004",
+        "SIY004",
+        "SKA004",
+        "SLY006"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Head"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC155.webp"
+    },
+    "ARC_156": {
+      "name": "Nullrune Robe",
+      "pitch": null,
+      "number": "ARC156",
+      "printings": [
+        "ARC156",
+        "1HP347",
+        "FAB069",
+        "FAB246",
+        "LGS370",
+        "SAR006",
+        "SBL006",
+        "SBR008",
+        "SDO006",
+        "SEN006",
+        "SGB005",
+        "SKA005",
+        "SLY008"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Chest"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC156.webp"
+    },
+    "ARC_157": {
+      "name": "Nullrune Gloves",
+      "pitch": null,
+      "number": "ARC157",
+      "printings": [
+        "ARC157",
+        "1HP348",
+        "FAB070",
+        "FAB247",
+        "LGS371",
+        "SBR010",
+        "SDA009",
+        "SDO008",
+        "SGB006",
+        "SIY007",
+        "SKA008",
+        "SVI008"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Arms"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC157.webp"
+    },
+    "ARC_158": {
+      "name": "Nullrune Boots",
+      "pitch": null,
+      "number": "ARC158",
+      "printings": [
+        "ARC158",
+        "1HP349",
+        "FAB071",
+        "FAB248",
+        "LGS372",
+        "SBL010",
+        "SBR011",
+        "SVI010"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Equipment",
+        "Legs"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC158.webp"
+    },
+    "ARC_159_R": {
+      "name": "Command and Conquer",
+      "pitch": 1,
+      "number": "ARC159",
+      "printings": [
+        "ARC159",
+        "1HP360",
+        "ANQ009",
+        "DYN000",
+        "FAB278",
+        "HNT260",
+        "PEN319"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC159.webp"
+    },
+    "ARC_160_Y": {
+      "name": "Art of War",
+      "pitch": 2,
+      "number": "ARC160",
+      "printings": [
+        "ARC160",
+        "1HP366",
+        "JDG015"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC160.webp"
+    },
+    "ARC_161_B": {
+      "name": "Pursuit of Knowledge",
+      "pitch": 3,
+      "number": "ARC161",
+      "printings": [
+        "ARC161",
+        "LGS442"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC161.webp"
+    },
+    "ARC_162_R": {
+      "name": "Chains of Eminence",
+      "pitch": 1,
+      "number": "ARC162",
+      "printings": [
+        "ARC162",
+        "JDG022"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC162.webp"
+    },
+    "ARC_163_B": {
+      "name": "Rusted Relic",
+      "pitch": 3,
+      "number": "ARC163",
+      "printings": [
+        "ARC163",
+        "ANQ023"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Item"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC163.webp"
+    },
+    "ARC_164_R": {
+      "name": "Life for a Life",
+      "pitch": 1,
+      "number": "ARC164",
+      "printings": [
+        "ARC164",
+        "1HP368",
+        "SEA217"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC164.webp"
+    },
+    "ARC_165_Y": {
+      "name": "Life for a Life",
+      "pitch": 2,
+      "number": "ARC165",
+      "printings": [
+        "ARC165",
+        "1HP369"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC165.webp"
+    },
+    "ARC_166_B": {
+      "name": "Life for a Life",
+      "pitch": 3,
+      "number": "ARC166",
+      "printings": [
+        "ARC166",
+        "1HP370"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC166.webp"
+    },
+    "ARC_167_R": {
+      "name": "Enchanting Melody",
+      "pitch": 1,
+      "number": "ARC167",
+      "printings": [
+        "ARC167",
+        "1HP375"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC167.webp"
+    },
+    "ARC_168_Y": {
+      "name": "Enchanting Melody",
+      "pitch": 2,
+      "number": "ARC168",
+      "printings": [
+        "ARC168",
+        "1HP376"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC168.webp"
+    },
+    "ARC_169_B": {
+      "name": "Enchanting Melody",
+      "pitch": 3,
+      "number": "ARC169",
+      "printings": [
+        "ARC169",
+        "1HP377"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Aura"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC169.webp"
+    },
+    "ARC_170_R": {
+      "name": "Plunder Run",
+      "pitch": 1,
+      "number": "ARC170",
+      "printings": [
+        "ARC170",
+        "1HP378"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC170.webp"
+    },
+    "ARC_171_Y": {
+      "name": "Plunder Run",
+      "pitch": 2,
+      "number": "ARC171",
+      "printings": [
+        "ARC171",
+        "1HP379"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC171.webp"
+    },
+    "ARC_172_B": {
+      "name": "Plunder Run",
+      "pitch": 3,
+      "number": "ARC172",
+      "printings": [
+        "ARC172",
+        "1HP380"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC172.webp"
+    },
+    "ARC_173_R": {
+      "name": "Eirina's Prayer",
+      "pitch": 1,
+      "number": "ARC173",
+      "printings": [
+        "ARC173",
+        "1HP384"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC173.webp"
+    },
+    "ARC_174_Y": {
+      "name": "Eirina's Prayer",
+      "pitch": 2,
+      "number": "ARC174",
+      "printings": [
+        "ARC174",
+        "1HP385"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC174.webp"
+    },
+    "ARC_175_B": {
+      "name": "Eirina's Prayer",
+      "pitch": 3,
+      "number": "ARC175",
+      "printings": [
+        "ARC175",
+        "1HP386"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC175.webp"
+    },
+    "ARC_176_R": {
+      "name": "Back Alley Breakline",
+      "pitch": 1,
+      "number": "ARC176",
+      "printings": [
+        "ARC176"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC176.webp"
+    },
+    "ARC_177_Y": {
+      "name": "Back Alley Breakline",
+      "pitch": 2,
+      "number": "ARC177",
+      "printings": [
+        "ARC177"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC177.webp"
+    },
+    "ARC_178_B": {
+      "name": "Back Alley Breakline",
+      "pitch": 3,
+      "number": "ARC178",
+      "printings": [
+        "ARC178",
+        "AGB020",
+        "SGB021"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC178.webp"
+    },
+    "ARC_179_R": {
+      "name": "Cadaverous Contraband",
+      "pitch": 1,
+      "number": "ARC179",
+      "printings": [
+        "ARC179"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC179.webp"
+    },
+    "ARC_180_Y": {
+      "name": "Cadaverous Contraband",
+      "pitch": 2,
+      "number": "ARC180",
+      "printings": [
+        "ARC180"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC180.webp"
+    },
+    "ARC_181_B": {
+      "name": "Cadaverous Contraband",
+      "pitch": 3,
+      "number": "ARC181",
+      "printings": [
+        "ARC181"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC181.webp"
+    },
+    "ARC_182_R": {
+      "name": "Fervent Forerunner",
+      "pitch": 1,
+      "number": "ARC182",
+      "printings": [
+        "ARC182"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC182.webp"
+    },
+    "ARC_183_Y": {
+      "name": "Fervent Forerunner",
+      "pitch": 2,
+      "number": "ARC183",
+      "printings": [
+        "ARC183"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC183.webp"
+    },
+    "ARC_184_B": {
+      "name": "Fervent Forerunner",
+      "pitch": 3,
+      "number": "ARC184",
+      "printings": [
+        "ARC184"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC184.webp"
+    },
+    "ARC_185_R": {
+      "name": "Moon Wish",
+      "pitch": 1,
+      "number": "ARC185",
+      "printings": [
+        "ARC185"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC185.webp"
+    },
+    "ARC_186_Y": {
+      "name": "Moon Wish",
+      "pitch": 2,
+      "number": "ARC186",
+      "printings": [
+        "ARC186"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC186.webp"
+    },
+    "ARC_187_B": {
+      "name": "Moon Wish",
+      "pitch": 3,
+      "number": "ARC187",
+      "printings": [
+        "ARC187"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC187.webp"
+    },
+    "ARC_188_R": {
+      "name": "Push the Point",
+      "pitch": 1,
+      "number": "ARC188",
+      "printings": [
+        "ARC188"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC188.webp"
+    },
+    "ARC_189_Y": {
+      "name": "Push the Point",
+      "pitch": 2,
+      "number": "ARC189",
+      "printings": [
+        "ARC189"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC189.webp"
+    },
+    "ARC_190_B": {
+      "name": "Push the Point",
+      "pitch": 3,
+      "number": "ARC190",
+      "printings": [
+        "ARC190"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC190.webp"
+    },
+    "ARC_191_R": {
+      "name": "Ravenous Rabble",
+      "pitch": 1,
+      "number": "ARC191",
+      "printings": [
+        "ARC191",
+        "1HP393",
+        "AAZ012",
+        "ANQ029",
+        "AZL017",
+        "DRO021",
+        "FAB190",
+        "OUT213",
+        "RIP021",
+        "SAZ019",
+        "SBA017",
+        "SEA219"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC191.webp"
+    },
+    "ARC_192_Y": {
+      "name": "Ravenous Rabble",
+      "pitch": 2,
+      "number": "ARC192",
+      "printings": [
+        "ARC192",
+        "1HP394",
+        "OUT214"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC192.webp"
+    },
+    "ARC_193_B": {
+      "name": "Ravenous Rabble",
+      "pitch": 3,
+      "number": "ARC193",
+      "printings": [
+        "ARC193",
+        "1HP395",
+        "OUT215"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC193.webp"
+    },
+    "ARC_194_R": {
+      "name": "Rifting",
+      "pitch": 1,
+      "number": "ARC194",
+      "printings": [
+        "ARC194"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC194.webp"
+    },
+    "ARC_195_Y": {
+      "name": "Rifting",
+      "pitch": 2,
+      "number": "ARC195",
+      "printings": [
+        "ARC195"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC195.webp"
+    },
+    "ARC_196_B": {
+      "name": "Rifting",
+      "pitch": 3,
+      "number": "ARC196",
+      "printings": [
+        "ARC196"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC196.webp"
+    },
+    "ARC_197_R": {
+      "name": "Vigor Rush",
+      "pitch": 1,
+      "number": "ARC197",
+      "printings": [
+        "ARC197"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC197.webp"
+    },
+    "ARC_198_Y": {
+      "name": "Vigor Rush",
+      "pitch": 2,
+      "number": "ARC198",
+      "printings": [
+        "ARC198"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC198.webp"
+    },
+    "ARC_199_B": {
+      "name": "Vigor Rush",
+      "pitch": 3,
+      "number": "ARC199",
+      "printings": [
+        "ARC199"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC199.webp"
+    },
+    "ARC_200_R": {
+      "name": "Fate Foreseen",
+      "pitch": 1,
+      "number": "ARC200",
+      "printings": [
+        "ARC200",
+        "1HP405",
+        "ANQ033",
+        "FAB024",
+        "FAB487",
+        "JDG016"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC200.webp"
+    },
+    "ARC_201_Y": {
+      "name": "Fate Foreseen",
+      "pitch": 2,
+      "number": "ARC201",
+      "printings": [
+        "ARC201",
+        "1HP406"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC201.webp"
+    },
+    "ARC_202_B": {
+      "name": "Fate Foreseen",
+      "pitch": 3,
+      "number": "ARC202",
+      "printings": [
+        "ARC202",
+        "1HP407"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC202.webp"
+    },
+    "ARC_203_R": {
+      "name": "Come to Fight",
+      "pitch": 1,
+      "number": "ARC203",
+      "printings": [
+        "ARC203",
+        "1HP414",
+        "OUT222"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC203.webp"
+    },
+    "ARC_204_Y": {
+      "name": "Come to Fight",
+      "pitch": 2,
+      "number": "ARC204",
+      "printings": [
+        "ARC204",
+        "1HP415",
+        "OUT223"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC204.webp"
+    },
+    "ARC_205_B": {
+      "name": "Come to Fight",
+      "pitch": 3,
+      "number": "ARC205",
+      "printings": [
+        "ARC205",
+        "1HP416",
+        "OUT224",
+        "RVD024"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC205.webp"
+    },
+    "ARC_206_R": {
+      "name": "Force Sight",
+      "pitch": 1,
+      "number": "ARC206",
+      "printings": [
+        "ARC206"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC206.webp"
+    },
+    "ARC_207_Y": {
+      "name": "Force Sight",
+      "pitch": 2,
+      "number": "ARC207",
+      "printings": [
+        "ARC207"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC207.webp"
+    },
+    "ARC_208_B": {
+      "name": "Force Sight",
+      "pitch": 3,
+      "number": "ARC208",
+      "printings": [
+        "ARC208"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC208.webp"
+    },
+    "ARC_209_R": {
+      "name": "Lead the Charge",
+      "pitch": 1,
+      "number": "ARC209",
+      "printings": [
+        "ARC209"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC209.webp"
+    },
+    "ARC_210_Y": {
+      "name": "Lead the Charge",
+      "pitch": 2,
+      "number": "ARC210",
+      "printings": [
+        "ARC210"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC210.webp"
+    },
+    "ARC_211_B": {
+      "name": "Lead the Charge",
+      "pitch": 3,
+      "number": "ARC211",
+      "printings": [
+        "ARC211"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC211.webp"
+    },
+    "ARC_212_R": {
+      "name": "Sun Kiss",
+      "pitch": 1,
+      "number": "ARC212",
+      "printings": [
+        "ARC212"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC212.webp"
+    },
+    "ARC_213_Y": {
+      "name": "Sun Kiss",
+      "pitch": 2,
+      "number": "ARC213",
+      "printings": [
+        "ARC213"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC213.webp"
+    },
+    "ARC_214_B": {
+      "name": "Sun Kiss",
+      "pitch": 3,
+      "number": "ARC214",
+      "printings": [
+        "ARC214"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC214.webp"
+    },
+    "ARC_215_R": {
+      "name": "Whisper of the Oracle",
+      "pitch": 1,
+      "number": "ARC215",
+      "printings": [
+        "ARC215",
+        "1HP423",
+        "SBZ019"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC215.webp"
+    },
+    "ARC_216_Y": {
+      "name": "Whisper of the Oracle",
+      "pitch": 2,
+      "number": "ARC216",
+      "printings": [
+        "ARC216",
+        "1HP424",
+        "SBZ023"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC216.webp"
+    },
+    "ARC_217_B": {
+      "name": "Whisper of the Oracle",
+      "pitch": 3,
+      "number": "ARC217",
+      "printings": [
+        "ARC217",
+        "1HP425",
+        "SBZ032"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC217.webp"
+    },
+    "ARC_218_Y": {
+      "name": "Cracked Bauble",
+      "pitch": 2,
+      "number": "ARC218",
+      "printings": [
+        "ARC218",
+        "CRU195",
+        "ELE237",
+        "HNT245",
+        "HVY244",
+        "LGS083",
+        "LGS227",
+        "MON306",
+        "MST224",
+        "OMN226",
+        "OUT238",
+        "ROS238",
+        "SEA246",
+        "SUP243",
+        "UPR224",
+        "WTR224"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Resource"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/ARC218.webp"
+    },
+    "IRA_001": {
+      "name": "Ira, Crimson Haze",
+      "pitch": null,
+      "number": "IRA001",
+      "printings": [
+        "IRA001",
+        "1HP089",
+        "CRU046",
+        "HER000",
+        "TCC077"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Hero",
+        "Young"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA001.webp"
+    },
+    "IRA_002": {
+      "name": "Edge of Autumn",
+      "pitch": null,
+      "number": "IRA002",
+      "printings": [
+        "IRA002",
+        "1HP090",
+        "ASR002",
+        "CRU050",
+        "FAB362",
+        "TCC078"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Weapon",
+        "Sword",
+        "2H"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA002.webp"
+    },
+    "IRA_003_Y": {
+      "name": "Whirling Mist Blossom",
+      "pitch": 2,
+      "number": "IRA003",
+      "printings": [
+        "IRA003",
+        "1HP136",
+        "ASR019",
+        "CRU074"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA003.webp"
+    },
+    "IRA_004_Y": {
+      "name": "Salt the Wound",
+      "pitch": 2,
+      "number": "IRA004",
+      "printings": [
+        "IRA004",
+        "1HP135",
+        "BEN020",
+        "CRU073",
+        "SFA030",
+        "TCC096"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA004.webp"
+    },
+    "IRA_005_Y": {
+      "name": "Bittering Thorns",
+      "pitch": 2,
+      "number": "IRA005",
+      "printings": [
+        "IRA005",
+        "1HP134",
+        "CRU072",
+        "TCC092"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA005.webp"
+    },
+    "IRA_006_R": {
+      "name": "Torrent of Tempo",
+      "pitch": 1,
+      "number": "IRA006",
+      "printings": [
+        "IRA006",
+        "1HP128",
+        "ASR015",
+        "CRU069"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA006.webp"
+    },
+    "IRA_007_R": {
+      "name": "Flying Kick",
+      "pitch": 1,
+      "number": "IRA007",
+      "printings": [
+        "IRA007",
+        "ASR009",
+        "CRU063",
+        "TCC085"
+      ],
+      "aliases": [],
+      "types": [
+        "Ninja",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA007.webp"
+    },
+    "IRA_010_B": {
+      "name": "Brutal Assault",
+      "pitch": 3,
+      "number": "IRA010",
+      "printings": [
+        "IRA010",
+        "CRU194"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Action",
+        "Attack"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA010.webp"
+    },
+    "IRA_011_B": {
+      "name": "Lunging Press",
+      "pitch": 3,
+      "number": "IRA011",
+      "printings": [
+        "IRA011",
+        "BEN026",
+        "BET022",
+        "CRU186",
+        "HVY234",
+        "KAT026",
+        "KSU028"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Attack Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA011.webp"
+    },
+    "IRA_012_Y": {
+      "name": "Springboard Somersault",
+      "pitch": 2,
+      "number": "IRA012",
+      "printings": [
+        "IRA012",
+        "1HP374",
+        "BVO015",
+        "CRU187",
+        "KSU021",
+        "RNR022",
+        "SBL033",
+        "SDO023",
+        "SEN020",
+        "TEA019"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Defense Reaction"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/IRA012.webp"
+    },
+    "LSS_002_Y": {
+      "name": "Go Bananas",
+      "pitch": 2,
+      "number": "LSS002",
+      "printings": [
+        "LSS002"
+      ],
+      "aliases": [],
+      "types": [
+        "Generic",
+        "Instant"
+      ],
+      "image": "https://legendstory-production-s3-public.s3.amazonaws.com/media/cards/large/LSS002-RF.webp"
+    }
+  }
+}

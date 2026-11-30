@@ -69,7 +69,7 @@ function node(tag, label, className) {
   return element;
 }
 
-export function createDuelBoard(submit) {
+export function createDuelBoard(submit, { standalone = false } = {}) {
   const panel = document.querySelector("#duel");
   const status = document.querySelector("#duel-status");
   const seats = document.querySelector("#duel-seats");
@@ -127,7 +127,7 @@ export function createDuelBoard(submit) {
   const person = (id) => id === side() ? "自分" : "相手";
 
   function actionButton(move, withCard = false) {
-    const label = actionLabels[move.action];
+    const label = standalone && move.action === "fill" ? "40枚まで自動で入れる" : actionLabels[move.action];
     let detail = move.detail === "-" ? "" : move.detail;
     if (["first", "heroTarget", "triggerStart"].includes(move.action)) detail = person(detail);
     if (withCard && move.card !== "-") detail = [cardInfo(move.card).name, detail].filter(Boolean).join(" · ");
@@ -245,7 +245,7 @@ export function createDuelBoard(submit) {
     section.dataset.zone = key;
     section.toggleAttribute("data-empty", area.count === 0);
     const label = node(section.tagName === "DETAILS" ? "summary" : "div", "", "duel-zone-label");
-    label.append(node("span", zones[name]));
+    label.append(node("span", standalone && name === "inventory" ? "登録カード" : zones[name]));
     if (fold || name === "hand" || name === "inventory" || area.count > 1 || (area.count && !hasCards)) {
       label.append(node("span", String(area.count), "duel-count"));
     }
@@ -376,7 +376,8 @@ export function createDuelBoard(submit) {
     if (!current) return;
     const board = current.board;
     panel.dataset.stage = !board ? "hero" : board.phase === "setup" ? "setup" : "play";
-    seats.textContent = `第${current.round} / ${current.rounds}ラウンド · 自分 席 ${current.seat} ／ 相手 席 ${current.opponent}`;
+    seats.textContent = standalone ? "1対1 · 1ゲーム先取"
+      : `第${current.round} / ${current.rounds}ラウンド · 自分 席 ${current.seat} ／ 相手 席 ${current.opponent}`;
     if (!board) {
       const cards = node("ul", "", "duel-cards duel-heroes");
       for (const id of current.heroes) {
@@ -409,7 +410,9 @@ export function createDuelBoard(submit) {
     const board = current.board;
     let summary;
     if (current.status === "final") summary = `${current.rounds}ラウンド完了 · 自分の最終順位 ${current.rank}位`;
-    else if (paused) summary = "一時停止中 · 全員の再接続を待っています。";
+    else if (standalone && board && Object.hasOwn(results, board.result)) summary = results[board.result];
+    else if (paused) summary = standalone ? "一時停止中 · 相手の再接続を待っています。"
+      : "一時停止中 · 全員の再接続を待っています。";
     else if (board && Object.hasOwn(results, board.result)) {
       const waiting = current.status === "review" ? "次のラウンドの開始を待っています。" : "ほかの卓の終了を待っています。";
       summary = `${results[board.result]} · ${waiting}`;
@@ -421,6 +424,7 @@ export function createDuelBoard(submit) {
     } else if (board.phase === "setup") {
       summary = board.acting !== side() ? "相手の準備を待っています。"
         : board.actions.some(({ action }) => action === "first") ? "先攻を選んでください。"
+        : standalone ? "装備を選び、40枚のデッキを確定してください。"
         : "装備を選び、30枚以上のデッキを確定してください。";
     } else {
       const turn = board.active === "-" ? `ターン ${board.turn}` : `${person(board.active)}のターン ${board.turn}`;

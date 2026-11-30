@@ -35,6 +35,8 @@ remain independent of periodic B&R updates (TRP 1). -/
 structure FormatBanList where
   /-- Banned card names (applies across all pitch values of the named card). -/
   banned : List String := []
+  /-- Banned unique card identities, for bans that can apply to specific pitch values. -/
+  bannedUnique : List (String × Option Nat) := []
   /-- Hero names retired via Living Legend in this format. -/
   livingLegendHeroes : List String := []
   /-- Restricted card names (1 copy limit, used in Living Legend format). -/
@@ -58,14 +60,44 @@ instance decidableCopyLimitOk (db : CardDB) (limit : Nat) (ids : List CardId) :
     fun cid => decidableForallSome (db.find? cid)
   infer_instance
 
-/-- No card in `ids` has a card name present in `bans.banned` (TRP 1). -/
+/-- No card in `ids` has a banned name or unique identity (TRP 7). -/
 def NoBannedCards (db : CardDB) (bans : FormatBanList) (ids : List CardId) : Prop :=
-  ∀ cid ∈ ids, ∀ c, db.find? cid = some c → c.front.name ∉ bans.banned
+  ∀ cid ∈ ids, ∀ c, db.find? cid = some c →
+    c.front.name ∉ bans.banned ∧ c.uniqueKey ∉ bans.bannedUnique
 
 instance decidableNoBannedCards (db : CardDB) (bans : FormatBanList) (ids : List CardId) :
     Decidable (NoBannedCards db bans ids) := by
   unfold NoBannedCards
-  haveI : ∀ cid, Decidable (∀ c, db.find? cid = some c → c.front.name ∉ bans.banned) :=
+  haveI : ∀ cid, Decidable (∀ c, db.find? cid = some c →
+      c.front.name ∉ bans.banned ∧ c.uniqueKey ∉ bans.bannedUnique) :=
+    fun cid => decidableForallSome (db.find? cid)
+  infer_instance
+
+/-- Silver Age registered pool legality (TRP 7.4). `eligible` identifies each unique card
+with an official basic, common, or rare printing, independently of the selected printing. -/
+def SilverAgeDeckValid (db : CardDB) (bans : FormatBanList)
+    (eligible : List (String × Option Nat)) (deck : DeckList) : Prop :=
+  CoreDeckValid db deck ∧
+  (∃ hero, db.find? deck.hero = some hero ∧ hero.isYoungHero = true ∧
+    hero.front.name ∉ bans.livingLegendHeroes) ∧
+  deck.pool.length ≤ 55 ∧
+  40 ≤ deck.pool.countP (fun cid => (db.find? cid).any CardDef.isDeckCard) ∧
+  CopyLimitOk db 2 deck.pool ∧
+  NoBannedCards db bans (deck.hero :: deck.pool) ∧
+  (∀ cid ∈ deck.hero :: deck.pool, ∃ c, db.find? cid = some c ∧ c.uniqueKey ∈ eligible) ∧
+  (∀ cid ∈ deck.pool, ∀ c, db.find? cid = some c → c.front.name ∈ bans.restricted →
+    countByUniqueKey db deck.pool c.uniqueKey ≤ 1)
+
+instance decidableSilverAgeDeckValid (db : CardDB) (bans : FormatBanList)
+    (eligible : List (String × Option Nat)) (deck : DeckList) :
+    Decidable (SilverAgeDeckValid db bans eligible deck) := by
+  unfold SilverAgeDeckValid
+  haveI : Decidable (∃ hero, db.find? deck.hero = some hero ∧ hero.isYoungHero = true ∧
+      hero.front.name ∉ bans.livingLegendHeroes) := decidableExistsSome (db.find? deck.hero)
+  haveI : ∀ cid, Decidable (∃ c, db.find? cid = some c ∧ c.uniqueKey ∈ eligible) :=
+    fun cid => decidableExistsSome (db.find? cid)
+  haveI : ∀ cid, Decidable (∀ c, db.find? cid = some c → c.front.name ∈ bans.restricted →
+      countByUniqueKey db deck.pool c.uniqueKey ≤ 1) :=
     fun cid => decidableForallSome (db.find? cid)
   infer_instance
 

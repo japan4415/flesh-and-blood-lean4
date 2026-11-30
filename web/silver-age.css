@@ -1,0 +1,35 @@
+#silver-lobby label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+#silver-deck-help {
+  margin-block: .35rem .7rem;
+  color: var(--muted);
+}
+
+#silver-deck {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: #121b17;
+  color: inherit;
+  font: inherit;
+  line-height: 1.45;
+}
+
+#silver-lobby .draft-actions {
+  margin-top: .75rem;
+}
+
+#silver-feedback {
+  margin-top: .5rem;
+}
+
+#silver-feedback:empty {
+  display: none;
+}

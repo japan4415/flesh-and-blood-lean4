@@ -59,12 +59,19 @@ structure GameConfig where
   mode : Mode := .duel
   /-- Format-specific banned, Living Legend, and restricted card lists. -/
   banList : FormatBanList := .empty
+  /-- Unique cards with an official basic, common, or rare printing for Silver Age. -/
+  silverAgeEligible : List (String × Option Nat) := []
 deriving DecidableEq, Repr
 
 /-- Standard 1v1 Classic Constructed configuration. -/
 def GameConfig.ccDuel (ruleSet : RuleSet := .coreOnly) (banList : FormatBanList := .empty) :
     GameConfig :=
   { ruleSet := ruleSet, format := .classicConstructed, mode := .duel, banList := banList }
+
+/-- Standard 1v1 Silver Age configuration using the chosen printing and legality snapshots. -/
+def GameConfig.silverAgeDuel (eligible : List (String × Option Nat)) (banList : FormatBanList)
+    (ruleSet : RuleSet := .coreOnly) : GameConfig :=
+  { ruleSet, format := .silverAge, banList, silverAgeEligible := eligible }
 
 /-- Whether a `GameConfig` combines a valid player count and compatible mode/format. -/
 def GameConfig.Valid (cfg : GameConfig) : Prop :=

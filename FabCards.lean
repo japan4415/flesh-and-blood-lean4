@@ -11,6 +11,7 @@ public import FabCards.ARC.Meta
 public import FabCards.ThroughArc
 public import FabCards.Draft
 public import FabCards.Booster
+public import FabCards.SilverAge
 
 /-!
 # FabCards
