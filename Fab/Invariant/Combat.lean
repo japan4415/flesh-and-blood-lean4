@@ -231,6 +231,7 @@ theorem overpower_blocks_second_action {s : GameState} {link : ChainLink}
     canDefendWith s link p id = false := by
   simp [canDefendWith, hface, hact, hov, hcnt]
 
+set_option maxHeartbeats 800000 in
 /-- **I12a + I17**: stepping a `.gameStateProcess` frame always reaches a GSP fixed point
 (`gspStep s' = none`). -/
 theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es : List Event}
@@ -243,15 +244,20 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
   obtain ⟨rfl, -⟩ := hm
   have hfp := gspRun_fixed_point hwf
+  unfold processGameStateWithDeaths
   generalize gspRun s = t at hfp ⊢
-  have hcd : (checkHeroDefeat { t with pending := rest }).result = (checkHeroDefeat t).result := by
-    have hlp : livingPlayers { t with pending := rest } = livingPlayers t := rfl
+  let queued := queueCardTriggers t (allyDeathTriggers s t)
+  let flush := if s.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
+  let ready := { queued with pending := flush ++ rest }
+  change gspStep ready = none
+  have hcd : (checkHeroDefeat ready).result = (checkHeroDefeat t).result := by
+    have hlp : livingPlayers ready = livingPlayers t := rfl
+    have hresult : ready.result = t.result := rfl
     unfold checkHeroDefeat
-    dsimp only
-    rw [hlp]
-    split
-    · rfl
-    · cases livingPlayers t with
+    by_cases existing : t.result.isSome = true
+    · simp only [hresult, existing, ↓reduceIte]
+    · simp only [hresult, existing, hlp]
+      cases livingPlayers t with
       | nil => rfl
       | cons _ ws => cases ws <;> rfl
   unfold gspStep at hfp ⊢
@@ -262,15 +268,15 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   · rename_i hnd
     simp only [hnd]
     change (match nonArenaNonPhys t with
-      | id :: _ => some (removeNonPhysObj { t with pending := rest } id)
+      | id :: _ => some (removeNonPhysObj ready id)
       | [] =>
         match gspPermanentsToClear t with
         | id :: _ =>
           match t.obj? id with
           | some o =>
-            if !o.kind.isCard then some (removeNonPhysObj { t with pending := rest } id)
+            if !o.kind.isCard then some (removeNonPhysObj ready id)
             else
-              match moveRuleObj { t with pending := rest } id (.player o.owner .graveyard) .top false with
+              match moveRuleObj ready id (.player o.owner .graveyard) .top false with
               | some (s', _) => some s'
               | none => none
           | none => none
@@ -298,16 +304,16 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
               cases hmt : moveRuleObj t id (.player o.owner .graveyard) .top false with
               | none => rfl
               | some _ => rw [hmt] at hfp; cases hfp
-            have hm_eq : (moveRuleObj { t with pending := rest } id (.player o.owner .graveyard) .top false).isNone =
+            have hm_eq : (moveRuleObj ready id (.player o.owner .graveyard) .top false).isNone =
                 (moveRuleObj t id (.player o.owner .graveyard) .top false).isNone := by
-              have hargs : ruleMoveParameters { t with pending := rest } id (.player o.owner .graveyard) .top false =
+              have hargs : ruleMoveParameters ready id (.player o.owner .graveyard) .top false =
                   ruleMoveParameters t id (.player o.owner .graveyard) .top false := rfl
               unfold moveRuleObj
               rw [hargs]
               unfold moveObj
-              have hloc' : ({ t with pending := rest }).locate id = t.locate id := rfl
-              have ho' : ({ t with pending := rest }).obj? id = t.obj? id := rfl
-              have hpc' : ({ t with pending := rest }).playerCount = t.playerCount := rfl
+              have hloc' : (ready).locate id = t.locate id := rfl
+              have ho' : (ready).obj? id = t.obj? id := rfl
+              have hpc' : (ready).playerCount = t.playerCount := rfl
               rw [hloc', ho']
               cases t.locate id with
               | none => rfl
@@ -321,7 +327,7 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
                   · rfl
                   · split <;> rfl
             rw [hm_none] at hm_eq
-            cases hm : moveRuleObj { t with pending := rest } id (.player o.owner .graveyard) .top false with
+            cases hm : moveRuleObj ready id (.player o.owner .graveyard) .top false with
             | none => rfl
             | some _ => rw [hm] at hm_eq; simp at hm_eq
 

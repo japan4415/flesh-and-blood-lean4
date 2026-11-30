@@ -922,6 +922,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       attackSource := srcWeapon?
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished
+      playedAttackNames := if (s.obj? layerId).any (·.kind.isCard) then
+        ((s.objectFace? layerId).map CardFace.names).getD [] else []
       attackLki := lki
       discardedForPlay := attackInfo.discardedForPlay
       boostBanishedForPlay := attackInfo.boostBanishedForPlay

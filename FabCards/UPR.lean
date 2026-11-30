@@ -169,9 +169,70 @@ def UPR_182 : CardDef := { WTR.draftCard UPR_182_meta [
     .triggered .onDefend false none none { body := .prim (.privateCardMove .cycleHandOrArsenal) }]
   with status := .full }
 
+/-- A bonus for controlling multiple links of the same supertype on the open chain. -/
+def draconicLinkBonus (modifier : ContinuousMod) : Ability :=
+  .static_ (some (.controlledChainLinksGe (.talent .draconic) 2)) .self_ modifier
+
+/-- Searing Emberblade's attack inherits its Go Again once the threshold is met. -/
+def UPR_046 : CardDef :=
+  { WTR.draftCard UPR_046_meta [WTR.weaponAttackAbility 2, draconicLinkBonus (.grantKeyword .goAgain)]
+    with status := .full }
+
+/-- Cinderskin Devotion, red. -/
+def UPR_063_R : CardDef :=
+  { WTR.draftCard UPR_063_R_meta [draconicLinkBonus (.grantKeyword .goAgain)] with status := .full }
+
+/-- Cinderskin Devotion, yellow. -/
+def UPR_064_Y : CardDef :=
+  { WTR.draftCard UPR_064_Y_meta [draconicLinkBonus (.grantKeyword .goAgain)] with status := .full }
+
+/-- Cinderskin Devotion, blue. -/
+def UPR_065_B : CardDef :=
+  { WTR.draftCard UPR_065_B_meta [draconicLinkBonus (.grantKeyword .goAgain)] with status := .full }
+
+/-- Lava Vein Loyalty, red. -/
+def UPR_069_R : CardDef :=
+  { WTR.draftCard UPR_069_R_meta [draconicLinkBonus (.grantKeyword .goAgain)] with status := .full }
+
+/-- Lava Vein Loyalty, yellow. -/
+def UPR_070_Y : CardDef :=
+  { WTR.draftCard UPR_070_Y_meta [draconicLinkBonus (.grantKeyword .goAgain)] with status := .full }
+
+/-- Lava Vein Loyalty, blue. -/
+def UPR_071_B : CardDef :=
+  { WTR.draftCard UPR_071_B_meta [draconicLinkBonus (.grantKeyword .goAgain)] with status := .full }
+
+/-- Draw two cards after controlling four Draconic chain links. -/
+def UPR_089_R : CardDef :=
+  let card := WTR.draftCard UPR_089_R_meta [] (some { body := .prim (.draw .controller (.const 2)) })
+  { card with front := { card.front with playRequirement := some (.needsChainLinks (.talent .draconic) 4) }
+              status := .full }
+
+/-- Phoenix Flame gains power on the second Draconic chain link or later. -/
+def UPR_101_R : CardDef :=
+  { WTR.draftCard UPR_101_R_meta [draconicLinkBonus (.addPower (.const 1))] with status := .full }
+
+/-- Gain one life when attacking or defending while below an opponent's life total. -/
+def fightingSpirit (base : CardDef) : CardDef :=
+  let recover (event : Trigger) := Ability.triggered event false none (some .lessLifeThanOpponent) {
+    body := .prim (.gainLife .controller (.const 1)) }
+  WTR.draftCard base [recover .onAttack, recover .onDefend]
+
+/-- Fyendal's Fighting Spirit, red. -/
+def UPR_194_R : CardDef := { fightingSpirit UPR_194_R_meta with status := .full }
+
+/-- Fyendal's Fighting Spirit, yellow. -/
+def UPR_195_Y : CardDef := { fightingSpirit UPR_195_Y_meta with status := .full }
+
+/-- Fyendal's Fighting Spirit, blue. -/
+def UPR_196_B : CardDef := { fightingSpirit UPR_196_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
+  [
+  UPR_046, UPR_063_R, UPR_064_Y, UPR_065_B, UPR_069_R, UPR_070_Y, UPR_071_B,
+  UPR_089_R, UPR_101_R, UPR_194_R, UPR_195_Y, UPR_196_B,
+   UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
    UPR_072_R, UPR_073_Y, UPR_074_B,
    UPR_078_R, UPR_079_Y, UPR_080_B,
    UPR_127_R, UPR_128_Y, UPR_129_B,

@@ -198,6 +198,14 @@ public import FabTest.EphemeralCreationBonusSimulations
 public import FabTest.BanishedRecoverySimulations
 public import FabTest.PreparedReactionRestrictionSimulations
 public import FabTest.ArsenalSweepSimulations
+public import FabTest.AllyDeathSimulations
+public import FabTest.RepeatedAttackNameSimulations
+public import FabTest.ReactionCountSimulations
+public import FabTest.BanishedPlayWatchSimulations
+public import FabTest.BanishedOriginCostSimulations
+public import FabTest.BoostBanishTriggerSimulations
+public import FabTest.GraveyardEntrySimulations
+public import FabTest.DraconicThresholdSimulations
 public import FabTest.RegisteredCruSimulations
 public import FabTest.DiscardHistorySimulations
 public import FabTest.AttackOrdinalAndEarthloreSimulations

@@ -1037,6 +1037,24 @@ theorem sameBoard_gspRun_pending_preserves {s s1 : GameState} (hwf : s.WF) (hok 
   have hp1 := sameBoard_preserves hwf hok hrb hc ho hz hn hr
   exact hp1.trans (gspRun_pending_preserves hp1.wf hp1.ownerOk hp1.rollbackOk newPending)
 
+private theorem processGameStateWithDeaths_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (pending : List Frame) :
+    StepPreserves s { processGameStateWithDeaths s with pending } := by
+  have hm := gspRun_meta s
+  have hp := gspRun_physIds hwf
+  exact ⟨GameState.WF.congr (gspRun_wf hwf) rfl rfl rfl rfl,
+    GameState.OwnerOk.congr (gspRun_ownerOk hwf hok) rfl rfl,
+    GameState.RollbackOk.preserve hrb hm.1 hm.2 hp, hp, hm.1⟩
+
+private theorem sameBoard_processGameStateWithDeaths {s s1 : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (hc : s1.config = s.config) (ho : s1.objects = s.objects) (hz : s1.zones = s.zones)
+    (hn : s1.nextId = s.nextId) (hr : s1.playRollback = s.playRollback)
+    (pending : List Frame) :
+    StepPreserves s { processGameStateWithDeaths s1 with pending } := by
+  have board := sameBoard_preserves hwf hok hrb hc ho hz hn hr
+  exact board.trans (processGameStateWithDeaths_preserves board.wf board.ownerOk board.rollbackOk pending)
+
 private theorem finishCombatDamage_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (attack : ObjId) (amount : Nat) (rest : List Frame) :
@@ -1047,7 +1065,7 @@ private theorem finishCombatDamage_preserves {s : GameState}
   · dsimp only
     split
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-    · refine sameBoard_gspRun_pending_preserves hwf hok hrb ?_ ?_ ?_ ?_ ?_ _ <;> rfl
+    · refine sameBoard_processGameStateWithDeaths hwf hok hrb ?_ ?_ ?_ ?_ ?_ _ <;> rfl
 
 set_option maxHeartbeats 1000000 in
 private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
@@ -1138,11 +1156,13 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
 private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (id : ObjId) (info : LayerInfo) (events : List Event) (rest : List Frame) :
     StepPreserves s (finishResolvedLayer s id info events rest) := by
-  let queued := queueCardTriggers s (defenseReactionTriggers s info events)
+  let queued := queueCardTriggers s
+    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
   let cleared : GameState := { queued with layerMeta := queued.layerMeta.erase id.n }
   have hclean : StepPreserves s cleared := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  have hgsp : StepPreserves cleared (gspRun cleared) :=
-    gspRun_pending_preserves hclean.wf hclean.ownerOk hclean.rollbackOk (gspRun cleared).pending
+  have hgsp : StepPreserves cleared (processGameStateWithDeaths cleared) :=
+    processGameStateWithDeaths_preserves hclean.wf hclean.ownerOk hclean.rollbackOk
+      (processGameStateWithDeaths cleared).pending
   let triggers := permanentEntryTriggers s info.fromArsenal events
   exact hclean.trans (hgsp.trans
     (afterPermanentEntry_preserves hgsp.wf hgsp.ownerOk hgsp.rollbackOk triggers rest))
@@ -1406,7 +1426,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
           obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv
           have hp1s : StepPreserves s s1 :=
             ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
-          exact hp1s.trans (gspRun_pending_preserves hwf1 hok1 hp1s.rollbackOk _)
+          have queued := queueArenaDepartures_preserves hwf1 hok1 hp1s.rollbackOk s es1
+          exact hp1s.trans (queued.trans
+            (processGameStateWithDeaths_preserves queued.wf queued.ownerOk queued.rollbackOk _))
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- combatStep .damage
@@ -1465,11 +1487,12 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       have hp1s : StepPreserves s s1 :=
         ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
       let queued := queueArenaDepartures_preserves hwf1 hok1 hp1s.rollbackOk s es1
-      exact hp1s.trans (queued.trans (gspRun_pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
+      exact hp1s.trans (queued.trans
+        (processGameStateWithDeaths_preserves queued.wf queued.ownerOk queued.rollbackOk _))
   · -- gameStateProcess
     dsimp only at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact gspRun_pending_preserves hwf hok hrb _
+    exact processGameStateWithDeaths_preserves hwf hok hrb _
   · -- run (L4!)
     rename_i ctrl src fromArsenal env todo rest _
     simp only [Option.some.injEq] at h

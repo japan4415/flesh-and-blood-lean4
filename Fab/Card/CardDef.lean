@@ -46,6 +46,8 @@ deriving DecidableEq, Repr
 inductive PlayRequirement where
   /-- The player has already paid at least this many boost costs this turn. -/
   | boostedAtLeast (count : Nat)
+  /-- Require the player to control at least this many chain links of the given supertype. -/
+  | needsChainLinks (supertype : Supertype) (count : Nat)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
   /-- The player discarded a card with at least six power this turn (CR 3.10). -/

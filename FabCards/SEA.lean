@@ -75,6 +75,24 @@ def SEA_167_Y : CardDef := { highTide SEA_167_Y_meta (.grantKeyword .goAgain) wi
 /-- Swiftwater Sloop, blue. -/
 def SEA_168_B : CardDef := { highTide SEA_168_B_meta (.grantKeyword .goAgain) with status := .full }
 
+/-- Gain the printed amount of life when this card enters its owner's graveyard. -/
+def lifeOnGraveyardEntry (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onEnterGraveyard false none none {
+    body := .prim (.gainLife .controller (.const count)) }]
+
+/-- Fiddler's Green, red. -/
+def SEA_212_R : CardDef := { lifeOnGraveyardEntry SEA_212_R_meta 3 with status := .full }
+/-- Fiddler's Green, yellow. -/
+def SEA_213_Y : CardDef := { lifeOnGraveyardEntry SEA_213_Y_meta 2 with status := .full }
+/-- Fiddler's Green, blue. -/
+def SEA_214_B : CardDef := { lifeOnGraveyardEntry SEA_214_B_meta 1 with status := .full }
+/-- Sirens of Safe Harbor, red. -/
+def SEA_226_R : CardDef := { lifeOnGraveyardEntry SEA_226_R_meta 1 with status := .full }
+/-- Sirens of Safe Harbor, yellow. -/
+def SEA_227_Y : CardDef := { lifeOnGraveyardEntry SEA_227_Y_meta 1 with status := .full }
+/-- Sirens of Safe Harbor, blue. -/
+def SEA_228_B : CardDef := { lifeOnGraveyardEntry SEA_228_B_meta 1 with status := .full }
+
 /-- Strike Gold creates one Gold when it hits. -/
 def strikeGold (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
@@ -288,6 +306,7 @@ def SEA_210_B : CardDef :=
 
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_212_R, SEA_213_Y, SEA_214_B, SEA_226_R, SEA_227_Y, SEA_228_B,
   SEA_010, SEA_022_B, SEA_039_R, SEA_040_R, SEA_041_R, SEA_101_R, SEA_210_B,
     SEA_120_R, SEA_121_Y, SEA_122_B,
   SEA_220_R, SEA_221_Y, SEA_222_B,

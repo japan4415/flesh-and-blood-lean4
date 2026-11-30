@@ -288,6 +288,8 @@ inductive Condition where
   | defendedByFewerNonEquip (n : Nat)
   /-- The source is an attack that is currently defended by at least one card. -/
   | defendedByAnyCard
+  /-- The defended attack action shares a name with another card played this turn. -/
+  | defendedRepeatedAttackName
   /-- Source card was played from arsenal (Tome of Fyendal, Unmovable, Scour the Battlescape). -/
   | playedFromArsenal
   /-- Optional additional cost was paid (Staunch Response, Regurgitating Slog, Lord of Wind). -/
@@ -354,6 +356,8 @@ inductive Condition where
   | dealtArcaneDamageThisTurn (opposingHeroOnly : Bool := false)
   /-- The controller played or activated an attack reaction on the active link. -/
   | attackReactionUsedOnLink
+  /-- The current attacker has paid for at least this many attack reactions on the link. -/
+  | attackReactionsAtLeast (count : Nat)
   /-- The weapon declared in the single target slot has at least this many counters. -/
   | targetWeaponCounterGe (kind : CounterKind) (minimum : Nat)
   /-- The controller sharpened a sword during this turn (CR 8.5.58a). -/

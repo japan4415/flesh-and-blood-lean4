@@ -268,6 +268,18 @@ def DYN_217_B : CardDef := { WTR.draftCard DYN_217_B_meta [
 /-- Require a live Hyper Driver regardless of printing or token identity. -/
 def controlsHyperDriver : Condition := .controlledPermanentCountGe { nameIn := ["Hyper Driver"] } 1
 
+/-- Restore a steam counter when this card is banished as Boost payment. -/
+def boostBanishedLoadDriver (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onBanishedForBoost false none none {
+    body := .prim (.addCounterToControlledPermanent { nameIn := ["Hyper Driver"] } .steam 1) }]
+
+/-- Crankshaft, red. -/
+def DYN_101_R : CardDef := { boostBanishedLoadDriver DYN_101_R_meta with status := .full }
+/-- Crankshaft, yellow. -/
+def DYN_102_Y : CardDef := { boostBanishedLoadDriver DYN_102_Y_meta with status := .full }
+/-- Crankshaft, blue. -/
+def DYN_103_B : CardDef := { boostBanishedLoadDriver DYN_103_B_meta with status := .full }
+
 /-- Apply a single resource reduction while a Hyper Driver is controlled. -/
 def controlledDriverDiscount (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ (some controlsHyperDriver) .self_ (.modifyCost (-1))]
@@ -433,7 +445,7 @@ def overrides : List CardDef := [
   DYN_156_R, DYN_157_Y, DYN_158_B,
   DYN_159_R, DYN_160_Y, DYN_161_B,
   DYN_165_R, DYN_166_Y, DYN_167_B,
-  DYN_104_R, DYN_105_Y, DYN_106_B,
+  DYN_101_R, DYN_102_Y, DYN_103_B, DYN_104_R, DYN_105_Y, DYN_106_B,
   DYN_217_B, DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
    DYN_013_R, DYN_014_Y, DYN_015_B, DYN_016_R, DYN_017_Y,
    DYN_018_B, DYN_019_R, DYN_020_Y, DYN_021_B, DYN_056_R,

@@ -470,6 +470,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let c := { registered with front := registered.declaredSplitFace mode }
       let meetsRequirement := c.front.playRequirement.all fun
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
+        | .needsChainLinks supertype count => decide (count ≤ s.controlledChainLinkCount p supertype)
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
         | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
       -- An arrow can only be played from arsenal while its player controls a bow (CR 8.2.6).
@@ -625,7 +626,8 @@ def controlledPermanentCount (s : GameState) (p : PlayerId) (card : CardId) : Na
       (s.characteristics obj).any (fun chars => chars.controller == p)).length
 
 /-- Resource adjustments from the announced card's own static abilities (CR 5.1.7). -/
-def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef) : Int :=
+def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
+    (fromBanished : Bool := false) : Int :=
   card.front.abilities.foldl (fun total ability =>
     match ability with
     | .static_ none .self_ (.modifyPlayCostPerPermanent permanent delta) =>
@@ -634,13 +636,16 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       total + delta * Int.ofNat (controlledRunechants s p).length
     | .static_ none .self_ (.modifyPlayCostPerChainLink supertype delta) =>
       total + delta * Int.ofNat (s.controlledChainLinkCount p supertype)
+    | .static_ (some .playedFromBanished) .self_ (.modifyCost delta) =>
+      if fromBanished then total + delta else total
     | .static_ (some (.controlledPermanentCountGe filter minimum)) .self_ (.modifyCost delta) =>
       if minimum ≤ s.visibleControlledPermanentCount p filter then total + delta else total
     | _ => total) 0
 
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
-def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef) : Int :=
-  Int.ofNat (paymentResourceSurcharge s p) + cardStaticResourceAdjustment s p card +
+def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
+    (fromBanished : Bool := false) : Int :=
+  Int.ofNat (paymentResourceSurcharge s p) + cardStaticResourceAdjustment s p card fromBanished +
   (if card.front.hasType .action then
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
     s.activeEffects.foldl (fun total effect =>
@@ -659,14 +664,15 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef) : Int
 /-- Apply the announcing player's action and next-attack cost modifiers (CR 5.1.7). -/
 def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
     (additionalResources : Nat := 0) (banishedDiscount : Nat := 0)
-    (replaceBaseResources : Bool := false) (baseCost : Option AssetCost := none) : AssetCost :=
+    (replaceBaseResources : Bool := false) (baseCost : Option AssetCost := none)
+    (fromBanished : Bool := false) : AssetCost :=
   let printed := match baseCost with
     | none => cardPlayCost card
     | some cost =>
       if card.front.hasType .action then { cost with actionPoints := max cost.actionPoints 1 }
       else cost
   let base := Int.ofNat ((if replaceBaseResources then 0 else printed.resources) + additionalResources)
-  { printed with resources := clampNonNeg (base + cardResourceAdjustment s p card - Int.ofNat banishedDiscount) }
+  { printed with resources := clampNonNeg (base + cardResourceAdjustment s p card fromBanished - Int.ofNat banishedDiscount) }
 
 /-- Number of play-time modes (`ModeSpec`s) declared on `c`'s `playEffect` (CR 5.1.2a). -/
 def cardModeCount (c : CardDef) : Nat :=
@@ -709,10 +715,10 @@ def canAnswerEffectPayment (s : GameState) (payment : EffectResourcePayment) (ac
 
 /-- Bound the offered X choices by the energy available to pay the printed cost (CR 5.1.3a). -/
 def printedXLimit (s : GameState) (p : PlayerId) (card : CardDef)
-    (banishedDiscount : Nat := 0) : Nat :=
+    (banishedDiscount : Nat := 0) (fromBanished : Bool := false) : Nat :=
   let base := cardPlayCost card
   let available := Int.ofNat (potentialResourceEnergy s p) - Int.ofNat (base.resources + base.chi)
-  (available - cardResourceAdjustment s p card + Int.ofNat banishedDiscount).toNat / card.front.xCostFactor
+  (available - cardResourceAdjustment s p card fromBanished + Int.ofNat banishedDiscount).toNat / card.front.xCostFactor
 
 /-- Declare supported variable or additional costs before asset payment (CR 5.1.3, 5.1.6). -/
 def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
@@ -720,9 +726,10 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let card := s.cardDefOf? layerId
   let face : Option CardFace := card.map (·.front)
   let playEffect : Option EffectDef := face.bind (·.playEffect)
-  let discount := ((s.layerMeta.get? layerId.n).map (·.banishedResourceDiscount)).getD 0
+  let info := s.layerMeta.getD layerId.n { controller := p }
+  let discount := info.banishedResourceDiscount
   let printedLimit := card.bind fun c =>
-    if c.front.xCostFactor > 0 then some (printedXLimit s p c discount) else none
+    if c.front.xCostFactor > 0 then some (printedXLimit s p c discount info.fromBanished) else none
   if let some alternate := (s.layerMeta.get? layerId.n).bind (·.runeGateAlternative) then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.runeGate alternate)
   else if let some limit := printedLimit then
@@ -731,7 +738,8 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost .boost
   else if playEffect.any (·.handCardInsteadOfResources) && !(s.zone (.player p .hand)).isEmpty then
     let alternate := (card.map fun definition =>
-      modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)).getD cost
+      modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
+        (fromBanished := info.fromBanished)).getD cost
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost
       (.handCardInsteadOfResources { alternate with actionPoints := cost.actionPoints })
   else match playEffect with
@@ -1105,10 +1113,55 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
             ({ pending with effect }, once)
       | _, _ => []
 
+/-- Collect death abilities from an Ally's public state just before it ceases to exist (CR 8.2.8a). -/
+def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool) :=
+  ((activationArenaZones before).flatMap before.zone).flatMap fun id =>
+    if (after.locate id).any Zone.isArena || !(before.obj? id).any (fun obj => !obj.faceDown) then []
+    else match before.characteristics id, before.objectFace? id with
+    | some chars, some base =>
+      if chars.types.contains .hero || !chars.subtypes.contains .ally ||
+          (!chars.abilitiesLost && chars.keywords.contains .incarnate) then []
+      else
+        let owner := chars.controller
+        let face := { base with
+          name := chars.name
+          supertypes := chars.supertypes
+          types := chars.types
+          subtypes := chars.subtypes
+          keywords := chars.keywords
+          color := chars.color
+          cost := chars.cost
+          power := chars.power
+          defense := chars.defense }
+        let own := if chars.abilitiesLost then [] else
+          matchingCardTriggers before id owner false base.abilities fun trigger cond =>
+            trigger == .onDeath && cond.all (evalCondition before owner id false)
+        let observed := installedCardTriggers before owner fun
+          | .onControlledAllyDeath filter => cardFaceMatches filter face
+          | _ => false
+        own ++ observed
+    | _, _ => []
+
+/-- Complete automatic state checks and queue abilities of Allies removed during those checks. -/
+def processGameStateWithDeaths (s : GameState) : GameState :=
+  let settled := gspRun s
+  queueCardTriggers settled (allyDeathTriggers s settled)
+
+/-- Detect an entry into the graveyard using the destination object (CR 6.6). -/
+def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
+  | .moved _ source fromZone (.player owner .graveyard) =>
+    if fromZone == .player owner .graveyard then [] else
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      if (s.characteristics source).any (fun chars => !chars.abilitiesLost) then
+        matchingCardTriggers s source owner false abilities fun trigger condition =>
+          trigger == .onEnterGraveyard && condition.all (evalCondition s owner source false)
+      else []
+  | _ => []
+
 /-- Collect arena departures when the enclosing rule handles the other events separately. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
-  queueCardTriggers after (events.flatMap fun event =>
-    leavingArenaTriggers before event ++ destructionEventTriggers before event)
+  queueCardTriggers after (allyDeathTriggers before after ++ (events.flatMap fun event =>
+    leavingArenaTriggers before event ++ destructionEventTriggers before event ++ graveyardEntryTriggers after event))
 
 /-- Decide a banish-based Contract from public characteristics at the event (CR 8.5.39). -/
 def ContractBanishFilter.matches (before after : GameState) (owner : PlayerId)
@@ -1215,7 +1268,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let prior := before.getD s
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (events.flatMap fun event =>
+  let deaths := if events.isEmpty then []
+    else (before.map (fun prior => allyDeathTriggers prior s)).getD []
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id
     | .charged p id =>
@@ -1246,8 +1301,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       | none => []
     | _ => []
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event)).getD [] ++
-      standard ++
-      (if fromActionOrActivation then faceUpDeckMoveTriggers s event else []))
+      standard ++ graveyardEntryTriggers s event ++
+      (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   { s with
     discardedSixPowerThisTurn := history
     delayedTriggers := queued.delayedTriggers
@@ -1453,8 +1508,8 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let completed := if hit && s.result.isNone then contractHitTriggers withDamage damagedLink else []
       let queued := queueCardTriggers (queueContractCompletions cleared completed)
         (damageTriggers ++ wagerTriggers)
-      let settled := gspRun queued
-      let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      let settled := processGameStateWithDeaths queued
+      let triggers := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
       { settled with pending := triggers ++ next }
 
 /-- The damage kind carried by a damage-prevention continuation. -/
@@ -1773,9 +1828,10 @@ def afterPermanentEntry (s : GameState) (triggers : List PendingTrigger) (rest :
 def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
     (events : List Event) (rest : List Frame) : GameState :=
   let triggers := permanentEntryTriggers s info.fromArsenal events
-  let queued := queueCardTriggers s (defenseReactionTriggers s info events)
+  let queued := queueCardTriggers s
+    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
   let cleared := { queued with layerMeta := queued.layerMeta.erase layerId.n }
-  afterPermanentEntry (gspRun cleared) triggers rest
+  afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
 
 /-- Read the supported single, required hand-card cost (CR 5.1.9). -/
 def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
@@ -1861,11 +1917,31 @@ def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p 
       effect.controller == p && !filter.isWeaponAttack && cardFaceMatches filter face
     | _, _ => false
 
+/-- A reaction card triggers each link observer only for that player's first paid card (CR 5.1.10). -/
+def firstReactionCardPlayTriggers (s : GameState) (player : PlayerId) : List (PendingTrigger × Bool) :=
+  match s.combat.bind CombatChain.activeLink? with
+  | none => []
+  | some link =>
+    if link.reactionCardPlayers.contains player then []
+    else match link.attack with
+      | none => []
+      | some source =>
+        matchingCardTriggers s source link.attacker link.playedFromArsenal
+          (activeAttackPrintedAbilities s source) fun trigger cond =>
+            trigger == .onFirstReactionCardPlay &&
+              cond.all (evalCondition s link.attacker source link.playedFromArsenal)
+
 /-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
-def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool) : Option CombatChain :=
-  if !isAttackReaction then s.combat else
+def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
+    (isReactionCard : Bool := false) : Option CombatChain :=
+  if !isAttackReaction && !isReactionCard then s.combat else
     s.combat.map fun chain => chain.updateActiveLink fun link =>
-      if link.attacker == p then { link with attackReactionUsed := true } else link
+      let paid := if isAttackReaction && link.attacker == p then
+        { link with attackReactionUsed := true, attackReactionCount := link.attackReactionCount + 1 }
+        else link
+      if isReactionCard then
+        { paid with reactionCardPlayers := insertUnique p paid.reactionCardPlayers }
+      else paid
 
 /-- Finalize a paid layer, then stack triggers queued during play and return priority (CR 5.1.10, 6.6.6). -/
 def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
@@ -1948,6 +2024,9 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
       match trigger.watch with
       | .nextActionCardThisTurn turn minCost =>
         turn == s.turn && paidActionCost.any (fun cost => decide (minCost ≤ cost))
+      | .nextBanishedCardThisTurn turn filter =>
+        turn == s.turn && updatedInfo.fromBanished &&
+          card.any (fun definition => cardFaceMatches filter (announcedFace s layerId definition.front))
       | _ => false
   let delayed := firing.map fun trigger =>
     ({ id := trigger.id, source := trigger.source
@@ -1955,13 +2034,16 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
        controller := trigger.controller, effect := trigger.effect : PendingTrigger }, false)
   let newTriggers := playedCardTriggers s layerId p fromArsenal ++
     (variablePaymentTrigger s p layerId fromArsenal).toList ++ arenaAttackPlayTriggers s layerId p
+  let attackReaction := card.any (fun definition => definition.front.hasType .attackReaction)
+  let reaction := attackReaction || card.any (fun definition => definition.front.hasType .defenseReaction)
+  let reactionTriggers := if reaction then firstReactionCardPlayTriggers s p else []
   let queued := queueCardTriggers s
-    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p ++ delayed)
+    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p ++ delayed ++ reactionTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
   { s with
-    combat := combatAfterPayment s p (card.any (fun definition => definition.front.hasType .attackReaction))
+    combat := combatAfterPayment s p attackReaction reaction
     activeEffects := effects
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := waiting
@@ -1983,9 +2065,16 @@ def finishBoostedPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArse
     (modeIdx : Option Nat) (rest : List Frame) : GameState × List Event :=
   let (boosted, goAgain, events) := applyBoost s p false
   let paid := if events.isEmpty then none else some goAgain
-  let boostBanished := events.findSome? fun
-    | .banished _ id false _ => boosted.objectFace? id
+  let banishedId := events.findSome? fun
+    | .banished _ id false _ => some id
     | _ => none
+  let boostBanished := banishedId.bind boosted.objectFace?
+  let banishedTriggers := banishedId.toList.flatMap fun id =>
+    let abilities := ((boosted.objectFace? id).map (·.abilities)).getD []
+    if (boosted.characteristics id).any (fun chars => !chars.abilitiesLost) then
+      matchingCardTriggers boosted id p false abilities fun trigger condition =>
+        trigger == .onBanishedForBoost && condition.all (evalCondition boosted p id false)
+    else []
   let delayed := boosted.delayedTriggers.filterMap fun trigger =>
     if paid.isSome && trigger.controller == p && trigger.watch == .boostThisTurn boosted.turn then
       let pending : PendingTrigger :=
@@ -1997,7 +2086,7 @@ def finishBoostedPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArse
       some (pending, false)
     else none
   let installed := if paid.isSome then installedCardTriggers boosted p (· == .onBoost) else []
-  let queued := queueCardTriggers boosted (delayed ++ installed)
+  let queued := queueCardTriggers boosted (delayed ++ installed ++ banishedTriggers)
   (finishPaidPlay queued p layerId fromArsenal modeIdx rest none paid boostBanished, events)
 
 /-- The declarations and payment for a supported activated ability (CR 5.2.2). -/
@@ -2590,6 +2679,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         if card.splitRight.isSome then some (meldEffectiveCost card mode) else none
       let printedCost := match selected with
         | some c => modifiedCardPlayCost s p c (banishedDiscount := discount) (baseCost := baseCost)
+            (fromBanished := fromBanished)
         | none => {}
       let instantSpeed := asInstant || canPlayFromBanished s p id true
       let timed (value : AssetCost) : AssetCost :=
@@ -2597,7 +2687,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let canGate := canRuneGate s p id
       let mustGate := canGate && !hasBanishedPlayPermission s p id
       let gatedCost := selected.map fun card => timed (modifiedCardPlayCost s p card
-        (replaceBaseResources := true) (baseCost := baseCost))
+        (replaceBaseResources := true) (baseCost := baseCost) (fromBanished := fromBanished))
       let cost := if mustGate then gatedCost.getD (timed printedCost) else timed printedCost
       let modes := match selected with | some c => cardModeCount c | none => 0
       let isAtkCard := match selected with
@@ -2780,7 +2870,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           if !accept then cost
           else match info.banishedResourceDiscount, s.cardDefOf? layerId with
           | d + 1, some card =>
-            { modifiedCardPlayCost s p card n (d + 1) with actionPoints := cost.actionPoints }
+            { modifiedCardPlayCost s p card n (d + 1) (fromBanished := info.fromBanished) with
+              actionPoints := cost.actionPoints }
           | _, _ => { cost with resources := cost.resources + n }
         | .boost | .charge => cost
         | .handCardInsteadOfResources adjusted | .runeGate adjusted => if accept then adjusted else cost
@@ -2810,7 +2901,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let total := match amount, s.cardDefOf? layerId with
         | some x, some card =>
           { modifiedCardPlayCost s p card (x * max 1 card.front.xCostFactor)
-              info.banishedResourceDiscount with
+              info.banishedResourceDiscount (fromBanished := info.fromBanished) with
             actionPoints := cost.actionPoints }
         | _, _ => cost
       some ({ s with
@@ -3306,8 +3397,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       | none => false
     if phantasmHit then
       let (s1, es) := applyPhantasmClose s
-      let s2 := gspRun s1
-      some ({ s2 with pending := .priority tp 0 :: rest }, es)
+      let s2 := processGameStateWithDeaths (queueArenaDepartures s s1 es)
+      let flush := if s2.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      some ({ s2 with pending := flush ++ (.priority tp 0 :: rest) }, es)
     else
       let cc' := s.combat.map fun cc => { cc with step := .reaction }
       some ({ s with
@@ -3353,13 +3445,14 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := rest }, [])
   | .combatStep .close _ :: rest =>
     let (s1, es) := closeCombatChainStep s
-    let s2 := gspRun (queueArenaDepartures s s1 es)
+    let s2 := processGameStateWithDeaths (queueArenaDepartures s s1 es)
     let tp := s2.active.getD ⟨0⟩
     let flush := if s2.pendingTriggers.isEmpty then [] else [.flushTriggers]
     some ({ s2 with pending := flush ++ (.priority tp 0 :: rest) }, es)
   | .gameStateProcess :: rest =>
-    let s1 := gspRun s
-    some ({ s1 with pending := rest }, [])
+    let s1 := processGameStateWithDeaths s
+    let flush := if s.pendingTriggers.length < s1.pendingTriggers.length then [.flushTriggers] else []
+    some ({ s1 with pending := flush ++ rest }, [])
   | .run ctrl src fromArsenal env todo :: rest =>
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
     some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s), ran.2)
@@ -3399,7 +3492,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn
-        | .nextActionCardThisTurn turn _ | .contractCompletedThisTurn turn _ => turn != s.turn
+        | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
+        | .contractCompletedThisTurn turn _ => turn != s.turn
         | _ => true
       banishedSixPowerThisTurn := []
       discardedSixPowerThisTurn := []

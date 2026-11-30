@@ -377,7 +377,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
     | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl, id⟩
@@ -574,6 +574,20 @@ theorem timeLimitBounded_gspRun_pending {deadline : Nat} {s s1 : GameState}
   exact timeLimitBounded_of_eq hb (hg.1.trans ht) (hg.2.trans htourn)
     (fun hr => hres (gspRun_result_none hr))
 
+private theorem processGameStateWithDeaths_ttr (s : GameState) :
+    let next := processGameStateWithDeaths s
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+  have fields := gspRun_turn_tournament s
+  exact ⟨fields.1, fields.2, fun hr => gspRun_result_none hr⟩
+
+private theorem timeLimitBounded_processGameStateWithDeaths {deadline : Nat} {s s1 : GameState}
+    (hb : TimeLimitBounded deadline s)
+    (ht : s1.turn = s.turn) (htourn : s1.tournament = s.tournament)
+    (hres : s1.result = none → s.result = none) (pending : List Frame) :
+    TimeLimitBounded deadline { processGameStateWithDeaths s1 with pending } := by
+  have fields := processGameStateWithDeaths_ttr s1
+  exact timeLimitBounded_of_eq hb (fields.1.trans ht) (fields.2.1.trans htourn) (hres ∘ fields.2.2)
+
 set_option maxHeartbeats 600000 in
 private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}
@@ -672,10 +686,7 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
   · dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
-    · refine ⟨(gspRun_turn_tournament _).1, (gspRun_turn_tournament _).2, ?_⟩
-      intro hr
-      have withoutResult := gspRun_result_none hr
-      exact withoutResult
+    · exact processGameStateWithDeaths_ttr _
 
 set_option maxHeartbeats 600000 in
 private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
@@ -757,13 +768,14 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     (info : LayerInfo) (events : List Event) (rest : List Frame) :
     let next := finishResolvedLayer s layer info events rest
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
-  let queued := queueCardTriggers s (defenseReactionTriggers s info events)
+  let queued := queueCardTriggers s
+    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
   let cleared : GameState := { queued with layerMeta := queued.layerMeta.erase layer.n }
   let triggers := permanentEntryTriggers s info.fromArsenal events
-  have hg := gspRun_turn_tournament cleared
-  have ha := afterPermanentEntry_turn_tournament_result (gspRun cleared) triggers rest
-  exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2,
-    fun noneResult => gspRun_result_none (s := cleared) (ha.2.2.symm.trans noneResult)⟩
+  have hg := processGameStateWithDeaths_ttr cleared
+  have ha := afterPermanentEntry_turn_tournament_result (processGameStateWithDeaths cleared) triggers rest
+  exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2.1,
+    fun noneResult => hg.2.2 (ha.2.2.symm.trans noneResult)⟩
 
 private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none) :
@@ -1068,9 +1080,13 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     | some _ =>
       rw [hact] at h; dsimp only at h
       split at h
-      · have hph_ttr := applyPhantasmClose_ttr s
+      · let closed := applyPhantasmClose s
+        let queued := queueArenaDepartures s closed.1 closed.2
+        have hph_ttr : queued.turn = s.turn ∧ queued.tournament = s.tournament ∧
+            queued.result = s.result := applyPhantasmClose_ttr s
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        exact timeLimitBounded_gspRun_pending hb hph_ttr.1 hph_ttr.2.1 (fun hr => hph_ttr.2.2 ▸ hr) _
+        exact timeLimitBounded_processGameStateWithDeaths (s1 := queued) hb hph_ttr.1 hph_ttr.2.1
+          (fun hr => hph_ttr.2.2 ▸ hr) _
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
   · -- combatStep .damage
@@ -1130,13 +1146,13 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       rw [hcc] at h; dsimp only at h
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       let queued := queueArenaDepartures s s1 es1
-      have hg := gspRun_turn_tournament queued
-      exact timeLimitBounded_of_eq hb (hg.1.trans hc1.1) (hg.2.trans hc1.2.1)
-        (fun hr => hc1.2.2 ▸ gspRun_result_none (s := queued) hr)
+      have hg := processGameStateWithDeaths_ttr queued
+      exact timeLimitBounded_of_eq hb (hg.1.trans hc1.1) (hg.2.1.trans hc1.2.1)
+        (fun hr => hc1.2.2 ▸ hg.2.2 hr)
   · -- gameStateProcess
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    have hg := gspRun_turn_tournament s
-    exact timeLimitBounded_of_eq hb hg.1 hg.2 (fun hr => gspRun_result_none hr)
+    have hg := processGameStateWithDeaths_ttr s
+    exact timeLimitBounded_of_eq hb hg.1 hg.2.1 hg.2.2
   · -- run
     rename_i ctrl src fa env todo rest _
     simp only [Option.some.injEq] at h

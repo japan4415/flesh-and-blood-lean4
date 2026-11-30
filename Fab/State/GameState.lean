@@ -828,6 +828,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.precedingAttackHasSupertype _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.controlledChainLinksGe _ _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.controlledChainLinksGe _ _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some .precedingAttackHit) .self_ (.addPower (.const amount)) =>
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
     | .static_ (some (condition@(.controlledPermanentCountGe _ _))) .self_ (.grantKeyword keyword) =>
@@ -840,6 +844,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const amount)) =>
       some (Condition.attackReactionUsedOnLink, EffectOp.addPower amount)
+    | .static_ (some condition@(.attackReactionsAtLeast _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some .attackingMarkedHero) .self_ (.addPower (.const amount)) =>
       some (Condition.attackingMarkedHero, EffectOp.addPower amount)
     | .static_ (some condition@(.controllerInfected)) .self_ (.addPower (.const amount)) =>
@@ -900,6 +906,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .playedFromBanished => s.playedCardFromBanished id
           | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
           | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
+          | .controlledChainLinksGe supertype minimum =>
+            ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+              decide (minimum ≤ s.controlledChainLinkCount base.controller supertype)
           | .precedingAttackHit =>
             (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
           | .controlledPermanentCountGe filter count =>
@@ -915,6 +924,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .attackReactionUsedOnLink =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
               link.attack == some id && link.attackReactionUsed)
+          | .attackReactionsAtLeast minimum =>
+            (s.combat.bind CombatChain.activeLink?).any (fun link =>
+              link.attack == some id && decide (minimum ≤ link.attackReactionCount))
           | .attackingMarkedHero =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
               link.attack == some id && isPlayerMarked s link.defender)
