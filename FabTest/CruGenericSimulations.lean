@@ -239,4 +239,223 @@ private def restrictPowerScenario : Option Bool := do
 
 #guard restrictPowerScenario == some true
 
+-- CRU183–CRU185 load each eligible hero's top card face down on hit.
+-- Playing the attack from arsenal grants Go Again even on a miss (CR 3.3, 7.5, 8.3.5).
+private def loadTopIntoEmptyArsenals (state : GameState) (hit : Bool) : GameState :=
+  if !hit then state else
+    (allPlayers state.playerCount).foldl (fun board player =>
+      let arsenal := Zone.player player .arsenal
+      if !(board.zone arsenal).isEmpty then board else
+        match (board.zone (.player player .deck)).head? with
+        | none => board
+        | some top => ((moveObj board top arsenal .top true).map Prod.fst).getD board) state
+
+private def sharedArsenalScenario (power : Int) (fromArsenal hits occupied : Bool) : Option Bool := do
+  let base := attackFixture "Test arsenal-loading attack" power 0
+  let body := Effect.ifThen .playedFromArsenal
+    (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop
+  let attack := { base with front := { base.front with playEffect := some { body } } }
+  let card (name : String) : CardDef :=
+    { id := ⟨name⟩, front := { name, types := [.action] } }
+  let mine := card "Test attacker's top card"
+  let other := card "Test defender's top card"
+  let incumbent := card "Test occupied arsenal"
+  let start := table [attack, mine, other, incumbent]
+  let (withMine, topMine) ← placeCard start payer .deck mine
+  let (withOther, topOther) ← placeCard withMine opponent .deck other
+  let ready ← if occupied then (placeCard withOther opponent .arsenal incumbent).map Prod.fst
+    else some withOther
+  let (withAttack, id) ← placeCard ready payer (if fromArsenal then .arsenal else .hand) attack
+  let defending ← startAttack withAttack id
+  let shielded := if hits then defending else
+    (execPrim defending opponent id [] (.preventDamageOnce .controller (.const power))).1
+  let damaged ← dealCombatDamage shielded
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let resolved := loadTopIntoEmptyArsenals damaged link.hit
+  let done ← runActions resolved passBoth
+  let knows (player : PlayerId) (card : CardDef) :=
+    (done.zone (.player player .arsenal)).any fun id =>
+      (done.obj? id).any (·.faceDown) && (done.cardDefOf? id).any (·.id == card.id)
+  let (withoutDeck, _) ← moveObj damaged topMine (.player payer .graveyard)
+  let empty := loadTopIntoEmptyArsenals withoutDeck true
+  return link.hit == hits && link.playedFromArsenal == fromArsenal &&
+    linkHasKeyword done link .goAgain == fromArsenal &&
+    (done.poolOf payer).actionPoints == (if fromArsenal then 1 else 0) &&
+    knows payer mine == hits && knows opponent other == (hits && !occupied) &&
+    (done.zone (.player payer .deck)).contains topMine == !hits &&
+    (done.zone (.player opponent .deck)).contains topOther == (!hits || occupied) &&
+    (done.zone (.player opponent .arsenal)).length == (if hits || occupied then 1 else 0) &&
+    (empty.zone (.player payer .arsenal)).isEmpty
+
+#guard sharedArsenalScenario 3 true true false == some true
+#guard sharedArsenalScenario 2 false true true == some true
+#guard sharedArsenalScenario 1 true true true == some true
+#guard sharedArsenalScenario 3 true false false == some true
+
+private def treasure (name : String) (abilities : List Ability := []) : CardDef :=
+  { id := ⟨name⟩, front := { name, types := [.token], subtypes := [.item], abilities } }
+
+private def copper : CardDef :=
+  treasure "Test copper treasure" [.activated .action false { actionPoints := 1, resources := 4 }
+    [{ cost := .destroySelf }] none true { body := .prim (.draw .controller (.const 1)) }]
+
+private def silver : CardDef := treasure "Test silver treasure"
+private def gold : CardDef := treasure "Test gold treasure"
+
+-- CRU188 replaces the entire resource payment with one exact treasure
+-- alternative while retaining the action point cost (CR 5.1.3, 5.1.7).
+private def treasurePayment (state : GameState) (selection : List ObjId) : Option GameState := do
+  let legal (token : CardDef) (quantity : Nat) :=
+    selection.length == quantity && selection.all fun id =>
+      (state.locate id).any (·.isArena) &&
+      (state.obj? id).any (fun obj => obj.kind == .token token.id && !obj.faceDown) &&
+      (state.characteristics id).any (·.controller == payer)
+  if selection.eraseDups != selection ||
+      !(legal copper 4 || legal silver 2 || legal gold 1) then none
+  else some (destroyManyObjs state selection).1
+
+private def treasureDrawScenario (paidWith : Option CardDef) (needed : Nat) : Option Bool := do
+  let nominal : CardDef :=
+    { id := ⟨"simulation-alternative-treasure-action"⟩
+      front := { name := "Test treasure action", types := [.action], keywords := [.goAgain]
+                 cost := some { actionPoints := 1, resources := 4 }
+                 playEffect := some { body := .prim (.draw .controller (.const 2)) } } }
+  let filler := attackFixture "Test drawn card" 1 0
+  let start := table [nominal, copper, silver, gold, filler]
+  let own := createTokens (createTokens (createTokens start payer copper.id 4) payer silver.id 2)
+    payer gold.id 1
+  let both := createTokens own opponent gold.id 1
+  let (withDeck, _) ← placeCard both payer .deck filler
+  let (holding, _) ← placeCard withDeck payer .deck filler
+  let (ready, id) ← placeInHand holding payer nominal
+  let arena := Zone.player payer .permanent
+  let belongs (state : GameState) (id : ObjId) (card : CardDef) :=
+    (state.cardDefOf? id).any (·.id == card.id)
+  let ownByKind (kind : CardDef) := (ready.zone arena).filter fun id => belongs ready id kind
+  let other ← (ready.zone (.player opponent .permanent)).head?
+  let ownCopper ← (ownByKind copper).head?
+  let ownSilver ← (ownByKind silver).head?
+  let funded : GameState ← match paidWith with
+    | none => some (ready.setPool payer { actionPoints := 1, resources := 4 })
+    | some tokens => do
+      let prepaid ← treasurePayment ready (ownByKind tokens)
+      let paid := { nominal with front := { nominal.front with cost := some { actionPoints := 1 } } }
+      let register := { prepaid with cards := ⟨paid :: prepaid.cards.cards.filter (·.id != nominal.id)⟩ }
+      some (register.setPool payer { actionPoints := 1 })
+  let consuming ← runActions funded [⟨.player payer, .playCard id⟩]
+  let resolved ← runActions consuming passBoth
+  return (treasurePayment ready [other]).isNone &&
+    (treasurePayment ready [ownCopper, ownSilver]).isNone &&
+    (treasurePayment ready [ownSilver, ownSilver]).isNone &&
+    (treasurePayment ready ((ownByKind copper).take 3)).isNone &&
+    (consuming.zone arena).length == 7 - needed &&
+    consuming.zone (.player opponent .permanent) == [other] &&
+    (consuming.zone (.player payer .hand)).isEmpty &&
+    (consuming.poolOf payer).actionPoints == 0 && (consuming.poolOf payer).resources == 0 &&
+    (resolved.zone (.player payer .hand)).length == 2 && (resolved.poolOf payer).actionPoints == 1
+
+#guard treasureDrawScenario none 0 == some true
+#guard treasureDrawScenario (some copper) 4 == some true
+#guard treasureDrawScenario (some silver) 2 == some true
+#guard treasureDrawScenario (some gold) 1 == some true
+
+-- CRU189–CRU191 enhance one selected defending attack action card
+-- with the strip-specific amount of defense (CR 6.2, 7.3, 7.4).
+private def raiseChosenDefense (state : GameState) (source target : ObjId) (bonus : Int) :
+    Option GameState := do
+  let link ← state.combat.bind CombatChain.activeLink?
+  let chars ← state.characteristics target
+  if !link.defending.contains target || state.locate target != some .combatChain ||
+      !chars.types.contains .action || !chars.subtypes.contains .attack then none
+  else
+    let id := state.nextTimestamp
+    let effect : ContinuousEffect :=
+      { id, source, controller := opponent, target := .obj target, op := .addDefense bonus
+        timestamp := ⟨id⟩, duration := .thisChainLink }
+    return { state with activeEffects := state.activeEffects ++ [effect], nextTimestamp := id + 1 }
+
+private def targetedDefenseScenario (bonus : Int) : Option Bool := do
+  let attack := attackFixture "Test heavy attack" 10 0
+  let blocker := attackFixture "Test attack action that defends" 2 0
+  let armor : CardDef :=
+    { id := ⟨"simulation-defense-bonus-armor"⟩
+      front := { name := "Test equipment", types := [.equipment], subtypes := [.head], defense := some 2 } }
+  let instant : CardDef :=
+    { id := ⟨"simulation-targeted-defense-instant"⟩
+      front := { name := "Test defense boost", types := [.instant] } }
+  let start := table [attack, blocker, armor, instant]
+  let (withAttack, id) ← placeInHand start payer attack
+  let (withBlocker, defender) ← placeInHand withAttack opponent blocker
+  let (withSecond, notDefending) ← placeInHand withBlocker opponent blocker
+  let (withArmor, armorId) ← placeCard withSecond opponent .head armor
+  let (ready, instantId) ← placeInHand withArmor opponent instant
+  let defending ← startAttack ready id
+  let reacting ← runActions defending
+    ([⟨.player opponent, .defendCard defender⟩, ⟨.player opponent, .defendCard armorId⟩,
+      ⟨.player opponent, .defendDone⟩] ++ passBoth)
+  let played ← runActions reacting [⟨.player payer, .pass⟩, ⟨.player opponent, .playCard instantId⟩]
+  let source ← (played.zone .stack).head?
+  let resolved ← runActions played passBoth.reverse
+  let current ← resolved.combat.bind CombatChain.activeLink?
+  let defendingCard ← current.defendingFromHand.head?
+  let raised ← raiseChosenDefense resolved source defendingCard bonus
+  let damaged ← runActions raised passBoth
+  let final ← damaged.combat.bind CombatChain.activeLink?
+  let (lost, _) ← moveObj resolved defendingCard (.player opponent .graveyard)
+  return (raiseChosenDefense resolved source notDefending bonus).isNone &&
+    (raiseChosenDefense resolved source armorId bonus).isNone &&
+    (raiseChosenDefense lost source defendingCard bonus).isNone &&
+    objEffectiveDefense raised defendingCard == some (3 + bonus) &&
+    objEffectiveDefense raised armorId == some 2 &&
+    linkAttackPower raised current == 10 && final.damageDealt == (5 - bonus).toNat &&
+    objEffectiveDefense (raised.expireEffects .thisChainLink) defendingCard == some 3
+
+#guard targetedDefenseScenario 4 == some true
+#guard targetedDefenseScenario 3 == some true
+#guard targetedDefenseScenario 2 == some true
+
+-- CRU192–CRU193 exercise printed cost, power and defense with no
+-- additional attack effect (CR 5.1, 7.3, 7.5).
+private def basicAttackScenario (power : Int) : Option Bool := do
+  let attack := attackFixture "Test plain resource attack" power 2
+  let (withAttacker, attacker) ← placeInHand (table [attack]) payer attack
+  let (ready, blocker) ← placeInHand withAttacker opponent attack
+  let defending ← startAttack ready attacker
+  let blocked ← runActions defending [⟨.player opponent, .defendCard blocker⟩]
+  let damaged ← dealCombatDamage blocked
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let finished ← runActions damaged passBoth
+  return (damaged.poolOf payer).resources == 4 && linkTotalDefense damaged link == 3 &&
+    linkAttackPower damaged link == power.toNat && link.damageDealt == (power - 3).toNat &&
+    damaged.pendingTriggers.isEmpty && (finished.poolOf payer).actionPoints == 0
+
+#guard basicAttackScenario 6 == some true
+#guard basicAttackScenario 5 == some true
+
+-- CRU197 pays resources and sacrifices the selected token before the draw.
+-- Separate tokens can be spent sequentially in the same turn (CR 5.2, 8.3.5, 8.5.2).
+private def spendCopperScenario : Option Bool := do
+  let top := attackFixture "Test copper draw" 1 0
+  let funded := (table [top, copper]).setPool payer { actionPoints := 1, resources := 8 }
+  let tokens := createTokens funded payer copper.id 2
+  let (withDeck, _) ← placeCard tokens payer .deck top
+  let (ready, _) ← placeCard withDeck payer .deck top
+  let zone := Zone.player payer .permanent
+  let [first, second] ← some (ready.zone zone) | none
+  let use (id : ObjId) : Action := ⟨.player payer, .activateAbility id 0 none⟩
+  let paid ← runActions ready [use first]
+  let drew ← runActions paid passBoth
+  let next ← runActions drew [use second]
+  let finished ← runActions next passBoth
+  let short := ready.setPool payer { actionPoints := 1, resources := 3 }
+  return !(legalActions short).contains (use first) &&
+    paid.zone zone == [second] && (paid.poolOf payer).resources == 4 &&
+    (paid.poolOf payer).actionPoints == 0 && (paid.zone (.player payer .hand)).isEmpty &&
+    (drew.zone (.player payer .hand)).length == 1 && (drew.poolOf payer).actionPoints == 1 &&
+    !(legalActions drew).contains (use first) && (legalActions drew).contains (use second) &&
+    (finished.zone zone).isEmpty && (finished.zone (.player payer .hand)).length == 2 &&
+    (finished.poolOf payer).resources == 0 && (finished.poolOf payer).actionPoints == 1
+
+#guard spendCopperScenario == some true
+
 end FabTest.CruGenericSimulations
