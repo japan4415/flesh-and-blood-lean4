@@ -1,7 +1,7 @@
 module
 
-import Fab.Engine.Step
-meta import Fab.Engine.Step
+import FabTest.CruSimulationFixtures
+meta import FabTest.CruSimulationFixtures
 
 /-!
 # Crucible of War rule simulations
@@ -12,10 +12,7 @@ Lean interpreter. Collector numbers identify the source of each scenario.
 
 namespace FabTest.CruRuleSimulations
 
-open Fab
-
-private def payer : PlayerId := ⟨0⟩
-private def opponent : PlayerId := ⟨1⟩
+open Fab FabTest.CruSimulationFixtures
 
 private def payment : CardDef :=
   { id := ⟨"simulation-payment"⟩
@@ -31,19 +28,6 @@ private def resource (abilities : List Ability) : CardDef :=
   { id := ⟨"simulation-resource"⟩
     front := { name := "Three-resource card", types := [.resource], color := some .blue
                pitch := some 3, abilities := abilities } }
-
-private def placeCard (state : GameState) (player : PlayerId) (zone : ZoneKind) (card : CardDef) :
-    Option (GameState × ObjId) :=
-  addObject state (.player player zone)
-    { kind := .card ⟨state.nextId⟩ card.id, owner := player, controller := player
-      timestamp := ⟨0⟩ } .top
-
-private def placeInHand (state : GameState) (player : PlayerId) (card : CardDef) :
-    Option (GameState × ObjId) :=
-  placeCard state player .hand card
-
-private def runActions (state : GameState) (actions : List Action) : Option GameState :=
-  actions.foldlM (fun current action => ((step 64 current action).toOption).map Prod.fst) state
 
 private def payWith (pitchedCard : CardDef) : Option GameState := do
   let state : GameState :=
@@ -393,8 +377,6 @@ private def selectItemsAfterRoll : Option Bool := do
       result.zone (.player opponent .head) == [helmet] && (result.poolOf payer).actionPoints == 1)
 
 #guard selectItemsAfterRoll == some true
-
-private def passBoth : List Action := [⟨.player payer, .pass⟩, ⟨.player opponent, .pass⟩]
 
 private def grantActiveAttack (state : GameState) (keyword : KeywordInst) : GameState :=
   { state with combat := state.combat.map fun chain =>

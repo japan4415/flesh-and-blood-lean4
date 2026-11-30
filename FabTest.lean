@@ -24,6 +24,7 @@ public import FabTest.EarlyCards
 public import FabTest.SilverAge
 public import FabTest.CruCatalog
 public import FabTest.CruRuleSimulations
+public import FabTest.CruGuardianSimulations
 
 /-!
 # FabTest
