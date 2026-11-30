@@ -166,8 +166,96 @@ def IAR_142_Y : CardDef :=
 def IAR_143_B : CardDef :=
   { otherworldlySins IAR_143_B_meta 1 with status := .full }
 
+/-- Discard a Runic attack at instant speed to create a Runechant. -/
+def runicDiscard (base : CardDef) : CardDef :=
+  WTR.draftCard base [.discardFromHand { body := .prim (.createToken .controller ARC.runechantToken.id 1) }]
+
+/-- The attack can be played from its owner's face-up banished cards while retaining Blood Debt. -/
+def gloomblade (base : CardDef) (more : List Ability := []) : CardDef :=
+  WTR.draftCard base (.static_ none .self_ .playableFromBanished :: more)
+
+/-- Murmuring Gloomblade creates a Runechant when it attacks and again if it hits. -/
+def murmuringGloomblade (base : CardDef) : CardDef :=
+  let chant : EffectDef := { body := .prim (.createToken .controller ARC.runechantToken.id 1) }
+  gloomblade base [.triggered .onAttack false none none chant, .triggered .onHit false none none chant]
+
+/-- Runic Disposition, red. -/
+def IAR_146_R : CardDef := { runicDiscard IAR_146_R_meta with status := .full }
+
+/-- Runic Disposition, yellow. -/
+def IAR_147_Y : CardDef := { runicDiscard IAR_147_Y_meta with status := .full }
+
+/-- Runic Disposition, blue. -/
+def IAR_148_B : CardDef := { runicDiscard IAR_148_B_meta with status := .full }
+
+/-- Runic Reaving, red. -/
+def IAR_149_R : CardDef := { runicDiscard IAR_149_R_meta with status := .full }
+
+/-- Runic Reaving, yellow. -/
+def IAR_150_Y : CardDef := { runicDiscard IAR_150_Y_meta with status := .full }
+
+/-- Runic Reaving, blue. -/
+def IAR_151_B : CardDef := { runicDiscard IAR_151_B_meta with status := .full }
+
+/-- Demonbound Gloomblade, red. -/
+def IAR_126_R : CardDef := { gloomblade IAR_126_R_meta with status := .full }
+
+/-- Demonbound Gloomblade, yellow. -/
+def IAR_127_Y : CardDef := { gloomblade IAR_127_Y_meta with status := .full }
+
+/-- Demonbound Gloomblade, blue. -/
+def IAR_128_B : CardDef := { gloomblade IAR_128_B_meta with status := .full }
+
+/-- Murmuring Gloomblade, red. -/
+def IAR_132_R : CardDef := { murmuringGloomblade IAR_132_R_meta with status := .full }
+
+/-- Murmuring Gloomblade, yellow. -/
+def IAR_133_Y : CardDef := { murmuringGloomblade IAR_133_Y_meta with status := .full }
+
+/-- Murmuring Gloomblade, blue. -/
+def IAR_134_B : CardDef := { murmuringGloomblade IAR_134_B_meta with status := .full }
+
+/-- Prepare the next Shadow attack and retain the printed Go Again of the action. -/
+def abyssal (base : CardDef) (mod : ContinuousMod) : CardDef :=
+  let filter : CardFilter := { supertypes := [.talent .shadow] }
+  let card := WTR.draftCard base [.static_ none .self_ .playableFromBanished]
+    (some { body := .grant (.nextAttack filter) mod .thisTurn })
+  if card.front.keywords.contains .goAgain then card else
+    { card with front := { card.front with keywords := .goAgain :: card.front.keywords } }
+
+/-- Abyssal Bite adds one power to the next Shadow attack. -/
+def IAR_206_B : CardDef := { abyssal IAR_206_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Abyssal Force gives Overpower to the next Shadow attack. -/
+def IAR_207_B : CardDef := { abyssal IAR_207_B_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Abyssal Rush grants a hit ability that earns Go Again for the next Shadow attack. -/
+def IAR_208_B : CardDef := { abyssal IAR_208_B_meta
+    (.grantTrigger .onHit none (.grant .self_ (.grantKeyword .goAgain) .thisChainLink)) with status := .full }
+
+/-- A Zombie discarded on attack strengthens the controller's next attack. -/
+def boneMass (base : CardDef) : CardDef :=
+  let zombie : CardFilter := { subtypes := [.zombie] }
+  let reward : Effect := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn
+  let pay := Effect.discardChosen .controller zombie zombie reward .nop
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.zoneCountGe .controller .hand zombie 1) (.may pay .nop) .nop }]
+
+/-- Bone Mass, red. -/
+def IAR_072_R : CardDef := { boneMass IAR_072_R_meta with status := .full }
+
+/-- Bone Mass, yellow. -/
+def IAR_073_Y : CardDef := { boneMass IAR_073_Y_meta with status := .full }
+
+/-- Bone Mass, blue. -/
+def IAR_074_B : CardDef := { boneMass IAR_074_B_meta with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_072_R, IAR_073_Y, IAR_074_B,
+  IAR_206_B, IAR_207_B, IAR_208_B,
+  IAR_146_R, IAR_147_Y, IAR_148_B, IAR_149_R, IAR_150_Y, IAR_151_B,
+  IAR_126_R, IAR_127_Y, IAR_128_B, IAR_132_R, IAR_133_Y, IAR_134_B,
   IAR_141_R, IAR_142_Y, IAR_143_B,
   IAR_050_R, IAR_051_Y, IAR_052_B,
   IAR_109, IAR_233_R, IAR_234_Y, IAR_235_B, IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,

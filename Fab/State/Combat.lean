@@ -88,6 +88,8 @@ structure ChainLink where
   attackLki : LkiSnapshot
   /-- Face of the last card discarded to pay for this attack (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
+  /-- Face of the card banished for this attack's Boost cost (CR 8.3.9). -/
+  boostBanishedForPlay : Option CardFace := none
   /-- Whether the optional additional cost of the attack was paid. -/
   additionalCostPaid : Bool := false
   /-- Temporary power `{p}` modifier granted to this chain link (Attack Reactions, Combo buffs). -/

@@ -268,8 +268,47 @@ def OUT_166_Y : CardDef := { toxicity OUT_166_Y_meta 4 with status := .full }
 /-- Toxicity, blue. -/
 def OUT_167_B : CardDef := { toxicity OUT_167_B_meta 3 with status := .full }
 
+/-- The previous Head Jab enables this attack's hero-hit effect. -/
+def headJabHit (base : CardDef) (effect : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some (.prevChainLinkNamed "Head Jab")) { body := effect }]
+
+/-- A hit improves the next qualifying attack action card played on the same chain. -/
+def deadlyDuo (base : CardDef) : CardDef :=
+  let filter : CardFilter := { CardFilter.attackAction with maxPower := some 2 }
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .grant (.nextAttack filter) (.addPower (.const 2)) .thisCombatChain }]
+
+/-- Recoil, red. -/
+def OUT_059_R : CardDef := { headJabHit OUT_059_R_meta (.prim (.putHandOnDeck .defendingHero .top)) with status := .full }
+
+/-- Recoil, yellow. -/
+def OUT_060_Y : CardDef := { headJabHit OUT_060_Y_meta (.prim (.putHandOnDeck .defendingHero .top)) with status := .full }
+
+/-- Recoil, blue. -/
+def OUT_061_B : CardDef := { headJabHit OUT_061_B_meta (.prim (.putHandOnDeck .defendingHero .top)) with status := .full }
+
+/-- Deadly Duo, red. -/
+def OUT_071_R : CardDef := { deadlyDuo OUT_071_R_meta with status := .full }
+
+/-- Deadly Duo, yellow. -/
+def OUT_072_Y : CardDef := { deadlyDuo OUT_072_Y_meta with status := .full }
+
+/-- Deadly Duo, blue. -/
+def OUT_073_B : CardDef := { deadlyDuo OUT_073_B_meta with status := .full }
+
+/-- One-Two Punch, red. -/
+def OUT_080_R : CardDef := { headJabHit OUT_080_R_meta (.prim (.dealDamage .physical .defendingHero (.const 2))) with status := .full }
+
+/-- One-Two Punch, yellow. -/
+def OUT_081_Y : CardDef := { headJabHit OUT_081_Y_meta (.prim (.dealDamage .physical .defendingHero (.const 2))) with status := .full }
+
+/-- One-Two Punch, blue. -/
+def OUT_082_B : CardDef := { headJabHit OUT_082_B_meta (.prim (.dealDamage .physical .defendingHero (.const 2))) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_059_R, OUT_060_Y, OUT_061_B, OUT_071_R, OUT_072_Y, OUT_073_B,
+  OUT_080_R, OUT_081_Y, OUT_082_B,
   OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,
   OUT_015_R, OUT_016_Y, OUT_017_B, OUT_027_R, OUT_028_Y, OUT_029_B,
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,

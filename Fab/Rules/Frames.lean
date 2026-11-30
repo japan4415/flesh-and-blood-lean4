@@ -307,13 +307,6 @@ def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
   link.defender == p &&
     !(fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)
 
-/-- The printed abilities of a face-up attack card currently on the combat chain. -/
-def activeAttackPrintedAbilities (s : GameState) (id : ObjId) : List Ability :=
-  if (s.zone .combatChain).contains id && !(s.obj? id).any (·.faceDown) &&
-      !(s.characteristics id).any (·.abilitiesLost) then
-    ((s.objectFace? id).map (·.abilities)).getD []
-  else []
-
 /-- Whether a printed ability prohibits playing defense reactions to this specific link. -/
 def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) : Bool :=
   link.attack.any fun id =>
@@ -611,6 +604,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     match ability with
     | .static_ none .self_ (.modifyPlayCostPerPermanent permanent delta) =>
       total + delta * Int.ofNat (controlledPermanentCount s p permanent)
+    | .static_ (some (.controlledPermanentCountGe filter minimum)) .self_ (.modifyCost delta) =>
+      if minimum ≤ s.visibleControlledPermanentCount p filter then total + delta else total
     | _ => total) 0
 
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
@@ -1762,7 +1757,7 @@ def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool) 
 /-- Finalize a paid layer, then stack triggers queued during play and return priority (CR 5.1.10, 6.6.6). -/
 def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
-    (boostPaid : Option Bool := none) : GameState :=
+    (boostPaid : Option Bool := none) (boostBanished : Option CardFace := none) : GameState :=
   let card := s.cardDefOf? layerId
   let isAttack := card.any (fun c => c.front.hasSubtype .attack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
@@ -1792,6 +1787,8 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
         (fun info => info.payAdditionalResources || info.additionalCostPaid || info.variableResources.isSome)
       discardedForPlay := discarded
+      boostBanishedForPlay := boostBanished
+      attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackKeywords := if isAttack && hasBoostGoAgain then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList
@@ -1871,6 +1868,9 @@ def finishBoostedPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArse
     (modeIdx : Option Nat) (rest : List Frame) : GameState × List Event :=
   let (boosted, goAgain, events) := applyBoost s p false
   let paid := if events.isEmpty then none else some goAgain
+  let boostBanished := events.findSome? fun
+    | .banished _ id false _ => boosted.objectFace? id
+    | _ => none
   let delayed := boosted.delayedTriggers.filterMap fun trigger =>
     if paid.isSome && trigger.controller == p && trigger.watch == .boostThisTurn boosted.turn then
       let pending : PendingTrigger :=
@@ -1883,7 +1883,7 @@ def finishBoostedPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArse
     else none
   let installed := if paid.isSome then installedCardTriggers boosted p (· == .onBoost) else []
   let queued := queueCardTriggers boosted (delayed ++ installed)
-  (finishPaidPlay queued p layerId fromArsenal modeIdx rest none paid, events)
+  (finishPaidPlay queued p layerId fromArsenal modeIdx rest none paid boostBanished, events)
 
 /-- The declarations and payment for a supported activated ability (CR 5.2.2). -/
 structure ActivationPlan where
@@ -2160,6 +2160,13 @@ def payActivationSource (s : GameState) (payment : ActivationPayment) :
     let tapped ← payTapCost s player id
     let (paid, events) ← payActivationSourceCosts tapped payment
     some (paid, .tapped player id :: events)
+
+/-- Collect the Runechant used for Usurp before finishing card payment (CR 8.3.49). -/
+def usurpPaymentFrame? (s : GameState) (p : PlayerId) (layerId : ObjId) : Option Frame :=
+  match usurpChoices s p layerId with
+  | [] => none
+  | [only] => some (.run p layerId false [] [.prim (.payUsurp only)])
+  | choices => some (.chooseModal p layerId false [] (choices.map fun id => .prim (.payUsurp id)))
 
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
@@ -2913,6 +2920,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         match finishPaidActivation s1 p layerId payment rest with
         | some finished => some finished
         | none => some (rollbackPlay s rest, [])
+      else if let some choose := usurpPaymentFrame? s1 p layerId then
+        some ({ s1 with pending := choose :: .playPayCost p layerId fromArsenal modeIdx {} :: rest }, [])
       else if let some selected := (s.layerMeta.get? layerId.n).bind (·.graveyardCost) then
         let graveyard := Zone.player p .graveyard
         let banished := Zone.player p .banished

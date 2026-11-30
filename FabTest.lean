@@ -162,6 +162,12 @@ public import FabTest.RiseToTheChallengeSimulations
 public import FabTest.PrivateCardSelections
 public import FabTest.PrintedPreparationSimulations
 public import FabTest.SuspenseSimulations
+public import FabTest.UsurpSimulations
+public import FabTest.BoostDefenseSimulations
+public import FabTest.HyperDriverConditions
+public import FabTest.PrintedBanishSimulations
+public import FabTest.PrintedDiscardChoices
+public import FabTest.PrintedChainHitSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

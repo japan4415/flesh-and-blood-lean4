@@ -96,7 +96,7 @@ private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId :
   simp only [GameState.poolOf, applyBoost_pools]
 
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`
-and card payment has neither a chosen hand-card cost nor a random-discard cost,
+and card payment has no remaining choice or discard to pay,
 `playPayCost` spends the cost immediately without prompting `choosePitch`, clears `playRollback`,
 and retains priority for `p` with `passCount = 0` after any on-play triggers are stacked
 (CR 1.14.3b, 5.1.1i, 6.6.6). -/
@@ -105,6 +105,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     (hp : s.pending = .playPayCost p layerId fromArsenal modeIdx cost :: rest)
     (hcard : (s.layerMeta.get? layerId.n).bind (·.activationPayment) = none)
     (hgrave : (s.layerMeta.get? layerId.n).bind (·.graveyardCost) = none)
+    (husurp : usurpPaymentFrame? s p layerId = none)
     (hpay : (s.poolOf p).canPay cost) (hhand : cardPlayHandCost? s layerId = none)
     (hdiscard : cardPlayRandomDiscardCost s layerId = 0) :
     ∃ s' es, microStep s = some (s', es) ∧
@@ -135,7 +136,9 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
   rw [hp]
   dsimp only
   rw [hspend]
-  simp only [hcard, hgrave, hhand, hdiscard, ↓reduceIte]
+  have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
+    exact husurp
+  simp only [hcard, hgrave, hhand, hdiscard, husurpPaid, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
         .priority p 0 :: rest ∨

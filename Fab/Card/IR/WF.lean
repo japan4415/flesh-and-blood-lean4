@@ -120,6 +120,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .finishTokenEntry _ _ _ _ => false
   | .privateCardMove _ => true
   | .revealDeckTopForDefense _ amount => decide (0 < amount)
+  | .payUsurp _ => false
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env
   | .galvanize _ => true
@@ -210,7 +211,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addIntellect _ => true
   | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ => true
   | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
-  | .forbidDefenseReactionsOnAttack | .allowAttackActionDefendFromArsenal => true
+  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack
+  | .allowAttackActionDefendFromArsenal => true
   | .destroySelfToPreventDamage amount => decide (0 < amount)
   | .addToNextArcaneCard amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ => true

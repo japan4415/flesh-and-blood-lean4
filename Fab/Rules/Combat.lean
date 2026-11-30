@@ -74,6 +74,11 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             if scope.isSelf then total + evalNumExpr s chars.controller [] .chainHits else total
           | .static_ (some (.defendedByFewerNonEquip limit)) scope (.addPower (.const delta)) =>
             if scope.isSelf && decide (defenders < limit) then total + delta else total
+          | .static_ (some condition) .self_ (.addPower (.const delta)) =>
+            match condition with
+            | .boostedThisTurn _ | .boostBanishedMatches _ =>
+              if evalCondition s chars.controller id attack.playedFromArsenal condition then total + delta else total
+            | _ => total
           | _ => total) 0
         return power + bonus
       | _, _ => return power
@@ -247,6 +252,22 @@ def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   (s.zone (.player p .hand) ++ equipZoneIds s p ++ offHandDefenders s p) ++
     (if canDefendFromArsenal s p then s.zone (.player p .arsenal) else [])
 
+/-- The printed abilities of a face-up attack card currently on the combat chain. -/
+def activeAttackPrintedAbilities (s : GameState) (id : ObjId) : List Ability :=
+  if (s.zone .combatChain).contains id && !(s.obj? id).any (·.faceDown) &&
+      !(s.characteristics id).any (·.abilitiesLost) then
+    ((s.objectFace? id).map (·.abilities)).getD []
+  else []
+
+/-- Check printed equipment restrictions on the defending step of this live attack. -/
+def linkForbidsEquipment (s : GameState) (link : ChainLink) : Bool :=
+  link.attack.any fun id =>
+    (activeAttackPrintedAbilities s id).any fun
+      | .static_ none .self_ .forbidEquipmentDefenseOnAttack => true
+      | .static_ (some (.boostedThisTurn n)) .self_ .forbidEquipmentDefenseOnAttack =>
+        decide (n ≤ s.boostsThisTurn.count link.attacker)
+      | _ => false
+
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
 (CR 7.3.2), enforcing Dominate (CR 8.3.4) and Overpower (CR 8.3.26) hooks. -/
 def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
@@ -258,7 +279,8 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
     match s.objectFace? id with
     | none => false
     | some face =>
-      if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction then
+      if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction ||
+          ((s.characteristics id).any (·.types.contains .equipment) && linkForbidsEquipment s link) then
         false
       else if fromArsenal && !cardFaceMatches .attackAction face then
         false
@@ -871,6 +893,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       playedFromArsenal := attackInfo.fromArsenal
       attackLki := lki
       discardedForPlay := attackInfo.discardedForPlay
+      boostBanishedForPlay := attackInfo.boostBanishedForPlay
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
       powerBonus := attackInfo.attackPowerBonus
