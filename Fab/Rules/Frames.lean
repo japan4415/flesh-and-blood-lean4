@@ -990,6 +990,12 @@ def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
     | .obj id, .grantAttackAbility ability => if id == source then some ability else none
     | _, _ => none
 
+/-- Capture the hero hit by this attack before its triggered layer is placed on the stack. -/
+def Effect.bindMarkedDefender (defender : PlayerId) : Effect → Effect
+  | .prim (.markHero .defendingHero) => .prim (.markHero (.seated defender))
+  | .may body done => .may (body.bindMarkedDefender defender) (done.bindMarkedDefender defender)
+  | other => other
+
 /-- Collect hit triggers on the source weapon, including exact per-turn hit ordinals (CR 6.6.5d). -/
 def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
   match hitWeapon? s link with
@@ -998,10 +1004,12 @@ def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger 
       let printed := ((s.objectFace? source).map (·.abilities)).getD []
       let abilities := printed ++ grantedAttackAbilities s source
       let count := s.weaponHitsThisTurn.count source
-      matchingCardTriggers s source link.attacker false abilities
+      (matchingCardTriggers s source link.attacker false abilities
         (fun trigger cond =>
-          trigger == .onHit && (cond.map (evalCondition s link.attacker source false)).getD true)
-        (fun ordinal => ordinal.all (· == count))
+          (trigger == .onHit || trigger == .onHitHero) &&
+            (cond.map (evalCondition s link.attacker source false)).getD true)
+        (fun ordinal => ordinal.all (· == count))).map fun (trigger, once) =>
+          ({ trigger with effect := trigger.effect.bindMarkedDefender link.defender }, once)
   | none => []
 
 /-- Collect printed and granted hit and Crush triggers (CR 6.6, 7.5.5, 8.4.2). -/
@@ -1037,7 +1045,7 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         { trigger with effect := .prim (.destroyArsenal (.seated link.defender)) }
       | .prim (.loseLife .defendingHero amount) =>
         { trigger with effect := .prim (.loseLife (.seated link.defender) amount) }
-      | _ => trigger
+      | _ => { trigger with effect := trigger.effect.bindMarkedDefender link.defender }
 
 /-- Record a resolved damage event on the current combat link and queue its hit triggers (CR 7.5). -/
 def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
@@ -1073,7 +1081,9 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           delayedTriggers ++
           installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged)
         else []
-      let queued := queueCardTriggers withDamage damageTriggers
+      let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
+        !(hit && link.attacker != link.defender && p == link.defender) }
+      let queued := queueCardTriggers cleared damageTriggers
       let settled := gspRun queued
       let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       { settled with pending := triggers ++ next }
@@ -1292,6 +1302,23 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
       | .onPlayCard filter => cardFaceMatches filter face
       | _ => false
 
+/-- Collect a card's abilities after it becomes a defender on the active link (CR 7.0.5a). -/
+def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
+    (fromArsenal : Bool := false) : List (PendingTrigger × Bool) :=
+  if (s.obj? source).any (·.faceDown) || (s.characteristics source).any (·.abilitiesLost) then []
+  else
+    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+    matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
+      trigger == .onDefend && condition.all (evalCondition s defender source fromArsenal)
+
+/-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
+def defenseReactionTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
+    List (PendingTrigger × Bool) :=
+  events.flatMap fun
+    | .moved _ source .stack .combatChain =>
+      defendingCardTriggers s info.controller source info.fromArsenal
+    | _ => []
+
 /-- Collect an entering permanent's abilities using the new object in the arena (CR 3.0.5, 6.6.5). -/
 def permanentEntryTriggers (s : GameState) (fromArsenal : Bool) (events : List Event) :
     List PendingTrigger :=
@@ -1308,6 +1335,14 @@ def afterPermanentEntry (s : GameState) (triggers : List PendingTrigger) (rest :
     pendingTriggers := s.pendingTriggers ++ queued
     nextTimestamp := s.nextTimestamp + queued.length
     pending := flush ++ (afterLayerResolution s :: rest) }
+
+/-- Queue abilities from a resolving card's new zone before returning priority (CR 5.3.2, 6.6.6). -/
+def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
+    (events : List Event) (rest : List Frame) : GameState :=
+  let triggers := permanentEntryTriggers s info.fromArsenal events
+  let queued := queueCardTriggers s (defenseReactionTriggers s info events)
+  let cleared := { queued with layerMeta := queued.layerMeta.erase layerId.n }
+  afterPermanentEntry (gspRun cleared) triggers rest
 
 /-- Read the supported single, required hand-card cost (CR 5.1.9). -/
 def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
@@ -2030,7 +2065,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .defendPick defender :: rest, .player q, .defendDone =>
     if defender = q then
       let tp := s.active.getD ⟨0⟩
-      some ({ s with pending := .gameStateProcess :: .priority tp 0 :: rest }, [])
+      let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
+      let queued := queueCardTriggers s (declared.flatMap (fun id => defendingCardTriggers s defender id))
+      let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
     else
       none
   | .chooseMode p layerId fromArsenal modeCount cost :: rest, .player q, .pickMode idx =>
@@ -2524,9 +2562,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           | none => (s1, [])
       else
         (s1, [])
-    let triggers := permanentEntryTriggers s2 info.fromArsenal es
-    let s3 := gspRun { s2 with layerMeta := s2.layerMeta.erase layerId.n }
-    some (afterPermanentEntry s3 triggers rest, es)
+    some (finishResolvedLayer s2 layerId info es rest, es)
   | .combatStep .layer _ :: rest =>
     some ({ s with pending := rest }, [])
   | .combatStep .attack layerId :: rest =>

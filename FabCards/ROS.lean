@@ -10,6 +10,12 @@ namespace FabCards.ROS
 
 open Fab FabCards.ROS.Meta
 
+/-- Sigil of Sanctuary uses Arcane Shelter. Its departure trigger is pending. -/
+def ROS_045_B : CardDef := { ROS_045_B_meta with status := .«partial» }
+
+/-- Sigil of Conductivity uses Arcane Shelter. Its departure trigger is pending. -/
+def ROS_088_B : CardDef := { ROS_088_B_meta with status := .«partial» }
+
 /-- Heartbeat of Candlehold gains one life three times. -/
 def ROS_016_B : CardDef := { WTR.draftCard ROS_016_B_meta [] (some {
     body := .seqL (List.replicate 3 (.prim (.gainLife .controller (.const 1)))) }) with status := .full }
@@ -129,8 +135,8 @@ def perforatedTokenCardIds : List CardId := [ELE.ELE_109.id, ELE.ELE_110.id, ARC
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_082_R, ROS_083_Y,
-  ROS_084_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
+  ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
+  ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
   ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,
   ROS_242, ROS_245_R, ROS_250]

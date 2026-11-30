@@ -1,0 +1,127 @@
+module
+
+public import FabCards.HNT.Meta
+public import FabCards.WTR
+
+@[expose] public section
+
+namespace FabCards.HNT
+
+open Fab FabCards.HNT.Meta
+
+/-- Apply Marked to the hero that this attack hit. -/
+def markDefender : Effect := .prim (.markHero .defendingHero)
+
+/-- Trigger Mark when the source hits a hero. -/
+def markOnHit : Ability := .triggered .onHitHero false none none { body := markDefender }
+
+/-- Hunter's Klaive marks a hero on hit and has Piercing 1. -/
+def HNT_009 : CardDef := { WTR.draftCard HNT_009_meta [
+    WTR.weaponAttackAbility 2, .static_ none .self_ (.grantKeyword .goAgain), markOnHit ]
+  with status := .full }
+
+/-- Mark of the Huntsman can be destroyed on hit to mark the hero it hit. -/
+def HNT_010 : CardDef := { WTR.draftCard HNT_010_meta [
+    WTR.weaponAttackAbility 2,
+    .static_ none .self_ (.grantKeyword .goAgain),
+    .static_ (some .attackingMarkedHero) .self_ (.addPower (.const 1)),
+    .triggered .onHitHero false none none { body := .may (.prim (.destroy .self_)) markDefender } ]
+  with status := .full }
+
+/-- Kiss of Death causes additional loss of life when it hits a hero. -/
+def HNT_012_R : CardDef := { WTR.draftCard HNT_012_R_meta [
+    .triggered .onHitHero false none none { body := .prim (.loseLife .defendingHero (.const 1)) } ]
+  with status := .full }
+
+/-- Attach the Mark on hit trigger to an attack card. -/
+def markingAttack (base : CardDef) : CardDef :=
+  WTR.draftCard base [markOnHit]
+
+/-- Increase the power of this card against a marked hero. -/
+def strongerAgainstMarked (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .attackingMarkedHero) .self_ (.addPower (.const 1))]
+
+/-- Trigger Go Again when this attacks a marked hero. -/
+def scuttle (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none (some .attackingMarkedHero) {
+      body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }]
+
+/-- Increase the power of the next Dagger attack this turn. -/
+def cutDeep (base : CardDef) (power : Nat) : CardDef :=
+  let dagger : CardFilter := { subtypes := [.dagger] }
+  WTR.draftCard base [] (some { body := .grant (.nextAttack dagger) (.addPower (.const power)) .thisTurn })
+
+/-- Mark the Prey, red. -/
+def HNT_038_R : CardDef := { markingAttack HNT_038_R_meta with status := .full }
+
+/-- Mark the Prey, yellow. -/
+def HNT_039_Y : CardDef := { markingAttack HNT_039_Y_meta with status := .full }
+
+/-- Mark the Prey, blue. -/
+def HNT_040_B : CardDef := { markingAttack HNT_040_B_meta with status := .full }
+
+/-- Plunge the Prospect, red. -/
+def HNT_041_R : CardDef := { strongerAgainstMarked HNT_041_R_meta with status := .full }
+
+/-- Plunge the Prospect, yellow. -/
+def HNT_042_Y : CardDef := { strongerAgainstMarked HNT_042_Y_meta with status := .full }
+
+/-- Plunge the Prospect, blue. -/
+def HNT_043_B : CardDef := { strongerAgainstMarked HNT_043_B_meta with status := .full }
+
+/-- Scuttle the Canal, red. -/
+def HNT_047_R : CardDef := { scuttle HNT_047_R_meta with status := .full }
+
+/-- Scuttle the Canal, yellow. -/
+def HNT_048_Y : CardDef := { scuttle HNT_048_Y_meta with status := .full }
+
+/-- Scuttle the Canal, blue. -/
+def HNT_049_B : CardDef := { scuttle HNT_049_B_meta with status := .full }
+
+/-- Tag the Target, red. -/
+def HNT_092_R : CardDef := { markingAttack HNT_092_R_meta with status := .full }
+
+/-- Tag the Target, yellow. -/
+def HNT_093_Y : CardDef := { markingAttack HNT_093_Y_meta with status := .full }
+
+/-- Tag the Target, blue. -/
+def HNT_094_B : CardDef := { markingAttack HNT_094_B_meta with status := .full }
+
+/-- Trap and Release, red. -/
+def HNT_095_R : CardDef := { markingAttack HNT_095_R_meta with status := .full }
+
+/-- Trap and Release, yellow. -/
+def HNT_096_Y : CardDef := { markingAttack HNT_096_Y_meta with status := .full }
+
+/-- Trap and Release, blue. -/
+def HNT_097_B : CardDef := { markingAttack HNT_097_B_meta with status := .full }
+
+/-- Cut Deep, red. -/
+def HNT_128_R : CardDef := { cutDeep HNT_128_R_meta 4 with status := .full }
+
+/-- Cut Deep, yellow. -/
+def HNT_129_Y : CardDef := { cutDeep HNT_129_Y_meta 3 with status := .full }
+
+/-- Cut Deep, blue. -/
+def HNT_130_B : CardDef := { cutDeep HNT_130_B_meta 2 with status := .full }
+
+/-- Pursue to the Edge of Oblivion, red. -/
+def HNT_224_R : CardDef := { markingAttack HNT_224_R_meta with status := .full }
+
+/-- Pursue to the Pits of Despair, red. -/
+def HNT_225_R : CardDef := { markingAttack HNT_225_R_meta with status := .full }
+
+/-- The Hunted definitions with native effects. -/
+def overrides : List CardDef := [
+  HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
+  HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,
+  HNT_092_R, HNT_093_Y, HNT_094_B, HNT_095_R, HNT_096_Y, HNT_097_B,
+  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_224_R, HNT_225_R]
+
+/-- Logical cards first printed in The Hunted and its launch decks. -/
+def hntCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.HNT
+
+end

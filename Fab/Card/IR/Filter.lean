@@ -288,6 +288,12 @@ inductive Condition where
   | playedOtherColorThisTurn (color : ColorStrip)
   /-- A Transcend effect controlled by this player has resolved this turn (CR 8.5.48a). -/
   | transcendedThisTurn
+  /-- The source is attacking a marked hero (CR 9.3). -/
+  | attackingMarkedHero
+  /-- The controller has an active Disease permanent. -/
+  | controllerInfected
+  /-- The defending hero on the active combat link has an active Disease permanent. -/
+  | activeDefenderInfected
   /-- The current source has dealt positive arcane damage this turn. -/
   | sourceDealtArcaneDamage
   /-- Source is defending a weapon attack (Steelblade Shunt). -/

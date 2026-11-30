@@ -215,6 +215,8 @@ inductive Prim where
   | moveCard (o : ObjRef) (dst : ZoneRef) (pos : DeckPos) (faceDown : Bool)
   /-- Flip the source to its back face and return it to its owner's hand (CR 8.5.48). -/
   | transcendSelf
+  /-- Mark the indicated hero (CR 8.5.50, 9.3). -/
+  | markHero (player : PlayerRef)
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
   /-- Put a card from player `p`'s arsenal on the bottom of its owner's deck (Disable). -/

@@ -205,6 +205,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
   /-- Same history of which players banished a card with at least six power this turn. -/
   banishedSixPowerThisTurn : s1.banishedSixPowerThisTurn = s2.banishedSixPowerThisTurn
+  /-- Same heroes have the public Marked condition. -/
+  markedPlayers : s1.markedPlayers = s2.markedPlayers
   /-- Same players have transcended this turn. -/
   transcendedThisTurn : s1.transcendedThisTurn = s2.transcendedThisTurn
   /-- Same colors of cards played this turn. -/
@@ -340,10 +342,16 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hpitch (controller : PlayerId) :
         s1.zone (.player controller .pitch) = s2.zone (.player controller .pitch) :=
       h.visibleZones _ rfl
+    have hinfected : s1.isInfected = s2.isInfected := by
+      funext controller
+      have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+      unfold GameState.isInfected
+      rw [h.visibleZones (.player controller .permanent) rfl, hobj, hface]
     delta GameState.conditionalSelfStaticEffects
-    rw [h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
+    rw [hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.transcendedThisTurn, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
-    simp only [hpitch, hface, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn] <;> rfl
+    simp only [hpitch, hface, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
+      isPlayerMarked, h.markedPlayers] <;> rfl
   unfold GameState.characteristics
   rw [ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase,
     h.visibleZones .stack rfl, h.arenaContents_eq]
@@ -802,7 +810,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, weaponHitsThisTurn := rfl, tournament := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
+      markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal GameState.reorder
@@ -858,7 +866,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, weaponHitsThisTurn := rfl, tournament := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
+      markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal

@@ -62,12 +62,13 @@ def CardFace.deckSupertypesMatch (face : CardFace) (hero : List Supertype) : Boo
   | none => decide (Supertype.matchesHero hero face.supertypes)
   | some (left, right) => decide (Supertype.matchesHero hero left ∨ Supertype.matchesHero hero right)
 
-/-- Whether a single pool card `cid` satisfies the hero's pool, supertype, and specialization
+/-- Whether a single pool card `cid` satisfies hero supertype, specialization, and card-pool type
 requirements (CR 1.1.3, 2.11, 8.3.16). Both halves of a split-card must qualify (CR 9.2.2a). -/
 def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :=
   let hero := deckBuildingSupertypes heroDef
   ∃ c, db.find? cid = some c ∧
-    c.isHero = false ∧
+    c.isHero = false ∧ c.front.hasType .placeholder = false ∧ c.front.hasType .event = false ∧
+    c.front.keywords.contains .incarnate = false ∧
     (c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
     c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
     (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)

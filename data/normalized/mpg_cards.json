@@ -1,0 +1,7039 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "3568a0c3d694c78b27672e9692923d29e3fb5f7e",
+  "set_code": "MPG",
+  "card_count": 168,
+  "printing_count": 182,
+  "cards": [
+    {
+      "card_id": "BDD_001",
+      "unique_id": "DbqGjQMfWLNCfd7qGqGht",
+      "primary_print_id": "BDD001",
+      "name": "Bravo, Flattering Showman",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "BDD",
+        "SMP"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "GEM",
+        "HER",
+        "SBR",
+        "SMP"
+      ],
+      "type_text": "Guardian Hero - Young",
+      "text_hash": "44e2fd5ea357",
+      "printing_ids": [
+        "BDD001",
+        "SMP002"
+      ]
+    },
+    {
+      "card_id": "BDD_004",
+      "unique_id": "gwz9PFtw8TdHG9DDTDctw",
+      "primary_print_id": "BDD004",
+      "name": "Blossom of Spring",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "BDD"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "FAB",
+        "KAT",
+        "LGS",
+        "LSS",
+        "RVD",
+        "SAR",
+        "SAT",
+        "SAZ",
+        "SBA",
+        "SBW",
+        "SDA",
+        "SDO",
+        "SEN",
+        "SVI",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "f137fa1ce8c6",
+      "printing_ids": [
+        "BDD004"
+      ],
+      "reprint_of": "RVD_004"
+    },
+    {
+      "card_id": "BDD_005",
+      "unique_id": "tbc6PrGdmPnPJkbN9DW9q",
+      "primary_print_id": "BDD005",
+      "name": "Cracker Jax",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "ELE"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "61a9722025b9",
+      "printing_ids": [
+        "BDD005"
+      ],
+      "reprint_of": "ELE_235"
+    },
+    {
+      "card_id": "MPG_000",
+      "unique_id": "9QL68DDb9hCqhWWhgnQgR",
+      "primary_print_id": "MPG000",
+      "name": "Jarl Vetreiði",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [
+        {
+          "kind": "essence",
+          "supertypes": [
+            {
+              "kind": "talent",
+              "val": "earth"
+            },
+            {
+              "kind": "talent",
+              "val": "ice"
+            }
+          ]
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "AJV",
+        "GEM",
+        "MPG",
+        "WIN"
+      ],
+      "type_text": "Elemental Guardian Hero",
+      "text_hash": "e80a728767bc",
+      "printing_ids": [
+        "MPG000"
+      ]
+    },
+    {
+      "card_id": "MPG_001",
+      "unique_id": "bjLbTMgMm6QRWBRrw8chQ",
+      "primary_print_id": "MPG001",
+      "name": "Valda, Seismic Impact",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "HER",
+        "MPG",
+        "WIN"
+      ],
+      "type_text": "Guardian Hero",
+      "text_hash": "1665d0cfb93e",
+      "printing_ids": [
+        "MPG001"
+      ]
+    },
+    {
+      "card_id": "MPG_002",
+      "unique_id": "zWhGF8kMMdmKdhMNdj6NH",
+      "primary_print_id": "MPG002",
+      "name": "Valda Brightaxe",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 21,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HER",
+        "MPG"
+      ],
+      "type_text": "Guardian Hero - Young",
+      "text_hash": "1665d0cfb93e",
+      "printing_ids": [
+        "MPG002"
+      ],
+      "reprint_of": "EVR_019"
+    },
+    {
+      "card_id": "MPG_003",
+      "unique_id": "qRkrJ8t9RgGhDgpMpBBFd",
+      "primary_print_id": "MPG003",
+      "name": "High Riser",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "hammer",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "BET",
+        "HVY",
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Weapon - Hammer (1H)",
+      "text_hash": "96d8ced3b978",
+      "printing_ids": [
+        "MPG003"
+      ],
+      "reprint_of": "HVY_049"
+    },
+    {
+      "card_id": "MPG_004",
+      "unique_id": "qtGQDP6NNRnFFgNhKjCkd",
+      "primary_print_id": "MPG004",
+      "name": "Testament of Valahai",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "guardwell"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPG"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "5015bfdc9b73",
+      "printing_ids": [
+        "MPG004"
+      ]
+    },
+    {
+      "card_id": "MPG_005",
+      "unique_id": "rjhDRz7JGN7kpDdjHQfrg",
+      "primary_print_id": "MPG005",
+      "name": "Helm of Isen's Peak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "OLD",
+        "WTR"
+      ],
+      "type_text": "Guardian Equipment - Head",
+      "text_hash": "ebc58b68f22f",
+      "printing_ids": [
+        "MPG005"
+      ],
+      "reprint_of": "WTR_042"
+    },
+    {
+      "card_id": "MPG_006",
+      "unique_id": "dp6nprbWWLQwqMdcwW6Wz",
+      "primary_print_id": "MPG006",
+      "name": "Richter Scale",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Equipment - Chest",
+      "text_hash": "16c60f511ad2",
+      "printing_ids": [
+        "MPG006"
+      ]
+    },
+    {
+      "card_id": "MPG_007",
+      "unique_id": "GPRfKmdq6LnRwNQCG8jnR",
+      "primary_print_id": "MPG007",
+      "name": "Gauntlet of Boulderhold",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Equipment - Arms",
+      "text_hash": "0230dfdc86ec",
+      "printing_ids": [
+        "MPG007"
+      ]
+    },
+    {
+      "card_id": "MPG_008",
+      "unique_id": "8LDQbNHPK7NC9Lg8phzrk",
+      "primary_print_id": "MPG008",
+      "name": "Craterhoof",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Equipment - Legs",
+      "text_hash": "2fafa925121f",
+      "printing_ids": [
+        "MPG008"
+      ]
+    },
+    {
+      "card_id": "MPG_009",
+      "unique_id": "m78fRjCfRBzTwhbrdDBBc",
+      "primary_print_id": "MPG009",
+      "name": "Hoarding of Denial",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "cb323bd90589",
+      "printing_ids": [
+        "MPG009"
+      ]
+    },
+    {
+      "card_id": "MPG_010",
+      "unique_id": "6nGBJrh8MDLD7JJBD6NPK",
+      "primary_print_id": "MPG010",
+      "name": "Rotten Old Buckler",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG",
+        "OLD",
+        "TER"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "MPG010"
+      ],
+      "reprint_of": "ELE_204"
+    },
+    {
+      "card_id": "MPG_011",
+      "unique_id": "fDMpDJm8JHF7zkQcDq8mn",
+      "primary_print_id": "MPG011",
+      "name": "Steelbraid Buckler",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "AJV",
+        "DYN",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "9c2a44c4716d",
+      "printing_ids": [
+        "MPG011"
+      ],
+      "reprint_of": "DYN_027"
+    },
+    {
+      "card_id": "MPG_012",
+      "unique_id": "M9wMDWRkKRKjz7MBLMWLk",
+      "primary_print_id": "MPG012",
+      "name": "Tremor of Resistance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "b89749ec4868",
+      "printing_ids": [
+        "MPG012"
+      ]
+    },
+    {
+      "card_id": "MPG_112",
+      "unique_id": "Rf8CHpzmhJNppCtDDKWDm",
+      "primary_print_id": "MPG112",
+      "name": "Seismic Surge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG",
+        "BDD",
+        "SMP"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AJV",
+        "BDD",
+        "CRU",
+        "DTD",
+        "ELE",
+        "EVR",
+        "FAB",
+        "MPG",
+        "OLD",
+        "SBR",
+        "SMP",
+        "WTR"
+      ],
+      "type_text": "Guardian Token - Aura",
+      "text_hash": "a1c351a3f215",
+      "printing_ids": [
+        "MPG112",
+        "BDD019",
+        "SMP034"
+      ],
+      "reprint_of": "WTR_075"
+    },
+    {
+      "card_id": "MPG_113",
+      "unique_id": "gBQnWLRkrTJNGGm7dWPBN",
+      "primary_print_id": "MPG113",
+      "name": "Base of the Mountain",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "variable_defense": true,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPG"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "13ed19039678",
+      "printing_ids": [
+        "MPG113"
+      ]
+    },
+    {
+      "card_id": "MPG_114",
+      "unique_id": "DQLmKzJKKHKfFWBqQkgCT",
+      "primary_print_id": "MPG114",
+      "name": "Sunkwater Lookout",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "f5481cb57563",
+      "printing_ids": [
+        "MPG114"
+      ]
+    },
+    {
+      "card_id": "MPG_115",
+      "unique_id": "D9zBtmGnckbkJ9TKNQfkj",
+      "primary_print_id": "MPG115",
+      "name": "Sunkwater Exoshell",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "f5481cb57563",
+      "printing_ids": [
+        "MPG115"
+      ]
+    },
+    {
+      "card_id": "MPG_116",
+      "unique_id": "qBMWrpjH8JGrk6Tw7FrHL",
+      "primary_print_id": "MPG116",
+      "name": "Sunkwater Pincers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "f5481cb57563",
+      "printing_ids": [
+        "MPG116"
+      ]
+    },
+    {
+      "card_id": "MPG_117",
+      "unique_id": "kRzbQwnrjfkgzbncc9QQn",
+      "primary_print_id": "MPG117",
+      "name": "Sunkwater Scalers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "f5481cb57563",
+      "printing_ids": [
+        "MPG117"
+      ]
+    },
+    {
+      "card_id": "MPG_118",
+      "unique_id": "DW7LjrR6RwKPhNB8d9CGM",
+      "primary_print_id": "MPG118",
+      "name": "Hope Merchant's Hood",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "FAI",
+        "LSS",
+        "MPG",
+        "MPW",
+        "SDA",
+        "SFA",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "0c150359ded6",
+      "printing_ids": [
+        "MPG118"
+      ],
+      "reprint_of": "WTR_151"
+    },
+    {
+      "card_id": "MPG_119",
+      "unique_id": "666mgFjKrrLQhdkpGzNzf",
+      "primary_print_id": "MPG119",
+      "name": "Heartened Cross Strap",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "APR",
+        "BRI",
+        "FAB",
+        "KSU",
+        "MPG",
+        "PSM",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "73c2f397b807",
+      "printing_ids": [
+        "MPG119"
+      ],
+      "reprint_of": "WTR_152"
+    },
+    {
+      "card_id": "MPG_120",
+      "unique_id": "bPGmQFC976CBt9cTGc88t",
+      "primary_print_id": "MPG120",
+      "name": "Goliath Gauntlet",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARR",
+        "BVO",
+        "FAB",
+        "LEV",
+        "MPG",
+        "OLD",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "81339a58fbe3",
+      "printing_ids": [
+        "MPG120"
+      ],
+      "reprint_of": "WTR_153"
+    },
+    {
+      "card_id": "MPG_121",
+      "unique_id": "8bQNhwM8ftgcPwJzLKjKF",
+      "primary_print_id": "MPG121",
+      "name": "Time Skippers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MON",
+        "MPG"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "b83d38950db4",
+      "printing_ids": [
+        "MPG121"
+      ],
+      "reprint_of": "MON_240"
+    },
+    {
+      "card_id": "MPG_122",
+      "unique_id": "pCDQncQ7WrwtmPrmgjQjQ",
+      "primary_print_id": "MPG122",
+      "name": "Ironrot Helm",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "KSU",
+        "MPG",
+        "OXO",
+        "RNR",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "MPG122",
+        "BDD003"
+      ],
+      "reprint_of": "WTR_155"
+    },
+    {
+      "card_id": "MPG_123",
+      "unique_id": "k8mnLNbhrPPrtF9W9jbnH",
+      "primary_print_id": "MPG123",
+      "name": "Ironrot Plate",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "OXO",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "MPG123"
+      ],
+      "reprint_of": "WTR_156"
+    },
+    {
+      "card_id": "MPG_124",
+      "unique_id": "wJHGzDnNr7fkPFnkLzMWq",
+      "primary_print_id": "MPG124",
+      "name": "Ironrot Gauntlet",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BRI",
+        "MPG",
+        "OXO",
+        "RNR",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "MPG124"
+      ],
+      "reprint_of": "WTR_157"
+    },
+    {
+      "card_id": "MPG_125",
+      "unique_id": "rBMjbzt9h6cKWqz6JmCTc",
+      "primary_print_id": "MPG125",
+      "name": "Ironrot Legs",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "AZL",
+        "BDD",
+        "BVO",
+        "DVR",
+        "KSU",
+        "LXI",
+        "MPG",
+        "OXO",
+        "RIP",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "MPG125",
+        "BDD006"
+      ],
+      "reprint_of": "WTR_158"
+    },
+    {
+      "card_id": "MPG_129",
+      "unique_id": "tzTbzLkLhDzmW9QMJr9KF",
+      "primary_print_id": "MPG129",
+      "name": "Bravo",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "HER",
+        "MPG",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Guardian Hero - Young",
+      "text_hash": "a577a28e8a8f",
+      "printing_ids": [
+        "MPG129"
+      ],
+      "reprint_of": "WTR_039"
+    },
+    {
+      "card_id": "SMP_001",
+      "unique_id": "CdFkL9pbDdFj8DKnRHHGn",
+      "primary_print_id": "SMP001",
+      "name": "Bolfar, Bear Hands",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "pitFighter"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Guardian Hero - Pit-Fighter",
+      "text_hash": "73330744fb56",
+      "printing_ids": [
+        "SMP001"
+      ]
+    },
+    {
+      "card_id": "SMP_003",
+      "unique_id": "rd8gCbPjLCWcPLdqbMRWm",
+      "primary_print_id": "SMP003",
+      "name": "Fightmaster Kox",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "pitFighter"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 19,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Guardian Hero - Pit-Fighter",
+      "text_hash": "53dc78f00724",
+      "printing_ids": [
+        "SMP003"
+      ]
+    },
+    {
+      "card_id": "SMP_004",
+      "unique_id": "JzRH98DmhDN98PnGR8bcg",
+      "primary_print_id": "SMP004",
+      "name": "Groundbreaker Crix",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "pitFighter"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "HER",
+        "SMP"
+      ],
+      "type_text": "Guardian Hero - Pit-Fighter",
+      "text_hash": "c963a7ab7981",
+      "printing_ids": [
+        "SMP004"
+      ]
+    },
+    {
+      "card_id": "SMP_005",
+      "unique_id": "KnwNm8LC9DNpT8wMzDnFn",
+      "primary_print_id": "SMP005",
+      "name": "Reya, the Unyielding",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "pitFighter"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 21,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Guardian Hero - Pit-Fighter",
+      "text_hash": "a98b96b14b32",
+      "printing_ids": [
+        "SMP005"
+      ]
+    },
+    {
+      "card_id": "SMP_006",
+      "unique_id": "jHHWGcnRpjzF8NMMKmdfF",
+      "primary_print_id": "SMP006",
+      "name": "Victor Goldmane, Match Fixer",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "pitFighter"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Guardian Hero - Pit-Fighter",
+      "text_hash": "866c5e68e257",
+      "printing_ids": [
+        "SMP006"
+      ]
+    },
+    {
+      "card_id": "SMP_007",
+      "unique_id": "BcJhMTnwWRcdhGHMCpr8H",
+      "primary_print_id": "SMP007",
+      "name": "Air of a Comeback",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "4801bdd4d17d",
+      "printing_ids": [
+        "SMP007"
+      ]
+    },
+    {
+      "card_id": "SMP_008",
+      "unique_id": "w6dzmjnGppFHCRgmKMFbW",
+      "primary_print_id": "SMP008",
+      "name": "Benefactor of Bloodworth Goldmane",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "5e70d5d1073a",
+      "printing_ids": [
+        "SMP008"
+      ]
+    },
+    {
+      "card_id": "SMP_009",
+      "unique_id": "jzkqdWBRMj7Hp8hQj8tDp",
+      "primary_print_id": "SMP009",
+      "name": "Big Hits, Big Applause",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "6b3ade0234a3",
+      "printing_ids": [
+        "SMP009"
+      ]
+    },
+    {
+      "card_id": "SMP_010",
+      "unique_id": "9f8tgdNwfwg7bhkkDLdPK",
+      "primary_print_id": "SMP010",
+      "name": "Code of Conduct: Kill or Be Killed",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "e49c38a02201",
+      "printing_ids": [
+        "SMP010"
+      ]
+    },
+    {
+      "card_id": "SMP_011",
+      "unique_id": "CDPJ7MNMhpFCmpRn79TP7",
+      "primary_print_id": "SMP011",
+      "name": "Hit the Jackpot",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "9c6fdf88f4b5",
+      "printing_ids": [
+        "SMP011"
+      ]
+    },
+    {
+      "card_id": "SMP_012",
+      "unique_id": "gcgCpfj86Wq8pMRnjtWpm",
+      "primary_print_id": "SMP012",
+      "name": "Random Events Unfold",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "d8a7c6b2d55b",
+      "printing_ids": [
+        "SMP012"
+      ]
+    },
+    {
+      "card_id": "SMP_013",
+      "unique_id": "69MBWzRNRPKgtQhz8PbML",
+      "primary_print_id": "SMP013",
+      "name": "Visit the 'Winner Takes All'",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "ba7291e7a07c",
+      "printing_ids": [
+        "SMP013"
+      ]
+    },
+    {
+      "card_id": "SMP_014",
+      "unique_id": "HjWHLmGhtLQTKjzGRRrdF",
+      "primary_print_id": "SMP014",
+      "name": "Bloodied Helm",
+      "supertypes": [],
+      "types": [
+        "event",
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event Equipment - Head",
+      "text_hash": "188220d09e9b",
+      "printing_ids": [
+        "SMP014"
+      ]
+    },
+    {
+      "card_id": "SMP_015",
+      "unique_id": "fMrFHR8DtpGQkCcHDCrDM",
+      "primary_print_id": "SMP015",
+      "name": "Bloodied Strapping",
+      "supertypes": [],
+      "types": [
+        "event",
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event Equipment - Chest",
+      "text_hash": "be074dea072b",
+      "printing_ids": [
+        "SMP015"
+      ]
+    },
+    {
+      "card_id": "SMP_016",
+      "unique_id": "K6CjrfF8bkMCL8WBhfwPc",
+      "primary_print_id": "SMP016",
+      "name": "Bloodied Gauntlet",
+      "supertypes": [],
+      "types": [
+        "event",
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event Equipment - Arms",
+      "text_hash": "3a4405a51b87",
+      "printing_ids": [
+        "SMP016"
+      ]
+    },
+    {
+      "card_id": "SMP_017",
+      "unique_id": "G7PgmckBqgBGmPgFbCnDP",
+      "primary_print_id": "SMP017",
+      "name": "Bloodied Boots",
+      "supertypes": [],
+      "types": [
+        "event",
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event Equipment - Legs",
+      "text_hash": "5c0e06cf1067",
+      "printing_ids": [
+        "SMP017"
+      ]
+    },
+    {
+      "card_id": "SMP_018",
+      "unique_id": "7p6zQ9qPTLtrWq8Wg6zjC",
+      "primary_print_id": "SMP018",
+      "name": "Bloodied Shield",
+      "supertypes": [],
+      "types": [
+        "event",
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event Equipment - Off-Hand",
+      "text_hash": "208573488c62",
+      "printing_ids": [
+        "SMP018"
+      ]
+    },
+    {
+      "card_id": "SMP_019",
+      "unique_id": "BTJDM7m8qmwQBbqFNK6Fr",
+      "primary_print_id": "SMP019",
+      "name": "Arena Medic",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "f1c25265a5f8",
+      "printing_ids": [
+        "SMP019"
+      ]
+    },
+    {
+      "card_id": "SMP_020",
+      "unique_id": "Fj6DCwFDczkFfd7dtnd9J",
+      "primary_print_id": "SMP020",
+      "name": "Crowd Roars Fight!",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "9d8825e7bbf5",
+      "printing_ids": [
+        "SMP020"
+      ]
+    },
+    {
+      "card_id": "SMP_021",
+      "unique_id": "9qQTtRm6phFRbknPqHqM6",
+      "primary_print_id": "SMP021",
+      "name": "Crushing Impact",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "56bba8bb7102",
+      "printing_ids": [
+        "SMP021"
+      ]
+    },
+    {
+      "card_id": "SMP_022",
+      "unique_id": "JgNNMtHdhBt6qJFPd8NDR",
+      "primary_print_id": "SMP022",
+      "name": "Didn't See That Coming",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "41d69848b463",
+      "printing_ids": [
+        "SMP022"
+      ]
+    },
+    {
+      "card_id": "SMP_023",
+      "unique_id": "DmQPbpRWTzKJcwKLdB88B",
+      "primary_print_id": "SMP023",
+      "name": "Dominate the Competition",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "8c35dada7c28",
+      "printing_ids": [
+        "SMP023"
+      ]
+    },
+    {
+      "card_id": "SMP_024",
+      "unique_id": "dzTtNhGMLKzQj8FpPffbB",
+      "primary_print_id": "SMP024",
+      "name": "Ez Sqeez Bookie Syndicate",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "f79494799cca",
+      "printing_ids": [
+        "SMP024"
+      ]
+    },
+    {
+      "card_id": "SMP_025",
+      "unique_id": "TMKn79cNDqQp6PJGGrBqj",
+      "primary_print_id": "SMP025",
+      "name": "Fight Night Prize Purse",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "2c1a31490cce",
+      "printing_ids": [
+        "SMP025"
+      ]
+    },
+    {
+      "card_id": "SMP_026",
+      "unique_id": "7TBhRR7QqNj86D7Crj6Rq",
+      "primary_print_id": "SMP026",
+      "name": "Ire of the Crowd",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "113a9cf891be",
+      "printing_ids": [
+        "SMP026"
+      ]
+    },
+    {
+      "card_id": "SMP_027",
+      "unique_id": "tgkMhwLnr8kh6pcR86nR6",
+      "primary_print_id": "SMP027",
+      "name": "Let Me Buy You a Drink",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "e16c5c240475",
+      "printing_ids": [
+        "SMP027"
+      ]
+    },
+    {
+      "card_id": "SMP_028",
+      "unique_id": "pdQGjBWQgfnrqhhLDGMkC",
+      "primary_print_id": "SMP028",
+      "name": "Lion's Pounce",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "173634b11d6e",
+      "printing_ids": [
+        "SMP028"
+      ]
+    },
+    {
+      "card_id": "SMP_029",
+      "unique_id": "B9jHdDTw8qwQW7DnqdQPn",
+      "primary_print_id": "SMP029",
+      "name": "Pick Yourself Up Off the Floor",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "1efbbd70922d",
+      "printing_ids": [
+        "SMP029"
+      ]
+    },
+    {
+      "card_id": "SMP_030",
+      "unique_id": "hRRgnn9nCqGDpqQNHhwJm",
+      "primary_print_id": "SMP030",
+      "name": "Rally the Underdog",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "ec708ec2c458",
+      "printing_ids": [
+        "SMP030"
+      ]
+    },
+    {
+      "card_id": "SMP_031",
+      "unique_id": "qhgBBWfkQcrgzKMTqQ7RC",
+      "primary_print_id": "SMP031",
+      "name": "The Moat Exchange",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "bf07024c926f",
+      "printing_ids": [
+        "SMP031"
+      ]
+    },
+    {
+      "card_id": "SMP_032",
+      "unique_id": "fKbwfGWzk7zrpWBTNcrjd",
+      "primary_print_id": "SMP032",
+      "name": "Tremor of Anticipation",
+      "supertypes": [],
+      "types": [
+        "event"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "SMP"
+      ],
+      "type_text": "Event",
+      "text_hash": "8839bdb3f810",
+      "printing_ids": [
+        "SMP032"
+      ]
+    },
+    {
+      "card_id": "SMP_033",
+      "unique_id": "8qdmprPg7kckn8ktMTKQh",
+      "primary_print_id": "SMP033",
+      "name": "Gold",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "SMP"
+      ],
+      "all_print_sets": [
+        "AGB",
+        "BET",
+        "DYN",
+        "FAB",
+        "HVY",
+        "KSI",
+        "LGS",
+        "MPW",
+        "OLA",
+        "SEA",
+        "SEN",
+        "SGB",
+        "SMP",
+        "VIC"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "9b8cd94b389e",
+      "printing_ids": [
+        "SMP033"
+      ],
+      "reprint_of": "DYN_243"
+    },
+    {
+      "card_id": "BDD_008_R",
+      "unique_id": "bWBL7WwPLgdD9j9KkmDHW",
+      "primary_print_id": "BDD008",
+      "name": "Knock 'Em Off Their Feet",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "0de9309cfa62",
+      "printing_ids": [
+        "BDD008"
+      ]
+    },
+    {
+      "card_id": "BDD_010_R",
+      "unique_id": "bzBJdKw6Brc9KmtcNrJKp",
+      "primary_print_id": "BDD010",
+      "name": "Crash Down",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "3922eac5d905",
+      "printing_ids": [
+        "BDD010"
+      ],
+      "reprint_of": "TCC_037_R"
+    },
+    {
+      "card_id": "BDD_017_B",
+      "unique_id": "GKhGdJJjhHfK7N6jFkQBC",
+      "primary_print_id": "BDD017",
+      "name": "Reinforce the Line",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "CRU",
+        "HVY"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "110319fa981f",
+      "printing_ids": [
+        "BDD017"
+      ],
+      "reprint_of": "CRU_191_B"
+    },
+    {
+      "card_id": "MPG_013_B",
+      "unique_id": "LWD8GBDqqgnWHmLBzdTh7",
+      "primary_print_id": "MPG013",
+      "name": "Ley Line of the Old Ones",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "legendary"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Instant - Aura",
+      "text_hash": "62395650d812",
+      "printing_ids": [
+        "MPG013"
+      ]
+    },
+    {
+      "card_id": "MPG_014_Y",
+      "unique_id": "GLqfqt8qLhgfwrM6rWckN",
+      "primary_print_id": "MPG014",
+      "name": "Break Stature",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "87c5e58ad2f1",
+      "printing_ids": [
+        "MPG014"
+      ]
+    },
+    {
+      "card_id": "MPG_015_Y",
+      "unique_id": "GFNmknDkQm8tdbNCcWGR9",
+      "primary_print_id": "MPG015",
+      "name": "Clash of Bravado",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "646c87a3ec46",
+      "printing_ids": [
+        "MPG015"
+      ]
+    },
+    {
+      "card_id": "MPG_016_B",
+      "unique_id": "WgJjBtrhDPDrQgnzTtqCT",
+      "primary_print_id": "MPG016",
+      "name": "Headbutt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "c93df58759ff",
+      "printing_ids": [
+        "MPG016"
+      ]
+    },
+    {
+      "card_id": "MPG_017_R",
+      "unique_id": "LNtDknLJmNDk6wDhQdQb8",
+      "primary_print_id": "MPG017",
+      "name": "Pec Perfect",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "514437238137",
+      "printing_ids": [
+        "MPG017"
+      ]
+    },
+    {
+      "card_id": "MPG_018_R",
+      "unique_id": "FB87tWPkwcRzmzjLcDfMD",
+      "primary_print_id": "MPG018",
+      "name": "Put 'Em In Their Place",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Valda"
+        },
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "05298b4a0f14",
+      "printing_ids": [
+        "MPG018"
+      ]
+    },
+    {
+      "card_id": "MPG_019_B",
+      "unique_id": "PPhTHwN7HKT6Hj9JNbDmt",
+      "primary_print_id": "MPG019",
+      "name": "Solid Ground",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 5,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Defense Reaction",
+      "text_hash": "59dbf8f67f70",
+      "printing_ids": [
+        "MPG019"
+      ]
+    },
+    {
+      "card_id": "MPG_020_B",
+      "unique_id": "WpmPhMcL97wRCPfz8nzgR",
+      "primary_print_id": "MPG020",
+      "name": "Leave a Dent",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "b909a6bd8254",
+      "printing_ids": [
+        "MPG020"
+      ]
+    },
+    {
+      "card_id": "MPG_021_B",
+      "unique_id": "mTbD9zFpgmNQc7qzmfG8M",
+      "primary_print_id": "MPG021",
+      "name": "Visit Anvilheim",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "variable_cost_factor": 1,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "8759644a633e",
+      "printing_ids": [
+        "MPG021"
+      ]
+    },
+    {
+      "card_id": "MPG_022_B",
+      "unique_id": "wKRRTFLrpKDJRLQTnb7Ld",
+      "primary_print_id": "MPG022",
+      "name": "Daily Grind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "f644263eaacf",
+      "printing_ids": [
+        "MPG022"
+      ]
+    },
+    {
+      "card_id": "MPG_023_B",
+      "unique_id": "wcmmpmGPLhHLFJfdWcpzm",
+      "primary_print_id": "MPG023",
+      "name": "Seismic Shelter",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "92131988efd1",
+      "printing_ids": [
+        "MPG023"
+      ]
+    },
+    {
+      "card_id": "MPG_024_Y",
+      "unique_id": "t9g6gbzgFL9RmRQBBNrP7",
+      "primary_print_id": "MPG024",
+      "name": "Seismic Eruption",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "0d54fdd055af",
+      "printing_ids": [
+        "MPG024"
+      ]
+    },
+    {
+      "card_id": "MPG_025_R",
+      "unique_id": "kMbtCPhmRMRr9fJnGRtPj",
+      "primary_print_id": "MPG025",
+      "name": "Test of Iron Grip",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "ce16716bc4b1",
+      "printing_ids": [
+        "MPG025"
+      ]
+    },
+    {
+      "card_id": "MPG_026_R",
+      "unique_id": "mdLNBgt6kTMfdG9c97jP9",
+      "primary_print_id": "MPG026",
+      "name": "Blinding of the Old Ones",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        },
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "030e25a6fa93",
+      "printing_ids": [
+        "MPG026"
+      ]
+    },
+    {
+      "card_id": "MPG_027_R",
+      "unique_id": "CkHnpRcfgkcrmJqTpDztp",
+      "primary_print_id": "MPG027",
+      "name": "Disenchantment of the Old Ones",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        },
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1a1dfbc5c991",
+      "printing_ids": [
+        "MPG027"
+      ]
+    },
+    {
+      "card_id": "MPG_028_R",
+      "unique_id": "6q8j8bjLPkBrkJCBPGbKb",
+      "primary_print_id": "MPG028",
+      "name": "Smelting of the Old Ones",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        },
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "2d4320e037ca",
+      "printing_ids": [
+        "MPG028"
+      ]
+    },
+    {
+      "card_id": "MPG_029_Y",
+      "unique_id": "nh8bCzbkjmR6hPkTCFLrz",
+      "primary_print_id": "MPG029",
+      "name": "Annexation of All Things Known",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "e354ce2e3293",
+      "printing_ids": [
+        "MPG029"
+      ]
+    },
+    {
+      "card_id": "MPG_030_Y",
+      "unique_id": "hrRRtK6qNccfpgphQJwMd",
+      "primary_print_id": "MPG030",
+      "name": "Annexation of Grandeur",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "33eac76d66eb",
+      "printing_ids": [
+        "MPG030"
+      ]
+    },
+    {
+      "card_id": "MPG_031_Y",
+      "unique_id": "HnrThKwGrgQMmz69wNbBP",
+      "primary_print_id": "MPG031",
+      "name": "Annexation of the Forge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "58a29dfe4f66",
+      "printing_ids": [
+        "MPG031"
+      ]
+    },
+    {
+      "card_id": "MPG_032_R",
+      "unique_id": "bzPDgqKBRNH7JQjcqWbfk",
+      "primary_print_id": "MPG032",
+      "name": "Fault Line",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "APS",
+        "FAB",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "9b26f3235fca",
+      "printing_ids": [
+        "MPG032"
+      ]
+    },
+    {
+      "card_id": "MPG_033_R",
+      "unique_id": "NKBJGDhp7TDQ7CzdQtpJM",
+      "primary_print_id": "MPG033",
+      "name": "Hostile Encroachment",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "774d8b020e1f",
+      "printing_ids": [
+        "MPG033"
+      ]
+    },
+    {
+      "card_id": "MPG_034_R",
+      "unique_id": "6dCLFb9TTGPNKHFqH7mzw",
+      "primary_print_id": "MPG034",
+      "name": "Renounce Grandeur",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "bae705c5edda",
+      "printing_ids": [
+        "MPG034"
+      ]
+    },
+    {
+      "card_id": "MPG_035_R",
+      "unique_id": "QrQCpQFPnLLPqN8qKgpTp",
+      "primary_print_id": "MPG035",
+      "name": "Aftershock",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "42945479d48d",
+      "printing_ids": [
+        "MPG035"
+      ]
+    },
+    {
+      "card_id": "MPG_036_Y",
+      "unique_id": "qjmwqndpkqntDpKCcTcbp",
+      "primary_print_id": "MPG036",
+      "name": "Aftershock",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "42945479d48d",
+      "printing_ids": [
+        "MPG036"
+      ]
+    },
+    {
+      "card_id": "MPG_037_B",
+      "unique_id": "Tdqgbj6LhfPt6HzTHTwFK",
+      "primary_print_id": "MPG037",
+      "name": "Aftershock",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "42945479d48d",
+      "printing_ids": [
+        "MPG037"
+      ]
+    },
+    {
+      "card_id": "MPG_038_R",
+      "unique_id": "gnkkkrwCnGpp7g8JHjFpK",
+      "primary_print_id": "MPG038",
+      "name": "Little Big Foot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "777ddec2e92a",
+      "printing_ids": [
+        "MPG038"
+      ]
+    },
+    {
+      "card_id": "MPG_039_Y",
+      "unique_id": "9gHbFNMgRMfPHDQFB7pfq",
+      "primary_print_id": "MPG039",
+      "name": "Little Big Foot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "efb340363285",
+      "printing_ids": [
+        "MPG039"
+      ]
+    },
+    {
+      "card_id": "MPG_040_B",
+      "unique_id": "DTzNKfTmjP6QLP8W8TpdF",
+      "primary_print_id": "MPG040",
+      "name": "Little Big Foot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "afa158701866",
+      "printing_ids": [
+        "MPG040"
+      ]
+    },
+    {
+      "card_id": "MPG_041_R",
+      "unique_id": "DRLzM9pggPjG76K6pFPt7",
+      "primary_print_id": "MPG041",
+      "name": "Macho Grande",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "52d611161214",
+      "printing_ids": [
+        "MPG041"
+      ],
+      "reprint_of": "EVR_027_R"
+    },
+    {
+      "card_id": "MPG_042_Y",
+      "unique_id": "rhW9zNJCfhP8RG7fHCLLH",
+      "primary_print_id": "MPG042",
+      "name": "Macho Grande",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "52d611161214",
+      "printing_ids": [
+        "MPG042"
+      ],
+      "reprint_of": "EVR_028_Y"
+    },
+    {
+      "card_id": "MPG_043_B",
+      "unique_id": "BQQmhzNRTm7rMzD87cFqR",
+      "primary_print_id": "MPG043",
+      "name": "Macho Grande",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "APS",
+        "BDD",
+        "EVR",
+        "LGS",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "52d611161214",
+      "printing_ids": [
+        "MPG043",
+        "BDD016"
+      ],
+      "reprint_of": "EVR_029_B"
+    },
+    {
+      "card_id": "MPG_044_B",
+      "unique_id": "tfzkkkrLtW9kkWFjpPLQP",
+      "primary_print_id": "MPG044",
+      "name": "Draw a Crowd",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "affdb6674d29",
+      "printing_ids": [
+        "MPG044"
+      ]
+    },
+    {
+      "card_id": "MPG_045_B",
+      "unique_id": "jFpwffNmqGB8nTHt7mzp9",
+      "primary_print_id": "MPG045",
+      "name": "Promising Terrain",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "49bd86c3532d",
+      "printing_ids": [
+        "MPG045"
+      ]
+    },
+    {
+      "card_id": "MPG_046_B",
+      "unique_id": "JFDFLn6NdmhgRFdTDg9Nz",
+      "primary_print_id": "MPG046",
+      "name": "Tectonic Instability",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "ac0466310eae",
+      "printing_ids": [
+        "MPG046"
+      ]
+    },
+    {
+      "card_id": "MPG_047_Y",
+      "unique_id": "qTWFgWrznmRnFtJH9hwcd",
+      "primary_print_id": "MPG047",
+      "name": "Clash of Heads",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "6a9ab2eb6602",
+      "printing_ids": [
+        "MPG047"
+      ]
+    },
+    {
+      "card_id": "MPG_048_Y",
+      "unique_id": "D7hcKhLqRRjk9JjCwGWmK",
+      "primary_print_id": "MPG048",
+      "name": "Clash of Chests",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "43c19ade2b9d",
+      "printing_ids": [
+        "MPG048"
+      ]
+    },
+    {
+      "card_id": "MPG_049_Y",
+      "unique_id": "Wc9KrwW6FrgLgFz7dqfcq",
+      "primary_print_id": "MPG049",
+      "name": "Clash of Arms",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "017c82f2f243",
+      "printing_ids": [
+        "MPG049"
+      ]
+    },
+    {
+      "card_id": "MPG_050_Y",
+      "unique_id": "f7TPgGBKhDGFMRhNGBtBw",
+      "primary_print_id": "MPG050",
+      "name": "Clash of Legs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "a345adfdfe68",
+      "printing_ids": [
+        "MPG050"
+      ]
+    },
+    {
+      "card_id": "MPG_051_Y",
+      "unique_id": "R8tkQLNHj6QjtNW968NDf",
+      "primary_print_id": "MPG051",
+      "name": "Clash of Shields",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "ae7757dc2e0e",
+      "printing_ids": [
+        "MPG051"
+      ]
+    },
+    {
+      "card_id": "MPG_052_R",
+      "unique_id": "hK7djfn8zbWwdnmhzhJBh",
+      "primary_print_id": "MPG052",
+      "name": "Buckling Blow",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "AJV",
+        "BVO",
+        "MPG",
+        "SBR",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "ad4109fbdeb2",
+      "printing_ids": [
+        "MPG052"
+      ],
+      "reprint_of": "WTR_057_R"
+    },
+    {
+      "card_id": "MPG_053_Y",
+      "unique_id": "HDPdWgLqnPCTqDDMKFfM9",
+      "primary_print_id": "MPG053",
+      "name": "Buckling Blow",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "ad4109fbdeb2",
+      "printing_ids": [
+        "MPG053",
+        "BDD011"
+      ],
+      "reprint_of": "WTR_058_Y"
+    },
+    {
+      "card_id": "MPG_054_B",
+      "unique_id": "CgDzPBKW6pnLgwkgP9DFw",
+      "primary_print_id": "MPG054",
+      "name": "Buckling Blow",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "BVO",
+        "MPG",
+        "SBR",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "ad4109fbdeb2",
+      "printing_ids": [
+        "MPG054"
+      ],
+      "reprint_of": "WTR_059_B"
+    },
+    {
+      "card_id": "MPG_055_R",
+      "unique_id": "h7zPMnmnnHgbHRhncLJm8",
+      "primary_print_id": "MPG055",
+      "name": "Cartilage Crush",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "SBR",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "08f6508ae445",
+      "printing_ids": [
+        "MPG055"
+      ],
+      "reprint_of": "WTR_060_R"
+    },
+    {
+      "card_id": "MPG_056_Y",
+      "unique_id": "qRCfPWjnmP9kMwczzqBcC",
+      "primary_print_id": "MPG056",
+      "name": "Cartilage Crush",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "08f6508ae445",
+      "printing_ids": [
+        "MPG056"
+      ],
+      "reprint_of": "WTR_061_Y"
+    },
+    {
+      "card_id": "MPG_057_B",
+      "unique_id": "tcjTRLGRtwRW7Khb6HfKB",
+      "primary_print_id": "MPG057",
+      "name": "Cartilage Crush",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "08f6508ae445",
+      "printing_ids": [
+        "MPG057"
+      ],
+      "reprint_of": "WTR_062_B"
+    },
+    {
+      "card_id": "MPG_058_R",
+      "unique_id": "fzzJk9PmQWWNpWN9qWHCH",
+      "primary_print_id": "MPG058",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "MPG058"
+      ],
+      "reprint_of": "CRU_035_R"
+    },
+    {
+      "card_id": "MPG_059_Y",
+      "unique_id": "NQtBMGcTc8mwL9Whpm6RQ",
+      "primary_print_id": "MPG059",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "MPG059"
+      ],
+      "reprint_of": "CRU_036_Y"
+    },
+    {
+      "card_id": "MPG_060_B",
+      "unique_id": "hTcPj7fQfqChgCnpMCDPB",
+      "primary_print_id": "MPG060",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "SBR",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "MPG060"
+      ],
+      "reprint_of": "CRU_037_B"
+    },
+    {
+      "card_id": "MPG_061_R",
+      "unique_id": "n7Qn88BQPmjpPRpdz88gm",
+      "primary_print_id": "MPG061",
+      "name": "Clash of Mountains",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "2329de38a4f6",
+      "printing_ids": [
+        "MPG061"
+      ]
+    },
+    {
+      "card_id": "MPG_062_Y",
+      "unique_id": "GGLrgHcQbNtpBQDwjLzJm",
+      "primary_print_id": "MPG062",
+      "name": "Clash of Mountains",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "2329de38a4f6",
+      "printing_ids": [
+        "MPG062"
+      ]
+    },
+    {
+      "card_id": "MPG_063_B",
+      "unique_id": "wG6tBGKr7rb6TCjP7bBDC",
+      "primary_print_id": "MPG063",
+      "name": "Clash of Mountains",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "2329de38a4f6",
+      "printing_ids": [
+        "MPG063",
+        "BDD012"
+      ]
+    },
+    {
+      "card_id": "MPG_064_R",
+      "unique_id": "gNMFmq7hhbDCRHHzhRKRK",
+      "primary_print_id": "MPG064",
+      "name": "Crush Confidence",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "f2db2b4b7eb3",
+      "printing_ids": [
+        "MPG064"
+      ],
+      "reprint_of": "WTR_063_R"
+    },
+    {
+      "card_id": "MPG_065_Y",
+      "unique_id": "cdtTLJQBTcPbpc8GWmFKN",
+      "primary_print_id": "MPG065",
+      "name": "Crush Confidence",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "f2db2b4b7eb3",
+      "printing_ids": [
+        "MPG065"
+      ],
+      "reprint_of": "WTR_064_Y"
+    },
+    {
+      "card_id": "MPG_066_B",
+      "unique_id": "Nj6B7WzpjfdJCbjq6Mwrp",
+      "primary_print_id": "MPG066",
+      "name": "Crush Confidence",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "f2db2b4b7eb3",
+      "printing_ids": [
+        "MPG066"
+      ],
+      "reprint_of": "WTR_065_B"
+    },
+    {
+      "card_id": "MPG_067_R",
+      "unique_id": "qh8pckPwPHDHtPFj7tztn",
+      "primary_print_id": "MPG067",
+      "name": "Crush the Weak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "63232baaf650",
+      "printing_ids": [
+        "MPG067"
+      ],
+      "reprint_of": "CRU_032_R"
+    },
+    {
+      "card_id": "MPG_068_Y",
+      "unique_id": "M8JWqJCWzWJWnbKQ7BjG6",
+      "primary_print_id": "MPG068",
+      "name": "Crush the Weak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "63232baaf650",
+      "printing_ids": [
+        "MPG068"
+      ],
+      "reprint_of": "CRU_033_Y"
+    },
+    {
+      "card_id": "MPG_069_B",
+      "unique_id": "m76gcHbBbBpjQnJgHpbQq",
+      "primary_print_id": "MPG069",
+      "name": "Crush the Weak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "63232baaf650",
+      "printing_ids": [
+        "MPG069"
+      ],
+      "reprint_of": "CRU_034_B"
+    },
+    {
+      "card_id": "MPG_070_R",
+      "unique_id": "QLGJkQKtpmGkqwpTtHqzG",
+      "primary_print_id": "MPG070",
+      "name": "Debilitate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BDD",
+        "BVO",
+        "MPG",
+        "SBR",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "0895732e98f8",
+      "printing_ids": [
+        "MPG070",
+        "BDD007"
+      ],
+      "reprint_of": "WTR_066_R"
+    },
+    {
+      "card_id": "MPG_071_Y",
+      "unique_id": "pb9kwPfCFccrmCDgGq7bJ",
+      "primary_print_id": "MPG071",
+      "name": "Debilitate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "0895732e98f8",
+      "printing_ids": [
+        "MPG071"
+      ],
+      "reprint_of": "WTR_067_Y"
+    },
+    {
+      "card_id": "MPG_072_B",
+      "unique_id": "z6t6dcr7F7fWjwKwtqdRd",
+      "primary_print_id": "MPG072",
+      "name": "Debilitate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "SBR",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "0895732e98f8",
+      "printing_ids": [
+        "MPG072"
+      ],
+      "reprint_of": "WTR_068_B"
+    },
+    {
+      "card_id": "MPG_073_R",
+      "unique_id": "TtMnqPqJNGgrjmMJ99KWn",
+      "primary_print_id": "MPG073",
+      "name": "Disable",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "b40219b6d115",
+      "printing_ids": [
+        "MPG073"
+      ],
+      "reprint_of": "WTR_048_R"
+    },
+    {
+      "card_id": "MPG_074_Y",
+      "unique_id": "fgrK7Mbp8qQcbMtQDwk9F",
+      "primary_print_id": "MPG074",
+      "name": "Disable",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "b40219b6d115",
+      "printing_ids": [
+        "MPG074"
+      ],
+      "reprint_of": "WTR_049_Y"
+    },
+    {
+      "card_id": "MPG_075_B",
+      "unique_id": "7LPnw9zFRhGmKHzCzMpdJ",
+      "primary_print_id": "MPG075",
+      "name": "Disable",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 5
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BDD",
+        "BVO",
+        "MPG",
+        "SBR",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "b40219b6d115",
+      "printing_ids": [
+        "MPG075",
+        "BDD013"
+      ],
+      "reprint_of": "WTR_050_B"
+    },
+    {
+      "card_id": "MPG_076_R",
+      "unique_id": "RJjbqnMGDRbB9LMT8LpDk",
+      "primary_print_id": "MPG076",
+      "name": "Flatten the Field",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "5e752e4c32c3",
+      "printing_ids": [
+        "MPG076"
+      ]
+    },
+    {
+      "card_id": "MPG_077_Y",
+      "unique_id": "9TDdTNcJdThkBt9HwmJMK",
+      "primary_print_id": "MPG077",
+      "name": "Flatten the Field",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "5e752e4c32c3",
+      "printing_ids": [
+        "MPG077"
+      ]
+    },
+    {
+      "card_id": "MPG_078_B",
+      "unique_id": "HjbGtQFJWLJ6C7ChzRBhf",
+      "primary_print_id": "MPG078",
+      "name": "Flatten the Field",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "5e752e4c32c3",
+      "printing_ids": [
+        "MPG078",
+        "BDD014"
+      ]
+    },
+    {
+      "card_id": "MPG_079_R",
+      "unique_id": "FNKwLndWDcnRp8T6bjTqT",
+      "primary_print_id": "MPG079",
+      "name": "Grind Them Down",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8542fe221f6a",
+      "printing_ids": [
+        "MPG079"
+      ]
+    },
+    {
+      "card_id": "MPG_080_Y",
+      "unique_id": "8pDHPwfjKjrCp9CFjbn6t",
+      "primary_print_id": "MPG080",
+      "name": "Grind Them Down",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8542fe221f6a",
+      "printing_ids": [
+        "MPG080"
+      ]
+    },
+    {
+      "card_id": "MPG_081_B",
+      "unique_id": "kdLqQ7BbpnTnCkJ9LzPTT",
+      "primary_print_id": "MPG081",
+      "name": "Grind Them Down",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8542fe221f6a",
+      "printing_ids": [
+        "MPG081",
+        "BDD015"
+      ]
+    },
+    {
+      "card_id": "MPG_082_R",
+      "unique_id": "ndkdtQQH6CGf9zhdGqgcW",
+      "primary_print_id": "MPG082",
+      "name": "Rubble Raiser",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8a31468118b4",
+      "printing_ids": [
+        "MPG082"
+      ]
+    },
+    {
+      "card_id": "MPG_083_Y",
+      "unique_id": "MLfWBpdJqQ8GwRdLqwJGG",
+      "primary_print_id": "MPG083",
+      "name": "Rubble Raiser",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8a31468118b4",
+      "printing_ids": [
+        "MPG083"
+      ]
+    },
+    {
+      "card_id": "MPG_084_B",
+      "unique_id": "TrtRgRPz7HHwmMTP9dJJd",
+      "primary_print_id": "MPG084",
+      "name": "Rubble Raiser",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "8a31468118b4",
+      "printing_ids": [
+        "MPG084"
+      ]
+    },
+    {
+      "card_id": "MPG_085_R",
+      "unique_id": "pLDmjKLjJzFBWNqTFnRwb",
+      "primary_print_id": "MPG085",
+      "name": "Thump",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG",
+        "OLD"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "a7dccdbcc7cc",
+      "printing_ids": [
+        "MPG085"
+      ],
+      "reprint_of": "ELE_209_R"
+    },
+    {
+      "card_id": "MPG_086_Y",
+      "unique_id": "KqkGkTqrW7f8w8TfBhWQm",
+      "primary_print_id": "MPG086",
+      "name": "Thump",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "a7dccdbcc7cc",
+      "printing_ids": [
+        "MPG086"
+      ],
+      "reprint_of": "ELE_210_Y"
+    },
+    {
+      "card_id": "MPG_087_B",
+      "unique_id": "JdNthFgr8LrmfPffWTmGd",
+      "primary_print_id": "MPG087",
+      "name": "Thump",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG",
+        "OLD"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "a7dccdbcc7cc",
+      "printing_ids": [
+        "MPG087"
+      ],
+      "reprint_of": "ELE_211_B"
+    },
+    {
+      "card_id": "MPG_088_R",
+      "unique_id": "8L9nbmwtGjCRCDdDBqRQc",
+      "primary_print_id": "MPG088",
+      "name": "Thunder Quake",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "cb6fd688d3a5",
+      "printing_ids": [
+        "MPG088",
+        "BDD009"
+      ],
+      "reprint_of": "EVR_024_R"
+    },
+    {
+      "card_id": "MPG_089_Y",
+      "unique_id": "P8CJhgBHBcQwFQrK6jzWq",
+      "primary_print_id": "MPG089",
+      "name": "Thunder Quake",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "cb6fd688d3a5",
+      "printing_ids": [
+        "MPG089"
+      ],
+      "reprint_of": "EVR_025_Y"
+    },
+    {
+      "card_id": "MPG_090_B",
+      "unique_id": "MfFH89gTLWnFjfJjF9WFw",
+      "primary_print_id": "MPG090",
+      "name": "Thunder Quake",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "cb6fd688d3a5",
+      "printing_ids": [
+        "MPG090"
+      ],
+      "reprint_of": "EVR_026_B"
+    },
+    {
+      "card_id": "MPG_091_R",
+      "unique_id": "M9TP7nmfQ7FhJQbJfnkRW",
+      "primary_print_id": "MPG091",
+      "name": "Overswing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        },
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "f9991784ab5a",
+      "printing_ids": [
+        "MPG091"
+      ]
+    },
+    {
+      "card_id": "MPG_092_Y",
+      "unique_id": "7kkkWWQkpm7fWfqwmzBn6",
+      "primary_print_id": "MPG092",
+      "name": "Overswing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        },
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "952856586374",
+      "printing_ids": [
+        "MPG092"
+      ]
+    },
+    {
+      "card_id": "MPG_093_B",
+      "unique_id": "NMzW9mGgTcFdFQFntwG7P",
+      "primary_print_id": "MPG093",
+      "name": "Overswing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        },
+        {
+          "kind": "heave",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "f5343c214b30",
+      "printing_ids": [
+        "MPG093"
+      ]
+    },
+    {
+      "card_id": "MPG_094_R",
+      "unique_id": "NqRrPq9RLbrhFrrgzndt8",
+      "primary_print_id": "MPG094",
+      "name": "Seismic Stir",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "b406234eaeba",
+      "printing_ids": [
+        "MPG094"
+      ],
+      "reprint_of": "EVR_030_R"
+    },
+    {
+      "card_id": "MPG_095_Y",
+      "unique_id": "FFGW6Kn6mWFFFWcwkpdHh",
+      "primary_print_id": "MPG095",
+      "name": "Seismic Stir",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "dc49a4c1b466",
+      "printing_ids": [
+        "MPG095"
+      ],
+      "reprint_of": "EVR_031_Y"
+    },
+    {
+      "card_id": "MPG_096_B",
+      "unique_id": "h7n8tCF66mwtfWfqLLz87",
+      "primary_print_id": "MPG096",
+      "name": "Seismic Stir",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "ad8216fe1cd8",
+      "printing_ids": [
+        "MPG096"
+      ],
+      "reprint_of": "EVR_032_B"
+    },
+    {
+      "card_id": "MPG_097_R",
+      "unique_id": "nFFr6KgcT7gWPgbfRQQhW",
+      "primary_print_id": "MPG097",
+      "name": "Embolden",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG",
+        "OLD"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "b3df3c6c1548",
+      "printing_ids": [
+        "MPG097"
+      ],
+      "reprint_of": "ELE_206_R"
+    },
+    {
+      "card_id": "MPG_098_Y",
+      "unique_id": "jGnwnDCjNggQncMQcfMbm",
+      "primary_print_id": "MPG098",
+      "name": "Embolden",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "22e04dc057ae",
+      "printing_ids": [
+        "MPG098"
+      ],
+      "reprint_of": "ELE_207_Y"
+    },
+    {
+      "card_id": "MPG_099_B",
+      "unique_id": "8M9crfnQRQWnrtdtzGQw9",
+      "primary_print_id": "MPG099",
+      "name": "Embolden",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "94e2854869ea",
+      "printing_ids": [
+        "MPG099"
+      ],
+      "reprint_of": "ELE_208_B"
+    },
+    {
+      "card_id": "MPG_100_R",
+      "unique_id": "dNCDnH6TKq6bCW8ndKHGn",
+      "primary_print_id": "MPG100",
+      "name": "Emerging Power",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "698e5ef5353c",
+      "printing_ids": [
+        "MPG100"
+      ],
+      "reprint_of": "WTR_069_R"
+    },
+    {
+      "card_id": "MPG_101_Y",
+      "unique_id": "QhGTkpkFQbMB7zzTdcKM8",
+      "primary_print_id": "MPG101",
+      "name": "Emerging Power",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "bb4187b97caa",
+      "printing_ids": [
+        "MPG101"
+      ],
+      "reprint_of": "WTR_070_Y"
+    },
+    {
+      "card_id": "MPG_102_B",
+      "unique_id": "mrrwW6wDFJRfctKLrfkTK",
+      "primary_print_id": "MPG102",
+      "name": "Emerging Power",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "388c8071cc70",
+      "printing_ids": [
+        "MPG102"
+      ],
+      "reprint_of": "WTR_071_B"
+    },
+    {
+      "card_id": "MPG_103_R",
+      "unique_id": "NLLHBkqNPtnjc6NqJ66c7",
+      "primary_print_id": "MPG103",
+      "name": "Geyser of Seismic Stirrings",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "14818e70b53f",
+      "printing_ids": [
+        "MPG103"
+      ]
+    },
+    {
+      "card_id": "MPG_104_Y",
+      "unique_id": "wmWRPQHrrDHMcQw69k6MP",
+      "primary_print_id": "MPG104",
+      "name": "Geyser of Seismic Stirrings",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "791e1ad4b2b4",
+      "printing_ids": [
+        "MPG104"
+      ]
+    },
+    {
+      "card_id": "MPG_105_B",
+      "unique_id": "ptffGM7RrcMzNz7dLtPp8",
+      "primary_print_id": "MPG105",
+      "name": "Geyser of Seismic Stirrings",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "973252223ed9",
+      "printing_ids": [
+        "MPG105"
+      ]
+    },
+    {
+      "card_id": "MPG_106_R",
+      "unique_id": "9TtNBLtzhLBjgHtLcc999",
+      "primary_print_id": "MPG106",
+      "name": "Stonewall Confidence",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "65c1b2b876e3",
+      "printing_ids": [
+        "MPG106"
+      ],
+      "reprint_of": "WTR_072_R"
+    },
+    {
+      "card_id": "MPG_107_Y",
+      "unique_id": "wdggBC9qf7LKDWHTg7qFB",
+      "primary_print_id": "MPG107",
+      "name": "Stonewall Confidence",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "eef55ea96795",
+      "printing_ids": [
+        "MPG107"
+      ],
+      "reprint_of": "WTR_073_Y"
+    },
+    {
+      "card_id": "MPG_108_B",
+      "unique_id": "W7rtcPqhKrfQd6fFGbGFR",
+      "primary_print_id": "MPG108",
+      "name": "Stonewall Confidence",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "MPG",
+        "WTR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "2db3588003d3",
+      "printing_ids": [
+        "MPG108"
+      ],
+      "reprint_of": "WTR_074_B"
+    },
+    {
+      "card_id": "MPG_109_R",
+      "unique_id": "jDPdqfjkbzLjMGk6nPPgn",
+      "primary_print_id": "MPG109",
+      "name": "Crash and Bash",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": null,
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "9180a61737f4",
+      "printing_ids": [
+        "MPG109"
+      ]
+    },
+    {
+      "card_id": "MPG_110_Y",
+      "unique_id": "tCKk7THm9bNKJh8F6Dmzk",
+      "primary_print_id": "MPG110",
+      "name": "Crash and Bash",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "9180a61737f4",
+      "printing_ids": [
+        "MPG110"
+      ]
+    },
+    {
+      "card_id": "MPG_111_B",
+      "unique_id": "8CtmRqKLjmGkqD8bgDjTd",
+      "primary_print_id": "MPG111",
+      "name": "Crash and Bash",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG",
+        "BDD"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "MPG"
+      ],
+      "type_text": "Guardian Block",
+      "text_hash": "9180a61737f4",
+      "printing_ids": [
+        "MPG111",
+        "BDD018"
+      ]
+    },
+    {
+      "card_id": "MPG_126_R",
+      "unique_id": "JCcpbgdrTMnnLdhGJcDGD",
+      "primary_print_id": "MPG126",
+      "name": "Call for Backup",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "873b6105d6fc",
+      "printing_ids": [
+        "MPG126"
+      ]
+    },
+    {
+      "card_id": "MPG_127_B",
+      "unique_id": "HpFndzDqQGcQWpzcKjJLc",
+      "primary_print_id": "MPG127",
+      "name": "Captain of the Guard",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "cc0ebb6aa7e8",
+      "printing_ids": [
+        "MPG127"
+      ]
+    },
+    {
+      "card_id": "MPG_128_B",
+      "unique_id": "h6J7CzPwdkTCKcbK7Jc8T",
+      "primary_print_id": "MPG128",
+      "name": "Fearless Confrontation",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPG"
+      ],
+      "all_print_sets": [
+        "MPG"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "07c4865ccd0c",
+      "printing_ids": [
+        "MPG128"
+      ]
+    }
+  ]
+}

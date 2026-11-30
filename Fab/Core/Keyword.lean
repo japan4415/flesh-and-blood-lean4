@@ -45,6 +45,42 @@ inductive KeywordInst where
   | universal
   /-- Prevent up to `n` arcane damage by paying `{r}` equal to `n` (CR 8.3.1). -/
   | arcaneBarrier (n : Nat)
+  /-- Arcane Barrier whose amount is determined by the source’s abilities. -/
+  | arcaneBarrierVariable
+  /-- A printed prevention ability for damage from a Shadow hero. -/
+  | shadowResist (n : Nat)
+  /-- Turns a card face-down after it moves from the arena to its owner’s graveyard. -/
+  | wateryGrave
+  /-- Allows a companion to be equipped alongside a two-handed weapon. -/
+  | perched
+  /-- Labels an ability based on the blue cards in the controller’s pitch zone. -/
+  | highTide
+  /-- Labels the effect generated when the crowd cheers. -/
+  | crowdCheers
+  /-- Labels the effect generated when the crowd boos. -/
+  | crowdBoos
+  /-- Places two countdown counters on a permanent. -/
+  | suspense
+  /-- Labels an ability dependent on pitching an Ice card. -/
+  | iceBond
+  /-- Labels an ability dependent on pitching a Lightning card. -/
+  | lightningBond
+  /-- Labels the power penalty when a card with sufficient defense defends. -/
+  | fragment
+  /-- Labels a Quickstrike ability. -/
+  | quickstrike
+  /-- Labels a Starfall ability. -/
+  | starfall
+  /-- Marks a printed ability to bind this permanent to another object. -/
+  | binds
+  /-- Marks the printed Usurp ability. -/
+  | usurp
+  /-- Adds a -1 life counter at the start of the controller’s end phase (CR 8.3.45). -/
+  | decay
+  /-- Starts outside the deck and leaves the game when it would die (CR 8.3.46). -/
+  | incarnate
+  /-- Marks a Unique permanent. -/
+  | unique
   /-- Prevent up to `n` arcane damage by destroying this object (CR 8.3.11). -/
   | spellvoid (n : Nat)
   /-- Prevent up to `n` damage by paying `{r}` equal to `n` and destroying at end of chain (CR 8.3.19). -/

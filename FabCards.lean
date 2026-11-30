@@ -24,6 +24,8 @@ public import FabCards.ThroughEvo
 public import FabCards.ThroughHvy
 public import FabCards.ThroughMst
 public import FabCards.ThroughRos
+public import FabCards.ThroughHnt
+public import FabCards.ThroughMpa
 public import FabCards.HistoryPack2
 public import FabCards.Draft
 public import FabCards.Booster

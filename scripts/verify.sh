@@ -54,6 +54,24 @@ uv run --no-project scripts/gen_lean.py --check --in data/normalized/fst_cards.j
 
 uv run --no-project scripts/gen_lean.py --check --in data/normalized/ros_cards.json --out FabCards/ROS/Meta.lean
 
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/hnt_cards.json --out FabCards/HNT/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/sea_cards.json --out FabCards/SEA/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/mpg_cards.json --out FabCards/MPG/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/sup_cards.json --out FabCards/SUP/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/pen_cards.json --out FabCards/PEN/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/omn_cards.json --out FabCards/OMN/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/mpw_cards.json --out FabCards/MPW/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/iar_cards.json --out FabCards/IAR/Meta.lean
+
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/mpa_cards.json --out FabCards/MPA/Meta.lean
+
 step "5/5 rule citations"
 uv run --no-project scripts/cr_citations.py
 

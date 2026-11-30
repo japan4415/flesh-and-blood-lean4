@@ -29,7 +29,7 @@ Implements Flesh and Blood's Chapter 8-9 advanced card and game mechanics:
 7. **Clash / Wager / Mark / Gold / Fealty** (CR 8.2, 8.5):
    - `resolveClash` (top-of-deck power comparison) (CR 8.5.39)
    - `WagerSpec` & `resolveWager` (prize token generation on hit) (CR 8.5.42)
-   - `markPlayer` / `clearMark` / `isPlayerMarked` (CR 8.5.48)
+   - `markPlayer` / `clearMark` / `isPlayerMarked` (CR 9.3)
    - `crackGold` (destroy Gold token + draw 1) & `crackFealty` (destroy Fealty + Draconic grant)
 -/
 
@@ -465,19 +465,6 @@ theorem resolveWager_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
            createTokens_physIds w.beneficiary w.prizeToken w.prizeCount hwf,
            hm.1, hm.2⟩
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-
-/-- Whether player `p` is currently **Marked** (CR 8.5.48). -/
-def isPlayerMarked (s : GameState) (p : PlayerId) : Bool :=
-  s.markedPlayers.contains p
-
-/-- Mark player `p` (idempotent) (CR 8.5.48). -/
-def markPlayer (s : GameState) (p : PlayerId) : GameState :=
-  if s.markedPlayers.contains p then s
-  else { s with markedPlayers := p :: s.markedPlayers }
-
-/-- Remove the Marked condition from player `p` (CR 8.5.48). -/
-def clearMark (s : GameState) (p : PlayerId) : GameState :=
-  { s with markedPlayers := s.markedPlayers.filter (· != p) }
 
 /-- Canonical token ID for **Gold** tokens (CR 9). -/
 def goldTokenId : CardId := ⟨"TOK_GOLD"⟩
