@@ -1317,6 +1317,89 @@ def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
       effect := body }
   { s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }
 
+/-- Recheck the identity and eligibility of the declared attack before applying a targeted effect. -/
+def declaredAttackStillMatches (s : GameState) (src : ObjId) (link : ChainLink) : Bool :=
+  (do
+    let info ← s.layerMeta.get? src.n
+    let target ← info.attackTarget
+    let card ← s.cardDefOf? src
+    let spec ← singleAttackTargetSpec card info.modeIdx
+    pure (matchingActiveAttack s link spec == some target) : Option Bool).getD false
+
+/-- Resolve the wager's attack using a declared target or the active link. -/
+def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option (CombatChain × ChainLink × ObjId) := do
+  let chain ← s.combat
+  let link ← chain.activeLink?
+  let attack ← link.attack
+  let qualifies := match reference with
+    | .currentAttack => true
+    | .slot 0 => declaredAttackStillMatches s source link
+    | .self_ => attack == source
+    | .declared target => attack == target
+    | _ => false
+  if qualifies && chain.step != .resolution && chain.step != .damage &&
+      (s.zone .combatChain).contains attack && s.turnOrder.contains link.defender then
+    some (chain, link, attack)
+  else none
+
+/-- Compile the selected prize into ordinary effects for its winning player. -/
+def wagerPrizeEffect (winner : PlayerId) : WagerPrize → Effect
+  | .tokens cards => .seqL (cards.map fun card => .prim (.createToken (.seated winner) card 1))
+  | .draw => .prim (.draw (.seated winner) (.const 1))
+  | .loseLife amount => .prim (.loseLife (.seated winner) (.const amount))
+  | .discard => .prim (.discardChoice (.seated winner) .any (.const 1))
+
+/-- Public Disease objects that can be selected by a Cure effect, in clockwise order. -/
+def cureCandidates (s : GameState) (ctrl : PlayerId) (scope : CureScope) :
+    List (ObjId × DerivedChars) :=
+  let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun p =>
+    if scope == .controlled then p == ctrl else p != ctrl
+  players.flatMap fun p => (s.zone (.player p .permanent)).filterMap fun id => do
+    let obj ← s.obj? id
+    let chars ← s.characteristics id
+    if obj.faceDown || chars.controller != p || !chars.subtypes.contains .disease ||
+        (scope == .distinctOpposing && chars.name.isEmpty) then none
+    else some (id, chars)
+
+/-- Add a selection only if the opponent and Disease names satisfy the same equivalence rule. -/
+def newCureChoices (s : GameState) (ctrl : PlayerId) (selected : List ObjId) :
+    List (ObjId × DerivedChars) :=
+  let seen := selected.filterMap s.characteristics
+  (cureCandidates s ctrl .distinctOpposing).filter fun (_, chars) =>
+    seen.all fun earlier => earlier.controller == chars.controller && earlier.name != chars.name
+
+/-- Validate the chosen Cure set immediately before applying the destruction effect. -/
+def selectedCureCards (s : GameState) (ctrl : PlayerId) (scope : CureScope)
+    (selected : List ObjId) : List ObjId :=
+  let candidates := cureCandidates s ctrl scope
+  match scope with
+  | .distinctOpposing =>
+    selected.foldl (fun accepted id =>
+      if (newCureChoices s ctrl accepted).any (·.1 == id) then id :: accepted else accepted) []
+    |>.reverse
+  | .controlled | .opposing =>
+    (selected.filter fun id => candidates.any (·.1 == id)).take 1
+
+/-- Select a Cure set during resolution, preserving the right to select zero distinct Diseases. -/
+def cureSelectionFrame (s : GameState) (ctrl : PlayerId) (src : ObjId) (scope : CureScope)
+    (award : CureAward) (selected : List ObjId) : Frame :=
+  let finish := Effect.prim (.finishCure scope award selected)
+  let distinct := scope == .distinctOpposing
+  let candidates := if distinct then newCureChoices s ctrl selected else cureCandidates s ctrl scope
+  let options := candidates.map fun (id, _) =>
+    if distinct then Effect.prim (.selectCure award (selected ++ [id]))
+    else .prim (.finishCure scope award [id])
+  match (if distinct then finish :: options else options) with
+  | [] => .run ctrl src false [] []
+  | [only] => .run ctrl src false [] [only]
+  | many => .chooseModal ctrl src false [] many
+
+/-- Capture only Diseases that actually left the arena as part of the Cure effect. -/
+def curedEvents (before after : GameState) (ids : List ObjId) : List Event :=
+  ids.filterMap fun id =>
+    if (after.locate id).any Zone.isArena then none
+    else (before.characteristics id).map fun chars => .cured chars.controller id
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -1447,8 +1530,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     (createTokens s target tokId (tokenCreationCount s target tokId n), [], [])
-  | .createTokenForAttackDamage _ _ =>
+  | .createTokenForAttackDamage _ _ | .banishTopDeckForAttackDamage =>
     (s, [], [])
+  | .createTokenForEachHero token =>
+    let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter (fun player => decide (0 < s.lifeOf player))
+    let effects := players.map fun player => Effect.prim (.createToken (.seated player) token 1)
+    (s, [], [.run ctrl src false [] effects])
+  | .cure scope award =>
+    (s, [], [cureSelectionFrame s ctrl src scope award []])
+  | .selectCure award selected =>
+    (s, [], [cureSelectionFrame s ctrl src .distinctOpposing award selected])
+  | .finishCure scope award selected =>
+    let ids := selectedCureCards s ctrl scope selected
+    let (after, destroyed) := destroyManyObjs s ids
+    let cured := curedEvents s after ids
+    let followUp := match award with
+      | .life amount => Effect.prim (.gainLife .controller (.const amount))
+      | .tokensPerDisease token amount => .prim (.createToken .controller token (amount * cured.length))
+    let extra := if cured.isEmpty then [] else [.run ctrl src false [] [followUp]]
+    (after, destroyed ++ cured, extra)
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -1528,6 +1628,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | some (s1, aid') => (s1, [.moved aid aid' (.player target .arsenal) (.player target .deck)], [])
       | none => (s, [], [])
     | [] => (s, [], [])
+  | .wager reference prize =>
+    match wagerAttack? s src reference with
+    | none => (s, [], [])
+    | some (chain, link, attack) =>
+      let wager : PendingWager :=
+        { attack, controller := ctrl, opposing := link.defender
+          source := src, sourceLki := captureLki s src ctrl, prize }
+      let registered := chain.updateActiveLink fun current =>
+        { current with pendingWagers := current.pendingWagers ++ [wager] }
+      ({ s with combat := some registered }, [.wagered ctrl attack], [])
+  | .awardWager attack winner prize =>
+    if s.turnOrder.contains winner && s.lifeOf winner > 0 then
+      (s, [.wagerWon winner attack], [.run ctrl src false [] [wagerPrizeEffect winner prize]])
+    else (s, [], [])
   | .sharpen target =>
     match sharpenTarget s src target with
     | none => (s, [], [])
@@ -1871,8 +1985,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | drawOnNextAttackActionHit _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _ =>
+  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _
+  | banishTopDeckForAttackDamage | createTokenForEachHero _ | cure _ _ | selectCure _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | finishCure scope _ selected =>
+    exact destroyManyObjs_inv (selectedCureCards s ctrl scope selected) hwf hok
   | openBoosters name =>
     cases name <;> unfold execPrim <;> dsimp only <;> split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -2056,6 +2173,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         have hmeta := moveObj_config_rollback hm
         exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
                moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+  | wager reference _ =>
+    unfold execPrim; dsimp only
+    cases wagerAttack? s src reference with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some result =>
+      obtain ⟨_, _, _⟩ := result
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
+  | awardWager _ _ _ =>
+    unfold execPrim; dsimp only
+    split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | sharpen target =>
     unfold execPrim; dsimp only
     cases sharpenTarget s src target with
@@ -2291,9 +2419,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
-  | closeCombatChain | createTokenForAttackDamage _ _
-  | gainLife _ _ | gainResource _ _ | gainChi _ _ =>
+  | closeCombatChain | createTokenForAttackDamage _ _ | banishTopDeckForAttackDamage | createTokenForEachHero _
+  | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ =>
     exact ⟨rfl, rfl, id⟩
+  | finishCure scope _ selected =>
+    have h := destroyManyObjs_ttr (selectedCureCards s ctrl scope selected) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | openBoosters name =>
     cases name <;> unfold execPrim <;> dsimp only <;> split <;> exact ⟨rfl, rfl, id⟩
   | loseLife _ _ =>
@@ -2430,6 +2561,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | some _ =>
         have h := moveObj_ttr_core hm
         exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | wager reference _ =>
+    unfold execPrim; dsimp only
+    cases wagerAttack? s src reference with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some result =>
+      obtain ⟨_, _, _⟩ := result
+      exact ⟨rfl, rfl, id⟩
+  | awardWager _ _ _ =>
+    unfold execPrim; dsimp only
+    split <;> exact ⟨rfl, rfl, id⟩
   | sharpen target =>
     unfold execPrim; dsimp only
     cases sharpenTarget s src target with
@@ -2626,15 +2767,6 @@ def linkDefenseGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
            op := .addDefense (evalNumExpr s ctrl env delta (some src))
            duration := dur
            timestamp := ⟨s.nextTimestamp⟩ }
-
-/-- Recheck the identity and eligibility of the declared attack before applying a targeted effect. -/
-def declaredAttackStillMatches (s : GameState) (src : ObjId) (link : ChainLink) : Bool :=
-  (do
-    let info ← s.layerMeta.get? src.n
-    let target ← info.attackTarget
-    let card ← s.cardDefOf? src
-    let spec ← singleAttackTargetSpec card info.modeIdx
-    pure (matchingActiveAttack s link spec == some target) : Option Bool).getD false
 
 /-- Match a player restriction and the scope on which it can be scheduled (CR 4.3, 6.2). -/
 def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (PlayerRef × EffectOp) :=

@@ -155,11 +155,96 @@ def MPW_081_Y : CardDef := { deadlyDisplay MPW_081_Y_meta 2 with status := .full
 /-- Deadly Display, blue. -/
 def MPW_082_B : CardDef := { deadlyDisplay MPW_082_B_meta 1 with status := .full }
 
+/-- Improve the next sword attack and establish a mandatory wager when it attacks. -/
+def wagerNextSword (base : CardDef) (bonus : Nat) (prize : WagerPrize) : CardDef :=
+  let scope := ModScope.nextAttack swordAttack
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.addPower (.const bonus)) .thisTurn,
+    .grant scope (.grantTrigger .onAttack none (.prim (.wager .currentAttack prize))) .thisTurn ] })
+
+/-- Improve and wager with the specific sword attack declared for the reaction. -/
+def wagerSwordReaction (base : CardDef) (bonus : Nat) (prize : WagerPrize) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .weaponAttack, filter := swordAttack }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink,
+      .prim (.wager (.slot 0) prize) ] })
+
+/-- Downswing makes the wager winner lose one life. -/
+def MPW_043_R : CardDef :=
+  { wagerSwordReaction MPW_043_R_meta 1 (.loseLife 1) with status := .full }
+
+/-- Drawing Dead makes the wager winner discard one card of their choice. -/
+def MPW_044_Y : CardDef := { wagerSwordReaction MPW_044_Y_meta 1 .discard with status := .full }
+
+/-- Big Slick, red. -/
+def MPW_060_R : CardDef :=
+  { wagerNextSword MPW_060_R_meta 5 .draw with status := .full }
+
+/-- Big Slick, yellow. -/
+def MPW_061_Y : CardDef :=
+  { wagerNextSword MPW_061_Y_meta 4 .draw with status := .full }
+
+/-- Big Slick, blue. -/
+def MPW_062_B : CardDef :=
+  { wagerNextSword MPW_062_B_meta 3 .draw with status := .full }
+
+/-- Big Blinder, red. -/
+def MPW_076_R : CardDef :=
+  { wagerSwordReaction MPW_076_R_meta 4 (.tokens [MPW_135.id]) with status := .full }
+
+/-- Big Blinder, yellow. -/
+def MPW_077_Y : CardDef :=
+  { wagerSwordReaction MPW_077_Y_meta 3 (.tokens [MPW_135.id]) with status := .full }
+
+/-- Big Blinder, blue. -/
+def MPW_078_B : CardDef :=
+  { wagerSwordReaction MPW_078_B_meta 2 (.tokens [MPW_135.id]) with status := .full }
+
+/-- Small Blinder, red. -/
+def MPW_090_R : CardDef :=
+  { wagerSwordReaction MPW_090_R_meta 4 (.tokens [MPW_134.id]) with status := .full }
+
+/-- Small Blinder, yellow. -/
+def MPW_091_Y : CardDef :=
+  { wagerSwordReaction MPW_091_Y_meta 3 (.tokens [MPW_134.id]) with status := .full }
+
+/-- Small Blinder, blue. -/
+def MPW_092_B : CardDef :=
+  { wagerSwordReaction MPW_092_B_meta 2 (.tokens [MPW_134.id]) with status := .full }
+
+/-- Gutshot, red. -/
+def MPW_109_R : CardDef :=
+  { wagerNextSword MPW_109_R_meta 3 (.tokens [MPW_134.id]) with status := .full }
+
+/-- Gutshot, yellow. -/
+def MPW_110_Y : CardDef :=
+  { wagerNextSword MPW_110_Y_meta 2 (.tokens [MPW_134.id]) with status := .full }
+
+/-- Gutshot, blue. -/
+def MPW_111_B : CardDef :=
+  { wagerNextSword MPW_111_B_meta 1 (.tokens [MPW_134.id]) with status := .full }
+
+/-- Showdown, red. -/
+def MPW_126_R : CardDef :=
+  { wagerNextSword MPW_126_R_meta 3 (.tokens [MPW_135.id]) with status := .full }
+
+/-- Showdown, yellow. -/
+def MPW_127_Y : CardDef :=
+  { wagerNextSword MPW_127_Y_meta 2 (.tokens [MPW_135.id]) with status := .full }
+
+/-- Showdown, blue. -/
+def MPW_128_B : CardDef :=
+  { wagerNextSword MPW_128_B_meta 1 (.tokens [MPW_135.id]) with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
-  MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R]
+  MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,
+  MPW_043_R, MPW_044_Y, MPW_060_R, MPW_061_Y, MPW_062_B, MPW_076_R,
+  MPW_077_Y, MPW_078_B, MPW_090_R, MPW_091_Y, MPW_092_B, MPW_109_R,
+  MPW_110_Y, MPW_111_B, MPW_126_R, MPW_127_Y, MPW_128_B]
 
 /-- Logical cards first printed in the Warrior pack and its launch deck. -/
 def mpwCards : List CardDef :=

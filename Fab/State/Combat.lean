@@ -50,6 +50,22 @@ def CombatStep.next? : CombatStep → Option CombatStep
 def CombatStep.allSteps : List CombatStep :=
   [.layer, .attack, .defend, .reaction, .damage, .resolution, .close]
 
+/-- A wager waiting for the damage outcome of one particular attack (CR 8.5.46). -/
+structure PendingWager where
+  /-- The exact attack whose outcome decides the wager. -/
+  attack : ObjId
+  /-- The attacking player who made the wager. -/
+  controller : PlayerId
+  /-- The player defending the attack. -/
+  opposing : PlayerId
+  /-- Source and its characteristics when the wager was established. -/
+  source : ObjId
+  /-- The source characteristics recorded when the wager was made. -/
+  sourceLki : LkiSnapshot
+  /-- The effect on the winning player. -/
+  prize : WagerPrize
+deriving DecidableEq, Repr
+
 /-- A single Chain Link on an open Combat Chain (CR 3.5.4). -/
 structure ChainLink where
   /-- One-based link ordinal within this combat chain. -/
@@ -104,6 +120,8 @@ structure ChainLink where
   goAgainForbidden : Bool := false
   /-- The attacker successfully played or activated an attack reaction on this link. -/
   attackReactionUsed : Bool := false
+  /-- Wagers pending for the damage step of this link. -/
+  pendingWagers : List PendingWager := []
 deriving DecidableEq, Repr
 
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/

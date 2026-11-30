@@ -160,12 +160,20 @@ def DYN_077_Y : CardDef := { precisionPress DYN_077_Y_meta 2 with status := .ful
 def DYN_078_B : CardDef := { precisionPress DYN_078_B_meta 1 with status := .full }
 
 /-- A Contract creates Silver per qualifying banish while this attack remains on the chain. -/
-def contractAttack (base : CardDef) (filter : ContractBanishFilter) : CardDef :=
+def banishContract (base : CardDef) (filter : ContractBanishFilter) (onHit : Prim) : CardDef :=
   WTR.draftCard base [
     .triggered (.onCompleteBanishContract filter) false none none {
       body := .prim (.createToken .controller FabCards.EVR.EVR_195.id 1) },
-    .triggered .onHitHero false none none {
-      body := .prim (.banishTopDeck .defendingHero 1 false) } ]
+    .triggered .onHitHero false none none { body := .prim onHit } ]
+
+/-- Common Contract attacks banish one card from the deck of the hero they hit. -/
+def contractAttack (base : CardDef) (filter : ContractBanishFilter) : CardDef :=
+  banishContract base filter (.banishTopDeck .defendingHero 1 false)
+
+/-- Eradicate banishes as many cards as its attack damage, rewarding each yellow card. -/
+def DYN_119_Y : CardDef :=
+  { banishContract DYN_119_Y_meta (.matching { color := some .yellow }) .banishTopDeckForAttackDamage
+    with status := .full }
 
 /-- Plunder the Poor, red. -/
 def DYN_124_R : CardDef :=
@@ -259,7 +267,7 @@ def overrides : List CardDef := [DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_2
    DYN_073_R, DYN_074_Y, DYN_075_B, DYN_076_R, DYN_077_Y, DYN_078_B,
    DYN_179_R, DYN_180_Y,
    DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_243, DYN_244,
-   DYN_246,
+   DYN_246, DYN_119_Y,
    DYN_124_R, DYN_125_Y, DYN_126_B, DYN_127_R, DYN_128_Y, DYN_129_B,
    DYN_133_R, DYN_134_Y, DYN_135_B, DYN_136_R, DYN_137_Y, DYN_138_B,
    DYN_139_R, DYN_140_Y, DYN_141_B, DYN_142_R, DYN_143_Y, DYN_144_B,

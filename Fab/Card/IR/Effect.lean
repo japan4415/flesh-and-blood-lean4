@@ -45,6 +45,18 @@ inductive ContractBanishFilter where
   | reaction
   /-- Require a defense value no greater than this limit. -/
   | defenseAtMost (maximum : Int)
+  /-- Require a card without a class or a talent. -/
+  | noClassOrTalent
+  /-- Require the owner to be infected when the card is banished. -/
+  | infectedOwner
+deriving DecidableEq, Repr
+
+/-- The attacked hero that can fulfill a hit-based Contract (CR 8.4.7, 8.5.39). -/
+inductive ContractHitFilter where
+  /-- Require an infected opposing hero. -/
+  | infected
+  /-- Require the hit hero to have this supertype. -/
+  | hasSupertype (supertype : Supertype)
 deriving DecidableEq, Repr
 
 /-- Trigger condition for a triggered ability (CR 6.6). -/
@@ -113,6 +125,10 @@ inductive Trigger where
   | onDefendAttack (criterion : DefendCriterion)
   /-- A face-up attacking card's controller fulfills its Contract by banishing an opposing card. -/
   | onCompleteBanishContract (criterion : ContractBanishFilter)
+  /-- The source attacks a hero (CR 7.2.3). -/
+  | onAttackHero
+  /-- The controller fulfills a Contract by hitting a qualifying hero. -/
+  | onCompleteHitContract (criterion : ContractHitFilter)
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -191,6 +207,36 @@ inductive ModScope where
   | defendingCards
   /-- The next weapon attack with the weapon declared in the card's target slot. -/
   | nextTargetedWeaponAttack
+deriving DecidableEq, Repr
+
+/-- The outcome applied to the winner of a wager (CR 8.5.46). -/
+inductive WagerPrize where
+  /-- Create each of these tokens for the winner. -/
+  | tokens (cards : List CardId)
+  /-- Have the winner draw a card. -/
+  | draw
+  /-- Have the winner lose the specified life. -/
+  | loseLife (amount : Nat)
+  /-- Have the winner discard a card they choose. -/
+  | discard
+deriving DecidableEq, Repr
+
+/-- Which Disease cards a Cure effect can destroy. -/
+inductive CureScope where
+  /-- Choose one Disease the resolving effect's controller controls. -/
+  | controlled
+  /-- Choose one Disease controlled by an opponent. -/
+  | opposing
+  /-- Choose any number with distinct names, all controlled by the same opponent. -/
+  | distinctOpposing
+deriving DecidableEq, Repr
+
+/-- Printed follow-up after one or more Disease cards are successfully cured. -/
+inductive CureAward where
+  /-- Gain the specified amount of life. -/
+  | life (amount : Nat)
+  /-- Create the named token in the indicated quantity for each Disease cured. -/
+  | tokensPerDisease (token : CardId) (amount : Nat)
 deriving DecidableEq, Repr
 
 /-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
@@ -335,6 +381,20 @@ inductive Prim where
   | dealDamageToLiving (kind : DamageKind) (target : ObjRef) (amount : NumExpr)
   /-- Sharpen the indicated arena card and schedule removal of its power counters (CR 8.5.58). -/
   | sharpen (target : ObjRef)
+  /-- Create a wager attached to the specified attack before its damage is dealt. -/
+  | wager (attack : ObjRef) (prize : WagerPrize)
+  /-- Resolve a wager trigger and apply its prize to the determined winner. -/
+  | awardWager (attack : ObjId) (winner : PlayerId) (prize : WagerPrize)
+  /-- Banish the defender's deck cards equal to the actual damage fixed when the hit trigger queued. -/
+  | banishTopDeckForAttackDamage
+  /-- Create one copy of the named token under the control of each living hero. -/
+  | createTokenForEachHero (token : CardId)
+  /-- Choose Disease cards during resolution and apply the printed follow-up. -/
+  | cure (scope : CureScope) (award : CureAward)
+  /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
+  | selectCure (award : CureAward) (selected : List ObjId)
+  /-- Internal continuation that destroys the chosen Disease cards together. -/
+  | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
