@@ -252,16 +252,13 @@ private def ravagesScenario (power : Int) (target : PlayerId) (prevent : Bool) :
 #guard ravagesScenario 6 payer false == some true
 #guard ravagesScenario 5 opponent true == some true
 
-private def recoveryChoices (state : GameState) : List ObjId :=
-  (state.zone (.player payer .graveyard)).filter fun id =>
-    (state.characteristics id).any (·.keywords.contains .phantasm)
-
 -- MON020–MON022 recover at most one eligible graveyard card. Even when the
 -- optional move is declined, the attacking card's Soul move still resolves.
 private def rebirthScenario (power : Int) (chooseSecond accept : Bool) : Option Bool := do
   let recoverable := { herald 4 1 false false with id := ⟨"simulation-graveyard-phantasm"⟩ }
   let alternative := { herald 2 1 false false with id := ⟨"simulation-other-graveyard-phantasm"⟩ }
-  let attack := soulAttack power [] .nop
+  let attack := soulAttack power []
+    (.prim (.putGraveyardCardOnDeck .controller { keywords := [.phantasm] }))
   let ordinary := blocker 6 2 false
   let (withEligible, first) ←
     placeCard (table [attack, recoverable, alternative, ordinary]) payer .graveyard recoverable
@@ -274,14 +271,17 @@ private def rebirthScenario (power : Int) (chooseSecond accept : Bool) : Option 
   let hit ← finishDamage defending
   let chosen := if chooseSecond then second else first
   let untouched := if chooseSecond then first else second
-  let choices := recoveryChoices hit
-  let optional := Effect.may (.prim (.moveCard (.declared chosen) .deck .top true)) .nop
-  let choosing ← if choices.contains chosen then resolveHitWith hit optional else none
-  let resolved ← runActions choosing [⟨.player payer, .pickMay accept⟩]
+  let choosing ← resolveHit hit
+  let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let choices := legalActions choosing
+  let selected ← if accept then runActions choosing [pick (some chosen)] else some choosing
+  let resolved ← runActions selected [pick none]
   let deck := resolved.zone (.player payer .deck)
   let top ← deck.head?
   let expected := if chooseSecond then alternative else recoverable
-  return choices == [second, first] && !choices.contains unsuitable && !choices.contains rival &&
+  return choices.contains (pick (some first)) && choices.contains (pick (some second)) &&
+    !choices.contains (pick (some unsuitable)) && !choices.contains (pick (some rival)) &&
+    (runActions choosing [pick (some unsuitable)]).isNone &&
     attackInSoul choosing attack &&
     attackInSoul resolved attack && deck.length == (if accept then 2 else 1) &&
     (if accept then (resolved.cardDefOf? top).any (·.id == expected.id) && deck[1]? == some originalTop
