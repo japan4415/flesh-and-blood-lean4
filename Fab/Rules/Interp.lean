@@ -2415,6 +2415,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .modifyCost d =>
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
+      | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
       | .addToNextArcaneCard amount =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
         | 0 => none
@@ -2459,7 +2460,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain =>
           .player (evalPlayerRef s ctrl player)
-        | .player player, .allowAttackActionDefendFromArsenal => .player (evalPlayerRef s ctrl player)
+        | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest =>
+          .player (evalPlayerRef s ctrl player)
         | .hero player, .addIntellect _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))
         | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _ =>
@@ -2547,8 +2549,10 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
           pending := .chooseModal ctrl src fromArsenal env ms ::
             .run ctrl src fromArsenal env more :: rest }, [])
   | .rollDie6 bindVar branches cont :: more =>
+    let extra := s.activeEffects.countP fun effect =>
+      effect.target == .player ctrl && effect.op == .extraDieIgnoreLowest && !effect.waitsForNextTurn
     ({ s with
-        pending := .chanceDie6 ctrl src fromArsenal env bindVar branches cont ::
+        pending := .chanceDie6 ctrl src fromArsenal env bindVar branches cont extra 0 ::
           .run ctrl src fromArsenal env more :: rest }, [])
   | .bindRevealTopCount pref n f bindVar cont :: more =>
     let target := evalPlayerRef s ctrl pref

@@ -102,6 +102,8 @@ public import FabTest.EleClassRunebladeReactionSimulations
 public import FabTest.EleGenericEquipmentSimulations
 public import FabTest.EvrCatalog
 public import FabTest.EvrOpeningSimulations
+public import FabTest.EvrDiceSimulations
+public import FabTest.EvrGuardianSimulations
 
 /-!
 # FabTest

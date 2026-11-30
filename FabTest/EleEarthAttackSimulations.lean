@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Earth attacks and their origin-sensitive rules -/
 
@@ -68,8 +70,8 @@ private def origin (power : Int) (pitch : Nat) (evergreen fromArsenal : Bool) : 
 
 -- ELE128–ELE130 use all three printed values in the ordinary pitch,
 -- payment, defense, and damage paths.
-private def vanilla (power : Int) (pitch : Nat) : Option Bool := do
-  let card := attack "Test printed Earth attack values" power 3 pitch 3
+private def vanilla (id : CardId) (power : Int) (pitch : Nat) : Option Bool := do
+  let card ← FabCards.throughEleDB.find? id
   let bank := (board [card]).setPool payer { resources := 3 - pitch, actionPoints := 1 }
   let (withAttack, source) ← placeInHand bank payer card
   let (withPitch, resource) ← placeInHand withAttack payer card
@@ -85,7 +87,8 @@ private def vanilla (power : Int) (pitch : Nat) : Option Bool := do
     linkAttackPower defending link == power.toNat && linkTotalDefense defending link == 3 &&
     dealt.lifeOf opponent == 33 - power
 
-#guard [(7, 1), (6, 2), (5, 3)].all fun (power, pitch) => vanilla power pitch == some true
+#guard [(⟨"ELE_128_R"⟩, 7, 1), (⟨"ELE_129_Y"⟩, 6, 2), (⟨"ELE_130_B"⟩, 5, 3)].all
+  fun (id, power, pitch) => vanilla id power pitch == some true
 
 -- ELE131–ELE133 put an arsenal card on the bottom before the draw.
 -- Declining or having no arsenal card leaves the deck intact.

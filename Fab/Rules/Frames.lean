@@ -2169,11 +2169,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       some ({ s with pending := .run ctrl src fromArsenal env [chosen] :: rest }, [])
     else
       none
-  | .chanceDie6 ctrl src fromArsenal env bindVar branches cont :: rest, .chance, .die6Roll roll =>
+  | .chanceDie6 ctrl src fromArsenal env bindVar branches cont extra highest :: rest, .chance, .die6Roll roll =>
     if 1 ≤ roll ∧ roll ≤ 6 then
-      let branchBody := branches.select roll
-      let env' := (bindVar, Int.ofNat roll) :: env
-      some ({ s with pending := .run ctrl src fromArsenal env' [branchBody, cont] :: rest }, [])
+      let kept := max roll highest
+      let next : Frame := match extra with
+        | 0 => .run ctrl src fromArsenal ((bindVar, Int.ofNat kept) :: env) [branches.select kept, cont]
+        | n + 1 => .chanceDie6 ctrl src fromArsenal env bindVar branches cont n kept
+      some ({ s with pending := next :: rest }, [])
     else
       none
   | .chooseHandToDeck p pos :: rest, .player q, .handToDeckPick id =>

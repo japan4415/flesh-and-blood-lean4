@@ -324,9 +324,9 @@ inductive Frame where
   /-- Player decision: choose 1 branch from `Effect.chooseOne` (CR 1.7). -/
   | chooseModal (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
       (modes : List Effect)
-  /-- Chance decision: 6-sided die roll feeding `bindVar`, `branches`, and `cont`. -/
+  /-- Chance decision: roll a six-sided die. Resolve after the additional dice, keeping the highest result. -/
   | chanceDie6 (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
-      (bindVar : VarId) (branches : DieBranchList) (cont : Effect)
+      (bindVar : VarId) (branches : DieBranchList) (cont : Effect) (extraDice highest : Nat)
   /-- Player decision: pick a card from hand to place into the deck at `pos`. -/
   | chooseHandToDeck (p : PlayerId) (pos : DeckPos)
   /-- Player selects cards before discarding them together (CR 8.5.5). -/

@@ -369,6 +369,8 @@ inductive ContinuousMod where
   | modifyPlayCostPerPermanent (card : CardId) (delta : Int)
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
+  /-- For each single die roll by the player, roll an additional die and ignore the lowest. -/
+  | extraDieIgnoreLowest
   /-- Increase the arcane damage dealt by the next eligible card played this turn. -/
   | addToNextArcaneCard (amount : NumExpr)
   /-- Permit the next matching action card to be played as though it were an instant. -/

@@ -15,6 +15,11 @@ def EVR_000_B : CardDef :=
     .triggered .onPitch false none none {
       body := .prim (.createToken .controller WTR.WTR_075.id 1) }] with status := .full }
 
+/-- Ready to Roll adds one die to each of the controller's rolls this turn. -/
+def EVR_003_B : CardDef :=
+  { WTR.draftCard EVR_003_B_meta [] (some {
+    body := .grant (.player .controller) .extraDieIgnoreLowest .thisTurn }) with status := .full }
+
 /-- Rolling Thunder grants its die result to the next Brute attack. -/
 def EVR_004_R : CardDef :=
   { WTR.draftCard EVR_004_R_meta [] (some {
@@ -73,10 +78,24 @@ def EVR_028_Y : CardDef := { EVR_028_Y_meta with status := .full }
 /-- Blue Macho Grande uses the standard Dominate rule. -/
 def EVR_029_B : CardDef := { EVR_029_B_meta with status := .full }
 
+/-- The colored variants create a different number of Seismic Surges. -/
+def seismicStir (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.createToken .controller WTR.WTR_075.id count) })
+
+/-- Red Seismic Stir. -/
+def EVR_030_R : CardDef := { seismicStir EVR_030_R_meta 3 with status := .full }
+
+/-- Yellow Seismic Stir. -/
+def EVR_031_Y : CardDef := { seismicStir EVR_031_Y_meta 2 with status := .full }
+
+/-- Blue Seismic Stir. -/
+def EVR_032_B : CardDef := { seismicStir EVR_032_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [EVR_000_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
-   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_027_R, EVR_028_Y, EVR_029_B]
+  [EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
+   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_027_R, EVR_028_Y, EVR_029_B,
+   EVR_030_R, EVR_031_Y, EVR_032_B]
 
 /-- Logical cards first printed in Everfest. -/
 def evrCards : List CardDef :=

@@ -180,6 +180,8 @@ inductive EffectOp where
   | onlyPlayFromArsenal
   /-- Increase an eligible player's nonempty creation of this token. -/
   | addTokenCreation (token : CardId) (amount : Nat)
+  /-- Add a die to each single-die roll and ignore the lowest result. -/
+  | extraDieIgnoreLowest
   /-- Attach a damage modifier to the next qualifying card announced by this player. -/
   | addToNextArcaneCard (amount : Nat)
   /-- Allow the next matching action card played by the affected player to use instant timing. -/
@@ -225,7 +227,7 @@ deriving DecidableEq, Repr
 /-- Which of the 8 stages an `EffectOp` belongs to (CR 6.3.2). -/
 def EffectOp.stage : EffectOp → EffectStage
   | .restrictCardName _ => .stage6Ability
-  | .allowAttackActionDefendFromArsenal => .stage6Ability
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
   | .setName _ | .setColor _ => .stage3NameColorText
@@ -242,7 +244,7 @@ def EffectOp.stage : EffectOp → EffectStage
 /-- Which sub-stage within its stage an `EffectOp` belongs to (CR 6.3.3). -/
 def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
-  | .allowAttackActionDefendFromArsenal => .add
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
@@ -260,7 +262,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
   | .restrictCardName _ => c
-  | .allowAttackActionDefendFromArsenal => c
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => c
   | .copyFace face =>
     { c with
       name := face.name

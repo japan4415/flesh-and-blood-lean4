@@ -81,7 +81,7 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = ctrl
   | .chooseModal ctrl _ _ _ modes :: _, .player q, .pickMode idx =>
     q = ctrl ∧ idx < modes.length
-  | .chanceDie6 _ _ _ _ _ _ _ :: _, .chance, .die6Roll roll =>
+  | .chanceDie6 .. :: _, .chance, .die6Roll roll =>
     1 ≤ roll ∧ roll ≤ 6
   | .chooseHandToDeck p _ :: _, .player q, .handToDeckPick id =>
     q = p ∧ id ∈ s.zone (.player p .hand)
