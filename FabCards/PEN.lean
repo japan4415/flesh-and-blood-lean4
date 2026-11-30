@@ -166,9 +166,37 @@ def PEN_325_R : CardDef := { diseaseElixir PEN_325_R_meta "Inertia" with status 
 /-- Sapwood Elixir consumes Frailty. -/
 def PEN_326_R : CardDef := { diseaseElixir PEN_326_R_meta "Frailty" with status := .full }
 
+/-- Make Seismic Surge on entry and boost the next Guardian attack action at the next turn start. -/
+def ritesOfEarthlore (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onEnterArena false none none { body := .prim (.createToken .controller WTR.WTR_075.id 1) },
+    .triggered .onStartOfTurn false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.nextCardPlayed WTR.guardianAttackAction) (.addPower (.const power)) .thisTurn ] }]
+
+/-- Rites of Earthlore, red. -/
+def PEN_026_R : CardDef := { ritesOfEarthlore PEN_026_R_meta 3 with status := .full }
+
+/-- Rites of Earthlore, yellow. -/
+def PEN_027_Y : CardDef := { ritesOfEarthlore PEN_027_Y_meta 2 with status := .full }
+
+/-- Rites of Earthlore, blue. -/
+def PEN_028_B : CardDef := { ritesOfEarthlore PEN_028_B_meta 1 with status := .full }
+
+/-- Prevent the next packet of damage of either kind this turn. -/
+def cloudCover (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.preventNextDamage .controller (.const amount) .thisTurn none) })
+
+/-- Cloud Cover, red. -/
+def PEN_246_R : CardDef := { cloudCover PEN_246_R_meta 3 with status := .full }
+
+/-- Cloud Cover, blue. -/
+def PEN_248_B : CardDef := { cloudCover PEN_248_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+    PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_324_R, PEN_325_R, PEN_326_R,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,

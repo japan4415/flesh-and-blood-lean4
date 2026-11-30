@@ -198,6 +198,8 @@ structure BoardSnapshot where
   boostsThisTurn : List PlayerId := []
   /-- Saved players who banished a 6+ power card this turn. -/
   banishedSixPowerThisTurn : List PlayerId := []
+  /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
+  discardedSixPowerThisTurn : List PlayerId := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Saved weapon hit history, one entry for each successful hit. -/
@@ -288,6 +290,8 @@ structure GameState where
   boostsThisTurn : List PlayerId := []
   /-- Players who have banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   banishedSixPowerThisTurn : List PlayerId := []
+  /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
+  discardedSixPowerThisTurn : List PlayerId := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Weapon objects that have hit this turn, one entry per hit (CR 7.5.3). -/
@@ -630,6 +634,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     boostsThisTurn := s.boostsThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
+    discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
     activatedThisTurn := s.activatedThisTurn
     weaponHitsThisTurn := s.weaponHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
@@ -668,6 +673,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     boostsThisTurn := snap.boostsThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
+    discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
     activatedThisTurn := snap.activatedThisTurn
     weaponHitsThisTurn := snap.weaponHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
@@ -734,6 +740,13 @@ def playedCardFromBanished (s : GameState) (id : ObjId) : Bool :=
   ((s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromBanished)) ||
     s.combat.any (fun chain => chain.links.any (fun link =>
       link.attack == some id && link.playedFromBanished))
+
+/-- The public face discarded as an additional cost of this card, on the stack or chain. -/
+def discardedCardForPlay (s : GameState) (id : ObjId) : Option CardFace :=
+  if (s.zone .stack).contains id then
+    (s.layerMeta.get? id.n).bind (·.discardedForPlay)
+  else
+    (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).bind (·.discardedForPlay)
 
 /-- Read the optional Charge color of the exact card on the stack or its chain link. -/
 def chargedColorForCard (s : GameState) (id : ObjId) : Option ColorStrip :=
@@ -851,6 +864,14 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.banishedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .banishedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.banishedSixPowerThisTurn, EffectOp.addPower amount)
+    | .static_ (some condition@(.chainLinkAtLeast _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.discardedSixPowerThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.discardedSixPowerThisTurn, EffectOp.addPower amount)
+    | .static_ (some condition@(.lastDiscardedMatches _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.nonAttackActionPlayedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.grantKeyword keyword) =>
@@ -912,6 +933,14 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .banishedSixPowerThisTurn =>
             s.banishedSixPowerThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .chainLinkAtLeast minimum =>
+            s.combat.any fun chain =>
+              chain.links.any (fun link => link.attack == some id && decide (minimum ≤ link.linkId.n))
+          | .discardedSixPowerThisTurn =>
+            base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&
+              ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
+          | .lastDiscardedMatches filter =>
+            (s.discardedCardForPlay id).any (cardFaceMatches filter)
           | .nonAttackActionPlayedThisTurn =>
             s.nonAttackActionsThisTurn.contains base.controller &&
               s.combat.any fun chain => chain.links.any (·.attack == some id)

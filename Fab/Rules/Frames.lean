@@ -456,6 +456,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let meetsRequirement := c.front.playRequirement.all fun
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
+        | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
       -- An arrow can only be played from arsenal while its player controls a bow (CR 8.2.6).
       let arrowAllowed :=
         if (s.characteristics id).any (fun chars => chars.subtypes.contains .arrow) then
@@ -1185,12 +1186,19 @@ def fragmentEventTriggers (s : GameState) (attack : ObjId)
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none) : GameState :=
+  let history := events.foldl (fun players event =>
+    match event with
+    | .discarded p id =>
+      if !players.contains p && (s.objectFace? id).any (fun face =>
+        face.power.any (fun power => decide (6 ≤ power))) then p :: players else players
+    | _ => players) s.discardedSixPowerThisTurn
+  let observed := { s with discardedSixPowerThisTurn := history }
   let prior := before.getD s
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
-  let queued := queueCardTriggers (queueContractCompletions s completions) (events.flatMap fun event =>
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (events.flatMap fun event =>
     let standard := match event with
-    | .discarded p id => discardEventTriggers s p id
+    | .discarded p id => discardEventTriggers observed p id
     | .charged p id =>
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
       let charge := matchingCardTriggers s id p false abilities fun trigger cond =>
@@ -1222,6 +1230,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       standard ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else []))
   { s with
+    discardedSixPowerThisTurn := history
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
@@ -2981,10 +2990,28 @@ def applyAction (s : GameState) (a : Action) : Option (GameState × List Event) 
     some (applyDeclineDraw s, [])
   | _, _ => applyFrame s a
 
+/-- Each face-up Ally with Decay triggers at the start of its controller's end phase (CR 8.3.45). -/
+def decayTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
+  let permanents := (allPlayers s.playerCount).flatMap fun seat => s.zone (.player seat .permanent)
+  permanents.filterMap fun source => do
+    let object ← s.obj? source
+    let chars ← s.characteristics source
+    if !object.faceDown && !chars.abilitiesLost && chars.controller == p &&
+        chars.subtypes.contains .ally && chars.keywords.contains .decay then
+      let trigger : PendingTrigger := {
+        id := 0
+        source
+        sourceLki := captureLki s source p
+        controller := p
+        effect := .prim .resolveDecay }
+      some (trigger, false)
+    else none
+
 /-- Stack installed and delayed end-phase triggers before the rest of the phase (CR 4.4.2). -/
 def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame) : GameState :=
   let phaseState := { s.expireEffects .thisActionPhase with phase := .endPhase }
-  let queued := queueCardTriggers phaseState (installedCardTriggers phaseState tp (· == .onStartOfEndPhase))
+  let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++ decayTriggers phaseState tp
+  let queued := queueCardTriggers phaseState scheduled
   let selected := s.delayedTriggers.partition fun trigger => trigger.watch == .phase .endPhase
   let delayed := selected.1.map fun trigger =>
     { id := trigger.id
@@ -3313,6 +3340,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .nextActionCardThisTurn turn _ | .contractCompletedThisTurn turn _ => turn != s.turn
         | _ => true
       banishedSixPowerThisTurn := []
+      discardedSixPowerThisTurn := []
       activatedThisTurn := []
       weaponHitsThisTurn := []
       attackActionHitsThisTurn := []

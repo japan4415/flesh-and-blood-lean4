@@ -352,8 +352,17 @@ def HVY_193_Y : CardDef :=
 def HVY_194_B : CardDef :=
   { leadWith HVY_194_B_meta .guardian .warrior 1 TCC.TCC_107.id with status := .full }
 
+
+/-- Ball Breaker gains one power after a qualifying discard. -/
+def HVY_006 : CardDef :=
+  { WTR.draftCard HVY_006_meta [
+      .activated .action true { actionPoints := 1, resources := 2 }
+        [] none false { body := .prim .weaponAttack },
+      .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const 1)) ] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_006,
   HVY_152_R, HVY_153_Y, HVY_154_B, HVY_172_R, HVY_173_Y, HVY_174_B,
   HVY_192_R, HVY_193_Y, HVY_194_B,
     HVY_143_R, HVY_144_Y, HVY_145_B, HVY_163_R, HVY_164_Y, HVY_165_B,

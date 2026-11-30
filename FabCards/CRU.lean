@@ -198,9 +198,158 @@ def CRU_130_Y : CardDef :=
 def CRU_131_B : CardDef :=
   { pathingHelix CRU_131_B_meta with status := .full }
 
+/-- Arknight Shard creates a Runechant when pitched. -/
+def CRU_000_B : CardDef :=
+  { WTR.draftCard CRU_000_B_meta [.triggered .onPitch false none none {
+    body := .prim (.createToken .controller ARC.runechantToken.id 1) }] with status := .full }
+
+/-- Skullhorn is destroyed to draw, then immediately discard a random card. -/
+def CRU_006 : CardDef :=
+  let effect := Effect.seqL [
+    .prim (.draw .controller (.const 1)),
+    .prim (.discardRandom .controller (.const 1)) ]
+  { WTR.draftCard CRU_006_meta [.activated .action false { actionPoints := 1 }
+      [{ cost := .destroySelf }] none true { body := effect }] with status := .full }
+
+/-- Sledge of Anvilheim can attack again if its controller has another action point. -/
+def CRU_024 : CardDef :=
+  { WTR.draftCard CRU_024_meta [.activated .action false { actionPoints := 1, resources := 4 }
+      [] none false { body := .prim .weaponAttack }] with status := .full }
+
+/-- Crater Fist strengthens every Crush attack for the turn. -/
+def CRU_025 : CardDef :=
+  let crush : CardFilter := { keywords := [.crush] }
+  { WTR.draftCard CRU_025_meta [.activated .action false { actionPoints := 1, resources := 3 }
+      [{ cost := .destroySelf }] none true {
+        body := .grant (.allAttacks crush) (.addPower (.const 2)) .thisTurn }] with status := .full }
+
+/-- Red Liner loads a selected arrow face up if the arsenal is empty. -/
+def CRU_121 : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  let effect := Effect.ifThen (.zoneEmpty .controller .arsenal)
+    (.prim (.putRequiredHandArsenal .controller arrow)) .nop
+  { WTR.draftCard CRU_121_meta [.activated .action true { actionPoints := 1 }
+      [] none true { body := effect }] with status := .full }
+
+/-- Aether Conduit is a once-per-turn targeted arcane action. -/
+def CRU_160 : CardDef :=
+  { WTR.draftCard CRU_160_meta [.activated .action true { actionPoints := 1, resources := 2 }
+      [] none false {
+        targets := [{ kind := .hero }]
+        body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 2)) }] with status := .full }
+
+/-- Deal targeted arcane damage before resolving the remaining printed spell. -/
+def targetedArcaneAction (base : CardDef) (amount : Int) (after : Effect) : CardDef :=
+  let damage := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const amount))
+  WTR.draftCard base [] (some { targets := [{ kind := .hero }], body := .seqL [damage, after] })
+
+/-- Foreboding Bolt, red. -/
+def CRU_168_R : CardDef :=
+  { targetedArcaneAction CRU_168_R_meta 3 (.prim (.opt .controller 1)) with status := .full }
+
+/-- Foreboding Bolt, yellow. -/
+def CRU_169_Y : CardDef :=
+  { targetedArcaneAction CRU_169_Y_meta 2 (.prim (.opt .controller 1)) with status := .full }
+
+/-- Foreboding Bolt, blue. -/
+def CRU_170_B : CardDef :=
+  { targetedArcaneAction CRU_170_B_meta 1 (.prim (.opt .controller 1)) with status := .full }
+
+/-- Rousing Aether adds one to the next card's arcane damage effect. -/
+def rousingAether (base : CardDef) (amount : Int) : CardDef :=
+  let boost := Effect.grant (.player .controller) (.addToNextArcaneCard (.const 1)) .thisTurn
+  targetedArcaneAction base amount boost
+
+/-- Rousing Aether, red. -/
+def CRU_171_R : CardDef := { rousingAether CRU_171_R_meta 4 with status := .full }
+
+/-- Rousing Aether, yellow. -/
+def CRU_172_Y : CardDef := { rousingAether CRU_172_Y_meta 3 with status := .full }
+
+/-- Rousing Aether, blue. -/
+def CRU_173_B : CardDef := { rousingAether CRU_173_B_meta 2 with status := .full }
+
+/-- A Copper can be destroyed for one draw at action speed. -/
+def CRU_197 : CardDef :=
+  { WTR.draftCard CRU_197_meta [.activated .action false { actionPoints := 1, resources := 4 }
+      [{ cost := .destroySelf }] none true { body := .prim (.draw .controller (.const 1)) }]
+    with status := .full }
+
+
+/-- Mandible Claw's attacks gain Go Again after a qualifying discard. -/
+def CRU_004 : CardDef :=
+  { WTR.draftCard CRU_004_meta [
+      .activated .action true { actionPoints := 1, resources := 2 }
+        [] none false { body := .prim .weaponAttack },
+      .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Mandate a random discard and give the attack Go Again against at most one non-equipment card. -/
+def barragingBigHorn (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.defendedByFewerNonEquip 2)) .self_ (.grantKeyword .goAgain)]
+    (some { extraCosts := [{ cost := .discardRandom 1 }] })
+
+/-- Predatory Assault gains Dominate while its controller has discarded a qualifying card. -/
+def predatoryAssault (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword .dominate)]
+
+/-- Riled Up is strengthened after a qualifying discard. -/
+def riledUp (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const 1))]
+
+/-- Barraging Big Horn, red. -/
+def CRU_010_R : CardDef :=
+  { barragingBigHorn CRU_010_R_meta with status := .full }
+
+/-- Barraging Big Horn, yellow. -/
+def CRU_011_Y : CardDef :=
+  { barragingBigHorn CRU_011_Y_meta with status := .full }
+
+/-- Barraging Big Horn, blue. -/
+def CRU_012_B : CardDef :=
+  { barragingBigHorn CRU_012_B_meta with status := .full }
+
+/-- Predatory Assault, red. -/
+def CRU_013_R : CardDef :=
+  { predatoryAssault CRU_013_R_meta with status := .full }
+
+/-- Predatory Assault, yellow. -/
+def CRU_014_Y : CardDef :=
+  { predatoryAssault CRU_014_Y_meta with status := .full }
+
+/-- Predatory Assault, blue. -/
+def CRU_015_B : CardDef :=
+  { predatoryAssault CRU_015_B_meta with status := .full }
+
+/-- Riled Up, red. -/
+def CRU_016_R : CardDef :=
+  { riledUp CRU_016_R_meta with status := .full }
+
+/-- Riled Up, yellow. -/
+def CRU_017_Y : CardDef :=
+  { riledUp CRU_017_Y_meta with status := .full }
+
+/-- Riled Up, blue. -/
+def CRU_018_B : CardDef :=
+  { riledUp CRU_018_B_meta with status := .full }
+
+/-- Yellow Flying Kick is stronger on link three and later. -/
+def CRU_064_Y : CardDef :=
+  { WTR.draftCard CRU_064_Y_meta [.static_ (some (.chainLinkAtLeast 3)) .self_ (.addPower (.const 2))]
+    with status := .full }
+
+/-- Blue Flying Kick is stronger on link three and later. -/
+def CRU_065_B : CardDef :=
+  { WTR.draftCard CRU_065_B_meta [.static_ (some (.chainLinkAtLeast 3)) .self_ (.addPower (.const 2))]
+    with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_064_Y, CRU_065_B,
+   CRU_004, CRU_010_R, CRU_011_Y, CRU_012_B, CRU_013_R, CRU_014_Y, CRU_015_B,
+   CRU_016_R, CRU_017_Y, CRU_018_B,
+   CRU_000_B, CRU_006, CRU_024, CRU_025, CRU_121, CRU_160, CRU_168_R, CRU_169_Y, CRU_170_B,
+   CRU_171_R, CRU_172_Y, CRU_173_B, CRU_197,
    CRU_019_R, CRU_020_Y, CRU_021_B,
    CRU_041_R, CRU_042_Y, CRU_043_B,
    CRU_129_R, CRU_130_Y, CRU_131_B,

@@ -450,8 +450,23 @@ def MPA_124_Y : CardDef :=
   { WTR.draftCard MPA_124_Y_meta [] (some { body := .prim (.chooseOpposingTokens diseases true) })
     with status := .full }
 
+/-- Banger gains power if defended and can be discarded from hand to create Silver. -/
+def MPA_141_B : CardDef :=
+  let create := Effect.prim (.createToken .controller EVR.EVR_195.id 1)
+  { WTR.draftCard MPA_141_B_meta [
+      .static_ (some .defendedByAnyCard) .self_ (.addPower (.const 6)),
+      .activated .instant false {} [{ cost := .discardSelf }] none false { body := create }]
+    with status := .full }
+
+/-- Discard to stop opponents from creating tokens under the player's control this turn. -/
+def MPA_142_B : CardDef :=
+  let body := Effect.grant (.player .controller) .cantReceiveOpposingTokens .thisTurn
+  { WTR.draftCard MPA_142_B_meta [.activated .instant false {} [{ cost := .discardSelf }] none false { body }]
+    with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_141_B, MPA_142_B,
   MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,
   MPA_049_R, MPA_050_R, MPA_051_R,
   MPA_068_B,

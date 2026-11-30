@@ -76,7 +76,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             if scope.isSelf && decide (defenders < limit) then total + delta else total
           | .static_ (some condition) .self_ (.addPower (.const delta)) =>
             match condition with
-            | .boostedThisTurn _ | .boostBanishedMatches _ =>
+            | .boostedThisTurn _ | .boostBanishedMatches _ | .defendedByAnyCard =>
               if evalCondition s chars.controller id attack.playedFromArsenal condition then total + delta else total
             | _ => total
           | _ => total) 0
@@ -233,6 +233,16 @@ def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
     return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
   hasGoAgain.getD false
 
+/-- Check Go Again on attack cards that depend on the assigned defenders (CR 7.3, 7.4). -/
+def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  link.attack.any fun attack =>
+    (s.obj? attack).any (fun obj => !obj.faceDown) &&
+      (s.characteristics attack).any (fun chars => !chars.abilitiesLost) &&
+      (s.objectFace? attack).any fun face => face.abilities.any fun
+        | .static_ (some (.defendedByFewerNonEquip maximum)) .self_ (.grantKeyword .goAgain) =>
+          nonEquipmentDefenderCount s link < maximum
+        | _ => false
+
 /-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
 live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
@@ -243,7 +253,8 @@ def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool 
     link.grantedKeywords.contains kw ||
     objectKeyword ||
     (if kw = .goAgain then
-      weaponAttackHasGoAgain s link || (link.conditionalGoAgainAtEntry && live.isNone)
+      weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
+        (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
     (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
 
@@ -934,6 +945,12 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     (s3.characteristics atkId).any (fun chars => chars.keywords.contains .goAgain)
   let captured :=
     if (s3.objectFace? atkId).any (fun face => face.abilities.any fun
+      | .static_ (some (.chainLinkAtLeast minimum)) .self_ (.addPower (.const _)) =>
+        decide (minimum ≤ newLink.linkId.n)
+      | .static_ (some .discardedSixPowerThisTurn) .self_ _ =>
+        s3.discardedSixPowerThisTurn.contains attacker
+      | .static_ (some (.lastDiscardedMatches filter)) .self_ (.addPower (.const _)) =>
+        newLink.discardedForPlay.any (cardFaceMatches filter)
       | .static_ (some .precedingAttackHit) .self_ (.addPower (.const _)) => prevLinks.head?.any (·.hit)
       | .static_ (some .playedFromBanished) .self_ _ => newLink.playedFromBanished
       | .static_ (some (.chargedColorForPlay color)) .self_ _ => newLink.chargedColor == some color

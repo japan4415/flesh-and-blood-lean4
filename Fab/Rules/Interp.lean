@@ -277,6 +277,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (0 < cur.defendedFromHandCount)
     | none => false
+  | .defendedByAnyCard =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attack == some src && link.defending.any (fun id => (s.zone .combatChain).contains id)
   | .defendedByFewerNonEquip n =>
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
@@ -313,6 +316,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .chargedColorForPlay color => s.chargedColorForCard src == some color
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
+  | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains ctrl
   | .heroNamed moniker => heroNamed s ctrl moniker
   | .runeGated =>
     (s.layerMeta.get? src.n).any (·.runeGated) ||
@@ -375,10 +379,13 @@ def createTokens (s : GameState) (p : PlayerId) (tokId : CardId)
     | none => s
 
 /-- Apply creation restrictions and additions to the requested token batch (CR 6.4). -/
-def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount : Nat) : Nat :=
+def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount : Nat)
+    (creator : Option PlayerId := none) : Nat :=
+  let opponentForbidden := creator.any (· != p) && s.activeEffects.any fun effect =>
+    effect.target == .player p && effect.op == .cantReceiveOpposingTokens && !effect.waitsForNextTurn
   let diseaseForbidden := s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .cantCreateDiseaseTokens && !effect.waitsForNextTurn
-  if amount == 0 || (diseaseForbidden && (s.cards.find? token).any (·.front.hasSubtype .disease)) then 0 else
+  if amount == 0 || opponentForbidden || (diseaseForbidden && (s.cards.find? token).any (·.front.hasSubtype .disease)) then 0 else
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
       | .player player, .addTokenCreation id extra =>
@@ -1195,6 +1202,19 @@ def quellEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
     | .quell (n + 1) => some (.quellPrevent (n + 1))
     | _ => none
 
+/-- Collect Resist effects only when the hero behind the damage has the indicated supertype. -/
+def resistEffects (s : GameState) (affected : PlayerId) (origin : Option PlayerId)
+    (firstAvailableId : Nat := 0) : List ReplacementEffect :=
+  let shadow := origin.any fun source =>
+    (s.zone (.player source .hero)).any fun hero =>
+      (s.obj? hero).any (fun obj => !obj.faceDown) &&
+        (s.characteristics hero).any (fun chars => chars.supertypes.contains (.talent .shadow))
+  if shadow then
+    arenaKeywordPrevention s affected firstAvailableId fun
+      | .shadowResist (n + 1) => some (.resistPrevent (n + 1))
+      | _ => none
+  else []
+
 /-- Resource cost of a paid prevention effect (CR 8.3.8). -/
 def preventionResourceCost (effect : ReplacementEffect) : Nat :=
   match effect.action with
@@ -1215,7 +1235,12 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let spellvoid := if kind == .arcane then spellvoidEffects s p nextId else []
     let finalId := (spellvoid.getLast?.map (fun effect => effect.id + 1)).getD nextId
     let quell := quellEffects s p finalId
-    let effects := replacements ++ barriers ++ spellvoid ++ quell
+    let nextAfterQuell := (quell.getLast?.map (fun effect => effect.id + 1)).getD finalId
+    let attacker := attack.bind fun id =>
+      ((s.combat.bind CombatChain.activeLink?).filter (·.attack == some id)).map (·.attacker)
+    let source := (origin.map (·.1)).or attacker
+    let resist := resistEffects s p source nextAfterQuell
+    let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
     let proposed : ReplacementState :=
       { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable, batch }
     let damage := applyReplacementStage .standard [] effects
@@ -1229,7 +1254,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       | _ => false
     let optionalPrevention := candidates.any fun effect =>
       match effect.action with
-      | .spellvoidPrevent _ | .quellPrevent _ => true
+      | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _ => true
       | _ => false
     if batch.isSome || !barriers.isEmpty || optionalPrevention || (canRequireOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
@@ -1244,7 +1269,9 @@ def nextArcaneBatchFrame (s : GameState) (batch : ArcaneDamageBatch) : List Fram
       (some { batch with remaining })).toList
 
 /-- Whether public board state presents a possible replacement for arcane damage to a hero. -/
-def hasArcaneReplacement (s : GameState) (target : PlayerId) (amount : Nat) : Bool :=
+def hasArcaneReplacement (s : GameState) (target : PlayerId) (amount : Nat)
+    (source : Option PlayerId := none) : Bool :=
+  !(resistEffects s target source).isEmpty ||
   !(arcaneBarrierEffects s target).isEmpty || !(spellvoidEffects s target).isEmpty ||
     !(quellEffects s target).isEmpty || (activeDamageReplacements s target .arcane).any fun effect =>
       let offer : ReplacementState :=
@@ -1580,7 +1607,7 @@ def finishTokenEntry (s : GameState) (src : ObjId) (creator recipient : PlayerId
 /-- Apply creation restrictions and obtain any Crank choices before entering (CR 8.3.29, 8.5.2). -/
 def createTokenBatch (s : GameState) (src : ObjId) (creator recipient : PlayerId) (token : CardId)
     (requested : Nat) : GameState × List Event × List Frame :=
-  let count := tokenCreationCount s recipient token requested
+  let count := tokenCreationCount s recipient token requested (some creator)
   if count == 0 || !tokenCanCrank s token then finishTokenEntry s src creator recipient token count 0
   else
     let choices := (List.range (count + 1)).map fun cranked =>
@@ -1734,7 +1761,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frames :=
       if amount == 0 then []
       else if p != q && (!(ampReplacements s ctrl).isEmpty ||
-          (hasArcaneReplacement s p (damage amount) && hasArcaneReplacement s q (damage amount))) then
+          (hasArcaneReplacement s p (damage amount) (some ctrl) &&
+            hasArcaneReplacement s q (damage amount) (some ctrl))) then
         [.chooseArcaneDamageOrder (s.active.getD ctrl) ctrl src remaining]
       else nextArcaneBatchFrame s batch
     (s, [], frames)
@@ -1929,6 +1957,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         defense bonus ++ gold ++ again
     let followUp := if destroyed then [Frame.run ctrl src false env effects] else []
     (after, events, followUp)
+  | .resolveDecay =>
+    match livingPermanent? s src with
+    | none => (s, [], [])
+    | some (_, life) => (updateSingleObject s src (·.addDecayCounter life), [], [])
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -2475,7 +2507,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           hperm, hm.1, hm.2⟩
   | createToken pref token requested =>
     let recipient := evalPlayerRef s ctrl pref
-    let count := tokenCreationCount s recipient token requested
+    let count := tokenCreationCount s recipient token requested (some ctrl)
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -2486,7 +2518,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | createTokenAmount pref token amount =>
     let recipient := evalPlayerRef s ctrl pref
     let requested := clampNonNeg (evalNumExpr s ctrl env amount (some src))
-    let count := tokenCreationCount s recipient token requested
+    let count := tokenCreationCount s recipient token requested (some ctrl)
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -2499,6 +2531,20 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     have hm := createTokens_meta ctrl token count s (min count cranked)
     exact ⟨createTokens_wf _ _ _ hwf _, createTokens_ownerOk _ _ _ hwf hok _,
       createTokens_physIds _ _ _ hwf _, hm.1, hm.2⟩
+  | resolveDecay =>
+    unfold execPrim
+    dsimp only
+    cases livingPermanent? s src with
+    | none =>
+      exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some living =>
+      rcases living with ⟨_, life⟩
+      let age (obj : Object) := obj.addDecayCounter life
+      have hp := updateSingleObject_physIds s src (f := age) (fun _ => rfl)
+      have unchanged := updateSingleObject_meta s src age
+      have preserved : (updateSingleObject s src age).physIds.Perm s.physIds := by rw [hp]
+      exact ⟨updateSingleObject_wf hwf src age, updateSingleObject_ownerOk hok src (fun _ => rfl),
+        preserved, unchanged.1, unchanged.2⟩
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -2943,7 +2989,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         split <;> exact ⟨rfl, rfl, id⟩
   | createToken pref token requested =>
     let recipient := evalPlayerRef s ctrl pref
-    let count := tokenCreationCount s recipient token requested
+    let count := tokenCreationCount s recipient token requested (some ctrl)
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -2953,7 +2999,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | createTokenAmount pref token amount =>
     let recipient := evalPlayerRef s ctrl pref
     let requested := clampNonNeg (evalNumExpr s ctrl env amount (some src))
-    let count := tokenCreationCount s recipient token requested
+    let count := tokenCreationCount s recipient token requested (some ctrl)
     unfold execPrim createTokenBatch
     dsimp only
     split
@@ -2964,6 +3010,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | finishTokenEntry _ token count cranked =>
     have h := createTokens_ttr ctrl token count s (min count cranked)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | resolveDecay =>
+    unfold execPrim
+    dsimp only
+    cases livingPermanent? s src with
+    | none =>
+      exact ⟨rfl, rfl, id⟩
+    | some living =>
+      rcases living with ⟨_, life⟩
+      dsimp only
+      unfold updateSingleObject
+      cases s.objects[src.n]? <;> exact ⟨rfl, rfl, id⟩
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -3391,6 +3448,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
+      | .cantReceiveOpposingTokens => some .cantReceiveOpposingTokens
       | .onlyPlayFromArsenal =>
         match scope with
         | .player _ => some .onlyPlayFromArsenal
@@ -3448,7 +3506,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
-        | .player player, .cantCreateDiseaseTokens =>
+        | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)
         | .hero player, .addIntellect _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))

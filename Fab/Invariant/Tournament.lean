@@ -436,8 +436,8 @@ private theorem beginEndPhase_turn_tournament_result (s : GameState)
     (player : PlayerId) (rest : List Frame) :
     (beginEndPhase s player rest).turn = s.turn ∧
     (beginEndPhase s player rest).tournament = s.tournament ∧
-    (beginEndPhase s player rest).result = s.result :=
-  ⟨rfl, rfl, rfl⟩
+    (beginEndPhase s player rest).result = s.result := by
+  simp [beginEndPhase, GameState.expireEffects]
 
 /-- Helper: `gspRun` only ever sets `result` from `none` to `some`, never back to `none`. -/
 theorem gspStep_result_none {s s' : GameState} (h : gspStep s = some s') (hr : s'.result = none) :
@@ -765,6 +765,21 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
   exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2,
     fun noneResult => gspRun_result_none (s := cleared) (ha.2.2.symm.trans noneResult)⟩
 
+private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
+    (fromActionOrActivation : Bool := false) (before : Option GameState := none) :
+    let queued := queueRuleEventTriggers s events fromActionOrActivation before
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueRuleEventTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
+private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (rest : List Frame) :
+    let ended := beginEndPhase (applyBloodDebt s p).1 p rest
+    ended.turn = s.turn ∧ ended.tournament = s.tournament ∧ (ended.result = none → s.result = none) := by
+  have debt := applyBloodDebt_ttr s p
+  have phase := beginEndPhase_turn_tournament_result (applyBloodDebt s p).1 p rest
+  exact ⟨phase.1.trans debt.1, phase.2.1.trans debt.2.1,
+    fun hr => debt.2.2 (phase.2.2.symm.trans hr)⟩
+
 set_option maxHeartbeats 800000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
@@ -1087,13 +1102,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     have hs' : s' = queued := congrArg Prod.fst h.symm
     subst hs'
     have hi := interpRunStep_ttr s ctrl src fa env todo rest
-    refine timeLimitBounded_of_eq (s' := queued) hb ?_ ?_ ?_
-    · change ran.1.turn = s.turn
-      exact hi.1
-    · change ran.1.tournament = s.tournament
-      exact hi.2.1
-    · change ran.1.result = none → s.result = none
-      exact hi.2.2
+    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest) (some s)
+    exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
+      (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1103,15 +1114,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- endPhaseStart
     rename_i tp rest _
-    have hbd := applyBloodDebt_ttr s tp
-    cases hba : applyBloodDebt s tp with
-    | mk sBd esBd =>
-      rw [hba] at h hbd
-      dsimp only at h hbd
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      have he := beginEndPhase_turn_tournament_result sBd tp rest
-      exact timeLimitBounded_of_eq hb (he.1.trans hbd.1) (he.2.1.trans hbd.2.1)
-        (fun hr => hbd.2.2 (he.2.2.trans hr))
+    let debt := applyBloodDebt s tp
+    let ending := beginEndPhase debt.1 tp rest
+    have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm
+    subst hstate
+    obtain ⟨hturn, htournament, hresult⟩ := beginEndPhaseWithBloodDebt_ttr s tp rest
+    exact timeLimitBounded_of_eq (s' := ending) hb hturn htournament hresult
   · -- endPhaseArsenal
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1161,13 +1169,6 @@ private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : Obj
     let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
   ⟨rfl, rfl, rfl⟩
-
-private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
-    (before : Option GameState := none) :
-    let queued := queueRuleEventTriggers s events (before := before)
-    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
-  unfold queueRuleEventTriggers
-  exact ⟨rfl, rfl, rfl⟩
 
 set_option maxHeartbeats 650000 in
 private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}

@@ -330,8 +330,37 @@ def DYN_157_Y : CardDef := { drillShot DYN_157_Y_meta with status := .full }
 /-- Drill Shot, blue. -/
 def DYN_158_B : CardDef := { drillShot DYN_158_B_meta with status := .full }
 
+
+/-- Savage Beatdown requires a previous qualifying discard and checks its own payment separately. -/
+def DYN_007_R : CardDef :=
+  let base := WTR.draftCard DYN_007_R_meta [
+    .static_ (some (.lastDiscardedMatches WTR.power6Filter)) .self_ (.addPower (.const 6)) ]
+    (some { extraCosts := [{ cost := .discardRandom 1 }] })
+  { base with
+    front := { base.front with playRequirement := some .discardedSixPowerThisTurn }
+    status := .full }
+
+/-- Strengthen the next Brute attack only after the controller has discarded six or more power. -/
+def brutesRage (base : CardDef) (amount : Int) : CardDef :=
+  let scope := ModScope.nextAttack { supertypes := [.class_ .brute] }
+  let card := WTR.draftCard base [] (some { body := .grant scope (.addPower (.const amount)) .thisTurn })
+  { card with
+    front := { card.front with
+      playRequirement := some .discardedSixPowerThisTurn
+      keywords := (.goAgain :: card.front.keywords).eraseDups } }
+
+/-- Rumble Grunting, red. -/
+def DYN_022_R : CardDef := { brutesRage DYN_022_R_meta 4 with status := .full }
+
+/-- Rumble Grunting, yellow. -/
+def DYN_023_Y : CardDef := { brutesRage DYN_023_Y_meta 3 with status := .full }
+
+/-- Rumble Grunting, blue. -/
+def DYN_024_B : CardDef := { brutesRage DYN_024_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_007_R, DYN_022_R, DYN_023_Y, DYN_024_B,
   DYN_156_R, DYN_157_Y, DYN_158_B,
   DYN_159_R, DYN_160_Y, DYN_161_B,
   DYN_165_R, DYN_166_Y, DYN_167_B,

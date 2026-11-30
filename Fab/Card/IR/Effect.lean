@@ -488,6 +488,8 @@ inductive Prim where
   | revealDeckTopForKeyword (filter : CardFilter) (keyword : KeywordInst)
   /-- Resolve the automatic Fragment ability for a defended attack (CR 8.3.43). -/
   | resolveFragment (defender : PlayerId)
+  /-- Apply the automatic Decay ability to its source (CR 8.3.45). -/
+  | resolveDecay
   /-- Optionally destroy one controlled Item to produce the printed reward. -/
   | galvanize (reward : GalvanizeReward)
   /-- Resolve the Item chosen for Galvanize and award its reward on destruction. -/
@@ -649,6 +651,8 @@ inductive ContinuousMod where
   | allowSecondWeaponAttack
   /-- Disease tokens cannot be created under the affected player's control. -/
   | cantCreateDiseaseTokens
+  /-- Opponents cannot create tokens under control of the affected player. -/
+  | cantReceiveOpposingTokens
   /-- Increase the resource cost the player pays to play cards and activate abilities. -/
   | addPaymentCost (amount : Nat)
   /-- Add this much power per live non-equipment defender on the same attack. -/

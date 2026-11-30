@@ -184,6 +184,13 @@ public import FabTest.AssassinChainObserverSimulations
 public import FabTest.ShadowHungerSimulations
 public import FabTest.PermanentDestructionSimulations
 public import FabTest.ConcealChoiceSimulations
+public import FabTest.DecaySimulations
+public import FabTest.ShadowResistSimulations
+public import FabTest.ShadowPaymentComboSimulations
+public import FabTest.AssassinTokenBoundarySimulations
+public import FabTest.RegisteredCruSimulations
+public import FabTest.DiscardHistorySimulations
+public import FabTest.AttackOrdinalAndEarthloreSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
