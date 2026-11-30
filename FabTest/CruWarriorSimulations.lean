@@ -189,4 +189,168 @@ private def swordEquipmentScenario : Option Bool := do
 
 #guard swordEquipmentScenario == some true
 
+private def startReaction (state : GameState) (defenders : List ObjId := []) : Option GameState :=
+  runActions state ((defenders.map fun id => ⟨.player opponent, .defendCard id⟩) ++
+    (⟨.player opponent, .defendDone⟩ :: passBoth))
+
+-- CRU082 grants one extra activation to the selected sword, with ordinary
+-- timing and payment still required (CR 5.1, 5.2, 7.4, 8.3.1).
+private def extraSwordAttackScenario : Option Bool := do
+  let reaction : CardDef :=
+    { id := ⟨"simulation-extra-sword-reaction"⟩
+      front := { name := "Test extra sword attack", types := [.attackReaction]
+                 playEffect := some
+                   { targets := [{ kind := .anyWeapon, filter := { subtypes := [.sword] } }]
+                     body := .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn } } }
+  let sword := weapon "simulation-repeatable-by-effect-sword" .sword true false
+  let dagger := weapon "simulation-dagger-rejected-by-reaction" .dagger true false
+  let funded := (combatBoard [reaction, sword, dagger]).setPool payer
+    { actionPoints := 2, resources := 4 }
+  let (equipped, swordId) ← placeCard funded payer .weapon sword
+  let (twoWeapons, daggerId) ← placeCard equipped payer .weapon dagger
+  let (ready, id) ← placeInHand twoWeapons payer reaction
+  let defending ← announceAttack ready (.attackWeapon swordId)
+  let reacting ← startReaction defending
+  let choices ← runActions reacting [⟨.player payer, .playCard id⟩]
+  let choose (id : ObjId) : Action := ⟨.player payer, .pickWeaponTarget id⟩
+  let granted ← runActions choices (choose swordId :: passBoth)
+  let afterFirst ← runActions granted (passBoth ++ passBoth)
+  let second ← announceAttack afterFirst (.attackWeapon swordId) >>= finishAttack
+  let freshPoints := second.setPool payer { actionPoints := 1, resources := 2 }
+  let swing : Action := ⟨.player payer, .attackWeapon swordId⟩
+  let exhausted := afterFirst.setPool payer { actionPoints := 0, resources := 2 }
+  let expired := afterFirst.expireEffects .thisTurn
+  return (legalActions choices).contains (choose swordId) &&
+    !((legalActions choices).contains (choose daggerId)) &&
+    (legalActions afterFirst).contains swing && (afterFirst.poolOf payer).actionPoints == 1 &&
+    !(canAttackWithWeapon exhausted payer swordId) && !(canAttackWithWeapon expired payer swordId) &&
+    !(canAttackWithWeapon freshPoints payer swordId) && (second.poolOf payer).resources == 2 &&
+    (second.combat.bind CombatChain.activeLink?).any (·.turnAttackOrdinal == 2)
+
+#guard extraSwordAttackScenario == some true
+
+-- CRU083 combines a weapon-attack target with a private optional banish and
+-- play permission lasting until chain close (CR 5.1, 7.4, 7.7, 8.3.8).
+private def banishRepriseReaction (state : GameState) (source : ObjId) (accept : Bool) :
+    GameState × Option ObjId :=
+  if !evalCondition state payer source false .defendedFromHandThisLink then (state, none) else
+    let deck := Zone.player payer .deck
+    match (state.zone deck).head? with
+    | some top =>
+      if accept && (state.cardDefOf? top).any (·.front.hasType .attackReaction) then
+        match moveObj state top (.player payer .banished) .top false with
+        | some (moved, id) =>
+          let effect : ContinuousEffect :=
+            { id := moved.nextTimestamp, source, controller := payer, target := .obj id
+              op := .allowBanishedPlay none, duration := .thisCombatChain
+              timestamp := ⟨moved.nextTimestamp⟩ }
+          ({ moved with activeEffects := moved.activeEffects ++ [effect]
+                        nextTimestamp := moved.nextTimestamp + 1 }, some id)
+        | none => (state, none)
+      else (state, none)
+    | none => (state, none)
+
+private def repriseWeaponScenario (handDefense reactionOnTop accept : Bool) : Option Bool := do
+  let buff : EffectDef :=
+    { targets := [{ kind := .weaponAttack }]
+      body := .grant (.obj (.slot 0)) (.addPower (.const 3)) .thisChainLink }
+  let reaction : CardDef :=
+    { id := ⟨"simulation-reprise-weapon-reaction"⟩
+      front := { name := "Test weapon reaction", types := [.attackReaction]
+                 cost := some { resources := 2 }
+                 playEffect := some buff } }
+  let candidate : CardDef :=
+    { id := ⟨"simulation-reprise-top-card"⟩
+      front := { name := "Test deck card"
+                 types := if reactionOnTop then [.attackReaction] else [.action] } }
+  let shield : CardDef :=
+    { id := ⟨"simulation-reprise-shield"⟩
+      front := { name := "Test defending card", defense := some 1
+                 types := if handDefense then [.action] else [.equipment] } }
+  let sword := weapon "simulation-reprise-sword" .sword
+  let initial := combatBoard [reaction, candidate, shield, sword]
+  let (armed, weaponId) ← placeCard initial payer .weapon sword
+  let (withReaction, id) ← placeInHand armed payer reaction
+  let (withTop, top) ← placeCard withReaction payer .deck candidate
+  let (ready, defenderId) ←
+    placeCard withTop opponent (if handDefense then .hand else .head) shield
+  let defending ← announceAttack ready (.attackWeapon weaponId)
+  let reacting ← startReaction defending [defenderId]
+  let resolved ← runActions reacting (⟨.player payer, .playCard id⟩ :: passBoth)
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  let (prepared, banished) := banishRepriseReaction resolved id accept
+  let checked := linkAttackPower resolved link == 5 && (resolved.poolOf payer).resources == 1
+  let shouldBanish := handDefense && reactionOnTop && accept
+  if !shouldBanish then
+    return checked && banished.isNone && prepared.zone (.player payer .deck) == [top]
+  else
+    let banished ← banished
+    let currentId ← link.attack
+    let expired := (closeCombatChainStep prepared).1
+    let resumed ← runActions prepared (passBoth ++ passBoth)
+    let later ← announceAttack resumed (.attackWeapon weaponId)
+    let laterLink ← later.combat.bind CombatChain.activeLink?
+    let laterReaction ← startReaction later
+    let play : Action := ⟨.player payer, .playCard banished⟩
+    return checked && (prepared.zone (.player payer .deck)).isEmpty &&
+      !(canPlayFromBanished prepared payer banished true) &&
+      (legalActions prepared).contains play && laterLink.attack != some currentId &&
+      (legalActions laterReaction).contains play && !(canPlayFromBanished expired payer banished) &&
+      expired.zone (.player payer .banished) == [banished]
+
+#guard repriseWeaponScenario true true true == some true
+#guard repriseWeaponScenario true true false == some true
+#guard repriseWeaponScenario true false true == some true
+#guard repriseWeaponScenario false true true == some true
+
+-- CRU084 consumes the weapon-only combat grant once and independently rewards
+-- every qualifying hit during the turn (CR 6.2, 6.6, 7.5, 7.6.2).
+private def mintPerWeaponHit (state : GameState) (turn : Nat) (token : CardId) : GameState :=
+  if state.turn == turn && (weaponUse state).any (·.hit) then
+    (execPrim state payer ⟨0⟩ [] (.createToken .controller token 2)).1
+  else state
+
+private def nextWeaponAndHitTokensScenario (secondHits : Bool) : Option Bool := do
+  let buff := Effect.seqL
+    [.grant (.nextAttack .weaponAttack) (.addPower (.const 2)) .thisTurn,
+     .grant (.nextAttack .weaponAttack) (.grantKeyword .goAgain) .thisTurn]
+  let setup : CardDef :=
+    { id := ⟨"simulation-next-weapon-setup"⟩
+      front := { name := "Test weapon setup", types := [.action]
+                 cost := some { actionPoints := 1, resources := 1 }, keywords := [.goAgain]
+                 playEffect := some { body := buff } } }
+  let normal : CardDef :=
+    { id := ⟨"simulation-unqualified-attack"⟩
+      front := { name := "Test non-weapon attack", types := [.action], subtypes := [.attack]
+                 power := some 2, cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let token : CardDef :=
+    { id := ⟨"simulation-weapon-hit-reward-item"⟩
+      front := { name := "Test item", types := [.token], subtypes := [.item] } }
+  let sword := weapon "simulation-weapon-hit-reward-sword" .sword false false
+  let (equipped, weaponId) ← placeCard (combatBoard [setup, normal, token, sword]) payer .weapon sword
+  let (holding, id) ← placeInHand equipped payer setup
+  let (ready, normalId) ← placeInHand holding payer normal
+  let buffed ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
+  let normalHit ← announceAttack buffed (.playCard normalId) >>= finishAttack
+  let normalAward := mintPerWeaponHit normalHit buffed.turn token.id
+  let first ← announceAttack normalAward (.attackWeapon weaponId) >>= finishAttack
+  let firstLink ← first.combat.bind CombatChain.activeLink?
+  let awarded := mintPerWeaponHit first buffed.turn token.id
+  let shielded := if secondHits then awarded else
+    (execPrim awarded opponent weaponId [] (.preventDamageOnce .controller (.const 2))).1
+  let second ← announceAttack shielded (.attackWeapon weaponId) >>= finishAttack
+  let secondLink ← second.combat.bind CombatChain.activeLink?
+  let final := mintPerWeaponHit second buffed.turn token.id
+  let anotherTurn := mintPerWeaponHit { first with turn := first.turn + 1 } buffed.turn token.id
+  let zone := Zone.player payer .permanent
+  return (normalAward.zone zone).isEmpty && normalAward.activeEffects.length == 2 &&
+    firstLink.damageDealt == 4 && linkHasKeyword first firstLink .goAgain &&
+    (awarded.zone zone).length == 2 && first.activeEffects.isEmpty &&
+    linkAttackPower second secondLink == 2 && !linkHasKeyword second secondLink .goAgain &&
+    secondLink.hit == secondHits && (final.zone zone).length == (if secondHits then 4 else 2) &&
+    (anotherTurn.zone zone).isEmpty
+
+#guard nextWeaponAndHitTokensScenario true == some true
+#guard nextWeaponAndHitTokensScenario false == some true
+
 end FabTest.CruWarriorSimulations
