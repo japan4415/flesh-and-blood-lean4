@@ -344,19 +344,23 @@ private def hitSuppressingAuraScenario (qualified : Bool) : Option Bool := do
 #guard hitSuppressingAuraScenario true == some true
 #guard hitSuppressingAuraScenario false == some true
 
--- CRU029–CRU031 motivate precedence, expiration, and consumption of a
--- class-filtered modifier on the next attack action (CR 4.3, 6.2, 7.7).
-private def nextGuardianAttackScenario (bonus : Int) : Option Bool := do
+-- CRU029–CRU031 and CRU038–CRU040 motivate expiration and consumption of
+-- class-filtered modifiers on the next attack action (CR 4.3, 6.2, 7.7, 8.3.4).
+private def nextGuardianAttackScenario (cost : Nat) (bonus : Int) (dominated : Bool) :
+    Option Bool := do
   let guardian : List Supertype := [.class_ .guardian]
   let qualifyingAttack := { CardFilter.attackAction with supertypes := guardian }
+  let modifiers := [.prim (.destroy .self_),
+    .grant (.nextCardPlayed qualifyingAttack) (.addPower (.const bonus)) .thisTurn]
+  let modifiers := if dominated then modifiers ++
+    [.grant (.nextCardPlayed qualifyingAttack) (.grantKeyword .dominate) .thisTurn]
+    else modifiers
   let aura : CardDef :=
     { id := ⟨"simulation-next-guardian-attack-aura"⟩
       front := { name := "Test bonus aura", types := [.action], subtypes := [.aura]
-                 supertypes := guardian, cost := some { actionPoints := 1, resources := 9 }
+                 supertypes := guardian, cost := some { actionPoints := 1, resources := cost }
                  abilities := [.triggered .onStartOfActionPhase false none none
-                   { body := .seqL [.prim (.destroy .self_),
-                       .grant (.nextCardPlayed qualifyingAttack) (.addPower (.const bonus))
-                         .thisTurn] }] } }
+                   { body := .seqL modifiers }] } }
   let attack (name : String) (classes : List Supertype) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.action], subtypes := [.attack], supertypes := classes
@@ -367,12 +371,20 @@ private def nextGuardianAttackScenario (bonus : Int) : Option Bool := do
     { id := ⟨"simulation-guardian-setup"⟩
       front := { name := "Test class setup", types := [.action], supertypes := guardian
                  cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let blocker : CardDef :=
+    { id := ⟨"simulation-aura-blocker"⟩
+      front := { name := "Test blocking card", types := [.action], defense := some 2 } }
+  let equipment : CardDef :=
+    { id := ⟨"simulation-aura-armor"⟩
+      front := { name := "Test armor", types := [.equipment], subtypes := [.head]
+                 defense := some 1 } }
   let initial : GameState :=
-    { config := GameConfig.ccDuel, cards := ⟨[aura, classAttack, genericAttack, classAction]⟩
+    { config := GameConfig.ccDuel
+      cards := ⟨[aura, classAttack, genericAttack, classAction, blocker, equipment]⟩
       turn := 3, active := some payer, turnOrder := [payer, opponent], phase := .actionPhase
       pending := [.priority payer 0] }
   let funded := ((initial.setLife payer 40).setLife opponent 40).setPool payer
-    { actionPoints := 1, resources := 9 }
+    { actionPoints := 1, resources := cost }
   let (ready, auraInHand) ← placeInHand funded payer aura
   let installed ← runActions ready (⟨.player payer, .playCard auraInHand⟩ :: passBoth)
   let otherPhase ← startActionPhase { installed with turn := 4 } opponent
@@ -384,18 +396,35 @@ private def nextGuardianAttackScenario (bonus : Int) : Option Bool := do
   let (afterFirst, firstDamage) ← attackWithoutDefense afterGeneric classAttack
   let (afterSecond, secondDamage) ← attackWithoutDefense afterFirst classAttack
   let (_, expiredDamage) ← attackWithoutDefense (buffed.expireEffects .thisTurn) classAttack
+  let (withAttack, attackId) ← placeInHand afterGeneric payer classAttack
+  let (withBlocker, blockFirst) ← placeInHand withAttack opponent blocker
+  let (withBlockers, blockSecond) ← placeInHand withBlocker opponent blocker
+  let (equipped, armor) ← placeCard withBlockers opponent .head equipment
+  let defending ← runActions equipped (⟨.player payer, .playCard attackId⟩ :: passBoth ++ passBoth)
+  let blocked ← runActions defending [⟨.player opponent, .defendCard blockFirst⟩]
+  let firstLink ← blocked.combat.bind CombatChain.activeLink?
+  let secondLink ← afterSecond.combat.bind CombatChain.activeLink?
+  let options := legalActions blocked
+  let effectCount := if dominated then 2 else 1
   return otherPhase.pendingTriggers.isEmpty &&
     (otherPhase.zone (.player payer .permanent)).length == 1 &&
     (buffed.zone (.player payer .permanent)).isEmpty &&
     (buffed.zone (.player payer .graveyard)).any (fun id =>
       (buffed.cardDefOf? id).any (·.id == aura.id)) &&
-    buffed.activeEffects.length == 1 && afterGeneric.activeEffects.length == 1 &&
+    buffed.activeEffects.length == effectCount && afterGeneric.activeEffects.length == effectCount &&
     afterFirst.activeEffects.isEmpty && afterSecond.turn == buffed.turn &&
+    linkHasKeyword blocked firstLink .dominate == dominated &&
+    !linkHasKeyword afterSecond secondLink .dominate &&
+    options.contains ⟨.player opponent, .defendCard blockSecond⟩ == !dominated &&
+    options.contains ⟨.player opponent, .defendCard armor⟩ &&
     [genericDamage, firstDamage, secondDamage, expiredDamage] == [4, (4 + bonus).toNat, 4, 4]
 
-#guard nextGuardianAttackScenario 10 == some true
-#guard nextGuardianAttackScenario 9 == some true
-#guard nextGuardianAttackScenario 8 == some true
+#guard nextGuardianAttackScenario 9 10 false == some true
+#guard nextGuardianAttackScenario 9 9 false == some true
+#guard nextGuardianAttackScenario 9 8 false == some true
+#guard nextGuardianAttackScenario 2 3 true == some true
+#guard nextGuardianAttackScenario 2 2 true == some true
+#guard nextGuardianAttackScenario 2 1 true == some true
 
 -- CRU032–CRU037 motivate a restriction scoped to the damaged hero's next action phase
 -- (CR 4.3, 6.3.2, 7.5, 8.3.7).
@@ -524,5 +553,49 @@ private def crushPhaseScenario (playRestriction : Bool) (printedPower prevention
 #guard crushPhaseScenario false 7 3 == some true
 #guard crushPhaseScenario false 6 2 == some true
 #guard crushPhaseScenario false 8 5 == some true
+
+-- CRU041–CRU043 motivate physical-only prevention that is spent on one event,
+-- including when the damage is less than the prevention amount (CR 6.4.10, 8.5.3).
+private def settlePhysicalPrevention (state : GameState) (target : PlayerId)
+    (kind : DamageKind) (damage : Nat) : GameState :=
+  let incoming : ReplacementState := { event := .damage target kind damage }
+  let candidate := state.activeReplacements.find? (·.eligible .prevention incoming)
+  let result := if kind == .physical then
+    candidate.elim incoming (applyOneReplacement incoming)
+    else incoming
+  (settleDamage state target kind result).1
+
+private def nextPhysicalDamageScenario (amount : Nat) : Option Bool := do
+  let prevention : CardDef :=
+    { id := ⟨"simulation-physical-prevention-instant"⟩
+      front := { name := "Test prevention instant", types := [.instant]
+                 playEffect := some { body := .prim (.preventDamageOnce .controller
+                   (.const amount)) } } }
+  let initial : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[prevention]⟩, turn := 3
+      active := some payer, turnOrder := [payer, opponent], phase := .actionPhase
+      pending := [.priority payer 0] }
+  let living := (initial.setLife payer 40).setLife opponent 40
+  let (ready, id) ← placeInHand living payer prevention
+  let installed ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
+  let arcane := settlePhysicalPrevention installed payer .arcane 5
+  let generic := settlePhysicalPrevention arcane payer .generic 3
+  let otherPlayer := settlePhysicalPrevention generic opponent .physical 5
+  let zero := settlePhysicalPrevention otherPlayer payer .physical 0
+  let first := settlePhysicalPrevention zero payer .physical 1
+  let second := settlePhysicalPrevention first payer .physical 9
+  let large := settlePhysicalPrevention zero payer .physical 9
+  let (expired, _) ← (advance 64 { installed with pending := [.endTurnCleanup payer] } []).toOption
+  let nextTurn := settlePhysicalPrevention expired payer .physical 9
+  return installed.activeReplacements.map (·.action) == [.fixedPrevent amount] &&
+    zero.activeReplacements == installed.activeReplacements &&
+    zero.lifeOf payer == 32 && zero.lifeOf opponent == 35 &&
+    first.lifeOf payer == 32 && first.activeReplacements.isEmpty &&
+    second.lifeOf payer == 23 && large.lifeOf payer == 23 + Int.ofNat amount &&
+    expired.activeReplacements.isEmpty && nextTurn.lifeOf payer == 31
+
+#guard nextPhysicalDamageScenario 3 == some true
+#guard nextPhysicalDamageScenario 2 == some true
+#guard nextPhysicalDamageScenario 1 == some true
 
 end FabTest.CruGuardianSimulations
