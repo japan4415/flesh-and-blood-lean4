@@ -1,0 +1,43 @@
+module
+
+public import FabCards.RVD.Meta
+public import FabCards.WTR
+
+@[expose] public section
+
+namespace FabCards.RVD
+
+open Fab FabCards.RVD.Meta
+
+/-- Bone Basher has the standard once-per-turn weapon attack. -/
+def RVD_002 : CardDef :=
+  { WTR.draftCard RVD_002_meta [WTR.weaponAttackAbility 2] with status := .full }
+
+/-- Blossom of Spring is sacrificed before its resource effect resolves. -/
+def RVD_004 : CardDef :=
+  { WTR.draftCard RVD_004_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+      body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Muscle Mutt uses the printed attack characteristics. -/
+def RVD_018_Y : CardDef := { RVD_018_Y_meta with status := .full }
+
+/-- Dodge uses the standard defense reaction rules. -/
+def RVD_026_B : CardDef := { RVD_026_B_meta with status := .full }
+
+/-- Titanium Bauble pitches without an additional effect. -/
+def RVD_027_B : CardDef := { RVD_027_B_meta with status := .full }
+
+/-- Toughen Up uses the standard defense reaction rules. -/
+def DVR_024_B : CardDef := { DVR_024_B_meta with status := .full }
+
+/-- Card definitions with behavior available in the simulation database. -/
+def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_026_B, RVD_027_B, DVR_024_B]
+
+/-- Logical cards first printed in the two Classic Battles decks. -/
+def rvdCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.RVD
+
+end

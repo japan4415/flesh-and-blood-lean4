@@ -18,6 +18,7 @@ RELEASES = {
         ("cru", "mon"),
     ),
     "EVR": ((("EVR", 0, 197),), ("cru", "mon", "ele")),
+    "RVD": ((("RVD", 1, 27), ("DVR", 1, 28)), ("cru", "mon", "ele", "evr")),
 }
 
 

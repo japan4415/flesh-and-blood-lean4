@@ -1,0 +1,2317 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "RVD",
+  "card_count": 53,
+  "printing_count": 55,
+  "cards": [
+    {
+      "card_id": "RVD_001",
+      "unique_id": "wNRqrHCn6rrKLhrDkqPwp",
+      "primary_print_id": "RVD001",
+      "name": "Rhinar",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "HER",
+        "HVY",
+        "PEN",
+        "RHI",
+        "RNR",
+        "RVD",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Brute Hero - Young",
+      "text_hash": "4085dbbaaf73",
+      "printing_ids": [
+        "RVD001"
+      ],
+      "reprint_of": "WTR_002"
+    },
+    {
+      "card_id": "RVD_002",
+      "unique_id": "LCbjKjHJJd8JJDNWrd6CC",
+      "primary_print_id": "RVD002",
+      "name": "Bone Basher",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "club",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 4,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "RVD"
+      ],
+      "type_text": "Brute Weapon - Club (2H)",
+      "text_hash": "959ff4f5713b",
+      "printing_ids": [
+        "RVD002"
+      ]
+    },
+    {
+      "card_id": "RVD_003",
+      "unique_id": "96FgPdNpKj7CpbmtgGCjR",
+      "primary_print_id": "RVD003",
+      "name": "Bone Vizier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "RVD"
+      ],
+      "type_text": "Brute Equipment - Head",
+      "text_hash": "bb8f99e1fda6",
+      "printing_ids": [
+        "RVD003"
+      ]
+    },
+    {
+      "card_id": "RVD_004",
+      "unique_id": "gwz9PFtw8TdHG9DDTDctw",
+      "primary_print_id": "RVD004",
+      "name": "Blossom of Spring",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD",
+        "DVR"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "FAB",
+        "KAT",
+        "LGS",
+        "LSS",
+        "RVD",
+        "SAR",
+        "SAZ",
+        "SBA",
+        "SDA",
+        "SDO",
+        "SEN",
+        "SVI",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "f137fa1ce8c6",
+      "printing_ids": [
+        "RVD004",
+        "DVR004"
+      ]
+    },
+    {
+      "card_id": "RVD_005",
+      "unique_id": "FWzdtMmz6kCcWBpWDMLmM",
+      "primary_print_id": "RVD005",
+      "name": "Ironhide Gauntlet",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MON",
+        "RVD"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "8f7bd273f41b",
+      "printing_ids": [
+        "RVD005"
+      ],
+      "reprint_of": "MON_243"
+    },
+    {
+      "card_id": "RVD_006",
+      "unique_id": "d7FgThnkGzdhQBPmFgnrn",
+      "primary_print_id": "RVD006",
+      "name": "Ironhide Legs",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "DRO",
+        "MON",
+        "OLD",
+        "RVD",
+        "UZU"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "8f7bd273f41b",
+      "printing_ids": [
+        "RVD006"
+      ],
+      "reprint_of": "MON_244"
+    },
+    {
+      "card_id": "RVD_007",
+      "unique_id": "LrjhhdFHqndpWG8d66GJz",
+      "primary_print_id": "RVD007",
+      "name": "Chief Ruk'utan",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "mentor"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "RVD"
+      ],
+      "type_text": "Brute Mentor",
+      "text_hash": "b200b9add651",
+      "printing_ids": [
+        "RVD007"
+      ]
+    },
+    {
+      "card_id": "RVD_008_R",
+      "unique_id": "GgDFFHhLh8Kc7tJK8nBLj",
+      "primary_print_id": "RVD008",
+      "name": "Alpha Rampage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Rhinar"
+        }
+      ],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "850e41b99625",
+      "printing_ids": [
+        "RVD008"
+      ],
+      "reprint_of": "WTR_006_R"
+    },
+    {
+      "card_id": "RVD_009_R",
+      "unique_id": "GCQjzHBLkpLKfW89ckp7q",
+      "primary_print_id": "RVD009",
+      "name": "Beast Mode",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "LGS",
+        "RHI",
+        "RVD"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "86df35599d52",
+      "printing_ids": [
+        "RVD009"
+      ]
+    },
+    {
+      "card_id": "RVD_010_R",
+      "unique_id": "ckjckdp6twK8nfwqGch7J",
+      "primary_print_id": "RVD010",
+      "name": "Pack Hunt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "HVY",
+        "RHI",
+        "RNR",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "c097a76f5e45",
+      "printing_ids": [
+        "RVD010"
+      ],
+      "reprint_of": "WTR_023_R"
+    },
+    {
+      "card_id": "RVD_011_R",
+      "unique_id": "WDqWgDfRpTjWdMdTMM666",
+      "primary_print_id": "RVD011",
+      "name": "Bare Fangs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "EVR",
+        "HVY",
+        "KYO",
+        "RHI",
+        "RVD",
+        "SKA"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "5ccd450e0836",
+      "printing_ids": [
+        "RVD011"
+      ],
+      "reprint_of": "EVR_008_R"
+    },
+    {
+      "card_id": "RVD_012_R",
+      "unique_id": "TKR9cWhRJgWjgjjL7kWmf",
+      "primary_print_id": "RVD012",
+      "name": "Wild Ride",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "EVR",
+        "HVY",
+        "KYO",
+        "RVD",
+        "SKA",
+        "TNP"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "e69e485b7da2",
+      "printing_ids": [
+        "RVD012"
+      ],
+      "reprint_of": "EVR_011_R"
+    },
+    {
+      "card_id": "RVD_013_R",
+      "unique_id": "zLnFQ6KLkBQbNQ7RhQnKb",
+      "primary_print_id": "RVD013",
+      "name": "Wrecking Ball",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "RVD"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "55c2e6f17038",
+      "printing_ids": [
+        "RVD013"
+      ]
+    },
+    {
+      "card_id": "RVD_014_R",
+      "unique_id": "9cwfNrcbMw6CTpLWWwKnh",
+      "primary_print_id": "RVD014",
+      "name": "Awakening Bellow",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "RNR",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "e5bb137fa45e",
+      "printing_ids": [
+        "RVD014"
+      ],
+      "reprint_of": "WTR_032_R"
+    },
+    {
+      "card_id": "RVD_015_Y",
+      "unique_id": "JkqmHRmjDr8cm6wcdCkPj",
+      "primary_print_id": "RVD015",
+      "name": "Pack Call",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "KYO",
+        "RHI",
+        "RVD"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "1ac17e3ac035",
+      "printing_ids": [
+        "RVD015"
+      ]
+    },
+    {
+      "card_id": "RVD_016_Y",
+      "unique_id": "GH9kGJN7nDbcD9GRbwPNH",
+      "primary_print_id": "RVD016",
+      "name": "Smash Instinct",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "RNR",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "c097a76f5e45",
+      "printing_ids": [
+        "RVD016"
+      ],
+      "reprint_of": "WTR_027_Y"
+    },
+    {
+      "card_id": "RVD_017_Y",
+      "unique_id": "nTrqQhGFhgg6HJGBWgjmq",
+      "primary_print_id": "RVD017",
+      "name": "Smash with Big Tree",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "LEV",
+        "MON",
+        "RVD"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "RVD017"
+      ],
+      "reprint_of": "MON_227_Y"
+    },
+    {
+      "card_id": "RVD_018_Y",
+      "unique_id": "Nq9dPQ8KmtgWjCczcJQfz",
+      "primary_print_id": "RVD018",
+      "name": "Muscle Mutt",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "RVD"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "RVD018"
+      ]
+    },
+    {
+      "card_id": "RVD_019_Y",
+      "unique_id": "dMJht8gmwFJG8cKdpzCnw",
+      "primary_print_id": "RVD019",
+      "name": "Raging Onslaught",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "RNR",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "RVD019"
+      ],
+      "reprint_of": "WTR_189_Y"
+    },
+    {
+      "card_id": "RVD_020_Y",
+      "unique_id": "WdmT8cBmQFfGfdR8hknCT",
+      "primary_print_id": "RVD020",
+      "name": "Wounded Bull",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "RNR",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "2d159fac4e57",
+      "printing_ids": [
+        "RVD020"
+      ],
+      "reprint_of": "WTR_201_Y"
+    },
+    {
+      "card_id": "RVD_021_Y",
+      "unique_id": "7zrn7HFQgcMFKMhJh6DPc",
+      "primary_print_id": "RVD021",
+      "name": "Barraging Beatdown",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "RNR",
+        "RVD",
+        "TNP",
+        "WTR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "0e9dceb04f6f",
+      "printing_ids": [
+        "RVD021"
+      ],
+      "reprint_of": "WTR_018_Y"
+    },
+    {
+      "card_id": "RVD_022_B",
+      "unique_id": "LQjBwTpQK6MR6LNkpnNPK",
+      "primary_print_id": "RVD022",
+      "name": "Rally the Rearguard",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "LEV",
+        "MON",
+        "RVD"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "a0795782ffa2",
+      "printing_ids": [
+        "RVD022"
+      ],
+      "reprint_of": "MON_283_B"
+    },
+    {
+      "card_id": "RVD_023_B",
+      "unique_id": "nPdtpJ7BgkdccWhMGttWr",
+      "primary_print_id": "RVD023",
+      "name": "Wrecker Romp",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AKO",
+        "ARR",
+        "FAB",
+        "LGS",
+        "RNR",
+        "RVD",
+        "WTR"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "ec1bec36cfa9",
+      "printing_ids": [
+        "RVD023"
+      ],
+      "reprint_of": "WTR_031_B"
+    },
+    {
+      "card_id": "RVD_024_B",
+      "unique_id": "Dc8cHfKHFHkg98Pwn6H96",
+      "primary_print_id": "RVD024",
+      "name": "Come to Fight",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "OUT",
+        "RVD"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "e69e07934bb6",
+      "printing_ids": [
+        "RVD024"
+      ],
+      "reprint_of": "ARC_205_B"
+    },
+    {
+      "card_id": "RVD_025_B",
+      "unique_id": "qBRhRDtgwwmgTb68dqTQW",
+      "primary_print_id": "RVD025",
+      "name": "Clearing Bellow",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "ARR",
+        "LGS",
+        "RVD"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "15f873b7ac70",
+      "printing_ids": [
+        "RVD025"
+      ]
+    },
+    {
+      "card_id": "RVD_026_B",
+      "unique_id": "bzkCGg6kcffpBcBhgHrkH",
+      "primary_print_id": "RVD026",
+      "name": "Dodge",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD"
+      ],
+      "all_print_sets": [
+        "RVD"
+      ],
+      "type_text": "Generic Defense Reaction",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "RVD026"
+      ]
+    },
+    {
+      "card_id": "RVD_027_B",
+      "unique_id": "mc7J7CkCptbQQttbfJGMt",
+      "primary_print_id": "RVD027",
+      "name": "Titanium Bauble",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "resource"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "RVD",
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "RVD"
+      ],
+      "type_text": "Generic Resource",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "RVD027",
+        "DVR027"
+      ]
+    },
+    {
+      "card_id": "DVR_001",
+      "unique_id": "NJJCGNjdCFzrjLqGfL6mR",
+      "primary_print_id": "DVR001",
+      "name": "Dorinthea, Quicksilver Prodigy",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "HER",
+        "MPW"
+      ],
+      "type_text": "Warrior Hero - Young",
+      "text_hash": "aaa633ff7cc2",
+      "printing_ids": [
+        "DVR001"
+      ]
+    },
+    {
+      "card_id": "DVR_002",
+      "unique_id": "kTzjGBrWbwncJCt7wLTrH",
+      "primary_print_id": "DVR002",
+      "name": "Dawnblade, Resplendent",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "MPW"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "9bb64de1b814",
+      "printing_ids": [
+        "DVR002"
+      ]
+    },
+    {
+      "card_id": "DVR_003",
+      "unique_id": "pCDQncQ7WrwtmPrmgjQjQ",
+      "primary_print_id": "DVR003",
+      "name": "Ironrot Helm",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "KSU",
+        "MPG",
+        "OXO",
+        "RNR",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "DVR003"
+      ],
+      "reprint_of": "WTR_155"
+    },
+    {
+      "card_id": "DVR_005",
+      "unique_id": "rwLmwBWMRMnd9tzGBwng7",
+      "primary_print_id": "DVR005",
+      "name": "Gallantry Gold",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "BOL",
+        "DVR",
+        "MON"
+      ],
+      "type_text": "Warrior Equipment - Arms",
+      "text_hash": "851007753e18",
+      "printing_ids": [
+        "DVR005"
+      ],
+      "reprint_of": "MON_108"
+    },
+    {
+      "card_id": "DVR_006",
+      "unique_id": "rBMjbzt9h6cKWqz6JmCTc",
+      "primary_print_id": "DVR006",
+      "name": "Ironrot Legs",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "AZL",
+        "BDD",
+        "BVO",
+        "DVR",
+        "KSU",
+        "LXI",
+        "MPG",
+        "OXO",
+        "RIP",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "DVR006"
+      ],
+      "reprint_of": "WTR_158"
+    },
+    {
+      "card_id": "DVR_007",
+      "unique_id": "rWqFtWTCDnrgzPJthDHkR",
+      "primary_print_id": "DVR007",
+      "name": "Hala Goldenhelm",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "mentor"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "LGS"
+      ],
+      "type_text": "Warrior Mentor",
+      "text_hash": "f70d75b498ef",
+      "printing_ids": [
+        "DVR007"
+      ]
+    },
+    {
+      "card_id": "DVR_008_Y",
+      "unique_id": "7BHmLFHMLWwnzR7Fhf667",
+      "primary_print_id": "DVR008",
+      "name": "Glistening Steelblade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Dorinthea"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "GEM"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "b128191872b9",
+      "printing_ids": [
+        "DVR008"
+      ]
+    },
+    {
+      "card_id": "DVR_009_R",
+      "unique_id": "dJhftDhtgzGRMPCt7btf9",
+      "primary_print_id": "DVR009",
+      "name": "En Garde",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "LGS"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "5bd2be352dcd",
+      "printing_ids": [
+        "DVR009"
+      ]
+    },
+    {
+      "card_id": "DVR_010_R",
+      "unique_id": "TkkhfhFwwKKBFRb8TF6cW",
+      "primary_print_id": "DVR010",
+      "name": "Second Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "MON",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "6f41bb87c688",
+      "printing_ids": [
+        "DVR010"
+      ],
+      "reprint_of": "MON_116_R"
+    },
+    {
+      "card_id": "DVR_011_R",
+      "unique_id": "rMhFpgrgBCtQdqrrcpHNh",
+      "primary_print_id": "DVR011",
+      "name": "Warrior's Valor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "DDD",
+        "DVR",
+        "MPW",
+        "SDO",
+        "TNP",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "6ebab927a25a",
+      "printing_ids": [
+        "DVR011"
+      ],
+      "reprint_of": "WTR_129_R"
+    },
+    {
+      "card_id": "DVR_012_R",
+      "unique_id": "8TDBF99tdbMc9nQkwhJzc",
+      "primary_print_id": "DVR012",
+      "name": "Sharpen Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "MPW",
+        "SDO",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "5bd2be352dcd",
+      "printing_ids": [
+        "DVR012"
+      ],
+      "reprint_of": "WTR_141_R"
+    },
+    {
+      "card_id": "DVR_013_Y",
+      "unique_id": "DBDwbqjgnpnNfFrJ8Dmhr",
+      "primary_print_id": "DVR013",
+      "name": "Run Through",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "LGS",
+        "MPW",
+        "SDO"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "0d8fe5cda18c",
+      "printing_ids": [
+        "DVR013"
+      ]
+    },
+    {
+      "card_id": "DVR_014_R",
+      "unique_id": "M6pzcFzDLQDQLFLqPz9nd",
+      "primary_print_id": "DVR014",
+      "name": "Thrust",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "5965f3109010",
+      "printing_ids": [
+        "DVR014"
+      ]
+    },
+    {
+      "card_id": "DVR_015_R",
+      "unique_id": "tFcNdRJcpB69qcCBpTL7c",
+      "primary_print_id": "DVR015",
+      "name": "In the Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "EVR",
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "350e25e7c99f",
+      "printing_ids": [
+        "DVR015"
+      ],
+      "reprint_of": "EVR_063_R"
+    },
+    {
+      "card_id": "DVR_016_R",
+      "unique_id": "9Kp6GPmC6WKb7NqNPwNrd",
+      "primary_print_id": "DVR016",
+      "name": "Ironsong Response",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AOL",
+        "DVR",
+        "LGS",
+        "MPW",
+        "SDO",
+        "WTR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "f907b03209cd",
+      "printing_ids": [
+        "DVR016"
+      ],
+      "reprint_of": "WTR_132_R"
+    },
+    {
+      "card_id": "DVR_017_Y",
+      "unique_id": "RLjzjPgc67fWrMNjjLtBm",
+      "primary_print_id": "DVR017",
+      "name": "Driving Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "DVR",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "1349aa242bed",
+      "printing_ids": [
+        "DVR017"
+      ],
+      "reprint_of": "WTR_145_Y"
+    },
+    {
+      "card_id": "DVR_018_Y",
+      "unique_id": "N9gqKRghrpWNHBqnCHt9m",
+      "primary_print_id": "DVR018",
+      "name": "Slice and Dice",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "a463e7e0267c",
+      "printing_ids": [
+        "DVR018"
+      ],
+      "reprint_of": "EVR_058_Y"
+    },
+    {
+      "card_id": "DVR_019_Y",
+      "unique_id": "rC98Cch9DNGTfpggrNBh6",
+      "primary_print_id": "DVR019",
+      "name": "On a Knife Edge",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "0612f49e6f86",
+      "printing_ids": [
+        "DVR019"
+      ]
+    },
+    {
+      "card_id": "DVR_020_Y",
+      "unique_id": "hdBzQDmLW99WzrRmgqBcg",
+      "primary_print_id": "DVR020",
+      "name": "Out for Blood",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "DVR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "e7764657dbb5",
+      "printing_ids": [
+        "DVR020"
+      ],
+      "reprint_of": "CRU_089_Y"
+    },
+    {
+      "card_id": "DVR_021_B",
+      "unique_id": "gqHqnRkFrm7dmJRDf9kzJ",
+      "primary_print_id": "DVR021",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "DVR",
+        "MPW",
+        "SDO"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "55440bad7fd6",
+      "printing_ids": [
+        "DVR021"
+      ],
+      "reprint_of": "CRU_093_B"
+    },
+    {
+      "card_id": "DVR_022_B",
+      "unique_id": "7JJG6Pdjw7Fq9rHGtmPBJ",
+      "primary_print_id": "DVR022",
+      "name": "Visit the Blacksmith",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "d1df7b25bf69",
+      "printing_ids": [
+        "DVR022"
+      ]
+    },
+    {
+      "card_id": "DVR_023_B",
+      "unique_id": "BmMFHFgmDWmHn9H7QHBdF",
+      "primary_print_id": "DVR023",
+      "name": "Blade Flash",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "LGS"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "ccc52cd7bd07",
+      "printing_ids": [
+        "DVR023"
+      ]
+    },
+    {
+      "card_id": "DVR_024_B",
+      "unique_id": "QQJMKL7hLRfLcMhQCwTpN",
+      "primary_print_id": "DVR024",
+      "name": "Toughen Up",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "GEM"
+      ],
+      "type_text": "Generic Defense Reaction",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "DVR024"
+      ]
+    },
+    {
+      "card_id": "DVR_025_B",
+      "unique_id": "QgFnmwphgLtnNmrHF8B6w",
+      "primary_print_id": "DVR025",
+      "name": "Sigil of Solace",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "DVR",
+        "KSU",
+        "RNR",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "b66c4f68ec47",
+      "printing_ids": [
+        "DVR025"
+      ],
+      "reprint_of": "WTR_175_B"
+    },
+    {
+      "card_id": "DVR_026_R",
+      "unique_id": "C6NjgQKQBjDBcCJFg6cGd",
+      "primary_print_id": "DVR026",
+      "name": "Flock of the Feather Walkers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "DVR",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "cc65c10854de",
+      "printing_ids": [
+        "DVR026"
+      ],
+      "reprint_of": "WTR_182_R"
+    },
+    {
+      "card_id": "DVR_028",
+      "unique_id": "cDpMQnr8LwPFGMdgffNb8",
+      "primary_print_id": "DVR028",
+      "name": "Quicken",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASB",
+        "CRU",
+        "DTD",
+        "DVR",
+        "EVO",
+        "EVR",
+        "FAB",
+        "RNR",
+        "TCC",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "17ce27a37ff8",
+      "printing_ids": [
+        "DVR028"
+      ],
+      "reprint_of": "WTR_225"
+    }
+  ]
+}
