@@ -237,9 +237,16 @@ def EVO_184_Y : CardDef := { DYN.controlledDriverDiscount EVO_184_Y_meta with st
 /-- Rev Up, blue. -/
 def EVO_185_B : CardDef := { DYN.controlledDriverDiscount EVO_185_B_meta with status := .full }
 
+/-- Big Bertha, red. -/
+def EVO_177_R : CardDef := { DYN.boostBanishedLoadDriver EVO_177_R_meta with status := .full }
+/-- Big Bertha, yellow. -/
+def EVO_178_Y : CardDef := { DYN.boostBanishedLoadDriver EVO_178_Y_meta with status := .full }
+/-- Big Bertha, blue. -/
+def EVO_179_B : CardDef := { DYN.boostBanishedLoadDriver EVO_179_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  EVO_147_R, EVO_148_Y, EVO_149_B, EVO_183_R, EVO_184_Y, EVO_185_B,
+  EVO_147_R, EVO_148_Y, EVO_149_B, EVO_177_R, EVO_178_Y, EVO_179_B, EVO_183_R, EVO_184_Y, EVO_185_B,
   EVO_154_R, EVO_192_R, EVO_193_Y, EVO_194_B, EVO_195_R, EVO_196_Y,
   EVO_197_B, EVO_204_R, EVO_205_Y, EVO_206_B, EVO_207_R, EVO_208_Y,
   EVO_209_B,

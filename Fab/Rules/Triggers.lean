@@ -82,6 +82,8 @@ inductive DelayedTriggerWatch where
   | nextAttackActionHitThisTurn (turn : Nat)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
+  /-- The next matching card paid from banishment by this effect's controller. -/
+  | nextBanishedCardThisTurn (turn : Nat) (filter : CardFilter)
   /-- Watch qualifying completions on the same turn, optionally consuming the first. -/
   | contractCompletedThisTurn (turn : Nat) (once : Bool)
 deriving DecidableEq, Repr

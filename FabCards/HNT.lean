@@ -314,8 +314,33 @@ def HNT_116_R : CardDef :=
     body := .seqL [.grant attack (.addPower (.const 3)) .thisChainLink,
       .grant attack .forbidDamagePrevention .thisChainLink] }) with status := .full }
 
+/-- These attacks gain Go Again and a hero-hit Mark trigger at the Draconic threshold. -/
+def draconicThresholdMark (card : CardDef) : CardDef :=
+  let threshold := Condition.controlledChainLinksGe (.talent .draconic) 2
+  WTR.draftCard card [
+    .static_ (some threshold) .self_ (.grantKeyword .goAgain),
+    .triggered .onHitHero false none (some threshold) { body := markDefender } ]
+
+/-- Hot on Their Heels checks the current chain as the attack hits. -/
+def HNT_067_R : CardDef := { draconicThresholdMark HNT_067_R_meta with status := .full }
+
+/-- Mark with Magma checks the current chain as the attack hits. -/
+def HNT_069_R : CardDef := { draconicThresholdMark HNT_069_R_meta with status := .full }
+
+/-- A dagger reaction which can only be played after two controlled Draconic links. -/
+def daggerReactionNeedsLinks (base : CardDef) (bonus : Int) : CardDef :=
+  let card := daggerReaction base (.grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink)
+  { card with front := { card.front with playRequirement := some (.needsChainLinks (.talent .draconic) 2) } }
+
+/-- Brothers of Flame adds four power to the selected dagger attack. -/
+def HNT_107_R : CardDef := { daggerReactionNeedsLinks HNT_107_R_meta 4 with status := .full }
+
+/-- Sisters of Fire adds three power to the selected dagger attack. -/
+def HNT_112_R : CardDef := { daggerReactionNeedsLinks HNT_112_R_meta 3 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_067_R, HNT_069_R, HNT_107_R, HNT_112_R,
   HNT_116_R,
   HNT_083_R, HNT_084_Y, HNT_085_B,
   HNT_086_R, HNT_087_Y, HNT_088_B,

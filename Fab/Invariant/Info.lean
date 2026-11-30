@@ -366,6 +366,14 @@ private theorem HiddenEquiv.installedArenaContents_eq {p : PlayerId} {s1 s2 : Ga
   | cons z zs ih =>
     simp only [List.flatMap_cons, hvisible z (by simp), ih (fun a ha => hvisible a (by simp [ha]))]
 
+private theorem HiddenEquiv.controlledChainLinkCount_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.controlledChainLinkCount = s2.controlledChainLinkCount := by
+  funext player supertype
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  simp only [GameState.controlledChainLinkCount, GameState.liveChainLinkChars,
+    h.combat, hobj, hface, h.activeEffects]
+
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
     s1.characteristics id = s2.characteristics id := by
@@ -409,7 +417,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       simp only [GameState.precedingAttackHasSupertype, GameState.linkHasSupertype, GameState.liveChainLinkChars,
         h.combat, h.visibleZones .stack rfl, habj, hface, h.activeEffects]
     delta GameState.conditionalSelfStaticEffects
-    rw [hcontrolled, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
+    rw [hcontrolled, h.controlledChainLinkCount_eq, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
       h.playedCardFromBanished, h.chargedColorForCard, h.cardsEnteredBanishedThisTurn, hpreceding,
       h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
@@ -532,7 +540,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
-    h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.canTakeAction_eq, h.activeEffects]
+    h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn,
+    h.controlledChainLinkCount_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hliving, hdiscard, hpermanent, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.obj?, h.objects] <;> rfl

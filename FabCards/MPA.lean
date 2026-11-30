@@ -479,9 +479,28 @@ def MPA_047_Y : CardDef := { spidersCut MPA_047_Y_meta with status := .full }
 /-- The Spider's Cut, blue. -/
 def MPA_048_B : CardDef := { spidersCut MPA_048_B_meta with status := .full }
 
+/-- Concoct Agony gains its power and arsenal-banish hit trigger after three attack reactions. -/
+def MPA_018_Y : CardDef :=
+  let spent := some (Condition.attackReactionsAtLeast 3)
+  { WTR.draftCard MPA_018_Y_meta [
+      .static_ spent .self_ (.addPower (.const 3)),
+      .triggered .onHitHero false none spent { body := .prim (.banishArsenal .defendingHero) }]
+    with status := .full }
+
+/-- Mutually Assured Destruction infects each hero and banishes their top card on first reactions. -/
+def MPA_022_R : CardDef :=
+  { WTR.draftCard MPA_022_R_meta [
+    .triggered (.onCompleteBanishContract .infectedOwner) false none none {
+      body := .prim (.createToken .controller EVR.EVR_195.id 1) },
+    .triggered .onFirstReactionCardPlay false none none {
+      body := .seqL [
+        .prim (.createTokenForEachHero OUT.Meta.OUT_234_meta.id),
+        .prim (.banishTopDeckForEachHero 1) ] }
+  ] with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
-  MPA_141_B, MPA_142_B,
+  MPA_018_Y, MPA_022_R, MPA_141_B, MPA_142_B,
   MPA_046_R, MPA_047_Y, MPA_048_B,
   MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,
   MPA_049_R, MPA_050_R, MPA_051_R,

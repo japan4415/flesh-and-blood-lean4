@@ -84,6 +84,8 @@ structure ChainLink where
   playedFromArsenal : Bool := false
   /-- Whether the attack action card was played from banishment. -/
   playedFromBanished : Bool := false
+  /-- Names registered for the attack action's own paid play this turn. -/
+  playedAttackNames : List String := []
   /-- Conditional static Go Again at chain entry, used when the attack is absent (CR 3.5.4b). -/
   conditionalGoAgainAtEntry : Bool := false
   /-- Immutable Last Known Information captured for this link's attack (CR 1.2.3, 3.5.4b). -/
@@ -130,6 +132,10 @@ structure ChainLink where
   goAgainForbidden : Bool := false
   /-- The attacker successfully played or activated an attack reaction on this link. -/
   attackReactionUsed : Bool := false
+  /-- Total attack-reaction cards and abilities actually paid for on this link. -/
+  attackReactionCount : Nat := 0
+  /-- Players who have paid to play a reaction card on this link. -/
+  reactionCardPlayers : List PlayerId := []
   /-- Wagers pending for the damage step of this link. -/
   pendingWagers : List PendingWager := []
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/

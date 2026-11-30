@@ -784,6 +784,13 @@ def IAR_077_B : CardDef := { malignantMigration IAR_077_B_meta with status := .f
 def IAR_087_R : CardDef :=
   { restlessUtility IAR_087_R_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
 
+/-- Restless Templar creates a Gate when one of its controller's Decay Zombies dies. -/
+def IAR_059_R : CardDef :=
+  let zombie : CardFilter := { subtypes := [.zombie], keywords := [.decay] }
+  { WTR.draftCard IAR_059_R_meta [
+      .triggered (.onControlledAllyDeath zombie) false none none { body := createGate }]
+    with status := .full }
+
 /-- Dark Arcanite Helm uses the standard Shadow Resist rule. -/
 def IAR_224 : CardDef := { IAR_224_meta with status := .full }
 
@@ -832,6 +839,11 @@ def IAR_090 : CardDef :=
 /-- Produce a Corrupted Corpse in banished, subject to normal play permission. -/
 def corruptedCorpse : Effect := .prim (.createCard .controller IAR_090.id (.const 1) .banished)
 
+/-- Restless Outlaw creates a Corrupted Corpse when it dies. -/
+def IAR_086_R : CardDef :=
+  { WTR.draftCard IAR_086_R_meta [.triggered .onDeath false none none { body := corruptedCorpse }]
+    with status := .full }
+
 /-- Strengthen the next attack and let it generate a Corpse if it hits. -/
 def commitToCorruption (base : CardDef) (power : Int) : CardDef :=
   WTR.draftCard base [] (some { body := .seqL [
@@ -856,12 +868,42 @@ def IAR_070_Y : CardDef := { discardZombieOnAttack IAR_070_Y_meta corruptedCorps
 /-- Acrid Stench, blue. -/
 def IAR_071_B : CardDef := { discardZombieOnAttack IAR_071_B_meta corruptedCorpse with status := .full }
 
+/-- Echoing Trap makes the attacking hero discard for a repeated attack-card name. -/
+def IAR_248_B : CardDef :=
+  { WTR.draftCard IAR_248_B_meta [
+      .triggered .onDefend false none (some .defendedRepeatedAttackName) {
+        body := .prim (.discardChoice .attackingHero .any (.const 1)) }]
+    with status := .full }
+
+/-- Promise of Power creates Runechants when the next attack action is played from banishment. -/
+def IAR_122_Y : CardDef :=
+  let body := Effect.onNextBanishedCardThisTurn .attackAction
+    (.prim (.createToken .controller ARC.ARC_112.id 2))
+  { WTR.draftCard IAR_122_Y_meta [] (some { body }) with status := .full }
+
+/-- Enshrine Sin may be played from banishment at its printed surcharge before opting and making a Runechant. -/
+def enshrineSin (base : CardDef) (extra : Int) : CardDef :=
+  let card := WTR.draftCard base [
+      .static_ none .self_ .playableFromBanished,
+      .static_ (some .playedFromBanished) .self_ (.modifyCost extra)]
+    (some { body := .seqL [.prim (.opt .controller 1), .prim (.createToken .controller ARC.ARC_112.id 1)] })
+  { card with front := { card.front with keywords := (.goAgain :: card.front.keywords).eraseDups } }
+
+/-- Enshrine Sin, red. -/
+def IAR_138_R : CardDef := { enshrineSin IAR_138_R_meta 1 with status := .full }
+
+/-- Enshrine Sin, yellow. -/
+def IAR_139_Y : CardDef := { enshrineSin IAR_139_Y_meta 2 with status := .full }
+
+/-- Enshrine Sin, blue. -/
+def IAR_140_B : CardDef := { enshrineSin IAR_140_B_meta 3 with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
   IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,
-  IAR_063_R, IAR_084_R, IAR_085_R, IAR_087_R,
+  IAR_122_Y, IAR_138_R, IAR_139_Y, IAR_140_B, IAR_248_B, IAR_059_R, IAR_063_R, IAR_084_R, IAR_085_R, IAR_086_R, IAR_087_R,
   IAR_075_R, IAR_076_Y, IAR_077_B, IAR_081_B, IAR_082_R, IAR_083_Y,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
   IAR_093_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,

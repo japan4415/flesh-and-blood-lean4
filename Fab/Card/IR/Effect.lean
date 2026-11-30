@@ -67,6 +67,8 @@ inductive Trigger where
   | onPlay
   /-- When the controller plays a card matching a filter. -/
   | onPlayCard (filter : CardFilter)
+  /-- A player completed their first reaction card play on this attack's chain link. -/
+  | onFirstReactionCardPlay
   /-- When this attacks (CR 7.2). -/
   | onAttack
   /-- When this hits (CR 7.5). -/
@@ -89,6 +91,10 @@ inductive Trigger where
   | onDeckMoveFaceUp
   /-- When this leaves the arena (CR 3.0.5). -/
   | onLeaveArena
+  /-- This Ally permanent ceased to exist (CR 8.2.8a). -/
+  | onDeath
+  /-- A matching Ally permanent controlled by this ability's controller died (CR 8.2.8a). -/
+  | onControlledAllyDeath (filter : CardFilter)
   /-- When this is destroyed (CR 1.10). -/
   | onDestroy
   /-- An attack destroyed this Runechant to pay its Usurp cost (CR 8.3.49). -/
@@ -101,6 +107,10 @@ inductive Trigger where
   | onPitch
   /-- Whenever the controller pays the additional cost of Boost (CR 8.3.9). -/
   | onBoost
+  /-- The source card is banished to pay another card's Boost cost (CR 8.3.9). -/
+  | onBanishedForBoost
+  /-- The source card becomes a new object in its owner's graveyard (CR 6.6). -/
+  | onEnterGraveyard
   /-- Whenever controller discards a card matching `f` (Rhinar, Romping Club). -/
   | onDiscard (f : CardFilter) (duringActionPhase : Bool)
   /-- At the start of controller's turn (Fyendal's Spring Tunic). -/
@@ -479,6 +489,8 @@ inductive Prim where
   | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
+  /-- Choose one matching permanent you control and put counters on it. -/
+  | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
@@ -496,6 +508,8 @@ inductive Prim where
   | banishFromSoul (p : PlayerRef) (n : Nat)
   /-- Banish the top `n` cards of player `p`'s deck, optionally face-down (MON: Chane / Levia) (CR 3.3). -/
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
+  /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
+  | banishTopDeckForEachHero (count : Nat)
   /-- Banish up to `n` cards matching `f` from player `p`'s graveyard (MON: Levia / Shadow Brute) (CR 3.3). -/
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
@@ -603,6 +617,8 @@ inductive Effect where
   | onBoostThisTurn (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
+  /-- Resolve once when the controller next plays a matching card from banishment this turn. -/
+  | onNextBanishedCardThisTurn (filter : CardFilter) (body : Effect)
   /-- Discard the first card in a randomized hand, then execute the branch matching its face. -/
   | discardTopOfHand (p : PlayerRef) (f : CardFilter) (ifMatches otherwise : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
