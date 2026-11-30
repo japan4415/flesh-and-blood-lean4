@@ -81,6 +81,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     match s.combat with
     | some cc => Int.ofNat (cc.links.filter (·.hit)).length
     | none => 0
+  | .chainLinksWithSupertype supertype => Int.ofNat (s.controlledChainLinkCount ctrl supertype)
   | .halfRoundDown v =>
     let raw := lookupVar env v
     if raw ≤ 0 then 0 else Int.ofNat (raw.toNat / 2)
@@ -245,6 +246,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .or_ a b => evalCondition s ctrl src fromArsenal a || evalCondition s ctrl src fromArsenal b
   | .not_ c => !evalCondition s ctrl src fromArsenal c
   -- Combat chain conditions read the active/previous ChainLink (CR 3.5.4, 8.3.6, 8.3.8)
+  | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype src supertype
+  | .controlledChainLinksGe supertype minimum => decide (minimum ≤ s.controlledChainLinkCount ctrl supertype)
   | .prevChainLinkNamed name =>
     match s.combat.bind CombatChain.prevLink? with
     | some prev => prev.attackLki.name == name
@@ -291,16 +294,19 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     weapon.any fun id => s.sharpenedThisTurn.any (·.target == id)
   | .sourceNotHitThisTurn => !s.weaponHitsThisTurn.contains src
   | .chargedThisTurn => s.chargedThisTurn.contains ctrl
+  | .chargedColorForPlay color => s.chargedColorForCard src == some color
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
   | .heroNamed moniker => heroNamed s ctrl moniker
   | .runeGated =>
     (s.layerMeta.get? src.n).any (·.runeGated) ||
       s.combat.any (fun chain => chain.links.any (fun link => link.attack == some src && link.runeGated))
-  | .playedFromBanished =>
-    (s.layerMeta.get? src.n).any (·.fromBanished) ||
-      s.combat.any (fun chain => chain.links.any (fun link =>
-        link.attack == some src && link.playedFromBanished))
+  | .playedFromBanished => s.playedCardFromBanished src
+  | .hitWithWeaponThisChain subtype =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attacker == ctrl && link.hitWeaponSubtypes.contains subtype
+  | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
+  | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
 
 /-- Resolve an `ObjRef` to a concrete `ObjId` if available. -/
 def evalObjRef (src : ObjId) : ObjRef → Option ObjId
@@ -826,30 +832,44 @@ def matchesBanishedAction (s : GameState) (p : PlayerId) (filter : CardFilter) (
         supertypes := chars.supertypes, cost := chars.baseCost }
     | _, _ => false
 
+/-- A face-up arena object counting as a Runechant without changing its actual name. -/
+def isControlledRunechant (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
+  (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (s.characteristics id).any fun chars =>
+      chars.controller == p && (chars.name == "Runechant" ||
+        (!chars.abilitiesLost && (s.objectFace? id).any fun face =>
+          face.abilities.contains (.static_ none .self_ .countsAsRunechant)))
+
+/-- The public arena Runechants the given player currently controls. -/
+def controlledRunechants (s : GameState) (p : PlayerId) : List ObjId :=
+  ((activationArenaZones s).flatMap s.zone).filter (isControlledRunechant s p)
+
 /-- Runechants available for the mandatory additional cost on the current card-layer. -/
 def usurpChoices (s : GameState) (p : PlayerId) (layer : ObjId) : List ObjId :=
   if !(s.zone .stack).contains layer || (s.layerMeta.get? layer.n).any (·.usurpProcessed) ||
       !(s.characteristics layer).any (fun chars =>
         chars.controller == p && !chars.abilitiesLost && chars.keywords.contains .usurp) then []
-  else ((activationArenaZones s).flatMap s.zone).filter fun id =>
-    !(s.obj? id).any (·.faceDown) &&
-      (s.characteristics id).any (fun chars => chars.controller == p && chars.name == "Runechant")
+  else controlledRunechants s p
 
-/-- Destroy a list of objects (removing non-physical tokens/proxies or moving physical cards to
-owner's graveyard) (CR 8.5.5). -/
+/-- Destroy one object and report the event if the destruction occurred (CR 8.5.4). -/
+def destroyObject (s : GameState) (id : ObjId) : GameState × List Event :=
+  match s.locate id, s.obj? id with
+  | some srcZ, some o =>
+    if o.kind.phys?.isNone then (removeNonPhysObj s id, [.destroyed id])
+    else
+      let graveyard := Zone.player o.owner .graveyard
+      match moveRuleObj s id graveyard .top false with
+      | some (moved, newId) =>
+        let events := ruleMoveEvents s id newId srcZ graveyard
+        (moved, events ++ (if moved.locate newId == some graveyard then [.destroyed id] else []))
+      | none => (s, [])
+  | _, _ => (s, [])
+
+/-- Destroy a list of objects and retain their movement and destruction events. -/
 def destroyManyObjs (s : GameState) : List ObjId → GameState × List Event
   | [] => (s, [])
   | id :: rest =>
-    let (s1, es1) :=
-      match s.locate id, s.obj? id with
-      | some srcZ, some o =>
-        if o.kind.phys?.isNone then
-          (removeNonPhysObj s id, [])
-        else
-          match moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | some (sm, id') => (sm, ruleMoveEvents s id id' srcZ (.player o.owner .graveyard))
-          | none => (s, [])
-      | _, _ => (s, [])
+    let (s1, es1) := destroyObject s id
     let (s2, es2) := destroyManyObjs s1 rest
     (s2, es1 ++ es2)
 
@@ -864,16 +884,10 @@ theorem destroyManyObjs_inv :
   | [], _, hwf, hok => ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | id :: rest, s, hwf, hok => by
     unfold destroyManyObjs
-    have h1 : let p1 := match s.locate id, s.obj? id with
-        | some srcZ, some o =>
-          if o.kind.phys?.isNone then (removeNonPhysObj s id, [])
-          else
-            match moveRuleObj s id (.player o.owner .graveyard) .top false with
-            | some (sm, id') => (sm, ruleMoveEvents s id id' srcZ (.player o.owner .graveyard))
-            | none => (s, [])
-        | _, _ => (s, [])
+    have h1 : let p1 := destroyObject s id
         p1.1.WF ∧ p1.1.OwnerOk ∧ p1.1.physIds.Perm s.physIds ∧
         p1.1.config = s.config ∧ p1.1.playRollback = s.playRollback := by
+      unfold destroyObject
       cases s.locate id with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some srcZ =>
@@ -904,16 +918,10 @@ theorem destroyManyObjs_ttr :
   | [], _ => ⟨rfl, rfl, rfl⟩
   | id :: rest, s => by
     unfold destroyManyObjs
-    let p1 := match s.locate id, s.obj? id with
-      | some srcZ, some o =>
-        if o.kind.phys?.isNone then (removeNonPhysObj s id, [])
-        else
-          match moveRuleObj s id (.player o.owner .graveyard) .top false with
-          | some (sm, id') => (sm, ruleMoveEvents s id id' srcZ (.player o.owner .graveyard))
-          | none => (s, [])
-      | _, _ => (s, [])
+    let p1 := destroyObject s id
     have h1 : p1.1.turn = s.turn ∧ p1.1.tournament = s.tournament ∧ p1.1.result = s.result := by
       dsimp only [p1]
+      unfold destroyObject
       cases s.locate id with
       | none => exact ⟨rfl, rfl, rfl⟩
       | some _ =>
@@ -939,6 +947,19 @@ theorem destroyManyObjs_ttr :
 def remainingDamage : ProposedEvent → Nat
   | .damage _ _ d _ => d
   | _ => 0
+
+/-- The still-unused Amp replacements controlled by this hero (CR 8.5.47). -/
+def ampReplacements (s : GameState) (controller : PlayerId) : List ReplacementEffect :=
+  s.activeReplacements.filter fun effect =>
+    effect.controller == controller && match effect.action with
+      | .ampDamage _ => true
+      | _ => false
+
+/-- Apply Amp to a proposed damage event whose target is a living arena card. -/
+def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
+    (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
+  applyReplacementStage .standard [] (ampReplacements s controller)
+    { event := .damage targetController kind amount, damageSource := some (controller, source) }
 
 /-- Deduct resolved damage and credit positive arcane damage to its source. -/
 def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
@@ -1044,11 +1065,11 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
 /-- Apply damage through the four-stage pipeline when there are no prevention choices
 (CR 6.4, 6.5, 7.5). -/
 def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : DamageKind) (amt : Nat)
-    (origin : Option (PlayerId × ObjId) := none) : GameState × List Event :=
+    (origin : Option (PlayerId × ObjId) := none) (preventable : Bool := true) : GameState × List Event :=
   if amt = 0 then (s, [])
   else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind)
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
-      damageSource := origin })
+      damageSource := origin, damagePreventable := preventable })
 
 /-- Apply all prepared life changes of one simultaneous damage event (CR 4.5.3a). -/
 def applyArcaneBatchLosses (s : GameState) (batch : ArcaneDamageBatch) : GameState :=
@@ -1062,12 +1083,13 @@ def applyArcaneBatchLosses (s : GameState) (batch : ArcaneDamageBatch) : GameSta
 
 /-- Automatic damage preserves the structural and rollback invariants. -/
 theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (target : PlayerId) (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none) :
-    (applyDamageWithPrevention s target kind amt origin).1.WF ∧
-    (applyDamageWithPrevention s target kind amt origin).1.OwnerOk ∧
-    (applyDamageWithPrevention s target kind amt origin).1.physIds.Perm s.physIds ∧
-    (applyDamageWithPrevention s target kind amt origin).1.config = s.config ∧
-    (applyDamageWithPrevention s target kind amt origin).1.playRollback = s.playRollback := by
+    (target : PlayerId) (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none)
+    (preventable : Bool := true) :
+    (applyDamageWithPrevention s target kind amt origin preventable).1.WF ∧
+    (applyDamageWithPrevention s target kind amt origin preventable).1.OwnerOk ∧
+    (applyDamageWithPrevention s target kind amt origin preventable).1.physIds.Perm s.physIds ∧
+    (applyDamageWithPrevention s target kind amt origin preventable).1.config = s.config ∧
+    (applyDamageWithPrevention s target kind amt origin preventable).1.playRollback = s.playRollback := by
   unfold applyDamageWithPrevention
   split
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -1075,10 +1097,11 @@ theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.Owne
 
 /-- Automatic damage preserves turn and tournament state, and never reopens a finished game. -/
 theorem applyDamageWithPrevention_ttr (s : GameState) (target : PlayerId)
-    (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none) :
-    (applyDamageWithPrevention s target kind amt origin).1.turn = s.turn ∧
-    (applyDamageWithPrevention s target kind amt origin).1.tournament = s.tournament ∧
-    ((applyDamageWithPrevention s target kind amt origin).1.result = none → s.result = none) := by
+    (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none)
+    (preventable : Bool := true) :
+    (applyDamageWithPrevention s target kind amt origin preventable).1.turn = s.turn ∧
+    (applyDamageWithPrevention s target kind amt origin preventable).1.tournament = s.tournament ∧
+    ((applyDamageWithPrevention s target kind amt origin preventable).1.result = none → s.result = none) := by
   unfold applyDamageWithPrevention
   split
   · exact ⟨rfl, rfl, id⟩
@@ -1132,7 +1155,7 @@ def preventionResourceCost (effect : ReplacementEffect) : Nat :=
 with another eligible effect (CR 6.4.10, 6.5.1). -/
 def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (amount : Nat)
     (attack : Option ObjId := none) (origin : Option (PlayerId × ObjId) := none)
-    (batch : Option ArcaneDamageBatch := none) : Option Frame :=
+    (batch : Option ArcaneDamageBatch := none) (preventable : Bool := true) : Option Frame :=
   if amount = 0 then none
   else
     let replacements := activeDamageReplacements s p kind
@@ -1143,7 +1166,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let finalId := (spellvoid.getLast?.map (fun effect => effect.id + 1)).getD nextId
     let quell := quellEffects s p finalId
     let effects := replacements ++ barriers ++ spellvoid ++ quell
-    let proposed : ReplacementState := { event := .damage p kind amount, damageSource := origin, batch }
+    let proposed : ReplacementState :=
+      { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable, batch }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects proposed)
     let candidates := effects.filter fun effect =>
@@ -1605,12 +1629,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | none => (s, [], [])
     | some (id, controller, life) =>
       if amount == 0 then (s, [], []) else
+        let damage := ampDamageToLiving s ctrl src controller kind amount
+        let amount := remainingDamage damage.event
         let hit := updateSingleObject s id (fun obj => { obj with life := some (life - Int.ofNat amount) })
         let history := if kind == .arcane then
             { controller := ctrl, source := src, target := controller, amount, permanentTarget := some id } ::
               s.arcaneDamageThisTurn
           else s.arcaneDamageThisTurn
-        ({ hit with arcaneDamageThisTurn := history }, [.damageDealtToLivingCard id kind amount], [])
+        let settled := { hit with
+          arcaneDamageThisTurn := history
+          activeReplacements := keepDamageReplacements hit.activeReplacements damage }
+        (settled, [.damageDealtToLivingCard id kind amount], [])
+  | .amp player amount =>
+    let controller := evalPlayerRef s ctrl player
+    let modifier : ReplacementEffect :=
+      { id := s.nextTimestamp, source := src, controller, stage := .standard, action := .ampDamage amount }
+    ({ s with activeReplacements := s.activeReplacements ++ [modifier], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .dealArcaneDamageToPair first second amount =>
     let p := evalPlayerRef s ctrl first
     let q := evalPlayerRef s ctrl second
@@ -1620,7 +1654,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let batch : ArcaneDamageBatch := { controller := ctrl, source := src, remaining }
     let frames :=
       if amount == 0 then []
-      else if p != q && hasArcaneReplacement s p (damage amount) && hasArcaneReplacement s q (damage amount) then
+      else if p != q && (!(ampReplacements s ctrl).isEmpty ||
+          (hasArcaneReplacement s p (damage amount) && hasArcaneReplacement s q (damage amount))) then
         [.chooseArcaneDamageOrder (s.active.getD ctrl) ctrl src remaining]
       else nextArcaneBatchFrame s batch
     (s, [], frames)
@@ -1707,7 +1742,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .payUsurp rune =>
     let chosen := (usurpChoices s ctrl src).filter (· == rune)
     let (paid, events) := destroyManyObjs s chosen
-    let destroyed := !chosen.isEmpty && !((activationArenaZones paid).flatMap paid.zone).contains rune
+    let destroyed := events.contains (.destroyed rune)
     let info := paid.layerMeta.getD src.n { controller := ctrl }
     let updated := { info with
       usurpProcessed := true
@@ -1745,7 +1780,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     createTokenBatch s src ctrl target tokId n
-  | .createTokenForAttackDamage _ _ | .banishTopDeckForAttackDamage =>
+  | .createTokenForAttackDamage _ _ | .gainLifeForAttackDamage _ | .banishTopDeckForAttackDamage =>
     (s, [], [])
   | .createTokenForEachHero token includeController =>
     let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
@@ -1795,12 +1830,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match evalObjRef src oref with
     | none => (s, [], [])
     | some oid =>
-      match s.locate oid, s.obj? oid with
-      | some srcZ, some o =>
-        match moveRuleObj s oid (.player o.owner .graveyard) .top false with
-        | some (s1, oid') => (s1, ruleMoveEvents s oid oid' srcZ (.player o.owner .graveyard), [])
-        | none => (s, [], [])
-      | _, _ => (s, [], [])
+      let (destroyed, events) := destroyManyObjs s [oid]
+      (destroyed, events, [])
   | .banish oref fd =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -2194,7 +2225,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | some (s1, id') =>
         let ch' := if s1.chargedThisTurn.contains target then s1.chargedThisTurn
                    else target :: s1.chargedThisTurn
-        ({ s1 with chargedThisTurn := ch' }, [.moved cid id' (.player target .hand) (.player target .soul)], [])
+        ({ s1 with chargedThisTurn := ch' }, [.moved cid id' (.player target .hand) (.player target .soul), .charged target id'], [])
   | .banishFromSoul pref n =>
     let target := evalPlayerRef s ctrl pref
     let picked := (s.zone (.player target .soul)).take n
@@ -2233,7 +2264,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | drawOnNextAttackActionHit _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _
+  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | banishTopDeckForAttackDamage | createTokenForEachHero _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishNamedDeckTop pref _ chosen =>
@@ -2284,7 +2315,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | gainLife _ _ | gainResource _ _ | gainChi _ _ =>
+  | amp _ _ | gainLife _ _ | gainResource _ _ | gainChi _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
            GameState.OwnerOk.congr hok rfl rfl,
            List.Perm.refl _, rfl, rfl⟩
@@ -2314,7 +2345,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · rename_i id owner life _
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      · let amount := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+      · let base := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+        let amount := remainingDamage (ampDamageToLiving s ctrl src owner kind base).event
         let hurt (obj : Object) := { obj with life := some (life - Int.ofNat amount) }
         have hw := updateSingleObject_wf hwf id hurt
         have ho := updateSingleObject_ownerOk hok id (f := hurt) (fun _ => rfl)
@@ -2353,17 +2385,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some oid =>
-      dsimp only
-      split
-      · rename_i srcZ o _ _
-        cases hm : moveRuleObj s oid (.player o.owner .graveyard) .top false with
-        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        | some _ =>
-          have hmeta := moveObj_config_rollback hm
-          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                 moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
-      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some oid => exact destroyManyObjs_inv [oid] hwf hok
   | banish oref fd =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -2727,7 +2749,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
-  | closeCombatChain | createTokenForAttackDamage _ _ | banishTopDeckForAttackDamage | createTokenForEachHero _ _
+  | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | createTokenForEachHero _ _
   | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
   | banishNamedDeckTop pref _ chosen =>
@@ -2776,7 +2798,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact applyDamageWithPrevention_ttr s (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
-  | dealArcaneDamageToPair _ _ _ => exact ⟨rfl, rfl, id⟩
+  | amp _ _ | dealArcaneDamageToPair _ _ _ => exact ⟨rfl, rfl, id⟩
   | dealDamageToLiving _ _ _ =>
     unfold execPrim
     dsimp only
@@ -2814,15 +2836,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases evalObjRef src oref with
     | none => exact ⟨rfl, rfl, id⟩
     | some oid =>
-      dsimp only
-      split
-      · rename_i srcZ o _ _
-        cases hm : moveRuleObj s oid (.player o.owner .graveyard) .top false with
-        | none => exact ⟨rfl, rfl, id⟩
-        | some _ =>
-          have h := moveObj_ttr_core hm
-          exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-      · exact ⟨rfl, rfl, id⟩
+      have h := destroyManyObjs_ttr [oid] s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banish oref fd =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -3180,6 +3195,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else link
       | .doubleDamageToHero =>
         if targetsAttack then { link with damageMultiplier := link.damageMultiplier * 2 } else link
+      | .forbidDamagePrevention =>
+        if targetsAttack then { link with preventionForbidden := true } else link
       | .grantTrigger trigger cond body =>
         if targetsAttack then
           { link with grantedAbilities := link.grantedAbilities ++

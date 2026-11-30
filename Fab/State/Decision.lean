@@ -150,6 +150,8 @@ deriving DecidableEq, Repr
 inductive HandCardCost where
   /-- Place the chosen card on the bottom of the deck. -/
   | putOnDeck (position : Pos)
+  /-- Put the chosen card into the hero's soul by charging. -/
+  | charge
   /-- Reveal the chosen card and keep it in hand. -/
   | reveal (filter : CardFilter)
 deriving DecidableEq, Repr
@@ -254,6 +256,8 @@ inductive OptionalPlayCost where
   | resources (n : Nat)
   /-- Banish the top card of the deck after paying the assets. -/
   | boost
+  /-- Choose whether to charge one card after paying resources. -/
+  | charge
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/

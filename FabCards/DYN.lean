@@ -311,8 +311,28 @@ def DYN_166_Y : CardDef := { aimedArrow DYN_166_Y_meta 2 with status := .full }
 /-- Long Shot, blue. -/
 def DYN_167_B : CardDef := { aimedArrow DYN_167_B_meta 2 with status := .full }
 
+
+/-- Drill Shot gains Piercing only with aim, and puts a defense counter on targeted armor on hit. -/
+def drillShot (base : CardDef) : CardDef :=
+  let face := { base.front with keywords := base.front.keywords.filter (· != .piercing 1) }
+  WTR.draftCard { base with front := face } [
+    .static_ (some (.not_ (.sourceCounterLt .aim 1))) .self_ (.grantKeyword (.piercing 1)),
+    .triggered .onHitHero false none none {
+      targets := [{ kind := .equipment .defendingHero }]
+      body := .prim (.addCounter (.slot 0) .minusOneDefense (.const 1)) }]
+
+/-- Drill Shot, red. -/
+def DYN_156_R : CardDef := { drillShot DYN_156_R_meta with status := .full }
+
+/-- Drill Shot, yellow. -/
+def DYN_157_Y : CardDef := { drillShot DYN_157_Y_meta with status := .full }
+
+/-- Drill Shot, blue. -/
+def DYN_158_B : CardDef := { drillShot DYN_158_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_156_R, DYN_157_Y, DYN_158_B,
   DYN_159_R, DYN_160_Y, DYN_161_B,
   DYN_165_R, DYN_166_Y, DYN_167_B,
   DYN_104_R, DYN_105_Y, DYN_106_B,

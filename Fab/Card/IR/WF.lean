@@ -34,7 +34,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .sourceCounterCount _ | .sourceArcaneDamage => true
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
-  | .chainHits => true
+  | .chainHits | .chainLinksWithSupertype _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
   | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p => p.wfBool numSlots
@@ -105,6 +105,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
+  | .amp p _ => p.wfBool numSlots
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -115,7 +116,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .opt p _ => p.wfBool numSlots
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
-  | .createToken p _ _ | .createTokenForAttackDamage p _ => p.wfBool numSlots
+  | .createToken p _ _ | .createTokenForAttackDamage p _ | .gainLifeForAttackDamage p => p.wfBool numSlots
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
   | .finishTokenEntry _ _ _ _ => false
   | .privateCardMove _ => true
@@ -213,7 +214,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefense d => d.wfBool numSlots env hasX
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
-  | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ => true
+  | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _ => true
   | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack
   | .allowAttackActionDefendFromArsenal => true
@@ -228,7 +229,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantGainGoAgain | .limitActions _ => true
   | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _ => true
-  | .doubleDamageToHero => true
+  | .doubleDamageToHero | .forbidDamagePrevention | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true
 
 end

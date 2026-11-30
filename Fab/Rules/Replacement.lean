@@ -48,6 +48,8 @@ deriving DecidableEq, Repr
 inductive ReplacementAction where
   /-- Stage A: modify damage amount by `delta` (clamped at 0). -/
   | modifyDamage (delta : Int)
+  /-- Stage B: increase the next arcane damage event controlled by the effect's player (CR 8.5.47). -/
+  | ampDamage (amount : Nat)
   /-- Stage B: redirect a zone move destined for `watchDst` to `newDst` with facing `faceDown`. -/
   | redirectZone (watchDst newDst : Zone) (faceDown : Bool)
   /-- Stage B: replace a draw event with gaining `gain` life instead. -/
@@ -126,6 +128,8 @@ structure ReplacementState where
   lifeGained : Nat := 0
   /-- Controller and source object of a proposed damage event, preserved through prevention. -/
   damageSource : Option (PlayerId × ObjId) := none
+  /-- Whether prevention can reduce this event's damage (CR 6.4.10h). -/
+  damagePreventable : Bool := true
   /-- Deferred life changes when this is part of simultaneous arcane damage. -/
   batch : Option ArcaneDamageBatch := none
 deriving DecidableEq, Repr
@@ -138,6 +142,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   !(st.usedIds.contains e.id) &&
   match e.action, st.event with
   | .modifyDamage _, .damage _ _ amt _ => decide (0 < amt)
+  | .ampDamage _, .damage _ .arcane damage _ =>
+    st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
   | .wardPrevent _, .damage target _ amt _ =>
@@ -163,38 +169,41 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
 /-- Apply one eligible replacement effect `e` to `st`, recording `e.id` in `usedIds` (CR 6.4.5). -/
 def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : ReplacementState :=
   let stUsed := { st with usedIds := e.id :: st.usedIds }
+  let remaining (damage amount : Nat) := if st.damagePreventable then damage - amount else damage
   match e.action, st.event with
   | .modifyDamage delta, .damage target kind amt tag =>
     { stUsed with event := .damage target kind (clampNonNeg (Int.ofNat amt + delta)) tag }
+  | .ampDamage amount, .damage target .arcane damage tag =>
+    { stUsed with event := .damage target .arcane (damage + amount) tag }
   | .redirectZone _ newDst fd, .moveToZone obj owner src _ _ =>
     { stUsed with event := .moveToZone obj owner src newDst fd }
   | .replaceDrawWithLife gain, .drawCard p _ =>
     { stUsed with event := .drawCard p 0, lifeGained := st.lifeGained + gain }
   | .wardPrevent amt, .damage target kind dmg tag =>
     { stUsed with
-      event := .damage target kind (dmg - amt) tag
+      event := .damage target kind (remaining dmg amt) tag
       destroyedSources := st.destroyedSources ++ [e.source] }
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg tag =>
     { stUsed with
-      event := .damage target .arcane (dmg - amt) tag
+      event := .damage target .arcane (remaining dmg amt) tag
       availResources := st.availResources - amt
       resourcesPaid := st.resourcesPaid + amt }
   | .spellvoidPrevent amt, .damage target .arcane dmg tag =>
     { stUsed with
-      event := .damage target .arcane (dmg - amt) tag
+      event := .damage target .arcane (remaining dmg amt) tag
       destroyedSources := st.destroyedSources ++ [e.source] }
   | .quellPrevent amt, .damage target kind dmg tag =>
     { stUsed with
-      event := .damage target kind (dmg - amt) tag
+      event := .damage target kind (remaining dmg amt) tag
       availResources := st.availResources - amt
       resourcesPaid := st.resourcesPaid + amt
       quellMarked := st.quellMarked ++ [e.source] }
   | .shieldPrevent amt _, .damage target kind dmg tag =>
     { stUsed with
-      event := .damage target kind (dmg - amt) tag
-      shieldRemainders := (e.id, amt - dmg) :: stUsed.shieldRemainders }
+      event := .damage target kind (remaining dmg amt) tag
+      shieldRemainders := (e.id, if st.damagePreventable then amt - dmg else amt) :: stUsed.shieldRemainders }
   | .fixedPrevent amt, .damage target kind dmg tag =>
-    { stUsed with event := .damage target kind (dmg - amt) tag }
+    { stUsed with event := .damage target kind (remaining dmg amt) tag }
   | .replaceOutcome newTag, .damage target kind dmg _ =>
     { stUsed with event := .damage target kind dmg newTag }
   | .replaceOutcome newTag, .clashOutcome w _ =>

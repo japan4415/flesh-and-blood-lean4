@@ -546,7 +546,7 @@ def ARC_078 : CardDef :=
   { Meta.ARC_078_meta with
     front := { Meta.ARC_078_meta.front with abilities :=
       [ .activated .action true { actionPoints := 1, resources := 2 }
-          [{ cost := .resourcePerControlledPermanent runechantToken.id }] none true
+          [{ cost := .resourcePerRunechant }] none true
           { body := .prim (.createToken .controller runechantToken.id 1) } ] }
     status := .full }
 
@@ -566,7 +566,7 @@ def ARC_079 : CardDef :=
 
 /-- The static resource discount shared by Runechant-dependent cards. -/
 def runechantPlayDiscount : Ability :=
-  .static_ none .self_ (.modifyPlayCostPerPermanent runechantToken.id (-1))
+  .static_ none .self_ (.modifyPlayCostPerRunechant (-1))
 
 /-- Arknight Ascendancy (ARC080). -/
 def ARC_080_R : CardDef :=

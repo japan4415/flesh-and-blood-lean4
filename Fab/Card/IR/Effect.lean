@@ -91,6 +91,8 @@ inductive Trigger where
   | onLeaveArena
   /-- When this is destroyed (CR 1.10). -/
   | onDestroy
+  /-- An attack destroyed this Runechant to pay its Usurp cost (CR 8.3.49). -/
+  | onUsurped
   /-- When this goes from having counters of the specified kind to having none (CR 6.6.5c). -/
   | onCountersEmptied (kind : CounterKind)
   /-- When this is banished (CR 3.3). -/
@@ -121,6 +123,8 @@ inductive Trigger where
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
   | onCharge
+  /-- This card was put into its owner's soul by a Charge instruction (CR 8.5.29). -/
+  | onChargedToSoul
   /-- When the controller activates and pays for a weapon attack. -/
   | onActivateWeaponAttack
   /-- When this defends and the attack meets the event-time criterion. -/
@@ -149,6 +153,8 @@ inductive ExtraCost where
   | turnArsenalFaceUp
   /-- Add one resource to the activation cost for each controlled permanent of this card ID. -/
   | resourcePerControlledPermanent (card : CardId)
+  /-- Pay one resource for each Runechant currently controlled, including special Runechants. -/
+  | resourcePerRunechant
   /-- Discard `n` cards at random from controller's hand (Brute cards). -/
   | discardRandom (n : Nat)
   /-- Choose and discard `n` cards matching `f` from hand. -/
@@ -173,6 +179,8 @@ inductive ExtraCost where
   | discardSelf
   /-- Banish the source from its owner's hand, face-up. -/
   | banishSelfFromHand
+  /-- Charge the player's soul with a chosen hand card (CR 8.5.29). -/
+  | chargeHandCard
 deriving DecidableEq, Repr
 
 /-- Specification of an additional cost on a card or activated ability (CR 5.1.5). -/
@@ -333,6 +341,8 @@ inductive Prim where
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
   /-- Create one token per damage actually dealt by the attack that queued this hit trigger. -/
   | createTokenForAttackDamage (p : PlayerRef) (tokenId : CardId)
+  /-- Gain life equal to the physical damage of the hit that created this ability. -/
+  | gainLifeForAttackDamage (p : PlayerRef)
   /-- Destroy object `o` (CR 8.5.5). -/
   | destroy (o : ObjRef)
   /-- Banish object `o`, optionally face-down (CR 8.5.1). -/
@@ -425,6 +435,8 @@ inductive Prim where
   | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
   /-- Deal damage to a living card selected by object identity (CR 8.5.3). -/
   | dealDamageToLiving (kind : DamageKind) (target : ObjRef) (amount : NumExpr)
+  /-- Increase the next arcane damage event controlled by this player during this turn (CR 8.5.47). -/
+  | amp (p : PlayerRef) (amount : Nat)
   /-- Sharpen the indicated arena card and schedule removal of its power counters (CR 8.5.58). -/
   | sharpen (target : ObjRef)
   /-- Create a wager attached to the specified attack before its damage is dealt. -/
@@ -552,6 +564,12 @@ inductive ContinuousMod where
   | modifyCost (delta : Int)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/
   | modifyPlayCostPerPermanent (card : CardId) (delta : Int)
+  /-- Adjust this card's resource cost per controlled chain link of the indicated supertype (CR 5.1.7, 7.0.3c). -/
+  | modifyPlayCostPerChainLink (supertype : Supertype) (delta : Int)
+  /-- Adjust this card's resource cost for each controlled Runechant. -/
+  | modifyPlayCostPerRunechant (delta : Int)
+  /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
+  | countsAsRunechant
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
   /-- For each single die roll by the player, roll an additional die and ignore the lowest. -/
@@ -590,6 +608,8 @@ inductive ContinuousMod where
   | additionalWeaponAttack
   /-- Damage dealt by affected attack to a hero is doubled (Pounding Gale). -/
   | doubleDamageToHero
+  /-- Prevent effects from reducing damage that this attack would deal (CR 6.4.10h). -/
+  | forbidDamagePrevention
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
   /-- The affected weapon may be used twice during the turn. -/

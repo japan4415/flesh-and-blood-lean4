@@ -386,8 +386,33 @@ def MPA_055_B : CardDef :=
   { WTR.draftCard MPA_055_B_meta [] (some {
     body := .prim (.banishNamedDeckTop .defendingHero EVR.EVR_195.id) }) with status := .full }
 
+/-- Enable the printed hit reward after a dagger has hit on the same combat chain. -/
+def woundAfterDagger (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some (.hitWithWeaponThisChain .dagger)) {
+    body := reward }]
+
+/-- Wound Excavation takes one life from the hero it hits. -/
+def MPA_049_R : CardDef :=
+  { woundAfterDagger MPA_049_R_meta (.prim (.loseLife .defendingHero (.const 1))) with status := .full }
+
+/-- Wound Excision banishes the top two cards of the hero it hits. -/
+def MPA_050_R : CardDef :=
+  { woundAfterDagger MPA_050_R_meta (.prim (.banishTopDeck .defendingHero 2 false)) with status := .full }
+
+/-- Wound Extraction gives the hero it hits a Disease chosen by its controller. -/
+def MPA_051_R : CardDef := { woundAfterDagger MPA_051_R_meta diseaseAfterHit with status := .full }
+
+/-- A Contract completed on this turn funds all three Diseases for each opponent. -/
+def MPA_068_B : CardDef :=
+  let diseases := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
+  let body := Effect.seqL (diseases.map fun disease => .prim (.createTokenForEachHero disease false))
+  { WTR.draftCard MPA_068_B_meta [] (some { body := .ifThen .completedContractThisTurn body .nop })
+    with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_049_R, MPA_050_R, MPA_051_R,
+  MPA_068_B,
   MPA_055_B,
   AMO_002, AMO_003, AMO_025_B, MPA_002, MPA_003, MPA_013, MPA_014, MPA_016, MPA_027_R,
   MPA_066_B, MPA_067_B, MPA_070_R, MPA_071_Y, MPA_072_B, MPA_031_B, MPA_089_B, MPA_118_Y, MPA_119_Y, MPA_120_Y,

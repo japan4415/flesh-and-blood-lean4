@@ -94,6 +94,8 @@ structure ChainLink where
   boostBanishedForPlay : Option CardFace := none
   /-- Whether the optional additional cost of the attack was paid. -/
   additionalCostPaid : Bool := false
+  /-- Color of the card charged as an additional cost of this attack. -/
+  chargedColor : Option ColorStrip := none
   /-- Temporary power `{p}` modifier granted to this chain link (Attack Reactions, Combo buffs). -/
   powerBonus : Int := 0
   /-- Power bonuses and their exclusive limits on non-equipment defenders. -/
@@ -102,6 +104,8 @@ structure ChainLink where
   defenseBonus : Int := 0
   /-- Factor applied to this link's damage to the defending hero before prevention. -/
   damageMultiplier : Nat := 1
+  /-- A resolved ability made damage from this attack unpreventable (CR 6.4.10h). -/
+  preventionForbidden : Bool := false
   /-- Keywords dynamically granted to this link's attack (e.g., Go Again, Dominate). -/
   grantedKeywords : List KeywordInst := []
   /-- Triggered abilities granted to this attack for this chain link. -/
@@ -118,6 +122,8 @@ structure ChainLink where
   hit : Bool := false
   /-- Amount of physical damage dealt by this link during the Damage Step (CR 7.5.2). -/
   damageDealt : Nat := 0
+  /-- Subtypes of the weapon that dealt this link's damage, captured at the hit. -/
+  hitWeaponSubtypes : List Subtype := []
   /-- Whether Go Again +1 AP has already been granted during Resolution Step (CR 7.6.2). -/
   goAgainGranted : Bool := false
   /-- An effect prevents this exact attack from having Go Again, even after its object leaves the link. -/
