@@ -1170,9 +1170,21 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
     (fromArsenal : Bool) (granted : List Ability := []) : List PendingTrigger :=
-  let printed := ((s.objectFace? source).map (·.abilities)).getD []
-  collectCardTriggers s source controller fromArsenal (printed ++ granted) fun trigger cond =>
-    trigger == .onAttack && (cond.map (evalCondition s controller source fromArsenal)).getD true
+  let onAttack (origin : ObjId) (trigger : Trigger) (condition : Option Condition) :=
+    trigger == .onAttack && condition.all (evalCondition s controller origin fromArsenal)
+  match (s.obj? source).map Object.kind with
+  | some (.attackProxy origin _) =>
+    let printed :=
+      if (s.obj? origin).any (fun obj => !obj.faceDown) &&
+          (s.characteristics origin).any (fun chars => !chars.abilitiesLost) then
+        ((s.objectFace? origin).map (·.abilities)).getD []
+      else []
+    let fromWeapon := collectCardTriggers s origin controller false printed (onAttack origin)
+    let fromProxy := collectCardTriggers s source controller false granted (onAttack source)
+    (fromWeapon ++ fromProxy).zipIdx.map fun (trigger, index) => { trigger with id := s.nextTimestamp + index }
+  | _ =>
+    let printed := ((s.objectFace? source).map (·.abilities)).getD []
+    collectCardTriggers s source controller fromArsenal (printed ++ granted) (onAttack source)
 
 /-- Read the face used to match a pending attack and whether the attack is a proxy (CR 1.4.3a). -/
 def attackLayerFace? (s : GameState) (layerId : ObjId) : Option (CardFace × Bool) :=
@@ -1571,6 +1583,7 @@ def activationResolution? (s : GameState) (effect : EffectDef) (target : Option 
 def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition → Bool
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
+  | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
   | some (.boostedThisTurn n) => decide (n ≤ s.boostsThisTurn.count p)
