@@ -1,5 +1,8 @@
 module
 
+import FabCards.ELE
+meta import FabCards.ELE
+
 import FabTest.EleFusionFixtures
 meta import FabTest.EleFusionFixtures
 
@@ -28,12 +31,7 @@ private def finish (state : GameState) : Option GameState :=
 -- ELE176 grants an action point during its controller's action phase,
 -- including when it is played with zero action points.
 private def blink (ownTurn : Bool) : Option Bool := do
-  let body : Effect := .prim (.gainAP .controller (.const 1))
-  let card : CardDef :=
-    { id := ⟨"simulation-lightning-instant-action-point"⟩
-      front := { name := "Test instant creating an action point", types := [.instant],
-                 supertypes := [.talent .lightning], pitch := some 3,
-                 cost := some {}, playEffect := some { body } } }
+  let card := FabCards.ELE.ELE_176_B
   let starter := attack "Test attack made playable by an action point" .lightning 2 0
   let active := if ownTurn then payer else opponent
   let ready := { (board [card, starter]).setPool payer {} with active := some active }

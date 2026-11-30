@@ -1,5 +1,8 @@
 module
 
+import FabCards.CRU
+meta import FabCards.CRU
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 
@@ -309,19 +312,12 @@ private def runebladeAttack : CardFilter :=
 
 -- CRU145–CRU147 attach both effects to the same next Runeblade attack
 -- action, with the token effect requiring a hit (CR 6.2, 6.6, 7.5, 7.6.2).
-private def nextRunebladeScenario (tokens : Nat) (hits : Bool) : Option Bool := do
-  let modifier := Effect.seqL
-    [.grant (.nextAttack runebladeAttack) (.grantKeyword .goAgain) .thisTurn,
-     .grant (.nextAttack runebladeAttack)
-       (.grantTrigger .onHit none (.prim (.createToken .controller chant.id tokens))) .thisTurn]
-  let setup : CardDef :=
-    { id := ⟨"simulation-next-runeblade-setup"⟩
-      front := { name := "Test Runeblade setup", types := [.action], keywords := [.goAgain]
-                 cost := some { actionPoints := 1 }, playEffect := some { body := modifier } } }
+private def nextRunebladeScenario (setup : CardDef) (tokens : Nat) (hits : Bool) : Option Bool := do
+  let printedChant := FabCards.ARC.runechantToken
   let attack := attackFixture "Test Runeblade attack" 3 0
   let base := attackFixture "Test foreign-class attack" 3 0
   let next := { base with front := { base.front with supertypes := [.generic], keywords := [.goAgain] } }
-  let (hand, setupId) ← placeInHand (board [setup, attack, next]) payer setup
+  let (hand, setupId) ← placeInHand (board [printedChant, setup, attack, next]) payer setup
   let (withNext, nextId) ← placeInHand hand payer next
   let (ready, attackId) ← placeInHand withNext payer attack
   let buffed ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
@@ -338,13 +334,13 @@ private def nextRunebladeScenario (tokens : Nat) (hits : Bool) : Option Bool := 
   return other.pendingTriggers.isEmpty && other.activeEffects.length == 2 &&
     defending.activeEffects.isEmpty && linkHasKeyword defending link .goAgain &&
     damaged.pendingTriggers.length == (if hits then 1 else 0) &&
-    chantCount regains == (if hits then tokens else 0) &&
+    controlledPermanentCount regains payer printedChant.id == (if hits then tokens else 0) &&
     (regains.poolOf payer).actionPoints == 1 && dormant.pendingTriggers.isEmpty
 
-#guard nextRunebladeScenario 3 true == some true
-#guard nextRunebladeScenario 2 true == some true
-#guard nextRunebladeScenario 1 true == some true
-#guard nextRunebladeScenario 3 false == some true
+#guard nextRunebladeScenario FabCards.CRU.CRU_145_R 3 true == some true
+#guard nextRunebladeScenario FabCards.CRU.CRU_146_Y 2 true == some true
+#guard nextRunebladeScenario FabCards.CRU.CRU_147_B 1 true == some true
+#guard nextRunebladeScenario FabCards.CRU.CRU_145_R 3 false == some true
 
 -- CRU148–CRU150 use the damage dealer's own arcane history at the point
 -- when the hit trigger can fire (CR 6.6, 7.5, 8.5.3, 8.5.5).

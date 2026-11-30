@@ -292,7 +292,8 @@ private theorem payActivationSource_preserves {s paid : GameState}
         · cases h
     · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
-      exact moveObj_preserves hwf hok hrb hm
+      have hp := moveObj_preserves hwf hok hrb hm
+      exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
 
 set_option maxHeartbeats 800000 in
 private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {layerId : ObjId}
@@ -895,7 +896,7 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     destroyManyObjs_inv result.destroyedSources hboard.wf hboard.ownerOk
   have hprevention : StepPreserves s prevention.1 :=
     ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-  let prepared := queueRuleEventTriggers prevention.1 prevention.2
+  let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)
   have hprepared : StepPreserves s prepared := hprevention.trans
     (sameBoard_preserves hprevention.wf hprevention.ownerOk hprevention.rollbackOk rfl rfl rfl rfl rfl)
   unfold finishArcaneBatch
@@ -916,13 +917,19 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
   · exact hprepared.trans
       (sameBoard_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk rfl rfl rfl rfl rfl)
 
+private theorem queueArenaDepartures_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (before : GameState) (events : List Event) :
+    StepPreserves s (queueArenaDepartures before s events) :=
+  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 /-- Settling a damage event preserves the board invariants. -/
 private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
     {effects : List ReplacementEffect} {damage : ReplacementState} {rest : List Frame}
     {attack : Option ObjId} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
     StepPreserves s (finishArcaneDamage s p effects damage rest attack).1 := by
   let result := applyReplacementStage .outcome [] effects damage
-  let settled := (settleDamage s p (preventionDamageKind damage) result).1
+  let outcome := settleDamage s p (preventionDamageKind damage) result
+  let settled := outcome.1
   obtain ⟨hw, ho, hp, hc, hr⟩ := settleDamage_inv hwf hok p (preventionDamageKind damage) result
   have h : StepPreserves s settled :=
     ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
@@ -931,7 +938,9 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
   split
   · exact finishArcaneBatch_preserves hwf hok hrb
   · split
-    · exact h.trans (finishCombatDamage_preserves h.wf h.ownerOk h.rollbackOk _ _ _)
+    · let queued := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
+      exact h.trans (queued.trans
+        (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ _ _))
     · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
 
 private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -1244,7 +1253,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
           obtain ⟨hw, ho, hp, hc, hr⟩ := hinv
           have applied : StepPreserves s settled :=
             ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-          exact applied.trans (finishCombatDamage_preserves hw ho applied.rollbackOk _ _ _)
+          let queued := queueArenaDepartures_preserves hw ho applied.rollbackOk s events
+          exact applied.trans (queued.trans
+            (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ _ _))
   · -- combatStep .resolution
     dsimp only at h
     split at h
@@ -1267,7 +1278,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv
       have hp1s : StepPreserves s s1 :=
         ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
-      exact hp1s.trans (gspRun_pending_preserves hwf1 hok1 hp1s.rollbackOk _)
+      let queued := queueArenaDepartures_preserves hwf1 hok1 hp1s.rollbackOk s es1
+      exact hp1s.trans (queued.trans (gspRun_pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
   · -- gameStateProcess
     dsimp only at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1276,7 +1288,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     rename_i ctrl src fromArsenal env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
-    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) :=
+    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s) :=
       congrArg Prod.fst h.symm
     subst hs'
     have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest

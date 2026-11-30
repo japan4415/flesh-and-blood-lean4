@@ -136,6 +136,7 @@ public import FabTest.MeldSimulations
 public import FabTest.LifeGainSimulations
 public import FabTest.TokenAndArcaneSimulations
 public import FabTest.NextAttackSimulations
+public import FabTest.LeaveArenaSimulations
 public import FabTest.ArsenalAndHitSimulations
 
 /-!

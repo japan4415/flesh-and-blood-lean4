@@ -593,7 +593,8 @@ private theorem payActivationSource_turn_tournament_result {s paid : GameState}
         · cases h
     · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
-      exact moveObj_turn_tournament_result hm
+      obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
+      exact ⟨ht, htn, hr⟩
 
 private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {fa : Bool} {modeIdx : Option Nat} {rest : List Frame} {es : List Event}
@@ -639,7 +640,7 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
   dsimp only
   split
   · let prevention := settleDamagePrevention s result
-    let prepared := queueRuleEventTriggers prevention.1 prevention.2
+    let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)
     let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
     have hd := checkHeroDefeat_ttr_core (applyArcaneBatchLosses prepared completed)
     exact ⟨hd.1.trans hb.1, hd.2.1.trans hb.2.1, fun hr => hb.2.2 ▸ hd.2.2 hr⟩
@@ -651,14 +652,16 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     let next := (finishArcaneDamage s p effects damage rest attack).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   let result := applyReplacementStage .outcome [] effects damage
-  let settled := (settleDamage s p (preventionDamageKind damage) result).1
+  let outcome := settleDamage s p (preventionDamageKind damage) result
+  let settled := outcome.1
   obtain ⟨ht, htn, hr⟩ := settleDamage_ttr s p (preventionDamageKind damage) result
   unfold finishArcaneDamage
   dsimp only
   split
   · exact finishArcaneBatch_ttr s p result _ rest
   · split
-    · obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr settled _ (remainingDamage result.event) rest
+    · let queued := queueArenaDepartures s settled outcome.2
+      obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued _ (remainingDamage result.event) rest
       exact ⟨ht'.trans ht, htn'.trans htn, hr ∘ hr'⟩
     · exact ⟨ht, htn, hr⟩
 
@@ -969,7 +972,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           rw [hd] at h httr
           simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
           obtain ⟨ht, htn, hr⟩ := httr
-          obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr settled atkId
+          let queued := queueArenaDepartures s settled events
+          obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId
             ((events.reverse.findSome? fun
               | .damageDealt _ .physical n => some n
               | _ => none).getD 0) rest
@@ -995,9 +999,10 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
         exact hcl
       rw [hcc] at h; dsimp only at h
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      have hg := gspRun_turn_tournament s1
+      let queued := queueArenaDepartures s s1 es1
+      have hg := gspRun_turn_tournament queued
       exact timeLimitBounded_of_eq hb (hg.1.trans hc1.1) (hg.2.trans hc1.2.1)
-        (fun hr => hc1.2.2 ▸ gspRun_result_none hr)
+        (fun hr => hc1.2.2 ▸ gspRun_result_none (s := queued) hr)
   · -- gameStateProcess
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     have hg := gspRun_turn_tournament s
@@ -1006,7 +1011,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rename_i ctrl src fa env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fa env todo rest
-    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) :=
+    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s) :=
       congrArg Prod.fst h.symm
     subst hs'
     have hi := interpRunStep_ttr s ctrl src fa env todo rest

@@ -98,10 +98,21 @@ def ELE_135_Y : CardDef :=
 def ELE_136_B : CardDef :=
   { WTR.arsenalAttackPower ELE_136_B_meta 1 with status := .full }
 
+/-- Blink gains an action point when its controller is in their action phase. -/
+def ELE_176_B : CardDef := { WTR.draftCard ELE_176_B_meta [] (some {
+    body := .prim (.gainAP .controller (.const 1)) }) with status := .full }
+
+/-- Titan's Fist checks the printed resource cost of each card in its controller's pitch. -/
+def ELE_202 : CardDef := { WTR.draftCard ELE_202_meta [
+    WTR.weaponAttackAbility 3,
+    .static_ (some (.zoneCountGe .controller .pitch { minCost := some 3 } 1))
+      .self_ (.addPower (.const 1)) ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_134_R, ELE_135_Y, ELE_136_B,ELE_109, ELE_110, ELE_128_R, ELE_129_Y, ELE_130_B, ELE_137_R, ELE_138_Y, ELE_139_B,
+   ELE_176_B, ELE_202,
+   ELE_134_R, ELE_135_Y, ELE_136_B,ELE_109, ELE_110, ELE_128_R, ELE_129_Y, ELE_130_B, ELE_137_R, ELE_138_Y, ELE_139_B,
    ELE_160_R, ELE_161_Y, ELE_162_B,
    ELE_189_R, ELE_190_Y, ELE_191_B, ELE_192_R, ELE_193_Y, ELE_194_B, ELE_204, ELE_235]
 

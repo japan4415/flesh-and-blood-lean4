@@ -927,9 +927,32 @@ def faceUpDeckMoveTriggers (s : GameState) : Event → List (PendingTrigger × B
     else []
   | _ => []
 
+/-- Use the departing object's public abilities immediately before it left (CR 6.6.5). -/
+def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger × Bool)
+  | .moved source _ origin destination =>
+    let active := match origin with
+      | .player _ .soul => false
+      | _ => origin.isArena
+    if active && !destination.isArena &&
+        (before.obj? source).any (fun obj => !obj.faceDown) then
+      match before.characteristics source with
+      | some chars =>
+        if chars.abilitiesLost then []
+        else
+          let abilities := ((before.objectFace? source).map (·.abilities)).getD []
+          matchingCardTriggers before source chars.controller false abilities fun trigger condition =>
+            trigger == .onLeaveArena && condition.all (evalCondition before chars.controller source false)
+      | none => []
+    else []
+  | _ => []
+
+/-- Collect arena departures when the enclosing rule handles the other events separately. -/
+def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
+  queueCardTriggers after (events.flatMap (leavingArenaTriggers before))
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
-    (fromActionOrActivation : Bool := false) : GameState :=
+    (fromActionOrActivation : Bool := false) (before : Option GameState := none) : GameState :=
   queueCardTriggers s (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers s p id
@@ -954,7 +977,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               (cond.map (evalCondition s chars.controller source false)).getD true
       | none => []
     | _ => []
-    standard ++ (if fromActionOrActivation then faceUpDeckMoveTriggers s event else []))
+    (before.map (leavingArenaTriggers · event)).getD [] ++ standard ++
+      (if fromActionOrActivation then faceUpDeckMoveTriggers s event else []))
 
 /-- Queue triggers for events returned by discard effects (CR 6.6). -/
 abbrev queueDiscardTriggers := queueRuleEventTriggers
@@ -1106,7 +1130,7 @@ def preventionDamageKind (damage : ReplacementState) : DamageKind :=
 def finishArcaneBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
     (batch : ArcaneDamageBatch) (rest : List Frame) : GameState × List Event :=
   let (prepared, preventionEvents) := settleDamagePrevention s result
-  let prepared := queueRuleEventTriggers prepared preventionEvents
+  let prepared := queueRuleEventTriggers prepared preventionEvents (before := some s)
   let batch := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
   if batch.remaining.isEmpty then
     let events := batch.settled.reverse.filterMap fun (target, amount) =>
@@ -1126,9 +1150,11 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
   | none =>
     let (settled, events) := settleDamage s p (preventionDamageKind damage) result
     let finished := match attack with
-      | some id => finishCombatDamage settled id (remainingDamage result.event) rest
+      | some id =>
+        let queued := queueArenaDepartures s settled events
+        finishCombatDamage queued id (remainingDamage result.event) rest
       | none =>
-        let queued := queueRuleEventTriggers settled events
+        let queued := queueRuleEventTriggers settled events (before := some s)
         { settled with
           pendingTriggers := queued.pendingTriggers
           nextTimestamp := queued.nextTimestamp
@@ -1755,7 +1781,8 @@ def payActivationSource (s : GameState) (payment : ActivationPayment) :
     else
       let graveyard := Zone.player payment.owner .graveyard
       let (paid, spent) ← moveRuleObj s payment.source graveyard .top false
-      some (paid, ruleMoveEvents s payment.source spent payment.origin graveyard)
+      let events := ruleMoveEvents s payment.source spent payment.origin graveyard
+      some (queueArenaDepartures s paid events, events)
 
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
@@ -2633,7 +2660,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         let dealt := events.reverse.findSome? fun
           | .damageDealt _ .physical n => some n
           | _ => none
-        some (finishCombatDamage settled atkId (dealt.getD 0) rest, events)
+        let queued := queueArenaDepartures s settled events
+        some (finishCombatDamage queued atkId (dealt.getD 0) rest, events)
     | none => some (finishCombatDamage s atkId 0 rest, [])
   | .combatStep .resolution atkId :: rest =>
     let tp := s.active.getD ⟨0⟩
@@ -2660,15 +2688,16 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := rest }, [])
   | .combatStep .close _ :: rest =>
     let (s1, es) := closeCombatChainStep s
-    let s2 := gspRun s1
+    let s2 := gspRun (queueArenaDepartures s s1 es)
     let tp := s2.active.getD ⟨0⟩
-    some ({ s2 with pending := .priority tp 0 :: rest }, es)
+    let flush := if s2.pendingTriggers.isEmpty then [] else [.flushTriggers]
+    some ({ s2 with pending := flush ++ (.priority tp 0 :: rest) }, es)
   | .gameStateProcess :: rest =>
     let s1 := gspRun s
     some ({ s1 with pending := rest }, [])
   | .run ctrl src fromArsenal env todo :: rest =>
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
-    some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest), ran.2)
+    some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s), ran.2)
   | .optStep _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .optStep p (n + 1) :: rest =>
