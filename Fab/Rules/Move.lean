@@ -94,7 +94,11 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
     else if Zone.crosses src dst then
       let id' : ObjId := ⟨s.nextId⟩
       let entry := if dst.isArena then ((s.objectFace? id).map (·.entryCounters)).getD [] else []
-      let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters entry
+      let aim := o.counterCount .aim
+      let counters := if dst == .stack || dst.isArena then
+        if !faceDown && !o.faceDown && aim > 0 then (.aim, aim) :: entry else entry
+        else entry
+      let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters counters
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id' (s.zone dst))
       some ({ s1 with
                 objects := (s.objects.erase id.n).insert id'.n o',

@@ -53,6 +53,8 @@ structure ActivationPayment where
   isAttackReaction : Bool := false
   /-- The activating player and permanent that must be tapped after asset payment. -/
   tapTarget : Option (PlayerId × ObjId) := none
+  /-- Banish the source in hand instead of discarding it. -/
+  banishHandSource : Bool := false
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -61,6 +63,8 @@ structure LayerInfo where
   controller : PlayerId
   /-- Whether this card-layer was played from the player's arsenal (Tome of Fyendal, Unmovable). -/
   fromArsenal : Bool := false
+  /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/
+  fromBanished : Bool := false
   /-- Chosen modal index when the card has play-time `ModeSpec`s (CR 5.1.2a). -/
   modeIdx : Option Nat := none
   /-- Hero declared as a target before paying for a card-layer (CR 5.1.4a). -/
@@ -741,6 +745,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.playedFromArsenal, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromArsenal) .self_ (.addPower (.const amount)) =>
       some (Condition.playedFromArsenal, EffectOp.addPower amount)
+    | .static_ (some condition@(.not_ (.sourceCounterLt .aim _))) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some .precedingAttackHit) .self_ (.addPower (.const amount)) =>
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
     | .static_ (some (condition@(.controlledPermanentCountGe _ _))) .self_ (.grantKeyword keyword) =>
@@ -795,6 +801,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .playedFromArsenal =>
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
+          | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
           | .precedingAttackHit =>
             (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
           | .controlledPermanentCountGe filter count =>

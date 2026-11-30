@@ -891,6 +891,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       attack := some atkId
       attackSource := srcWeapon?
       playedFromArsenal := attackInfo.fromArsenal
+      playedFromBanished := attackInfo.fromBanished
       attackLki := lki
       discardedForPlay := attackInfo.discardedForPlay
       boostBanishedForPlay := attackInfo.boostBanishedForPlay

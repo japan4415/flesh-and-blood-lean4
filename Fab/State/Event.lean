@@ -81,6 +81,8 @@ inductive Event where
   | cranked (player : PlayerId) (token : ObjId)
   /-- The announced card paid Usurp by destroying this controlled Runechant. -/
   | usurped (player : PlayerId) (layer rune : ObjId)
+  /-- A layer declared a face-up action card in banishment as its target. -/
+  | targetedBanishedAction (layer target : ObjId)
 deriving DecidableEq, Repr
 
 end Fab

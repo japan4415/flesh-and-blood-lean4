@@ -211,8 +211,23 @@ def SEA_170_Y : CardDef := { discardYellowForGold SEA_170_Y_meta with status := 
 /-- Swindler's Grift, blue. -/
 def SEA_171_B : CardDef := { discardYellowForGold SEA_171_B_meta with status := .full }
 
+/-- On attack, the controller may search for a Nimblism to reveal and take into hand. -/
+def nimby (base : CardDef) : CardDef :=
+  let search := Effect.prim (.searchDeck .controller { nameIn := ["Nimblism"] } (some 1) .hand true none)
+  WTR.draftCard base [.triggered .onAttack false none none { body := .may search .nop }]
+
+/-- Nimby, red. -/
+def SEA_220_R : CardDef := { nimby SEA_220_R_meta with status := .full }
+
+/-- Nimby, yellow. -/
+def SEA_221_Y : CardDef := { nimby SEA_221_Y_meta with status := .full }
+
+/-- Nimby, blue. -/
+def SEA_222_B : CardDef := { nimby SEA_222_B_meta with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_220_R, SEA_221_Y, SEA_222_B,
   SEA_159_R, SEA_160_Y, SEA_161_B, SEA_169_R, SEA_170_Y, SEA_171_B,
   SEA_004_Y, SEA_008, SEA_042, SEA_096,
   SEA_030_R, SEA_031_Y, SEA_032_B, SEA_033_R, SEA_034_Y, SEA_035_B, SEA_036_R, SEA_037_Y, SEA_038_B,

@@ -305,8 +305,58 @@ def OUT_081_Y : CardDef := { headJabHit OUT_081_Y_meta (.prim (.dealDamage .phys
 /-- One-Two Punch, blue. -/
 def OUT_082_B : CardDef := { headJabHit OUT_082_B_meta (.prim (.dealDamage .physical .defendingHero (.const 2))) with status := .full }
 
+/-- Falcon Wing, red. -/
+def OUT_115_R : CardDef := { DYN.aimedArrow OUT_115_R_meta 1 with status := .full }
+
+/-- Falcon Wing, yellow. -/
+def OUT_116_Y : CardDef := { DYN.aimedArrow OUT_116_Y_meta 1 with status := .full }
+
+/-- Falcon Wing, blue. -/
+def OUT_117_B : CardDef := { DYN.aimedArrow OUT_117_B_meta 1 with status := .full }
+
+/-- Infecting Shot, red. -/
+def OUT_118_R : CardDef := { DYN.aimedArrow OUT_118_R_meta 1 (some OUT_234.id) with status := .full }
+
+/-- Infecting Shot, yellow. -/
+def OUT_119_Y : CardDef := { DYN.aimedArrow OUT_119_Y_meta 1 (some OUT_234.id) with status := .full }
+
+/-- Infecting Shot, blue. -/
+def OUT_120_B : CardDef := { DYN.aimedArrow OUT_120_B_meta 1 (some OUT_234.id) with status := .full }
+
+/-- Sedation Shot, red. -/
+def OUT_124_R : CardDef := { DYN.aimedArrow OUT_124_R_meta 1 (some OUT_236.id) with status := .full }
+
+/-- Sedation Shot, yellow. -/
+def OUT_125_Y : CardDef := { DYN.aimedArrow OUT_125_Y_meta 1 (some OUT_236.id) with status := .full }
+
+/-- Sedation Shot, blue. -/
+def OUT_126_B : CardDef := { DYN.aimedArrow OUT_126_B_meta 1 (some OUT_236.id) with status := .full }
+
+/-- Skybound Shot, red. -/
+def OUT_127_R : CardDef := { DYN.aimedArrow OUT_127_R_meta 1 with status := .full }
+
+/-- Skybound Shot, yellow. -/
+def OUT_128_Y : CardDef := { DYN.aimedArrow OUT_128_Y_meta 1 with status := .full }
+
+/-- Skybound Shot, blue. -/
+def OUT_129_B : CardDef := { DYN.aimedArrow OUT_129_B_meta 1 with status := .full }
+
+/-- Withering Shot, red. -/
+def OUT_136_R : CardDef := { DYN.aimedArrow OUT_136_R_meta 1 (some OUT_235.id) with status := .full }
+
+/-- Withering Shot, yellow. -/
+def OUT_137_Y : CardDef := { DYN.aimedArrow OUT_137_Y_meta 1 (some OUT_235.id) with status := .full }
+
+/-- Withering Shot, blue. -/
+def OUT_138_B : CardDef := { DYN.aimedArrow OUT_138_B_meta 1 (some OUT_235.id) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_115_R, OUT_116_Y, OUT_117_B,
+  OUT_118_R, OUT_119_Y, OUT_120_B,
+  OUT_124_R, OUT_125_Y, OUT_126_B,
+  OUT_127_R, OUT_128_Y, OUT_129_B,
+  OUT_136_R, OUT_137_Y, OUT_138_B,
   OUT_059_R, OUT_060_Y, OUT_061_B, OUT_071_R, OUT_072_Y, OUT_073_B,
   OUT_080_R, OUT_081_Y, OUT_082_B,
   OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,

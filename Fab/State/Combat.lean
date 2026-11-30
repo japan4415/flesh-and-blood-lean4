@@ -82,6 +82,8 @@ structure ChainLink where
   attackSource : Option ObjId := none
   /-- Whether the attacking card was played from arsenal (CR 5.1, 7.2). -/
   playedFromArsenal : Bool := false
+  /-- Whether the attack action card was played from banishment. -/
+  playedFromBanished : Bool := false
   /-- Conditional static Go Again at chain entry, used when the attack is absent (CR 3.5.4b). -/
   conditionalGoAgainAtEntry : Bool := false
   /-- Immutable Last Known Information captured for this link's attack (CR 1.2.3, 3.5.4b). -/
