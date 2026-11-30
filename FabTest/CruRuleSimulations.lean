@@ -403,11 +403,11 @@ private def grantActiveAttack (state : GameState) (keyword : KeywordInst) : Game
 
 -- CRU010–012 motivate testing a random play cost separately from a defender-count condition
 -- at combat resolution (CR 5.1.9, 7.6, 8.3.5).
-private def discardAttack (power : Int) (keywords : List KeywordInst := []) : CardDef :=
+private def discardAttack (power : Int) (resources : Nat) (keywords : List KeywordInst) : CardDef :=
   { id := ⟨"simulation-attack-with-discard-cost"⟩
     front := { attack power with
       defense := some 3, keywords := keywords
-      cost := some { actionPoints := 1, resources := 2 }
+      cost := some { actionPoints := 1, resources := resources }
       playEffect := some { extraCosts := [{ cost := .discardRandom 1 }] } } }
 
 private def finishDefenderCountAttack (state : GameState) : Option GameState := do
@@ -426,7 +426,7 @@ private def armorDefender : CardDef :=
                defense := some 1 } }
 
 private def discardCostAndDefenderCount (power : Int) : Option Bool := do
-  let attacker := discardAttack power
+  let attacker := discardAttack power 2 []
   let start : GameState :=
     { config := GameConfig.ccDuel
       cards := ⟨[attacker, payment, ordinaryDefender, armorDefender]⟩, turn := 2
@@ -543,5 +543,37 @@ private def discardPower (power discardedPower : Int) (nextTurn : Bool) (bonus :
   discardPower power 6 false 1 == some true &&
   discardPower power 5 false 0 == some true &&
   discardPower power 6 true 0 == some true
+
+-- CRU019–021 motivate testing an attack's Go Again after both random payment outcomes
+-- (CR 5.1.9, 7.6, 8.3.5).
+private def discardCostWithGoAgain (power : Int) : Option Bool := do
+  let attacker := discardAttack power 1 [.goAgain]
+  let state : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[attacker, payment, ordinaryDefender]⟩, turn := 2
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
+      pending := [.priority payer 0] }
+  let ready := ((state.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 1 }
+  let (withAttack, attackerId) ← placeInHand ready payer attacker
+  let (withDiscard, first) ← placeInHand withAttack payer payment
+  let (withReserve, second) ← placeInHand withDiscard payer ordinaryDefender
+  let picking ← runActions withReserve [⟨.player payer, .playCard attackerId⟩]
+  let paidWith (discarded kept : ObjId) (expected : CardId) : Option Bool := do
+    let paid ← runActions picking [⟨.chance, .shuffleOrder [discarded, kept]⟩]
+    let defending ← runActions paid (passBoth ++ passBoth)
+    let finished ← runActions defending (⟨.player opponent, .defendDone⟩ ::
+      (passBoth ++ passBoth ++ passBoth))
+    let graveyard := Zone.player payer .graveyard
+    let discardedCards := (paid.zone graveyard).filterMap (fun id =>
+      (paid.cardDefOf? id).map (·.id))
+    return paid.zone (.player payer .hand) == [kept] && discardedCards == [expected] &&
+      (paid.poolOf payer).resources == 0 && (paid.poolOf payer).actionPoints == 0 &&
+      (finished.poolOf payer).actionPoints == 1 && 20 - finished.lifeOf opponent == power
+  let paidFirst ← paidWith first second payment.id
+  let paidSecond ← paidWith second first ordinaryDefender.id
+  return picking.pending.head? == some (.chanceShuffle (.player payer .hand)) &&
+    paidFirst && paidSecond
+
+#guard ([4, 3, 2] : List Int).all fun power => discardCostWithGoAgain power == some true
 
 end FabTest.CruRuleSimulations
