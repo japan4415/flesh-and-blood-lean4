@@ -75,4 +75,43 @@ private def pitchTriggerCreatesOneToken : Option Bool := do
   paid.pendingTriggers.isEmpty && (paid.zone (.player payer .permanent)).isEmpty &&
     (paid.poolOf payer).resources == 2
 
+-- CRU002 motivates scaling stage 7 base power before a previously fixed stage 8 bonus
+-- (CR 6.3.2g, 6.3.2h).
+private def dieResultPower (face : CardFace) (bonus : Int) (roll : Fin 6) :
+    Option Int × Option Int × Nat :=
+  let id : ObjId := ⟨1⟩
+  let obj : Object :=
+    { kind := .card ⟨1⟩ ⟨"simulation-power"⟩, owner := payer, controller := payer
+      timestamp := ⟨0⟩ }
+  let additive : ContinuousEffect :=
+    { id := 1, source := id, controller := payer, target := .obj id
+      op := .addPower bonus, timestamp := ⟨1⟩ }
+  let before := evalCharacteristics [additive] obj face id
+  let scaling : List ContinuousEffect :=
+    match before.basePower with
+    | some value =>
+      if face.hasType .action && face.hasSubtype .attack && decide (6 ≤ value) then
+        let scaled := if roll.val < 4 then value / 2 else value * 2
+        [{ additive with id := 2, op := .setBasePower scaled, timestamp := ⟨2⟩ }]
+      else []
+    | none => []
+  let (after, applied) := evalCharacteristicsWithSteps (additive :: scaling) obj face id
+  (after.basePower, after.power, applied)
+
+private def attack (power : Int) : CardFace :=
+  { name := "Test attack", types := [.action], subtypes := [.attack], power := some power }
+
+-- Internal indices 0 through 5 represent the six faces numbered 1 through 6.
+#guard (List.finRange 6).map (dieResultPower (attack 7) 2) ==
+  [(some 3, some 5, 2), (some 3, some 5, 2), (some 3, some 5, 2),
+   (some 3, some 5, 2), (some 14, some 16, 2), (some 14, some 16, 2)]
+
+-- The official example fixes the +6 bonus before the roll changes the base power.
+#guard dieResultPower (attack 6) 6 0 == (some 3, some 9, 2)
+#guard dieResultPower (attack 6) 6 5 == (some 12, some 18, 2)
+#guard dieResultPower (attack 5) 2 5 == (some 5, some 7, 1)
+#guard dieResultPower { attack 7 with types := [.weapon], subtypes := [.claw] } 2 5 ==
+  (some 7, some 9, 1)
+#guard dieResultPower { attack 7 with power := none } 2 5 == (none, none, 1)
+
 end FabTest.CruRuleSimulations
