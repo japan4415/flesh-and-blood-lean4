@@ -63,6 +63,7 @@ CARD_TYPE_MAP = {
     "Instant": "instant",
     "Macro": "macro",
     "Mentor": "mentor",
+    "Placeholder Card": "placeholder",
     "Resource": "resource",
     "Token": "token",
     "Weapon": "weapon",
@@ -85,6 +86,7 @@ SUBTYPE_MAP = {
     "Construct": "construct",
     "Dagger": "dagger",
     "Demon": "demon",
+    "Dragon": "dragon",
     "Evo": "evo",
     "Figment": "figment",
     "Flail": "flail",
@@ -199,9 +201,11 @@ def extract_keywords(card: dict) -> list[dict]:
             result.append({"kind": "phantasm"})
         elif kw == "Spectra":
             result.append({"kind": "spectra"})
+        elif kw in ("Material", "Rupture"):
+            result.append({"kind": kw.lower()})
         elif kw == "Blood Debt":
             result.append({"kind": "bloodDebt"})
-        elif kw.startswith(("Spellvoid ", "Ward ", "Heave ")):
+        elif kw.startswith(("Spellvoid ", "Ward ", "Heave ", "Quell ")):
             keyword, _, amount = kw.partition(" ")
             if not amount.isdecimal():
                 raise ValueError(f"Invalid {keyword} amount {amount!r}")

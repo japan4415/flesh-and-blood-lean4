@@ -15,6 +15,7 @@ public import FabCards.ThroughEle
 public import FabCards.ThroughEvr
 public import FabCards.HistoryPack1
 public import FabCards.ThroughRvd
+public import FabCards.ThroughUpr
 public import FabCards.Draft
 public import FabCards.Booster
 public import FabCards.SilverAge

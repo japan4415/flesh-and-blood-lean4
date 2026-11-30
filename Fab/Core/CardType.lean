@@ -34,6 +34,8 @@ inductive CardType where
   | macro
   /-- Mentor card (CR 2.15.6j). -/
   | mentor
+  /-- A printed marker with no gameplay role. -/
+  | placeholder
   /-- Resource card (CR 2.15.6k). -/
   | resource
   /-- Token object (CR 2.15.6l). -/
@@ -88,6 +90,8 @@ inductive Subtype where
   | dagger
   /-- Demon ally subtype (MON: Blasmophet, Ursur). -/
   | demon
+  /-- Dragon ally subtype. -/
+  | dragon
   /-- Evo equipment subtype. -/
   | evo
   /-- Figment subtype. -/

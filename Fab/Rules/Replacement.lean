@@ -140,15 +140,18 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .modifyDamage _, .damage _ _ amt _ => decide (0 < amt)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
-  | .wardPrevent _, .damage target _ amt _ => e.controller == target && decide (0 < amt)
+  | .wardPrevent _, .damage target _ amt _ =>
+    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < amt)
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg _ =>
-    e.controller == target && decide (0 < dmg) && decide (amt ≤ st.availResources)
+    e.controller == target && !(st.destroyedSources.contains e.source) &&
+      decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .arcaneBarrierPrevent _, _ => false
   | .spellvoidPrevent _, .damage target .arcane dmg _ =>
-    e.controller == target && decide (0 < dmg)
+    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
   | .spellvoidPrevent _, _ => false
   | .quellPrevent amt, .damage target _ dmg _ =>
-    e.controller == target && decide (0 < dmg) && decide (amt ≤ st.availResources)
+    e.controller == target && !(st.destroyedSources.contains e.source) &&
+      decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .shieldPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
   | .fixedPrevent _, .damage target _ dmg _ =>

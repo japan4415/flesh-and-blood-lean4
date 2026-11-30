@@ -19,7 +19,39 @@ RELEASES = {
     ),
     "EVR": ((("EVR", 0, 197),), ("cru", "mon", "ele")),
     "RVD": ((("RVD", 1, 27), ("DVR", 1, 28)), ("cru", "mon", "ele", "evr")),
+    "UPR": (
+        (("UPR", 0, 225), ("FAI", 1, 27), ("DRO", 1, 28)),
+        ("cru", "mon", "ele", "evr", "rvd"),
+    ),
 }
+
+
+def uprising_dragon_faces(product: list[dict]) -> tuple[list[dict], dict[str, dict]]:
+    front_printings = {f"UPR{number:03}" for number in range(6, 18)}
+    backs: dict[str, dict] = {}
+    fronts: set[str] = set()
+    first_faces = []
+    for card in product:
+        numbers = card["target_print_ids"]
+        if len(numbers) != 1 or numbers[0] not in front_printings:
+            first_faces.append(card)
+            continue
+        number = numbers[0]
+        types = set(card["types"])
+        if not card["double_sided"]:
+            raise ValueError(f"{number} is missing a double-sided printing")
+        if {"Dragon", "Ally"} <= types:
+            if number in backs:
+                raise ValueError(f"{number} has multiple Dragon backs")
+            backs[number] = card
+        elif {"Action", "Invocation"} <= types and number not in fronts:
+            first_faces.append(card)
+            fronts.add(number)
+        else:
+            raise ValueError(f"{number} has an unexpected face: {sorted(types)}")
+    if fronts != front_printings or backs.keys() != front_printings:
+        raise ValueError("Incomplete Uprising Invocation / Dragon print pairs")
+    return first_faces, backs
 
 
 def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
@@ -28,11 +60,17 @@ def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
     for code in prior_releases:
         previous = ROOT / "data" / "normalized" / f"{code}_cards.json"
         for card in json.loads(previous.read_text(encoding="utf-8"))["cards"]:
-            earlier.setdefault(card["unique_id"], card.get("reprint_of", card["card_id"]))
+            canonical = card.get("reprint_of", card["card_id"])
+            earlier.setdefault(card["unique_id"], canonical)
+            if back := card.get("back"):
+                earlier.setdefault(back["unique_id"], canonical)
 
     normalized: dict[str, dict] = {}
     for code, first, last in products:
         product = filter_set_cards(cards, code)
+        backs: dict[str, dict] = {}
+        if code == "UPR":
+            product, backs = uprising_dragon_faces(product)
         found = sorted(number for raw in product for number in raw["target_print_ids"])
         expected = [f"{code}{number:03}" for number in range(first, last + 1)]
         if found != expected:
@@ -50,6 +88,10 @@ def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
             card = normalize_card(raw)
             del card["functional_text"]
             card["printing_ids"] = raw["target_print_ids"]
+            if raw_back := backs.get(raw["primary_print_id"]):
+                back = normalize_card(raw_back)
+                del back["functional_text"]
+                card["back"] = back
             if canonical := earlier.get(identity):
                 card["reprint_of"] = canonical
             normalized[identity] = card

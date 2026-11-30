@@ -838,10 +838,23 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     | _, _ => s.arcaneDamageThisTurn
   { s.setLife target (s.lifeOf target - Int.ofNat amount) with arcaneDamageThisTurn := history }
 
+/-- Consume used shields and register the delayed destruction of paid Quell sources (CR 8.3.19). -/
+def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameState :=
+  let sources := result.quellMarked.filterMap fun source => do
+    let chars ← s.characteristics source
+    return (source, chars.controller)
+  let delayed := sources.zipIdx.map fun ((source, controller), index) =>
+    { id := s.nextTimestamp + index, controller, source,
+      sourceLki := some (captureLki s source controller), watch := .phase .endPhase,
+      effect := .prim (.destroy .self_) : DelayedTrigger }
+  { s with
+    activeReplacements := keepDamageReplacements s.activeReplacements result
+    delayedTriggers := s.delayedTriggers ++ delayed
+    nextTimestamp := s.nextTimestamp + delayed.length }
+
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
-  let remaining := keepDamageReplacements s.activeReplacements result
-  destroyManyObjs { s with activeReplacements := remaining } result.destroyedSources
+  destroyManyObjs (damagePreventionBoard s result) result.destroyedSources
 
 /-- Commit damage after replacement choices, consuming shields and destroying prevention sources
 before updating life (CR 6.4, 6.5). -/
@@ -861,7 +874,7 @@ theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : Pla
     (settleDamage s p kind damage).1.physIds.Perm s.physIds ∧
     (settleDamage s p kind damage).1.config = s.config ∧
     (settleDamage s p kind damage).1.playRollback = s.playRollback := by
-  let board := { s with activeReplacements := keepDamageReplacements s.activeReplacements damage }
+  let board := damagePreventionBoard s damage
   let settled := (destroyManyObjs board damage.destroyedSources).1
   have hb := destroyManyObjs_inv damage.destroyedSources
     (GameState.WF.congr (s := s) (s2 := board) hwf rfl rfl rfl rfl)
@@ -882,7 +895,7 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
     (settleDamage s p kind damage).1.turn = s.turn ∧
     (settleDamage s p kind damage).1.tournament = s.tournament ∧
     ((settleDamage s p kind damage).1.result = none → s.result = none) := by
-  let board := { s with activeReplacements := keepDamageReplacements s.activeReplacements damage }
+  let board := damagePreventionBoard s damage
   let settled := (destroyManyObjs board damage.destroyedSources).1
   have hb := destroyManyObjs_ttr damage.destroyedSources board
   unfold settleDamage settleDamagePrevention
@@ -895,16 +908,20 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
 
 /-- Mandatory printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) : List ReplacementEffect :=
-  let sources := ((installedArenaZones s).flatMap s.zone).eraseDups
+  let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
   let shields := sources.flatMap fun source =>
-    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
-    let amounts := abilities.filterMap fun
-      | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) => some (source, amount + 1)
-      | _ => none
-    if amounts.isEmpty || !(s.obj? source).any (fun obj => !obj.faceDown) ||
-        !(s.characteristics source).any (fun chars => chars.controller == p && !chars.abilitiesLost) then
-      []
-    else amounts
+    if !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
+      match s.characteristics source with
+      | some chars =>
+        if chars.controller != p || chars.abilitiesLost then [] else
+          let printed := chars.keywords.filterMap fun
+            | .ward (amount + 1) => some (source, amount + 1)
+            | _ => none
+          let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+          printed ++ abilities.filterMap fun
+            | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) => some (source, amount + 1)
+            | _ => none
+      | none => []
   let firstId := s.activeReplacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
   s.activeReplacements ++ shields.zipIdx.map fun ((source, amount), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
@@ -953,8 +970,8 @@ theorem applyDamageWithPrevention_ttr (s : GameState) (target : PlayerId)
   · exact ⟨rfl, rfl, id⟩
   · exact settleDamage_ttr _ _ _ _
 
-/-- Collect optional arcane prevention from public arena sources with their abilities (CR 8.3.8, 8.3.11). -/
-def arenaArcanePrevention (s : GameState) (p : PlayerId) (firstAvailableId : Nat)
+/-- Collect optional prevention abilities from public sources in the arena (CR 8.3). -/
+def arenaKeywordPrevention (s : GameState) (p : PlayerId) (firstAvailableId : Nat)
     (keywordEffect : KeywordInst → Option ReplacementAction) : List ReplacementEffect :=
   let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
   let matching := sources.flatMap fun source =>
@@ -973,15 +990,22 @@ def arenaArcanePrevention (s : GameState) (p : PlayerId) (firstAvailableId : Nat
 /-- Arcane Barrier offers a resource payment for each applicable keyword (CR 8.3.8). -/
 def arcaneBarrierEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
     List ReplacementEffect :=
-  arenaArcanePrevention s p firstAvailableId fun
+  arenaKeywordPrevention s p firstAvailableId fun
     | .arcaneBarrier (n + 1) => some (.arcaneBarrierPrevent (n + 1))
     | _ => none
 
 /-- Spellvoid offers destruction of its source instead of a resource payment (CR 8.3.11). -/
 def spellvoidEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
     List ReplacementEffect :=
-  arenaArcanePrevention s p firstAvailableId fun
+  arenaKeywordPrevention s p firstAvailableId fun
     | .spellvoid (n + 1) => some (.spellvoidPrevent (n + 1))
+    | _ => none
+
+/-- Collect the affected hero's printed Quell effects for any damage kind (CR 8.3.19). -/
+def quellEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
+    List ReplacementEffect :=
+  arenaKeywordPrevention s p firstAvailableId fun
+    | .quell (n + 1) => some (.quellPrevent (n + 1))
     | _ => none
 
 /-- Resource cost of a paid prevention effect (CR 8.3.8). -/
@@ -1002,7 +1026,9 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let barriers := if kind == .arcane then arcaneBarrierEffects s p firstAvailableId else []
     let nextId := (barriers.getLast?.map (fun effect => effect.id + 1)).getD firstAvailableId
     let spellvoid := if kind == .arcane then spellvoidEffects s p nextId else []
-    let effects := replacements ++ barriers ++ spellvoid
+    let finalId := (spellvoid.getLast?.map (fun effect => effect.id + 1)).getD nextId
+    let quell := quellEffects s p finalId
+    let effects := replacements ++ barriers ++ spellvoid ++ quell
     let proposed : ReplacementState := { event := .damage p kind amount, damageSource := origin, batch }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects proposed)
@@ -1013,9 +1039,11 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       match effect.action with
       | .fixedPrevent _ | .wardPrevent _ | .shieldPrevent _ (some _) => true
       | _ => false
-    let hasSpellvoid := candidates.any fun effect =>
-      match effect.action with | .spellvoidPrevent _ => true | _ => false
-    if batch.isSome || !barriers.isEmpty || hasSpellvoid || (canRequireOrder && candidates.length > 1) then
+    let optionalPrevention := candidates.any fun effect =>
+      match effect.action with
+      | .spellvoidPrevent _ | .quellPrevent _ => true
+      | _ => false
+    if batch.isSome || !barriers.isEmpty || optionalPrevention || (canRequireOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
     else none
 
@@ -1030,7 +1058,7 @@ def nextArcaneBatchFrame (s : GameState) (batch : ArcaneDamageBatch) : List Fram
 /-- Whether public board state presents a possible replacement for arcane damage to a hero. -/
 def hasArcaneReplacement (s : GameState) (target : PlayerId) (amount : Nat) : Bool :=
   !(arcaneBarrierEffects s target).isEmpty || !(spellvoidEffects s target).isEmpty ||
-    (activeDamageReplacements s target).any fun effect =>
+    !(quellEffects s target).isEmpty || (activeDamageReplacements s target).any fun effect =>
       let offer : ReplacementState :=
         { event := .damage target .arcane amount, availResources := (s.poolOf target).totalEnergy }
       effect.controller == target && effect.eligible effect.stage offer

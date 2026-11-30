@@ -69,6 +69,10 @@ inductive KeywordInst where
   | channel (supertype : Supertype)
   /-- The printed resource cost of a Heave end-phase action (CR 8.3). -/
   | heave (resources : Nat)
+  /-- Abilities inherited while this card is a material under another object. -/
+  | material
+  /-- A printed ability that can depend on being chain link four or higher. -/
+  | rupture
   /-- Flip to back face and put into owner's hand (CR 8.3). -/
   | transcend
   /-- Split card may be played for both halves via alternative cost (CR 8.3.38). -/
