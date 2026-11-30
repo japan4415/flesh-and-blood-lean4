@@ -44,9 +44,28 @@ def ELE_235 : CardDef :=
         body := .grant (.nextCardPlayed .attackAction) (.addPower (.const 1)) .thisTurn }] }
     status := .full }
 
+/-- Red Autumn's Touch. -/
+def ELE_128_R : CardDef := { ELE_128_R_meta with status := .full }
+
+/-- Yellow Autumn's Touch. -/
+def ELE_129_Y : CardDef := { ELE_129_Y_meta with status := .full }
+
+/-- Blue Autumn's Touch. -/
+def ELE_130_B : CardDef := { ELE_130_B_meta with status := .full }
+
+/-- Red Winter's Grasp. -/
+def ELE_160_R : CardDef := { ELE_160_R_meta with status := .full }
+
+/-- Yellow Winter's Grasp. -/
+def ELE_161_Y : CardDef := { ELE_161_Y_meta with status := .full }
+
+/-- Blue Winter's Grasp. -/
+def ELE_162_B : CardDef := { ELE_162_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [ELE_189_R, ELE_190_Y, ELE_191_B, ELE_192_R, ELE_193_Y, ELE_194_B, ELE_204, ELE_235]
+  [ELE_128_R, ELE_129_Y, ELE_130_B, ELE_160_R, ELE_161_Y, ELE_162_B,
+   ELE_189_R, ELE_190_Y, ELE_191_B, ELE_192_R, ELE_193_Y, ELE_194_B, ELE_204, ELE_235]
 
 /-- Logical cards first printed in the Tales of Aria release. -/
 def eleCards : List CardDef :=

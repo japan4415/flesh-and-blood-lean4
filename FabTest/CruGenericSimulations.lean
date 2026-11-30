@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughCru
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughCru
 
 /-! # Crucible of War Generic rule simulations -/
 
@@ -416,8 +418,8 @@ private def targetedDefenseScenario (bonus : Int) : Option Bool := do
 
 -- CRU192–CRU193 exercise printed cost, power and defense with no
 -- additional attack effect (CR 5.1, 7.3, 7.5).
-private def basicAttackScenario (power : Int) : Option Bool := do
-  let attack := attackFixture "Test plain resource attack" power 2
+private def basicAttackScenario (id : CardId) (power : Int) : Option Bool := do
+  let attack ← FabCards.throughCruDB.find? id
   let (withAttacker, attacker) ← placeInHand (table [attack]) payer attack
   let (ready, blocker) ← placeInHand withAttacker opponent attack
   let defending ← startAttack ready attacker
@@ -429,8 +431,8 @@ private def basicAttackScenario (power : Int) : Option Bool := do
     linkAttackPower damaged link == power.toNat && link.damageDealt == (power - 3).toNat &&
     damaged.pendingTriggers.isEmpty && (finished.poolOf payer).actionPoints == 0
 
-#guard basicAttackScenario 6 == some true
-#guard basicAttackScenario 5 == some true
+#guard basicAttackScenario ⟨"CRU_192_R"⟩ 6 == some true
+#guard basicAttackScenario ⟨"CRU_193_Y"⟩ 5 == some true
 
 -- CRU197 pays resources and sacrifices the selected token before the draw.
 -- Separate tokens can be spent sequentially in the same turn (CR 5.2, 8.3.5, 8.5.2).

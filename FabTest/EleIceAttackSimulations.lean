@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Ice pressure and combat tokens -/
 
@@ -39,11 +41,12 @@ private def resolveHit (state : GameState) : Option GameState := do
 
 -- ELE157–ELE159 create one token for a hit, while ELE160–ELE162 have
 -- only their printed combat and pitch values. Exercise those on real actions.
-private def printedAttack (power : Int) (pitch : Nat) (encounter blocked : Bool) : Option Bool := do
+private def printedAttack (vanilla : CardId) (power : Int) (pitch : Nat) (encounter blocked : Bool) : Option Bool := do
   let base := strike "Test standard Ice attack" .ice power 2 pitch (if encounter then 2 else 3)
   let reward : Ability := .triggered .onHit false none none
     { body := .prim (.createToken .defendingHero token.id 1) }
-  let card := { base with front := { base.front with abilities := if encounter then [reward] else [] } }
+  let card ← if encounter then some { base with front := { base.front with abilities := [reward] } }
+    else FabCards.throughEleDB.find? vanilla
   let wall := strike "Test full block for Frostbite" .earth 0 0 0 9
   let initial := (board [card, token, wall]).setPool payer { resources := 2 - pitch, actionPoints := 1 }
   let (held, source) ← placeInHand initial payer card
@@ -68,8 +71,8 @@ private def printedAttack (power : Int) (pitch : Nat) (encounter blocked : Bool)
     finished.lifeOf opponent == (if blocked then 30 else 30 - power + Int.ofNat expectedDefense) &&
     (finished.zone (.player opponent .permanent)).length == (if fires then 1 else 0)
 
-#guard [(6, 1), (5, 2), (4, 3)].all fun (power, pitch) =>
-  [true, false].all fun encounter => [true, false].all fun block => printedAttack power pitch encounter block == some true
+#guard [(⟨"ELE_160_R"⟩, 6, 1), (⟨"ELE_161_Y"⟩, 5, 2), (⟨"ELE_162_B"⟩, 4, 3)].all fun (id, power, pitch) =>
+  [true, false].all fun encounter => [true, false].all fun block => printedAttack id power pitch encounter block == some true
 
 -- ELE151–ELE153 reward multiple hits with a one-use attack increase.
 -- ELE163–ELE165 wait for the first qualifying hit, including a weapon.

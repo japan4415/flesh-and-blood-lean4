@@ -185,7 +185,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
   | .modifyCost _ | .modifyPlayCostPerPermanent _ _ => true
-  | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => true
+  | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .forbidDefenseReactionsOnAttack | .allowAttackActionDefendFromArsenal => true
   | .destroySelfToPreventDamage amount => decide (0 < amount)
   | .addToNextArcaneCard amount => amount.wfBool numSlots env hasX

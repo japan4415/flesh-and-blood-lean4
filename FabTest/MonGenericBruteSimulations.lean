@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughMon
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughMon
 
 /-! # Monarch Brute draw, discard, and combat simulations -/
 
@@ -85,9 +87,8 @@ private def meataxeScenario (chooseHigh : Bool) : Option Bool := do
 #guard meataxeScenario false == some true
 
 -- MON226–MON228 can be played and pitched, and have no defense value.
-private def bigTreeScenario (power : Int) (pitch : Nat) (color : ColorStrip) : Option Bool := do
-  let prototype := strike "Test attack without defense" power 2
-  let tree := { prototype with front := { prototype.front with pitch := some pitch, color := some color } }
+private def bigTreeScenario (id : CardId) (power : Int) (pitch : Nat) : Option Bool := do
+  let tree ← FabCards.throughMonDB.find? id
   let ordinary := strike "Test opposing attack" 1 0
   let borrowing := strike "Test attack funded by pitch" 1 pitch
   let deck := table [tree, ordinary, borrowing]
@@ -106,9 +107,9 @@ private def bigTreeScenario (power : Int) (pitch : Nat) (color : ColorStrip) : O
     (paid.zone (.player payer .pitch)).length == 1 && (paid.poolOf payer).resources == 0 &&
     !(legalActions defendingOurs).contains cannotDefend && (runActions defendingOurs [cannotDefend]).isNone
 
-#guard bigTreeScenario 7 1 .red == some true
-#guard bigTreeScenario 6 2 .yellow == some true
-#guard bigTreeScenario 5 3 .blue == some true
+#guard bigTreeScenario ⟨"MON_226_R"⟩ 7 1 == some true
+#guard bigTreeScenario ⟨"MON_227_Y"⟩ 6 2 == some true
+#guard bigTreeScenario ⟨"MON_228_B"⟩ 5 3 == some true
 
 
 -- MON222 applies the base-power amount to the next Brute attack action

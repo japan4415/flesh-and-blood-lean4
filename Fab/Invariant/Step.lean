@@ -1914,7 +1914,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _
     | resolveStack
     | finishResolve _ | combatStep _ _ | gameStateProcess | run _ _ _ _ _
-    | chanceDie6 _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
+    | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
     | arcaneDamage _ _ _ _ _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
       cases actor with
       | player _ => cases kind <;> simp only [List.not_mem_nil, false_and]
@@ -2314,7 +2314,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
-    | chanceDie6 _ _ _ _ _ _ _ =>
+    | chanceDie6 _ _ _ _ _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       exact hlf
     | chooseHandToDeck p pos =>
