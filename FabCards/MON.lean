@@ -1,6 +1,7 @@
 module
 
 public import FabCards.MON.Meta
+public import FabCards.WTR
 
 @[expose] public section
 
@@ -64,9 +65,75 @@ def CHN_006 : CardDef := { CHN_006_meta with status := .full }
 /-- Spell Fray Leggings uses printed Spellvoid. -/
 def PSM_007 : CardDef := { PSM_007_meta with status := .full }
 
+/-- Check the life comparison when the attack is paid and queue the indicated modifier. -/
+def lessLifePlay (card : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard card [.triggered .onPlay false none (some .lessLifeThanOpponent) {
+    body := .grant .self_ modifier .thisChainLink }]
+
+/-- Grant one power to the next weapon attack after this attack hits. -/
+def brandish (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onHit false none none {
+    body := .grant (.nextAttack .weaponAttack) (.addPower (.const 1)) .thisTurn }]
+
+/-- Grant Go Again only when the attack hits. -/
+def overloadAttack (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onHit false none none {
+    body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }]
+
+/-- Adrenaline Rush, red. -/
+def MON_263_R : CardDef :=
+  { lessLifePlay MON_263_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Adrenaline Rush, yellow. -/
+def MON_264_Y : CardDef :=
+  { lessLifePlay MON_264_Y_meta (.addPower (.const 3)) with status := .full }
+
+/-- Adrenaline Rush, blue. -/
+def MON_265_B : CardDef :=
+  { lessLifePlay MON_265_B_meta (.addPower (.const 3)) with status := .full }
+
+/-- Brandish, red. -/
+def MON_269_R : CardDef :=
+  { brandish MON_269_R_meta with status := .full }
+
+/-- Brandish, yellow. -/
+def MON_270_Y : CardDef :=
+  { brandish MON_270_Y_meta with status := .full }
+
+/-- Brandish, blue. -/
+def MON_271_B : CardDef :=
+  { brandish MON_271_B_meta with status := .full }
+
+/-- Overload, red. -/
+def MON_275_R : CardDef :=
+  { overloadAttack MON_275_R_meta with status := .full }
+
+/-- Overload, yellow. -/
+def MON_276_Y : CardDef :=
+  { overloadAttack MON_276_Y_meta with status := .full }
+
+/-- Overload, blue. -/
+def MON_277_B : CardDef :=
+  { overloadAttack MON_277_B_meta with status := .full }
+
+/-- Pound for Pound, red. -/
+def MON_278_R : CardDef :=
+  { lessLifePlay MON_278_R_meta (.grantKeyword .dominate) with status := .full }
+
+/-- Pound for Pound, yellow. -/
+def MON_279_Y : CardDef :=
+  { lessLifePlay MON_279_Y_meta (.grantKeyword .dominate) with status := .full }
+
+/-- Pound for Pound, blue. -/
+def MON_280_B : CardDef :=
+  { lessLifePlay MON_280_B_meta (.grantKeyword .dominate) with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
-  [MON_098_R, MON_099_Y, MON_100_B, MON_101_R, MON_102_Y, MON_103_B,
+  [
+   MON_263_R, MON_264_Y, MON_265_B, MON_269_R, MON_270_Y, MON_271_B,
+   MON_275_R, MON_276_Y, MON_277_B, MON_278_R, MON_279_Y, MON_280_B,
+   MON_098_R, MON_099_Y, MON_100_B, MON_101_R, MON_102_Y, MON_103_B,
    MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_006, CHN_006, PSM_007, MON_092_R, MON_093_Y, MON_094_B]
 
 /-- Logical cards introduced in the Monarch booster and its four launch-day Blitz decks. -/

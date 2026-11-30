@@ -1,5 +1,8 @@
 module
 
+import FabCards.CRU
+meta import FabCards.CRU
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 
@@ -346,21 +349,10 @@ private def hitSuppressingAuraScenario (qualified : Bool) : Option Bool := do
 
 -- CRU029–CRU031 and CRU038–CRU040 motivate expiration and consumption of
 -- class-filtered modifiers on the next attack action (CR 4.3, 6.2, 7.7, 8.3.4).
-private def nextGuardianAttackScenario (cost : Nat) (bonus : Int) (dominated : Bool) :
+private def nextGuardianAttackScenario (aura : CardDef) (bonus : Int) (dominated : Bool) :
     Option Bool := do
   let guardian : List Supertype := [.class_ .guardian]
-  let qualifyingAttack := { CardFilter.attackAction with supertypes := guardian }
-  let modifiers := [.prim (.destroy .self_),
-    .grant (.nextCardPlayed qualifyingAttack) (.addPower (.const bonus)) .thisTurn]
-  let modifiers := if dominated then modifiers ++
-    [.grant (.nextCardPlayed qualifyingAttack) (.grantKeyword .dominate) .thisTurn]
-    else modifiers
-  let aura : CardDef :=
-    { id := ⟨"simulation-next-guardian-attack-aura"⟩
-      front := { name := "Test bonus aura", types := [.action], subtypes := [.aura]
-                 supertypes := guardian, cost := some { actionPoints := 1, resources := cost }
-                 abilities := [.triggered .onStartOfActionPhase false none none
-                   { body := .seqL modifiers }] } }
+  let cost := (aura.front.cost.getD {}).resources
   let attack (name : String) (classes : List Supertype) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.action], subtypes := [.attack], supertypes := classes
@@ -419,12 +411,12 @@ private def nextGuardianAttackScenario (cost : Nat) (bonus : Int) (dominated : B
     options.contains ⟨.player opponent, .defendCard armor⟩ &&
     [genericDamage, firstDamage, secondDamage, expiredDamage] == [4, (4 + bonus).toNat, 4, 4]
 
-#guard nextGuardianAttackScenario 9 10 false == some true
-#guard nextGuardianAttackScenario 9 9 false == some true
-#guard nextGuardianAttackScenario 9 8 false == some true
-#guard nextGuardianAttackScenario 2 3 true == some true
-#guard nextGuardianAttackScenario 2 2 true == some true
-#guard nextGuardianAttackScenario 2 1 true == some true
+#guard nextGuardianAttackScenario FabCards.CRU.CRU_029_R 10 false == some true
+#guard nextGuardianAttackScenario FabCards.CRU.CRU_030_Y 9 false == some true
+#guard nextGuardianAttackScenario FabCards.CRU.CRU_031_B 8 false == some true
+#guard nextGuardianAttackScenario FabCards.CRU.CRU_038_R 3 true == some true
+#guard nextGuardianAttackScenario FabCards.CRU.CRU_039_Y 2 true == some true
+#guard nextGuardianAttackScenario FabCards.CRU.CRU_040_B 1 true == some true
 
 -- CRU032–CRU037 motivate a restriction scoped to the damaged hero's next action phase
 -- (CR 4.3, 6.3.2, 7.5, 8.3.7).

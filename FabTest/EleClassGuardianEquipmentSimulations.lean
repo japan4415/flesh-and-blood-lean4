@@ -1,5 +1,8 @@
 module
 
+import FabCards.ELE
+meta import FabCards.ELE
+
 import FabTest.CruSimulationFixtures
 import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
@@ -29,9 +32,7 @@ private def weapon (name : String) (grants : List Ability := []) : CardDef :=
 -- ELE202 uses a live printed-cost predicate in the pitch zone. A large
 -- card pitched to pay for the weapon also satisfies the predicate.
 private def titan (sufficient : Bool) : Option Bool := do
-  let check := Condition.zoneCountGe .controller .pitch { minCost := some 3 } 1
-  let card := weapon "Test Guardian hammer with a pitch check"
-    [.static_ (some check) .self_ (.addPower (.const 1))]
+  let card := FabCards.ELE.ELE_202
   let pitched : CardDef :=
     { id := ⟨"simulation-guardian-printed-cost-pitch"⟩
       front := { name := "Test card pitched for hammer attack", types := [.action], pitch := some 3,

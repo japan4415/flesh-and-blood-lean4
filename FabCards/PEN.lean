@@ -37,6 +37,25 @@ def PEN_223_Y : CardDef := { sproutStrength PEN_223_Y_meta 2 with status := .ful
 /-- Sprout Strength, blue. -/
 def PEN_224_B : CardDef := { sproutStrength PEN_224_B_meta 1 with status := .full }
 
+/-- A Future Sight creates the printed number of Sigils of Fate. -/
+def futureSight (card : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard card [] (some { body := .prim (.createToken .controller PEN_120_meta.id count) })
+
+/-- Future Sight, red. -/
+def PEN_117_R : CardDef := { futureSight PEN_117_R_meta 3 with status := .full }
+
+/-- Future Sight, yellow. -/
+def PEN_118_Y : CardDef := { futureSight PEN_118_Y_meta 2 with status := .full }
+
+/-- Future Sight, blue. -/
+def PEN_119_B : CardDef := { futureSight PEN_119_B_meta 1 with status := .full }
+
+/-- Sigil of Fate expires when the controller's action phase starts. It opts when it leaves. -/
+def PEN_120 : CardDef := { WTR.draftCard PEN_120_meta [
+  .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) },
+  .triggered .onLeaveArena false none none { body := .prim (.opt .controller 1) }]
+  with status := .full }
+
 /-- Shamanic Shinbones has Arcane Barrier 1. -/
 def PEN_005 : CardDef := { PEN_005_meta with status := .full }
 
@@ -52,7 +71,7 @@ def PEN_110 : CardDef := { PEN_110_meta with status := .full }
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [PEN_005, PEN_016, PEN_093, PEN_110, PEN_219_R, PEN_220_Y, PEN_221_B,
-    PEN_222_R, PEN_223_Y, PEN_224_B]
+    PEN_222_R, PEN_223_Y, PEN_224_B, PEN_117_R, PEN_118_Y, PEN_119_B, PEN_120]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.PEN

@@ -1,5 +1,8 @@
 module
 
+import FabCards.MON
+meta import FabCards.MON
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 import Fab.Invariant.Info
@@ -35,12 +38,8 @@ private def resolveTrigger (state : GameState) : Option GameState := do
 
 -- MON263–MON265 and MON278–MON280 evaluate life when paid, before the
 -- triggered layer resolves. Subsequent life changes do not rewrite the check.
-private def lifeScenario (power : Int) (dominate : Bool) (initialLife : Int) : Option Bool := do
-  let base := strike "Test life comparison attack" power (if dominate then 3 else 2)
-  let effect := if dominate then ContinuousMod.grantKeyword .dominate else .addPower (.const 3)
-  let bounty := Effect.grant .self_ effect .thisChainLink
-  let attack := { base with front := { base.front with abilities :=
-    [.triggered .onPlay false none (some .lessLifeThanOpponent) { body := bounty }] } }
+private def lifeScenario (attack : CardDef) (dominate : Bool) (initialLife : Int) : Option Bool := do
+  let power := attack.front.power.getD 0
   let wall := strike "Test life-comparison defender" 1 0 1
   let (holding, id) ← placeInHand ((table [attack, wall]).setLife payer initialLife) payer attack
   let (withWall, first) ← placeInHand holding opponent wall
@@ -60,16 +59,15 @@ private def lifeScenario (power : Int) (dominate : Bool) (initialLife : Int) : O
     (legalActions blocked).contains (defend second) == !(qualifies && dominate) &&
     hit.lifeOf opponent == 31 - power - bonus
 
-#guard [4, 3, 2].all fun p => [29, 30, 31].all fun life => lifeScenario p false life == some true
-#guard [6, 5, 4].all fun p => [29, 30, 31].all fun life => lifeScenario p true life == some true
+#guard [FabCards.MON.MON_263_R, FabCards.MON.MON_264_Y, FabCards.MON.MON_265_B].all fun card =>
+  [29, 30, 31].all fun life => lifeScenario card false life == some true
+#guard [FabCards.MON.MON_278_R, FabCards.MON.MON_279_Y, FabCards.MON.MON_280_B].all fun card =>
+  [29, 30, 31].all fun life => lifeScenario card true life == some true
 
 -- MON275–MON277 have Dominate throughout defense but grant Go Again only
 -- after a positive hit. The hit trigger can benefit even the one-power version.
-private def overloadScenario (power : Int) (hit : Bool) : Option Bool := do
-  let basic := strike "Test domineering hit attack" power 0
-  let effect := Effect.grant .self_ (.grantKeyword .goAgain) .thisChainLink
-  let attack := { basic with front := { basic.front with keywords := [.dominate], abilities :=
-    [.triggered .onHit false none none { body := effect }] } }
+private def overloadScenario (attack : CardDef) (hit : Bool) : Option Bool := do
+  let power := attack.front.power.getD 0
   let wall := strike "Test full or zero defense" 1 0 (if hit then 0 else 3)
   let (holding, id) ← placeInHand (table [attack, wall]) payer attack
   let (withWall, first) ← placeInHand holding opponent wall
@@ -86,7 +84,8 @@ private def overloadScenario (power : Int) (hit : Bool) : Option Bool := do
     dealt.lifeOf opponent == (if hit then 30 - power else 30) &&
     (resolved.poolOf payer).actionPoints == (if hit then 1 else 0)
 
-#guard [3, 2, 1].all fun p => [true, false].all fun hit => overloadScenario p hit == some true
+#guard [FabCards.MON.MON_275_R, FabCards.MON.MON_276_Y, FabCards.MON.MON_277_B].all fun card =>
+  [true, false].all fun hit => overloadScenario card hit == some true
 
 -- MON272–MON274 grant an optional look only to the attacker. That private
 -- result neither exposes the hand to other observers nor moves the cards.
@@ -183,11 +182,8 @@ private def belittleScenario (power : Int) (reveal take secondColor : Bool) : Op
 
 -- MON269–MON271 grant one bonus to a subsequent weapon attack after a hit.
 -- An intervening attack action does not consume it.
-private def brandishScenario (power : Int) (hit : Bool) : Option Bool := do
-  let reward := Effect.grant (.nextAttack .weaponAttack) (.addPower (.const 1)) .thisTurn
-  let basic := strike "Test weapon follow-up attack" power 1
-  let attack := { basic with front := { basic.front with keywords := [.goAgain], abilities :=
-    [.triggered .onHit false none none { body := reward }] } }
+private def brandishScenario (attack : CardDef) (hit : Bool) : Option Bool := do
+  let power := attack.front.power.getD 0
   let plain := strike "Test intervening attack" 1 0
   let wall := strike "Test defender of first attack" 0 0 3
   let axe : CardDef :=
@@ -219,6 +215,7 @@ private def brandishScenario (power : Int) (hit : Bool) : Option Bool := do
     ordinaryPower == 1 && weaponPower == (if hit then 3 else 2) && finalPower == 2 &&
     done.lifeOf opponent == (if hit then 24 - power else 25)
 
-#guard [3, 2, 1].all fun power => [true, false].all fun hit => brandishScenario power hit == some true
+#guard [FabCards.MON.MON_269_R, FabCards.MON.MON_270_Y, FabCards.MON.MON_271_B].all fun card =>
+  [true, false].all fun hit => brandishScenario card hit == some true
 
 end FabTest.MonGenericTriggerSimulations

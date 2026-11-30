@@ -10,11 +10,16 @@ namespace FabCards.ROS
 
 open Fab FabCards.ROS.Meta
 
-/-- Sigil of Sanctuary uses Arcane Shelter. Its departure trigger is pending. -/
-def ROS_045_B : CardDef := { ROS_045_B_meta with status := .«partial» }
+/-- A departing Sigil creates the corresponding Embodiment. -/
+def sigilEmbodiment (card : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard card [.triggered .onLeaveArena false none none {
+    body := .prim (.createToken .controller token 1) }]
 
-/-- Sigil of Conductivity uses Arcane Shelter. Its departure trigger is pending. -/
-def ROS_088_B : CardDef := { ROS_088_B_meta with status := .«partial» }
+/-- Sigil of Sanctuary creates Embodiment of Earth. -/
+def ROS_045_B : CardDef := { sigilEmbodiment ROS_045_B_meta ELE.ELE_109.id with status := .full }
+
+/-- Sigil of Conductivity creates Embodiment of Lightning. -/
+def ROS_088_B : CardDef := { sigilEmbodiment ROS_088_B_meta ELE.ELE_110.id with status := .full }
 
 /-- Give a Meld card its left effect and the shared Life effect. -/
 def meldWithLife (card : CardDef) (left : Effect) : CardDef :=
