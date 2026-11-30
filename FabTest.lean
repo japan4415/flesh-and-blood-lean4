@@ -78,6 +78,10 @@ public import FabTest.EleDualFusionSimulations
 public import FabTest.EleSharedFusionAttackSimulations
 public import FabTest.EleEmbodimentSimulations
 public import FabTest.EleFrostbiteSimulations
+public import FabTest.ElePulseSimulations
+public import FabTest.EleEarthEquipmentSimulations
+public import FabTest.EleChannelSimulations
+public import FabTest.EleEarthDrawSimulations
 
 /-!
 # FabTest
