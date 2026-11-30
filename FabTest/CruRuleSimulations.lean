@@ -127,12 +127,16 @@ private def observeDiscards (state : GameState) (events : List Event) : List Dis
       return { turn := state.turn, player, power }
     | _ => none
 
+private def hasQualifyingDiscard (turn : Nat) (player : PlayerId)
+    (history : List DiscardObservation) : Bool :=
+  history.any fun entry =>
+    entry.turn == turn && entry.player == player && decide (6 ≤ entry.power)
+
 -- CRU004/005 motivate a condition over the controller's entire current-turn discard history
 -- and granting a keyword to the resulting attack (CR 8.5.5, 8.3.5).
 private def discardGrantsGoAgain (state : GameState) (player : PlayerId)
     (history : List DiscardObservation) : Bool :=
-  let eligible := history.any fun entry =>
-    entry.turn == state.turn && entry.player == player && decide (6 ≤ entry.power)
+  let eligible := hasQualifyingDiscard state.turn player history
   let link : ChainLink :=
     { linkId := ⟨1⟩, attacker := player, defender := opponent
       attackLki := captureLki state ⟨0⟩ player
@@ -278,5 +282,62 @@ private def repeatDeckSearchScenario : Option Bool := do
     fromCombat.lifeOf payer == 5 && ids fromCombat deck == deckCards.map (·.id)
 
 #guard repeatDeckSearchScenario == some true
+
+-- CRU008 motivates two distinct discard conditions: turn history at attack time and the
+-- reason for a specific discard at payment time (CR 5.1.9, 6.6, 8.5.5, 8.5.10).
+private def intimidateOpponent (state : GameState) (source : ObjId) : GameState :=
+  (execPrim state payer source [] (.intimidate .opposingHero)).1
+
+private def attackAfterDiscard (state : GameState) (source : ObjId) (link : ChainLink)
+    (history : List DiscardObservation) : GameState × ChainLink :=
+  if hasQualifyingDiscard state.turn payer history then
+    (intimidateOpponent state source, { link with powerBonus := link.powerBonus + 2 })
+  else (state, link)
+
+private def discardForAttack (state : GameState) (source : ObjId) (events : List Event)
+    (paidFor : Option CardFace) : GameState :=
+  let discarded := events.contains (.discarded payer source)
+  let bruteAttack := paidFor.any fun face =>
+    face.hasType .action && face.hasSubtype .attack && face.supertypes.contains (.class_ .brute)
+  if discarded && bruteAttack then intimidateOpponent state source else state
+
+private def attackAndPaymentDiscardScenario : Option Bool := do
+  let actor : CardDef := { id := ⟨"simulation-discard-trigger"⟩, front := attack 6 }
+  let state : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[actor, payment]⟩, turn := 3
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase }
+  let ready := (state.setLife payer 20).setLife opponent 20
+  let (holding, source) ← placeInHand ready payer actor
+  let (prepared, defendingCard) ← placeInHand holding opponent payment
+  let (discarded, moved, events) ← discardOne prepared payer source
+  let history := observeDiscards discarded events
+  let (withAttack, attackId) ← addObject discarded .combatChain
+    { kind := .card ⟨discarded.nextId⟩ actor.id, owner := payer, controller := payer
+      timestamp := ⟨0⟩ } .top
+  let link : ChainLink :=
+    { linkId := ⟨1⟩, attacker := payer, defender := opponent, attack := some attackId
+      attackLki := captureLki withAttack attackId payer }
+  let (attacking, modified) := attackAfterDiscard withAttack attackId link history
+  let (followingTurn, followingLink) :=
+    attackAfterDiscard { withAttack with turn := 4 } attackId link history
+  let brute : CardFace := { attack 6 with supertypes := [.class_ .brute] }
+  let fromCost := discardForAttack discarded moved events (some brute)
+  let noCost := discardForAttack discarded moved events none
+  let otherClass := discardForAttack discarded moved events (some (attack 6))
+  let nonAttack := discardForAttack discarded moved events (some { brute with subtypes := [] })
+  let otherCard := discardForAttack discarded defendingCard events (some brute)
+  let hand := Zone.player opponent .hand
+  let banished := Zone.player opponent .banished
+  let intimidated (result : GameState) :=
+    (result.zone hand).isEmpty && (result.zone banished).length == 1 &&
+    ((result.zone banished).head?.bind result.obj?).any (·.faceDown) &&
+    result.delayedTriggers.length == 1
+  return linkAttackPower attacking modified == 8 && intimidated attacking &&
+    linkAttackPower followingTurn followingLink == 6 &&
+    followingTurn.zone hand == [defendingCard] &&
+    intimidated fromCost && [noCost, otherClass, nonAttack, otherCard].all
+      (fun unchanged => unchanged.zone hand == [defendingCard])
+
+#guard attackAndPaymentDiscardScenario == some true
 
 end FabTest.CruRuleSimulations
