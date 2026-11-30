@@ -57,6 +57,8 @@ structure CardFace where
   name : String
   /-- Printed supertypes: classes, talents, and/or Generic (CR 2.11). -/
   supertypes : List Supertype := []
+  /-- Alternative printed supertype groups for deck construction (CR 1.1.3b, 2.14.1b). -/
+  hybridSupertypes : Option (List Supertype × List Supertype) := none
   /-- Printed functional card types (CR 2.15). -/
   types : List CardType := []
   /-- Printed subtypes (CR 2.16). -/

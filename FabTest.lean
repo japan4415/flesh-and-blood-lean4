@@ -115,6 +115,8 @@ public import FabTest.UprQuellSimulations
 public import FabTest.DynCatalog
 public import FabTest.DynOpeningSimulations
 public import FabTest.DynFamilySimulations
+public import FabTest.OutCatalog
+public import FabTest.OutOpeningSimulations
 
 /-!
 # FabTest

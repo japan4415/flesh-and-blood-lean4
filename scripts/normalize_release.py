@@ -24,6 +24,11 @@ RELEASES = {
         ("cru", "mon", "ele", "evr", "rvd"),
     ),
     "DYN": ((("DYN", 0, 246),), ("cru", "mon", "ele", "evr", "rvd", "upr")),
+    "OUT": (
+        (("OUT", 0, 238), ("ARA", 1, 29), ("AZL", 1, 30), ("BEN", 1, 26),
+         ("KAT", 1, 26), ("RIP", 1, 30), ("UZU", 1, 31)),
+        ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn"),
+    ),
 }
 
 

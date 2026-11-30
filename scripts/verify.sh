@@ -38,6 +38,8 @@ uv run --no-project scripts/gen_lean.py --check --in data/normalized/upr_cards.j
 
 uv run --no-project scripts/gen_lean.py --check --in data/normalized/dyn_cards.json --out FabCards/DYN/Meta.lean
 
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/out_cards.json --out FabCards/OUT/Meta.lean
+
 step "5/5 rule citations"
 uv run --no-project scripts/cr_citations.py
 

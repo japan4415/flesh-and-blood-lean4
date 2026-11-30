@@ -134,6 +134,11 @@ def DYN_243 : CardDef := { WTR.draftCard DYN_243_meta [
     .activated .action false { actionPoints := 1, resources := 2 }
       [{ cost := .destroySelf }] none true { body := .prim (.draw .controller (.const 1)) }] with status := .full }
 
+/-- Ponder destroys itself and draws a card at the start of its controller's end phase. -/
+def DYN_244 : CardDef := { WTR.draftCard DYN_244_meta [
+    .triggered .onStartOfEndPhase false none none { body := .seqL [
+      .prim (.destroy .self_), .prim (.draw .controller (.const 1)) ] }] with status := .full }
+
 /-- Spellbane Aegis uses printed Spellvoid. -/
 def DYN_246 : CardDef := { DYN_246_meta with status := .full }
 
@@ -143,7 +148,7 @@ def overrides : List CardDef := [DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_2
    DYN_018_B, DYN_019_R, DYN_020_Y, DYN_021_B, DYN_056_R,
    DYN_057_Y, DYN_058_B, DYN_059_R, DYN_060_Y, DYN_061_B,
    DYN_073_R, DYN_074_Y, DYN_075_B, DYN_179_R, DYN_180_Y,
-   DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_243,
+   DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_243, DYN_244,
    DYN_246]
 
 /-- Logical cards first printed in the Dynasty booster. -/

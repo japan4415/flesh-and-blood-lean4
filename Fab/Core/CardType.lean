@@ -94,6 +94,8 @@ inductive Subtype where
   | dagger
   /-- Demon ally subtype (MON: Blasmophet, Ursur). -/
   | demon
+  /-- Disease token subtype. -/
+  | disease
   /-- Dragon ally subtype. -/
   | dragon
   /-- Evo equipment subtype. -/
@@ -130,10 +132,14 @@ inductive Subtype where
   | pitFighter
   /-- Polearm weapon subtype. -/
   | polearm
+  /-- Quiver equipment subtype (CR 8.2.15). -/
+  | quiver
   /-- Rock weapon subtype. -/
   | rock
   /-- Scepter weapon subtype. -/
   | scepter
+  /-- Shuriken subtype. -/
+  | shuriken
   /-- Scythe weapon subtype. -/
   | scythe
   /-- Staff weapon subtype. -/

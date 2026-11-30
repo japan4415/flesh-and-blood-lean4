@@ -88,6 +88,7 @@ SUBTYPE_MAP = {
     "Construct": "construct",
     "Dagger": "dagger",
     "Demon": "demon",
+    "Disease": "disease",
     "Dragon": "dragon",
     "Evo": "evo",
     "Figment": "figment",
@@ -106,8 +107,10 @@ SUBTYPE_MAP = {
     "Pistol": "pistol",
     "Pit-Fighter": "pitFighter",
     "Polearm": "polearm",
+    "Quiver": "quiver",
     "Rock": "rock",
     "Scepter": "scepter",
+    "Shuriken": "shuriken",
     "Scythe": "scythe",
     "Staff": "staff",
     "Sword": "sword",
@@ -120,7 +123,7 @@ SUBTYPE_MAP = {
 PITCH_SUFFIX = {1: ("R", "red"), 2: ("Y", "yellow"), 3: ("B", "blue")}
 
 # Effect keywords (CR 8.5) that the-fab-cube puts in card_keywords but belong in IR Prim.
-EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate"}
+EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate", "Attack Reaction"}
 
 
 def parse_opt_int(val: object) -> int | None:
@@ -188,7 +191,7 @@ def extract_keywords(card: dict) -> list[dict]:
                 result.append({"kind": "overpower"})
         elif kw == "Battleworn":
             result.append({"kind": "battleworn"})
-        elif kw == "Blade Break":
+        elif kw.casefold() == "blade break":
             result.append({"kind": "bladeBreak"})
         elif kw == "Temper":
             result.append({"kind": "temper"})
@@ -204,7 +207,7 @@ def extract_keywords(card: dict) -> list[dict]:
             result.append({"kind": "phantasm"})
         elif kw == "Spectra":
             result.append({"kind": "spectra"})
-        elif kw in ("Material", "Rupture", "Contract", "Ephemeral", "Surge"):
+        elif kw in ("Material", "Rupture", "Contract", "Ephemeral", "Surge", "Stealth"):
             result.append({"kind": kw.lower()})
         elif kw == "Blood Debt":
             result.append({"kind": "bloodDebt"})
@@ -239,6 +242,24 @@ def extract_keywords(card: dict) -> list[dict]:
             raise ValueError(f"Unknown keyword {kw!r} on card {card.get('name')!r}")
 
     return result
+
+
+def hybrid_supertypes(type_text: str, supertypes: list[dict]) -> list[list[dict]] | None:
+    type_box = type_text.partition(" - ")[0]
+    left, slash, right = type_box.partition(" / ")
+    if not slash:
+        return None
+    supertype_labels = CLASS_MAP.keys() | TALENT_MAP.keys() | {"Generic"}
+    groups = [
+        [keyword_supertype(label) for label in part.split() if label in supertype_labels]
+        for part in (left, right)
+    ]
+    reported = groups[0] + groups[1]
+    if not all(groups) or any(value not in supertypes for value in reported) or any(
+        value not in reported for value in supertypes
+    ):
+        raise ValueError(f"Invalid hybrid supertype groups in {type_text!r}")
+    return groups
 
 
 def normalize_card(card: dict) -> dict:
@@ -283,6 +304,8 @@ def normalize_card(card: dict) -> dict:
     variable_defense = card.get("defense") == "*"
 
     card_id = make_card_id(card["primary_print_id"], pitch)
+    type_text = card.get("type_text") or ""
+    hybrid = hybrid_supertypes(type_text, supertypes)
 
     return {
         "card_id": card_id,
@@ -290,6 +313,7 @@ def normalize_card(card: dict) -> dict:
         "primary_print_id": card["primary_print_id"],
         "name": card["name"],
         "supertypes": supertypes,
+        **({"hybrid_supertypes": hybrid} if hybrid is not None else {}),
         "types": card_types,
         "subtypes": subtypes,
         "color": color,
@@ -305,7 +329,7 @@ def normalize_card(card: dict) -> dict:
         "keywords": extract_keywords(card),
         "sets": [card.get("target_set", "WTR")],
         "all_print_sets": card.get("set_ids") or [],
-        "type_text": card.get("type_text") or "",
+        "type_text": type_text,
         "functional_text": text,
         "text_hash": text_hash,
     }
