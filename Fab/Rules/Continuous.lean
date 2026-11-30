@@ -224,6 +224,8 @@ inductive EffectOp where
   | addIntellect (delta : Int)
   /-- Stage 6 (add): permit the weapon's second attack of the turn. -/
   | allowSecondWeaponAttack
+  /-- Stage 6 (restrict): prevent Disease tokens from being created for the affected player. -/
+  | cantCreateDiseaseTokens
 deriving DecidableEq, Repr
 
 /-- Which of the 8 stages an `EffectOp` belongs to (CR 6.3.2). -/
@@ -236,7 +238,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens
   | .addTokenCreation _ _ | .addToNextArcaneCard _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
@@ -247,7 +249,8 @@ def EffectOp.stage : EffectOp → EffectStage
 def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .add
-  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal => .restrict
+  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
+  | .cantCreateDiseaseTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
   | .mulPower _ | .divPower _ => .mulDiv
@@ -291,7 +294,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens
   | .addTokenCreation _ _ | .addToNextArcaneCard _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
@@ -359,6 +362,8 @@ inductive EffectTarget where
   | arsenalCard (id : ObjId)
   /-- Applies to each paid attack matching the filter while the effect is active. -/
   | allAttacks (filter : CardFilter)
+  /-- Applies to cards defending one identified attack, while its link is active. -/
+  | attackDefenders (attack : ObjId)
 deriving DecidableEq, Repr
 
 /-- Whether `target` currently matches object `id` with derived characteristics `c`. -/
@@ -368,7 +373,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .arsenalCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextDefend _ | .allAttacks _ => false
+  | .nextDefend _ | .allAttacks _ | .attackDefenders _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && !filter.isWeaponAttack &&
       cardFaceMatches filter {

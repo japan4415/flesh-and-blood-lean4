@@ -1091,6 +1091,8 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         { trigger with effect := .grant (.firstActionNextTurn (.seated link.defender)) mod dur }
       | .prim (.discardChoice .defendingHero filter count) =>
         { trigger with effect := .prim (.discardChoice (.seated link.defender) filter count) }
+      | .prim (.createToken .defendingHero token count) =>
+        { trigger with effect := .prim (.createToken (.seated link.defender) token count) }
       | .prim (.destroyArsenal .defendingHero) =>
         { trigger with effect := .prim (.destroyArsenal (.seated link.defender)) }
       | .prim (.loseLife .defendingHero amount) =>
@@ -1361,8 +1363,25 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
   if (s.obj? source).any (·.faceDown) || (s.characteristics source).any (·.abilitiesLost) then []
   else
     let abilities := ((s.objectFace? source).map (·.abilities)).getD []
-    matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
-      trigger == .onDefend && condition.all (evalCondition s defender source fromArsenal)
+    let link := s.combat.bind CombatChain.activeLink?
+    let matchesDefense : Trigger → Bool
+      | .onDefend => true
+      | .onDefendAttack criterion => link.any fun attack =>
+        match criterion with
+        | .attackerUsedReaction => attack.attackReactionUsed
+        | .attackKeyword keyword => linkHasKeyword s attack keyword
+        | .attackAboveBasePower =>
+          let live := (attack.attackSource.or attack.attack).bind s.characteristics
+          let base := (live.bind (·.basePower)).or attack.attackLki.power |>.getD 0
+          Int.ofNat (linkAttackPower s attack) > base
+      | _ => false
+    let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
+      matchesDefense trigger && condition.all (evalCondition s defender source fromArsenal)
+    triggers.map fun (trigger, once) =>
+      match trigger.effect, link with
+      | .prim (.createToken .attackingHero token count), some attack =>
+        ({ trigger with effect := .prim (.createToken (.seated attack.attacker) token count) }, once)
+      | _, _ => (trigger, once)
 
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
 def defenseReactionTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
@@ -1474,6 +1493,12 @@ def bindNextArcaneCard (effects : List ContinuousEffect) (p : PlayerId)
 def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p : PlayerId) : Bool :=
   effect.target == .player p && !effect.waitsForNextTurn && effect.op == .nextNonAttackActionGoAgain
 
+/-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
+def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool) : Option CombatChain :=
+  if !isAttackReaction then s.combat else
+    s.combat.map fun chain => chain.updateActiveLink fun link =>
+      if link.attacker == p then { link with attackReactionUsed := true } else link
+
 /-- Finalize a paid layer, then stack triggers queued during play and return priority (CR 5.1.10, 6.6.6). -/
 def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
@@ -1560,6 +1585,7 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.phys?.isSome then (s.objectFace? layerId).bind (·.color) else none
   { s with
+    combat := combatAfterPayment s p (card.any (fun definition => definition.front.hasType .attackReaction))
     activeEffects := effects
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := waiting
@@ -1753,7 +1779,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitchForCost s p cost) then
     let payment : ActivationPayment :=
       { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
-        removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·) }
+        removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
+        isAttackReaction := speed == .attackReaction }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
   else none
 
@@ -1820,6 +1847,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let finished := if isWeaponAttack then
       finishPaidPlay paid p layerId false none rest
     else { paid with
+      combat := combatAfterPayment paid p payment.isAttackReaction
       activatedThisTurn := uses
       activeEffects := if payment.isAction then effectsAfterPayingAction paid.activeEffects p
         else paid.activeEffects

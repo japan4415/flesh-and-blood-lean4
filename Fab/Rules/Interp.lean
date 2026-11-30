@@ -202,6 +202,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
         (s.characteristics hero).any (·.supertypes.contains supertype)
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
+  | .attackReactionUsedOnLink =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link => link.attacker == ctrl && link.attackReactionUsed)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .sourceInArena =>
     (s.locate src).any fun
@@ -281,9 +283,11 @@ def createTokens (s : GameState) (p : PlayerId) (tokId : CardId) : Nat → GameS
     | some (s1, _) => createTokens s1 p tokId n
     | none => s
 
-/-- Apply one addition per active effect to a nonempty token creation batch (CR 6.4). -/
+/-- Apply creation restrictions and additions to the requested token batch (CR 6.4). -/
 def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount : Nat) : Nat :=
-  if amount == 0 then 0 else
+  let diseaseForbidden := s.activeEffects.any fun effect =>
+    effect.target == .player p && effect.op == .cantCreateDiseaseTokens && !effect.waitsForNextTurn
+  if amount == 0 || (diseaseForbidden && (s.cards.find? token).any (·.front.hasSubtype .disease)) then 0 else
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
       | .player player, .addTokenCreation id extra =>
@@ -1662,6 +1666,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := .player player .deck, reveal := false, mayFail := false
         shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom cards.length) }
     (s, [], if cards.isEmpty then [] else [.chooseShuffleCards player cards.length cards [] false (some choice)])
+  | .createDistinctTokenCopies sourceController targetController subtype =>
+    let source := evalPlayerRef s ctrl sourceController
+    let target := evalPlayerRef s ctrl targetController
+    let tokens := ((activationArenaZones s).flatMap s.zone).filterMap fun id => do
+      let obj ← s.obj? id
+      let .token tokenId := obj.kind | none
+      let chars ← s.characteristics id
+      if !obj.faceDown && chars.controller == source && chars.subtypes.contains subtype then
+        some (chars.name, tokenId)
+      else none
+    let distinct := tokens.eraseDupsBy (fun first second => first.1 == second.1)
+    let copies := distinct.map fun (_, id) => Effect.prim (.createToken (.seated target) id 1)
+    (s, [], if copies.isEmpty then [] else [.run ctrl src false [] copies])
   | .revealTopPairToHand pref first second =>
     let player := evalPlayerRef s ctrl pref
     let top := (s.zone (.player player .deck)).take 2
@@ -2044,7 +2061,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ =>
+  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -2388,7 +2405,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ =>
+  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
@@ -2481,20 +2498,24 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _, _, _, _ => none
 
 /-- Put a resolving defense reaction's self-granted defense on the card (CR 5.3.4, 6.3.2h). -/
-def defenseReactionGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
+def linkDefenseGrant (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) :
     Option ContinuousEffect := do
   let .addDefense delta := mod | none
-  if dur != .thisChainLink || !scope.isSelf || s.locate src != some .stack then none else
-    let face ← s.objectFace? src
-    if !face.hasType .defenseReaction then none else
-      some { id := s.nextTimestamp
-             source := src
-             controller := ctrl
-             target := .obj src
-             op := .addDefense (evalNumExpr s ctrl env delta (some src))
-             duration := dur
-             timestamp := ⟨s.nextTimestamp⟩ }
+  if dur != .thisChainLink then none else
+    let target ← match scope with
+      | .defendingCards => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map EffectTarget.attackDefenders
+      | _ => do
+        let face ← s.objectFace? src
+        if scope.isSelf && s.locate src == some .stack && face.hasType .defenseReaction then some (.obj src)
+        else none
+    some { id := s.nextTimestamp
+           source := src
+           controller := ctrl
+           target
+           op := .addDefense (evalNumExpr s ctrl env delta (some src))
+           duration := dur
+           timestamp := ⟨s.nextTimestamp⟩ }
 
 /-- Recheck the identity and eligibility of the declared attack before applying a targeted effect. -/
 def declaredAttackStillMatches (s : GameState) (src : ObjId) (link : ChainLink) : Bool :=
@@ -2524,7 +2545,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) : GameState :=
   if let some (target, info) := modifyPendingAction s ctrl src env scope mod dur then
     { s with layerMeta := s.layerMeta.insert target.n info }
-  else if let some effect := defenseReactionGrant s ctrl src env scope mod dur then
+  else if let some effect := linkDefenseGrant s ctrl src env scope mod dur then
     { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
   else match dur, s.combat with
   | .thisChainLink, some cc =>
@@ -2606,6 +2627,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addIntellect d => some (.addIntellect d)
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
+      | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
       | .onlyPlayFromArsenal =>
         match scope with
         | .player _ => some .onlyPlayFromArsenal
@@ -2662,7 +2684,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain =>
           .player (evalPlayerRef s ctrl player)
-        | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest =>
+        | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
+        | .player player, .cantCreateDiseaseTokens =>
           .player (evalPlayerRef s ctrl player)
         | .hero player, .addIntellect _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))

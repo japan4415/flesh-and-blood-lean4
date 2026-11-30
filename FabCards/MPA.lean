@@ -10,6 +10,12 @@ namespace FabCards.MPA
 
 open Fab FabCards.MPA.Meta
 
+/-- Plague Mask protects its controller against Disease creation for the rest of the turn. -/
+def AMO_003 : CardDef :=
+  { WTR.draftCard AMO_003_meta [.activated .instant false {} [{ cost := .destroySelf }]
+      none false { body := .grant (.player .controller) .cantCreateDiseaseTokens .thisTurn }]
+    with status := .full }
+
 /-- Apply the printed power or Go Again modifier while the corresponding hero is infected. -/
 def infectionModifier (base : CardDef) (condition : Condition) (modifier : ContinuousMod) : CardDef :=
   WTR.draftCard base [.static_ (some condition) .self_ modifier]
@@ -92,6 +98,31 @@ def MPA_058_B : CardDef :=
         (.unlessPayResources .defendingHero 3 (.prim (.dealDamage .generic .defendingHero (.const 2)))) .nop })
     with status := .full }
 
+/-- Weaken the infected defender's defending cards for the current attack. -/
+def MPA_059_B : CardDef :=
+  { WTR.draftCard MPA_059_B_meta [] (some {
+      body := .ifThen .activeDefenderInfected
+        (.grant .defendingCards (.addDefense (.const (-1))) .thisChainLink) .nop }) with status := .full }
+
+/-- Viral Accelerant copies one of each Disease name to the defending hero. -/
+def MPA_063_B : CardDef :=
+  { WTR.draftCard MPA_063_B_meta [] (some {
+      body := .prim (.createDistinctTokenCopies .controller .defendingHero .disease) }) with status := .full }
+
+/-- If the attacker used an attack reaction, infect the hero hit by the attack. -/
+def sneakingDisease (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some .attackReactionUsedOnLink) {
+    body := .prim (.createToken .defendingHero token 1) }]
+
+/-- Sneaking Exhaustion gives the defender Inertia after a paid attack reaction. -/
+def MPA_043_R : CardDef := { sneakingDisease MPA_043_R_meta OUT.Meta.OUT_236_meta.id with status := .full }
+
+/-- Sneaking Rot gives the defender Bloodrot Pox after a paid attack reaction. -/
+def MPA_044_R : CardDef := { sneakingDisease MPA_044_R_meta OUT.Meta.OUT_234_meta.id with status := .full }
+
+/-- Sneaking Weakness gives the defender Frailty after a paid attack reaction. -/
+def MPA_045_R : CardDef := { sneakingDisease MPA_045_R_meta OUT.Meta.OUT_235_meta.id with status := .full }
+
 /-- A hit on an Assassin hero creates the specified Disease under that hero's control. -/
 def spawnDisease (base : CardDef) (token : CardId) : CardDef :=
   WTR.draftCard base [.triggered .onHitHero false none (some (.activeDefenderSupertype (.class_ .assassin))) {
@@ -132,9 +163,11 @@ def AMO_019_R : CardDef :=
 
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  AMO_003,
   MPA_036_R, MPA_037_Y, MPA_038_B, MPA_040_R, MPA_041_Y, MPA_042_B,
   MPA_073_R, MPA_074_Y, MPA_075_B, MPA_076_R, MPA_077_Y, MPA_078_B,
-  MPA_057_B, MPA_058_B, MPA_082_R, MPA_083_Y, MPA_084_B, MPA_100_R, MPA_101_R, MPA_102_R,
+  MPA_043_R, MPA_044_R, MPA_045_R, MPA_057_B, MPA_058_B, MPA_059_B, MPA_063_B,
+  MPA_082_R, MPA_083_Y, MPA_084_B, MPA_100_R, MPA_101_R, MPA_102_R,
   MPA_137, MPA_138, MPA_139, MPA_140, AMO_019_R]
 
 /-- Logical cards first printed in Mastery Pack Assassin and the Armory deck. -/
