@@ -196,6 +196,11 @@ def equipZoneIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .head) ++ s.zone (.player p .chest) ++
   s.zone (.player p .arms) ++ s.zone (.player p .legs)
 
+/-- Off-hand equipment is installed in a weapon slot and can defend (CR 3.16, 7.3.2). -/
+def offHandDefenders (s : GameState) (p : PlayerId) : List ObjId :=
+  (s.zone (.player p .weapon)).filter fun id =>
+    (s.objectFace? id).any (fun face => face.hasType .equipment && face.hasSubtype .offHand)
+
 /-- Whether an active permission allows this player to defend from their arsenal (CR 7.3.2). -/
 def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
   s.activeEffects.any fun effect =>
@@ -203,7 +208,7 @@ def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
 
 /-- Candidate defenders from the hand, equipment slots, and a permitted arsenal (CR 7.3.2). -/
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  (s.zone (.player p .hand) ++ equipZoneIds s p) ++
+  (s.zone (.player p .hand) ++ equipZoneIds s p ++ offHandDefenders s p) ++
     (if canDefendFromArsenal s p then s.zone (.player p .arsenal) else [])
 
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step

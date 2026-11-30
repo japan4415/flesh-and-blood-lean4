@@ -537,10 +537,12 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : defendCandidateIds s1 p = defendCandidateIds s2 p := by
-  unfold defendCandidateIds equipZoneIds canDefendFromArsenal
+  have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  unfold defendCandidateIds equipZoneIds offHandDefenders canDefendFromArsenal
   rw [h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]),
     h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl,
-    h.activeEffects, h.visibleZones (.player p .arsenal) (by simp [Zone.isSecretTo])]
+    h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects,
+    h.visibleZones (.player p .arsenal) (by simp [Zone.isSecretTo])]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canDefendWith s link p id`. -/
 theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}

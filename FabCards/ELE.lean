@@ -7,9 +7,50 @@ public import FabCards.ELE.Meta
 namespace FabCards.ELE
 
 open Fab
+open FabCards.ELE.Meta
+
+/-- Attach the arsenal-dependent effect shared by the three print colors. -/
+def lightningSurge (base : CardDef) : CardDef :=
+  { base with
+    front := { base.front with playEffect := some {
+      body := .ifThen .playedFromArsenal (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop } } }
+
+/-- Red Lightning Surge. -/
+def ELE_189_R : CardDef := { lightningSurge ELE_189_R_meta with status := .full }
+
+/-- Yellow Lightning Surge. -/
+def ELE_190_Y : CardDef := { lightningSurge ELE_190_Y_meta with status := .full }
+
+/-- Blue Lightning Surge. -/
+def ELE_191_B : CardDef := { lightningSurge ELE_191_B_meta with status := .full }
+
+/-- Red Heaven's Claws. -/
+def ELE_192_R : CardDef := { ELE_192_R_meta with status := .full }
+
+/-- Yellow Heaven's Claws. -/
+def ELE_193_Y : CardDef := { ELE_193_Y_meta with status := .full }
+
+/-- Blue Heaven's Claws. -/
+def ELE_194_B : CardDef := { ELE_194_B_meta with status := .full }
+
+/-- Rotten Old Buckler uses the standard off-hand defense and Blade Break rules. -/
+def ELE_204 : CardDef := { ELE_204_meta with status := .full }
+
+/-- Cracker Jax boosts the next attack action card. -/
+def ELE_235 : CardDef :=
+  { ELE_235_meta with
+    front := { ELE_235_meta.front with
+      abilities := [.activated .action false {} [{ cost := .destroySelf }] none true {
+        body := .grant (.nextCardPlayed .attackAction) (.addPower (.const 1)) .thisTurn }] }
+    status := .full }
+
+/-- Card definitions with behavior available in the simulation database. -/
+def overrides : List CardDef :=
+  [ELE_189_R, ELE_190_Y, ELE_191_B, ELE_192_R, ELE_193_Y, ELE_194_B, ELE_204, ELE_235]
 
 /-- Logical cards first printed in the Tales of Aria release. -/
-def eleCards : List CardDef := Meta.allMeta
+def eleCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.ELE
 

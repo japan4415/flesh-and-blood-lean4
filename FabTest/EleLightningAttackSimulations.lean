@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Lightning attack values and targets -/
 
@@ -75,11 +77,8 @@ private def press (bonus : Int) (defender cheap moves : Bool) : Option Bool := d
   [true, false].all fun moves => press bonus defender cheap moves == some true
 
 -- ELE189–ELE191 gain Go Again only when played from arsenal.
-private def surge (power : Int) (pitch : Nat) (arsenal : Bool) : Option Bool := do
-  let base := strike "Test origin-dependent Lightning attack" power 2 0 pitch
-  let body : Effect :=
-    .ifThen .playedFromArsenal (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop
-  let card := { base with front := { base.front with playEffect := some { body } } }
+private def surge (id : CardId) (power : Int) (arsenal : Bool) : Option Bool := do
+  let card ← FabCards.throughEleDB.find? id
   let zone := if arsenal then ZoneKind.arsenal else .hand
   let (ready, source) ← placeCard (board [card]) payer zone card
   let defending ← begin ready source
@@ -90,12 +89,12 @@ private def surge (power : Int) (pitch : Nat) (arsenal : Bool) : Option Bool := 
     (finished.poolOf payer).actionPoints == (if arsenal then 1 else 0) &&
     (finished.poolOf payer).resources == 4
 
-#guard [(4, 1), (3, 2), (2, 3)].all fun (power, pitch) => [true, false].all fun arsenal =>
-  surge power pitch arsenal == some true
+#guard [(⟨"ELE_189_R"⟩, 4), (⟨"ELE_190_Y"⟩, 3), (⟨"ELE_191_B"⟩, 2)].all fun (id, power) =>
+  [true, false].all fun arsenal => surge id power arsenal == some true
 
 -- ELE192–ELE194 exercise the printed pitch, attack and defense values.
-private def claws (power : Int) (pitch : Nat) : Option Bool := do
-  let card := strike "Test Lightning vanilla attack" power 3 1 pitch
+private def claws (id : CardId) (power : Int) (pitch : Nat) : Option Bool := do
+  let card ← FabCards.throughEleDB.find? id
   let (held, source) ← placeInHand ((board [card]).setPool payer { actionPoints := 1 }) payer card
   let (withPitch, resource) ← placeInHand held payer card
   let (ready, block) ← placeInHand withPitch opponent card
@@ -110,6 +109,7 @@ private def claws (power : Int) (pitch : Nat) : Option Bool := do
     linkAttackPower hit link == power.toNat && linkTotalDefense hit link == 3 &&
     hit.lifeOf opponent == 33 - power && link.hit == (power > 3)
 
-#guard [(5, 1), (4, 2), (3, 3)].all fun (power, pitch) => claws power pitch == some true
+#guard [(⟨"ELE_192_R"⟩, 5, 1), (⟨"ELE_193_Y"⟩, 4, 2), (⟨"ELE_194_B"⟩, 3, 3)].all
+  fun (id, power, pitch) => claws id power pitch == some true
 
 end FabTest.EleLightningAttackSimulations

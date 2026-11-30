@@ -93,6 +93,13 @@ public import FabTest.EleLightningTimingSimulations
 public import FabTest.EleLightningAttackSimulations
 public import FabTest.EleLightningDamageSimulations
 public import FabTest.EleLightningChainSimulations
+public import FabTest.EleClassGuardianEquipmentSimulations
+public import FabTest.EleClassGuardianAttackSimulations
+public import FabTest.EleClassRangerArsenalSimulations
+public import FabTest.EleClassRangerHitSimulations
+public import FabTest.EleClassRunebladeWeaponSimulations
+public import FabTest.EleClassRunebladeReactionSimulations
+public import FabTest.EleGenericEquipmentSimulations
 
 /-!
 # FabTest
