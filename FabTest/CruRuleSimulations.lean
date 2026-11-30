@@ -471,12 +471,12 @@ private def discardCostAndDefenderCount (power : Int) : Option Bool := do
 
 #guard ([7, 6, 5] : List Int).all fun power => discardCostAndDefenderCount power == some true
 
-private def attackFollowingDiscard (power discardedPower : Int) :
+private def attackFollowingDiscard (power discardedPower : Int) (cost : Nat) :
     Option (GameState × List DiscardObservation) := do
   let attacker : CardDef :=
     { id := ⟨"simulation-history-attack"⟩
       front := { attack power with
-        cost := some { actionPoints := 1, resources := 2 }, defense := some 3 } }
+        cost := some { actionPoints := 1, resources := cost }, defense := some 3 } }
   let discarded : CardDef :=
     { id := ⟨"simulation-history-cost"⟩, front := attack discardedPower }
   let state : GameState :=
@@ -485,7 +485,7 @@ private def attackFollowingDiscard (power discardedPower : Int) :
       turn := 3, turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
       pending := [.priority payer 0] }
   let ready := ((state.setLife payer 20).setLife opponent 20).setPool payer
-    { actionPoints := 1, resources := 2 }
+    { actionPoints := 1, resources := cost }
   let (holding, card) ← placeInHand ready payer discarded
   let (afterDiscard, _, events) ← discardOne holding payer card
   let history := observeDiscards afterDiscard events
@@ -497,7 +497,7 @@ private def attackFollowingDiscard (power discardedPower : Int) :
 -- CRU013–015 motivate applying a discard-gated defense restriction (CR 7.3.2, 8.3.4).
 private def discardDominate (power discardedPower : Int) (nextTurn : Bool)
     (expected : Bool) : Option Bool := do
-  let (defending, history) ← attackFollowingDiscard power discardedPower
+  let (defending, history) ← attackFollowingDiscard power discardedPower 2
   let current := if nextTurn then { defending with turn := defending.turn + 1 } else defending
   let qualified := hasQualifyingDiscard current.turn payer history
   let begun := if qualified then grantActiveAttack current .dominate else current
@@ -517,5 +517,31 @@ private def discardDominate (power discardedPower : Int) (nextTurn : Bool)
   discardDominate power 6 false true == some true &&
   discardDominate power 5 false false == some true &&
   discardDominate power 6 true false == some true
+
+-- CRU016–018 motivate a discard-gated modifier to power rather than base power (CR 6.3.2h).
+private def discardPower (power discardedPower : Int) (nextTurn : Bool) (bonus : Nat) :
+    Option Bool := do
+  let (defending, history) ← attackFollowingDiscard power discardedPower 3
+  let current := if nextTurn then { defending with turn := defending.turn + 1 } else defending
+  let link ← current.combat.bind CombatChain.activeLink?
+  let id ← link.attack
+  let effect : ContinuousEffect :=
+    { id := current.nextTimestamp, source := id, controller := payer, target := .obj id
+      op := .addPower 1, duration := .thisChainLink, timestamp := ⟨current.nextTimestamp⟩ }
+  let ready := if hasQualifyingDiscard current.turn payer history then
+    { current with activeEffects := current.activeEffects ++ [effect]
+                   nextTimestamp := current.nextTimestamp + 1 }
+  else current
+  let derived ← ready.characteristics id
+  let resolved ← runActions ready (⟨.player opponent, .defendDone⟩ ::
+    (passBoth ++ passBoth ++ passBoth))
+  return derived.basePower == some power && linkAttackPower ready link == power.toNat + bonus &&
+    (ready.poolOf payer).resources == 0 &&
+    ready.lifeOf opponent - resolved.lifeOf opponent == power + Int.ofNat bonus
+
+#guard ([7, 6, 5] : List Int).all fun power =>
+  discardPower power 6 false 1 == some true &&
+  discardPower power 5 false 0 == some true &&
+  discardPower power 6 true 0 == some true
 
 end FabTest.CruRuleSimulations
