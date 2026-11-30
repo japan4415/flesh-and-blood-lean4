@@ -42,6 +42,7 @@ public import FabTest.MonWarriorSimulations
 public import FabTest.MonLightSimulations
 public import FabTest.MonLightEquipmentSimulations
 public import FabTest.MonWeaponSimulations
+public import FabTest.MonBruteBanishSimulations
 
 /-!
 # FabTest
