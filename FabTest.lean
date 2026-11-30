@@ -31,6 +31,7 @@ public import FabTest.CruWarriorSimulations
 public import FabTest.CruHeroSimulations
 public import FabTest.CruMechanologistSimulations
 public import FabTest.CruRangerSimulations
+public import FabTest.CruRunebladeSimulations
 
 /-!
 # FabTest
