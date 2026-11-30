@@ -196,7 +196,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .conditionalPower c _ => c.wfBool numSlots
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true
-  | .cantDrawCards | .onlyPlayFromArsenal => true
+  | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal => true
   | .additionalWeaponAttack => true
   | .doubleDamageToHero => true
   | .playableFromBanished => true

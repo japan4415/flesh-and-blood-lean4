@@ -197,6 +197,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   stackPlayFromArsenal : s1.stackPlayFromArsenal = s2.stackPlayFromArsenal
   /-- Same public history of non-attack action plays this turn. -/
   nonAttackActionsThisTurn : s1.nonAttackActionsThisTurn = s2.nonAttackActionsThisTurn
+  /-- Same public history of paid attack action cards. -/
+  attackActionCardsPlayedThisTurn : s1.attackActionCardsPlayedThisTurn = s2.attackActionCardsPlayedThisTurn
   /-- Same public weapon hit history. -/
   weaponHitsThisTurn : s1.weaponHitsThisTurn = s2.weaponHitsThisTurn
   /-- Same public history of paid boost costs this turn. -/
@@ -495,7 +497,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         first
         | rfl
         | simp only [activationConditionMet, hasWeaponHitThisTurn,
-            h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn]
+            h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
+            h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn]
   have ha : s1.zone (.player p .arsenal) = s2.zone (.player p .arsenal) :=
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have hturn : canTurnArsenalCardFaceUp s1 p = canTurnArsenalCardFaceUp s2 p := by
@@ -785,6 +788,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold GameState.stackPlayFromArsenal GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl,
+      attackActionCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
         have hne : z ≠ .player q .deck := by
           intro he; subst he; simp [Zone.isSecretTo] at hns
@@ -839,6 +843,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         unfold GameState.stackPlayFromArsenal
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl,
+      attackActionCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
         have hnez : z ≠ .player q .hand := by
           intro he; subst he; simp [Zone.isSecretTo, hne] at hns

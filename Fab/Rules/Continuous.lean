@@ -170,6 +170,8 @@ inductive EffectOp where
   | loseAllAbilities
   /-- Player restriction checked when a draw would occur (CR 8.5.6). -/
   | cantDrawCards
+  /-- Player restriction checked when life would be gained during an action phase. -/
+  | cantGainLife
   /-- Player restriction removes and prohibits Go Again during the affected action phase. -/
   | cantGainGoAgain
   /-- The affected player can pay for this many more actions. -/
@@ -230,7 +232,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
   | .addTokenCreation _ _ | .addToNextArcaneCard _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
@@ -241,7 +243,7 @@ def EffectOp.stage : EffectOp → EffectStage
 def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
   | .allowAttackActionDefendFromArsenal => .add
-  | .lockPower | .cantDrawCards | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal => .restrict
+  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
   | .mulPower _ | .divPower _ => .mulDiv
@@ -285,7 +287,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .cantDrawCards | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
   | .addTokenCreation _ _ | .addToNextArcaneCard _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
