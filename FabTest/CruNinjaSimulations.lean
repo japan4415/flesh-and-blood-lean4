@@ -19,6 +19,12 @@ private def combatBoard (cards : List CardDef) : GameState :=
 private def beginAttack (state : GameState) (attack : ActionKind) : Option GameState :=
   runActions state (⟨.player payer, attack⟩ :: (passBoth ++ passBoth))
 
+private def resolveOnlyTrigger (state : GameState) : Option GameState := do
+  let [trigger] ← some state.pendingTriggers | none
+  if trigger.controller != payer then none else
+    runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+
 private def handDefenseAgainstSmallAttacks (state : GameState) (hero : PlayerId)
     (link : ChainLink) (card : ObjId) : Bool :=
   canDefendWith state link link.defender card &&
@@ -68,8 +74,7 @@ private def firstAttackActionHitScenario : Option Bool := do
   let weaponHit ← runActions defendingWeapon finish
   let hit ← runActions defending finish
   let trigger ← hit.pendingTriggers.head?
-  let ordered ← runActions hit ([⟨.player payer, .pickTriggerStart payer⟩,
-    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+  let ordered ← resolveOnlyTrigger hit
   let resolved ← runActions ordered passBoth
   let nextWeapon ← beginAttack resolved (.attackWeapon weaponId)
   let nextWeaponLink ← nextWeapon.combat.bind CombatChain.activeLink?
@@ -159,5 +164,183 @@ private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
 #guard delayedWeaponBreakScenario 2 2 0 0 false == some true
 #guard delayedWeaponBreakScenario 3 2 1 0 false == some true
 #guard delayedWeaponBreakScenario 3 0 0 2 false == some true
+
+-- CRU053 motivates a voluntary destruction on a qualifying hit, with a turn-long
+-- grant that can apply to the attack that just hit (CR 6.6, 7.5, 8.3.5, 8.3.6).
+private def grantComboGoAgain (state : GameState) (source : ObjId) (turn : Nat) : GameState :=
+  if state.turn != turn then state else
+  match state.combat.bind CombatChain.activeLink? with
+  | some link =>
+    let controlledAction := (link.attack.bind state.characteristics).any fun chars =>
+      chars.controller == payer && chars.types.contains .action && chars.subtypes.contains .attack
+    if link.attackSource.isNone && controlledAction && linkHasKeyword state link .combo then
+      applyChainLinkMod state payer source [] (.obj .currentAttack) (.grantKeyword .goAgain)
+        .thisChainLink
+    else state
+  | none => state
+
+private def resolveComboEquipment (state : GameState) (source : ObjId) (accept : Bool) :
+    GameState × Option Nat :=
+  let qualified := (state.combat.bind CombatChain.activeLink?).any fun link =>
+    attackActionHitController? state link == some payer &&
+      (link.attack.bind state.characteristics).any (fun chars =>
+        chars.supertypes.contains (.class_ .ninja))
+  if !qualified || !accept || !(state.zone (.player payer .legs)).contains source then (state, none)
+  else
+    let (destroyed, _) := destroyManyObjs state [source]
+    (grantComboGoAgain destroyed source state.turn, some state.turn)
+
+private def comboEquipmentScenario (ninja combo hit accept : Bool) : Option Bool := do
+  let boots : CardDef :=
+    { id := ⟨"simulation-combo-equipment"⟩
+      front := { name := "Test combo equipment", types := [.equipment], subtypes := [.legs]
+                 defense := some 1, keywords := [.battleworn] } }
+  let attack (name : String) (isNinja hasCombo : Bool) : CardDef :=
+    { id := ⟨name⟩
+      front := { name, types := [.action], subtypes := [.attack], power := some 2
+                 supertypes := if isNinja then [.class_ .ninja] else []
+                 keywords := if hasCombo then [.combo] else []
+                 cost := some { actionPoints := 1 } } }
+  let current := attack "Test current strike" ninja combo
+  let next := attack "Test later combo" false true
+  let plain := attack "Test later normal strike" true false
+  let (equipped, source) ← placeCard (combatBoard [boots, current, next, plain]) payer .legs boots
+  let (wornOnChain, wornId) ← moveObj equipped source .combatChain .top false
+  let worn := (applyEquipmentWear wornOnChain wornId).1
+  let (withCurrent, currentId) ← placeInHand equipped payer current
+  let (withNext, nextId) ← placeInHand withCurrent payer next
+  let (ready, plainId) ← placeInHand withNext payer plain
+  let shielded := if hit then ready else
+    (execPrim ready payer currentId [] (.preventNextDamage .opposingHero (.const 2) .thisTurn)).1
+  let defending ← beginAttack shielded (.playCard currentId)
+  let damaged ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
+  let (resolved, grantedTurn) := resolveComboEquipment damaged source accept
+  let finished ← runActions resolved passBoth
+  let currentLink ← finished.combat.bind CombatChain.activeLink?
+  let following ← beginAttack finished (.playCard nextId)
+  let followingPlain ← beginAttack finished (.playCard plainId)
+  let applyAt (state : GameState) := grantedTurn.elim state (grantComboGoAgain state source)
+  let nextLink ← (applyAt following).combat.bind CombatChain.activeLink?
+  let plainLink ← (applyAt followingPlain).combat.bind CombatChain.activeLink?
+  let expired := applyAt { following with turn := following.turn + 1 }
+  let expiredLink ← expired.combat.bind CombatChain.activeLink?
+  let spent := ninja && hit && accept
+  return objEffectiveDefense worn wornId == some 0 && (worn.zone (.player payer .legs)).contains wornId &&
+    (resolved.zone (.player payer .legs)).isEmpty == spent &&
+    grantedTurn.isSome == spent && currentLink.hit == hit &&
+    linkHasKeyword finished currentLink .goAgain == (spent && combo) &&
+    (finished.poolOf payer).actionPoints == (if spent && combo then 2 else 1) &&
+    linkHasKeyword (applyAt following) nextLink .goAgain == spent &&
+    !linkHasKeyword (applyAt followingPlain) plainLink .goAgain &&
+    !linkHasKeyword expired expiredLink .goAgain
+
+#guard comboEquipmentScenario true true true true == some true
+#guard comboEquipmentScenario true false true true == some true
+#guard comboEquipmentScenario true true true false == some true
+#guard comboEquipmentScenario true true false true == some true
+#guard comboEquipmentScenario false true true true == some true
+
+private def beginActionPhase (state : GameState) (player : PlayerId) (turn : Nat) :
+    Option GameState :=
+  let ready := { state with
+    turn, active := some player, phase := .startPhase, pending := [.actionPhaseStart player] }
+  ((advance 64 ready []).toOption).map Prod.fst
+
+-- CRU054 and CRU075 motivate a cost-based defense restriction on a Combo link
+-- and a source that continues to prevent damage until its second owner action phase
+-- (CR 4.3, 6.4, 7.3.2, 7.5, 8.3.6).
+private def minimumCostComboDefense (state : GameState) (link : ChainLink)
+    (combo : Condition) (id : ObjId) : Bool :=
+  canDefendWith state link link.defender id &&
+    (!(link.attack.any (fun attack => evalCondition state link.attacker attack false combo)) ||
+      link.linkId.n <= (((state.characteristics id).bind (·.cost)).map (·.resources)).getD 0)
+
+private def applyBalancePrevention (state : GameState) (token : ObjId) (player : PlayerId)
+    (kind : DamageKind) (damage : Nat) : GameState :=
+  let shielded :=
+    if (state.zone (.player player .permanent)).contains token then
+      (execPrim state player token [] (.preventDamageOnce .controller (.const 1))).1
+    else state
+  (applyDamageWithPrevention shielded player kind damage).1
+
+private def costRestrictedComboScenario (correctOpener hits : Bool) : Option Bool := do
+  let balance := CounterKind.named "balance"
+  let predecessor := "Test combo opener"
+  let combo := Condition.prevChainLinkNamed predecessor
+  let aura : CardDef :=
+    { id := ⟨"simulation-balance-aura"⟩
+      front := { name := "Test balance aura", types := [.token], subtypes := [.aura]
+                 abilities := [.triggered .onStartOfActionPhase false none none
+                   { body := .ifThen (.sourceCounterLt balance 1) (.prim (.destroy .self_))
+                       (.prim (.removeCounter .self_ balance (.const 1))) }] } }
+  let opener : CardDef :=
+    { id := ⟨"simulation-cost-combo-opener"⟩
+      front := { name := if correctOpener then predecessor else "Test unrelated opener"
+                 types := [.action], subtypes := [.attack], power := some 1
+                 cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let strike : CardDef :=
+    { id := ⟨"simulation-cost-combo-attack"⟩
+      front := { name := "Test combo strike", types := [.action], subtypes := [.attack]
+                 power := some 2, cost := some { actionPoints := 1 }, keywords := [.combo]
+                 abilities := [.triggered .onHit false none (some combo)
+                   { body := .prim (.createToken .controller aura.id 1) }] } }
+  let blocker (name : String) (cost : Nat) : CardDef :=
+    { id := ⟨name⟩
+      front := { name, types := [.action], cost := some { resources := cost }
+                 defense := some 2 } }
+  let cheap := blocker "Test defense below link count" 1
+  let equal := blocker "Test defense equal to link count" 2
+  let armor : CardDef :=
+    { id := ⟨"simulation-cost-combo-armor"⟩
+      front := { name := "Test armor", types := [.equipment], subtypes := [.head]
+                 defense := some 1 } }
+  let start := combatBoard [aura, opener, strike, cheap, equal, armor]
+  let (withOpener, openerId) ← placeInHand start payer opener
+  let (withStrike, strikeId) ← placeInHand withOpener payer strike
+  let (withCheap, cheapId) ← placeInHand withStrike opponent cheap
+  let (withEqual, equalId) ← placeInHand withCheap opponent equal
+  let (ready, armorId) ← placeCard withEqual opponent .head armor
+  let held := (execPrim ready payer openerId [] (.preventDamageOnce .opposingHero (.const 1))).1
+  let first ← beginAttack held (.playCard openerId)
+  let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth)
+  let firstMiss ← runActions first (finish ++ passBoth)
+  let prior ← firstMiss.combat.bind CombatChain.activeLink?
+  let defending ← beginAttack firstMiss (.playCard strikeId)
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let low := minimumCostComboDefense defending link combo cheapId
+  let same := minimumCostComboDefense defending link combo equalId
+  let noCost := minimumCostComboDefense defending link combo armorId
+  let damageBoard ← if hits then some defending else
+    runActions defending [⟨.player opponent, .defendCard equalId⟩]
+  let damaged ← runActions damageBoard finish
+  let checked := !prior.hit && link.linkId.n == 2 &&
+    low == !correctOpener && same && noCost == !correctOpener
+  let zone := Zone.player payer .permanent
+  if !correctOpener || !hits then
+    return checked && damaged.pendingTriggers.isEmpty && (damaged.zone zone).isEmpty
+  else
+    let summoned ← resolveOnlyTrigger damaged
+    let token ← (summoned.zone zone).head?
+    let entered := updateSingleObject summoned token (·.addCounterVal balance 1)
+    let reduced := applyBalancePrevention (applyBalancePrevention entered token payer .physical 3)
+      token payer .arcane 2
+    let otherPhase ← beginActionPhase (closeCombatChainStep reduced).1 opponent 4
+    let firstPhase ← beginActionPhase otherPhase payer 5
+    let depleted ← resolveOnlyTrigger firstPhase
+    let underProtection := applyBalancePrevention depleted token payer .generic 2
+    let secondPhase ← beginActionPhase underProtection payer 7
+    let removed ← resolveOnlyTrigger secondPhase
+    let unprotected := applyBalancePrevention removed token payer .physical 2
+    return checked && (summoned.zone zone) == [token] &&
+      (summoned.cardDefOf? token).any (·.id == aura.id) &&
+      reduced.lifeOf payer == 37 && otherPhase.pendingTriggers.isEmpty &&
+      (otherPhase.obj? token).any (fun obj => obj.counterCount balance == 1) &&
+      (depleted.obj? token).any (fun obj => obj.counterCount balance == 0) &&
+      underProtection.lifeOf payer == 36 && (removed.zone zone).isEmpty &&
+      unprotected.lifeOf payer == 34
+
+#guard costRestrictedComboScenario true true == some true
+#guard costRestrictedComboScenario true false == some true
+#guard costRestrictedComboScenario false true == some true
 
 end FabTest.CruNinjaSimulations
