@@ -201,6 +201,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponHitsThisTurn : s1.weaponHitsThisTurn = s2.weaponHitsThisTurn
   /-- Same public history of paid boost costs this turn. -/
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
+  /-- Same history of which players banished a card with at least six power this turn. -/
+  banishedSixPowerThisTurn : s1.banishedSixPowerThisTurn = s2.banishedSixPowerThisTurn
   /-- Same tournament state. -/
   tournament : s1.tournament = s2.tournament
   /-- Same public history of this turn's limited activations. -/
@@ -408,7 +410,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, (h.cardDef_face id).1, hs, hp, h.phase, h.active, h.combat,
-    h.boostsThisTurn, h.canTakeAction_eq, h.activeEffects]
+    h.boostsThisTurn, h.banishedSixPowerThisTurn, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, h.characteristics_eq, h.nameRestricted_eq, h.arenaContents_eq, GameState.obj?, h.objects] <;> rfl
 
@@ -777,7 +779,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, weaponHitsThisTurn := rfl, tournament := rfl,
-      activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl,
+      activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal GameState.reorder
@@ -831,7 +833,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, weaponHitsThisTurn := rfl, tournament := rfl,
-      activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl,
+      activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal
