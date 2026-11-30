@@ -184,8 +184,36 @@ def SEA_096 : CardDef := { WTR.draftCard SEA_096_meta [
       body := .prim (.privateCardMove .recoverArsenal) }]
   with status := .full }
 
+/-- On attack, exchange an eligible yellow card for a draw and Gold. -/
+def discardYellowForGold (base : CardDef) : CardDef :=
+  let yellow : CardFilter := { color := some .yellow }
+  let reward : Effect := .seqL [
+    .prim (.draw .controller (.const 1)), .prim (.createToken .controller DYN.DYN_243.id 1)]
+  let pay := Effect.discardChosen .controller yellow yellow reward .nop
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.zoneCountGe .controller .hand yellow 1) (.may pay .nop) .nop }]
+
+/-- Golden Tipple, red. -/
+def SEA_159_R : CardDef := { discardYellowForGold SEA_159_R_meta with status := .full }
+
+/-- Golden Tipple, yellow. -/
+def SEA_160_Y : CardDef := { discardYellowForGold SEA_160_Y_meta with status := .full }
+
+/-- Golden Tipple, blue. -/
+def SEA_161_B : CardDef := { discardYellowForGold SEA_161_B_meta with status := .full }
+
+/-- Swindler's Grift, red. -/
+def SEA_169_R : CardDef := { discardYellowForGold SEA_169_R_meta with status := .full }
+
+/-- Swindler's Grift, yellow. -/
+def SEA_170_Y : CardDef := { discardYellowForGold SEA_170_Y_meta with status := .full }
+
+/-- Swindler's Grift, blue. -/
+def SEA_171_B : CardDef := { discardYellowForGold SEA_171_B_meta with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_159_R, SEA_160_Y, SEA_161_B, SEA_169_R, SEA_170_Y, SEA_171_B,
   SEA_004_Y, SEA_008, SEA_042, SEA_096,
   SEA_030_R, SEA_031_Y, SEA_032_B, SEA_033_R, SEA_034_Y, SEA_035_B, SEA_036_R, SEA_037_Y, SEA_038_B,
   SEA_185, SEA_094, SEA_097, SEA_182,

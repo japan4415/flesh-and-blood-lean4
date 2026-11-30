@@ -185,6 +185,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     Condition → Bool
   | .always => true
   | .playedFromArsenal => fromArsenal
+  | .controlledPermanentCountGe filter minimum =>
+    decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
   | .zoneCountGe p zr f n =>
     let target := evalPlayerRef s ctrl p
     n ≤ countMatchingInZone s target zr f
@@ -217,6 +219,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       (s.zone (.player link.defender .hero)).any fun hero =>
         (s.characteristics hero).any (·.supertypes.contains supertype)
+  | .boostBanishedMatches filters =>
+    let recorded := (s.layerMeta.get? src.n).bind (·.boostBanishedForPlay)
+    let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some src)).bind
+      (·.boostBanishedForPlay)
+    (recorded.or onChain).any fun face => filters.any fun filter => cardFaceMatches filter face
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
   | .attackReactionUsedOnLink =>
@@ -803,6 +810,15 @@ theorem banishManyObjs_ttr (p : PlayerId) (fd : Bool) :
         cases (isSix && !sb.banishedSixPowerThisTurn.contains p) <;> exact httr
     have h2 := banishManyObjs_ttr p fd rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+
+/-- Runechants available for the mandatory additional cost on the current card-layer. -/
+def usurpChoices (s : GameState) (p : PlayerId) (layer : ObjId) : List ObjId :=
+  if !(s.zone .stack).contains layer || (s.layerMeta.get? layer.n).any (·.usurpProcessed) ||
+      !(s.characteristics layer).any (fun chars =>
+        chars.controller == p && !chars.abilitiesLost && chars.keywords.contains .usurp) then []
+  else ((activationArenaZones s).flatMap s.zone).filter fun id =>
+    !(s.obj? id).any (·.faceDown) &&
+      (s.characteristics id).any (fun chars => chars.controller == p && chars.name == "Runechant")
 
 /-- Destroy a list of objects (removing non-physical tokens/proxies or moving physical cards to
 owner's graveyard) (CR 8.5.5). -/
@@ -1662,6 +1678,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           .grant .self_ (.addDefense (.const amount)) .thisChainLink
         else .prim (.putChosenDeckCardsOnBottom .controller [id])
       (s, [.revealed ctrl id card.id], [.run ctrl src false env [effect]])
+  | .payUsurp rune =>
+    let chosen := (usurpChoices s ctrl src).filter (· == rune)
+    let (paid, events) := destroyManyObjs s chosen
+    let destroyed := !chosen.isEmpty && !((activationArenaZones paid).flatMap paid.zone).contains rune
+    let info := paid.layerMeta.getD src.n { controller := ctrl }
+    let updated := { info with
+      usurpProcessed := true
+      attackPowerBonus := info.attackPowerBonus + (if destroyed then 2 else 0) }
+    let after := { paid with layerMeta := paid.layerMeta.insert src.n updated }
+    (after, events ++ (if destroyed then [.usurped ctrl src rune] else []), [])
   | .resolveFragment defender =>
     let live := (s.zone .combatChain).contains src
     let combat := s.combat.map fun chain => chain.updateActiveLink fun link =>
@@ -2194,6 +2220,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim
     dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | payUsurp rune =>
+    unfold execPrim
+    dsimp only
+    have hp := destroyManyObjs_inv ((usurpChoices s ctrl src).filter (· == rune)) hwf hok
+    generalize destroyManyObjs s ((usurpChoices s ctrl src).filter (· == rune)) = payment at hp ⊢
+    obtain ⟨paid, events⟩ := payment
+    exact ⟨GameState.WF.congr hp.1 rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hp.2.1 rfl rfl, hp.2.2⟩
   | resolveFragment _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -2663,6 +2697,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
+  | payUsurp rune =>
+    have h := destroyManyObjs_ttr ((usurpChoices s ctrl src).filter (· == rune)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | resolveFragment _ =>
     exact ⟨rfl, rfl, id⟩
   | galvanize _ =>

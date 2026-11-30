@@ -344,6 +344,10 @@ inductive Condition where
   | heroNamed (moniker : String)
   /-- This card or weapon is attacking a hero who controls a Disease. -/
   | attackingInfectedHero
+  /-- The card banished to Boost this source matched at least one printed filter. -/
+  | boostBanishedMatches (filters : List CardFilter)
+  /-- The controller has at least this many face-up permanents matching the filter. -/
+  | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
 deriving DecidableEq, Repr
 
 end Fab

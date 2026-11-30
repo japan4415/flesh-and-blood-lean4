@@ -79,6 +79,8 @@ inductive Event where
   | fragmented (attack : ObjId) (attacker defender : PlayerId)
   /-- A player removed a steam counter using the token's Crank as it entered (CR 8.3.29a). -/
   | cranked (player : PlayerId) (token : ObjId)
+  /-- The announced card paid Usurp by destroying this controlled Runechant. -/
+  | usurped (player : PlayerId) (layer rune : ObjId)
 deriving DecidableEq, Repr
 
 end Fab

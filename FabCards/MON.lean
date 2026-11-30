@@ -396,9 +396,90 @@ def MON_236_Y : CardDef :=
 def MON_237_B : CardDef :=
   { arcaneOnAttack MON_237_B_meta 1 with status := .full }
 
+/-- Allow a Shadow card to be played from its owner's face-up banishment. -/
+def shadowPermission (base : CardDef) (abilities : List Ability := []) (play : Option EffectDef := none) : CardDef :=
+  WTR.draftCard base (.static_ none .self_ .playableFromBanished :: abilities) play
+
+/-- Improve the next attack action card whose base cost is within the printed limit. -/
+def seepingShadows (base : CardDef) (cost : Nat) : CardDef :=
+  let scope : ModScope := .nextAttack { CardFilter.attackAction with maxCost := some cost }
+  shadowPermission base [] (some { body := .seqL [
+    .grant scope (.addPower (.const 1)) .thisTurn,
+    .grant scope (.grantKeyword .goAgain) .thisTurn ] })
+
+/-- Its modifier is active after the controller has dealt arcane damage to an opposing hero. -/
+def opposingArcane (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  shadowPermission base [.static_ (some (.dealtArcaneDamageThisTurn true)) .self_ modifier]
+
+/-- Tome of Torment draws a card from either legal origin. -/
+def MON_194_R : CardDef :=
+  { shadowPermission MON_194_R_meta [] (some { body := .prim (.draw .controller (.const 1)) })
+    with status := .full }
+
+/-- Strengthen the next attack action card. -/
+def howlFromBeyond (base : CardDef) (bonus : Nat) : CardDef :=
+  shadowPermission base [] (some {
+    body := .grant (.nextAttack .attackAction) (.addPower (.const bonus)) .thisTurn })
+
+/-- Seeping Shadows, red. -/
+def MON_165_R : CardDef := { seepingShadows MON_165_R_meta 2 with status := .full }
+
+/-- Seeping Shadows, yellow. -/
+def MON_166_Y : CardDef := { seepingShadows MON_166_Y_meta 1 with status := .full }
+
+/-- Seeping Shadows, blue. -/
+def MON_167_B : CardDef := { seepingShadows MON_167_B_meta 0 with status := .full }
+
+/-- Piercing Shadow Vise, red. -/
+def MON_171_R : CardDef := { opposingArcane MON_171_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Piercing Shadow Vise, yellow. -/
+def MON_172_Y : CardDef := { opposingArcane MON_172_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Piercing Shadow Vise, blue. -/
+def MON_173_B : CardDef := { opposingArcane MON_173_B_meta (.addPower (.const 2)) with status := .full }
+
+/-- Rip Through Reality, red. -/
+def MON_180_R : CardDef := { opposingArcane MON_180_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Rip Through Reality, yellow. -/
+def MON_181_Y : CardDef := { opposingArcane MON_181_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Rip Through Reality, blue. -/
+def MON_182_B : CardDef := { opposingArcane MON_182_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Howl from Beyond, red. -/
+def MON_200_R : CardDef := { howlFromBeyond MON_200_R_meta 3 with status := .full }
+
+/-- Howl from Beyond, yellow. -/
+def MON_201_Y : CardDef := { howlFromBeyond MON_201_Y_meta 2 with status := .full }
+
+/-- Howl from Beyond, blue. -/
+def MON_202_B : CardDef := { howlFromBeyond MON_202_B_meta 1 with status := .full }
+
+/-- The hitting Herald moves to Soul, then deals arcane damage to the selected hero. -/
+def heraldOfRavages (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none {
+    targets := [{ kind := .hero }]
+    body := .seqL [.prim (.moveCard .self_ .soul .top false),
+      .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))] }]
+
+/-- Herald of Ravages, red. -/
+def MON_017_R : CardDef := { heraldOfRavages MON_017_R_meta with status := .full }
+
+/-- Herald of Ravages, yellow. -/
+def MON_018_Y : CardDef := { heraldOfRavages MON_018_Y_meta with status := .full }
+
+/-- Herald of Ravages, blue. -/
+def MON_019_B : CardDef := { heraldOfRavages MON_019_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_017_R, MON_018_Y, MON_019_B,
+  MON_194_R, MON_165_R, MON_166_Y, MON_167_B, MON_171_R, MON_172_Y,
+  MON_173_B, MON_180_R, MON_181_Y, MON_182_B, MON_200_R, MON_201_Y,
+  MON_202_B,
   MON_232_R, MON_233_Y, MON_234_B, MON_235_R, MON_236_Y, MON_237_B,
    MON_081_R, MON_082_Y, MON_083_B,
    MON_203_R, MON_204_Y, MON_205_B,

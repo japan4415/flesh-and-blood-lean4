@@ -459,6 +459,8 @@ inductive Prim where
   | privateCardMove (mode : PrivateCardMove)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
   | revealDeckTopForDefense (filter : CardFilter) (amount : Nat)
+  /-- Finish payment of the selected Runechant as an additional play cost (CR 8.3.49). -/
+  | payUsurp (rune : ObjId)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -591,6 +593,8 @@ inductive ContinuousMod where
   | addPaymentCost (amount : Nat)
   /-- Add this much power per live non-equipment defender on the same attack. -/
   | addPowerPerNonEquipmentDefender (amount : Int)
+  /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
+  | forbidEquipmentDefenseOnAttack
 deriving DecidableEq, Repr
 
 end

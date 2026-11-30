@@ -4,6 +4,7 @@ public import FabCards.EVO.Meta
 public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.DTD
+public import FabCards.DYN
 
 @[expose] public section
 
@@ -162,8 +163,86 @@ def EVO_241_B : CardDef := { WTR.draftCard EVO_241_B_meta [.triggered .onHitHero
       .prim (.createToken .defendingHero DTD.DTD_232.id 1),
       .prim (.createToken .defendingHero WTR.WTR_225.id 1) ] }] with status := .full }
 
+/-- Boost history gives Burn Rubber both a power bonus and an equipment restriction. -/
+def EVO_154_R : CardDef :=
+  let boosted := some (Condition.boostedThisTurn 2)
+  { WTR.draftCard EVO_154_R_meta [
+      .static_ boosted .self_ (.addPower (.const 2)),
+      .static_ boosted .self_ .forbidEquipmentDefenseOnAttack ] with status := .full }
+
+/-- Gear used to pay Boost makes the attack stronger. -/
+def boostWithGear (base : CardDef) (bonus : Nat) : CardDef :=
+  let condition := Condition.boostBanishedMatches [{ subtypes := [.item] }, { types := [.equipment] }]
+  WTR.draftCard base [.static_ (some condition) .self_ (.addPower (.const bonus))]
+
+/-- Attack that cannot be defended by equipment even when the player declines Boost. -/
+def bypassArmor (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .forbidEquipmentDefenseOnAttack]
+
+/-- Sprocket Rocket, red. -/
+def EVO_192_R : CardDef := { boostWithGear EVO_192_R_meta 1 with status := .full }
+
+/-- Sprocket Rocket, yellow. -/
+def EVO_193_Y : CardDef := { boostWithGear EVO_193_Y_meta 1 with status := .full }
+
+/-- Sprocket Rocket, blue. -/
+def EVO_194_B : CardDef := { boostWithGear EVO_194_B_meta 1 with status := .full }
+
+/-- Dumpster Dive, red. -/
+def EVO_195_R : CardDef := { boostWithGear EVO_195_R_meta 1 with status := .full }
+
+/-- Dumpster Dive, yellow. -/
+def EVO_196_Y : CardDef := { boostWithGear EVO_196_Y_meta 1 with status := .full }
+
+/-- Dumpster Dive, blue. -/
+def EVO_197_B : CardDef := { boostWithGear EVO_197_B_meta 1 with status := .full }
+
+/-- Out Pace, red. -/
+def EVO_204_R : CardDef := { bypassArmor EVO_204_R_meta with status := .full }
+
+/-- Out Pace, yellow. -/
+def EVO_205_Y : CardDef := { bypassArmor EVO_205_Y_meta with status := .full }
+
+/-- Out Pace, blue. -/
+def EVO_206_B : CardDef := { bypassArmor EVO_206_B_meta with status := .full }
+
+/-- Lay Waste, red. -/
+def EVO_207_R : CardDef := { bypassArmor EVO_207_R_meta with status := .full }
+
+/-- Lay Waste, yellow. -/
+def EVO_208_Y : CardDef := { bypassArmor EVO_208_Y_meta with status := .full }
+
+/-- Lay Waste, blue. -/
+def EVO_209_B : CardDef := { bypassArmor EVO_209_B_meta with status := .full }
+
+/-- This attack gains Overpower while its controller has a Hyper Driver. -/
+def driverOverpower (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some DYN.controlsHyperDriver) .self_ (.grantKeyword .overpower)]
+
+/-- Bull Bar, red. -/
+def EVO_147_R : CardDef := { driverOverpower EVO_147_R_meta with status := .full }
+
+/-- Bull Bar, yellow. -/
+def EVO_148_Y : CardDef := { driverOverpower EVO_148_Y_meta with status := .full }
+
+/-- Bull Bar, blue. -/
+def EVO_149_B : CardDef := { driverOverpower EVO_149_B_meta with status := .full }
+
+/-- Rev Up, red. -/
+def EVO_183_R : CardDef := { DYN.controlledDriverDiscount EVO_183_R_meta with status := .full }
+
+/-- Rev Up, yellow. -/
+def EVO_184_Y : CardDef := { DYN.controlledDriverDiscount EVO_184_Y_meta with status := .full }
+
+/-- Rev Up, blue. -/
+def EVO_185_B : CardDef := { DYN.controlledDriverDiscount EVO_185_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_147_R, EVO_148_Y, EVO_149_B, EVO_183_R, EVO_184_Y, EVO_185_B,
+  EVO_154_R, EVO_192_R, EVO_193_Y, EVO_194_B, EVO_195_R, EVO_196_Y,
+  EVO_197_B, EVO_204_R, EVO_205_Y, EVO_206_B, EVO_207_R, EVO_208_Y,
+  EVO_209_B,
   EVO_018, EVO_019, EVO_020, EVO_021,
   EVO_117_R, EVO_118_Y, EVO_119_B, EVO_120_R, EVO_121_Y, EVO_122_B,
   EVO_123_R, EVO_124_Y, EVO_125_B, EVO_156_R, EVO_157_Y,

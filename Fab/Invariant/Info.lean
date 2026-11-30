@@ -386,8 +386,15 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       unfold GameState.isInfected
       rw [h.visibleZones (.player controller .permanent) rfl, hobj, hface]
+    have hcontrolled : s1.visibleControlledPermanentCount = s2.visibleControlledPermanentCount := by
+      funext controller filter
+      have hzone (owner : PlayerId) :
+          s1.zone (.player owner .permanent) = s2.zone (.player owner .permanent) :=
+        h.visibleZones _ rfl
+      have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+      simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, hobj, hface]
     delta GameState.conditionalSelfStaticEffects
-    rw [hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
+    rw [hcontrolled, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.chargedThisTurn, h.transcendedThisTurn,
       h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
     simp only [hpitch, hface, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
@@ -432,6 +439,13 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
   | none => rfl
   | some aid => simp [h.characteristics_eq aid]
 
+private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by
+  funext source
+  have ho : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
+  unfold activeAttackPrintedAbilities
+  rw [h.visibleZones .combatChain rfl, ho, h.characteristics_eq source, (h.cardDef_face source).2]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPlayCard s p id`. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
@@ -454,14 +468,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide)
   have hdefense (link : ChainLink) :
       linkForbidsDefenseReactions s1 link = linkForbidsDefenseReactions s2 link := by
-    have hchain : s1.zone .combatChain = s2.zone .combatChain := h.visibleZones _ rfl
-    have habilities : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by
-      funext source
-      have ho : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
-      unfold activeAttackPrintedAbilities
-      rw [hchain, ho, h.characteristics_eq source, (h.cardDef_face source).2]
     unfold linkForbidsDefenseReactions
-    rw [habilities]
+    rw [h.activeAttackPrintedAbilities_eq]
   have hweapon (card : CardDef) : cardWeaponTargetChoices s1 p card = cardWeaponTargetChoices s2 p card := by
     have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have hface (id : ObjId) : s1.objectFace? id = s2.objectFace? id := (h.cardDef_face id).2
@@ -664,8 +672,11 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have ha : s1.zone (.player p .arsenal) = s2.zone (.player p .arsenal) :=
     h.visibleZones _ (by simp [Zone.isSecretTo])
+  have hforbidden : linkForbidsEquipment s1 link = linkForbidsEquipment s2 link := by
+    unfold linkForbidsEquipment
+    rw [h.activeAttackPrintedAbilities_eq, h.boostsThisTurn]
   unfold canDefendWith
-  rw [h.defendCandidateIds_eq, hh, ha, (h.cardDef_face id).2, h.nameRestricted_eq id]
+  rw [hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha, (h.cardDef_face id).2, h.nameRestricted_eq id]
   rw [h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide),
       h.linkHasKeyword_eq_of_ne_goAgain link .overpower (by decide)]
 

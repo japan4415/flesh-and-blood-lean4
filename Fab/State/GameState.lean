@@ -85,6 +85,8 @@ structure LayerInfo where
   payHandCardInsteadOfResources : Bool := false
   /-- The layer's controller chose to pay its boost cost (CR 8.3.9). -/
   boostChosen : Bool := false
+  /-- The additional Usurp cost was processed before finishing card payment (CR 8.3.49). -/
+  usurpProcessed : Bool := false
   /-- Declared X for the selected variable additional cost (including X = 0). -/
   variableResources : Option Nat := none
   /-- Selected graveyard card, held until the play pays its assets (CR 5.1.6, 5.1.9). -/
@@ -93,6 +95,8 @@ structure LayerInfo where
   additionalCostPaid : Bool := false
   /-- Face of the last card discarded to pay for this layer (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
+  /-- Face of the card actually banished to pay for this layer's Boost (CR 8.3.9). -/
+  boostBanishedForPlay : Option CardFace := none
   /-- Whether this layer has Go Again on resolution (CR 5.3.4, 8.3.5). -/
   goAgain : Bool := false
   /-- Power granted to an attack before it enters the combat chain. -/
@@ -716,6 +720,13 @@ def isInfected (s : GameState) (p : PlayerId) : Bool :=
     (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
       (s.objectFace? id).any (fun face => face.hasSubtype .disease)
 
+/-- Count face-up permanents controlled by the player that match a printed filter. -/
+def visibleControlledPermanentCount (s : GameState) (p : PlayerId) (filter : CardFilter) : Nat :=
+  let owningZones := (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)
+  owningZones.countP fun id =>
+    (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
+      (s.objectFace? id).any (cardFaceMatches filter)
+
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
@@ -732,6 +743,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.playedFromArsenal, EffectOp.addPower amount)
     | .static_ (some .precedingAttackHit) .self_ (.addPower (.const amount)) =>
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
+    | .static_ (some (condition@(.controlledPermanentCountGe _ _))) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.grantKeyword keyword) =>
       if filter == { color := filter.color } then some (condition, EffectOp.grantKeyword keyword) else none
     | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.addPower (.const amount)) =>
@@ -764,6 +777,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.nonAttackActionPlayedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | _ => none
   if modifiers.isEmpty || obj.faceDown then []
   else
@@ -782,6 +797,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
           | .precedingAttackHit =>
             (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
+          | .controlledPermanentCountGe filter count =>
+            decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .zoneCountGe .controller .pitch filter count =>
             let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
               (s.objectFace? id).any (cardFaceMatches filter)

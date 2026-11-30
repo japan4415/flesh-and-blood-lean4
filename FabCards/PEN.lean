@@ -120,9 +120,29 @@ def PEN_332_Y : CardDef :=
 def PEN_333_B : CardDef :=
   { dragDown PEN_333_B_meta 1 with status := .full }
 
+/-- Discard an ally to add power and Go Again to this attack. -/
+def manOverboard (base : CardDef) : CardDef :=
+  let ally : CardFilter := { subtypes := [.ally] }
+  let reward : Effect := .seqL [
+    .grant .self_ (.addPower (.const 1)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  let pay := Effect.discardChosen .controller ally ally reward .nop
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.zoneCountGe .controller .hand ally 1) (.may pay .nop) .nop }]
+
+/-- Man Overboard, red. -/
+def PEN_159_R : CardDef := { manOverboard PEN_159_R_meta with status := .full }
+
+/-- Man Overboard, yellow. -/
+def PEN_160_Y : CardDef := { manOverboard PEN_160_Y_meta with status := .full }
+
+/-- Man Overboard, blue. -/
+def PEN_161_B : CardDef := { manOverboard PEN_161_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+    PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,
     PEN_006_B, PEN_049_Y, PEN_061, PEN_150_B, PEN_165_Y, PEN_219_R, PEN_220_Y, PEN_221_B,

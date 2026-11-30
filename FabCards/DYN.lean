@@ -265,8 +265,26 @@ def DYN_217_B : CardDef := { WTR.draftCard DYN_217_B_meta [
       .prim (.destroy .self_), .prim (.draw .controller (.const 1)) ] }]
   with status := .full }
 
+/-- Require a live Hyper Driver regardless of printing or token identity. -/
+def controlsHyperDriver : Condition := .controlledPermanentCountGe { nameIn := ["Hyper Driver"] } 1
+
+/-- Apply a single resource reduction while a Hyper Driver is controlled. -/
+def controlledDriverDiscount (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some controlsHyperDriver) .self_ (.modifyCost (-1))]
+
+/-- Jump Start, red. -/
+def DYN_104_R : CardDef := { controlledDriverDiscount DYN_104_R_meta with status := .full }
+
+/-- Jump Start, yellow. -/
+def DYN_105_Y : CardDef := { controlledDriverDiscount DYN_105_Y_meta with status := .full }
+
+/-- Jump Start, blue. -/
+def DYN_106_B : CardDef := { controlledDriverDiscount DYN_106_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [DYN_217_B, DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
+def overrides : List CardDef := [
+  DYN_104_R, DYN_105_Y, DYN_106_B,
+  DYN_217_B, DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
    DYN_013_R, DYN_014_Y, DYN_015_B, DYN_016_R, DYN_017_Y,
    DYN_018_B, DYN_019_R, DYN_020_Y, DYN_021_B, DYN_056_R,
    DYN_057_Y, DYN_058_B, DYN_059_R, DYN_060_Y, DYN_061_B,
