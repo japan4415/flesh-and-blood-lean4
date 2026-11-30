@@ -282,27 +282,39 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
       exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
     · cases h
   · split at h
-    · split at h
+    · rename_i p _
+      let discarded := discardManyObjs s p [payment.source]
+      change (if discarded.2.isEmpty then none else some (queueRuleEventTriggers discarded.1 discarded.2,
+        discarded.2)) = some (paid, events) at h
+      split at h
       · cases h
-        exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-      · rename_i kind n _
-        split at h
+      · cases h
+        obtain ⟨hw, ho, hp, hc, hr⟩ := discardManyObjs_inv p [payment.source] hwf hok
+        have moved : StepPreserves s discarded.1 :=
+          ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk discarded.2)
+    · split at h
+      · split at h
         · cases h
-          let f := fun o : Object => o.removeCounterVal kind n
-          have hw := updateSingleObject_wf hwf payment.source f
-          have ho := updateSingleObject_ownerOk hok payment.source (Object.removeCounterVal_owner · kind n)
-          have hp := updateSingleObject_physIds s payment.source (Object.removeCounterVal_kind · kind n)
-          have hm := updateSingleObject_meta s payment.source f
-          have hperm : (updateSingleObject s payment.source f).physIds.Perm s.physIds := by rw [hp]
-          have updated : StepPreserves s (updateSingleObject s payment.source f) :=
-            ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
-          exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
-            updated.rollbackOk (counterRemovalEvents s payment.source kind n))
-        · cases h
-    · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-      cases h
-      have hp := moveObj_preserves hwf hok hrb hm
-      exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+          exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+        · rename_i kind n _
+          split at h
+          · cases h
+            let f := fun o : Object => o.removeCounterVal kind n
+            have hw := updateSingleObject_wf hwf payment.source f
+            have ho := updateSingleObject_ownerOk hok payment.source (Object.removeCounterVal_owner · kind n)
+            have hp := updateSingleObject_physIds s payment.source (Object.removeCounterVal_kind · kind n)
+            have hm := updateSingleObject_meta s payment.source f
+            have hperm : (updateSingleObject s payment.source f).physIds.Perm s.physIds := by rw [hp]
+            have updated : StepPreserves s (updateSingleObject s payment.source f) :=
+              ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
+            exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
+              updated.rollbackOk (counterRemovalEvents s payment.source kind n))
+          · cases h
+      · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+        cases h
+        have hp := moveObj_preserves hwf hok hrb hm
+        exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
 
 set_option maxHeartbeats 1000000 in
 private theorem payActivationSource_preserves {s paid : GameState}
@@ -1743,7 +1755,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       | player q =>
         cases kind with
         | pitchCard id =>
-          unfold pitchableCards
+          unfold paymentPitchableCards
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_filter,
             List.mem_singleton, Action.mk.injEq, Actor.player.injEq, ActionKind.pitchCard.injEq]
           constructor
@@ -1752,7 +1764,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
             · cases hcontra
           · rintro ⟨rfl, hcan⟩
             left
-            exact ⟨id, ⟨mem_hand_of_canPitchCard hcan, hcan⟩, rfl, rfl⟩
+            exact ⟨id, ⟨mem_hand_of_canPitchCard (Bool.and_eq_true_iff.mp hcan).1, hcan⟩, rfl, rfl⟩
         | cancelPlay =>
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_singleton,
             Action.mk.injEq, Actor.player.injEq, and_true]
@@ -2314,9 +2326,10 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | pitchCard id =>
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
-          have hmem : id ∈ s.zone (.player q .hand) := mem_hand_of_canPitchCard hcan
+          have hcard := (Bool.and_eq_true_iff.mp hcan).1
+          have hmem : id ∈ s.zone (.player q .hand) := mem_hand_of_canPitchCard hcard
           have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
-          have hpitch := pitchOne_isSome hwf hok hq hcan
+          have hpitch := pitchOne_isSome hwf hok hq hcard
           cases hp' : pitchOne s q id with
           | none => rw [hp'] at hpitch; simp at hpitch
           | some _ => rfl

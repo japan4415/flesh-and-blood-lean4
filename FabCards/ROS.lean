@@ -170,8 +170,37 @@ def ROS_113_B : CardDef :=
 def ROS_210_B : CardDef :=
   { sigilThatCreatesToken ROS_210_B_meta DYN.DYN_244.id with status := .full }
 
+/-- Give an attack a hand ability that can be used during either player's priority. -/
+def handInstant (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.discardFromHand { body }]
+
+/-- Fruits of the Forest, red. -/
+def ROS_055_R : CardDef :=
+  { handInstant ROS_055_R_meta (.prim (.gainLife .controller (.const 2))) with status := .full }
+
+/-- Fruits of the Forest, yellow. -/
+def ROS_056_Y : CardDef :=
+  { handInstant ROS_056_Y_meta (.prim (.gainLife .controller (.const 2))) with status := .full }
+
+/-- Fruits of the Forest, blue. -/
+def ROS_057_B : CardDef :=
+  { handInstant ROS_057_B_meta (.prim (.gainLife .controller (.const 2))) with status := .full }
+
+/-- Trip the Light Fantastic, red. -/
+def ROS_104_R : CardDef :=
+  { handInstant ROS_104_R_meta (.prim (.preventNextDamage .controller (.const 2) .thisTurn none)) with status := .full }
+
+/-- Trip the Light Fantastic, yellow. -/
+def ROS_105_Y : CardDef :=
+  { handInstant ROS_105_Y_meta (.prim (.preventNextDamage .controller (.const 2) .thisTurn none)) with status := .full }
+
+/-- Trip the Light Fantastic, blue. -/
+def ROS_106_B : CardDef :=
+  { handInstant ROS_106_B_meta (.prim (.preventNextDamage .controller (.const 2) .thisTurn none)) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+    ROS_055_R, ROS_056_Y, ROS_057_B, ROS_104_R, ROS_105_Y, ROS_106_B,
   ROS_113_B, ROS_210_B, ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
   ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,

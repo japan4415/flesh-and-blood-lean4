@@ -1,6 +1,7 @@
 module
 
 public import FabCards.UPR.Meta
+public import FabCards.WTR
 public import FabCards.ELE.Meta
 
 @[expose] public section
@@ -129,9 +130,48 @@ def UPR_145_Y : CardDef := { arcticIncarceration UPR_145_Y_meta 2 with status :=
 /-- Arctic Incarceration, blue. -/
 def UPR_146_B : CardDef := { arcticIncarceration UPR_146_B_meta 1 with status := .full }
 
+/-- Destroy the aura, resolve each Opt in sequence, then draw a card. -/
+def readTheRipples (base : CardDef) (count : Nat) : CardDef :=
+  let sequence := [Effect.prim (.destroy .self_)] ++
+    List.replicate count (.prim (.opt .controller 1)) ++ [.prim (.draw .controller (.const 1))]
+  WTR.draftCard base [.triggered .onStartOfEndPhase false none none { body := .seqL sequence }]
+
+/-- Offer to exchange one card from hand and keep the printed arsenal Go Again. -/
+def tradeIn (base : CardDef) : CardDef :=
+  let exchange := Effect.may
+    (.discardChosen .controller .any .any (.prim (.draw .controller (.const 1))) .nop) .nop
+  WTR.draftCard base [
+    .triggered .onAttack false none none {
+      body := .ifThen (.zoneEmpty .controller .hand) .nop exchange },
+    .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain)]
+
+/-- Read the Ripples, red. -/
+def UPR_176_R : CardDef := { readTheRipples UPR_176_R_meta 3 with status := .full }
+
+/-- Read the Ripples, yellow. -/
+def UPR_177_Y : CardDef := { readTheRipples UPR_177_Y_meta 2 with status := .full }
+
+/-- Read the Ripples, blue. -/
+def UPR_178_B : CardDef := { readTheRipples UPR_178_B_meta 1 with status := .full }
+
+/-- Trade In, red. -/
+def UPR_212_R : CardDef := { tradeIn UPR_212_R_meta with status := .full }
+
+/-- Trade In, yellow. -/
+def UPR_213_Y : CardDef := { tradeIn UPR_213_Y_meta with status := .full }
+
+/-- Trade In, blue. -/
+def UPR_214_B : CardDef := { tradeIn UPR_214_B_meta with status := .full }
+
+
+/-- Crown of Providence exchanges one card when it defends. -/
+def UPR_182 : CardDef := { WTR.draftCard UPR_182_meta [
+    .triggered .onDefend false none none { body := .prim (.privateCardMove .cycleHandOrArsenal) }]
+  with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
+  [UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
    UPR_072_R, UPR_073_Y, UPR_074_B,
    UPR_078_R, UPR_079_Y, UPR_080_B,
    UPR_127_R, UPR_128_Y, UPR_129_B,

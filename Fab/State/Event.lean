@@ -77,6 +77,8 @@ inductive Event where
   | clashed (first second : PlayerId) (winner : Option PlayerId)
   /-- The Fragment triggered layer resolved, with the original defending hero (CR 8.3.43a). -/
   | fragmented (attack : ObjId) (attacker defender : PlayerId)
+  /-- A player removed a steam counter using the token's Crank as it entered (CR 8.3.29a). -/
+  | cranked (player : PlayerId) (token : ObjId)
 deriving DecidableEq, Repr
 
 end Fab

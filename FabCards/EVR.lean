@@ -123,9 +123,30 @@ def EVR_018 : CardDef :=
       body := .prim (.createToken .attackingHero FabCards.ELE.Meta.ELE_111_meta.id 1) }]
     with status := .full }
 
+/-- Improve the next arrow attack and let the controller inspect their top card. -/
+def readTheGlidePath (base : CardDef) (bonus : Nat) : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const bonus)) .thisTurn,
+    .prim (.opt .controller 1)] })
+
+/-- Read the Glide Path, red. -/
+def EVR_100_R : CardDef :=
+  { readTheGlidePath EVR_100_R_meta 3 with status := .full }
+
+/-- Read the Glide Path, yellow. -/
+def EVR_101_Y : CardDef :=
+  { readTheGlidePath EVR_101_Y_meta 2 with status := .full }
+
+/-- Read the Glide Path, blue. -/
+def EVR_102_B : CardDef :=
+  { readTheGlidePath EVR_102_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
+  [
+  EVR_100_R, EVR_101_Y, EVR_102_B,
+  EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
    EVR_014_R, EVR_015_Y, EVR_016_B, EVR_018, EVR_027_R, EVR_028_Y, EVR_029_B,
    EVR_030_R, EVR_031_Y, EVR_032_B, EVR_044_R, EVR_045_Y, EVR_046_B, EVR_155, EVR_195]
 

@@ -269,8 +269,95 @@ def HVY_182_R : CardDef :=
 def HVY_239_R : CardDef :=
   { defendAndClash HVY_239_R_meta (.winnerToken DYN.DYN_243.id) with status := .full }
 
+/-- Spend a card from hand to create its corresponding aura token. -/
+def auraWindup (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.discardFromHand { body := .prim (.createToken .controller token 1) }]
+
+/-- Mighty Windup, red. -/
+def HVY_143_R : CardDef :=
+  { auraWindup HVY_143_R_meta TCC.TCC_105.id with status := .full }
+
+/-- Mighty Windup, yellow. -/
+def HVY_144_Y : CardDef :=
+  { auraWindup HVY_144_Y_meta TCC.TCC_105.id with status := .full }
+
+/-- Mighty Windup, blue. -/
+def HVY_145_B : CardDef :=
+  { auraWindup HVY_145_B_meta TCC.TCC_105.id with status := .full }
+
+/-- Agile Windup, red. -/
+def HVY_163_R : CardDef :=
+  { auraWindup HVY_163_R_meta HVY_240.id with status := .full }
+
+/-- Agile Windup, yellow. -/
+def HVY_164_Y : CardDef :=
+  { auraWindup HVY_164_Y_meta HVY_240.id with status := .full }
+
+/-- Agile Windup, blue. -/
+def HVY_165_B : CardDef :=
+  { auraWindup HVY_165_B_meta HVY_240.id with status := .full }
+
+/-- Vigorous Windup, red. -/
+def HVY_186_R : CardDef :=
+  { auraWindup HVY_186_R_meta TCC.TCC_107.id with status := .full }
+
+/-- Vigorous Windup, yellow. -/
+def HVY_187_Y : CardDef :=
+  { auraWindup HVY_187_Y_meta TCC.TCC_107.id with status := .full }
+
+/-- Vigorous Windup, blue. -/
+def HVY_188_B : CardDef :=
+  { auraWindup HVY_188_B_meta TCC.TCC_107.id with status := .full }
+
+/-- Strengthen the controller's next attack of either printed class and create a token. -/
+def leadWith (base : CardDef) (first second : ClassType) (bonus : Nat) (token : CardId) : CardDef :=
+  let matching : CardFilter := { anySupertypes := [.class_ first, .class_ second] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack matching) (.addPower (.const bonus)) .thisTurn,
+    .prim (.createToken .controller token 1)] })
+
+/-- Lead with Power, red. -/
+def HVY_152_R : CardDef :=
+  { leadWith HVY_152_R_meta .brute .guardian 3 TCC.TCC_105.id with status := .full }
+
+/-- Lead with Power, yellow. -/
+def HVY_153_Y : CardDef :=
+  { leadWith HVY_153_Y_meta .brute .guardian 2 TCC.TCC_105.id with status := .full }
+
+/-- Lead with Power, blue. -/
+def HVY_154_B : CardDef :=
+  { leadWith HVY_154_B_meta .brute .guardian 1 TCC.TCC_105.id with status := .full }
+
+/-- Lead with Speed, red. -/
+def HVY_172_R : CardDef :=
+  { leadWith HVY_172_R_meta .brute .warrior 3 HVY_240.id with status := .full }
+
+/-- Lead with Speed, yellow. -/
+def HVY_173_Y : CardDef :=
+  { leadWith HVY_173_Y_meta .brute .warrior 2 HVY_240.id with status := .full }
+
+/-- Lead with Speed, blue. -/
+def HVY_174_B : CardDef :=
+  { leadWith HVY_174_B_meta .brute .warrior 1 HVY_240.id with status := .full }
+
+/-- Lead with Heart, red. -/
+def HVY_192_R : CardDef :=
+  { leadWith HVY_192_R_meta .guardian .warrior 3 TCC.TCC_107.id with status := .full }
+
+/-- Lead with Heart, yellow. -/
+def HVY_193_Y : CardDef :=
+  { leadWith HVY_193_Y_meta .guardian .warrior 2 TCC.TCC_107.id with status := .full }
+
+/-- Lead with Heart, blue. -/
+def HVY_194_B : CardDef :=
+  { leadWith HVY_194_B_meta .guardian .warrior 1 TCC.TCC_107.id with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_152_R, HVY_153_Y, HVY_154_B, HVY_172_R, HVY_173_Y, HVY_174_B,
+  HVY_192_R, HVY_193_Y, HVY_194_B,
+    HVY_143_R, HVY_144_Y, HVY_145_B, HVY_163_R, HVY_164_Y, HVY_165_B,
+    HVY_186_R, HVY_187_Y, HVY_188_B,
   HVY_137_R, HVY_138_Y, HVY_139_B,
   HVY_141_R, HVY_157_R, HVY_158_Y,
   HVY_159_B, HVY_162_R, HVY_177_R,

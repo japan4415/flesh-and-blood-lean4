@@ -157,8 +157,39 @@ def HNT_123_Y : CardDef := { twistAndTurn HNT_123_Y_meta 3 with status := .full 
 /-- Twist and Turn, blue. -/
 def HNT_124_B : CardDef := { twistAndTurn HNT_124_B_meta 2 with status := .full }
 
+/-- Discard this card to mark a chosen opposing hero. -/
+def discardToMark (base : CardDef) : CardDef :=
+  WTR.draftCard base [.discardFromHand {
+    targets := [{ kind := .opposingHero }]
+    body := .prim (.markHero (.ownerOfSlot 0)) }]
+
+/-- Reaper's Call, red. -/
+def HNT_044_R : CardDef :=
+  { discardToMark HNT_044_R_meta with status := .full }
+
+/-- Reaper's Call, yellow. -/
+def HNT_045_Y : CardDef :=
+  { discardToMark HNT_045_Y_meta with status := .full }
+
+/-- Reaper's Call, blue. -/
+def HNT_046_B : CardDef :=
+  { discardToMark HNT_046_B_meta with status := .full }
+
+/-- Tip-Off, red. -/
+def HNT_232_R : CardDef :=
+  { discardToMark HNT_232_R_meta with status := .full }
+
+/-- Tip-Off, yellow. -/
+def HNT_233_Y : CardDef :=
+  { discardToMark HNT_233_Y_meta with status := .full }
+
+/-- Tip-Off, blue. -/
+def HNT_234_B : CardDef :=
+  { discardToMark HNT_234_B_meta with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+    HNT_044_R, HNT_045_Y, HNT_046_B, HNT_232_R, HNT_233_Y, HNT_234_B,
   HNT_122_R, HNT_123_Y, HNT_124_B, HNT_131_R, HNT_132_Y, HNT_133_B, HNT_140_R, HNT_141_Y, HNT_142_B,
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
   HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,

@@ -169,6 +169,8 @@ inductive ExtraCost where
   | tapSource
   /-- Tap the activating player's hero to pay for this ability (CR 8.5.55). -/
   | tapHero
+  /-- Discard the source from its owner's hand (CR 1.7.4b, 3.10). -/
+  | discardSelf
 deriving DecidableEq, Repr
 
 /-- Specification of an additional cost on a card or activated ability (CR 5.1.5). -/
@@ -233,6 +235,26 @@ inductive WagerPrize where
   | loseLife (amount : Nat)
   /-- Have the winner discard a card they choose. -/
   | discard
+deriving DecidableEq, Repr
+
+/-- The ability that follows the destruction of the chosen Item (CR 8.4.12). -/
+inductive GalvanizeReward where
+  /-- Increase the defense of the current defending card by this amount. -/
+  | defense (bonus : Int)
+  /-- Create one specified token under the resolver's control. -/
+  | token (card : CardId)
+  /-- Award defense and give Gold after destroying a Golden Cog, with an optional repetition. -/
+  | defenseAndGold (bonus : Int) (gold : CardId) (repeats : Bool)
+deriving DecidableEq, Repr
+
+/-- Move a controller's own private card through the ordinary selection frame. -/
+inductive PrivateCardMove where
+  /-- Optionally bottom an arsenal card and draw if it moves. -/
+  | cycleArsenal
+  /-- Optionally bottom a card from hand or arsenal and draw if it moves. -/
+  | cycleHandOrArsenal
+  /-- Return a card from arsenal to the controller's hand. -/
+  | recoverArsenal
 deriving DecidableEq, Repr
 
 /-- Which Disease cards a Cure effect can destroy. -/
@@ -427,10 +449,16 @@ inductive Prim where
   | revealDeckTopForKeyword (filter : CardFilter) (keyword : KeywordInst)
   /-- Resolve the automatic Fragment ability for a defended attack (CR 8.3.43). -/
   | resolveFragment (defender : PlayerId)
-  /-- Optionally destroy one controlled Item to increase the source's defense. -/
-  | galvanizeDefense (bonus : Int)
-  /-- Resolve a single Item chosen for Galvanize and award defense upon its destruction. -/
-  | finishGalvanizeDefense (bonus : Int) (chosen : ObjId)
+  /-- Optionally destroy one controlled Item to produce the printed reward. -/
+  | galvanize (reward : GalvanizeReward)
+  /-- Resolve the Item chosen for Galvanize and award its reward on destruction. -/
+  | finishGalvanize (reward : GalvanizeReward) (chosen : ObjId)
+  /-- Commit an already adjusted token batch with the chosen number of Crank payments. -/
+  | finishTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
+  /-- Choose a private card for a printed arsenal or hand exchange (CR 8.5.15). -/
+  | privateCardMove (mode : PrivateCardMove)
+  /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
+  | revealDeckTopForDefense (filter : CardFilter) (amount : Nat)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -585,6 +613,7 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
 where
   bindPrimitive : Prim → Option Prim
   | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
+  | .markHero (.ownerOfSlot 0) => some (.markHero (.seated hero))
   | .createToken (.ownerOfSlot 0) token count =>
     some (.createToken (.seated hero) token count)
   | .dealDamage kind (.ownerOfSlot 0) amount =>
@@ -696,6 +725,10 @@ inductive Ability where
   /-- May place one matching main-deck card into the arena during setup (CR 4.1.5b). -/
   | setupPermanent (filter : CardFilter)
 deriving DecidableEq, Repr
+
+/-- An instant ability that discards its own card after paying its assets (CR 1.7.4b, 5.2.2b). -/
+def Ability.discardFromHand (effect : EffectDef) (resources : Nat := 0) : Ability :=
+  .activated .instant false { resources } [{ cost := .discardSelf }] none false effect
 
 end Fab
 

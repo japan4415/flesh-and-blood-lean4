@@ -246,7 +246,7 @@ theorem playPayCost_unpayable_restores_exact {s0 s : GameState} {p : PlayerId} {
     {fromArsenal : Bool} {modeIdx : Option Nat} {cost : AssetCost} {rest : List Frame}
     (hp : s.pending = .playPayCost p layerId fromArsenal modeIdx cost :: rest)
     (hnsp : spendAssetCost s p cost = none)
-    (hnpitch : canPitchForCost s p cost = false)
+    (hnpitch : canPitchForCost s p cost (paymentSource? s layerId) = false)
     (hrb : s.playRollback = some s0.snapshot)
     (h0rb : s0.playRollback = none)
     (hcfg : s.config = s0.config) (hcards : s.cards = s0.cards)

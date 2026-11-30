@@ -366,9 +366,40 @@ def MON_300_Y : CardDef :=
 def MON_301_B : CardDef :=
   { nextAttackHitMove MON_301_B_meta 1 .deck .bottom with status := .full }
 
+/-- Put a targeted arcane damage ability on the stack when the card attacks. -/
+def arcaneOnAttack (base : CardDef) (damage : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    targets := [{ kind := .hero }]
+    body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const damage)) }]
+
+/-- Vexing Malice, red. -/
+def MON_232_R : CardDef :=
+  { arcaneOnAttack MON_232_R_meta 2 with status := .full }
+
+/-- Vexing Malice, yellow. -/
+def MON_233_Y : CardDef :=
+  { arcaneOnAttack MON_233_Y_meta 2 with status := .full }
+
+/-- Vexing Malice, blue. -/
+def MON_234_B : CardDef :=
+  { arcaneOnAttack MON_234_B_meta 2 with status := .full }
+
+/-- Arcanic Crackle, red. -/
+def MON_235_R : CardDef :=
+  { arcaneOnAttack MON_235_R_meta 1 with status := .full }
+
+/-- Arcanic Crackle, yellow. -/
+def MON_236_Y : CardDef :=
+  { arcaneOnAttack MON_236_Y_meta 1 with status := .full }
+
+/-- Arcanic Crackle, blue. -/
+def MON_237_B : CardDef :=
+  { arcaneOnAttack MON_237_B_meta 1 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_232_R, MON_233_Y, MON_234_B, MON_235_R, MON_236_Y, MON_237_B,
    MON_081_R, MON_082_Y, MON_083_B,
    MON_203_R, MON_204_Y, MON_205_B,
    MON_209_R, MON_210_Y, MON_211_B,

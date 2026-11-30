@@ -539,6 +539,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hz := h.arenaZones_eq
   have hvisible (z : Zone) (hm : z ∈ activationArenaZones s2) : s1.zone z = s2.zone z :=
     h.visibleZones z (activationArenaZone_visible hm)
+  have hh : s1.zone (.player p .hand) = s2.zone (.player p .hand) :=
+    h.visibleZones _ (by simp [Zone.isSecretTo])
   have hfind (id : ObjId) :
       (activationArenaZones s2).find? (fun z => (s1.zone z).contains id) =
         (activationArenaZones s2).find? (fun z => (s2.zone z).contains id) := by
@@ -552,18 +554,28 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simpa only [hz] using h.arenaContents_eq
   have htargets : (activationTargetZones s1).flatMap s1.zone = (activationTargetZones s2).flatMap s2.zone := by
     simp only [activationTargetZones, List.flatMap_cons, hz, hsources, h.visibleZones .stack rfl]
+  have hheroZones (hero : PlayerId) :
+      s1.zone (.player hero .hero) = s2.zone (.player hero .hero) := h.visibleZones _ rfl
+  have hheroTargets : activationHeroTargetIds s1 = activationHeroTargetIds s2 := by
+    simp only [activationHeroTargetIds, h.turnOrder, hheroZones]
+  have hheroTarget (id : ObjId) : activationHeroTarget? s1 id = activationHeroTarget? s2 id := by
+    simp only [activationHeroTarget?, h.turnOrder, hheroZones]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq,
-      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id]
+      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id, hheroTarget]
   have hresolution (effect : EffectDef) (target : Option ObjId) :
       activationResolution? s1 p effect target = activationResolution? s2 p effect target := by
     unfold activationResolution?
-    split <;> simp only [hmatching]
-  have hcanPitch (cost : AssetCost) : canPitchForCost s1 p cost = canPitchForCost s2 p cost := by
+    split
+    · rfl
+    · simp only [hmatching, hheroTarget]
+    · rfl
+  have hcanPitch (cost : AssetCost) (reserved : Option ObjId) :
+      canPitchForCost s1 p cost reserved = canPitchForCost s2 p cost reserved := by
     unfold canPitchForCost pitchableCards
     rw [h.visibleZones _ (by simp [Zone.isSecretTo]), funext h.canPitchCard_eq]
     simp [GameState.poolOf, h.pools] <;> rfl
@@ -609,7 +621,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
     unfold activationPlan?
-    rw [hz, hfind, ho, h.characteristics_eq, (h.cardDef_face id).2, hp, h.playerCount,
+    rw [hz]
+    simp only [List.find?_cons, hh, hfind]
+    rw [ho, h.characteristics_eq, (h.cardDef_face id).2, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
       simp only [nextActionSurcharge, h.activeEffects]
@@ -630,7 +644,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
-  simp only [hz, hsources, hface, hplan, htargets, ha, hgrave, hgraveFilter]
+  simp only [hz, hsources, hface, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -769,13 +783,18 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
           | choosePlayHero _ layerId _ _ _ =>
             dsimp only
             simp only [cardPlayHeroChoices, (h.cardDef_face layerId).1, h.turnOrder]
-          | choosePitch q _ _ _ _ =>
+          | choosePitch q layerId _ _ _ =>
             dsimp only
             by_cases hqp : q = p
             · subst hqp
-              have hpitch : pitchableCards s1 q = pitchableCards s2 q := by
-                unfold pitchableCards
-                rw [h.visibleZones _ (by simp [Zone.isSecretTo]), funext h.canPitchCard_eq]
+              have hpitch : paymentPitchableCards s1 q layerId = paymentPitchableCards s2 q layerId := by
+                have hsource : paymentSource? s1 layerId = paymentSource? s2 layerId := by
+                  simp only [paymentSource?, GameState.obj?, h.objects]
+                have hcard : canPitchPaymentCard s1 q layerId = canPitchPaymentCard s2 q layerId := by
+                  funext id
+                  simp only [canPitchPaymentCard, h.canPitchCard_eq id, hsource]
+                simp only [paymentPitchableCards,
+                  h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hcard]
               rw [hpitch]
             · have hne : (Actor.player q == Actor.player p) = false := by simp [hqp]
               simp only [List.filter_append, List.filter_cons, List.filter_nil, hne]

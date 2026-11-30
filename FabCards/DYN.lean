@@ -259,8 +259,14 @@ def DYN_146_Y : CardDef :=
 def DYN_147_B : CardDef :=
   { contractAttack DYN_147_B_meta (.matching { types := [.action], excludeSubtypes := [.attack] }) with status := .full }
 
+/-- Tome of Aeo is spent at the start of the action phase and draws a card. -/
+def DYN_217_B : CardDef := { WTR.draftCard DYN_217_B_meta [
+    .triggered .onStartOfActionPhase false none none { body := .seqL [
+      .prim (.destroy .self_), .prim (.draw .controller (.const 1)) ] }]
+  with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
+def overrides : List CardDef := [DYN_217_B, DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
    DYN_013_R, DYN_014_Y, DYN_015_B, DYN_016_R, DYN_017_Y,
    DYN_018_B, DYN_019_R, DYN_020_Y, DYN_021_B, DYN_056_R,
    DYN_057_Y, DYN_058_B, DYN_059_R, DYN_060_Y, DYN_061_B,
