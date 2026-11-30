@@ -82,6 +82,10 @@ public import FabTest.ElePulseSimulations
 public import FabTest.EleEarthEquipmentSimulations
 public import FabTest.EleChannelSimulations
 public import FabTest.EleEarthDrawSimulations
+public import FabTest.EleEarthAttackSimulations
+public import FabTest.EleEarthBoostSimulations
+public import FabTest.EleEarthTargetSimulations
+public import FabTest.EleEarthAmuletSimulations
 
 /-!
 # FabTest
