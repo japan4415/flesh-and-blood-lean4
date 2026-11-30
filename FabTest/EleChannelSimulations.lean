@@ -99,4 +99,61 @@ private def heroic (enough keep : Bool) : Option Bool := do
 
 #guard [true, false].all fun enough => [true, false].all fun pay => heroic enough pay == some true
 
+-- ELE146 shares the escalating Channel requirement, but only Ice
+-- material pays it. The surcharge remains while the aura is in the arena.
+private def frigid : Option Bool := do
+  let aura : CardDef :=
+    { id := ⟨"simulation-ice-channel-payment-source"⟩
+      front := { name := "Test Ice Channel aura", types := [.action], subtypes := [.aura],
+                 supertypes := [.talent .ice], defense := some 3,
+                 keywords := [.channel (.talent .ice), .goAgain],
+                 cost := some { resources := 2, actionPoints := 1 },
+                 abilities := [.triggered .onStartOfEndPhase false none none
+                   { body := .prim (.addCounter .self_ flow (.const 1)) }] } }
+  let instant : CardDef :=
+    { id := ⟨"simulation-ice-channel-taxed-card"⟩
+      front := { name := "Test instant paid during Channel", types := [.instant], cost := some { resources := 1 } } }
+  let weapon : CardDef :=
+    { id := ⟨"simulation-ice-channel-weapon"⟩
+      front := { name := "Test weapon affected by Channel", types := [.weapon], subtypes := [.oneHanded],
+                 power := some 2, abilities := [.activated .action true { resources := 1 } [] none false
+                   { body := .prim .weaponAttack }] } }
+  let ice := pitchMaterial "Test Ice available to the aura" .ice
+  let unrelated := pitchMaterial "Test Earth in the same pitch zone" .earth
+  let (held, id) ← placeInHand (board [aura, instant, weapon, ice, unrelated]) payer aura
+  let (withIce, first) ← placeCard held payer .pitch ice
+  let (withOther, wrong) ← placeCard withIce payer .pitch unrelated
+  let (armed, blade) ← placeCard withOther opponent .weapon weapon
+  let (ready, response) ← placeInHand armed opponent instant
+  let entered ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
+  let [source] ← some (entered.zone (.player payer .permanent)) | none
+  let tax : ContinuousEffect :=
+    { id := entered.nextTimestamp, source, controller := payer, target := .player opponent,
+      op := .addCostRes 1, duration := .whileSourceInArena, timestamp := ⟨entered.nextTimestamp⟩ }
+  let openAura := { entered with activeEffects := [tax], nextTimestamp := entered.nextTimestamp + 1 }
+  let (kept, firstFlow, firstFiltered) ← channel openAura source .ice true
+  let (afterPitch, _) ← moveObj kept wrong (.player payer .deck) .bottom true
+  let reply (state : GameState) : GameState :=
+    let turn := { state with
+      turn := state.turn + 1, active := some opponent, phase := .actionPhase, pending := [.priority opponent 0] }
+    turn.setPool opponent { actionPoints := 1, resources := 3 }
+  let before := reply afterPitch.finishTurnEffects
+  let announced ← runActions before [⟨.player opponent, .playCard response⟩]
+  let armed ← runActions before [⟨.player opponent, .attackWeapon blade⟩]
+  let ownTurn := { afterPitch with turn := afterPitch.turn + 2, active := some payer, phase := .actionPhase }
+  let (withIce, _) ← placeCard ownTurn payer .pitch ice
+  let (withWrong, _) ← placeCard withIce payer .pitch unrelated
+  let (lost, secondFlow, secondFiltered) ← channel withWrong source .ice true
+  let after := reply lost
+  let cheapCard ← runActions after [⟨.player opponent, .playCard response⟩]
+  let cheapWeapon ← runActions after [⟨.player opponent, .attackWeapon blade⟩]
+  return firstFlow == 1 && secondFlow == 2 && firstFiltered && secondFiltered && kept.locate first == none &&
+    (kept.zone (.player payer .pitch)) == [wrong] &&
+    paymentResourceSurcharge before opponent == 1 && paymentResourceSurcharge before payer == 0 &&
+    (announced.poolOf opponent).resources == 1 && (armed.poolOf opponent).resources == 1 &&
+    (lost.locate source).isNone && paymentResourceSurcharge after opponent == 0 &&
+    (cheapCard.poolOf opponent).resources == 2 && (cheapWeapon.poolOf opponent).resources == 2
+
+#guard frigid == some true
+
 end FabTest.EleChannelSimulations

@@ -100,6 +100,8 @@ structure ChainLink where
   damageDealt : Nat := 0
   /-- Whether Go Again +1 AP has already been granted during Resolution Step (CR 7.6.2). -/
   goAgainGranted : Bool := false
+  /-- An effect prevents this exact attack from having Go Again, even after its object leaves the link. -/
+  goAgainForbidden : Bool := false
 deriving DecidableEq, Repr
 
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/

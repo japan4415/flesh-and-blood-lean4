@@ -86,6 +86,9 @@ public import FabTest.EleEarthAttackSimulations
 public import FabTest.EleEarthBoostSimulations
 public import FabTest.EleEarthTargetSimulations
 public import FabTest.EleEarthAmuletSimulations
+public import FabTest.EleIceEquipmentSimulations
+public import FabTest.EleIcePaymentSimulations
+public import FabTest.EleIceAttackSimulations
 
 /-!
 # FabTest

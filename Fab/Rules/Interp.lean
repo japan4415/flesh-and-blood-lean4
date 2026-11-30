@@ -2302,6 +2302,10 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   | .playerActionsAndAttacks player, .limitActions count => some (player, .limitActions count)
   | _, _ => none
 
+/-- Check both turn-wide restrictions and a restriction on this exact attack (CR 6.2, 8.3.5). -/
+def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain
+
 /-- Apply combat buffs to a pending attack card or the active `ChainLink`, and register
 turn- and chain-scoped continuous effects in `s.activeEffects` (CR 6.2-6.3, 7.4). -/
 def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
@@ -2328,9 +2332,13 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .grantKeyword kw =>
         if scope.isSelf && !targetsAttack then link
         else if kw == .goAgain then
-          if s.hasActionPhaseEffect link.attacker .cantGainGoAgain || link.attackLki.keywords.contains kw then link
+          if attackCannotGainGoAgain s link || link.attackLki.keywords.contains kw then link
           else { link with grantedKeywords := insertUnique kw link.grantedKeywords }
         else { link with grantedKeywords := kw :: link.grantedKeywords }
+      | .cantGainGoAgain =>
+        if targetsAttack then
+          { link with goAgainForbidden := true, grantedKeywords := link.grantedKeywords.filter (· != .goAgain) }
+        else link
       | .doubleDamageToHero =>
         if targetsAttack then { link with damageMultiplier := link.damageMultiplier * 2 } else link
       | .grantTrigger trigger cond body =>
@@ -2431,6 +2439,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _ => .obj src
         | .obj .currentAttack, .allowWeaponAttack =>
           (((s.combat.bind CombatChain.activeLink?).bind (·.attackSource)).map EffectTarget.obj).getD (.objects [])
+        | .player player, .addCostRes _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain =>

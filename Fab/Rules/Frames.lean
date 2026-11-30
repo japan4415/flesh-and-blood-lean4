@@ -502,6 +502,16 @@ def nextAttackSurcharge (s : GameState) (p : PlayerId) : Nat :=
       if player == p && !effect.waitsForNextTurn then total + amount else total
     | _, _ => total) 0
 
+/-- Add the increases applying to every card play and activation by this player (CR 5.1.7, 5.2.2b). -/
+def paymentResourceSurcharge (s : GameState) (p : PlayerId) : Nat :=
+  s.activeEffects.foldl (fun total effect =>
+    match effect.target, effect.op with
+    | .player player, .addCostRes amount =>
+      let active := effect.duration != .whileSourceInArena ||
+        ((activationArenaZones s).flatMap s.zone).contains effect.source
+      if player == p && !effect.waitsForNextTurn && active then total + amount else total
+    | _, _ => total) 0
+
 /-- Count face-up permanents with a given card ID using their effective controller. -/
 def controlledPermanentCount (s : GameState) (p : PlayerId) (card : CardId) : Nat :=
   let permanents := (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)
@@ -519,7 +529,7 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
 
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
 def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef) : Int :=
-  cardStaticResourceAdjustment s p card +
+  Int.ofNat (paymentResourceSurcharge s p) + cardStaticResourceAdjustment s p card +
   (if card.front.hasType .action then
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
     s.activeEffects.foldl (fun total effect =>
@@ -1624,6 +1634,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard))
   let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard) := terms
   let isAction := speed == .action
+  let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
       { cost with actionPoints := max cost.actionPoints 1, resources := cost.resources + nextActionSurcharge s p }
     else cost
@@ -1946,7 +1957,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = q ∧ canAttackWithWeapon s p wid = true then
       let snap := s.snapshot
       let base := match s.cardDefOf? wid with | some c => weaponAttackCost c | none => { actionPoints := 1 }
-      let cost := { base with resources := base.resources + nextActionSurcharge s p + nextAttackSurcharge s p }
+      let cost := { base with
+        resources := base.resources + paymentResourceSurcharge s p + nextActionSurcharge s p + nextAttackSurcharge s p }
       let lki := captureLki s wid p
       let proxyObj : Object :=
         { kind := .attackProxy wid (some lki)
