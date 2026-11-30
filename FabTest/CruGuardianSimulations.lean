@@ -176,4 +176,64 @@ private def crushEquipmentScenario (blockDefense prevented : Int) : Option Bool 
 #guard crushEquipmentScenario 5 0 == some true
 #guard crushEquipmentScenario 4 1 == some true
 
+-- CRU027 motivates validating a single-name selection and reordering the unselected
+-- part of a private deck prefix after the Crush threshold (CR 2.7, 3.7, 8.3.7).
+private def resolveNamedDeckPrefix (state : GameState) (link : ChainLink)
+    (chosen newOrder : List ObjId) : Option GameState := do
+  if !crushTriggered link then none else
+  let zone := Zone.player link.defender .deck
+  let deck := state.zone zone
+  let visible := deck.take 5
+  if visible.isEmpty then
+    if chosen.isEmpty && newOrder.isEmpty then some state else none
+  else
+    let first ← chosen.head?
+    let name ← (state.characteristics first).map (·.name)
+    let valid := chosen.eraseDups.length == chosen.length && chosen.all fun id =>
+      visible.contains id && (state.characteristics id).any (·.name == name)
+    let unselected := visible.filter (fun id => !chosen.contains id)
+    if !valid || !newOrder.isPerm unselected then none else
+      let (banished, _) := banishManyObjs state link.defender false chosen
+      let arranged := newOrder ++ deck.drop 5
+      if arranged.isPerm (banished.zone zone) then some (banished.reorder zone arranged) else none
+
+private def sameNameDeckScenario : Option Bool := do
+  let entry (id name : String) (pitch : Nat) (color : ColorStrip) : CardDef :=
+    { id := ⟨id⟩, front := { name, types := [.action], pitch := some pitch, color := some color } }
+  let red := entry "simulation-same-name-first" "Same name" 1 .red
+  let blue := entry "simulation-same-name-second" "Same name" 3 .blue
+  let other := entry "simulation-different-name" "Different name" 2 .yellow
+  let initial : GameState := { config := GameConfig.ccDuel, cards := ⟨[red, blue, other]⟩ }
+  let link : ChainLink :=
+    { linkId := ⟨1⟩, attacker := payer, defender := opponent, damageDealt := 4
+      attackLki := captureLki initial ⟨0⟩ payer }
+  let deck := Zone.player opponent .deck
+  let (tail, bottom) ← placeCard initial opponent .deck red
+  let (withFifth, fifth) ← placeCard tail opponent .deck other
+  let (withFourth, fourth) ← placeCard withFifth opponent .deck other
+  let (withThird, third) ← placeCard withFourth opponent .deck blue
+  let (withSecond, second) ← placeCard withThird opponent .deck other
+  let (ready, first) ← placeCard withSecond opponent .deck red
+  let result ← resolveNamedDeckPrefix ready link [first, third] [fifth, second, fourth]
+  let partialPick ← resolveNamedDeckPrefix ready link [third] [fifth, first, second, fourth]
+  let short ← resolveNamedDeckPrefix withFifth link [bottom] [fifth]
+  let empty ← resolveNamedDeckPrefix initial link [] []
+  let banished := Zone.player opponent .banished
+  let ids := (result.zone banished).filterMap (fun id => (result.cardDefOf? id).map (·.id))
+  return ids.isPerm [blue.id, red.id] &&
+    (result.zone banished).all (fun id => (result.obj? id).any (fun obj => !obj.faceDown)) &&
+    result.zone deck == [fifth, second, fourth, bottom] &&
+    partialPick.zone deck == [fifth, first, second, fourth, bottom] &&
+    short.zone deck == [fifth] && (empty.zone deck).isEmpty &&
+    decide (result.physIds.Perm ready.physIds) &&
+    (resolveNamedDeckPrefix ready { link with damageDealt := 3 }
+      [first, third] [fifth, second, fourth]).isNone &&
+    (resolveNamedDeckPrefix ready link [] [first, second, third, fourth, fifth]).isNone &&
+    (resolveNamedDeckPrefix ready link [first, second] [third, fourth, fifth]).isNone &&
+    (resolveNamedDeckPrefix ready link [first, first] [second, third, fourth, fifth]).isNone &&
+    (resolveNamedDeckPrefix ready link [first, bottom] [second, third, fourth, fifth]).isNone &&
+    (resolveNamedDeckPrefix ready link [first, third] [bottom, second, fourth]).isNone
+
+#guard sameNameDeckScenario == some true
+
 end FabTest.CruGuardianSimulations
