@@ -803,7 +803,10 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     match moveObj s1 layerId .combatChain .top false with
     | some (sa, aid) => (sa, aid, [Event.moved layerId aid .stack .combatChain])
     | none => (s1, layerId, [])
-  let attackState := { s2 with activeEffects := s2.activeEffects.map (·.followArsenalCard layerId atkId) }
+  let attackState := { s2 with
+    activeEffects := s2.activeEffects.map (·.followArsenalCard layerId atkId)
+    cardColorsPlayedThisTurn := s2.cardColorsPlayedThisTurn.map fun (player, color, played) =>
+      (player, color, if played == layerId then atkId else played) }
   let lki := captureLki attackState atkId attacker
   let attackInfo := s.layerMeta.getD layerId.n { controller := attacker }
   let prevLinks := match s2.combat with | some cc => cc.links | none => []

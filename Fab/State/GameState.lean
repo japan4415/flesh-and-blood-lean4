@@ -172,6 +172,10 @@ structure BoardSnapshot where
   attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
+  /-- Paid card layers by controller and color for other-card conditions. -/
+  cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
+  /-- Players whose Transcend effect succeeded this turn. -/
+  transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Saved turn attack history, including attacks that did not hit. -/
@@ -250,6 +254,10 @@ structure GameState where
   attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
+  /-- Paid card layers by controller and color for other-card conditions. -/
+  cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
+  /-- Players whose Transcend effect succeeded this turn. -/
+  transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Players who attacked this turn, with one entry per attack. -/
@@ -559,6 +567,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
+    cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
+    transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     attacksThisTurn := s.attacksThisTurn
     unopenedBoosters := s.unopenedBoosters
@@ -591,6 +601,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
+    cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
+    transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     attacksThisTurn := snap.attacksThisTurn
     unopenedBoosters := snap.unopenedBoosters
@@ -642,6 +654,11 @@ def canTakeAction (s : GameState) (p : PlayerId) : Bool :=
 def stackPlayFromArsenal (s : GameState) (id : ObjId) : Bool :=
   (s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromArsenal)
 
+/-- Whether this player played a different object with the required color. -/
+def playedOtherColorThisTurn (s : GameState) (p : PlayerId) (color : ColorStrip) (source : ObjId) : Bool :=
+  s.cardColorsPlayedThisTurn.any fun (player, playedColor, other) =>
+    player == p && playedColor == color && other != source
+
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
@@ -658,6 +675,12 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       if filter == { color := filter.color } then some (condition, EffectOp.grantKeyword keyword) else none
     | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.addPower (.const amount)) =>
       if filter == { color := filter.color } then some (condition, EffectOp.addPower amount) else none
+    | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some .transcendedThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.transcendedThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .transcendedThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.transcendedThisTurn, EffectOp.addPower amount)
     | .static_ (some .banishedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.banishedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .banishedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
@@ -683,6 +706,12 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
               (s.objectFace? id).any (cardFaceMatches filter)
             decide (count ≤ matching) && ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .playedOtherColorThisTurn color =>
+            ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+              s.playedOtherColorThisTurn base.controller color id
+          | .transcendedThisTurn =>
+            s.transcendedThisTurn.contains base.controller &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .banishedSixPowerThisTurn =>
             s.banishedSixPowerThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)

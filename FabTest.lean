@@ -123,6 +123,10 @@ public import FabTest.EvoCatalog
 public import FabTest.EvoOpeningSimulations
 public import FabTest.HvyCatalog
 public import FabTest.HvyOpeningSimulations
+public import FabTest.MstCatalog
+public import FabTest.MstOpeningSimulations
+public import FabTest.RosCatalog
+public import FabTest.RosOpeningSimulations
 
 /-!
 # FabTest

@@ -65,7 +65,7 @@ def fmt_keyword(kw: dict) -> str:
         return f".channel ({fmt_supertype(kw['supertype'])})"
     if kw["kind"] == "specialization":
         return f".specialization {lean_str(kw['arg'])}"
-    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward", "heave", "quell", "piercing"):
+    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward", "heave", "quell", "piercing", "arcaneShelter"):
         return f".{kw['kind']} {kw['arg']}"
     return f".{kw['kind']}"
 
@@ -107,6 +107,8 @@ def fmt_face_fields(card: dict) -> str:
         fields.append(f"color := {color}")
     if card["pitch"] is not None:
         fields.append(f"pitch := {fmt_opt_nat(card['pitch'])}")
+    if asset := card.get("pitch_asset"):
+        fields.append(f"pitchAsset := .{asset}")
     if card["cost"] is not None:
         fields.append(f"cost := {fmt_cost(card['cost'])}")
     if card.get("variable_cost_factor"):
@@ -134,6 +136,8 @@ def fmt_card_def(card: dict) -> str:
     front_body = fmt_face_fields(card)
     back = card.get("back")
     back_body = f"    back := some\n      {{ {fmt_face_fields(back)} }}\n" if back else ""
+    right = card.get("split_right")
+    right_body = f"    splitRight := some\n      {{ {fmt_face_fields(right)} }}\n" if right else ""
     doc = lean_docstring(card)
     return (
         f"{doc}\n"
@@ -141,7 +145,7 @@ def fmt_card_def(card: dict) -> str:
         f"  {{ id := ⟨{lean_str(cid)}⟩\n"
         f"    front :=\n"
         f"      {{ {front_body} }}\n"
-        f"{back_body}"
+        f"{back_body}{right_body}"
         f"    sets := [{sets}]\n"
         f"    status := .todo }}\n"
     )

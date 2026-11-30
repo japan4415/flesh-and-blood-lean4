@@ -38,10 +38,27 @@ RELEASES = {
          ("OLA", 1, 30), ("RHI", 1, 29), ("VIC", 1, 30)),
         ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc", "evo"),
     ),
+    "MST": (
+        (("MST", 0, 238), ("ENG", 1, 29), ("NUU", 1, 29), ("ZEN", 1, 29)),
+        ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc", "evo", "hvy"),
+    ),
+    "FST": (
+        (("AUR", 1, 29), ("TER", 1, 30)),
+        ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc", "evo", "hvy", "mst"),
+    ),
+    "ROS": (
+        (("ROS", 0, 256), ("AUA", 1, 29), ("FLR", 1, 29), ("OSC", 1, 29), ("VER", 1, 28)),
+        ("cru", "mon", "ele", "evr", "rvd", "upr", "dyn", "out", "dtd", "tcc", "evo", "hvy", "mst", "fst"),
+    ),
 }
 
 
 DOUBLE_FACES = {
+    "MST": {f"MST{n:03}": ({"Instant"}, {"Resource", "Chi"})
+            for n in (0, 10, 32, 53, *range(95, 103))},
+    "ENG": {f"ENG{n:03}": ({"Instant"}, {"Resource", "Chi"}) for n in range(25, 29)},
+    "NUU": {f"NUU{n:03}": ({"Instant"}, {"Resource", "Chi"}) for n in (26, 27)},
+    "ZEN": {f"ZEN{n:03}": ({"Instant"}, {"Resource", "Chi"}) for n in range(25, 29)},
     "EVO": {"EVO010": ({"Action", "Construct"}, {"Demi-Hero", "Equipment"})},
     "DTD": {
         **{f"DTD{n:03}": ({"Instant", "Figment"}, {"Ally", "Angel"}) for n in range(5, 13)},
@@ -63,24 +80,54 @@ def pair_printing_faces(
     first_faces = []
     for card in product:
         numbers = card["target_print_ids"]
-        if len(numbers) != 1 or numbers[0] not in pairs:
+        paired = [number for number in numbers if number in pairs]
+        if not paired:
             first_faces.append(card)
             continue
-        number = numbers[0]
-        front_types, back_types = pairs[number]
+        if paired != numbers or not card["double_sided"]:
+            raise ValueError(f"Inconsistent double-sided printing for {numbers!r}")
         types = set(card["types"])
-        if not card["double_sided"]:
-            raise ValueError(f"{number} is missing a double-sided printing")
-        if back_types <= types and number not in backs:
-            backs[number] = card
-        elif front_types <= types and number not in fronts:
-            first_faces.append(card)
-            fronts.add(number)
-        else:
-            raise ValueError(f"{number} has an unexpected face: {sorted(types)}")
+        if all(pairs[number][1] <= types and number not in backs for number in numbers):
+            backs.update((number, card) for number in numbers)
+            continue
+        if len(numbers) == 1:
+            number = numbers[0]
+            front_types, _ = pairs[number]
+            if front_types <= types and number not in fronts:
+                first_faces.append(card)
+                fronts.add(number)
+                continue
+        raise ValueError(f"Unexpected face of {numbers!r}: {sorted(types)}")
     if fronts != pairs.keys() or backs.keys() != pairs.keys():
         raise ValueError("Incomplete double-sided print pairs")
     return first_faces, backs
+
+
+def normalize_release_card(raw: dict) -> dict:
+    if "Meld" not in raw.get("card_keywords", []):
+        card = normalize_card(raw)
+        del card["functional_text"]
+        return card
+
+    names = raw["name"].split(" // ")
+    boxes = raw["type_text"].split(" // ")
+    texts = raw["functional_text_plain"].split("\n//\n")
+    if len(names) != 2 or len(boxes) != 2 or len(texts) != 2:
+        raise ValueError(f"Unsupported split card layout for {raw['name']!r}")
+    if sorted(word for box in boxes for word in box.split()) != sorted(raw["types"]):
+        raise ValueError(f"Split card type mismatch for {raw['name']!r}")
+    left, right = (
+        normalize_card({**raw, "name": name, "type_text": box, "types": box.split(),
+                        "functional_text_plain": part.removesuffix(". Go again") + ".\nGo again"
+                        if part.endswith(". Go again") else part,
+                        "card_keywords": [kw for kw in raw["card_keywords"] if kw.casefold() in part.casefold()]})
+        for name, box, part in zip(names, boxes, texts, strict=True)
+    )
+    del left["functional_text"], right["functional_text"]
+    right["power"] = None
+    right["defense"] = None
+    left["split_right"] = right
+    return left
 
 
 def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
@@ -97,6 +144,15 @@ def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
     normalized: dict[str, dict] = {}
     for code, first, last in products:
         product = filter_set_cards(cards, code)
+        if code == "ROS":
+            # The perforated ROS257 printing contains three earlier tokens.
+            sheet = {card["name"] for card in product if "ROS257" in card["target_print_ids"]}
+            if sheet != {"Embodiment of Earth", "Embodiment of Lightning", "Runechant"}:
+                raise ValueError(f"Unexpected ROS257 contents: {sheet}")
+            for card in product:
+                if "ROS257" in card["target_print_ids"]:
+                    card["target_print_ids"].remove("ROS257")
+            product = [card for card in product if card["target_print_ids"]]
         backs: dict[str, dict] = {}
         if pairs := DOUBLE_FACES.get(code):
             product, backs = pair_printing_faces(product, pairs)
@@ -114,8 +170,7 @@ def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
                 card["printing_ids"].extend(raw["target_print_ids"])
                 card["sets"].append(code)
                 continue
-            card = normalize_card(raw)
-            del card["functional_text"]
+            card = normalize_release_card(raw)
             card["printing_ids"] = raw["target_print_ids"]
             if raw_back := backs.get(raw["primary_print_id"]):
                 back = normalize_card(raw_back)

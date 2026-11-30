@@ -1,0 +1,2470 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "FST",
+  "card_count": 54,
+  "printing_count": 59,
+  "cards": [
+    {
+      "card_id": "AUR_001",
+      "unique_id": "TDrmKkRWGKWnqfQkT9QML",
+      "primary_print_id": "AUR001",
+      "name": "Aurora",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [
+        {
+          "kind": "essence",
+          "supertypes": [
+            {
+              "kind": "talent",
+              "val": "lightning"
+            }
+          ]
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUA",
+        "AUR",
+        "ROS"
+      ],
+      "type_text": "Elemental Runeblade Hero - Young",
+      "text_hash": "ebe31429fdd3",
+      "printing_ids": [
+        "AUR001"
+      ]
+    },
+    {
+      "card_id": "AUR_002",
+      "unique_id": "m7NGBRdNftTh9ntBzppbB",
+      "primary_print_id": "AUR002",
+      "name": "Star Fall",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AST",
+        "AUA",
+        "AUR",
+        "FAB",
+        "LGS",
+        "ROS",
+        "SBA"
+      ],
+      "type_text": "Lightning Runeblade Weapon - Sword (2H)",
+      "text_hash": "fed14482e46b",
+      "printing_ids": [
+        "AUR002"
+      ]
+    },
+    {
+      "card_id": "AUR_003",
+      "unique_id": "pCDQncQ7WrwtmPrmgjQjQ",
+      "primary_print_id": "AUR003",
+      "name": "Ironrot Helm",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "AUR",
+        "TER"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "KSU",
+        "MPG",
+        "OXO",
+        "RNR",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "AUR003",
+        "TER004"
+      ],
+      "reprint_of": "WTR_155"
+    },
+    {
+      "card_id": "AUR_004",
+      "unique_id": "gwz9PFtw8TdHG9DDTDctw",
+      "primary_print_id": "AUR004",
+      "name": "Blossom of Spring",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR",
+        "TER"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "FAB",
+        "KAT",
+        "LGS",
+        "LSS",
+        "RVD",
+        "SAR",
+        "SAZ",
+        "SBA",
+        "SDA",
+        "SDO",
+        "SEN",
+        "SVI",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "f137fa1ce8c6",
+      "printing_ids": [
+        "AUR004",
+        "TER005"
+      ],
+      "reprint_of": "RVD_004"
+    },
+    {
+      "card_id": "AUR_005",
+      "unique_id": "BhFQMNHMHH9ddMH86tqQ9",
+      "primary_print_id": "AUR005",
+      "name": "Aether Crackers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "FAB"
+      ],
+      "type_text": "Runeblade Equipment - Arms",
+      "text_hash": "4813982b9371",
+      "printing_ids": [
+        "AUR005"
+      ]
+    },
+    {
+      "card_id": "AUR_006",
+      "unique_id": "rBMjbzt9h6cKWqz6JmCTc",
+      "primary_print_id": "AUR006",
+      "name": "Ironrot Legs",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "AUR",
+        "TER"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "AZL",
+        "BDD",
+        "BVO",
+        "DVR",
+        "KSU",
+        "LXI",
+        "MPG",
+        "OXO",
+        "RIP",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "AUR006",
+        "TER007"
+      ],
+      "reprint_of": "WTR_158"
+    },
+    {
+      "card_id": "AUR_007_R",
+      "unique_id": "tmNrkK9dghWBkfmgLH7MG",
+      "primary_print_id": "AUR007",
+      "name": "Crackling",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action - Attack",
+      "text_hash": "c1cc3c9c1c16",
+      "printing_ids": [
+        "AUR007"
+      ]
+    },
+    {
+      "card_id": "AUR_008_R",
+      "unique_id": "JfqmwhFzQNjrQB8qTGHpN",
+      "primary_print_id": "AUR008",
+      "name": "Fry",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUA",
+        "AUR",
+        "LGS",
+        "OSC",
+        "ROS",
+        "SBA"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "260b02bb5b88",
+      "printing_ids": [
+        "AUR008"
+      ]
+    },
+    {
+      "card_id": "AUR_009_R",
+      "unique_id": "BDqM89MWQr6zKfCk6hkBH",
+      "primary_print_id": "AUR009",
+      "name": "Heaven's Claws",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUA",
+        "AUR",
+        "ELE",
+        "LXI",
+        "OMN",
+        "ROS"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "AUR009"
+      ],
+      "reprint_of": "ELE_192_R"
+    },
+    {
+      "card_id": "AUR_010_R",
+      "unique_id": "8BFGd6LjfLGgTBrJdmdqf",
+      "primary_print_id": "AUR010",
+      "name": "Lightning Surge",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AST",
+        "AUA",
+        "AUR",
+        "ELE",
+        "OSC",
+        "ROS",
+        "SBA"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "bcd89d13679a",
+      "printing_ids": [
+        "AUR010"
+      ],
+      "reprint_of": "ELE_189_R"
+    },
+    {
+      "card_id": "AUR_011_R",
+      "unique_id": "tLLcFGDJBDDbRJpcrj6Hp",
+      "primary_print_id": "AUR011",
+      "name": "Photon Rush",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AST",
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action - Attack",
+      "text_hash": "0fbc4da0ba93",
+      "printing_ids": [
+        "AUR011"
+      ]
+    },
+    {
+      "card_id": "AUR_012_R",
+      "unique_id": "M9NHHJLbL9CDLgRjFFzTn",
+      "primary_print_id": "AUR012",
+      "name": "Static Shock",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AST",
+        "AUR",
+        "SBA"
+      ],
+      "type_text": "Elemental Runeblade Action - Attack",
+      "text_hash": "dbcfd8da3364",
+      "printing_ids": [
+        "AUR012"
+      ]
+    },
+    {
+      "card_id": "AUR_013_R",
+      "unique_id": "mnBtJdtHfCCzLtdkbJqKz",
+      "primary_print_id": "AUR013",
+      "name": "Harness Lightning",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action",
+      "text_hash": "d1d089f4140a",
+      "printing_ids": [
+        "AUR013"
+      ]
+    },
+    {
+      "card_id": "AUR_014_R",
+      "unique_id": "jkbMCtNCWghQGKqkDtGQr",
+      "primary_print_id": "AUR014",
+      "name": "Sizzle",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AST",
+        "AUR",
+        "FAB",
+        "SBA"
+      ],
+      "type_text": "Lightning Action",
+      "text_hash": "15748b28deba",
+      "printing_ids": [
+        "AUR014"
+      ]
+    },
+    {
+      "card_id": "AUR_015_Y",
+      "unique_id": "DKNCGmjBWngRMjmTCbKLr",
+      "primary_print_id": "AUR015",
+      "name": "Crackling",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action - Attack",
+      "text_hash": "c1cc3c9c1c16",
+      "printing_ids": [
+        "AUR015"
+      ]
+    },
+    {
+      "card_id": "AUR_016_Y",
+      "unique_id": "8mL68DRLDWNmj7dTnwczP",
+      "primary_print_id": "AUR016",
+      "name": "Fry",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "ROS"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "260b02bb5b88",
+      "printing_ids": [
+        "AUR016"
+      ]
+    },
+    {
+      "card_id": "AUR_017_Y",
+      "unique_id": "NMTzJw6qfQ7rBdDpgMCzL",
+      "primary_print_id": "AUR017",
+      "name": "Heaven's Claws",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "ELE",
+        "LXI",
+        "OMN",
+        "ROS"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "AUR017"
+      ],
+      "reprint_of": "ELE_193_Y"
+    },
+    {
+      "card_id": "AUR_018_Y",
+      "unique_id": "b7tLTkWGQtKDhqKG9fjQq",
+      "primary_print_id": "AUR018",
+      "name": "Lightning Surge",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "BRI",
+        "ELE",
+        "ROS"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "bcd89d13679a",
+      "printing_ids": [
+        "AUR018"
+      ],
+      "reprint_of": "ELE_190_Y"
+    },
+    {
+      "card_id": "AUR_019_Y",
+      "unique_id": "mwKQwF9C99qwcj9M7bpwd",
+      "primary_print_id": "AUR019",
+      "name": "Static Shock",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action - Attack",
+      "text_hash": "dbcfd8da3364",
+      "printing_ids": [
+        "AUR019"
+      ]
+    },
+    {
+      "card_id": "AUR_020_Y",
+      "unique_id": "FrLnt7LBFzJbWTFFWhWQj",
+      "primary_print_id": "AUR020",
+      "name": "Harness Lightning",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action",
+      "text_hash": "970e92434e2b",
+      "printing_ids": [
+        "AUR020"
+      ]
+    },
+    {
+      "card_id": "AUR_021_Y",
+      "unique_id": "m9KtRPwMhWCwt8Gfp86cn",
+      "primary_print_id": "AUR021",
+      "name": "Sizzle",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Lightning Action",
+      "text_hash": "4d1b41fd6d53",
+      "printing_ids": [
+        "AUR021"
+      ]
+    },
+    {
+      "card_id": "AUR_022_Y",
+      "unique_id": "kcHGCkMphHJwgcNd7jJcz",
+      "primary_print_id": "AUR022",
+      "name": "Spark Spray",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "cf2818004555",
+      "printing_ids": [
+        "AUR022"
+      ]
+    },
+    {
+      "card_id": "AUR_023_Y",
+      "unique_id": "8jzNDBDqQhcHgJtG9JRF8",
+      "primary_print_id": "AUR023",
+      "name": "Cloud Cover",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "PEN"
+      ],
+      "type_text": "Lightning Instant",
+      "text_hash": "303aaf8d0a99",
+      "printing_ids": [
+        "AUR023"
+      ]
+    },
+    {
+      "card_id": "AUR_024_B",
+      "unique_id": "hmwDMcWw9jwmjmpk8rBjR",
+      "primary_print_id": "AUR024",
+      "name": "Photon Rush",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "lightningFlow"
+        }
+      ],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Elemental Runeblade Action - Attack",
+      "text_hash": "0fbc4da0ba93",
+      "printing_ids": [
+        "AUR024"
+      ]
+    },
+    {
+      "card_id": "AUR_025_B",
+      "unique_id": "kk9mFcfzzzPL6RH9tcBw8",
+      "primary_print_id": "AUR025",
+      "name": "Spark Spray",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR"
+      ],
+      "type_text": "Lightning Action - Attack",
+      "text_hash": "cf2818004555",
+      "printing_ids": [
+        "AUR025"
+      ]
+    },
+    {
+      "card_id": "AUR_026_B",
+      "unique_id": "bjwkrWNdkhrMrPjMtdRmm",
+      "primary_print_id": "AUR026",
+      "name": "Lightning Press",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "lightning"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "ELE"
+      ],
+      "type_text": "Lightning Instant",
+      "text_hash": "6b37f185887b",
+      "printing_ids": [
+        "AUR026"
+      ],
+      "reprint_of": "ELE_185_B"
+    },
+    {
+      "card_id": "AUR_027",
+      "unique_id": "QBwTWNc9FMGQfwHRTTdHj",
+      "primary_print_id": "AUR027",
+      "name": "Embodiment of Lightning",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AUR"
+      ],
+      "all_print_sets": [
+        "AST",
+        "AUA",
+        "AUR",
+        "AZS",
+        "BRI",
+        "DTD",
+        "ELE",
+        "FAB",
+        "OMN",
+        "OSC",
+        "ROS",
+        "SBA"
+      ],
+      "type_text": "Elemental Token - Aura",
+      "text_hash": "4be40ec3380f",
+      "printing_ids": [
+        "AUR027"
+      ],
+      "reprint_of": "ELE_110"
+    },
+    {
+      "card_id": "AUR_028",
+      "unique_id": "997QbbqzqGhMQP6HqFghP",
+      "primary_print_id": "AUR028",
+      "name": "Spell Fray Tiara",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "spellvoid",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "AUR",
+        "TER"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "DYN",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "09f1f83afcb6",
+      "printing_ids": [
+        "AUR028",
+        "TER029"
+      ],
+      "reprint_of": "DYN_236"
+    },
+    {
+      "card_id": "AUR_029",
+      "unique_id": "8JHRBmh8WLLgMgCrP7Tpk",
+      "primary_print_id": "AUR029",
+      "name": "Spell Fray Leggings",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "spellvoid",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "AUR",
+        "TER"
+      ],
+      "all_print_sets": [
+        "AUR",
+        "DYN",
+        "PSM",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "09f1f83afcb6",
+      "printing_ids": [
+        "AUR029",
+        "TER030"
+      ],
+      "reprint_of": "PSM_007"
+    },
+    {
+      "card_id": "TER_001",
+      "unique_id": "JbQPwq8DkLpDdjHCP9www",
+      "primary_print_id": "TER001",
+      "name": "Terra",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [
+        {
+          "kind": "essence",
+          "supertypes": [
+            {
+              "kind": "talent",
+              "val": "earth"
+            }
+          ]
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "HER",
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Hero - Young",
+      "text_hash": "49257f1fec76",
+      "printing_ids": [
+        "TER001"
+      ]
+    },
+    {
+      "card_id": "TER_002",
+      "unique_id": "8BgkFbrc7PmgQhT8bK6BC",
+      "primary_print_id": "TER002",
+      "name": "Redwood Hammer",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "hammer",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "TER"
+      ],
+      "type_text": "Earth Guardian Weapon - Hammer (1H)",
+      "text_hash": "8ee099518c45",
+      "printing_ids": [
+        "TER002"
+      ]
+    },
+    {
+      "card_id": "TER_003",
+      "unique_id": "6nGBJrh8MDLD7JJBD6NPK",
+      "primary_print_id": "TER003",
+      "name": "Rotten Old Buckler",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "MPG",
+        "OLD",
+        "TER"
+      ],
+      "type_text": "Guardian Equipment - Off-Hand",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "TER003"
+      ],
+      "reprint_of": "ELE_204"
+    },
+    {
+      "card_id": "TER_006",
+      "unique_id": "6j78cmbzJ6RkG9FKBgfp9",
+      "primary_print_id": "TER006",
+      "name": "Hard Knuckle",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "729c211c2fef",
+      "printing_ids": [
+        "TER006"
+      ]
+    },
+    {
+      "card_id": "TER_008_R",
+      "unique_id": "ddWqPQBnFfqdkkMh87RKw",
+      "primary_print_id": "TER008",
+      "name": "Bracken Rap",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action - Attack",
+      "text_hash": "1d6e4351e67e",
+      "printing_ids": [
+        "TER008"
+      ]
+    },
+    {
+      "card_id": "TER_009_R",
+      "unique_id": "HFHTwwNzfP98TwzjLdFjK",
+      "primary_print_id": "TER009",
+      "name": "Burgeoning",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "BRI",
+        "ELE",
+        "LGS",
+        "TER"
+      ],
+      "type_text": "Earth Action - Attack",
+      "text_hash": "a5a9ebda801b",
+      "printing_ids": [
+        "TER009"
+      ],
+      "reprint_of": "ELE_134_R"
+    },
+    {
+      "card_id": "TER_010_R",
+      "unique_id": "LFHpbg9HjJqrGt8jHNGHN",
+      "primary_print_id": "TER010",
+      "name": "Concuss",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "BET",
+        "HVY",
+        "TER",
+        "VIC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "9fc255cff2eb",
+      "printing_ids": [
+        "TER010"
+      ],
+      "reprint_of": "HVY_074_R"
+    },
+    {
+      "card_id": "TER_011_R",
+      "unique_id": "tBBCd9hNgWjQkTGDj7dPq",
+      "primary_print_id": "TER011",
+      "name": "Log Fall",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action - Attack",
+      "text_hash": "d857b3c44e50",
+      "printing_ids": [
+        "TER011"
+      ]
+    },
+    {
+      "card_id": "TER_012_R",
+      "unique_id": "7KdwKrNcWjFQMnpq8DfmQ",
+      "primary_print_id": "TER012",
+      "name": "Strong Wood",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action - Attack",
+      "text_hash": "e1b93b4f0a25",
+      "printing_ids": [
+        "TER012"
+      ]
+    },
+    {
+      "card_id": "TER_013_Y",
+      "unique_id": "pKdGGghdpnBCzrjwPmkPg",
+      "primary_print_id": "TER013",
+      "name": "Autumn's Touch",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "BRI",
+        "ELE",
+        "ROS",
+        "TER"
+      ],
+      "type_text": "Earth Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "TER013"
+      ],
+      "reprint_of": "ELE_129_Y"
+    },
+    {
+      "card_id": "TER_014_Y",
+      "unique_id": "K9ftdbtRngmNQMLwpWh9d",
+      "primary_print_id": "TER014",
+      "name": "Bracken Rap",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action - Attack",
+      "text_hash": "1d6e4351e67e",
+      "printing_ids": [
+        "TER014"
+      ]
+    },
+    {
+      "card_id": "TER_015_Y",
+      "unique_id": "kPNdhpwdWLw77zLDKfgdr",
+      "primary_print_id": "TER015",
+      "name": "Log Fall",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action - Attack",
+      "text_hash": "d857b3c44e50",
+      "printing_ids": [
+        "TER015"
+      ]
+    },
+    {
+      "card_id": "TER_016_Y",
+      "unique_id": "qLNqpbKwBJPMLz9TTDHdW",
+      "primary_print_id": "TER016",
+      "name": "Strong Wood",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action - Attack",
+      "text_hash": "e1b93b4f0a25",
+      "printing_ids": [
+        "TER016"
+      ]
+    },
+    {
+      "card_id": "TER_017_Y",
+      "unique_id": "RrrMdb8KPhtNTzKFrRRWQ",
+      "primary_print_id": "TER017",
+      "name": "Flourish",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "GEM",
+        "TER"
+      ],
+      "type_text": "Earth Action",
+      "text_hash": "11072d0a6e71",
+      "printing_ids": [
+        "TER017"
+      ]
+    },
+    {
+      "card_id": "TER_018_Y",
+      "unique_id": "W9Bqf6HmcQBn9gPcgBF7Q",
+      "primary_print_id": "TER018",
+      "name": "Seeds of Strength",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action",
+      "text_hash": "e04daae91976",
+      "printing_ids": [
+        "TER018"
+      ]
+    },
+    {
+      "card_id": "TER_019_Y",
+      "unique_id": "JnRGGfDChkHqpkHQpr6c8",
+      "primary_print_id": "TER019",
+      "name": "Thrive",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Earth Action",
+      "text_hash": "cd6d0efd8d9a",
+      "printing_ids": [
+        "TER019"
+      ]
+    },
+    {
+      "card_id": "TER_020_Y",
+      "unique_id": "NrTrgtDHQTLpnHWD9CLp6",
+      "primary_print_id": "TER020",
+      "name": "Sigil of Shelter",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "303aaf8d0a99",
+      "printing_ids": [
+        "TER020"
+      ]
+    },
+    {
+      "card_id": "TER_021_B",
+      "unique_id": "QqghkNGDQHkGMRGRt8pDr",
+      "primary_print_id": "TER021",
+      "name": "Autumn's Touch",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "AJV",
+        "ELE",
+        "FLR",
+        "OLD",
+        "ROS",
+        "TER",
+        "VER"
+      ],
+      "type_text": "Earth Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "TER021"
+      ],
+      "reprint_of": "ELE_130_B"
+    },
+    {
+      "card_id": "TER_022_B",
+      "unique_id": "CrcJtRzFPTCwQ8wQtzpmN",
+      "primary_print_id": "TER022",
+      "name": "Burgeoning",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "ELE",
+        "LGS",
+        "TER"
+      ],
+      "type_text": "Earth Action - Attack",
+      "text_hash": "a5a9ebda801b",
+      "printing_ids": [
+        "TER022"
+      ],
+      "reprint_of": "ELE_136_B"
+    },
+    {
+      "card_id": "TER_023_B",
+      "unique_id": "fLpMkKFnPn9qGw7LgJhmQ",
+      "primary_print_id": "TER023",
+      "name": "Concuss",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "BET",
+        "HVY",
+        "TER",
+        "VIC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "9fc255cff2eb",
+      "printing_ids": [
+        "TER023"
+      ],
+      "reprint_of": "HVY_076_B"
+    },
+    {
+      "card_id": "TER_024_B",
+      "unique_id": "PK8zK8ngMjKPzjTLR9zfB",
+      "primary_print_id": "TER024",
+      "name": "Flourish",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Earth Action",
+      "text_hash": "18919da69d04",
+      "printing_ids": [
+        "TER024"
+      ]
+    },
+    {
+      "card_id": "TER_025_B",
+      "unique_id": "BWnMgK7JcL6p9NDrQJMW7",
+      "primary_print_id": "TER025",
+      "name": "Seeds of Strength",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "earthBond"
+        }
+      ],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Elemental Guardian Action",
+      "text_hash": "5f6bda1658a1",
+      "printing_ids": [
+        "TER025"
+      ]
+    },
+    {
+      "card_id": "TER_026_B",
+      "unique_id": "JphcWMNPh7tjPkTgKDwfR",
+      "primary_print_id": "TER026",
+      "name": "Sigil of Shelter",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "9884fed5e96b",
+      "printing_ids": [
+        "TER026"
+      ]
+    },
+    {
+      "card_id": "TER_027_B",
+      "unique_id": "N6FgtcT8gMP7PMj7hCkgP",
+      "primary_print_id": "TER027",
+      "name": "Canopy Shelter",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "earth"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "TER"
+      ],
+      "type_text": "Earth Block",
+      "text_hash": "78e806090e3f",
+      "printing_ids": [
+        "TER027"
+      ]
+    },
+    {
+      "card_id": "TER_028",
+      "unique_id": "6gqTwGnmHjkCLDqKPWt8c",
+      "primary_print_id": "TER028",
+      "name": "Might",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "TER"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "ARR",
+        "BET",
+        "FAB",
+        "HVY",
+        "KYO",
+        "LGS",
+        "RHI",
+        "SKA",
+        "SLY",
+        "SUP",
+        "TCC",
+        "TER",
+        "VIC"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "063bfd145e67",
+      "printing_ids": [
+        "TER028"
+      ],
+      "reprint_of": "TCC_105"
+    }
+  ]
+}

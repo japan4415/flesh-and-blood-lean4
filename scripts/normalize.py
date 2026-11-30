@@ -83,6 +83,7 @@ SUBTYPE_MAP = {
     "Book": "book",
     "Bow": "bow",
     "Chest": "chest",
+    "Chi": "chi",
     "Claw": "claw",
     "Club": "club",
     "Construct": "construct",
@@ -111,8 +112,10 @@ SUBTYPE_MAP = {
     "Polearm": "polearm",
     "Quiver": "quiver",
     "Rock": "rock",
+    "Rosetta": "rosetta",
     "Scepter": "scepter",
     "Shuriken": "shuriken",
+    "Scroll": "scroll",
     "Scythe": "scythe",
     "Song": "song",
     "Staff": "staff",
@@ -173,7 +176,7 @@ def extract_keywords(card: dict) -> list[dict]:
         raw_kws = [essence_line if kw == fragments[0] else kw for kw in raw_kws if kw not in fragments[1:]]
 
     for kw in raw_kws:
-        if kw in EFFECT_ONLY_KEYWORDS or kw == "Reload" or kw.startswith("Opt "):
+        if kw in EFFECT_ONLY_KEYWORDS or kw == "Reload" or kw.startswith(("Opt ", "Amp ")):
             continue
         if kw == "Go again":
             # Only treat as printed static keyword if 'Go again' stands on its own line.
@@ -216,9 +219,18 @@ def extract_keywords(card: dict) -> list[dict]:
             result.append({"kind": "runeGate" if kw == "Rune Gate" else kw.lower()})
         elif kw == "Beat Chest":
             result.append({"kind": "beatChest"})
+        elif kw in ("Earth Bond", "Lightning Flow"):
+            result.append({"kind": "earthBond" if kw == "Earth Bond" else "lightningFlow"})
+        elif kw.startswith("Arcane Shelter "):
+            amount = kw.removeprefix("Arcane Shelter ")
+            if not amount.isdecimal():
+                raise ValueError(f"Invalid Arcane Shelter amount {amount!r}")
+            result.append({"kind": "arcaneShelter", "arg": int(amount)})
+        elif kw == "Spellvoid X":
+            result.append({"kind": "spellvoidVariable"})
         elif kw == "Evo Upgrade":
             result.append({"kind": "evoUpgrade"})
-        elif kw in ("Crank", "Scrap", "Galvanize", "Protect", "Tower", "Modular", "Ambush"):
+        elif kw in ("Crank", "Scrap", "Galvanize", "Protect", "Tower", "Modular", "Ambush", "Transcend", "Cloaked", "Meld", "Decompose"):
             result.append({"kind": kw.lower()})
         elif kw == "Blood Debt":
             result.append({"kind": "bloodDebt"})
@@ -332,6 +344,7 @@ def normalize_card(card: dict) -> dict:
         "subtypes": subtypes,
         "color": color,
         "pitch": pitch,
+        **({"pitch_asset": "chi"} if "chi" in subtypes else {}),
         "cost": cost,
         **({"variable_cost_factor": variable_factor} if variable_factor else {}),
         "power": None if variable_power else parse_opt_int(card.get("power")),

@@ -46,58 +46,6 @@ def FaceState.flip : FaceState → FaceState
   | .front => .back
   | .back => .front
 
-/-- **Transcend** (CR 8.3.37): flip double-faced card `id` from `.front` to `.back` and move it to
-its owner's hand, preserving `faceState = .back` on the newly created hand object so its back face
-(e.g. Inner Chi) can be pitched for `{c}`. -/
-def transcendCard (s : GameState) (id : ObjId) : Option (GameState × ObjId × List Event) :=
-  match s.locate id, s.obj? id, s.cardDefOf? id with
-  | some srcZ, some o, some c =>
-    if c.back.isSome && o.faceState == .front then
-      let sFlipped := updateSingleObject s id fun obj => { obj with faceState := .back }
-      match moveObj sFlipped id (.player o.owner .hand) .top false with
-      | some (s1, id') => some (s1, id', [.moved id id' srcZ (.player o.owner .hand)])
-      | none => none
-    else
-      none
-  | _, _, _ => none
-
-/-- `transcendCard` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
-theorem transcendCard_inv {s s' : GameState} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) (hok : s.OwnerOk) (h : transcendCard s id = some (s', id', es)) :
-    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
-    s'.config = s.config ∧ s'.playRollback = s.playRollback := by
-  unfold transcendCard at h
-  cases hloc : s.locate id with
-  | none => rw [hloc] at h; cases h
-  | some srcZ =>
-    cases ho : s.obj? id with
-    | none => rw [hloc, ho] at h; cases h
-    | some o =>
-      cases hc : s.cardDefOf? id with
-      | none => rw [hloc, ho, hc] at h; cases h
-      | some c =>
-        rw [hloc, ho, hc] at h
-        dsimp only at h
-        split at h
-        · let f : Object → Object := fun obj => { obj with faceState := .back }
-          have hwf1 := updateSingleObject_wf hwf id f
-          have hok1 := updateSingleObject_ownerOk (f := f) hok id (fun _ => rfl)
-          have hp1 := updateSingleObject_physIds (f := f) s id (fun _ => rfl)
-          have hm1 := updateSingleObject_meta s id f
-          cases hm : moveObj (updateSingleObject s id f)
-              id (.player o.owner .hand) .top false with
-          | none => rw [hm] at h; cases h
-          | some res =>
-            obtain ⟨s1, newId⟩ := res
-            rw [hm] at h
-            simp only [Option.some.injEq, Prod.mk.injEq] at h
-            obtain ⟨rfl, rfl, -⟩ := h
-            have hmeta := moveObj_config_rollback hm
-            exact ⟨moveObj_wf hwf1 hm, moveObj_ownerOk hwf1 hok1 hm,
-                   (moveObj_physIds hwf1 hm).trans (by rw [hp1]),
-                   hmeta.1.trans hm1.1, hmeta.2.trans hm1.2⟩
-        · cases h
-
 /-- **Transform** (CR 8.2): flip double-faced permanent `id` between `.front` and `.back` in place
 in the Arena, preserving its exact `ObjId` and counters (CR 3.0.9). -/
 def transformObject (s : GameState) (id : ObjId) : GameState :=

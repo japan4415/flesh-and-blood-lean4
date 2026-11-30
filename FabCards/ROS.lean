@@ -1,0 +1,144 @@
+module
+
+public import FabCards.ROS.Meta
+public import FabCards.ELE
+public import FabCards.ARC
+
+@[expose] public section
+
+namespace FabCards.ROS
+
+open Fab FabCards.ROS.Meta
+
+/-- Heartbeat of Candlehold gains one life three times. -/
+def ROS_016_B : CardDef := { WTR.draftCard ROS_016_B_meta [] (some {
+    body := .seqL (List.replicate 3 (.prim (.gainLife .controller (.const 1)))) }) with status := .full }
+
+/-- A successful attack hit creates the indicated aura token. -/
+def createOnHit (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none { body := .prim (.createToken .controller token 1) }]
+
+/-- Earth Form, red. -/
+def ROS_036_R : CardDef := { createOnHit ROS_036_R_meta ELE.ELE_109.id with status := .full }
+
+/-- Earth Form, yellow. -/
+def ROS_037_Y : CardDef := { createOnHit ROS_037_Y_meta ELE.ELE_109.id with status := .full }
+
+/-- Earth Form, blue. -/
+def ROS_038_B : CardDef := { createOnHit ROS_038_B_meta ELE.ELE_109.id with status := .full }
+
+/-- Lightning Form, red. -/
+def ROS_082_R : CardDef := { createOnHit ROS_082_R_meta ELE.ELE_110.id with status := .full }
+
+/-- Lightning Form, yellow. -/
+def ROS_083_Y : CardDef := { createOnHit ROS_083_Y_meta ELE.ELE_110.id with status := .full }
+
+/-- Lightning Form, blue. -/
+def ROS_084_B : CardDef := { createOnHit ROS_084_B_meta ELE.ELE_110.id with status := .full }
+
+/-- Harvest Season is consumed at the start of action phase to gain life. -/
+def harvest (base : CardDef) (life : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfActionPhase false none none { body := .seqL [
+    .prim (.destroy .self_), .prim (.gainLife .controller (.const life)) ] }]
+
+/-- Harvest Season, red. -/
+def ROS_061_R : CardDef := { harvest ROS_061_R_meta 3 with status := .full }
+
+/-- Harvest Season, yellow. -/
+def ROS_062_Y : CardDef := { harvest ROS_062_Y_meta 2 with status := .full }
+
+/-- Harvest Season, blue. -/
+def ROS_063_B : CardDef := { harvest ROS_063_B_meta 1 with status := .full }
+
+/-- Gain the increased amount if four Earth cards are in the controller's banished zone. -/
+def fertile (base : CardDef) (life : Nat) : CardDef :=
+  let earth : CardFilter := { supertypes := [.talent .earth] }
+  let gain (amount : Nat) := Effect.prim (.gainLife .controller (.const amount))
+  WTR.draftCard base [] (some {
+    body := .ifThen (.zoneCountGe .controller .banished earth 4) (gain life) (gain 2) })
+
+/-- Fertile Ground, red. -/
+def ROS_067_R : CardDef := { fertile ROS_067_R_meta 5 with status := .full }
+
+/-- Fertile Ground, yellow. -/
+def ROS_068_Y : CardDef := { fertile ROS_068_Y_meta 4 with status := .full }
+
+/-- Fertile Ground, blue. -/
+def ROS_069_B : CardDef := { fertile ROS_069_B_meta 3 with status := .full }
+
+/-- Fry, blue, uses printed Go Again. -/
+def ROS_094_B : CardDef := { ROS_094_B_meta with status := .full }
+
+/-- Boost the next attack action with a printed cost of one or less. -/
+def electrostatic (base : CardDef) (power : Nat) : CardDef :=
+  let attack := { CardFilter.attackAction with maxCost := some 1 }
+  WTR.draftCard base [] (some { body := .grant (.nextCardPlayed attack) (.addPower (.const power)) .thisTurn })
+
+/-- Electrostatic Discharge, red. -/
+def ROS_110_R : CardDef := { electrostatic ROS_110_R_meta 3 with status := .full }
+
+/-- Electrostatic Discharge, yellow. -/
+def ROS_111_Y : CardDef := { electrostatic ROS_111_Y_meta 2 with status := .full }
+
+/-- Electrostatic Discharge, blue. -/
+def ROS_112_B : CardDef := { electrostatic ROS_112_B_meta 1 with status := .full }
+
+/-- Runehold Release creates a Runechant at action speed. -/
+def ROS_116 : CardDef := { WTR.draftCard ROS_116_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+      body := .prim (.createToken .controller ARC.runechantToken.id 1) }] with status := .full }
+
+/-- Create a Runechant as this attack resolves into the attack step. -/
+def hocus (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .prim (.createToken .controller ARC.runechantToken.id 1) }]
+
+/-- Hocus Pocus, red. -/
+def ROS_143_R : CardDef := { hocus ROS_143_R_meta with status := .full }
+
+/-- Hocus Pocus, yellow. -/
+def ROS_144_Y : CardDef := { hocus ROS_144_Y_meta with status := .full }
+
+/-- Hocus Pocus, blue. -/
+def ROS_145_B : CardDef := { hocus ROS_145_B_meta with status := .full }
+
+/-- Widow Veil Respirator uses Arcane Barrier and Spellvoid. -/
+def ROS_239 : CardDef := { ROS_239_meta with status := .full }
+
+/-- Widow Back Abdomen uses Arcane Barrier and Spellvoid. -/
+def ROS_240 : CardDef := { ROS_240_meta with status := .full }
+
+/-- Widow Claw Tarsus uses Arcane Barrier and Spellvoid. -/
+def ROS_241 : CardDef := { ROS_241_meta with status := .full }
+
+/-- Widow Web Crawler uses Arcane Barrier and Spellvoid. -/
+def ROS_242 : CardDef := { ROS_242_meta with status := .full }
+
+/-- Gustwave of the Second Wind gains Go Again when its Combo is active. -/
+def ROS_245_R : CardDef := { WTR.draftCard ROS_245_R_meta [] (some {
+    body := .ifThen (.prevChainLinkNamed "Surging Strike")
+      (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop }) with status := .full }
+
+/-- Calming Gesture deploys a Spectral Shield while retaining its printed Arcane Barrier until destroyed. -/
+def ROS_250 : CardDef := { WTR.draftCard ROS_250_meta [
+    .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+      body := .prim (.createToken .controller ⟨"MON_104"⟩ 1) }] with status := .full }
+
+/-- The three separate tokens represented by the perforated ROS257 printing. -/
+def perforatedTokenCardIds : List CardId := [ELE.ELE_109.id, ELE.ELE_110.id, ARC.runechantToken.id]
+
+/-- Card definitions with native behavior in the simulation database. -/
+def overrides : List CardDef := [
+  ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_082_R, ROS_083_Y,
+  ROS_084_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
+  ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
+  ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,
+  ROS_242, ROS_245_R, ROS_250]
+
+/-- Logical cards first printed in Rosetta and its launch decks. -/
+def rosCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.ROS
+
+end

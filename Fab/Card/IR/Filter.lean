@@ -284,6 +284,10 @@ inductive Condition where
   | attackAndNonAttackActionPlayedThisTurn
   /-- The controller previously played a card with this name during the current turn. -/
   | cardNamedPlayedThisTurn (name : String)
+  /-- The controller has already played another object with this color strip this turn. -/
+  | playedOtherColorThisTurn (color : ColorStrip)
+  /-- A Transcend effect controlled by this player has resolved this turn (CR 8.5.48a). -/
+  | transcendedThisTurn
   /-- The current source has dealt positive arcane damage this turn. -/
   | sourceDealtArcaneDamage
   /-- Source is defending a weapon attack (Steelblade Shunt). -/
