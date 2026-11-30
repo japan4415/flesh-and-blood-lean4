@@ -1,0 +1,8371 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "EVR",
+  "card_count": 198,
+  "printing_count": 198,
+  "cards": [
+    {
+      "card_id": "EVR_000_B",
+      "unique_id": "pwfB8pHmJRDD8CfP8mTbr",
+      "primary_print_id": "EVR000",
+      "name": "Grandeur of Valahai",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "resource"
+      ],
+      "subtypes": [
+        "gem"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "legendary"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Resource - Gem",
+      "text_hash": "593075dfd4e5",
+      "printing_ids": [
+        "EVR000"
+      ]
+    },
+    {
+      "card_id": "EVR_001",
+      "unique_id": "KccqWCmJhTfHpcNQJfdMQ",
+      "primary_print_id": "EVR001",
+      "name": "Skull Crushers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Equipment - Arms",
+      "text_hash": "bc67cb9998a5",
+      "printing_ids": [
+        "EVR001"
+      ]
+    },
+    {
+      "card_id": "EVR_002_R",
+      "unique_id": "jPMgW9kwNF8Cj69gwJntt",
+      "primary_print_id": "EVR002",
+      "name": "Swing Big",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "93a3b61925c2",
+      "printing_ids": [
+        "EVR002"
+      ]
+    },
+    {
+      "card_id": "EVR_003_B",
+      "unique_id": "ppcpmnFc99GT8bbwbCBth",
+      "primary_print_id": "EVR003",
+      "name": "Ready to Roll",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Kayo"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "0ce54e3ed649",
+      "printing_ids": [
+        "EVR003"
+      ]
+    },
+    {
+      "card_id": "EVR_004_R",
+      "unique_id": "77h7d88mFMjcrqwPHfQKG",
+      "primary_print_id": "EVR004",
+      "name": "Rolling Thunder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "6c3c5759d629",
+      "printing_ids": [
+        "EVR004"
+      ]
+    },
+    {
+      "card_id": "EVR_005_R",
+      "unique_id": "FtQwNRWhWwhtbPNWcN8RJ",
+      "primary_print_id": "EVR005",
+      "name": "High Roller",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "01cc12b3fe0d",
+      "printing_ids": [
+        "EVR005"
+      ]
+    },
+    {
+      "card_id": "EVR_006_Y",
+      "unique_id": "Kg6pf7HDqczBhNpddC6KH",
+      "primary_print_id": "EVR006",
+      "name": "High Roller",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "cffbd10d9e76",
+      "printing_ids": [
+        "EVR006"
+      ]
+    },
+    {
+      "card_id": "EVR_007_B",
+      "unique_id": "LkT9MmTbLGprPFDPNzwfQ",
+      "primary_print_id": "EVR007",
+      "name": "High Roller",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "e5dfd5c2a42b",
+      "printing_ids": [
+        "EVR007"
+      ]
+    },
+    {
+      "card_id": "EVR_008_R",
+      "unique_id": "WDqWgDfRpTjWdMdTMM666",
+      "primary_print_id": "EVR008",
+      "name": "Bare Fangs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "EVR",
+        "HVY",
+        "KYO",
+        "RHI",
+        "RVD",
+        "SKA"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "5ccd450e0836",
+      "printing_ids": [
+        "EVR008"
+      ]
+    },
+    {
+      "card_id": "EVR_009_Y",
+      "unique_id": "zznJbCwttpMHdRkQHccHp",
+      "primary_print_id": "EVR009",
+      "name": "Bare Fangs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "EVR",
+        "HVY",
+        "KYO",
+        "SKA"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "5ccd450e0836",
+      "printing_ids": [
+        "EVR009"
+      ]
+    },
+    {
+      "card_id": "EVR_010_B",
+      "unique_id": "g7DBTGtKGzCtWWfLKdFcr",
+      "primary_print_id": "EVR010",
+      "name": "Bare Fangs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HVY"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "5ccd450e0836",
+      "printing_ids": [
+        "EVR010"
+      ]
+    },
+    {
+      "card_id": "EVR_011_R",
+      "unique_id": "TKR9cWhRJgWjgjjL7kWmf",
+      "primary_print_id": "EVR011",
+      "name": "Wild Ride",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "EVR",
+        "HVY",
+        "KYO",
+        "RVD",
+        "SKA",
+        "TNP"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "e69e485b7da2",
+      "printing_ids": [
+        "EVR011"
+      ]
+    },
+    {
+      "card_id": "EVR_012_Y",
+      "unique_id": "bPtqgMTnhqqJcHF7BJJWw",
+      "primary_print_id": "EVR012",
+      "name": "Wild Ride",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HVY",
+        "KYO",
+        "SKA",
+        "TNP"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "e69e485b7da2",
+      "printing_ids": [
+        "EVR012"
+      ]
+    },
+    {
+      "card_id": "EVR_013_B",
+      "unique_id": "fwHfwDjtckfDmGQQQrKLw",
+      "primary_print_id": "EVR013",
+      "name": "Wild Ride",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HVY",
+        "TNP"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "e69e485b7da2",
+      "printing_ids": [
+        "EVR013"
+      ]
+    },
+    {
+      "card_id": "EVR_014_R",
+      "unique_id": "khm9tznHm9dhKz9kWpCQt",
+      "primary_print_id": "EVR014",
+      "name": "Bad Beats",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "479f0b98b124",
+      "printing_ids": [
+        "EVR014"
+      ]
+    },
+    {
+      "card_id": "EVR_015_Y",
+      "unique_id": "TbhnTBPLncChnLHTcG7jz",
+      "primary_print_id": "EVR015",
+      "name": "Bad Beats",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "551493f72114",
+      "printing_ids": [
+        "EVR015"
+      ]
+    },
+    {
+      "card_id": "EVR_016_B",
+      "unique_id": "B7rWtLgFHDgNJ6LJmCqJc",
+      "primary_print_id": "EVR016",
+      "name": "Bad Beats",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "f0ac1218fdc5",
+      "printing_ids": [
+        "EVR016"
+      ]
+    },
+    {
+      "card_id": "EVR_017",
+      "unique_id": "PFJnMWQNfr6jMMzJhjB9H",
+      "primary_print_id": "EVR017",
+      "name": "Bravo, Star of the Show",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [
+        {
+          "kind": "essence",
+          "supertypes": [
+            {
+              "kind": "talent",
+              "val": "earth"
+            },
+            {
+              "kind": "talent",
+              "val": "ice"
+            },
+            {
+              "kind": "talent",
+              "val": "lightning"
+            }
+          ]
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "WIN"
+      ],
+      "type_text": "Elemental Guardian Hero",
+      "text_hash": "317b3ee5212a",
+      "printing_ids": [
+        "EVR017"
+      ]
+    },
+    {
+      "card_id": "EVR_018",
+      "unique_id": "BCpDT6GfzNwKW8qz7WbrN",
+      "primary_print_id": "EVR018",
+      "name": "Stalagmite, Bastion of Isenloft",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "ice"
+        },
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Ice Guardian Equipment - Off-Hand",
+      "text_hash": "5c2636d810bf",
+      "printing_ids": [
+        "EVR018"
+      ]
+    },
+    {
+      "card_id": "EVR_019",
+      "unique_id": "zWhGF8kMMdmKdhMNdj6NH",
+      "primary_print_id": "EVR019",
+      "name": "Valda Brightaxe",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 21,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HER",
+        "MPG"
+      ],
+      "type_text": "Guardian Hero - Young",
+      "text_hash": "1665d0cfb93e",
+      "printing_ids": [
+        "EVR019"
+      ]
+    },
+    {
+      "card_id": "EVR_020",
+      "unique_id": "qCwM6LGq87rrqGQFk8rKG",
+      "primary_print_id": "EVR020",
+      "name": "Earthlore Bounty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Guardian Equipment - Chest",
+      "text_hash": "dac1cfa1cfe2",
+      "printing_ids": [
+        "EVR020"
+      ]
+    },
+    {
+      "card_id": "EVR_021_R",
+      "unique_id": "FkNKF7G8Tn79TtGrgKNpn",
+      "primary_print_id": "EVR021",
+      "name": "Pulverize",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 10
+      },
+      "power": 14,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1a2f66d0ecfd",
+      "printing_ids": [
+        "EVR021"
+      ]
+    },
+    {
+      "card_id": "EVR_022_B",
+      "unique_id": "nkMztM7pPg8mQGhMzKqtj",
+      "primary_print_id": "EVR022",
+      "name": "Imposing Visage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "variable_cost_factor": 3,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "7ccffcdf792c",
+      "printing_ids": [
+        "EVR022"
+      ]
+    },
+    {
+      "card_id": "EVR_023_B",
+      "unique_id": "9QGbrGqFpTRQrq7WTGmGN",
+      "primary_print_id": "EVR023",
+      "name": "Nerves of Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "ade59928ce89",
+      "printing_ids": [
+        "EVR023"
+      ]
+    },
+    {
+      "card_id": "EVR_024_R",
+      "unique_id": "8L9nbmwtGjCRCDdDBqRQc",
+      "primary_print_id": "EVR024",
+      "name": "Thunder Quake",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "cb6fd688d3a5",
+      "printing_ids": [
+        "EVR024"
+      ]
+    },
+    {
+      "card_id": "EVR_025_Y",
+      "unique_id": "P8CJhgBHBcQwFQrK6jzWq",
+      "primary_print_id": "EVR025",
+      "name": "Thunder Quake",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "cb6fd688d3a5",
+      "printing_ids": [
+        "EVR025"
+      ]
+    },
+    {
+      "card_id": "EVR_026_B",
+      "unique_id": "MfFH89gTLWnFjfJjF9WFw",
+      "primary_print_id": "EVR026",
+      "name": "Thunder Quake",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 6
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "heave",
+          "arg": 3
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "cb6fd688d3a5",
+      "printing_ids": [
+        "EVR026"
+      ]
+    },
+    {
+      "card_id": "EVR_027_R",
+      "unique_id": "DRLzM9pggPjG76K6pFPt7",
+      "primary_print_id": "EVR027",
+      "name": "Macho Grande",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "52d611161214",
+      "printing_ids": [
+        "EVR027"
+      ]
+    },
+    {
+      "card_id": "EVR_028_Y",
+      "unique_id": "rhW9zNJCfhP8RG7fHCLLH",
+      "primary_print_id": "EVR028",
+      "name": "Macho Grande",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 9,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "52d611161214",
+      "printing_ids": [
+        "EVR028"
+      ]
+    },
+    {
+      "card_id": "EVR_029_B",
+      "unique_id": "BQQmhzNRTm7rMzD87cFqR",
+      "primary_print_id": "EVR029",
+      "name": "Macho Grande",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "APS",
+        "BDD",
+        "EVR",
+        "LGS",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "52d611161214",
+      "printing_ids": [
+        "EVR029"
+      ]
+    },
+    {
+      "card_id": "EVR_030_R",
+      "unique_id": "NqRrPq9RLbrhFrrgzndt8",
+      "primary_print_id": "EVR030",
+      "name": "Seismic Stir",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "b406234eaeba",
+      "printing_ids": [
+        "EVR030"
+      ]
+    },
+    {
+      "card_id": "EVR_031_Y",
+      "unique_id": "FFGW6Kn6mWFFFWcwkpdHh",
+      "primary_print_id": "EVR031",
+      "name": "Seismic Stir",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "dc49a4c1b466",
+      "printing_ids": [
+        "EVR031"
+      ]
+    },
+    {
+      "card_id": "EVR_032_B",
+      "unique_id": "h7n8tCF66mwtfWfqLLz87",
+      "primary_print_id": "EVR032",
+      "name": "Seismic Stir",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPG"
+      ],
+      "type_text": "Guardian Action",
+      "text_hash": "ad8216fe1cd8",
+      "printing_ids": [
+        "EVR032"
+      ]
+    },
+    {
+      "card_id": "EVR_033_R",
+      "unique_id": "GzDfCdCfWPNTfP6KkN6pJ",
+      "primary_print_id": "EVR033",
+      "name": "Steadfast",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 3
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "b4c84964b7a5",
+      "printing_ids": [
+        "EVR033"
+      ]
+    },
+    {
+      "card_id": "EVR_034_Y",
+      "unique_id": "J6wkdw6GbBPtzKqHrWbhC",
+      "primary_print_id": "EVR034",
+      "name": "Steadfast",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 3
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "1dc84438286f",
+      "printing_ids": [
+        "EVR034"
+      ]
+    },
+    {
+      "card_id": "EVR_035_B",
+      "unique_id": "pJgqNQCKBhKhr9rTrj7Dp",
+      "primary_print_id": "EVR035",
+      "name": "Steadfast",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 3
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "d0b26aecc10b",
+      "printing_ids": [
+        "EVR035"
+      ]
+    },
+    {
+      "card_id": "EVR_036",
+      "unique_id": "Rf8CHpzmhJNppCtDDKWDm",
+      "primary_print_id": "EVR036",
+      "name": "Seismic Surge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AJV",
+        "BDD",
+        "CRU",
+        "DTD",
+        "ELE",
+        "EVR",
+        "FAB",
+        "MPG",
+        "OLD",
+        "SBR",
+        "SMP",
+        "WTR"
+      ],
+      "type_text": "Guardian Token - Aura",
+      "text_hash": "a1c351a3f215",
+      "printing_ids": [
+        "EVR036"
+      ],
+      "reprint_of": "WTR_075"
+    },
+    {
+      "card_id": "EVR_037",
+      "unique_id": "GBDFTmjdTmgRCdHngGWNR",
+      "primary_print_id": "EVR037",
+      "name": "Mask of the Pouncing Lynx",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Ninja Equipment - Head",
+      "text_hash": "c0b78e7c3fdf",
+      "printing_ids": [
+        "EVR037"
+      ]
+    },
+    {
+      "card_id": "EVR_038_Y",
+      "unique_id": "wgLPnnJb8QW7WH6zRFbNr",
+      "primary_print_id": "EVR038",
+      "name": "Break Tide",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "d379bfb5bed8",
+      "printing_ids": [
+        "EVR038"
+      ]
+    },
+    {
+      "card_id": "EVR_039_Y",
+      "unique_id": "HMFLP9L76wCJBGGhBKChT",
+      "primary_print_id": "EVR039",
+      "name": "Spring Tidings",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Benji"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "c3b564042d1f",
+      "printing_ids": [
+        "EVR039"
+      ]
+    },
+    {
+      "card_id": "EVR_040_B",
+      "unique_id": "zcrgwbPhb8wr7MFmMDTzw",
+      "primary_print_id": "EVR040",
+      "name": "Winds of Eternity",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "fecf9ecf7b16",
+      "printing_ids": [
+        "EVR040"
+      ]
+    },
+    {
+      "card_id": "EVR_041_R",
+      "unique_id": "pGDD7t8RQzK7gdJkjdhdQ",
+      "primary_print_id": "EVR041",
+      "name": "Hundred Winds",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "f9bf54d87ce5",
+      "printing_ids": [
+        "EVR041"
+      ]
+    },
+    {
+      "card_id": "EVR_042_Y",
+      "unique_id": "gcfNgcdDLzRGCmpfWnKqF",
+      "primary_print_id": "EVR042",
+      "name": "Hundred Winds",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "f9bf54d87ce5",
+      "printing_ids": [
+        "EVR042"
+      ]
+    },
+    {
+      "card_id": "EVR_043_B",
+      "unique_id": "JbrwN8cw6hzWNFg9cMrFH",
+      "primary_print_id": "EVR043",
+      "name": "Hundred Winds",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "f9bf54d87ce5",
+      "printing_ids": [
+        "EVR043"
+      ]
+    },
+    {
+      "card_id": "EVR_044_R",
+      "unique_id": "fR8fP8Q7BrTwbtKdzhdft",
+      "primary_print_id": "EVR044",
+      "name": "Ride the Tailwind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "bd5ad3387ab6",
+      "printing_ids": [
+        "EVR044"
+      ]
+    },
+    {
+      "card_id": "EVR_045_Y",
+      "unique_id": "HDfh7R89gWDg8wLLkGz6q",
+      "primary_print_id": "EVR045",
+      "name": "Ride the Tailwind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "bd5ad3387ab6",
+      "printing_ids": [
+        "EVR045"
+      ]
+    },
+    {
+      "card_id": "EVR_046_B",
+      "unique_id": "qPrPznRzbC6tGqw69CpT6",
+      "primary_print_id": "EVR046",
+      "name": "Ride the Tailwind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "bd5ad3387ab6",
+      "printing_ids": [
+        "EVR046"
+      ]
+    },
+    {
+      "card_id": "EVR_047_R",
+      "unique_id": "bnFKRwPzBKMBGRmfLQRwg",
+      "primary_print_id": "EVR047",
+      "name": "Twin Twisters",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "BEN",
+        "EVR",
+        "OUT"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "eac48365dd8f",
+      "printing_ids": [
+        "EVR047"
+      ]
+    },
+    {
+      "card_id": "EVR_048_Y",
+      "unique_id": "hNjPMTLPRdKr6JjTRMCnd",
+      "primary_print_id": "EVR048",
+      "name": "Twin Twisters",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "BEN",
+        "EVR",
+        "OUT"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "eac48365dd8f",
+      "printing_ids": [
+        "EVR048"
+      ]
+    },
+    {
+      "card_id": "EVR_049_B",
+      "unique_id": "RrMqgK8fbbhbJMTqcKbdM",
+      "primary_print_id": "EVR049",
+      "name": "Twin Twisters",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 1,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "OUT"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "eac48365dd8f",
+      "printing_ids": [
+        "EVR049"
+      ]
+    },
+    {
+      "card_id": "EVR_050_R",
+      "unique_id": "HMktjwMDWRjcFTC8gMHGL",
+      "primary_print_id": "EVR050",
+      "name": "Wax On",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "SFA"
+      ],
+      "type_text": "Ninja Defense Reaction",
+      "text_hash": "03b33cd16b6d",
+      "printing_ids": [
+        "EVR050"
+      ]
+    },
+    {
+      "card_id": "EVR_051_Y",
+      "unique_id": "TBHBqQQ8FjFLkNKbGRncf",
+      "primary_print_id": "EVR051",
+      "name": "Wax On",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Defense Reaction",
+      "text_hash": "03b33cd16b6d",
+      "printing_ids": [
+        "EVR051"
+      ]
+    },
+    {
+      "card_id": "EVR_052_B",
+      "unique_id": "zhnWgKpnzfCzCwN6cJBgW",
+      "primary_print_id": "EVR052",
+      "name": "Wax On",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ninja Defense Reaction",
+      "text_hash": "03b33cd16b6d",
+      "printing_ids": [
+        "EVR052"
+      ]
+    },
+    {
+      "card_id": "EVR_053",
+      "unique_id": "MfBtnKK96JRR8Nb7RWMBn",
+      "primary_print_id": "EVR053",
+      "name": "Helm of Sharp Eye",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Warrior Equipment - Head",
+      "text_hash": "ed5d682dfd48",
+      "printing_ids": [
+        "EVR053"
+      ]
+    },
+    {
+      "card_id": "EVR_054_Y",
+      "unique_id": "RJNjgKCzrKtWJfdqRPMhg",
+      "primary_print_id": "EVR054",
+      "name": "Shatter",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "765a54102d4e",
+      "printing_ids": [
+        "EVR054"
+      ]
+    },
+    {
+      "card_id": "EVR_055_Y",
+      "unique_id": "RHrBnDBNJwLh8PDLGBmch",
+      "primary_print_id": "EVR055",
+      "name": "Blood on Her Hands",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Kassai"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "23873b5d64f7",
+      "printing_ids": [
+        "EVR055"
+      ]
+    },
+    {
+      "card_id": "EVR_056_R",
+      "unique_id": "mKPnFPDQQW6DJjfktTKm7",
+      "primary_print_id": "EVR056",
+      "name": "Oath of Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "600b9c34df18",
+      "printing_ids": [
+        "EVR056"
+      ]
+    },
+    {
+      "card_id": "EVR_057_R",
+      "unique_id": "zLTNLtQTdkQqKtnWL6fQj",
+      "primary_print_id": "EVR057",
+      "name": "Slice and Dice",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "7fd4939fea2f",
+      "printing_ids": [
+        "EVR057"
+      ]
+    },
+    {
+      "card_id": "EVR_058_Y",
+      "unique_id": "N9gqKRghrpWNHBqnCHt9m",
+      "primary_print_id": "EVR058",
+      "name": "Slice and Dice",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "a463e7e0267c",
+      "printing_ids": [
+        "EVR058"
+      ]
+    },
+    {
+      "card_id": "EVR_059_B",
+      "unique_id": "bJcbjBkHkqdKmzkBDcWqp",
+      "primary_print_id": "EVR059",
+      "name": "Slice and Dice",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "4e3aa3a1e67a",
+      "printing_ids": [
+        "EVR059"
+      ]
+    },
+    {
+      "card_id": "EVR_060_R",
+      "unique_id": "JpPbKrMTptDdR7BCKqQbC",
+      "primary_print_id": "EVR060",
+      "name": "Blade Runner",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TNP"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "c89fa11c570e",
+      "printing_ids": [
+        "EVR060"
+      ]
+    },
+    {
+      "card_id": "EVR_061_Y",
+      "unique_id": "pBffPpq7LKCWd7FghCcPL",
+      "primary_print_id": "EVR061",
+      "name": "Blade Runner",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TNP"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "a5fd50b6c614",
+      "printing_ids": [
+        "EVR061"
+      ]
+    },
+    {
+      "card_id": "EVR_062_B",
+      "unique_id": "RHgCJmWQWbPNf6pTDknLc",
+      "primary_print_id": "EVR062",
+      "name": "Blade Runner",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TNP"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "18680903088c",
+      "printing_ids": [
+        "EVR062"
+      ]
+    },
+    {
+      "card_id": "EVR_063_R",
+      "unique_id": "tFcNdRJcpB69qcCBpTL7c",
+      "primary_print_id": "EVR063",
+      "name": "In the Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "EVR",
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "350e25e7c99f",
+      "printing_ids": [
+        "EVR063"
+      ]
+    },
+    {
+      "card_id": "EVR_064_Y",
+      "unique_id": "kGTBzfhL8Kr67NPjMWwK8",
+      "primary_print_id": "EVR064",
+      "name": "In the Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "cc39c7800994",
+      "printing_ids": [
+        "EVR064"
+      ]
+    },
+    {
+      "card_id": "EVR_065_B",
+      "unique_id": "jjbWn8gPgq9nzqTHpNr8h",
+      "primary_print_id": "EVR065",
+      "name": "In the Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "4651ccdaa682",
+      "printing_ids": [
+        "EVR065"
+      ]
+    },
+    {
+      "card_id": "EVR_066_R",
+      "unique_id": "cbKTjfkmpJCCQcRpKbPCJ",
+      "primary_print_id": "EVR066",
+      "name": "Outland Skirmish",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "a82e12b3220b",
+      "printing_ids": [
+        "EVR066"
+      ]
+    },
+    {
+      "card_id": "EVR_067_Y",
+      "unique_id": "h7cHBbCqJnRKPFFLHmbHL",
+      "primary_print_id": "EVR067",
+      "name": "Outland Skirmish",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "1fba6613329f",
+      "printing_ids": [
+        "EVR067"
+      ]
+    },
+    {
+      "card_id": "EVR_068_B",
+      "unique_id": "6NqHrDGMBKrbmcCKQG6Hd",
+      "primary_print_id": "EVR068",
+      "name": "Outland Skirmish",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "28e2ec60cc6b",
+      "printing_ids": [
+        "EVR068"
+      ]
+    },
+    {
+      "card_id": "EVR_069_Y",
+      "unique_id": "tdzrCmghQCTWz6PcfLKgw",
+      "primary_print_id": "EVR069",
+      "name": "Dissolution Sphere",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Item",
+      "text_hash": "48dfddd7c059",
+      "printing_ids": [
+        "EVR069"
+      ]
+    },
+    {
+      "card_id": "EVR_070_B",
+      "unique_id": "r8fjLMCFnQhFrRjwpMTgK",
+      "primary_print_id": "EVR070",
+      "name": "Micro-processor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Data Doll"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Item",
+      "text_hash": "da3ecf86c75c",
+      "printing_ids": [
+        "EVR070"
+      ]
+    },
+    {
+      "card_id": "EVR_071_B",
+      "unique_id": "bqTcgLnMrzmpGJHFznhG6",
+      "primary_print_id": "EVR071",
+      "name": "Signal Jammer",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Item",
+      "text_hash": "6c6ab80a9909",
+      "printing_ids": [
+        "EVR071"
+      ]
+    },
+    {
+      "card_id": "EVR_072_B",
+      "unique_id": "DgWtHJjggBQdwKWNpMKLz",
+      "primary_print_id": "EVR072",
+      "name": "Teklo Pounder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "GEM"
+      ],
+      "type_text": "Mechanologist Action - Item",
+      "text_hash": "67810ae31c62",
+      "printing_ids": [
+        "EVR072"
+      ]
+    },
+    {
+      "card_id": "EVR_073_R",
+      "unique_id": "7kwDMdkW6h7bMH8ctTjPC",
+      "primary_print_id": "EVR073",
+      "name": "T-Bone",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AMX",
+        "EVR",
+        "TNP"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "6691f8943990",
+      "printing_ids": [
+        "EVR073"
+      ]
+    },
+    {
+      "card_id": "EVR_074_Y",
+      "unique_id": "QkHWwDgWHtWPqbHHrcBLM",
+      "primary_print_id": "EVR074",
+      "name": "T-Bone",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TNP"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "6691f8943990",
+      "printing_ids": [
+        "EVR074"
+      ]
+    },
+    {
+      "card_id": "EVR_075_B",
+      "unique_id": "zqDHmd6wGQKW8HFHd7BNP",
+      "primary_print_id": "EVR075",
+      "name": "T-Bone",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TNP"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "6691f8943990",
+      "printing_ids": [
+        "EVR075"
+      ]
+    },
+    {
+      "card_id": "EVR_076_R",
+      "unique_id": "fnnhHCfMmz6R8BjbWwRTt",
+      "primary_print_id": "EVR076",
+      "name": "Payload",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "c51ff762c36d",
+      "printing_ids": [
+        "EVR076"
+      ]
+    },
+    {
+      "card_id": "EVR_077_Y",
+      "unique_id": "KBdJqh9KgdGzkRTbGDn7W",
+      "primary_print_id": "EVR077",
+      "name": "Payload",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "c51ff762c36d",
+      "printing_ids": [
+        "EVR077"
+      ]
+    },
+    {
+      "card_id": "EVR_078_B",
+      "unique_id": "W9B6LwPdtKknpqJ8bKfMr",
+      "primary_print_id": "EVR078",
+      "name": "Payload",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "c51ff762c36d",
+      "printing_ids": [
+        "EVR078"
+      ]
+    },
+    {
+      "card_id": "EVR_079_R",
+      "unique_id": "mKPhjBjD8Nq9n8c68WmWQ",
+      "primary_print_id": "EVR079",
+      "name": "Zoom In",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "ed1a7de0b4a0",
+      "printing_ids": [
+        "EVR079"
+      ]
+    },
+    {
+      "card_id": "EVR_080_Y",
+      "unique_id": "THmjft8HQNJtD6fcJHKCc",
+      "primary_print_id": "EVR080",
+      "name": "Zoom In",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "ed1a7de0b4a0",
+      "printing_ids": [
+        "EVR080"
+      ]
+    },
+    {
+      "card_id": "EVR_081_B",
+      "unique_id": "P7pftB6CpnWmQHcFrdJqQ",
+      "primary_print_id": "EVR081",
+      "name": "Zoom In",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "ed1a7de0b4a0",
+      "printing_ids": [
+        "EVR081"
+      ]
+    },
+    {
+      "card_id": "EVR_082_R",
+      "unique_id": "n9MjKgmBg8mjqF9hThqcG",
+      "primary_print_id": "EVR082",
+      "name": "Rotary Ram",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action",
+      "text_hash": "94a78daec0f2",
+      "printing_ids": [
+        "EVR082"
+      ]
+    },
+    {
+      "card_id": "EVR_083_Y",
+      "unique_id": "HqttnTjTP6NRFhLcmPN89",
+      "primary_print_id": "EVR083",
+      "name": "Rotary Ram",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action",
+      "text_hash": "6792b834ee61",
+      "printing_ids": [
+        "EVR083"
+      ]
+    },
+    {
+      "card_id": "EVR_084_B",
+      "unique_id": "pKWdTpTngjM9dBzTbhjPK",
+      "primary_print_id": "EVR084",
+      "name": "Rotary Ram",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Mechanologist Action",
+      "text_hash": "d56cfe4ceacd",
+      "printing_ids": [
+        "EVR084"
+      ]
+    },
+    {
+      "card_id": "EVR_085",
+      "unique_id": "Mqj9K8NgJ7LFBwMKWk6L7",
+      "primary_print_id": "EVR085",
+      "name": "Genis Wotchuneed",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HER"
+      ],
+      "type_text": "Merchant Hero - Young",
+      "text_hash": "3f47767fd54e",
+      "printing_ids": [
+        "EVR085"
+      ]
+    },
+    {
+      "card_id": "EVR_086",
+      "unique_id": "gCgcRpmr76G6zmFgpprRw",
+      "primary_print_id": "EVR086",
+      "name": "Silver Palms",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Merchant Equipment - Arms",
+      "text_hash": "7f3ccd86dbc2",
+      "printing_ids": [
+        "EVR086"
+      ]
+    },
+    {
+      "card_id": "EVR_087",
+      "unique_id": "7WhjMkMzcRQ9M7cpzFcpH",
+      "primary_print_id": "EVR087",
+      "name": "Dreadbore",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "bow",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Weapon - Bow (2H)",
+      "text_hash": "72efbc049ec3",
+      "printing_ids": [
+        "EVR087"
+      ]
+    },
+    {
+      "card_id": "EVR_088_R",
+      "unique_id": "jnptttBbHJCwHBC99PMkF",
+      "primary_print_id": "EVR088",
+      "name": "Battering Bolt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "de05ff924478",
+      "printing_ids": [
+        "EVR088"
+      ]
+    },
+    {
+      "card_id": "EVR_089_B",
+      "unique_id": "6GBcGgr77phGjWjbjNbRn",
+      "primary_print_id": "EVR089",
+      "name": "Tri-shot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "ea0f8d944fe4",
+      "printing_ids": [
+        "EVR089"
+      ]
+    },
+    {
+      "card_id": "EVR_090_Y",
+      "unique_id": "K7KgTFCHdGNnqTkJfPtTG",
+      "primary_print_id": "EVR090",
+      "name": "Rain Razors",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Instant",
+      "text_hash": "7fd82174e0f2",
+      "printing_ids": [
+        "EVR090"
+      ]
+    },
+    {
+      "card_id": "EVR_091_R",
+      "unique_id": "JzpDJJgqRBD7g7qjfFBkW",
+      "primary_print_id": "EVR091",
+      "name": "Release the Tension",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "SAZ"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "628df7ed3a85",
+      "printing_ids": [
+        "EVR091"
+      ]
+    },
+    {
+      "card_id": "EVR_092_Y",
+      "unique_id": "PF6BCk9FDPwPzgr6PhKw7",
+      "primary_print_id": "EVR092",
+      "name": "Release the Tension",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "19bd9857c74f",
+      "printing_ids": [
+        "EVR092"
+      ]
+    },
+    {
+      "card_id": "EVR_093_B",
+      "unique_id": "gHHKtLnq67JtqNPwgNpr8",
+      "primary_print_id": "EVR093",
+      "name": "Release the Tension",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "b8b6b50414cb",
+      "printing_ids": [
+        "EVR093"
+      ]
+    },
+    {
+      "card_id": "EVR_094_R",
+      "unique_id": "BtjHtqNphG79QrFCG6TQ9",
+      "primary_print_id": "EVR094",
+      "name": "Fatigue Shot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "67d64f956922",
+      "printing_ids": [
+        "EVR094"
+      ]
+    },
+    {
+      "card_id": "EVR_095_Y",
+      "unique_id": "LcwPJL87FjznLJQjKdhfN",
+      "primary_print_id": "EVR095",
+      "name": "Fatigue Shot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "67d64f956922",
+      "printing_ids": [
+        "EVR095"
+      ]
+    },
+    {
+      "card_id": "EVR_096_B",
+      "unique_id": "wDQpwcjHkdqjhpJhCHLft",
+      "primary_print_id": "EVR096",
+      "name": "Fatigue Shot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "67d64f956922",
+      "printing_ids": [
+        "EVR096"
+      ]
+    },
+    {
+      "card_id": "EVR_097_R",
+      "unique_id": "CptjnpckCjtKHPhLPNKBq",
+      "primary_print_id": "EVR097",
+      "name": "Timidity Point",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "116e5357eb9f",
+      "printing_ids": [
+        "EVR097"
+      ]
+    },
+    {
+      "card_id": "EVR_098_Y",
+      "unique_id": "RFmtPCHdfDHpqhLnr9hTD",
+      "primary_print_id": "EVR098",
+      "name": "Timidity Point",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "116e5357eb9f",
+      "printing_ids": [
+        "EVR098"
+      ]
+    },
+    {
+      "card_id": "EVR_099_B",
+      "unique_id": "cpWqf8tmzQgqmrPqc9hbM",
+      "primary_print_id": "EVR099",
+      "name": "Timidity Point",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "116e5357eb9f",
+      "printing_ids": [
+        "EVR099"
+      ]
+    },
+    {
+      "card_id": "EVR_100_R",
+      "unique_id": "z9CNDD6c68JqKb8QQ8Wjb",
+      "primary_print_id": "EVR100",
+      "name": "Read the Glide Path",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AAZ",
+        "EVR",
+        "SAZ"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "6bc81a31cdef",
+      "printing_ids": [
+        "EVR100"
+      ]
+    },
+    {
+      "card_id": "EVR_101_Y",
+      "unique_id": "MzRFtCdNMBczjRpGjwwqJ",
+      "primary_print_id": "EVR101",
+      "name": "Read the Glide Path",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AAZ",
+        "EVR"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "5e44afa765c8",
+      "printing_ids": [
+        "EVR101"
+      ]
+    },
+    {
+      "card_id": "EVR_102_B",
+      "unique_id": "dN67MttzDLBTqmCWdDQ9M",
+      "primary_print_id": "EVR102",
+      "name": "Read the Glide Path",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "01dea17123ec",
+      "printing_ids": [
+        "EVR102"
+      ]
+    },
+    {
+      "card_id": "EVR_103",
+      "unique_id": "wQh8rPTLTrzGqHhfbGnq6",
+      "primary_print_id": "EVR103",
+      "name": "Vexing Quillhand",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AVS",
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Runeblade Equipment - Arms",
+      "text_hash": "56384fe457e1",
+      "printing_ids": [
+        "EVR103"
+      ]
+    },
+    {
+      "card_id": "EVR_104_R",
+      "unique_id": "gBdLwdzLq6zrMGbHKpKfw",
+      "primary_print_id": "EVR104",
+      "name": "Runic Reclamation",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "0977cc40989c",
+      "printing_ids": [
+        "EVR104"
+      ]
+    },
+    {
+      "card_id": "EVR_105_R",
+      "unique_id": "NtnBPQH6gdBtgKCRmKtFg",
+      "primary_print_id": "EVR105",
+      "name": "Swarming Gloomveil",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "2df66c739702",
+      "printing_ids": [
+        "EVR105"
+      ]
+    },
+    {
+      "card_id": "EVR_106_R",
+      "unique_id": "z9Jm6MkWcjqRHwQWkgRDj",
+      "primary_print_id": "EVR106",
+      "name": "Revel in Runeblood",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AVS",
+        "EVR"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "c0617653d321",
+      "printing_ids": [
+        "EVR106"
+      ]
+    },
+    {
+      "card_id": "EVR_107_R",
+      "unique_id": "HP8HBbKwHCRChp7n7MgDB",
+      "primary_print_id": "EVR107",
+      "name": "Runeblood Incantation",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Aura",
+      "text_hash": "b21ef9cfd5da",
+      "printing_ids": [
+        "EVR107"
+      ]
+    },
+    {
+      "card_id": "EVR_108_Y",
+      "unique_id": "8DjkqfBWGccNqnzjLNhqG",
+      "primary_print_id": "EVR108",
+      "name": "Runeblood Incantation",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Aura",
+      "text_hash": "1aa090670118",
+      "printing_ids": [
+        "EVR108"
+      ]
+    },
+    {
+      "card_id": "EVR_109_B",
+      "unique_id": "Kg9LDB97dGzHHMdTCd8R6",
+      "primary_print_id": "EVR109",
+      "name": "Runeblood Incantation",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Aura",
+      "text_hash": "7ab563b5224b",
+      "printing_ids": [
+        "EVR109"
+      ]
+    },
+    {
+      "card_id": "EVR_110_R",
+      "unique_id": "rB8rmFM8LLnw7BNFPbNtW",
+      "primary_print_id": "EVR110",
+      "name": "Drowning Dire",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "c2b11b620bef",
+      "printing_ids": [
+        "EVR110"
+      ]
+    },
+    {
+      "card_id": "EVR_111_Y",
+      "unique_id": "8C6bzbM9ffCRDrLP8H9hg",
+      "primary_print_id": "EVR111",
+      "name": "Drowning Dire",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "c2b11b620bef",
+      "printing_ids": [
+        "EVR111"
+      ]
+    },
+    {
+      "card_id": "EVR_112_B",
+      "unique_id": "GhDWNg68bbPjPMPcGfK7Q",
+      "primary_print_id": "EVR112",
+      "name": "Drowning Dire",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "c2b11b620bef",
+      "printing_ids": [
+        "EVR112"
+      ]
+    },
+    {
+      "card_id": "EVR_113_R",
+      "unique_id": "kcGqqmnbcLKkFDNCnqbNh",
+      "primary_print_id": "EVR113",
+      "name": "Reek of Corruption",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "a83fb9816bdc",
+      "printing_ids": [
+        "EVR113"
+      ]
+    },
+    {
+      "card_id": "EVR_114_Y",
+      "unique_id": "MGLnDGFfchbLBBBzHRGFD",
+      "primary_print_id": "EVR114",
+      "name": "Reek of Corruption",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "a83fb9816bdc",
+      "printing_ids": [
+        "EVR114"
+      ]
+    },
+    {
+      "card_id": "EVR_115_B",
+      "unique_id": "QrC9WRqBkFRtzwGCLp9BG",
+      "primary_print_id": "EVR115",
+      "name": "Reek of Corruption",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "a83fb9816bdc",
+      "printing_ids": [
+        "EVR115"
+      ]
+    },
+    {
+      "card_id": "EVR_116_R",
+      "unique_id": "hBpbr8Rkc89bfNLHhwMR8",
+      "primary_print_id": "EVR116",
+      "name": "Shrill of Skullform",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "SVI"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "4a7b4326ecd8",
+      "printing_ids": [
+        "EVR116"
+      ]
+    },
+    {
+      "card_id": "EVR_117_Y",
+      "unique_id": "gB89PHQzGDwTkP8wM7nwz",
+      "primary_print_id": "EVR117",
+      "name": "Shrill of Skullform",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "SVI"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "4a7b4326ecd8",
+      "printing_ids": [
+        "EVR117"
+      ]
+    },
+    {
+      "card_id": "EVR_118_B",
+      "unique_id": "pNQrNGQ9HK6jDRJLDrgqj",
+      "primary_print_id": "EVR118",
+      "name": "Shrill of Skullform",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "SVI"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "4a7b4326ecd8",
+      "printing_ids": [
+        "EVR118"
+      ]
+    },
+    {
+      "card_id": "EVR_119",
+      "unique_id": "zfrHQjbPkpBmdQGrWcTMB",
+      "primary_print_id": "EVR119",
+      "name": "Runechant",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "AUA",
+        "AVS",
+        "CRU",
+        "DTD",
+        "DYN",
+        "EVR",
+        "FAB",
+        "FLR",
+        "ROS",
+        "SBA",
+        "SVI"
+      ],
+      "type_text": "Runeblade Token - Aura",
+      "text_hash": "ff4dba5ffae1",
+      "printing_ids": [
+        "EVR119"
+      ],
+      "reprint_of": "ARC_112"
+    },
+    {
+      "card_id": "EVR_120",
+      "unique_id": "TmKrpP8tDg8bmpnqMPtgj",
+      "primary_print_id": "EVR120",
+      "name": "Iyslander",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        },
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 18,
+      "keywords": [
+        {
+          "kind": "essence",
+          "supertypes": [
+            {
+              "kind": "talent",
+              "val": "ice"
+            }
+          ]
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "HER",
+        "SIY",
+        "UPR"
+      ],
+      "type_text": "Elemental Wizard Hero - Young",
+      "text_hash": "c24508495c4f",
+      "printing_ids": [
+        "EVR120"
+      ]
+    },
+    {
+      "card_id": "EVR_121",
+      "unique_id": "Cd6PTGH6CqTHmt7LQmBMp",
+      "primary_print_id": "EVR121",
+      "name": "Kraken's Aethervein",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "staff",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Weapon - Staff (2H)",
+      "text_hash": "0475ef2cbed0",
+      "printing_ids": [
+        "EVR121"
+      ]
+    },
+    {
+      "card_id": "EVR_122_B",
+      "unique_id": "9gWCknpqtcLqfrkm6BBrK",
+      "primary_print_id": "EVR122",
+      "name": "Sigil of Parapets",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Defense Reaction",
+      "text_hash": "ab00986f6a88",
+      "printing_ids": [
+        "EVR122"
+      ]
+    },
+    {
+      "card_id": "EVR_123_R",
+      "unique_id": "CrWjLrqtQtppQhQCMt9LH",
+      "primary_print_id": "EVR123",
+      "name": "Aether Wildfire",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "c0c48ae39bb7",
+      "printing_ids": [
+        "EVR123"
+      ]
+    },
+    {
+      "card_id": "EVR_124_B",
+      "unique_id": "9hDNGJWktKbqR8bFFzmMf",
+      "primary_print_id": "EVR124",
+      "name": "Scour",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "variable_cost_factor": 1,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "eed425ecf97b",
+      "printing_ids": [
+        "EVR124"
+      ]
+    },
+    {
+      "card_id": "EVR_125_R",
+      "unique_id": "DtjWNmQLmDmKg6dwzNh7h",
+      "primary_print_id": "EVR125",
+      "name": "Emeritus Scolding",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "SBZ",
+        "TNP"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "b7c80818d00b",
+      "printing_ids": [
+        "EVR125"
+      ]
+    },
+    {
+      "card_id": "EVR_126_Y",
+      "unique_id": "zrQ8nHpjJBbtRTpRDjfMf",
+      "primary_print_id": "EVR126",
+      "name": "Emeritus Scolding",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "SBZ",
+        "TNP"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "54c1e7fa3d16",
+      "printing_ids": [
+        "EVR126"
+      ]
+    },
+    {
+      "card_id": "EVR_127_B",
+      "unique_id": "TLfzTNH6GD9CG9fnwzwhb",
+      "primary_print_id": "EVR127",
+      "name": "Emeritus Scolding",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "SBZ",
+        "SIY",
+        "TNP"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "029242ba8cb0",
+      "printing_ids": [
+        "EVR127"
+      ]
+    },
+    {
+      "card_id": "EVR_128_R",
+      "unique_id": "6FGKKGj7QbWJ6tJfh9Qmn",
+      "primary_print_id": "EVR128",
+      "name": "Pry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "9584ad43ca9d",
+      "printing_ids": [
+        "EVR128"
+      ]
+    },
+    {
+      "card_id": "EVR_129_Y",
+      "unique_id": "wrf8qfHNtcKLG9WrKDWL9",
+      "primary_print_id": "EVR129",
+      "name": "Pry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "969566ca51f1",
+      "printing_ids": [
+        "EVR129"
+      ]
+    },
+    {
+      "card_id": "EVR_130_B",
+      "unique_id": "cBbDbtL7FMKjqwNQpkWQ6",
+      "primary_print_id": "EVR130",
+      "name": "Pry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "5f4b1d0d6ea8",
+      "printing_ids": [
+        "EVR130"
+      ]
+    },
+    {
+      "card_id": "EVR_131_R",
+      "unique_id": "FTHfgBjNWbkDzDhCRpjCp",
+      "primary_print_id": "EVR131",
+      "name": "Pyroglyphic Protection",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action - Aura",
+      "text_hash": "fe8184b81368",
+      "printing_ids": [
+        "EVR131"
+      ]
+    },
+    {
+      "card_id": "EVR_132_Y",
+      "unique_id": "dQ9DC6fLBNbBQdrcrKtQW",
+      "primary_print_id": "EVR132",
+      "name": "Pyroglyphic Protection",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action - Aura",
+      "text_hash": "eb938eba8756",
+      "printing_ids": [
+        "EVR132"
+      ]
+    },
+    {
+      "card_id": "EVR_133_B",
+      "unique_id": "PRh9NpRhN76FHztmTm7nt",
+      "primary_print_id": "EVR133",
+      "name": "Pyroglyphic Protection",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "SIY"
+      ],
+      "type_text": "Wizard Action - Aura",
+      "text_hash": "8ec1ba33b686",
+      "printing_ids": [
+        "EVR133"
+      ]
+    },
+    {
+      "card_id": "EVR_134_R",
+      "unique_id": "kJNj9QRmJzpTNrrdn98rn",
+      "primary_print_id": "EVR134",
+      "name": "Timekeeper's Whim",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "79b55853b5c9",
+      "printing_ids": [
+        "EVR134"
+      ]
+    },
+    {
+      "card_id": "EVR_135_Y",
+      "unique_id": "hjJWd6qdQtWHcnrT8FWnM",
+      "primary_print_id": "EVR135",
+      "name": "Timekeeper's Whim",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "ee2403459de5",
+      "printing_ids": [
+        "EVR135"
+      ]
+    },
+    {
+      "card_id": "EVR_136_B",
+      "unique_id": "dmQ8Fr7wDgKwfw6BLpdzH",
+      "primary_print_id": "EVR136",
+      "name": "Timekeeper's Whim",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "80f5ae389287",
+      "printing_ids": [
+        "EVR136"
+      ]
+    },
+    {
+      "card_id": "EVR_137",
+      "unique_id": "MkjQ7zw7Bpc8BMJDnJ9fC",
+      "primary_print_id": "EVR137",
+      "name": "Crown of Reflection",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Equipment - Head",
+      "text_hash": "636f9de11ddd",
+      "printing_ids": [
+        "EVR137"
+      ]
+    },
+    {
+      "card_id": "EVR_138_R",
+      "unique_id": "NmpnLBpB9D6ghMfqNfDKm",
+      "primary_print_id": "EVR138",
+      "name": "Fractal Replication",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "variable_power": true,
+      "defense": null,
+      "variable_defense": true,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "22c850ad8ff8",
+      "printing_ids": [
+        "EVR138"
+      ]
+    },
+    {
+      "card_id": "EVR_139_R",
+      "unique_id": "pHgFMqh8jQ6QNGKmNr67Q",
+      "primary_print_id": "EVR139",
+      "name": "Miraging Metamorph",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AZS",
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "1b995b7675bb",
+      "printing_ids": [
+        "EVR139"
+      ]
+    },
+    {
+      "card_id": "EVR_140_B",
+      "unique_id": "bjggdCWtfTmLNBzq8Jt9L",
+      "primary_print_id": "EVR140",
+      "name": "Shimmers of Silver",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "spectra"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "APR",
+        "EVR",
+        "JDG"
+      ],
+      "type_text": "Illusionist Action - Aura",
+      "text_hash": "fb3f8301cc93",
+      "printing_ids": [
+        "EVR140"
+      ]
+    },
+    {
+      "card_id": "EVR_141_B",
+      "unique_id": "RFRrT7hMB7bMJ9jcjzJgj",
+      "primary_print_id": "EVR141",
+      "name": "Haze Bending",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "spectra"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "APR",
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Illusionist Action - Aura",
+      "text_hash": "ae8c96671eaa",
+      "printing_ids": [
+        "EVR141"
+      ]
+    },
+    {
+      "card_id": "EVR_142_B",
+      "unique_id": "NBnFFCH9njbMMhBLc6jzw",
+      "primary_print_id": "EVR142",
+      "name": "Passing Mirage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "spectra"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "APR",
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Illusionist Action - Aura",
+      "text_hash": "6f1d82626c48",
+      "printing_ids": [
+        "EVR142"
+      ]
+    },
+    {
+      "card_id": "EVR_143_B",
+      "unique_id": "KCBQJK7dFkKt66K98gkPk",
+      "primary_print_id": "EVR143",
+      "name": "Pierce Reality",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "spectra"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "APR",
+        "AZS",
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Illusionist Action - Aura",
+      "text_hash": "84efa1c29ae0",
+      "printing_ids": [
+        "EVR143"
+      ]
+    },
+    {
+      "card_id": "EVR_144_R",
+      "unique_id": "JBkC6qp77CfhzhkphHMPC",
+      "primary_print_id": "EVR144",
+      "name": "Coalescence Mirage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "bb1f8f74b287",
+      "printing_ids": [
+        "EVR144"
+      ]
+    },
+    {
+      "card_id": "EVR_145_Y",
+      "unique_id": "TF7Hf6qQMdmGf8wkDdLTL",
+      "primary_print_id": "EVR145",
+      "name": "Coalescence Mirage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "bb1f8f74b287",
+      "printing_ids": [
+        "EVR145"
+      ]
+    },
+    {
+      "card_id": "EVR_146_B",
+      "unique_id": "WGLcqWkRPGH7THqWjQzd7",
+      "primary_print_id": "EVR146",
+      "name": "Coalescence Mirage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "bb1f8f74b287",
+      "printing_ids": [
+        "EVR146"
+      ]
+    },
+    {
+      "card_id": "EVR_147_R",
+      "unique_id": "6KwJ86P99FbcRKnbnRpnj",
+      "primary_print_id": "EVR147",
+      "name": "Phantasmal Haze",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "7960c4ec35fa",
+      "printing_ids": [
+        "EVR147"
+      ]
+    },
+    {
+      "card_id": "EVR_148_Y",
+      "unique_id": "cQkdbRCNDrm6LmPNWPTHz",
+      "primary_print_id": "EVR148",
+      "name": "Phantasmal Haze",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "7960c4ec35fa",
+      "printing_ids": [
+        "EVR148"
+      ]
+    },
+    {
+      "card_id": "EVR_149_B",
+      "unique_id": "JqK88CP9ND6FCGjTGRMgj",
+      "primary_print_id": "EVR149",
+      "name": "Phantasmal Haze",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "phantasm"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "SEN"
+      ],
+      "type_text": "Illusionist Action - Attack",
+      "text_hash": "7960c4ec35fa",
+      "printing_ids": [
+        "EVR149"
+      ]
+    },
+    {
+      "card_id": "EVR_150_R",
+      "unique_id": "HzC8krcLnWNQLrDdHGgCr",
+      "primary_print_id": "EVR150",
+      "name": "Veiled Intentions",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action",
+      "text_hash": "0d19d68eb2b1",
+      "printing_ids": [
+        "EVR150"
+      ]
+    },
+    {
+      "card_id": "EVR_151_Y",
+      "unique_id": "hnzRDH86Qm9PGp7PJ9qPG",
+      "primary_print_id": "EVR151",
+      "name": "Veiled Intentions",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action",
+      "text_hash": "90e3ac7fd114",
+      "printing_ids": [
+        "EVR151"
+      ]
+    },
+    {
+      "card_id": "EVR_152_B",
+      "unique_id": "dJKCwTcJtrgGFdpDBNg9w",
+      "primary_print_id": "EVR152",
+      "name": "Veiled Intentions",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Illusionist Action",
+      "text_hash": "a03edbbf13b9",
+      "printing_ids": [
+        "EVR152"
+      ]
+    },
+    {
+      "card_id": "EVR_153",
+      "unique_id": "NwwnMqBg9tdRBp9NWHpgf",
+      "primary_print_id": "EVR153",
+      "name": "Spectral Shield",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "illusionist"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "ward",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "APR",
+        "DTD",
+        "DYN",
+        "ENG",
+        "EVR",
+        "FAB",
+        "MON",
+        "MST",
+        "PSM",
+        "SEN"
+      ],
+      "type_text": "Illusionist Token - Aura",
+      "text_hash": "e6acf8a9e311",
+      "printing_ids": [
+        "EVR153"
+      ],
+      "reprint_of": "MON_104"
+    },
+    {
+      "card_id": "EVR_154",
+      "unique_id": "NQDNdGfjP6bd8WHP8QNnt",
+      "primary_print_id": "EVR154",
+      "name": "Arcanite Skullcap",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 3
+        },
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "ARC",
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "e89513d701e1",
+      "printing_ids": [
+        "EVR154"
+      ],
+      "reprint_of": "ARC_150"
+    },
+    {
+      "card_id": "EVR_155",
+      "unique_id": "qkLmDfFnGLhCCFtHPtLj7",
+      "primary_print_id": "EVR155",
+      "name": "Arcane Lantern",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB",
+        "SLY"
+      ],
+      "type_text": "Generic Equipment - Off-Hand",
+      "text_hash": "2fa2d91cc50d",
+      "printing_ids": [
+        "EVR155"
+      ]
+    },
+    {
+      "card_id": "EVR_156_R",
+      "unique_id": "qHRGLQzBMMQ8hcqPJdM9W",
+      "primary_print_id": "EVR156",
+      "name": "Bingo",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "cb1490a979e5",
+      "printing_ids": [
+        "EVR156"
+      ]
+    },
+    {
+      "card_id": "EVR_157_R",
+      "unique_id": "FKCrQMngDF9nMT99qzNjn",
+      "primary_print_id": "EVR157",
+      "name": "Firebreathing",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "2008f13993e0",
+      "printing_ids": [
+        "EVR157"
+      ]
+    },
+    {
+      "card_id": "EVR_158_B",
+      "unique_id": "tWjDdc6FFdnDNk7dLgzt7",
+      "primary_print_id": "EVR158",
+      "name": "Cash Out",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "73fd9711d232",
+      "printing_ids": [
+        "EVR158"
+      ]
+    },
+    {
+      "card_id": "EVR_159_R",
+      "unique_id": "jtJnCFHwQf7w9hwzbBtQt",
+      "primary_print_id": "EVR159",
+      "name": "Knick Knack Bric-a-brac",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "d485c02e8b07",
+      "printing_ids": [
+        "EVR159"
+      ]
+    },
+    {
+      "card_id": "EVR_160_B",
+      "unique_id": "RHLWQrrJnTDMjfMjpf9m8",
+      "primary_print_id": "EVR160",
+      "name": "This Round's on Me",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "ANQ",
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "bbdf50a0d13f",
+      "printing_ids": [
+        "EVR160"
+      ]
+    },
+    {
+      "card_id": "EVR_161_R",
+      "unique_id": "LJ9FRbpjJLcpHMM6wk6HW",
+      "primary_print_id": "EVR161",
+      "name": "Life of the Party",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS",
+        "TCC"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "306ec2c347b2",
+      "printing_ids": [
+        "EVR161"
+      ]
+    },
+    {
+      "card_id": "EVR_162_Y",
+      "unique_id": "7frtgrpJFT9fmwbnbfrP6",
+      "primary_print_id": "EVR162",
+      "name": "Life of the Party",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "306ec2c347b2",
+      "printing_ids": [
+        "EVR162"
+      ]
+    },
+    {
+      "card_id": "EVR_163_B",
+      "unique_id": "bbgPwChkMppQBfwfrfTtL",
+      "primary_print_id": "EVR163",
+      "name": "Life of the Party",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "LGS"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "306ec2c347b2",
+      "printing_ids": [
+        "EVR163"
+      ]
+    },
+    {
+      "card_id": "EVR_164_R",
+      "unique_id": "8DbbfFFWLbmpbtdFMbnDM",
+      "primary_print_id": "EVR164",
+      "name": "High Striker",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "652becb55e76",
+      "printing_ids": [
+        "EVR164"
+      ]
+    },
+    {
+      "card_id": "EVR_165_Y",
+      "unique_id": "dT9zWQdWrRnqwfC7Qmcnp",
+      "primary_print_id": "EVR165",
+      "name": "High Striker",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "3af50ddc3353",
+      "printing_ids": [
+        "EVR165"
+      ]
+    },
+    {
+      "card_id": "EVR_166_B",
+      "unique_id": "RFdQdrNDp9QHmpffbKFfg",
+      "primary_print_id": "EVR166",
+      "name": "High Striker",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "ef46b76cc6d8",
+      "printing_ids": [
+        "EVR166"
+      ]
+    },
+    {
+      "card_id": "EVR_167_R",
+      "unique_id": "bLmknjcbt6Bjn6RTmTBMF",
+      "primary_print_id": "EVR167",
+      "name": "Pick a Card, Any Card",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "90f8c8e4c82e",
+      "printing_ids": [
+        "EVR167"
+      ]
+    },
+    {
+      "card_id": "EVR_168_Y",
+      "unique_id": "NqrpkQtGmHDTpHHdjWHHb",
+      "primary_print_id": "EVR168",
+      "name": "Pick a Card, Any Card",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "30acbc1ea3bb",
+      "printing_ids": [
+        "EVR168"
+      ]
+    },
+    {
+      "card_id": "EVR_169_B",
+      "unique_id": "7JCwqHtn96Wt7DnWcTb6B",
+      "primary_print_id": "EVR169",
+      "name": "Pick a Card, Any Card",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "fabd66832660",
+      "printing_ids": [
+        "EVR169"
+      ]
+    },
+    {
+      "card_id": "EVR_170_R",
+      "unique_id": "cF9RB7PrtgKHQ7FRmcdM9",
+      "primary_print_id": "EVR170",
+      "name": "Smashing Good Time",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "JDG"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "443f9e8f5097",
+      "printing_ids": [
+        "EVR170"
+      ]
+    },
+    {
+      "card_id": "EVR_171_Y",
+      "unique_id": "Rzb9nrQp9GHCt7QwTKK6K",
+      "primary_print_id": "EVR171",
+      "name": "Smashing Good Time",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "7aa777c67e89",
+      "printing_ids": [
+        "EVR171"
+      ]
+    },
+    {
+      "card_id": "EVR_172_B",
+      "unique_id": "qKcPMkLrbMpqn9Nck97WL",
+      "primary_print_id": "EVR172",
+      "name": "Smashing Good Time",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "da2fe7cac14f",
+      "printing_ids": [
+        "EVR172"
+      ]
+    },
+    {
+      "card_id": "EVR_173_R",
+      "unique_id": "WQQFCnb8FKJn9HrzCNDmG",
+      "primary_print_id": "EVR173",
+      "name": "Even Bigger Than That!",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "d2c1539d1a9a",
+      "printing_ids": [
+        "EVR173"
+      ]
+    },
+    {
+      "card_id": "EVR_174_Y",
+      "unique_id": "QbtQ6rBPTTD99TNC7PGRM",
+      "primary_print_id": "EVR174",
+      "name": "Even Bigger Than That!",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "85669270ff4a",
+      "printing_ids": [
+        "EVR174"
+      ]
+    },
+    {
+      "card_id": "EVR_175_B",
+      "unique_id": "LDCrQmNm8bFk8wcCJ6pj9",
+      "primary_print_id": "EVR175",
+      "name": "Even Bigger Than That!",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "4dd528ee957e",
+      "printing_ids": [
+        "EVR175"
+      ]
+    },
+    {
+      "card_id": "EVR_176_Y",
+      "unique_id": "zDfRfgF6fn7WGTKcj67JK",
+      "primary_print_id": "EVR176",
+      "name": "Amulet of Assertiveness",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "952e58a1e41b",
+      "printing_ids": [
+        "EVR176"
+      ]
+    },
+    {
+      "card_id": "EVR_177_B",
+      "unique_id": "fgWtKprkRGWMhWwkCPJFm",
+      "primary_print_id": "EVR177",
+      "name": "Amulet of Echoes",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "a01fb6c6968a",
+      "printing_ids": [
+        "EVR177"
+      ]
+    },
+    {
+      "card_id": "EVR_178_B",
+      "unique_id": "77rfcbF6JzTp98njhmLrq",
+      "primary_print_id": "EVR178",
+      "name": "Amulet of Havencall",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "910c5a6f91dd",
+      "printing_ids": [
+        "EVR178"
+      ]
+    },
+    {
+      "card_id": "EVR_179_Y",
+      "unique_id": "LPkdwMCjwHHMC6wkHCbRb",
+      "primary_print_id": "EVR179",
+      "name": "Amulet of Ignition",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "8c81ba621695",
+      "printing_ids": [
+        "EVR179"
+      ]
+    },
+    {
+      "card_id": "EVR_180_B",
+      "unique_id": "77HjThGWgwMQMqDRNBLMc",
+      "primary_print_id": "EVR180",
+      "name": "Amulet of Intervention",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "d6fd9067781f",
+      "printing_ids": [
+        "EVR180"
+      ]
+    },
+    {
+      "card_id": "EVR_181_B",
+      "unique_id": "rtq8MPBRKQzBpWTWRpj8t",
+      "primary_print_id": "EVR181",
+      "name": "Amulet of Oblation",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "09d20eca9de5",
+      "printing_ids": [
+        "EVR181"
+      ]
+    },
+    {
+      "card_id": "EVR_182_B",
+      "unique_id": "M8HJKTz7QwHTjGtjdHqDM",
+      "primary_print_id": "EVR182",
+      "name": "Clarity Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "b646cef3d2d9",
+      "printing_ids": [
+        "EVR182"
+      ]
+    },
+    {
+      "card_id": "EVR_183_B",
+      "unique_id": "mRhKjfhKd6K6DPB8f6Twg",
+      "primary_print_id": "EVR183",
+      "name": "Healing Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "TCC"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "350192fbb6e6",
+      "printing_ids": [
+        "EVR183"
+      ]
+    },
+    {
+      "card_id": "EVR_184_B",
+      "unique_id": "HkNT7zKrjgzBDp6Mq76Nm",
+      "primary_print_id": "EVR184",
+      "name": "Potion of Seeing",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "365cbc57a6e3",
+      "printing_ids": [
+        "EVR184"
+      ]
+    },
+    {
+      "card_id": "EVR_185_B",
+      "unique_id": "qLwNCBR9FCfnnPtPjkWNp",
+      "primary_print_id": "EVR185",
+      "name": "Potion of Déjà Vu",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "d4b77d299dd6",
+      "printing_ids": [
+        "EVR185"
+      ]
+    },
+    {
+      "card_id": "EVR_186_B",
+      "unique_id": "LRdKLkdKnTJ8CCczKmwzw",
+      "primary_print_id": "EVR186",
+      "name": "Potion of Ironhide",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "e509e6020548",
+      "printing_ids": [
+        "EVR186"
+      ]
+    },
+    {
+      "card_id": "EVR_187_B",
+      "unique_id": "K6NjFFzbnPdFpFCDRLMrK",
+      "primary_print_id": "EVR187",
+      "name": "Potion of Luck",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "fab724a90f41",
+      "printing_ids": [
+        "EVR187"
+      ]
+    },
+    {
+      "card_id": "EVR_188_B",
+      "unique_id": "LWWn7QHqCdDCQRFqPKBJM",
+      "primary_print_id": "EVR188",
+      "name": "Talisman of Balance",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "1c24ed76b6d5",
+      "printing_ids": [
+        "EVR188"
+      ]
+    },
+    {
+      "card_id": "EVR_189_B",
+      "unique_id": "gndDzrf8p9pprWwb6HwtL",
+      "primary_print_id": "EVR189",
+      "name": "Talisman of Cremation",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "eda0a3f3fcf4",
+      "printing_ids": [
+        "EVR189"
+      ]
+    },
+    {
+      "card_id": "EVR_190_Y",
+      "unique_id": "6hDkMpLkc7DhKgtNQFwHP",
+      "primary_print_id": "EVR190",
+      "name": "Talisman of Featherfoot",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "5c3c37334552",
+      "printing_ids": [
+        "EVR190"
+      ]
+    },
+    {
+      "card_id": "EVR_191_Y",
+      "unique_id": "9ttJWT9drbGLKtmTFMDqM",
+      "primary_print_id": "EVR191",
+      "name": "Talisman of Recompense",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "4865983002e1",
+      "printing_ids": [
+        "EVR191"
+      ]
+    },
+    {
+      "card_id": "EVR_192_B",
+      "unique_id": "zhgmgL9kJnkNLdL9LK6kn",
+      "primary_print_id": "EVR192",
+      "name": "Talisman of Tithes",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "3821b6f44cf8",
+      "printing_ids": [
+        "EVR192"
+      ]
+    },
+    {
+      "card_id": "EVR_193_Y",
+      "unique_id": "prmFpdjrdCqD9hDmHTfPK",
+      "primary_print_id": "EVR193",
+      "name": "Talisman of Warfare",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "EVR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "feabd0e960ac",
+      "printing_ids": [
+        "EVR193"
+      ]
+    },
+    {
+      "card_id": "EVR_194",
+      "unique_id": "gzDGmdfm6gHWctgrcgfKf",
+      "primary_print_id": "EVR194",
+      "name": "Copper",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "EVR",
+        "FAB",
+        "TCC"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "fb046e830342",
+      "printing_ids": [
+        "EVR194"
+      ],
+      "reprint_of": "CRU_197"
+    },
+    {
+      "card_id": "EVR_195",
+      "unique_id": "TNJz9fCgqmhhLz9rP9tkt",
+      "primary_print_id": "EVR195",
+      "name": "Silver",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARK",
+        "DYN",
+        "EVR",
+        "FAB"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "747eb2a329da",
+      "printing_ids": [
+        "EVR195"
+      ]
+    },
+    {
+      "card_id": "EVR_196",
+      "unique_id": "cDpMQnr8LwPFGMdgffNb8",
+      "primary_print_id": "EVR196",
+      "name": "Quicken",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASB",
+        "CRU",
+        "DTD",
+        "DVR",
+        "EVO",
+        "EVR",
+        "FAB",
+        "RNR",
+        "TCC",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "17ce27a37ff8",
+      "printing_ids": [
+        "EVR196"
+      ],
+      "reprint_of": "WTR_225"
+    },
+    {
+      "card_id": "EVR_197",
+      "unique_id": "GHG6KkBzPkHDnMf7hL7K7",
+      "primary_print_id": "EVR197",
+      "name": "Frostbite",
+      "supertypes": [
+        {
+          "kind": "talent",
+          "val": "elemental"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "EVR"
+      ],
+      "all_print_sets": [
+        "AJV",
+        "ELE",
+        "EVR",
+        "FAB",
+        "LXI",
+        "OLD",
+        "SIY",
+        "UPR"
+      ],
+      "type_text": "Elemental Token - Aura",
+      "text_hash": "0a4d2fa28e48",
+      "printing_ids": [
+        "EVR197"
+      ],
+      "reprint_of": "ELE_111"
+    }
+  ]
+}

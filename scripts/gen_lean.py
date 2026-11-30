@@ -65,7 +65,7 @@ def fmt_keyword(kw: dict) -> str:
         return f".channel ({fmt_supertype(kw['supertype'])})"
     if kw["kind"] == "specialization":
         return f".specialization {lean_str(kw['arg'])}"
-    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward"):
+    if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward", "heave"):
         return f".{kw['kind']} {kw['arg']}"
     return f".{kw['kind']}"
 
