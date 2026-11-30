@@ -3,6 +3,7 @@ module
 public import Fab.Core.Ids
 public import FabCards.CRU.Meta
 public import FabCards.MON.Meta
+public import FabCards.ELE.Meta
 
 /-!
 # Early printings
@@ -526,7 +527,43 @@ def earlyPrintingCardId? : String → Option CardId
   | "XXX007" => some ⟨"WTR_115"⟩
   | "XXX008" => some ⟨"WTR_078"⟩
   | "XXX009" => some ⟨"WTR_225"⟩
-  | number => CRU.Meta.printingCardId? number <|> MON.Meta.printingCardId? number
+  -- Tales of Aria event and promotional printings.
+  | "FAB047" => some ⟨"ELE_082_R"⟩
+  | "FAB048" => some ⟨"ELE_200_B"⟩
+  | "FAB049" => some ⟨"ELE_203"⟩
+  | "FAB050" => some ⟨"ELE_213"⟩
+  | "FAB051" => some ⟨"ELE_224"⟩
+  | "FAB052" => some ⟨"ELE_115"⟩
+  | "FAB053" => some ⟨"ELE_144"⟩
+  | "FAB054" => some ⟨"ELE_173"⟩
+  | "HER042" => some ⟨"ELE_001"⟩
+  | "HER043" => some ⟨"ELE_031"⟩
+  | "HER044" => some ⟨"ELE_062"⟩
+  | "HER045" => some ⟨"ELE_002"⟩
+  | "HER046" => some ⟨"ELE_032"⟩
+  | "HER047" => some ⟨"ELE_063"⟩
+  | "HER048" => some ⟨"ELE_001"⟩
+  | "HER049" => some ⟨"ELE_031"⟩
+  | "HER050" => some ⟨"ELE_062"⟩
+  | "LGS063" => some ⟨"ELE_143_B"⟩
+  | "LGS064" => some ⟨"ELE_172_B"⟩
+  | "LGS065" => some ⟨"ELE_201_B"⟩
+  | "LGS066" => some ⟨"ELE_202"⟩
+  | "LGS067" => some ⟨"ELE_033"⟩
+  | "LGS068" => some ⟨"ELE_222"⟩
+  | "LGS069" => some ⟨"ELE_134_R"⟩
+  | "LGS070" => some ⟨"ELE_135_Y"⟩
+  | "LGS071" => some ⟨"ELE_136_B"⟩
+  | "LGS072" => some ⟨"ELE_166_R"⟩
+  | "LGS073" => some ⟨"ELE_167_Y"⟩
+  | "LGS074" => some ⟨"ELE_168_B"⟩
+  | "LGS075" => some ⟨"ELE_180_R"⟩
+  | "LGS076" => some ⟨"ELE_181_Y"⟩
+  | "LGS077" => some ⟨"ELE_182_B"⟩
+  | "LGS078" => some ⟨"ELE_028_R"⟩
+  | "XXX011" => some ⟨"ELE_062"⟩
+  | "XXX012" => some ⟨"ELE_063"⟩
+  | number => CRU.Meta.printingCardId? number <|> MON.Meta.printingCardId? number <|> ELE.Meta.printingCardId? number
 
 end FabCards
 

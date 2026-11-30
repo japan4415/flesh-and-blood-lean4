@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Build a release catalog from a pinned the-fab-cube checkout."""
+
+import argparse
+import json
+import pathlib
+import subprocess
+
+from fetch import REPO, filter_set_cards
+from normalize import normalize_card
+from normalize_cru import ROOT, canonical_ids
+
+# Put the booster first so a same-day reprint in a launch deck shares the
+# booster identity. Keep the launch decks in collector-code order.
+RELEASES = {
+    "ELE": (
+        (("ELE", 0, 237), ("BRI", 1, 31), ("LXI", 1, 30), ("OLD", 1, 32)),
+        ("cru", "mon"),
+    ),
+}
+
+
+def normalize_release(cards: list[dict], release: str, commit: str) -> dict:
+    products, prior_releases = RELEASES[release]
+    earlier = canonical_ids(cards)
+    for code in prior_releases:
+        previous = ROOT / "data" / "normalized" / f"{code}_cards.json"
+        for card in json.loads(previous.read_text(encoding="utf-8"))["cards"]:
+            earlier.setdefault(card["unique_id"], card.get("reprint_of", card["card_id"]))
+
+    normalized: dict[str, dict] = {}
+    for code, first, last in products:
+        product = filter_set_cards(cards, code)
+        found = sorted(number for raw in product for number in raw["target_print_ids"])
+        expected = [f"{code}{number:03}" for number in range(first, last + 1)]
+        if found != expected:
+            missing = sorted(set(expected) - set(found))
+            extra = sorted(set(found) - set(expected))
+            raise ValueError(f"{code}: expected {len(expected)} printings, found {len(found)}; "
+                             f"missing {missing}, unexpected {extra}")
+        for raw in product:
+            identity = raw["unique_id"]
+            if identity in normalized:
+                card = normalized[identity]
+                card["printing_ids"].extend(raw["target_print_ids"])
+                card["sets"].append(code)
+                continue
+            card = normalize_card(raw)
+            del card["functional_text"]
+            card["printing_ids"] = raw["target_print_ids"]
+            if canonical := earlier.get(identity):
+                card["reprint_of"] = canonical
+            normalized[identity] = card
+
+    identities = list(normalized.values())
+    return {
+        "source_repo": REPO,
+        "source_commit": commit,
+        "set_code": release,
+        "card_count": len(identities),
+        "printing_count": sum(len(card["printing_ids"]) for card in identities),
+        "cards": identities,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("release", choices=RELEASES)
+    parser.add_argument("source", type=pathlib.Path, help="Local the-fab-cube repository")
+    parser.add_argument("--out", type=pathlib.Path)
+    args = parser.parse_args()
+
+    git = ["git", "-C", str(args.source)]
+    commit = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    cards = json.loads(subprocess.check_output([*git, "show", f"{commit}:json/english/card.json"]))
+    payload = normalize_release(cards, args.release, commit)
+    output = args.out or ROOT / "data" / "normalized" / f"{args.release.lower()}_cards.json"
+    output.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Normalized {payload['card_count']} {args.release} identities "
+          f"from {payload['printing_count']} collector numbers")
+
+
+if __name__ == "__main__":
+    main()

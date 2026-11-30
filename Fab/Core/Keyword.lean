@@ -1,5 +1,7 @@
 module
 
+public import Fab.Core.Supertype
+
 /-!
 # Keywords
 
@@ -59,6 +61,12 @@ inductive KeywordInst where
   | boost
   /-- Stealth label keyword (CR 8.3.24). -/
   | stealth
+  /-- Additional supertypes a player may use when building this hero's deck (CR 8.3.16). -/
+  | essence (supertypes : List Supertype)
+  /-- Optional reveal cost with an all-or-any supertype requirement (CR 8.3.17). -/
+  | fusion (supertypes : List Supertype) (requiresAll : Bool)
+  /-- End-phase flow cost for this supertype (CR 8.3). -/
+  | channel (supertype : Supertype)
   /-- Flip to back face and put into owner's hand (CR 8.3). -/
   | transcend
   /-- Split card may be played for both halves via alternative cost (CR 8.3.38). -/

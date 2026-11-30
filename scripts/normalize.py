@@ -138,6 +138,16 @@ def make_card_id(primary_print_id: str, pitch: int | None) -> str:
     return base
 
 
+def keyword_supertype(label: str) -> dict:
+    if label == "Generic":
+        return {"kind": "generic"}
+    if label in CLASS_MAP:
+        return {"kind": "class_", "val": CLASS_MAP[label]}
+    if label in TALENT_MAP:
+        return {"kind": "talent", "val": TALENT_MAP[label]}
+    raise ValueError(f"Unknown supertype {label!r} in keyword")
+
+
 def extract_keywords(card: dict) -> list[dict]:
     """Extract printed KeywordInsts, avoiding conditional text false positives."""
     text = card.get("functional_text_plain") or ""
@@ -190,6 +200,19 @@ def extract_keywords(card: dict) -> list[dict]:
             if not amount.isdecimal():
                 raise ValueError(f"Invalid {keyword} amount {amount!r}")
             result.append({"kind": keyword.lower(), "arg": int(amount)})
+        elif kw.startswith("Essence of "):
+            names = kw.removeprefix("Essence of ").split(" and ")
+            result.append({"kind": "essence", "supertypes": [keyword_supertype(name) for name in names]})
+        elif kw.endswith(" Fusion"):
+            joiner = " and/or " if " and/or " in kw else " and "
+            names = kw.removesuffix(" Fusion").split(joiner)
+            result.append({
+                "kind": "fusion",
+                "supertypes": [keyword_supertype(name) for name in names],
+                "requires_all": joiner == " and ",
+            })
+        elif kw.startswith("Channel "):
+            result.append({"kind": "channel", "supertype": keyword_supertype(kw.removeprefix("Channel "))})
         elif kw == "Legendary":
             result.append({"kind": "legendary"})
         elif kw == "Unlimited":

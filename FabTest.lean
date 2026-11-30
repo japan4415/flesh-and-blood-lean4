@@ -57,6 +57,7 @@ public import FabTest.MonGenericTriggerSimulations
 public import FabTest.MonGenericDefenseSimulations
 public import FabTest.MonGenericFinishSimulations
 public import FabTest.MonLaunchDeckSimulations
+public import FabTest.EleCatalog
 
 /-!
 # FabTest
