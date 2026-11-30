@@ -89,6 +89,10 @@ public import FabTest.EleEarthAmuletSimulations
 public import FabTest.EleIceEquipmentSimulations
 public import FabTest.EleIcePaymentSimulations
 public import FabTest.EleIceAttackSimulations
+public import FabTest.EleLightningTimingSimulations
+public import FabTest.EleLightningAttackSimulations
+public import FabTest.EleLightningDamageSimulations
+public import FabTest.EleLightningChainSimulations
 
 /-!
 # FabTest
