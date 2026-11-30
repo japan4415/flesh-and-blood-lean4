@@ -341,4 +341,172 @@ private def pistolBuffScenario : Option Bool := do
 
 #guard pistolBuffScenario == some true
 
+-- CRU106–CRU111 wait for a paid boost on the same chain, even when that
+-- boost does not grant Go Again (CR 6.6, 7.5, 7.7, 8.3.9).
+private def applyBoostFollowup (state : GameState) (source : ObjId) (mod : ContinuousMod)
+    (waiting : Bool) (events : List Event) : GameState × Bool :=
+  let sameChain := state.combat.any fun chain => chain.links.any (·.attack == some source)
+  if waiting && sameChain && events.contains (.boosted payer) then
+    (applyChainLinkMod state payer source [] (.obj .currentAttack) mod .thisChainLink, false)
+  else (state, waiting && sameChain)
+
+private def boostFollowupScenario (cost power : Nat) (dominate hits closeFirst : Bool) :
+    Option Bool := do
+  let base := boostingAttack "simulation-hit-boost-handoff"
+  let opener := { base with front := { base.front with
+    power := some power, cost := some { actionPoints := 1, resources := cost } } }
+  let next := boostingAttack "simulation-boost-handoff-recipient"
+  let nonMechanologist := deckCard "Test unsuccessful boost" .generic
+  let mechanologist := deckCard "Test successful boost" (.class_ .mechanologist)
+  let modifier := if dominate then ContinuousMod.grantKeyword .dominate else .addPower (.const 3)
+  let withResources := boostBoard [opener, next, nonMechanologist, mechanologist]
+  let (withOpener, openerId) ← placeInHand withResources payer opener
+  let (withSkip, skipId) ← placeInHand withOpener payer next
+  let (withFirst, firstId) ← placeInHand withSkip payer next
+  let (withSecond, secondId) ← placeInHand withFirst payer next
+  let (withLastDeck, _) ← placeCard withSecond payer .deck mechanologist
+  let (withDeck, _) ← placeCard withLastDeck payer .deck nonMechanologist
+  let (ready, _) ← placeCard withDeck payer .deck mechanologist
+  let shielded := if hits then ready else
+    (execPrim ready opponent openerId [] (.preventDamageOnce .controller (.const power))).1
+  let (paidOpener, _) ← payBoost shielded openerId
+  let finished ← finishPaidAttack paidOpener
+  let sourceLink ← finished.combat.bind CombatChain.activeLink?
+  let source ← sourceLink.attack
+  let board := if closeFirst then (closeCombatChainStep finished).1 else finished
+  let choosing ← runActions board [⟨.player payer, .playCard skipId⟩]
+  let (skippedPay, skippedEvents) ← (step 64 choosing ⟨.player payer, .pickMay false⟩).toOption
+  let skipped ← finishPaidAttack skippedPay
+  let (unmodified, pending) := applyBoostFollowup skipped source modifier sourceLink.hit skippedEvents
+  let skippedLink ← unmodified.combat.bind CombatChain.activeLink?
+  let (paidFirst, firstEvents) ← payBoost unmodified firstId
+  let firstDefense ← runActions paidFirst (passBoth ++ passBoth)
+  let (boosted, remaining) := applyBoostFollowup firstDefense source modifier pending firstEvents
+  let firstLink ← boosted.combat.bind CombatChain.activeLink?
+  let first ← runActions boosted
+    (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth))
+  let (paidSecond, secondEvents) ← payBoost first secondId
+  let secondDefense ← runActions paidSecond (passBoth ++ passBoth)
+  let (second, _) := applyBoostFollowup secondDefense source modifier remaining secondEvents
+  let secondLink ← second.combat.bind CombatChain.activeLink?
+  let expected := hits && !closeFirst
+  return sourceLink.hit == hits && sourceLink.damageDealt == (if hits then power else 0) &&
+    (finished.poolOf payer).resources == 4 - cost &&
+    !skippedEvents.contains (.boosted payer) && pending == expected &&
+    linkAttackPower unmodified skippedLink == 1 &&
+    firstEvents.contains (.boosted payer) && secondEvents.contains (.boosted payer) &&
+    linkHasKeyword boosted firstLink .dominate == (dominate && expected) &&
+    linkAttackPower boosted firstLink == (if expected && !dominate then 4 else 1) &&
+    !remaining && !linkHasKeyword second secondLink .dominate && linkAttackPower second secondLink == 1
+
+#guard boostFollowupScenario 1 4 true true false == some true
+#guard boostFollowupScenario 1 3 true true false == some true
+#guard boostFollowupScenario 1 2 true true false == some true
+#guard boostFollowupScenario 1 4 true false false == some true
+#guard boostFollowupScenario 1 4 true true true == some true
+#guard boostFollowupScenario 2 4 false true false == some true
+#guard boostFollowupScenario 2 3 false true false == some true
+#guard boostFollowupScenario 2 2 false true false == some true
+#guard boostFollowupScenario 2 4 false false false == some true
+#guard boostFollowupScenario 2 4 false true true == some true
+
+-- CRU112–CRU114 count paid boosts on the current chain rather than all
+-- successful or previous-chain boosts (CR 7.5, 7.7, 8.3.9).
+private def chainBoostPowerScenario (power : Int) : Option Bool := do
+  let attack : CardDef :=
+    { id := ⟨"simulation-chain-boost-power-attack"⟩
+      front := { name := "Test high chain attack", types := [.action], subtypes := [.attack]
+                 power := some power, cost := some { actionPoints := 1, resources := 2 } } }
+  let opener := boostingAttack "simulation-chain-boost-power-opener"
+  let candidate := deckCard "Test paid non-matching boost" .generic
+  let initial := boostBoard [attack, opener, candidate]
+  let (withOpener, openerId) ← placeInHand initial payer opener
+  let (withAttack, attackId) ← placeInHand withOpener payer attack
+  let (withFirst, _) ← placeCard withAttack payer .deck candidate
+  let (ready, _) ← placeCard withFirst payer .deck candidate
+  let (prior, _, _) := applyBoost ready payer false
+  let initialCount := prior.boostsThisTurn.count payer
+  let (paid, _) ← payBoost prior openerId
+  let openChain ← finishPaidAttack paid
+  let closed := (closeCombatChainStep openChain).1
+  let prepare (board : GameState) (start : Nat) : Option (Nat × Nat) := do
+    let defending ← runActions board (⟨.player payer, .playCard attackId⟩ :: (passBoth ++ passBoth))
+    let boostCount := chainBoostsSince defending start
+    let changed := applyChainLinkMod defending payer attackId [] (.obj .currentAttack)
+      (.addPower (.const boostCount)) .thisChainLink
+    let link ← changed.combat.bind CombatChain.activeLink?
+    return (link.linkId.n, linkAttackPower changed link)
+  let sameChain ← prepare openChain initialCount
+  let fresh ← prepare closed (closed.boostsThisTurn.count payer)
+  return initialCount == 1 && sameChain == (2, (power + 1).toNat) && fresh == (1, power.toNat)
+
+#guard chainBoostPowerScenario 5 == some true
+#guard chainBoostPowerScenario 4 == some true
+#guard chainBoostPowerScenario 3 == some true
+
+-- CRU115–CRU117 Opt for the player's whole-turn boost count before revealing
+-- the resulting top card and placing it if it is a cheap Mechanologist item
+-- (CR 3.7, 8.3.9, 8.5.22).
+private def revealTopItem (state : GameState) : Option (GameState × Event) := do
+  let id ← (state.zone (.player payer .deck)).head?
+  let face ← state.objectFace? id
+  let card ← state.cardDefOf? id
+  let event := Event.revealed payer id card.id
+  let matchesItem := cardFaceMatches
+    { supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 } face
+  if matchesItem && face.cost.isSome then
+    let (placed, _) ← moveObj state id (.player payer .permanent)
+    return (placed, event)
+  else return (state, event)
+
+private def optItemScenario (pitch cost : Nat) (boosted : Bool) : Option Bool := do
+  let item : CardDef :=
+    { id := ⟨"simulation-opt-eligible-item"⟩
+      front := { name := "Test item", types := [.action], subtypes := [.item]
+                 supertypes := [.class_ .mechanologist], cost := some { resources := cost }
+                 entryCounters := [(.steam, 1)] } }
+  let plain := deckCard "Test unrelated top card" .generic
+  let bottom := deckCard "Test hidden third card" .generic
+  let payment := deckCard "Test counted boost card" (.class_ .mechanologist)
+  let base := boostBoard [item, plain, bottom, payment]
+  let (withBottom, bottomId) ← placeCard base payer .deck bottom
+  let (withItem, itemId) ← placeCard withBottom payer .deck item
+  let (withPlain, plainId) ← placeCard withItem payer .deck plain
+  let (opposingDeck, _) ← placeCard withPlain opponent .deck payment
+  let (opposingBoost, _, _) := applyBoost opposingDeck opponent false
+  let prepared ← if boosted then
+    (List.replicate 2 payment).foldlM
+      (fun state card => (placeCard state payer .deck card).map (fun (added, _) =>
+        (applyBoost added payer false).1)) opposingBoost
+    else some opposingBoost
+  let count := prepared.boostsThisTurn.count payer
+  let setup : CardDef :=
+    { id := ⟨"simulation-boost-opt-action"⟩
+      front := { name := "Test opt action", types := [.action], pitch := some pitch
+                 cost := some { actionPoints := 1 }
+                 playEffect := some { body := .prim (.opt .controller count) } } }
+  let known := { prepared with cards := ⟨setup :: prepared.cards.cards⟩ }
+  let (ready, setupId) ← placeInHand known payer setup
+  let choosing ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let action (putOnTop : Bool) (id : ObjId) : Action := ⟨.player payer, .optPick putOnTop (some id)⟩
+  let selection : List Action := [⟨.player payer, .optPick false⟩, ⟨.player payer, .optPick true⟩]
+  let opted ← if boosted then runActions choosing selection else some choosing
+  let (resolved, reveal) ← revealTopItem opted
+  let installed := boosted && cost <= 2
+  let permanents := resolved.zone (.player payer .permanent)
+  return count == (if boosted then 2 else 0) &&
+    (legalActions choosing).contains (action true itemId) == boosted &&
+    !(legalActions choosing).contains (action true bottomId) &&
+    reveal == (if boosted then .revealed payer itemId item.id else .revealed payer plainId plain.id) &&
+    permanents.length == (if installed then 1 else 0) &&
+    permanents.all (fun id => (resolved.cardDefOf? id).any (·.id == item.id) && steam resolved id == 1) &&
+    ((resolved.zone (.player payer .deck)).head?) ==
+      some (if installed then bottomId else if boosted then itemId else plainId)
+
+#guard optItemScenario 1 2 true == some true
+#guard optItemScenario 2 2 true == some true
+#guard optItemScenario 3 0 true == some true
+#guard optItemScenario 1 3 true == some true
+#guard optItemScenario 1 2 false == some true
+
 end FabTest.CruMechanologistSimulations
