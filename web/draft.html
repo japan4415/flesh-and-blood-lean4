@@ -49,12 +49,18 @@
             </div>
           </details>
         </div>
-        <div id="duel-board"></div>
-        <div class="duel-bottom">
-          <div id="duel-hand"></div>
-          <div class="duel-dock">
-            <p id="duel-feedback" role="status"></p>
-            <div id="duel-controls" class="draft-actions" aria-label="対戦操作" role="group"></div>
+        <div class="duel-layout">
+          <div id="duel-board"></div>
+          <div class="duel-bottom">
+            <div id="duel-hand"></div>
+            <aside class="duel-dock" aria-label="カードと対戦操作">
+              <div id="duel-preview" aria-hidden="true">
+                <p id="duel-preview-title">カード詳細</p>
+                <div id="duel-preview-image"></div>
+              </div>
+              <p id="duel-feedback" role="status"></p>
+              <div id="duel-controls" aria-label="対戦操作" role="group"></div>
+            </aside>
           </div>
         </div>
         <dialog id="duel-inspect" aria-labelledby="duel-inspect-title">
