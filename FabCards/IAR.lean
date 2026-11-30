@@ -84,11 +84,15 @@ def IAR_186_Y : CardDef :=
 def IAR_187_B : CardDef :=
   { breach IAR_187_B_meta with status := .full }
 
+/-- Battle Clearing Bellow strengthens the next attack whose base power is at least six. -/
+def IAR_040_B : CardDef :=
+  { WTR.nextMatchingAttackPower IAR_040_B_meta { minPower := some 6 } 6 with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
   IAR_182_R, IAR_183_Y, IAR_184_B, IAR_185_R, IAR_186_Y, IAR_187_B,
   IAR_011_R, IAR_012_Y, IAR_013_B, IAR_029_R, IAR_030_Y, IAR_031_B,
-  IAR_239_R, IAR_240_Y, IAR_241_B]
+  IAR_040_B, IAR_239_R, IAR_240_Y, IAR_241_B]
 
 /-- Logical cards first printed in Usurp the Shadow Throne. -/
 def iarCards : List CardDef :=

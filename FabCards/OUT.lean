@@ -235,11 +235,45 @@ def OUT_236 : CardDef :=
     body := .seqL [.prim (.destroy .self_), .prim (.putHeldCardsOnDeckBottom .controller true)] }]
     with status := .full }
 
+/-- Strengthen the next arrow and give the hero it hits the indicated Disease. -/
+def laceArrow (base : CardDef) (disease : CardId) : CardDef :=
+  let scope := ModScope.nextAttack { CardFilter.attackAction with subtypes := [.arrow, .attack] }
+  let hit := Effect.prim (.createToken .defendingHero disease 1)
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.addPower (.const 3)) .thisTurn,
+    .grant scope (.grantTrigger .onHitHero none hit) .thisTurn ] })
+
+/-- Lace with Bloodrot. -/
+def OUT_112_R : CardDef := { laceArrow OUT_112_R_meta OUT_234.id with status := .full }
+
+/-- Lace with Frailty. -/
+def OUT_113_R : CardDef := { laceArrow OUT_113_R_meta OUT_235.id with status := .full }
+
+/-- Lace with Inertia. -/
+def OUT_114_R : CardDef := { laceArrow OUT_114_R_meta OUT_236.id with status := .full }
+
+/-- The next Assassin or Ranger attack action carries life loss if it hits a hero. -/
+def toxicity (base : CardDef) (life : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with anySupertypes := [.class_ .assassin, .class_ .ranger] }
+  let hit := Effect.prim (.loseLife .defendingHero (.const life))
+  WTR.draftCard base [] (some {
+    body := .grant (.nextAttack filter) (.grantTrigger .onHitHero none hit) .thisTurn })
+
+/-- Toxicity, red. -/
+def OUT_165_R : CardDef := { toxicity OUT_165_R_meta 5 with status := .full }
+
+/-- Toxicity, yellow. -/
+def OUT_166_Y : CardDef := { toxicity OUT_166_Y_meta 4 with status := .full }
+
+/-- Toxicity, blue. -/
+def OUT_167_B : CardDef := { toxicity OUT_167_B_meta 3 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
   OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,
   OUT_015_R, OUT_016_Y, OUT_017_B, OUT_027_R, OUT_028_Y, OUT_029_B,
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
+  OUT_112_R, OUT_113_R, OUT_114_R, OUT_165_R, OUT_166_Y, OUT_167_B,
   OUT_171_R, OUT_172_R, OUT_173_R, OUT_175, OUT_176, OUT_177, OUT_178,
   OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,
   OUT_201_R, OUT_202_Y, OUT_203_B, OUT_204_R, OUT_205_Y, OUT_206_B,

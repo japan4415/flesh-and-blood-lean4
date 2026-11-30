@@ -880,7 +880,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             | _ =>
               let isPerm :=
                 match s1.cardDefOf? layerId with
-                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item || c.front.hasSubtype .landmark
+                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
+                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally
                 | none => false
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard
@@ -1263,6 +1264,17 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       exact ⟨rfl, rfl, rfl⟩
     · cases h
   · -- choosePlayWeapon cancelPlay
+    split at h
+    · cases h
+      unfold rollbackPlay
+      cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+    · cases h
+  · -- choosePlayLivingCard pickObjectTarget
+    split at h
+    · cases h
+      exact ⟨rfl, rfl, rfl⟩
+    · cases h
+  · -- choosePlayLivingCard cancelPlay
     split at h
     · cases h
       unfold rollbackPlay

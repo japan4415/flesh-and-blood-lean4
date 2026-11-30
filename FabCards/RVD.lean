@@ -40,8 +40,14 @@ def DVR_022_B : CardDef :=
 /-- Toughen Up uses the standard defense reaction rules. -/
 def DVR_024_B : CardDef := { DVR_024_B_meta with status := .full }
 
+/-- On a Knife Edge gives the next sword attack Go Again. -/
+def DVR_019_Y : CardDef :=
+  let sword := { CardFilter.weaponAttack with subtypes := [.sword] }
+  { WTR.draftCard DVR_019_Y_meta [] (some {
+      body := .grant (.nextAttack sword) (.grantKeyword .goAgain) .thisTurn }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_026_B, RVD_027_B, DVR_009_R, DVR_022_B, DVR_024_B]
+def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]
 
 /-- Logical cards first printed in the two Classic Battles decks. -/
 def rvdCards : List CardDef :=

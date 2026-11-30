@@ -142,12 +142,29 @@ def DYN_244 : CardDef := { WTR.draftCard DYN_244_meta [
 /-- Spellbane Aegis uses printed Spellvoid. -/
 def DYN_246 : CardDef := { DYN_246_meta with status := .full }
 
+/-- Grant Go Again and the color-specific Piercing value to the next sword or dagger attack. -/
+def precisionPress (base : CardDef) (piercing : Nat) : CardDef :=
+  let scope := ModScope.nextAttack { CardFilter.weaponAttack with anySubtypes := [.sword, .dagger] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.grantKeyword .goAgain) .thisTurn,
+    .grant scope (.grantKeyword (.piercing piercing)) .thisTurn ] })
+
+/-- Precision Press, red. -/
+def DYN_076_R : CardDef := { precisionPress DYN_076_R_meta 3 with status := .full }
+
+/-- Precision Press, yellow. -/
+def DYN_077_Y : CardDef := { precisionPress DYN_077_Y_meta 2 with status := .full }
+
+/-- Precision Press, blue. -/
+def DYN_078_B : CardDef := { precisionPress DYN_078_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [DYN_027, DYN_082_R, DYN_083_Y, DYN_084_B, DYN_236,
    DYN_013_R, DYN_014_Y, DYN_015_B, DYN_016_R, DYN_017_Y,
    DYN_018_B, DYN_019_R, DYN_020_Y, DYN_021_B, DYN_056_R,
    DYN_057_Y, DYN_058_B, DYN_059_R, DYN_060_Y, DYN_061_B,
-   DYN_073_R, DYN_074_Y, DYN_075_B, DYN_179_R, DYN_180_Y,
+   DYN_073_R, DYN_074_Y, DYN_075_B, DYN_076_R, DYN_077_Y, DYN_078_B,
+   DYN_179_R, DYN_180_Y,
    DYN_181_B, DYN_218_R, DYN_219_Y, DYN_220_B, DYN_243, DYN_244,
    DYN_246]
 

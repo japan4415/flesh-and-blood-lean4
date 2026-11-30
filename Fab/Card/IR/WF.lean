@@ -93,6 +93,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyArsenal p => p.wfBool numSlots
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
+  | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX

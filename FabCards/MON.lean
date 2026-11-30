@@ -128,9 +128,42 @@ def MON_279_Y : CardDef :=
 def MON_280_B : CardDef :=
   { lessLifePlay MON_280_B_meta (.grantKeyword .dominate) with status := .full }
 
+/-- Dusk Path Pilgrimage strengthens a weapon attack and rewards a hit with another use of that weapon. -/
+def duskPathPilgrimage (base : CardDef) (power : Int) : CardDef :=
+  let scope := ModScope.nextAttack CardFilter.weaponAttack
+  let hit := Effect.may (.grant (.obj .currentAttack) .additionalWeaponAttack .thisTurn) .nop
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.addPower (.const power)) .thisTurn,
+    .grant scope (.grantTrigger .onHit none hit) .thisTurn ] })
+
+/-- Dusk Path Pilgrimage, red. -/
+def MON_110_R : CardDef := { duskPathPilgrimage MON_110_R_meta 3 with status := .full }
+
+/-- Dusk Path Pilgrimage, yellow. -/
+def MON_111_Y : CardDef := { duskPathPilgrimage MON_111_Y_meta 2 with status := .full }
+
+/-- Dusk Path Pilgrimage, blue. -/
+def MON_112_B : CardDef := { duskPathPilgrimage MON_112_B_meta 1 with status := .full }
+
+/-- Minnowism waits for the next attack action whose base power is at most three. -/
+def minnowism (base : CardDef) (power : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with maxPower := some 3 }
+  WTR.draftCard base [] (some {
+    body := .grant (.nextCardPlayed filter) (.addPower (.const power)) .thisTurn })
+
+/-- Minnowism, red. -/
+def MON_296_R : CardDef := { minnowism MON_296_R_meta 3 with status := .full }
+
+/-- Minnowism, yellow. -/
+def MON_297_Y : CardDef := { minnowism MON_297_Y_meta 2 with status := .full }
+
+/-- Minnowism, blue. -/
+def MON_298_B : CardDef := { minnowism MON_298_B_meta 1 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   MON_110_R, MON_111_Y, MON_112_B, MON_296_R, MON_297_Y, MON_298_B,
    MON_263_R, MON_264_Y, MON_265_B, MON_269_R, MON_270_Y, MON_271_B,
    MON_275_R, MON_276_Y, MON_277_B, MON_278_R, MON_279_Y, MON_280_B,
    MON_098_R, MON_099_Y, MON_100_B, MON_101_R, MON_102_Y, MON_103_B,

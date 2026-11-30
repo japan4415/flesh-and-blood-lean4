@@ -8,6 +8,9 @@ namespace FabCards.UPR
 
 open Fab FabCards.UPR.Meta
 
+/-- Aether Ashwing uses the standard Arcane Barrier offered to its controller. -/
+def UPR_042 : CardDef := { UPR_042_meta with status := .full }
+
 /-- Red Dust Runner Outlaw. -/
 def UPR_066_R : CardDef := { UPR_066_R_meta with status := .full }
 
@@ -44,6 +47,49 @@ def UPR_207_Y : CardDef := { UPR_207_Y_meta with status := .full }
 /-- Blue Critical Strike. -/
 def UPR_208_B : CardDef := { UPR_208_B_meta with status := .full }
 
+/-- Give a printed spell its base arcane damage and living-card target. -/
+def arcaneToLiving (base : CardDef) (amount : Nat) : CardDef :=
+  let effect : EffectDef :=
+    { targets := [{ kind := .livingCard }]
+      body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)) }
+  { base with front := { base.front with playEffect := some effect } }
+
+/-- Aether Hail, red. -/
+def UPR_127_R : CardDef := { arcaneToLiving UPR_127_R_meta 4 with status := .full }
+
+/-- Aether Hail, yellow. -/
+def UPR_128_Y : CardDef := { arcaneToLiving UPR_128_Y_meta 3 with status := .full }
+
+/-- Aether Hail, blue. -/
+def UPR_129_B : CardDef := { arcaneToLiving UPR_129_B_meta 2 with status := .full }
+
+/-- Frosting, red. -/
+def UPR_130_R : CardDef := { arcaneToLiving UPR_130_R_meta 3 with status := .full }
+
+/-- Frosting, yellow. -/
+def UPR_131_Y : CardDef := { arcaneToLiving UPR_131_Y_meta 2 with status := .full }
+
+/-- Frosting, blue. -/
+def UPR_132_B : CardDef := { arcaneToLiving UPR_132_B_meta 1 with status := .full }
+
+/-- Ice Bolt, red. -/
+def UPR_133_R : CardDef := { arcaneToLiving UPR_133_R_meta 5 with status := .full }
+
+/-- Ice Bolt, yellow. -/
+def UPR_134_Y : CardDef := { arcaneToLiving UPR_134_Y_meta 4 with status := .full }
+
+/-- Ice Bolt, blue. -/
+def UPR_135_B : CardDef := { arcaneToLiving UPR_135_B_meta 3 with status := .full }
+
+/-- Aether Dart, red. -/
+def UPR_173_R : CardDef := { arcaneToLiving UPR_173_R_meta 3 with status := .full }
+
+/-- Aether Dart, yellow. -/
+def UPR_174_Y : CardDef := { arcaneToLiving UPR_174_Y_meta 2 with status := .full }
+
+/-- Aether Dart, blue. -/
+def UPR_175_B : CardDef := { arcaneToLiving UPR_175_B_meta 1 with status := .full }
+
 /-- Quelling Robe uses the standard paid Quell prevention. -/
 def UPR_184 : CardDef := { UPR_184_meta with status := .full }
 
@@ -69,9 +115,13 @@ def UPR_217_B : CardDef := { healingBalm UPR_217_B_meta 1 with status := .full }
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [UPR_066_R, UPR_067_Y, UPR_068_B,
+  [UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,
    UPR_072_R, UPR_073_Y, UPR_074_B,
    UPR_078_R, UPR_079_Y, UPR_080_B,
+   UPR_127_R, UPR_128_Y, UPR_129_B,
+   UPR_130_R, UPR_131_Y, UPR_132_B,
+   UPR_133_R, UPR_134_Y, UPR_135_B,
+   UPR_173_R, UPR_174_Y, UPR_175_B,
    UPR_184, UPR_185, UPR_186,
    UPR_206_R, UPR_207_Y, UPR_208_B, UPR_215_R, UPR_216_Y, UPR_217_B]
 

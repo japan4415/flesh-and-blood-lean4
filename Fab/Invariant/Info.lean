@@ -441,12 +441,28 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     unfold cardWeaponTargetChoices
     simp only [href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hliving (card : CardDef) (choice : Option Nat) :
+      cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hpermanent (player : PlayerId) :
+        s1.zone (.player player .permanent) = s2.zone (.player player .permanent) :=
+      h.visibleZones _ rfl
+    have hhero (player : PlayerId) :
+        s1.zone (.player player .hero) = s2.zone (.player player .hero) :=
+      h.visibleZones _ rfl
+    have hlife : s1.lifeOf = s2.lifeOf := funext (fun _ => by simp [GameState.lifeOf, h.heroLife])
+    have hpermanentLife : livingPermanent? s1 = livingPermanent? s2 := by
+      funext target
+      unfold livingPermanent?
+      simp only [h.playerCount, hpermanent, hobj, h.characteristics_eq]
+    unfold cardPlayLivingChoices
+    simp only [h.playerCount, hpermanent, hhero, hobj, hlife, hpermanentLife]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
+    hweapon, hliving, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.obj?, h.objects] <;> rfl
 
 /-- The current weapon attack candidates depend on the visible weapon zone and combat chain. -/
@@ -724,7 +740,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                     (l.map fun id => Action.mk (.player q) (.pitchCard id)) = [] := by
                 intro l; induction l with | nil => rfl | cons x xs ih => simp [hne, ih]
               rw [hnil, hnil]
-          | choosePlayWeapon _ _ _ _ _ _ | chooseOptionalPlayCost _ _ _ _ _ _ => rfl
+          | choosePlayWeapon _ _ _ _ _ _ | choosePlayLivingCard _ _ _ _ _ _
+          | chooseOptionalPlayCost _ _ _ _ _ _ => rfl
           | chooseEffectPayment payment =>
             dsimp only
             by_cases hp : payment.payer = p

@@ -317,6 +317,8 @@ inductive Prim where
   | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false)
   /-- Create one copy of each differently named controlled token with the given subtype. -/
   | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
+  /-- Deal damage to a living card selected by object identity (CR 8.5.3). -/
+  | dealDamageToLiving (kind : DamageKind) (target : ObjRef) (amount : NumExpr)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -487,7 +489,8 @@ mutual
 
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
-  | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _) => true
+  | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
+  | .prim (.dealDamageToLiving .arcane _ _) => true
   | .seq effects | .chooseOne effects => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second =>
