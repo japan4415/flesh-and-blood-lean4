@@ -9,6 +9,16 @@ namespace FabTest.CruGuardianSimulations
 
 open Fab FabTest.CruSimulationFixtures
 
+private def attackWithoutDefense (state : GameState) (card : CardDef) :
+    Option (GameState × Nat) := do
+  let (ready, id) ← placeInHand state payer card
+  let announce : Action := ⟨.player payer, .playCard id⟩
+  let defending ← runActions ready (announce :: (passBoth ++ passBoth))
+  let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth)
+  let resolved ← runActions defending finish
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return (resolved, link.damageDealt)
+
 -- CRU024 motivates distinguishing a repeatable weapon activation from a once-per-turn one
 -- (CR 5.2.2, 8.3.1).
 private def repeatWeaponAttack (oncePerTurn : Bool) : Option Bool := do
@@ -80,18 +90,10 @@ private def crushOnlyBonus : Option Bool := do
     (state.cardDefOf? id).any (·.id == equipment.id)
   let paid ← runActions equipped [⟨.player payer, .activateAbility equipId 0 none⟩]
   let buffed ← runActions paid passBoth
-  let attackWith (state : GameState) (card : CardDef) : Option (GameState × Nat) := do
-    let (ready, id) ← placeInHand state payer card
-    let announce : Action := ⟨.player payer, .playCard id⟩
-    let defending ← runActions ready (announce :: (passBoth ++ passBoth))
-    let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth)
-    let resolved ← runActions defending finish
-    let link ← resolved.combat.bind CombatChain.activeLink?
-    return (resolved, link.damageDealt)
-  let (first, firstDamage) ← attackWith buffed crush
-  let (second, secondDamage) ← attackWith first crush
-  let (_, plainDamage) ← attackWith buffed plain
-  let (_, expiredDamage) ← attackWith (buffed.expireEffects .thisTurn) crush
+  let (first, firstDamage) ← attackWithoutDefense buffed crush
+  let (second, secondDamage) ← attackWithoutDefense first crush
+  let (_, plainDamage) ← attackWithoutDefense buffed plain
+  let (_, expiredDamage) ← attackWithoutDefense (buffed.expireEffects .thisTurn) crush
   return objEffectiveDefense wornOnce armorId == some 1 && destroyed wornOut &&
     destroyed paid && paid.activeEffects.isEmpty &&
     (paid.poolOf payer).resources == 0 && (paid.poolOf payer).actionPoints == 0 &&
@@ -341,5 +343,58 @@ private def hitSuppressingAuraScenario (qualified : Bool) : Option Bool := do
 
 #guard hitSuppressingAuraScenario true == some true
 #guard hitSuppressingAuraScenario false == some true
+
+-- CRU029–CRU031 motivate precedence, expiration, and consumption of a
+-- class-filtered modifier on the next attack action (CR 4.3, 6.2, 7.7).
+private def nextGuardianAttackScenario (bonus : Int) : Option Bool := do
+  let guardian : List Supertype := [.class_ .guardian]
+  let qualifyingAttack := { CardFilter.attackAction with supertypes := guardian }
+  let aura : CardDef :=
+    { id := ⟨"simulation-next-guardian-attack-aura"⟩
+      front := { name := "Test bonus aura", types := [.action], subtypes := [.aura]
+                 supertypes := guardian, cost := some { actionPoints := 1, resources := 9 }
+                 abilities := [.triggered .onStartOfActionPhase false none none
+                   { body := .seqL [.prim (.destroy .self_),
+                       .grant (.nextCardPlayed qualifyingAttack) (.addPower (.const bonus))
+                         .thisTurn] }] } }
+  let attack (name : String) (classes : List Supertype) : CardDef :=
+    { id := ⟨name⟩
+      front := { name, types := [.action], subtypes := [.attack], supertypes := classes
+                 power := some 4, cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let classAttack := attack "Test class attack" guardian
+  let genericAttack := attack "Test generic attack" []
+  let classAction : CardDef :=
+    { id := ⟨"simulation-guardian-setup"⟩
+      front := { name := "Test class setup", types := [.action], supertypes := guardian
+                 cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
+  let initial : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[aura, classAttack, genericAttack, classAction]⟩
+      turn := 3, active := some payer, turnOrder := [payer, opponent], phase := .actionPhase
+      pending := [.priority payer 0] }
+  let funded := ((initial.setLife payer 40).setLife opponent 40).setPool payer
+    { actionPoints := 1, resources := 9 }
+  let (ready, auraInHand) ← placeInHand funded payer aura
+  let installed ← runActions ready (⟨.player payer, .playCard auraInHand⟩ :: passBoth)
+  let otherPhase ← startActionPhase { installed with turn := 4 } opponent
+  let ownPhase ← startActionPhase { otherPhase with turn := 5 } payer
+  let buffed ← resolveSingleTrigger ownPhase payer
+  let (holding, setupId) ← placeInHand buffed payer classAction
+  let setup ← runActions holding (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let (afterGeneric, genericDamage) ← attackWithoutDefense setup genericAttack
+  let (afterFirst, firstDamage) ← attackWithoutDefense afterGeneric classAttack
+  let (afterSecond, secondDamage) ← attackWithoutDefense afterFirst classAttack
+  let (_, expiredDamage) ← attackWithoutDefense (buffed.expireEffects .thisTurn) classAttack
+  return otherPhase.pendingTriggers.isEmpty &&
+    (otherPhase.zone (.player payer .permanent)).length == 1 &&
+    (buffed.zone (.player payer .permanent)).isEmpty &&
+    (buffed.zone (.player payer .graveyard)).any (fun id =>
+      (buffed.cardDefOf? id).any (·.id == aura.id)) &&
+    buffed.activeEffects.length == 1 && afterGeneric.activeEffects.length == 1 &&
+    afterFirst.activeEffects.isEmpty && afterSecond.turn == buffed.turn &&
+    [genericDamage, firstDamage, secondDamage, expiredDamage] == [4, (4 + bonus).toNat, 4, 4]
+
+#guard nextGuardianAttackScenario 10 == some true
+#guard nextGuardianAttackScenario 9 == some true
+#guard nextGuardianAttackScenario 8 == some true
 
 end FabTest.CruGuardianSimulations
