@@ -1307,7 +1307,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                      removeNonPhysObj_ownerOk hp1.ownerOk layerId,
                      GameState.RollbackOk.preserve hp1.rollbackOk hrm.1 hrm.2 hrp,
                      hrp, hrm.1⟩
-            | card _ _ | token _ | attackProxy _ _ =>
+            | card _ _ | createdCard _ | token _ | attackProxy _ _ =>
               dsimp only
               cases hm : moveRuleObj s1 layerId _ .top false with
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
@@ -2343,7 +2343,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               · exact aux .weapon ((List.mem_filter.mp hoff).1)
               · by_cases harm : canDefendFromArsenal s q
                 · exact aux .arsenal (by simpa [harm] using hars)
-                · simp [harm] at hars
+                · have selected : id ∈ s.zone (.player q .arsenal) ∧ hasAmbush s id = true := by
+                    simpa [harm] using hars
+                  exact aux .arsenal selected.1
             obtain ⟨srcZ, hloc, hm⟩ := hloc_and_move
             rw [hloc]
             cases hm' : moveObj s id .combatChain .top false with

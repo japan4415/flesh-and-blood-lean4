@@ -273,10 +273,14 @@ def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
   s.activeEffects.any fun effect =>
     effect.target == .player p && !effect.waitsForNextTurn && effect.op == .allowAttackActionDefendFromArsenal
 
-/-- Candidate defenders from the hand, equipment slots, and a permitted arsenal (CR 7.3.2). -/
+/-- An arsenal card with Ambush can be declared as a defender (CR 8.3.28). -/
+def hasAmbush (s : GameState) (id : ObjId) : Bool :=
+  (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.keywords.contains .ambush)
+
+/-- Candidate defenders from the hand, equipment slots, and permitted arsenal cards (CR 7.3.2). -/
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   (s.zone (.player p .hand) ++ equipZoneIds s p ++ offHandDefenders s p) ++
-    (if canDefendFromArsenal s p then s.zone (.player p .arsenal) else [])
+    ((s.zone (.player p .arsenal)).filter fun id => canDefendFromArsenal s p || hasAmbush s id)
 
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/
 def activeAttackPrintedAbilities (s : GameState) (id : ObjId) : List Ability :=
@@ -308,7 +312,7 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
       if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction ||
           ((s.characteristics id).any (·.types.contains .equipment) && linkForbidsEquipment s link) then
         false
-      else if fromArsenal && !cardFaceMatches .attackAction face then
+      else if fromArsenal && !hasAmbush s id && !cardFaceMatches .attackAction face then
         false
       else if fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length then
         false
@@ -624,7 +628,7 @@ def closeChainObj (s : GameState) (id : ObjId) : GameState × List Event :=
     match o.kind with
     | .attackProxy _ _ | .token _ | .layer _ _ _ _ =>
       (removeNonPhysObj s id, [])
-    | .card _ _ =>
+    | .card _ _ | .createdCard _ =>
       match s.cardDefOf? id with
       | some c =>
         if c.isWeapon then
@@ -668,7 +672,7 @@ theorem closeChainObj_wf {s : GameState} (hwf : s.WF) (id : ObjId) :
     dsimp only
     cases o.kind with
     | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_wf hwf id
-    | card _ _ =>
+    | card _ _ | createdCard _ =>
       dsimp only
       cases s.cardDefOf? id with
       | none =>
@@ -698,7 +702,7 @@ theorem closeChainObj_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id
     dsimp only
     cases o.kind with
     | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_ownerOk hok id
-    | card _ _ =>
+    | card _ _ | createdCard _ =>
       dsimp only
       cases s.cardDefOf? id with
       | none =>
@@ -728,7 +732,7 @@ theorem closeChainObj_physIds {s : GameState} (hwf : s.WF) (id : ObjId) :
     dsimp only
     cases o.kind with
     | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_physIds hwf id
-    | card _ _ =>
+    | card _ _ | createdCard _ =>
       dsimp only
       cases s.cardDefOf? id with
       | none =>
@@ -759,7 +763,7 @@ theorem closeChainObj_meta (s : GameState) (id : ObjId) :
     dsimp only
     cases o.kind with
     | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_meta s id
-    | card _ _ =>
+    | card _ _ | createdCard _ =>
       dsimp only
       cases s.cardDefOf? id with
       | none =>
@@ -864,7 +868,7 @@ theorem removeStaleProxies_inv (weaponId : ObjId) :
                    removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
           · simp only [heq]
             exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        | card _ _ | token _ | layer _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | card _ _ | createdCard _ | token _ | layer _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := h1
     obtain ⟨hwf2, hok2, hp2, hc2, hr2⟩ := removeStaleProxies_inv weaponId rest hwf1 hok1
     exact ⟨hwf2, hok2, hp2.trans hp1, hc2.trans hc1, hr2.trans hr1⟩
@@ -903,7 +907,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     | some (sa, aid) => (sa, aid, [Event.moved layerId aid .stack .combatChain])
     | none => (s1, layerId, [])
   let attackState := { s2 with
-    activeEffects := s2.activeEffects.map (·.followArsenalCard layerId atkId)
+    activeEffects := s2.activeEffects.map (·.followPlayedCard layerId atkId)
     cardColorsPlayedThisTurn := s2.cardColorsPlayedThisTurn.map fun (player, color, played) =>
       (player, color, if played == layerId then atkId else played) }
   let lki := captureLki attackState atkId attacker

@@ -342,9 +342,34 @@ def CRU_065_B : CardDef :=
   { WTR.draftCard CRU_065_B_meta [.static_ (some (.chainLinkAtLeast 3)) .self_ (.addPower (.const 2))]
     with status := .full }
 
+/-- Allow one extra attack with the declared sword before the turn ends. -/
+def CRU_082_Y : CardDef :=
+  { WTR.draftCard CRU_082_Y_meta [] (some {
+    targets := [{ kind := .anyWeapon, filter := { subtypes := [.sword] } }]
+    body := .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn }) with status := .full }
+
+/-- Strengthen the target weapon attack, then reward a hand defense on that link. -/
+def outForBlood (base : CardDef) (power : Int) : CardDef :=
+  let next := Effect.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn
+  WTR.draftCard base [] (some {
+    targets := [WTR.targetWeaponAttack]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink,
+      .ifThen .defendedFromHandThisLink next .nop ] })
+
+/-- Out for Blood, red. -/
+def CRU_088_R : CardDef := { outForBlood CRU_088_R_meta 3 with status := .full }
+
+/-- Out for Blood, yellow. -/
+def CRU_089_Y : CardDef := { outForBlood CRU_089_Y_meta 2 with status := .full }
+
+/-- Out for Blood, blue. -/
+def CRU_090_B : CardDef := { outForBlood CRU_090_B_meta 1 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_082_Y, CRU_088_R, CRU_089_Y, CRU_090_B,
    CRU_064_Y, CRU_065_B,
    CRU_004, CRU_010_R, CRU_011_Y, CRU_012_B, CRU_013_R, CRU_014_Y, CRU_015_B,
    CRU_016_R, CRU_017_Y, CRU_018_B,

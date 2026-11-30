@@ -787,8 +787,41 @@ def IAR_245_R : CardDef :=
     .grant .self_ (.grantTrigger .onHit none reward) .thisChainLink ]
   { WTR.comboAttack IAR_245_R_meta "Edge of Autumn" combo with status := .full }
 
+/-- Corrupted Corpse is produced by effects and uses Incarnate and Blood Debt. -/
+def IAR_090 : CardDef :=
+  { WTR.draftCard IAR_090_meta [.static_ none .self_ (.grantKeyword .goAgain)]
+    with status := .«partial» }
+
+/-- Produce a Corrupted Corpse in banished, subject to normal play permission. -/
+def corruptedCorpse : Effect := .prim (.createCard .controller IAR_090.id (.const 1) .banished)
+
+/-- Strengthen the next attack and let it generate a Corpse if it hits. -/
+def commitToCorruption (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const power)) .thisTurn,
+    .grant (.nextAttack .any) (.grantTrigger .onHit none corruptedCorpse) .thisTurn ] })
+
+/-- Commit to Corruption, red. -/
+def IAR_060_R : CardDef := { commitToCorruption IAR_060_R_meta 3 with status := .full }
+
+/-- Commit to Corruption, yellow. -/
+def IAR_061_Y : CardDef := { commitToCorruption IAR_061_Y_meta 2 with status := .full }
+
+/-- Commit to Corruption, blue. -/
+def IAR_062_B : CardDef := { commitToCorruption IAR_062_B_meta 1 with status := .full }
+
+/-- Acrid Stench, red. -/
+def IAR_069_R : CardDef := { discardZombieOnAttack IAR_069_R_meta corruptedCorpse with status := .full }
+
+/-- Acrid Stench, yellow. -/
+def IAR_070_Y : CardDef := { discardZombieOnAttack IAR_070_Y_meta corruptedCorpse with status := .full }
+
+/-- Acrid Stench, blue. -/
+def IAR_071_B : CardDef := { discardZombieOnAttack IAR_071_B_meta corruptedCorpse with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
   IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,
   IAR_063_R, IAR_084_R, IAR_087_R,

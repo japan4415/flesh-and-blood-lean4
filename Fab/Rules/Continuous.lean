@@ -360,8 +360,8 @@ inductive EffectTarget where
   | nextActionBy (p : PlayerId)
   /-- Waits for the controller's next defending card and applies if it matches the filter. -/
   | nextDefend (filter : CardFilter)
-  /-- A card with an effect that follows it specifically when it is played from arsenal. -/
-  | arsenalCard (id : ObjId)
+  /-- An effect on one card that follows the card when it is played. -/
+  | playTrackedCard (id : ObjId)
   /-- Applies to each paid attack matching the filter while the effect is active. -/
   | allAttacks (filter : CardFilter)
   /-- Applies to cards defending one identified attack, while its link is active. -/
@@ -374,7 +374,7 @@ deriving DecidableEq, Repr
 def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bool :=
   match t with
   | .obj tid => tid == id
-  | .arsenalCard tid => tid == id
+  | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attackDefenders _ => false
@@ -416,11 +416,17 @@ structure ContinuousEffect where
   timestamp : Timestamp
 deriving DecidableEq, Repr
 
-/-- Preserve a public arsenal effect when its card is played or enters the combat chain
+/-- Preserve an effect on its card when played or moved onto the combat chain
 (CR 3.0.9, 3.0.9b). -/
-def ContinuousEffect.followArsenalCard (e : ContinuousEffect) (previous current : ObjId) : ContinuousEffect :=
-  if e.target == .arsenalCard previous then { e with target := .arsenalCard current }
+def ContinuousEffect.followPlayedCard (e : ContinuousEffect) (previous current : ObjId) : ContinuousEffect :=
+  if e.target == .playTrackedCard previous then { e with target := .playTrackedCard current }
   else e
+
+/-- Existing arsenal bonuses use the same tracking as other effects that follow a played card. -/
+abbrev EffectTarget.arsenalCard := EffectTarget.playTrackedCard
+
+/-- Track an existing arsenal bonus as the object is played. -/
+abbrev ContinuousEffect.followArsenalCard := ContinuousEffect.followPlayedCard
 
 /-- Whether `e` currently applies to `(c, oid)`. -/
 def ContinuousEffect.appliesTo (e : ContinuousEffect) (c : DerivedChars) (oid : ObjId) : Bool :=

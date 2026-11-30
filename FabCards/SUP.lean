@@ -139,9 +139,35 @@ def SUP_205_Y : CardDef := { suspensePower SUP_205_Y_meta 3 with status := .full
 /-- Tension in the Air, blue. -/
 def SUP_206_B : CardDef := { suspensePower SUP_206_B_meta 2 with status := .full }
 
+/-- Strengthen the next attack and create a Might token. -/
+def SUP_119_R : CardDef :=
+  { WTR.draftCard SUP_119_R_meta [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
+    .prim (.createToken .controller TCC.TCC_105.id 1) ] }) with status := .full }
+
+/-- Strengthen the next attack and create Vigor if a six-power card is in pitch. -/
+def SUP_138_R : CardDef :=
+  { WTR.draftCard SUP_138_R_meta [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
+    .ifThen (.zoneCountGe .controller .pitch WTR.power6Filter 1)
+      (.prim (.createToken .controller TCC.TCC_107.id 1)) .nop ] }) with status := .full }
+
+/-- Toughness expires on an opponent's turn and strengthens the next defending action card. -/
+def SUP_241 : CardDef :=
+  { WTR.draftCard SUP_241_meta [.triggered .onOpponentStartOfTurn false none none { body := .seqL [
+    .prim (.destroy .self_),
+    .grant (.nextDefend { types := [.action] }) (.addDefense (.const 1)) .thisTurn ] }] with status := .full }
+
+/-- Humble Entrance creates three Toughness tokens. -/
+def SUP_060_B : CardDef :=
+  { WTR.draftCard SUP_060_B_meta [] (some {
+    body := .prim (.createToken .controller SUP_241.id 3) }) with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+    SUP_060_B, SUP_241,
+    SUP_119_R, SUP_138_R,
     SUP_074_R, SUP_171_R, SUP_175_R, SUP_195_R, SUP_196_Y, SUP_197_B,
     SUP_201_R, SUP_202_Y, SUP_203_B, SUP_204_R, SUP_205_Y, SUP_206_B,
     SUP_107_R, SUP_108_Y, SUP_109_B,

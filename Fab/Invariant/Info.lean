@@ -694,10 +694,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : defendCandidateIds s1 p = defendCandidateIds s2 p := by
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
-  unfold defendCandidateIds equipZoneIds offHandDefenders canDefendFromArsenal
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  unfold defendCandidateIds equipZoneIds offHandDefenders canDefendFromArsenal hasAmbush
   rw [h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]),
     h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl,
-    h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects,
+    h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects, hchars,
     h.visibleZones (.player p .arsenal) (by simp [Zone.isSecretTo])]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canDefendWith s link p id`. -/
@@ -711,8 +712,10 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
   have hforbidden : linkForbidsEquipment s1 link = linkForbidsEquipment s2 link := by
     unfold linkForbidsEquipment
     rw [h.activeAttackPrintedAbilities_eq, h.boostsThisTurn]
+  have hambush : hasAmbush s1 id = hasAmbush s2 id := by
+    simp only [hasAmbush, h.characteristics_eq id]
   unfold canDefendWith
-  rw [hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha, (h.cardDef_face id).2, h.nameRestricted_eq id]
+  rw [hambush, hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha, (h.cardDef_face id).2, h.nameRestricted_eq id]
   rw [h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide),
       h.linkHasKeyword_eq_of_ne_goAgain link .overpower (by decide)]
 

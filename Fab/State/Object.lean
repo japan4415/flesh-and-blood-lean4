@@ -27,6 +27,8 @@ deriving DecidableEq, Repr, Hashable
 inductive ObjectKind where
   /-- Physical card from a player's card-pool, carrying a `PhysId` and `CardId`. -/
   | card (phys : PhysId) (cardId : CardId)
+  /-- A card produced during the game, outside the original physical card-pool (CR 8.5.40). -/
+  | createdCard (cardId : CardId)
   /-- Token object without a `PhysId` (CR 1.3). -/
   | token (cardId : CardId)
   /-- Activated or triggered ability layer on the stack (CR 1.6). -/
@@ -40,16 +42,21 @@ deriving DecidableEq, Repr
 /-- Extract the `PhysId` of an object kind (`some` only for physical cards). -/
 def ObjectKind.phys? : ObjectKind → Option PhysId
   | .card phys _ => some phys
-  | .token _ => none
+  | .token _ | .createdCard _ => none
   | .layer _ _ _ _ => none
   | .attackProxy _ _ => none
 
 /-- Extract the `CardId` of a card or token object kind. -/
 def ObjectKind.cardId? : ObjectKind → Option CardId
   | .card _ cid => some cid
-  | .token cid => some cid
+  | .token cid | .createdCard cid => some cid
   | .layer _ _ _ _ => none
   | .attackProxy _ _ => none
+
+/-- Card-pool cards and created cards follow the normal movement and play rules. -/
+def ObjectKind.isCard : ObjectKind → Bool
+  | .card _ _ | .createdCard _ => true
+  | _ => false
 
 /-- A game object stored in `GameState.objects` (CR 1.3). -/
 structure Object where

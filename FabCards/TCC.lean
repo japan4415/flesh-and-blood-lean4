@@ -2,6 +2,7 @@ module
 
 public import FabCards.TCC.Meta
 public import FabCards.WTR
+public import FabCards.DYN
 public import FabCards.ARC
 
 @[expose] public section
@@ -57,9 +58,25 @@ def TCC_105 : CardDef := { startToken TCC_105_meta
 def TCC_107 : CardDef := { startToken TCC_107_meta
     (.prim (.gainResource .controller (.const 1))) with status := .full }
 
+/-- Pouncing Paws can be sacrificed at instant speed to create a playable Tiger. -/
+def TCC_082 : CardDef :=
+  { WTR.draftCard TCC_082_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := DYN.createTiger 1 (.banished .thisTurn) }] with status := .full }
+
+/-- A defending Tiger Eye Reflex creates a Tiger its owner can play next turn. -/
+def tigerEyeReflex (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := DYN.createTiger 1 (.banished .nextTurn) }]
+
+/-- Tiger Eye Reflex, yellow. -/
+def TCC_098_Y : CardDef := { tigerEyeReflex TCC_098_Y_meta with status := .full }
+
+/-- Tiger Eye Reflex, blue. -/
+def TCC_102_B : CardDef := { tigerEyeReflex TCC_102_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
-  TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
+  TCC_082, TCC_098_Y, TCC_102_B, TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
 
 /-- Logical cards first printed in Round the Table. -/
 def tccCards : List CardDef :=

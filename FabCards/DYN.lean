@@ -358,8 +358,77 @@ def DYN_023_Y : CardDef := { brutesRage DYN_023_Y_meta 3 with status := .full }
 /-- Rumble Grunting, blue. -/
 def DYN_024_B : CardDef := { brutesRage DYN_024_B_meta 2 with status := .full }
 
+/-- Crouching Tiger uses Ephemeral and the printed Go Again. -/
+def DYN_065 : CardDef := { DYN_065_meta with status := .full }
+
+/-- Produce Crouching Tigers in hand or banished, with the specified permissions. -/
+def createTiger (amount : Int) (destination : CreatedCardDestination) : Effect :=
+  .prim (.createCard .controller DYN_065.id (.const amount) destination)
+
+/-- Tiger Swipe's trained attack creates a playable copy for each Tiger controlled when it hits. -/
+def DYN_047_R : CardDef :=
+  let combo := Condition.prevChainLinkNamed "Crouching Tiger"
+  let reward := Effect.prim (.createCard .controller DYN_065.id
+    (.controlledCardsNamed "Crouching Tiger") (.banished .thisTurn))
+  let modifiers := Effect.seqL [
+    .grant .self_ (.addPower (.const 2)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  { WTR.draftCard DYN_047_R_meta [.triggered .onHit false none (some combo) { body := reward }]
+      (some { body := .ifThen combo modifiers .nop }) with status := .full }
+
+/-- Mindstate of Tiger supplies one Tiger at the start of the controller's turn. -/
+def DYN_048_B : CardDef := { blessing DYN_048_B_meta (createTiger 1 .hand) with status := .full }
+
+/-- Roar of the Tiger strengthens all Tigers controlled for the turn. -/
+def DYN_049_Y : CardDef :=
+  let tiger : CardFilter := { nameIn := ["Crouching Tiger"] }
+  { WTR.draftCard DYN_049_Y_meta [] (some { body := .seqL [
+    createTiger 1 .hand,
+    .grant (.allMatching .controller tiger) (.addPower (.const 1)) .thisTurn ] }) with status := .full }
+
+/-- Flex Claws supplies one playable Tiger when the attack hits. -/
+def flexClaws (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := createTiger 1 (.banished .thisTurn) }]
+
+/-- Blessing of Qi creates one playable Tiger with a temporary power modifier. -/
+def blessingOfQi (base : CardDef) (power : Int) : CardDef :=
+  blessing base (createTiger 1 (.banished .thisTurn power))
+
+/-- Predatory Streak produces the printed number of playable Tigers in banished. -/
+def predatoryStreak (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := createTiger amount (.banished .thisTurn) })
+
+/-- Flex Claws, red. -/
+def DYN_050_R : CardDef := { flexClaws DYN_050_R_meta with status := .full }
+
+/-- Flex Claws, yellow. -/
+def DYN_051_Y : CardDef := { flexClaws DYN_051_Y_meta with status := .full }
+
+/-- Flex Claws, blue. -/
+def DYN_052_B : CardDef := { flexClaws DYN_052_B_meta with status := .full }
+
+/-- Blessing of Qi, red. -/
+def DYN_053_R : CardDef := { blessingOfQi DYN_053_R_meta 3 with status := .full }
+
+/-- Blessing of Qi, yellow. -/
+def DYN_054_Y : CardDef := { blessingOfQi DYN_054_Y_meta 2 with status := .full }
+
+/-- Blessing of Qi, blue. -/
+def DYN_055_B : CardDef := { blessingOfQi DYN_055_B_meta 1 with status := .full }
+
+/-- Predatory Streak, red. -/
+def DYN_062_R : CardDef := { predatoryStreak DYN_062_R_meta 3 with status := .full }
+
+/-- Predatory Streak, yellow. -/
+def DYN_063_Y : CardDef := { predatoryStreak DYN_063_Y_meta 2 with status := .full }
+
+/-- Predatory Streak, blue. -/
+def DYN_064_B : CardDef := { predatoryStreak DYN_064_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,
   DYN_007_R, DYN_022_R, DYN_023_Y, DYN_024_B,
   DYN_156_R, DYN_157_Y, DYN_158_B,
   DYN_159_R, DYN_160_Y, DYN_161_B,

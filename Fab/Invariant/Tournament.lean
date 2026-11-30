@@ -210,7 +210,7 @@ theorem closeChainObj_turn_tournament_result (s : GameState) (id : ObjId) :
     cases o.kind with
     | attackProxy _ _ | token _ | layer _ _ _ _ =>
       exact removeNonPhysObj_turn_tournament_result s id
-    | card _ _ =>
+    | card _ _ | createdCard _ =>
       dsimp only
       cases s.cardDefOf? id with
       | none =>
@@ -980,7 +980,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             dsimp only
             cases o.kind with
             | layer _ _ _ _ => exact removeNonPhysObj_turn_tournament_result s1 layerId
-            | card _ _ | token _ | attackProxy _ _ =>
+            | card _ _ | createdCard _ | token _ | attackProxy _ _ =>
               dsimp only
               cases hm : moveRuleObj s1 layerId _ .top false with
               | none => exact ⟨rfl, rfl, rfl⟩

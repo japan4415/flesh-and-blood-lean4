@@ -220,11 +220,13 @@ def CardDef.isArenaCard (c : CardDef) : Bool :=
   c.front.hasType .token ||
   c.front.hasType .macro
 
-/-- Whether a card is a deck-card eligible to start in the main deck (CR 1.3.2, 4.1.4).
-Printed placeholders and event-deck cards do not belong to the starting main deck. -/
+/-- Whether this card has the type of a main-deck card, including cards produced by effects (CR 1.3.2). -/
+def CardDef.isDeckCardType (c : CardDef) : Bool :=
+  !c.isArenaCard && !c.front.hasType .placeholder && !c.front.hasType .event
+
+/-- Whether a deck-card type can be part of a starting deck (CR 8.3.21, 8.3.46). -/
 def CardDef.isDeckCard (c : CardDef) : Bool :=
-  !c.isArenaCard && !c.front.hasType .placeholder && !c.front.hasType .event &&
-    !c.front.keywords.contains .incarnate
+  c.isDeckCardType && !c.front.keywords.contains .incarnate && !c.front.keywords.contains .ephemeral
 
 /-- Whether a card has the `Legendary` meta-static keyword (CR 8.3.15). -/
 def CardDef.isLegendary (c : CardDef) : Bool :=
@@ -261,7 +263,7 @@ theorem CardDef.isHero_of_isAdultHero {c : CardDef} (h : c.isAdultHero = true) :
 /-- A hero card is never a deck-card. -/
 theorem CardDef.not_isDeckCard_of_isHero {c : CardDef} (h : c.isHero = true) :
     c.isDeckCard = false := by
-  unfold CardDef.isDeckCard CardDef.isArenaCard CardDef.isHero at *
+  unfold CardDef.isDeckCard CardDef.isDeckCardType CardDef.isArenaCard CardDef.isHero at *
   simp [h]
 
 end Fab

@@ -25,8 +25,9 @@ def captureLki (s : GameState) (id : ObjId) (fallbackOwner : PlayerId) : LkiSnap
     | _ =>
       match s.objectFace? id with
       | some face =>
-        LkiSnapshot.ofFace o.owner o.controller o.kind.cardId? face
+        let snapshot := LkiSnapshot.ofFace o.owner o.controller o.kind.cardId? face
           o.minusDefenseCounters o.plusPowerCounters o.extraCounters
+        { snapshot with color := ((s.characteristics id).map (·.color)).getD face.color }
       | none =>
         { cardId := o.kind.cardId?, name := "", owner := o.owner, controller := o.controller,
           minusDefenseCounters := o.minusDefenseCounters,

@@ -30,7 +30,7 @@ deriving DecidableEq, Repr
 
 /-- Project an `ObjectKind` to its `CanonicalKind`. -/
 def canonicalKind : ObjectKind → CanonicalKind
-  | .card _ cid => .card cid
+  | .card _ cid | .createdCard cid => .card cid
   | .token cid => .token cid
   | .layer _ _ idx isTrig => .layer idx isTrig
   | .attackProxy _ lki => .attackProxy (lki.bind (·.cardId))

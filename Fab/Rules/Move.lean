@@ -101,7 +101,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
       let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters counters
       let banishedThisTurn := match dst with
         | .player player .banished =>
-          if o.kind.phys?.isSome && !s.cardsEnteredBanishedThisTurn.contains player then
+          if o.kind.isCard && !s.cardsEnteredBanishedThisTurn.contains player then
             player :: s.cardsEnteredBanishedThisTurn
           else s.cardsEnteredBanishedThisTurn
         | _ => s.cardsEnteredBanishedThisTurn
@@ -127,18 +127,32 @@ def replacesGraveyardWithDeckBottom (s : GameState) (id : ObjId) : Bool :=
   hasReplacement && (s.obj? id).any fun obj =>
     (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)
 
+/-- Ephemeral cards replace a graveyard move. An Incarnate Ally replaces leaving the arena
+instead of dying (CR 8.3.21, 8.3.46). -/
+def replacesMoveWithRemoval (s : GameState) (id : ObjId) (dst : Zone) : Bool :=
+  let graveyard := match dst with | .player _ .graveyard => true | _ => false
+  (s.characteristics id).any fun chars =>
+    !chars.abilitiesLost &&
+      ((graveyard && chars.keywords.contains .ephemeral) ||
+        (!dst.isArena && (s.locate id).any Zone.isArena &&
+          chars.subtypes.contains .ally && chars.life.isSome && chars.keywords.contains .incarnate))
+
 /-- Resolve the destination, insertion position and facing of a proposed rule movement
 (CR 3.0.8a, 6.4). -/
 def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd : Bool) :
     Zone × Pos × Bool :=
-  match dst with
-  | .player player .graveyard =>
-    let owner := ((s.obj? id).map (·.owner)).getD player
-    let graveyard := Zone.player owner .graveyard
-    if s.locate id != some graveyard && replacesGraveyardWithDeckBottom s id then
-      (.player owner .deck, .bottom, true)
-    else (graveyard, pos, fd)
-  | _ => (dst, pos, fd)
+  let proposed := match dst with
+    | .player player .graveyard => .player (((s.obj? id).map (·.owner)).getD player) .graveyard
+    | _ => dst
+  if let some owner := (s.obj? id).map Object.owner then
+    if replacesMoveWithRemoval s id proposed then (.player owner .outside, .top, false)
+    else match proposed with
+      | .player _ .graveyard =>
+        if s.locate id != some proposed && replacesGraveyardWithDeckBottom s id then
+          (.player owner .deck, .bottom, true)
+        else (proposed, pos, fd)
+      | _ => (proposed, pos, fd)
+  else (proposed, pos, fd)
 
 /-- Apply card replacements before handing the resulting move to the structural primitive. -/
 abbrev moveRuleObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
@@ -163,7 +177,7 @@ def ruleMoveEvents (s : GameState) (id id' : ObjId) (src dst : Zone) : List Even
   let actual := (ruleMoveParameters s id dst .top false).1
   let normalized := ((s.obj? id).map fun obj => Zone.normalize obj.owner actual).getD actual
   let reveal := match dst, actual with
-    | .player _ .graveyard, .player _ .deck => replacementPublicEvent s id src
+    | .player _ .graveyard, .player _ .deck | _, .player _ .outside => replacementPublicEvent s id src
     | _, _ => []
   reveal ++ [.moved id id' src normalized]
 
@@ -172,9 +186,12 @@ theorem graveyardRuleDestination (s : GameState) (id : ObjId) (p : PlayerId) (po
     (o : Object) (ho : s.obj? id = some o) :
     let dst := (ruleMoveParameters s id (.player p .graveyard) pos fd).1
     Zone.normalize o.owner dst = dst ∧
-      (dst = .player o.owner .graveyard ∨ dst = .player o.owner .deck) := by
-  simp only [ruleMoveParameters, ho, Option.map_some, Option.getD_some]
-  split <;> simp [Zone.normalize, ZoneKind.isArena]
+      (dst = .player o.owner .graveyard ∨ dst = .player o.owner .deck ∨ dst = .player o.owner .outside) := by
+  let graveyard := Zone.player o.owner .graveyard
+  by_cases removed : replacesMoveWithRemoval s id graveyard = true
+  · simp [ruleMoveParameters, ho, graveyard, removed, Zone.normalize, ZoneKind.isArena]
+  · by_cases redirected : s.locate id ≠ some graveyard ∧ replacesGraveyardWithDeckBottom s id = true
+    <;> simp [ruleMoveParameters, ho, graveyard, removed, redirected, Zone.normalize, ZoneKind.isArena]
 
 /-- Everything outside zones, objects, counters, pools, hero life, and banished-zone entry history
 is unchanged (config, cards, turn, active, and future metadata fields). -/

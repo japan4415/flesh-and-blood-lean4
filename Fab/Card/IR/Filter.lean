@@ -242,6 +242,8 @@ inductive NumExpr where
   | chainHits
   /-- Number of the controller's open chain links with the indicated supertype (CR 7.0.3c). -/
   | chainLinksWithSupertype (supertype : Supertype)
+  /-- Face-up cards of the named kind controlled on the stack or in the arena. -/
+  | controlledCardsNamed (name : String)
   /-- Half of bound variable `v`, rounded down (Scabskin Leathers, Barkbone Strapping). -/
   | halfRoundDown (v : VarId)
   /-- Constant minus a lexically bound value. -/
@@ -266,6 +268,8 @@ inductive Condition where
   | prevChainLinkNamed (name : String)
   /-- The attack immediately before the source on this combat chain hit (CR 3.5.4, 7.5.3). -/
   | precedingAttackHit
+  /-- The previous attack came from an attack action card with the specified color. -/
+  | precedingAttackActionColor (color : ColorStrip)
   /-- The attack immediately before this card on the open chain has this supertype (CR 7.0.3c). -/
   | precedingAttackHasSupertype (supertype : Supertype)
   /-- The controller has at least this many open chain links of this supertype (CR 7.0.3c). -/

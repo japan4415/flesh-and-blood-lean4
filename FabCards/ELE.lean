@@ -181,9 +181,26 @@ def ELE_132_Y : CardDef := { breakGround ELE_132_Y_meta with status := .full }
 /-- Break Ground, blue. -/
 def ELE_133_B : CardDef := { breakGround ELE_133_B_meta with status := .full }
 
+/-- Strengthen the next arrow attack and optionally reload into an empty arsenal. -/
+def overFlex (base : CardDef) (power : Int) : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack arrow) (.addPower (.const power)) .thisTurn,
+    .prim (.reload .controller) ] })
+
+/-- Over Flex, red. -/
+def ELE_219_R : CardDef := { overFlex ELE_219_R_meta 4 with status := .full }
+
+/-- Over Flex, yellow. -/
+def ELE_220_Y : CardDef := { overFlex ELE_220_Y_meta 3 with status := .full }
+
+/-- Over Flex, blue. -/
+def ELE_221_B : CardDef := { overFlex ELE_221_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [ELE_131_R, ELE_132_Y, ELE_133_B,
+  [
+    ELE_219_R, ELE_220_Y, ELE_221_B,ELE_131_R, ELE_132_Y, ELE_133_B,
    ELE_111, ELE_157_R, ELE_158_Y, ELE_159_B,
    ELE_148_R, ELE_149_Y, ELE_150_B,
    ELE_177_R, ELE_178_Y, ELE_179_B,
