@@ -1,0 +1,7422 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "f30ed316a87721f16cdbf6c4dda539290d362f2d",
+  "set_code": "MPA",
+  "card_count": 173,
+  "printing_count": 187,
+  "cards": [
+    {
+      "card_id": "AMO_002",
+      "unique_id": "rN8CLmcfzpNLwbgJJCzwK",
+      "primary_print_id": "AMO002",
+      "name": "Humour Plunge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "dagger",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "piercing",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Weapon - Dagger (1H)",
+      "text_hash": "c8a67d8faf83",
+      "printing_ids": [
+        "AMO002"
+      ]
+    },
+    {
+      "card_id": "AMO_003",
+      "unique_id": "bqDLrQHcfLRzhJG7HRknh",
+      "primary_print_id": "AMO003",
+      "name": "Plague Mask",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Equipment - Head",
+      "text_hash": "6ddc6a03c2f1",
+      "printing_ids": [
+        "AMO003"
+      ]
+    },
+    {
+      "card_id": "AMO_004",
+      "unique_id": "nFdmFmRnTmw96bg8Pr6RG",
+      "primary_print_id": "AMO004",
+      "name": "Isolation Vestment",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Equipment - Chest",
+      "text_hash": "0625226b1469",
+      "printing_ids": [
+        "AMO004"
+      ]
+    },
+    {
+      "card_id": "AMO_005",
+      "unique_id": "dJDWqFH9wN9DnTN7BRnp7",
+      "primary_print_id": "AMO005",
+      "name": "Surgical Gloves",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Equipment - Arms",
+      "text_hash": "ef4ba7ceb94e",
+      "printing_ids": [
+        "AMO005"
+      ]
+    },
+    {
+      "card_id": "AMO_006",
+      "unique_id": "tPTJgdwp6QgtKpTbHnKqP",
+      "primary_print_id": "AMO006",
+      "name": "Second Salvos",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Equipment - Legs",
+      "text_hash": "f3cae182b068",
+      "printing_ids": [
+        "AMO006"
+      ]
+    },
+    {
+      "card_id": "MPA_001",
+      "unique_id": "9F7RHWjLgCDRqwMww99GN",
+      "primary_print_id": "MPA001",
+      "name": "Arakni",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARK",
+        "DYN",
+        "HER",
+        "HNT",
+        "MPA"
+      ],
+      "type_text": "Assassin Hero - Young",
+      "text_hash": "616f14e9c272",
+      "printing_ids": [
+        "MPA001"
+      ],
+      "reprint_of": "DYN_114"
+    },
+    {
+      "card_id": "MPA_002",
+      "unique_id": "TmJKLrtp6fCRtDcWMmRLf",
+      "primary_print_id": "MPA002",
+      "name": "Dr. Mortimer, Blight of the Pits",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Hero",
+      "text_hash": "82f237adf899",
+      "printing_ids": [
+        "MPA002",
+        "AMO001"
+      ]
+    },
+    {
+      "card_id": "MPA_003",
+      "unique_id": "KRkW9KqmRwRPQW8LGTKRK",
+      "primary_print_id": "MPA003",
+      "name": "Dr. Mortimer",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Hero - Young",
+      "text_hash": "82f237adf899",
+      "printing_ids": [
+        "MPA003"
+      ]
+    },
+    {
+      "card_id": "MPA_004",
+      "unique_id": "QmqN6fJJMnLDjLHKF7g97",
+      "primary_print_id": "MPA004",
+      "name": "Uzuri",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "HER",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Hero - Young",
+      "text_hash": "45b1c573f8ca",
+      "printing_ids": [
+        "MPA004"
+      ],
+      "reprint_of": "OUT_002"
+    },
+    {
+      "card_id": "MPA_005",
+      "unique_id": "hDzHTgkgGfqFCn8mmR9M6",
+      "primary_print_id": "MPA005",
+      "name": "Spider's Bite",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "dagger",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "piercing",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "ARA",
+        "ARK",
+        "DYN",
+        "FAB",
+        "LGS",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Weapon - Dagger (1H)",
+      "text_hash": "90858f17ecfe",
+      "printing_ids": [
+        "MPA005"
+      ],
+      "reprint_of": "DYN_115"
+    },
+    {
+      "card_id": "MPA_006",
+      "unique_id": "DDf7pH8DcRCBKMjWkmtGg",
+      "primary_print_id": "MPA006",
+      "name": "Phial of Calamity",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Off-Hand",
+      "text_hash": "3675ecea55a5",
+      "printing_ids": [
+        "MPA006"
+      ]
+    },
+    {
+      "card_id": "MPA_007",
+      "unique_id": "RTwrbfJKLNbRqzLJwLJwk",
+      "primary_print_id": "MPA007",
+      "name": "Cadaver Handlers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Arms",
+      "text_hash": "a2ecc2d77d51",
+      "printing_ids": [
+        "MPA007"
+      ]
+    },
+    {
+      "card_id": "MPA_008",
+      "unique_id": "HpMt88NkhFBNw7fpC6tkN",
+      "primary_print_id": "MPA008",
+      "name": "Blacktek Whisperers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "FAB",
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Legs",
+      "text_hash": "c4f02ac562a6",
+      "printing_ids": [
+        "MPA008"
+      ],
+      "reprint_of": "DYN_117"
+    },
+    {
+      "card_id": "MPA_009",
+      "unique_id": "n8rRMB8CgDjGqzQHW8WGw",
+      "primary_print_id": "MPA009",
+      "name": "Mask of One Million Eyes",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Head",
+      "text_hash": "d07b3c7a6115",
+      "printing_ids": [
+        "MPA009"
+      ]
+    },
+    {
+      "card_id": "MPA_010",
+      "unique_id": "JTDcPmHQhdNMQCkGQwzW7",
+      "primary_print_id": "MPA010",
+      "name": "Scouting Cloak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Chest",
+      "text_hash": "3478ee2de8ed",
+      "printing_ids": [
+        "MPA010"
+      ]
+    },
+    {
+      "card_id": "MPA_011",
+      "unique_id": "qcLGHzDBbRWRCLR8cTmdp",
+      "primary_print_id": "MPA011",
+      "name": "Plaguewarden's Wraps",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Arms",
+      "text_hash": "1404af3fdd83",
+      "printing_ids": [
+        "MPA011"
+      ]
+    },
+    {
+      "card_id": "MPA_012",
+      "unique_id": "mLnCrrw6qrF8WH8ffQhGq",
+      "primary_print_id": "MPA012",
+      "name": "Step Overs",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Legs",
+      "text_hash": "82c5b5478fb9",
+      "printing_ids": [
+        "MPA012"
+      ]
+    },
+    {
+      "card_id": "MPA_013",
+      "unique_id": "PhwT9zWcPPDrhbdNmwTjN",
+      "primary_print_id": "MPA013",
+      "name": "Bounty Brim",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Head",
+      "text_hash": "7d1a7149f067",
+      "printing_ids": [
+        "MPA013"
+      ]
+    },
+    {
+      "card_id": "MPA_014",
+      "unique_id": "rLTdrcJ9nMD7FzNBKDr8L",
+      "primary_print_id": "MPA014",
+      "name": "Stimtek Vest",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Chest",
+      "text_hash": "9eee0350f02e",
+      "printing_ids": [
+        "MPA014"
+      ]
+    },
+    {
+      "card_id": "MPA_015",
+      "unique_id": "KPgNCGMNmRMnTtjBbd6qR",
+      "primary_print_id": "MPA015",
+      "name": "Wristcuff Injectors",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Arms",
+      "text_hash": "40c10931ea36",
+      "printing_ids": [
+        "MPA015"
+      ]
+    },
+    {
+      "card_id": "MPA_016",
+      "unique_id": "9RHwKNM7gNJKPHmbpT7Jh",
+      "primary_print_id": "MPA016",
+      "name": "Murder Sprees",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Equipment - Legs",
+      "text_hash": "9a0a72dda5f4",
+      "printing_ids": [
+        "MPA016"
+      ]
+    },
+    {
+      "card_id": "MPA_132",
+      "unique_id": "wFhdQtTRnt9fFk9fmtQtL",
+      "primary_print_id": "MPA132",
+      "name": "Puredew Panacea",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "offHand"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Equipment - Off-Hand",
+      "text_hash": "c1072cc36a3a",
+      "printing_ids": [
+        "MPA132"
+      ]
+    },
+    {
+      "card_id": "MPA_133",
+      "unique_id": "qdzb6znQFtcJHcPNnkFF7",
+      "primary_print_id": "MPA133",
+      "name": "Bunker Beard",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "HNT",
+        "MPA"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "28dcce42e8e7",
+      "printing_ids": [
+        "MPA133"
+      ],
+      "reprint_of": "HNT_220"
+    },
+    {
+      "card_id": "MPA_134",
+      "unique_id": "666mgFjKrrLQhdkpGzNzf",
+      "primary_print_id": "MPA134",
+      "name": "Heartened Cross Strap",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "APR",
+        "BRI",
+        "FAB",
+        "KSU",
+        "MPA",
+        "MPG",
+        "PSM",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "73c2f397b807",
+      "printing_ids": [
+        "MPA134"
+      ],
+      "reprint_of": "WTR_152"
+    },
+    {
+      "card_id": "MPA_135",
+      "unique_id": "FwDRt9TR7CCJd9NnNBmfP",
+      "primary_print_id": "MPA135",
+      "name": "Fisticuffs",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "BEN",
+        "KAT",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "aed254041aba",
+      "printing_ids": [
+        "MPA135"
+      ],
+      "reprint_of": "OUT_181"
+    },
+    {
+      "card_id": "MPA_136",
+      "unique_id": "gGmbgrQrzhKpFdtcRTF9h",
+      "primary_print_id": "MPA136",
+      "name": "Snapdragon Scalers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARA",
+        "ASR",
+        "BOL",
+        "CHN",
+        "FAB",
+        "LSS",
+        "MPA",
+        "RNR",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "6fadf697f169",
+      "printing_ids": [
+        "MPA136"
+      ],
+      "reprint_of": "WTR_154"
+    },
+    {
+      "card_id": "MPA_137",
+      "unique_id": "LBhqb8DDP8GQm9tP9nfJb",
+      "primary_print_id": "MPA137",
+      "name": "Needlebane Cowl",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "2dc72aa065c6",
+      "printing_ids": [
+        "MPA137"
+      ]
+    },
+    {
+      "card_id": "MPA_138",
+      "unique_id": "dBDcjnLWGqcWgpjfjcqfk",
+      "primary_print_id": "MPA138",
+      "name": "Needlebane Coat",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "2dc72aa065c6",
+      "printing_ids": [
+        "MPA138"
+      ]
+    },
+    {
+      "card_id": "MPA_139",
+      "unique_id": "TjdKmg6CRbmnffztCNmqh",
+      "primary_print_id": "MPA139",
+      "name": "Needlebane Gauntlets",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "2dc72aa065c6",
+      "printing_ids": [
+        "MPA139"
+      ]
+    },
+    {
+      "card_id": "MPA_140",
+      "unique_id": "TmFzFPCnBznFNdpHqqfHK",
+      "primary_print_id": "MPA140",
+      "name": "Needlebane Steppers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "2dc72aa065c6",
+      "printing_ids": [
+        "MPA140"
+      ]
+    },
+    {
+      "card_id": "MPA_151",
+      "unique_id": "drbBwrNtMRPTJ79LBQWWB",
+      "primary_print_id": "MPA151",
+      "name": "Bloodrot Pox",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "disease",
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "AAZ",
+        "ARA",
+        "AZL",
+        "FAB",
+        "LGS",
+        "OUT",
+        "RIP",
+        "SAZ",
+        "SLV",
+        "UZU"
+      ],
+      "type_text": "Generic Token - Disease Aura",
+      "text_hash": "b117a2503090",
+      "printing_ids": [
+        "MPA151"
+      ],
+      "reprint_of": "OUT_234"
+    },
+    {
+      "card_id": "MPA_152",
+      "unique_id": "KPWKQmMgm7rmM7bfFw9gF",
+      "primary_print_id": "MPA152",
+      "name": "Frailty",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "disease",
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAZ",
+        "ARA",
+        "AZL",
+        "FAB",
+        "LGS",
+        "OUT",
+        "RIP",
+        "SAZ",
+        "UZU"
+      ],
+      "type_text": "Generic Token - Disease Aura",
+      "text_hash": "e77aeaaba144",
+      "printing_ids": [
+        "MPA152"
+      ],
+      "reprint_of": "OUT_235"
+    },
+    {
+      "card_id": "MPA_153",
+      "unique_id": "G6kbCqnBzwjhrb88Q6K7w",
+      "primary_print_id": "MPA153",
+      "name": "Inertia",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "disease",
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAZ",
+        "ARA",
+        "AZL",
+        "FAB",
+        "LGS",
+        "OUT",
+        "RIP",
+        "SAZ",
+        "SLV",
+        "UZU"
+      ],
+      "type_text": "Generic Token - Disease Aura",
+      "text_hash": "bbad103edfa8",
+      "printing_ids": [
+        "MPA153"
+      ],
+      "reprint_of": "OUT_236"
+    },
+    {
+      "card_id": "MPA_154",
+      "unique_id": "TNJz9fCgqmhhLz9rP9tkt",
+      "primary_print_id": "MPA154",
+      "name": "Silver",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARK",
+        "DYN",
+        "EVR",
+        "FAB",
+        "MPA"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "747eb2a329da",
+      "printing_ids": [
+        "MPA154",
+        "AMO033"
+      ],
+      "reprint_of": "EVR_195"
+    },
+    {
+      "card_id": "AMO_007_R",
+      "unique_id": "qJfJ7wBLmBtGnBpqQttNK",
+      "primary_print_id": "AMO007",
+      "name": "Annihilate the Armed",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARK",
+        "DYN"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "ebf41bc1bdb3",
+      "printing_ids": [
+        "AMO007"
+      ],
+      "reprint_of": "DYN_133_R"
+    },
+    {
+      "card_id": "AMO_010_R",
+      "unique_id": "KMpjC8BHFrCfjpbNQTGnP",
+      "primary_print_id": "AMO010",
+      "name": "Excessive Bloodloss",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "PEN"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "2aaf6570f68b",
+      "printing_ids": [
+        "AMO010"
+      ],
+      "reprint_of": "PEN_144_R"
+    },
+    {
+      "card_id": "AMO_011_R",
+      "unique_id": "6QdjhDLqHJ9DB8GHD6fmf",
+      "primary_print_id": "AMO011",
+      "name": "Plunder the Poor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARK",
+        "DYN"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "d984725450a2",
+      "printing_ids": [
+        "AMO011"
+      ],
+      "reprint_of": "DYN_124_R"
+    },
+    {
+      "card_id": "AMO_019_R",
+      "unique_id": "dLQDGrJKDmFcmpzLNfQRG",
+      "primary_print_id": "AMO019",
+      "name": "Viral Diffusion",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Mortimer"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Defense Reaction - Trap",
+      "text_hash": "a6ca93e1c2a2",
+      "printing_ids": [
+        "AMO019"
+      ]
+    },
+    {
+      "card_id": "AMO_020_R",
+      "unique_id": "rrDrf6H8zBKhcz8tQbnm9",
+      "primary_print_id": "AMO020",
+      "name": "Seeker Kunai",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "GEM",
+        "PEN"
+      ],
+      "type_text": "Assassin Instant - Item",
+      "text_hash": "26e90e5ebd7b",
+      "printing_ids": [
+        "AMO020"
+      ],
+      "reprint_of": "PEN_142_R"
+    },
+    {
+      "card_id": "AMO_021_Y",
+      "unique_id": "R7K6C9kzFHbpHGLHHFJtg",
+      "primary_print_id": "AMO021",
+      "name": "Spreading Plague",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "OUT"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "20858a1e9e6f",
+      "printing_ids": [
+        "AMO021"
+      ],
+      "reprint_of": "OUT_014_Y"
+    },
+    {
+      "card_id": "AMO_022_Y",
+      "unique_id": "tjnCb9JGD7mzznFPfDzHp",
+      "primary_print_id": "AMO022",
+      "name": "Codex of Bloodrot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        },
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "hybrid_supertypes": [
+        [
+          {
+            "kind": "class_",
+            "val": "assassin"
+          }
+        ],
+        [
+          {
+            "kind": "class_",
+            "val": "ranger"
+          }
+        ]
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "OUT"
+      ],
+      "type_text": "Assassin / Ranger Action",
+      "text_hash": "a23163bcb853",
+      "printing_ids": [
+        "AMO022"
+      ],
+      "reprint_of": "OUT_159_Y"
+    },
+    {
+      "card_id": "AMO_024_B",
+      "unique_id": "7FckgndNDJwgBMfzFRQ86",
+      "primary_print_id": "AMO024",
+      "name": "Annihilate the Armed",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARK",
+        "DYN"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "ebf41bc1bdb3",
+      "printing_ids": [
+        "AMO024"
+      ],
+      "reprint_of": "DYN_135_B"
+    },
+    {
+      "card_id": "AMO_025_B",
+      "unique_id": "hncGgJt68zkrcnFFCqfm9",
+      "primary_print_id": "AMO025",
+      "name": "Languid Pace",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "7aa88f2638ef",
+      "printing_ids": [
+        "AMO025"
+      ]
+    },
+    {
+      "card_id": "AMO_026_B",
+      "unique_id": "TdH7kmMbcGfRPpcGCfFkT",
+      "primary_print_id": "AMO026",
+      "name": "Under the Trap-Door",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "HNT"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9f0dde9902fd",
+      "printing_ids": [
+        "AMO026"
+      ],
+      "reprint_of": "HNT_013_B"
+    },
+    {
+      "card_id": "AMO_028_B",
+      "unique_id": "d6j8cGLBGPRRGnhqdRwB8",
+      "primary_print_id": "AMO028",
+      "name": "Shred",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "AMO",
+        "ARK",
+        "DYN",
+        "SAR",
+        "TNP"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "690d759baf93",
+      "printing_ids": [
+        "AMO028"
+      ],
+      "reprint_of": "DYN_132_B"
+    },
+    {
+      "card_id": "MPA_017_B",
+      "unique_id": "qtNmMctTJkpz77KTtzg7c",
+      "primary_print_id": "MPA017",
+      "name": "Bribe the Guards",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "2ae025bf639e",
+      "printing_ids": [
+        "MPA017"
+      ]
+    },
+    {
+      "card_id": "MPA_018_Y",
+      "unique_id": "bPGqKpHKddzgz8R6fQtgg",
+      "primary_print_id": "MPA018",
+      "name": "Concoct Agony",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "cdc911f9760c",
+      "printing_ids": [
+        "MPA018"
+      ]
+    },
+    {
+      "card_id": "MPA_019_Y",
+      "unique_id": "RhhmTzwBtgFHjLjgKTfNh",
+      "primary_print_id": "MPA019",
+      "name": "Continued Coercion",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "4286419a30ba",
+      "printing_ids": [
+        "MPA019"
+      ]
+    },
+    {
+      "card_id": "MPA_020_R",
+      "unique_id": "N7cmt79CtPd8dJmwDdpFC",
+      "primary_print_id": "MPA020",
+      "name": "Demoralize the Dracai",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "4898b83d1a62",
+      "printing_ids": [
+        "MPA020"
+      ]
+    },
+    {
+      "card_id": "MPA_021_B",
+      "unique_id": "KDhJbWGDwmtzDCJFdb9h8",
+      "primary_print_id": "MPA021",
+      "name": "Flip the Script",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "acdda957f6d2",
+      "printing_ids": [
+        "MPA021"
+      ]
+    },
+    {
+      "card_id": "MPA_022_R",
+      "unique_id": "jTqtrLChdJz6wnctGhpKc",
+      "primary_print_id": "MPA022",
+      "name": "Mutually Assured Destruction",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "e7026e04deda",
+      "printing_ids": [
+        "MPA022"
+      ]
+    },
+    {
+      "card_id": "MPA_023_R",
+      "unique_id": "TTptwBRrQkqLFPHBFPgKR",
+      "primary_print_id": "MPA023",
+      "name": "Painful Choice",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "02968030c339",
+      "printing_ids": [
+        "MPA023"
+      ]
+    },
+    {
+      "card_id": "MPA_024_R",
+      "unique_id": "Tjgtqc8jPgrGrz6JbNfbW",
+      "primary_print_id": "MPA024",
+      "name": "Prey on Insecurity",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9b1438c7758e",
+      "printing_ids": [
+        "MPA024"
+      ]
+    },
+    {
+      "card_id": "MPA_025_B",
+      "unique_id": "pnfqGpznd7LM8JQHQJfPB",
+      "primary_print_id": "MPA025",
+      "name": "Persuasive Prognosis",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "MST"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "e74851383809",
+      "printing_ids": [
+        "MPA025"
+      ],
+      "reprint_of": "MST_104_B"
+    },
+    {
+      "card_id": "MPA_026_B",
+      "unique_id": "67DbLTnmTNCFMC9b7ztDp",
+      "primary_print_id": "MPA026",
+      "name": "Remember the Mists",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "fe82b4a1d174",
+      "printing_ids": [
+        "MPA026"
+      ]
+    },
+    {
+      "card_id": "MPA_027_R",
+      "unique_id": "m8NphHNdMKLqWNKqBrrjd",
+      "primary_print_id": "MPA027",
+      "name": "Sick Intent",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "78f5f7854910",
+      "printing_ids": [
+        "MPA027"
+      ]
+    },
+    {
+      "card_id": "MPA_028_R",
+      "unique_id": "z7TC669FKtwFw8DCJTkLJ",
+      "primary_print_id": "MPA028",
+      "name": "Spike Slasher",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "13cbeacd9957",
+      "printing_ids": [
+        "MPA028"
+      ]
+    },
+    {
+      "card_id": "MPA_029_R",
+      "unique_id": "LNDpF7dJmJ9CzczmmnQqp",
+      "primary_print_id": "MPA029",
+      "name": "Tailored Targeting",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "6b29adc6d0c3",
+      "printing_ids": [
+        "MPA029"
+      ]
+    },
+    {
+      "card_id": "MPA_030_Y",
+      "unique_id": "ftktTbdr99DhPBFp9KBFt",
+      "primary_print_id": "MPA030",
+      "name": "Expense Not Spared",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "59c2a235e6eb",
+      "printing_ids": [
+        "MPA030"
+      ]
+    },
+    {
+      "card_id": "MPA_031_B",
+      "unique_id": "7b6TTWCnh7FcBqwHhj6fN",
+      "primary_print_id": "MPA031",
+      "name": "Outbreak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "13a4b08ba1dc",
+      "printing_ids": [
+        "MPA031"
+      ]
+    },
+    {
+      "card_id": "MPA_032_B",
+      "unique_id": "qTHBzPmndHhttPtrTTt8q",
+      "primary_print_id": "MPA032",
+      "name": "Prolonged Illness",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Instant",
+      "text_hash": "4e27b1fbfa98",
+      "printing_ids": [
+        "MPA032"
+      ]
+    },
+    {
+      "card_id": "MPA_033_R",
+      "unique_id": "Jcmb86nNQDLLdFQ9kf66M",
+      "primary_print_id": "MPA033",
+      "name": "Decapitate the Disloyal",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "b29731fb5a80",
+      "printing_ids": [
+        "MPA033"
+      ]
+    },
+    {
+      "card_id": "MPA_034_Y",
+      "unique_id": "jCKHWtcWCjfBg8KhfpFN8",
+      "primary_print_id": "MPA034",
+      "name": "Decapitate the Disloyal",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "b29731fb5a80",
+      "printing_ids": [
+        "MPA034"
+      ]
+    },
+    {
+      "card_id": "MPA_035_B",
+      "unique_id": "7DnBfJPWBJgqdL8HGFhfp",
+      "primary_print_id": "MPA035",
+      "name": "Decapitate the Disloyal",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "b29731fb5a80",
+      "printing_ids": [
+        "MPA035"
+      ]
+    },
+    {
+      "card_id": "MPA_036_R",
+      "unique_id": "jJdwCQBmCFF7cpBHGK7CN",
+      "primary_print_id": "MPA036",
+      "name": "Feverish Strike",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9e0810526533",
+      "printing_ids": [
+        "MPA036"
+      ]
+    },
+    {
+      "card_id": "MPA_037_Y",
+      "unique_id": "fHqHqfb6RNkPdhLGgWNmq",
+      "primary_print_id": "MPA037",
+      "name": "Feverish Strike",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9e0810526533",
+      "printing_ids": [
+        "MPA037"
+      ]
+    },
+    {
+      "card_id": "MPA_038_B",
+      "unique_id": "rfWMNbRC8HRdFbbkHwfWn",
+      "primary_print_id": "MPA038",
+      "name": "Feverish Strike",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9e0810526533",
+      "printing_ids": [
+        "MPA038"
+      ]
+    },
+    {
+      "card_id": "MPA_039_R",
+      "unique_id": "hNQdz8HcfQmc6hNm6rHLP",
+      "primary_print_id": "MPA039",
+      "name": "Kill Confirmed",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "27d7e07df5fe",
+      "printing_ids": [
+        "MPA039"
+      ]
+    },
+    {
+      "card_id": "MPA_040_R",
+      "unique_id": "m6nJLwwWQCrFdNFFHGrjd",
+      "primary_print_id": "MPA040",
+      "name": "Lab Rat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "56f0493344f0",
+      "printing_ids": [
+        "MPA040"
+      ]
+    },
+    {
+      "card_id": "MPA_041_Y",
+      "unique_id": "jWFrR9LN8bBDhGmjWRngh",
+      "primary_print_id": "MPA041",
+      "name": "Lab Rat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "56f0493344f0",
+      "printing_ids": [
+        "MPA041"
+      ]
+    },
+    {
+      "card_id": "MPA_042_B",
+      "unique_id": "QJCqzGppncLcbmNCCRGTn",
+      "primary_print_id": "MPA042",
+      "name": "Lab Rat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "56f0493344f0",
+      "printing_ids": [
+        "MPA042"
+      ]
+    },
+    {
+      "card_id": "MPA_043_R",
+      "unique_id": "rrKnnhk8c8WWCkHhbCpQR",
+      "primary_print_id": "MPA043",
+      "name": "Sneaking Exhaustion",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "b537c98db3bd",
+      "printing_ids": [
+        "MPA043"
+      ]
+    },
+    {
+      "card_id": "MPA_044_R",
+      "unique_id": "kH96C8CLkdDDJtTJwMwTT",
+      "primary_print_id": "MPA044",
+      "name": "Sneaking Rot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f660d3c52a16",
+      "printing_ids": [
+        "MPA044",
+        "AMO012"
+      ]
+    },
+    {
+      "card_id": "MPA_045_R",
+      "unique_id": "NRPBTRJBqHD6JhmMCcwCB",
+      "primary_print_id": "MPA045",
+      "name": "Sneaking Weakness",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "7d72a9f70016",
+      "printing_ids": [
+        "MPA045"
+      ]
+    },
+    {
+      "card_id": "MPA_046_R",
+      "unique_id": "DdNjQrFHj8wRDGDbPwjGg",
+      "primary_print_id": "MPA046",
+      "name": "The Spider's Cut",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "d40d16fd6ca5",
+      "printing_ids": [
+        "MPA046"
+      ]
+    },
+    {
+      "card_id": "MPA_047_Y",
+      "unique_id": "8CmnzqQjzMzTW7nnHT9HF",
+      "primary_print_id": "MPA047",
+      "name": "The Spider's Cut",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "d40d16fd6ca5",
+      "printing_ids": [
+        "MPA047"
+      ]
+    },
+    {
+      "card_id": "MPA_048_B",
+      "unique_id": "zdnphTc7m8kP8jQbPMGJ6",
+      "primary_print_id": "MPA048",
+      "name": "The Spider's Cut",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "d40d16fd6ca5",
+      "printing_ids": [
+        "MPA048"
+      ]
+    },
+    {
+      "card_id": "MPA_049_R",
+      "unique_id": "FwWGm7jhG6fqmjjTcCpCb",
+      "primary_print_id": "MPA049",
+      "name": "Wound Excavation",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "0aa937debfd4",
+      "printing_ids": [
+        "MPA049"
+      ]
+    },
+    {
+      "card_id": "MPA_050_R",
+      "unique_id": "NrbNNmJkKCd7cjtWnHTRH",
+      "primary_print_id": "MPA050",
+      "name": "Wound Excision",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "7c60129a46f3",
+      "printing_ids": [
+        "MPA050"
+      ]
+    },
+    {
+      "card_id": "MPA_051_R",
+      "unique_id": "Nw7BBnKfCGchBdWhwHh7z",
+      "primary_print_id": "MPA051",
+      "name": "Wound Extraction",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "d9d97f9d5547",
+      "printing_ids": [
+        "MPA051",
+        "AMO013"
+      ]
+    },
+    {
+      "card_id": "MPA_052_B",
+      "unique_id": "zCbNCnkfKfkLJGNFDwrrh",
+      "primary_print_id": "MPA052",
+      "name": "Act on Intel: Haunts",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "161b9b2717cb",
+      "printing_ids": [
+        "MPA052"
+      ]
+    },
+    {
+      "card_id": "MPA_053_Y",
+      "unique_id": "kdnRC8zRgzDw9wrWMLBRt",
+      "primary_print_id": "MPA053",
+      "name": "Act on Intel: Plans",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "e95e11f82d54",
+      "printing_ids": [
+        "MPA053"
+      ]
+    },
+    {
+      "card_id": "MPA_054_R",
+      "unique_id": "QCNnDd8HHm8QTrnBgGnCj",
+      "primary_print_id": "MPA054",
+      "name": "Act on Intel: Whereabouts",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "6d83a2cc7ca3",
+      "printing_ids": [
+        "MPA054",
+        "AMO014"
+      ]
+    },
+    {
+      "card_id": "MPA_055_B",
+      "unique_id": "cCb7DWttp9KKjc6trfcN7",
+      "primary_print_id": "MPA055",
+      "name": "Pinpoint Elimination",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "6460e6867bf3",
+      "printing_ids": [
+        "MPA055"
+      ]
+    },
+    {
+      "card_id": "MPA_056_Y",
+      "unique_id": "FjJztPpCMmTDPMrjDCNCg",
+      "primary_print_id": "MPA056",
+      "name": "Shred",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "DYN",
+        "MPA",
+        "TNP"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "240fb70bdbc0",
+      "printing_ids": [
+        "MPA056"
+      ],
+      "reprint_of": "DYN_131_Y"
+    },
+    {
+      "card_id": "MPA_057_B",
+      "unique_id": "NpKJgggHggBkccChWmpwB",
+      "primary_print_id": "MPA057",
+      "name": "Sickening Exhaustion",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "42fdd5223092",
+      "printing_ids": [
+        "MPA057"
+      ]
+    },
+    {
+      "card_id": "MPA_058_B",
+      "unique_id": "BRcqTQNp7BMmtRbKQNRBc",
+      "primary_print_id": "MPA058",
+      "name": "Sickening Rot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "57f8737555a6",
+      "printing_ids": [
+        "MPA058"
+      ]
+    },
+    {
+      "card_id": "MPA_059_B",
+      "unique_id": "gMbJFKpC9wqdhkb6kWj76",
+      "primary_print_id": "MPA059",
+      "name": "Sickening Weakness",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "c938d893b341",
+      "printing_ids": [
+        "MPA059"
+      ]
+    },
+    {
+      "card_id": "MPA_060_R",
+      "unique_id": "c6tgbGMBbR77gJWhJCzhh",
+      "primary_print_id": "MPA060",
+      "name": "Spike with Bloodrot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "ARA",
+        "FAB",
+        "LGS",
+        "MPA",
+        "OUT",
+        "SAR"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "5cc5fff7f132",
+      "printing_ids": [
+        "MPA060"
+      ],
+      "reprint_of": "OUT_021_R"
+    },
+    {
+      "card_id": "MPA_061_R",
+      "unique_id": "NHhCjBzmNwbfFMfL7TKf8",
+      "primary_print_id": "MPA061",
+      "name": "Spike with Frailty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "MPA",
+        "OUT"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "bd33500ff2b0",
+      "printing_ids": [
+        "MPA061"
+      ],
+      "reprint_of": "OUT_022_R"
+    },
+    {
+      "card_id": "MPA_062_R",
+      "unique_id": "NbddFmpDCff8m7FWk6dnQ",
+      "primary_print_id": "MPA062",
+      "name": "Spike with Inertia",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "LGS",
+        "MPA",
+        "OUT"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "814399c1dbda",
+      "printing_ids": [
+        "MPA062"
+      ],
+      "reprint_of": "OUT_023_R"
+    },
+    {
+      "card_id": "MPA_063_B",
+      "unique_id": "BM8tHBGjfgkDpfc9bFHNz",
+      "primary_print_id": "MPA063",
+      "name": "Viral Accelerant",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "1144cf0bba2e",
+      "printing_ids": [
+        "MPA063"
+      ]
+    },
+    {
+      "card_id": "MPA_064_R",
+      "unique_id": "JzzFCczWQz6kngzHrpHPK",
+      "primary_print_id": "MPA064",
+      "name": "Just My Type",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Defense Reaction",
+      "text_hash": "49af83ba5bca",
+      "printing_ids": [
+        "MPA064"
+      ]
+    },
+    {
+      "card_id": "MPA_065_B",
+      "unique_id": "m8KqPpHKdJRWgL8kFjJtc",
+      "primary_print_id": "MPA065",
+      "name": "Patron's Lockbox: Carriers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Item",
+      "text_hash": "99584692be59",
+      "printing_ids": [
+        "MPA065"
+      ]
+    },
+    {
+      "card_id": "MPA_066_B",
+      "unique_id": "R7NfRbJ79J7GrHD7QFfHn",
+      "primary_print_id": "MPA066",
+      "name": "Patron's Lockbox: Serums",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Item",
+      "text_hash": "8154cea47e17",
+      "printing_ids": [
+        "MPA066"
+      ]
+    },
+    {
+      "card_id": "MPA_067_B",
+      "unique_id": "NC7dczrLWQRQNPwNHWknB",
+      "primary_print_id": "MPA067",
+      "name": "Patron's Lockbox: Valuables",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Item",
+      "text_hash": "3a286458fda6",
+      "printing_ids": [
+        "MPA067"
+      ]
+    },
+    {
+      "card_id": "MPA_068_B",
+      "unique_id": "gpQMkm9FbjdFDQLb7hk8f",
+      "primary_print_id": "MPA068",
+      "name": "Funded Research",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action",
+      "text_hash": "86c988f091a3",
+      "printing_ids": [
+        "MPA068"
+      ]
+    },
+    {
+      "card_id": "MPA_069_B",
+      "unique_id": "7zCCkPqW7L9tFNpC9JPk7",
+      "primary_print_id": "MPA069",
+      "name": "Emergency Services",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Instant",
+      "text_hash": "42fcfff0b49e",
+      "printing_ids": [
+        "MPA069"
+      ]
+    },
+    {
+      "card_id": "MPA_070_R",
+      "unique_id": "nzqMFbW76CKdbgjRPLpkK",
+      "primary_print_id": "MPA070",
+      "name": "Break Down the Bloodline",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "3da5f8be1d59",
+      "printing_ids": [
+        "MPA070"
+      ]
+    },
+    {
+      "card_id": "MPA_071_Y",
+      "unique_id": "GHKfTkRGFwcGFzC6wRmjt",
+      "primary_print_id": "MPA071",
+      "name": "Break Down the Bloodline",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "3da5f8be1d59",
+      "printing_ids": [
+        "MPA071"
+      ]
+    },
+    {
+      "card_id": "MPA_072_B",
+      "unique_id": "fpRMWTfkhFpPJRggdRGJC",
+      "primary_print_id": "MPA072",
+      "name": "Break Down the Bloodline",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "3da5f8be1d59",
+      "printing_ids": [
+        "MPA072"
+      ]
+    },
+    {
+      "card_id": "MPA_073_R",
+      "unique_id": "8GcGc9TLRTBmKWzcbmWDR",
+      "primary_print_id": "MPA073",
+      "name": "Desperate Drive",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "e382c848d816",
+      "printing_ids": [
+        "MPA073"
+      ]
+    },
+    {
+      "card_id": "MPA_074_Y",
+      "unique_id": "zwtHgF7CKMfgTc6pJqMgq",
+      "primary_print_id": "MPA074",
+      "name": "Desperate Drive",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "e382c848d816",
+      "printing_ids": [
+        "MPA074"
+      ]
+    },
+    {
+      "card_id": "MPA_075_B",
+      "unique_id": "MJnRTpDfqwtGtWmGKdnWb",
+      "primary_print_id": "MPA075",
+      "name": "Desperate Drive",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "e382c848d816",
+      "printing_ids": [
+        "MPA075"
+      ]
+    },
+    {
+      "card_id": "MPA_076_R",
+      "unique_id": "prKmnQLKqnCN9rMwkTpth",
+      "primary_print_id": "MPA076",
+      "name": "Escaped Subject",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "08756a8ac238",
+      "printing_ids": [
+        "MPA076",
+        "AMO008"
+      ]
+    },
+    {
+      "card_id": "MPA_077_Y",
+      "unique_id": "9TggKdqjNQD7cMpjkQm9M",
+      "primary_print_id": "MPA077",
+      "name": "Escaped Subject",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "08756a8ac238",
+      "printing_ids": [
+        "MPA077"
+      ]
+    },
+    {
+      "card_id": "MPA_078_B",
+      "unique_id": "6GtcjnJBfNJLpfMKHmdBK",
+      "primary_print_id": "MPA078",
+      "name": "Escaped Subject",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "08756a8ac238",
+      "printing_ids": [
+        "MPA078"
+      ]
+    },
+    {
+      "card_id": "MPA_079_R",
+      "unique_id": "6bMzPkg7WrLFjMb9j7WqM",
+      "primary_print_id": "MPA079",
+      "name": "Eviscerate the Enervated",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f7d2f087a569",
+      "printing_ids": [
+        "MPA079",
+        "AMO009"
+      ]
+    },
+    {
+      "card_id": "MPA_080_Y",
+      "unique_id": "PW6MGmmrzNkjMTt9tBdDr",
+      "primary_print_id": "MPA080",
+      "name": "Eviscerate the Enervated",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f7d2f087a569",
+      "printing_ids": [
+        "MPA080"
+      ]
+    },
+    {
+      "card_id": "MPA_081_B",
+      "unique_id": "zTMRgNpTQWFBrgd77LtWK",
+      "primary_print_id": "MPA081",
+      "name": "Eviscerate the Enervated",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f7d2f087a569",
+      "printing_ids": [
+        "MPA081"
+      ]
+    },
+    {
+      "card_id": "MPA_082_R",
+      "unique_id": "N789qhwnHPwzRDw6hMNMf",
+      "primary_print_id": "MPA082",
+      "name": "In the Hot Zone",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "fd163b000c7f",
+      "printing_ids": [
+        "MPA082"
+      ]
+    },
+    {
+      "card_id": "MPA_083_Y",
+      "unique_id": "Cnn7cJPJMh9bh8wKbdNB8",
+      "primary_print_id": "MPA083",
+      "name": "In the Hot Zone",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "fd163b000c7f",
+      "printing_ids": [
+        "MPA083"
+      ]
+    },
+    {
+      "card_id": "MPA_084_B",
+      "unique_id": "HGMgBPgCjQcK86wQwhqHw",
+      "primary_print_id": "MPA084",
+      "name": "In the Hot Zone",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "fd163b000c7f",
+      "printing_ids": [
+        "MPA084"
+      ]
+    },
+    {
+      "card_id": "MPA_085_R",
+      "unique_id": "NDFjzQLjMLL7LzGQNBtGd",
+      "primary_print_id": "MPA085",
+      "name": "Infect",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "ARA",
+        "MPA",
+        "OUT",
+        "SAR",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "130479ecbd7d",
+      "printing_ids": [
+        "MPA085"
+      ],
+      "reprint_of": "OUT_024_R"
+    },
+    {
+      "card_id": "MPA_086_Y",
+      "unique_id": "LpcdHznLWndg78zmc6RHJ",
+      "primary_print_id": "MPA086",
+      "name": "Infect",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "130479ecbd7d",
+      "printing_ids": [
+        "MPA086"
+      ],
+      "reprint_of": "OUT_025_Y"
+    },
+    {
+      "card_id": "MPA_087_B",
+      "unique_id": "Q8zWBnk8WGTkgwzHG8pcp",
+      "primary_print_id": "MPA087",
+      "name": "Infect",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "130479ecbd7d",
+      "printing_ids": [
+        "MPA087"
+      ],
+      "reprint_of": "OUT_026_B"
+    },
+    {
+      "card_id": "MPA_088_B",
+      "unique_id": "kMjgjn9M78JbkDGbgPPzk",
+      "primary_print_id": "MPA088",
+      "name": "Isolate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        },
+        {
+          "kind": "dominate"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "580c1135ab27",
+      "printing_ids": [
+        "MPA088"
+      ],
+      "reprint_of": "OUT_029_B"
+    },
+    {
+      "card_id": "MPA_089_B",
+      "unique_id": "qCjCqBkpzfCpfhhb8Rw8T",
+      "primary_print_id": "MPA089",
+      "name": "Professional Rivalry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        },
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f63ddc0f7dd0",
+      "printing_ids": [
+        "MPA089"
+      ]
+    },
+    {
+      "card_id": "MPA_090_R",
+      "unique_id": "CHznnhPbWNQtKL97qB6DW",
+      "primary_print_id": "MPA090",
+      "name": "Repeat Reconnaissance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "2136400f8c74",
+      "printing_ids": [
+        "MPA090"
+      ]
+    },
+    {
+      "card_id": "MPA_091_Y",
+      "unique_id": "tBM6QRCpgQf66TWTDrKdq",
+      "primary_print_id": "MPA091",
+      "name": "Repeat Reconnaissance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "2136400f8c74",
+      "printing_ids": [
+        "MPA091"
+      ]
+    },
+    {
+      "card_id": "MPA_092_B",
+      "unique_id": "jbQhgWrJB97QdmMWcGMCd",
+      "primary_print_id": "MPA092",
+      "name": "Repeat Reconnaissance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "2136400f8c74",
+      "printing_ids": [
+        "MPA092"
+      ]
+    },
+    {
+      "card_id": "MPA_093_R",
+      "unique_id": "mpTmfWDrzmTzJbjbwqGth",
+      "primary_print_id": "MPA093",
+      "name": "Sedate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "df2be9ef31c8",
+      "printing_ids": [
+        "MPA093"
+      ],
+      "reprint_of": "OUT_036_R"
+    },
+    {
+      "card_id": "MPA_094_Y",
+      "unique_id": "d9H6WHrdmRqWRcc7MWzHH",
+      "primary_print_id": "MPA094",
+      "name": "Sedate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "df2be9ef31c8",
+      "printing_ids": [
+        "MPA094"
+      ],
+      "reprint_of": "OUT_037_Y"
+    },
+    {
+      "card_id": "MPA_095_B",
+      "unique_id": "qg77MwwLDDmNPnWmtjLPh",
+      "primary_print_id": "MPA095",
+      "name": "Sedate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "df2be9ef31c8",
+      "printing_ids": [
+        "MPA095"
+      ],
+      "reprint_of": "OUT_038_B"
+    },
+    {
+      "card_id": "MPA_096_R",
+      "unique_id": "NHjMGfbhT6WnbGWqpnfwN",
+      "primary_print_id": "MPA096",
+      "name": "Slice the Sickly",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f7d2f087a569",
+      "printing_ids": [
+        "MPA096"
+      ]
+    },
+    {
+      "card_id": "MPA_097_Y",
+      "unique_id": "kkC9NGDWFJQmPPhdctFWD",
+      "primary_print_id": "MPA097",
+      "name": "Slice the Sickly",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f7d2f087a569",
+      "printing_ids": [
+        "MPA097"
+      ]
+    },
+    {
+      "card_id": "MPA_098_B",
+      "unique_id": "9c6NwTQ9HmnTrhgnwHqJK",
+      "primary_print_id": "MPA098",
+      "name": "Slice the Sickly",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "f7d2f087a569",
+      "printing_ids": [
+        "MPA098"
+      ]
+    },
+    {
+      "card_id": "MPA_099_R",
+      "unique_id": "RJgjqhgWBPnfhC76CRLjt",
+      "primary_print_id": "MPA099",
+      "name": "Sneak Attack",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "7ddc92e4f0c0",
+      "printing_ids": [
+        "MPA099"
+      ],
+      "reprint_of": "OUT_018_R"
+    },
+    {
+      "card_id": "MPA_100_R",
+      "unique_id": "hNRPcbDBKD9bfdLMF76Gt",
+      "primary_print_id": "MPA100",
+      "name": "Spawn Bloodrot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "dc9c85e1b16d",
+      "printing_ids": [
+        "MPA100"
+      ]
+    },
+    {
+      "card_id": "MPA_101_R",
+      "unique_id": "zpWcH7zzcmH6wdtJcnc8C",
+      "primary_print_id": "MPA101",
+      "name": "Spawn Frailty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "75926932219e",
+      "printing_ids": [
+        "MPA101"
+      ]
+    },
+    {
+      "card_id": "MPA_102_R",
+      "unique_id": "dG6w6QqgLmpPFMmdcfWRF",
+      "primary_print_id": "MPA102",
+      "name": "Spawn Inertia",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "69169e6cba26",
+      "printing_ids": [
+        "MPA102"
+      ]
+    },
+    {
+      "card_id": "MPA_103_R",
+      "unique_id": "JHkwcqCRfbH9bgjr76zhn",
+      "primary_print_id": "MPA103",
+      "name": "Triple Blind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "de517f47ba0f",
+      "printing_ids": [
+        "MPA103"
+      ]
+    },
+    {
+      "card_id": "MPA_104_Y",
+      "unique_id": "bWG7qfQrgGJqTTMfpcnCG",
+      "primary_print_id": "MPA104",
+      "name": "Triple Blind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "de517f47ba0f",
+      "printing_ids": [
+        "MPA104"
+      ]
+    },
+    {
+      "card_id": "MPA_105_B",
+      "unique_id": "Bq7DQMGKb6DNBrqRqhCnM",
+      "primary_print_id": "MPA105",
+      "name": "Triple Blind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "de517f47ba0f",
+      "printing_ids": [
+        "MPA105"
+      ]
+    },
+    {
+      "card_id": "MPA_106_R",
+      "unique_id": "Q7TpJ77BCKFPGDqKRDrJ6",
+      "primary_print_id": "MPA106",
+      "name": "Viral Sampling",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        },
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "5e2169028718",
+      "printing_ids": [
+        "MPA106"
+      ]
+    },
+    {
+      "card_id": "MPA_107_Y",
+      "unique_id": "JKHQ6hCBnNMdq6np8Ng8c",
+      "primary_print_id": "MPA107",
+      "name": "Viral Sampling",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        },
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "5e2169028718",
+      "printing_ids": [
+        "MPA107"
+      ]
+    },
+    {
+      "card_id": "MPA_108_B",
+      "unique_id": "CQ89nqTHqKHGrJ7RQHfGf",
+      "primary_print_id": "MPA108",
+      "name": "Viral Sampling",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        },
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "5e2169028718",
+      "printing_ids": [
+        "MPA108",
+        "AMO027"
+      ]
+    },
+    {
+      "card_id": "MPA_109_R",
+      "unique_id": "gr8bpnbjFntzpQjWk9DTh",
+      "primary_print_id": "MPA109",
+      "name": "Wither",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9130ec81847a",
+      "printing_ids": [
+        "MPA109"
+      ],
+      "reprint_of": "OUT_039_R"
+    },
+    {
+      "card_id": "MPA_110_Y",
+      "unique_id": "dwmnBHf6f8wQBBQwRJdNw",
+      "primary_print_id": "MPA110",
+      "name": "Wither",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9130ec81847a",
+      "printing_ids": [
+        "MPA110"
+      ],
+      "reprint_of": "OUT_040_Y"
+    },
+    {
+      "card_id": "MPA_111_B",
+      "unique_id": "gqc6jdDMpF8RNbBhLw9G9",
+      "primary_print_id": "MPA111",
+      "name": "Wither",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "stealth"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "9130ec81847a",
+      "printing_ids": [
+        "MPA111"
+      ],
+      "reprint_of": "OUT_041_B"
+    },
+    {
+      "card_id": "MPA_112_R",
+      "unique_id": "N8LcRHMmCMTbwRNRm9P7q",
+      "primary_print_id": "MPA112",
+      "name": "Cut to the Chase",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARK",
+        "DYN",
+        "LGS",
+        "MPA",
+        "TNP"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "44b07fdc69b9",
+      "printing_ids": [
+        "MPA112",
+        "AMO015"
+      ],
+      "reprint_of": "DYN_148_R"
+    },
+    {
+      "card_id": "MPA_113_Y",
+      "unique_id": "fbcKWGrbfkm7tKJkrtgjK",
+      "primary_print_id": "MPA113",
+      "name": "Cut to the Chase",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARK",
+        "DYN",
+        "LGS",
+        "MPA",
+        "TNP"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "d114670e1c65",
+      "printing_ids": [
+        "MPA113"
+      ],
+      "reprint_of": "DYN_149_Y"
+    },
+    {
+      "card_id": "MPA_114_B",
+      "unique_id": "MMpKrnJcBQRmBP9thgWG6",
+      "primary_print_id": "MPA114",
+      "name": "Cut to the Chase",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARK",
+        "DYN",
+        "LGS",
+        "MPA",
+        "TNP"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "aa4fb771cc7e",
+      "printing_ids": [
+        "MPA114"
+      ],
+      "reprint_of": "DYN_150_B"
+    },
+    {
+      "card_id": "MPA_115_R",
+      "unique_id": "c9jDKPRRdRBnq9RNtmFPM",
+      "primary_print_id": "MPA115",
+      "name": "Easy Prey",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "67bb9b3d2ec2",
+      "printing_ids": [
+        "MPA115"
+      ]
+    },
+    {
+      "card_id": "MPA_116_Y",
+      "unique_id": "BtJP8kzDwHB6bwkBRztjm",
+      "primary_print_id": "MPA116",
+      "name": "Easy Prey",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "a0550203d1b3",
+      "printing_ids": [
+        "MPA116"
+      ]
+    },
+    {
+      "card_id": "MPA_117_B",
+      "unique_id": "Kjdh9hrLNkzPfjjrR8n8P",
+      "primary_print_id": "MPA117",
+      "name": "Easy Prey",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "406bafcc1286",
+      "printing_ids": [
+        "MPA117"
+      ]
+    },
+    {
+      "card_id": "MPA_118_Y",
+      "unique_id": "Qkd9Cdwh6bRzJcWWKrHRt",
+      "primary_print_id": "MPA118",
+      "name": "Festering Exhaustion",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "e8ee78746b13",
+      "printing_ids": [
+        "MPA118"
+      ]
+    },
+    {
+      "card_id": "MPA_119_Y",
+      "unique_id": "dc7gp6Q6RjQM6RjgRrbPj",
+      "primary_print_id": "MPA119",
+      "name": "Festering Rot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "2ac4b09a1a2c",
+      "printing_ids": [
+        "MPA119"
+      ]
+    },
+    {
+      "card_id": "MPA_120_Y",
+      "unique_id": "rwcwPjdMJtkkdjTKhDQ8z",
+      "primary_print_id": "MPA120",
+      "name": "Festering Weakness",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "3141d6a62a71",
+      "printing_ids": [
+        "MPA120"
+      ]
+    },
+    {
+      "card_id": "MPA_121_R",
+      "unique_id": "rpWjb6pnqgzTH7Cgcf98w",
+      "primary_print_id": "MPA121",
+      "name": "Razor's Edge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AAC",
+        "ARA",
+        "HNT",
+        "MPA",
+        "OUT",
+        "WOD"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "caaf6c8d5c79",
+      "printing_ids": [
+        "MPA121"
+      ],
+      "reprint_of": "OUT_042_R"
+    },
+    {
+      "card_id": "MPA_122_Y",
+      "unique_id": "mTdJmRRRjjqGBGbPHLcRq",
+      "primary_print_id": "MPA122",
+      "name": "Razor's Edge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "cb95bf0f5e47",
+      "printing_ids": [
+        "MPA122"
+      ],
+      "reprint_of": "OUT_043_Y"
+    },
+    {
+      "card_id": "MPA_123_B",
+      "unique_id": "DzdfLNnTQbw7t99Bz8KqB",
+      "primary_print_id": "MPA123",
+      "name": "Razor's Edge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Assassin Attack Reaction",
+      "text_hash": "57d5e676954b",
+      "printing_ids": [
+        "MPA123"
+      ],
+      "reprint_of": "OUT_044_B"
+    },
+    {
+      "card_id": "MPA_124_Y",
+      "unique_id": "bcQJw8TWLWNgTDtwpJT7F",
+      "primary_print_id": "MPA124",
+      "name": "Pick Your Poison",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Action",
+      "text_hash": "6fb0f20153ea",
+      "printing_ids": [
+        "MPA124",
+        "AMO023"
+      ]
+    },
+    {
+      "card_id": "MPA_125_B",
+      "unique_id": "whMLddCwLmFkWnHTL7LNw",
+      "primary_print_id": "MPA125",
+      "name": "Seed Bloodrot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Instant",
+      "text_hash": "558ed037eff1",
+      "printing_ids": [
+        "MPA125"
+      ]
+    },
+    {
+      "card_id": "MPA_126_B",
+      "unique_id": "7wjbHgKFCTpf8kGQ9wRCf",
+      "primary_print_id": "MPA126",
+      "name": "Seed Frailty",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Assassin Instant",
+      "text_hash": "2dd586ce48b7",
+      "printing_ids": [
+        "MPA126"
+      ]
+    },
+    {
+      "card_id": "MPA_127_B",
+      "unique_id": "kQQBTw9GqmkDJQhFknFgN",
+      "primary_print_id": "MPA127",
+      "name": "Seed Inertia",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA"
+      ],
+      "type_text": "Assassin Instant",
+      "text_hash": "0f2699be779d",
+      "printing_ids": [
+        "MPA127",
+        "AMO029"
+      ]
+    },
+    {
+      "card_id": "MPA_128_R",
+      "unique_id": "N6LPcMrTJHqQGMctQKWTQ",
+      "primary_print_id": "MPA128",
+      "name": "Pain in the Backside",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        },
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "hybrid_supertypes": [
+        [
+          {
+            "kind": "class_",
+            "val": "assassin"
+          }
+        ],
+        [
+          {
+            "kind": "class_",
+            "val": "ninja"
+          }
+        ]
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "HNT",
+        "MPA"
+      ],
+      "type_text": "Assassin / Ninja Action - Attack",
+      "text_hash": "e8ef07e9ef46",
+      "printing_ids": [
+        "MPA128"
+      ],
+      "reprint_of": "HNT_174_R"
+    },
+    {
+      "card_id": "MPA_129_R",
+      "unique_id": "MrtrMDKjt868mrrb9cjJW",
+      "primary_print_id": "MPA129",
+      "name": "Bloodrot Trap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        },
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "hybrid_supertypes": [
+        [
+          {
+            "kind": "class_",
+            "val": "assassin"
+          }
+        ],
+        [
+          {
+            "kind": "class_",
+            "val": "ranger"
+          }
+        ]
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "ARA",
+        "MPA",
+        "OUT",
+        "RIP"
+      ],
+      "type_text": "Assassin / Ranger Defense Reaction - Trap",
+      "text_hash": "781616408517",
+      "printing_ids": [
+        "MPA129",
+        "AMO016"
+      ],
+      "reprint_of": "OUT_171_R"
+    },
+    {
+      "card_id": "MPA_130_R",
+      "unique_id": "gpwqqHDD7DwWNrJPdpzRT",
+      "primary_print_id": "MPA130",
+      "name": "Frailty Trap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        },
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "hybrid_supertypes": [
+        [
+          {
+            "kind": "class_",
+            "val": "assassin"
+          }
+        ],
+        [
+          {
+            "kind": "class_",
+            "val": "ranger"
+          }
+        ]
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA",
+        "OUT",
+        "RIP",
+        "SAR"
+      ],
+      "type_text": "Assassin / Ranger Defense Reaction - Trap",
+      "text_hash": "b3f3a9dc9f15",
+      "printing_ids": [
+        "MPA130",
+        "AMO017"
+      ],
+      "reprint_of": "OUT_172_R"
+    },
+    {
+      "card_id": "MPA_131_R",
+      "unique_id": "Jb6MjpJPRLbM99RJC8qKR",
+      "primary_print_id": "MPA131",
+      "name": "Inertia Trap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        },
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "hybrid_supertypes": [
+        [
+          {
+            "kind": "class_",
+            "val": "assassin"
+          }
+        ],
+        [
+          {
+            "kind": "class_",
+            "val": "ranger"
+          }
+        ]
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA",
+        "AMO"
+      ],
+      "all_print_sets": [
+        "AMO",
+        "MPA",
+        "OUT",
+        "RIP",
+        "SAR"
+      ],
+      "type_text": "Assassin / Ranger Defense Reaction - Trap",
+      "text_hash": "737fffe42bb2",
+      "printing_ids": [
+        "MPA131",
+        "AMO018"
+      ],
+      "reprint_of": "OUT_173_R"
+    },
+    {
+      "card_id": "MPA_141_B",
+      "unique_id": "gNrLqwbQNNnNrPBRDGNCw",
+      "primary_print_id": "MPA141",
+      "name": "Banger!",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "063c4c2efa37",
+      "printing_ids": [
+        "MPA141"
+      ]
+    },
+    {
+      "card_id": "MPA_142_B",
+      "unique_id": "j87TtQ8N8cpQfJ9GTGTpc",
+      "primary_print_id": "MPA142",
+      "name": "Self-determination",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "f8e2ab057259",
+      "printing_ids": [
+        "MPA142"
+      ]
+    },
+    {
+      "card_id": "MPA_143_R",
+      "unique_id": "dpwPgBFGQpTFjPWNTDdDt",
+      "primary_print_id": "MPA143",
+      "name": "Infectious Host",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "3d552f00db48",
+      "printing_ids": [
+        "MPA143"
+      ],
+      "reprint_of": "OUT_192_R"
+    },
+    {
+      "card_id": "MPA_144_R",
+      "unique_id": "JckmT8QFTgHWrGCBPNWKh",
+      "primary_print_id": "MPA144",
+      "name": "Looking for a Scrap",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "ANQ",
+        "FAB",
+        "MPA",
+        "OUT",
+        "SBW"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "dd4f33a868f6",
+      "printing_ids": [
+        "MPA144"
+      ],
+      "reprint_of": "OUT_195_R"
+    },
+    {
+      "card_id": "MPA_145_R",
+      "unique_id": "JwTrbpHfNtCHmMnBmqrtb",
+      "primary_print_id": "MPA145",
+      "name": "Wreck Havoc",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "AKO",
+        "MPA",
+        "OUT",
+        "SDO"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "80f892f0ec32",
+      "printing_ids": [
+        "MPA145"
+      ],
+      "reprint_of": "OUT_198_R"
+    },
+    {
+      "card_id": "MPA_146_R",
+      "unique_id": "wb9JwfqjqdfgtdKBDmtbw",
+      "primary_print_id": "MPA146",
+      "name": "Cut Down to Size",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA",
+        "OUT",
+        "UZU"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "a25f4bd1fb73",
+      "printing_ids": [
+        "MPA146"
+      ],
+      "reprint_of": "OUT_201_R"
+    },
+    {
+      "card_id": "MPA_147_R",
+      "unique_id": "fb7MfdDMjFjhf8Lr86fLw",
+      "primary_print_id": "MPA147",
+      "name": "Free of Burdens",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "80f7ad526836",
+      "printing_ids": [
+        "MPA147"
+      ]
+    },
+    {
+      "card_id": "MPA_148_Y",
+      "unique_id": "MkH9LhJw6Wrrf6rqTcztJ",
+      "primary_print_id": "MPA148",
+      "name": "Free of Burdens",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "80f7ad526836",
+      "printing_ids": [
+        "MPA148"
+      ]
+    },
+    {
+      "card_id": "MPA_149_B",
+      "unique_id": "QK7rMkzFhBjWDmMrhDKTq",
+      "primary_print_id": "MPA149",
+      "name": "Free of Burdens",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "MPA"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "80f7ad526836",
+      "printing_ids": [
+        "MPA149"
+      ]
+    },
+    {
+      "card_id": "MPA_150_R",
+      "unique_id": "MTkdbnhrJNznC69Jg7NLj",
+      "primary_print_id": "MPA150",
+      "name": "Razor Reflex",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "1HT",
+        "ARK",
+        "ASR",
+        "FAB",
+        "GEM",
+        "HNT",
+        "MPA",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "279477e4002d",
+      "printing_ids": [
+        "MPA150"
+      ],
+      "reprint_of": "WTR_209_R"
+    },
+    {
+      "card_id": "MPA_155_Y",
+      "unique_id": "CnzHmjrhb7TTzGJppkpfc",
+      "primary_print_id": "MPA155",
+      "name": "Eradicate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "bb9e5304d74b",
+      "printing_ids": [
+        "MPA155"
+      ],
+      "reprint_of": "DYN_119_Y"
+    },
+    {
+      "card_id": "MPA_156_R",
+      "unique_id": "zWjNwt6zMt9hMq9TDKJWp",
+      "primary_print_id": "MPA156",
+      "name": "Leave No Witnesses",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "0255ef6d8e8c",
+      "printing_ids": [
+        "MPA156"
+      ],
+      "reprint_of": "DYN_120_R"
+    },
+    {
+      "card_id": "MPA_157_B",
+      "unique_id": "Wkmf8d6QjLGFqWMF8bcw6",
+      "primary_print_id": "MPA157",
+      "name": "Surgical Extraction",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "assassin"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "contract"
+        }
+      ],
+      "sets": [
+        "MPA"
+      ],
+      "all_print_sets": [
+        "DYN",
+        "MPA"
+      ],
+      "type_text": "Assassin Action - Attack",
+      "text_hash": "94d4f88ab7a1",
+      "printing_ids": [
+        "MPA157"
+      ],
+      "reprint_of": "DYN_122_B"
+    }
+  ]
+}

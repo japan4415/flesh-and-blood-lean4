@@ -211,9 +211,11 @@ def CardDef.isArenaCard (c : CardDef) : Bool :=
   c.front.hasType .token ||
   c.front.hasType .macro
 
-/-- Whether a card is a deck-card eligible to start in the main deck (CR 1.3.2, 4.1.4). -/
+/-- Whether a card is a deck-card eligible to start in the main deck (CR 1.3.2, 4.1.4).
+Printed placeholders and event-deck cards do not belong to the starting main deck. -/
 def CardDef.isDeckCard (c : CardDef) : Bool :=
-  !c.isArenaCard
+  !c.isArenaCard && !c.front.hasType .placeholder && !c.front.hasType .event &&
+    !c.front.keywords.contains .incarnate
 
 /-- Whether a card has the `Legendary` meta-static keyword (CR 8.3.15). -/
 def CardDef.isLegendary (c : CardDef) : Bool :=

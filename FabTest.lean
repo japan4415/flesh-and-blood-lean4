@@ -127,6 +127,11 @@ public import FabTest.MstCatalog
 public import FabTest.MstOpeningSimulations
 public import FabTest.RosCatalog
 public import FabTest.RosOpeningSimulations
+public import FabTest.HntCatalog
+public import FabTest.HntOpeningSimulations
+public import FabTest.LaterPackCatalog
+public import FabTest.LaterPackSimulations
+public import FabTest.DefenseTriggerSimulations
 
 /-!
 # FabTest

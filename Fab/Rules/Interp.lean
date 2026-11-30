@@ -182,6 +182,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .playedOtherColorThisTurn color =>
     s.playedOtherColorThisTurn ctrl color src
   | .transcendedThisTurn => s.transcendedThisTurn.contains ctrl
+  | .attackingMarkedHero =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      (link.attack == some src || link.attackSource == some src) && isPlayerMarked s link.defender)
+  | .controllerInfected => s.isInfected ctrl
+  | .activeDefenderInfected => (s.combat.bind CombatChain.activeLink?).any (fun link => s.isInfected link.defender)
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .sourceInArena =>
@@ -910,7 +915,8 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
     exact ⟨hc.1.trans hb.1, hc.2.1.trans hb.2.1, fun hr => hb.2.2 ▸ hc.2.2 hr⟩
 
 /-- Mandatory printed prevention from public permanents controlled by the affected player. -/
-def activeDamageReplacements (s : GameState) (p : PlayerId) : List ReplacementEffect :=
+def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical) :
+    List ReplacementEffect :=
   let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
   let shields := sources.flatMap fun source =>
     if !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
@@ -919,6 +925,8 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) : List ReplacementEf
         if chars.controller != p || chars.abilitiesLost then [] else
           let printed := chars.keywords.filterMap fun
             | .ward (amount + 1) => some (source, amount + 1)
+            | .arcaneShelter (amount + 1) =>
+              if kind == .arcane then some (source, amount + 1) else none
             | _ => none
           let abilities := ((s.objectFace? source).map (·.abilities)).getD []
           printed ++ abilities.filterMap fun
@@ -935,7 +943,7 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) : List ReplacementEf
 def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : DamageKind) (amt : Nat)
     (origin : Option (PlayerId × ObjId) := none) : GameState × List Event :=
   if amt = 0 then (s, [])
-  else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target)
+  else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind)
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
       damageSource := origin })
 
@@ -1024,7 +1032,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     (batch : Option ArcaneDamageBatch := none) : Option Frame :=
   if amount = 0 then none
   else
-    let replacements := activeDamageReplacements s p
+    let replacements := activeDamageReplacements s p kind
     let firstAvailableId := replacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
     let barriers := if kind == .arcane then arcaneBarrierEffects s p firstAvailableId else []
     let nextId := (barriers.getLast?.map (fun effect => effect.id + 1)).getD firstAvailableId
@@ -1061,7 +1069,7 @@ def nextArcaneBatchFrame (s : GameState) (batch : ArcaneDamageBatch) : List Fram
 /-- Whether public board state presents a possible replacement for arcane damage to a hero. -/
 def hasArcaneReplacement (s : GameState) (target : PlayerId) (amount : Nat) : Bool :=
   !(arcaneBarrierEffects s target).isEmpty || !(spellvoidEffects s target).isEmpty ||
-    !(quellEffects s target).isEmpty || (activeDamageReplacements s target).any fun effect =>
+    !(quellEffects s target).isEmpty || (activeDamageReplacements s target .arcane).any fun effect =>
       let offer : ReplacementState :=
         { event := .damage target .arcane amount, availResources := (s.poolOf target).totalEnergy }
       effect.controller == target && effect.eligible effect.stage offer
@@ -1398,6 +1406,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           | some (s1, oid') => (s1, ruleMoveEvents s oid oid' srcZ dstZ, [])
           | none => (s, [], [])
       | _, _ => (s, [], [])
+  | .markHero player =>
+    (markPlayer s (evalPlayerRef s ctrl player), [], [])
   | .transcendSelf =>
     match transcendCard s src with
     | some (after, _, events) =>
@@ -1854,6 +1864,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                    moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | markHero player =>
+    rw [execPrim]
+    unfold markPlayer
+    split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | transcendSelf =>
     cases h : transcendCard s src with
     | none => rw [execPrim, h]; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -2206,6 +2221,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
           · exact ⟨rfl, rfl, id⟩
       · exact ⟨rfl, rfl, id⟩
+  | markHero player =>
+    rw [execPrim]
+    unfold markPlayer
+    split <;> exact ⟨rfl, rfl, id⟩
   | transcendSelf =>
     cases h : transcendCard s src with
     | none => rw [execPrim, h]; exact ⟨rfl, rfl, id⟩

@@ -949,6 +949,18 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
       exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
     · split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
+private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (id : ObjId) (info : LayerInfo) (events : List Event) (rest : List Frame) :
+    StepPreserves s (finishResolvedLayer s id info events rest) := by
+  let queued := queueCardTriggers s (defenseReactionTriggers s info events)
+  let cleared : GameState := { queued with layerMeta := queued.layerMeta.erase id.n }
+  have hclean : StepPreserves s cleared := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  have hgsp : StepPreserves cleared (gspRun cleared) :=
+    gspRun_pending_preserves hclean.wf hclean.ownerOk hclean.rollbackOk (gspRun cleared).pending
+  let triggers := permanentEntryTriggers s info.fromArsenal events
+  exact hclean.trans (hgsp.trans
+    (afterPermanentEntry_preserves hgsp.wf hgsp.ownerOk hgsp.rollbackOk triggers rest))
+
 set_option maxHeartbeats 800000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
@@ -1141,20 +1153,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
               | some res => exact moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
       · exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
-    have hp12 := hp1.trans hp2
-    let p2e : GameState := { p2.1 with layerMeta := p2.1.layerMeta.erase layerId.n }
-    have hwf_e : p2e.WF := GameState.WF.congr hp12.wf rfl rfl rfl rfl
-    have hok_e : p2e.OwnerOk := GameState.OwnerOk.congr hp12.ownerOk rfl rfl
-    have hmeta3 := gspRun_meta p2e
-    have hphys3 : (gspRun p2e).physIds.Perm p2.1.physIds := gspRun_physIds hwf_e
-    have hp3 : StepPreserves p2.1 (gspRun p2e) :=
-      ⟨GameState.WF.congr (gspRun_wf hwf_e) rfl rfl rfl rfl,
-       GameState.OwnerOk.congr (gspRun_ownerOk hwf_e hok_e) rfl rfl,
-       GameState.RollbackOk.preserve hp12.rollbackOk hmeta3.1 hmeta3.2 hphys3,
-       hphys3, hmeta3.1⟩
-    let triggers := permanentEntryTriggers p2.1 info.fromArsenal p2.2
-    exact hp12.trans (hp3.trans (afterPermanentEntry_preserves hp3.wf hp3.ownerOk hp3.rollbackOk
-      triggers rest))
+    exact hp1.trans (hp2.trans
+      (finishResolvedLayer_preserves hp2.wf hp2.ownerOk hp2.rollbackOk layerId info p2.2 rest))
   · -- combatStep .layer
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl

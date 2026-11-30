@@ -115,7 +115,8 @@ def main() -> int:
     args = parser.parse_args()
     sources = [
         (pathlib.Path(f"data/normalized/{code.lower()}_cards.json"), pathlib.Path(f"FabCards/{code}.lean"))
-        for code in ("WTR", "ARC", "CRU", "MON", "ELE", "EVR", "RVD", "UPR", "DYN", "OUT", "DTD", "TCC", "EVO", "HVY", "MST", "FST", "ROS")
+        for code in ("WTR", "ARC", "CRU", "MON", "ELE", "EVR", "RVD", "UPR", "DYN", "OUT", "DTD", "TCC", "EVO", "HVY", "MST", "FST", "ROS", "HNT",
+                     "SEA", "MPG", "SUP", "PEN", "OMN", "MPW", "IAR", "MPA")
     ]
     if args.data is not None or args.lean is not None:
         wtr_data, wtr_lean = sources[0]

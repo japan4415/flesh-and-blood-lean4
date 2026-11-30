@@ -26,6 +26,8 @@ inductive CardType where
   | demiHero
   /-- Equipment card (CR 2.15.6f). -/
   | equipment
+  /-- Event card in the Smash Palace event deck. -/
+  | event
   /-- Hero card (CR 2.15.6g). -/
   | hero
   /-- Instant card (CR 2.15.6h). -/
@@ -86,6 +88,18 @@ inductive Subtype where
   | chest
   /-- Chi resource subtype (CR 2.10). -/
   | chi
+  /-- Cannon weapon subtype. -/
+  | cannon
+  /-- Cog item subtype. -/
+  | cog
+  /-- High Seas macro subtype. -/
+  | highSeas
+  /-- Log weapon subtype. -/
+  | log
+  /-- Omens of the Third Age macro subtype. -/
+  | omensOfTheThirdAge
+  /-- Zombie ally subtype. -/
+  | zombie
   /-- Claw weapon subtype. -/
   | claw
   /-- Club weapon subtype (WTR). -/

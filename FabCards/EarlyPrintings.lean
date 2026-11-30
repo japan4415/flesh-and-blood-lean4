@@ -17,6 +17,15 @@ public import FabCards.HVY.Meta
 public import FabCards.MST.Meta
 public import FabCards.FST.Meta
 public import FabCards.ROS.Meta
+public import FabCards.HNT.Meta
+public import FabCards.SEA.Meta
+public import FabCards.MPG.Meta
+public import FabCards.SUP.Meta
+public import FabCards.PEN.Meta
+public import FabCards.OMN.Meta
+public import FabCards.MPW.Meta
+public import FabCards.IAR.Meta
+public import FabCards.MPA.Meta
 public import FabCards.HistoryPack2
 
 /-!
@@ -636,7 +645,11 @@ def earlyPrintingCardId? : String → Option CardId
       <|> UPR.Meta.printingCardId? number
       <|> DYN.Meta.printingCardId? number <|> historyPack2CardId? number <|> historyPack1BlitzCardId? number
       <|> OUT.Meta.printingCardId? number <|> DTD.Meta.printingCardId? number
-      <|> TCC.Meta.printingCardId? number <|> EVO.Meta.printingCardId? number <|> HVY.Meta.printingCardId? number <|> MST.Meta.printingCardId? number <|> FST.Meta.printingCardId? number <|> ROS.Meta.printingCardId? number
+      <|> TCC.Meta.printingCardId? number <|> EVO.Meta.printingCardId? number <|> HVY.Meta.printingCardId? number <|> MST.Meta.printingCardId? number <|> FST.Meta.printingCardId? number <|> ROS.Meta.printingCardId? number <|> HNT.Meta.printingCardId? number
+    <|> SEA.Meta.printingCardId? number <|> MPG.Meta.printingCardId? number
+    <|> SUP.Meta.printingCardId? number <|> PEN.Meta.printingCardId? number
+    <|> OMN.Meta.printingCardId? number <|> MPW.Meta.printingCardId? number
+    <|> IAR.Meta.printingCardId? number <|> MPA.Meta.printingCardId? number
 
 end FabCards
 

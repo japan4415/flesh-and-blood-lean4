@@ -1,0 +1,6747 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "3568a0c3d694c78b27672e9692923d29e3fb5f7e",
+  "set_code": "MPW",
+  "card_count": 163,
+  "printing_count": 172,
+  "cards": [
+    {
+      "card_id": "DDD_003",
+      "unique_id": "pCDQncQ7WrwtmPrmgjQjQ",
+      "primary_print_id": "DDD003",
+      "name": "Ironrot Helm",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "KSU",
+        "MPG",
+        "OXO",
+        "RNR",
+        "TER",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "fb82e402cc72",
+      "printing_ids": [
+        "DDD003"
+      ],
+      "reprint_of": "WTR_155"
+    },
+    {
+      "card_id": "DDD_004",
+      "unique_id": "gwz9PFtw8TdHG9DDTDctw",
+      "primary_print_id": "DDD004",
+      "name": "Blossom of Spring",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "ARA",
+        "AUR",
+        "BDD",
+        "DDD",
+        "DVR",
+        "FAB",
+        "KAT",
+        "LGS",
+        "LSS",
+        "RVD",
+        "SAR",
+        "SAT",
+        "SAZ",
+        "SBA",
+        "SBW",
+        "SDA",
+        "SDO",
+        "SEN",
+        "SVI",
+        "TER"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "f137fa1ce8c6",
+      "printing_ids": [
+        "DDD004"
+      ],
+      "reprint_of": "RVD_004"
+    },
+    {
+      "card_id": "DDD_005",
+      "unique_id": "CrWnj9gJQRggnbjQtnPLh",
+      "primary_print_id": "DDD005",
+      "name": "Squire's Bracers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD"
+      ],
+      "type_text": "Warrior Equipment - Arms",
+      "text_hash": "fd12f6734c35",
+      "printing_ids": [
+        "DDD005"
+      ]
+    },
+    {
+      "card_id": "DDD_006",
+      "unique_id": "rfTDjNMz8cqGFTkBQPmHQ",
+      "primary_print_id": "DDD006",
+      "name": "Cutting Couriers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD"
+      ],
+      "type_text": "Warrior Equipment - Legs",
+      "text_hash": "968c349d2e1c",
+      "printing_ids": [
+        "DDD006"
+      ]
+    },
+    {
+      "card_id": "MPW_001",
+      "unique_id": "NJJCGNjdCFzrjLqGfL6mR",
+      "primary_print_id": "MPW001",
+      "name": "Dorinthea, Quicksilver Prodigy",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "HER",
+        "MPW"
+      ],
+      "type_text": "Warrior Hero - Young",
+      "text_hash": "aaa633ff7cc2",
+      "printing_ids": [
+        "MPW001",
+        "DDD001"
+      ],
+      "reprint_of": "DVR_001"
+    },
+    {
+      "card_id": "MPW_002",
+      "unique_id": "kTzjGBrWbwncJCt7wLTrH",
+      "primary_print_id": "MPW002",
+      "name": "Dawnblade, Resplendent",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "MPW"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "9bb64de1b814",
+      "printing_ids": [
+        "MPW002",
+        "DDD002"
+      ],
+      "reprint_of": "DVR_002"
+    },
+    {
+      "card_id": "MPW_003",
+      "unique_id": "FQFkLFgp9pJqdd8mQkJTQ",
+      "primary_print_id": "MPW003",
+      "name": "Hala, Bladesaint of the Vow",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Hero",
+      "text_hash": "732006acacab",
+      "printing_ids": [
+        "MPW003"
+      ]
+    },
+    {
+      "card_id": "MPW_004",
+      "unique_id": "PCcMjhHfKKrmH8hR9LQBc",
+      "primary_print_id": "MPW004",
+      "name": "Hala",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Hero - Young",
+      "text_hash": "732006acacab",
+      "printing_ids": [
+        "MPW004"
+      ]
+    },
+    {
+      "card_id": "MPW_005",
+      "unique_id": "D8JcCHRDPNWCRtgCMgbtp",
+      "primary_print_id": "MPW005",
+      "name": "Zenith Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Hala"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "0988e6367ed8",
+      "printing_ids": [
+        "MPW005"
+      ]
+    },
+    {
+      "card_id": "MPW_006",
+      "unique_id": "t7H7JCQcTb9TTjjCbNwDH",
+      "primary_print_id": "MPW006",
+      "name": "Olympia",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "MPW",
+        "OLA"
+      ],
+      "type_text": "Warrior Hero - Young",
+      "text_hash": "08aaf9499471",
+      "printing_ids": [
+        "MPW006"
+      ],
+      "reprint_of": "HVY_093"
+    },
+    {
+      "card_id": "MPW_007",
+      "unique_id": "NqpL7k7Gc78Pw6tzMNQwN",
+      "primary_print_id": "MPW007",
+      "name": "Golden Grail",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "e46a51ad30f8",
+      "printing_ids": [
+        "MPW007"
+      ]
+    },
+    {
+      "card_id": "MPW_008",
+      "unique_id": "gzLPbbGKHBB9fKJdkGdJg",
+      "primary_print_id": "MPW008",
+      "name": "Durendal",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "7d2dfa7b05ec",
+      "printing_ids": [
+        "MPW008"
+      ]
+    },
+    {
+      "card_id": "MPW_009",
+      "unique_id": "CWDdwtBckLgb6gR6KqnD9",
+      "primary_print_id": "MPW009",
+      "name": "Paragon Plate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Chest",
+      "text_hash": "e49320162b9c",
+      "printing_ids": [
+        "MPW009"
+      ]
+    },
+    {
+      "card_id": "MPW_010",
+      "unique_id": "FhJWwcJKQjbQhHGRcNFTf",
+      "primary_print_id": "MPW010",
+      "name": "Grains of Bloodspill",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "HVY",
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Chest",
+      "text_hash": "ed8d46b514d4",
+      "printing_ids": [
+        "MPW010"
+      ],
+      "reprint_of": "HVY_097"
+    },
+    {
+      "card_id": "MPW_011",
+      "unique_id": "GJBb8BW9zTQ8CkGbzFqmN",
+      "primary_print_id": "MPW011",
+      "name": "Braveforge Bracers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "FAB",
+        "MPW",
+        "WTR"
+      ],
+      "type_text": "Warrior Equipment - Arms",
+      "text_hash": "336f098fbd73",
+      "printing_ids": [
+        "MPW011"
+      ],
+      "reprint_of": "WTR_116"
+    },
+    {
+      "card_id": "MPW_012",
+      "unique_id": "wB9f6wWqbBzPf8KBqWqTf",
+      "primary_print_id": "MPW012",
+      "name": "Valiant Dynamo",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MON",
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Legs",
+      "text_hash": "1ae07b350223",
+      "printing_ids": [
+        "MPW012"
+      ],
+      "reprint_of": "MON_107"
+    },
+    {
+      "card_id": "MPW_013",
+      "unique_id": "qJ7GMMpjmGBpPKLHcnJc9",
+      "primary_print_id": "MPW013",
+      "name": "Blunt Retort",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Head",
+      "text_hash": "de3ae18527d2",
+      "printing_ids": [
+        "MPW013"
+      ]
+    },
+    {
+      "card_id": "MPW_014",
+      "unique_id": "hc9pkdhJ9qW6H7grMcjCR",
+      "primary_print_id": "MPW014",
+      "name": "Edge Laden Plate",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Chest",
+      "text_hash": "ab45e035ca1f",
+      "printing_ids": [
+        "MPW014"
+      ]
+    },
+    {
+      "card_id": "MPW_015",
+      "unique_id": "d8Hz9pLqTcWgzGG6WD6Gz",
+      "primary_print_id": "MPW015",
+      "name": "Duelist Gauntlets",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Arms",
+      "text_hash": "127b229c860b",
+      "printing_ids": [
+        "MPW015"
+      ]
+    },
+    {
+      "card_id": "MPW_016",
+      "unique_id": "6tr7pJgCdgwkQ79TmpcnF",
+      "primary_print_id": "MPW016",
+      "name": "Longsword Leggings",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Legs",
+      "text_hash": "3dbb86e03761",
+      "printing_ids": [
+        "MPW016"
+      ]
+    },
+    {
+      "card_id": "MPW_017",
+      "unique_id": "Bpf8fG8p9BdL6Bgmk7K7F",
+      "primary_print_id": "MPW017",
+      "name": "Hot Top",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Head",
+      "text_hash": "2a696593594b",
+      "printing_ids": [
+        "MPW017"
+      ]
+    },
+    {
+      "card_id": "MPW_018",
+      "unique_id": "McBPGzHjMtg9mRHRGPMtL",
+      "primary_print_id": "MPW018",
+      "name": "Heart of Bladehold",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Chest",
+      "text_hash": "1beb8d2aabae",
+      "printing_ids": [
+        "MPW018"
+      ]
+    },
+    {
+      "card_id": "MPW_019",
+      "unique_id": "P6KMTbdFTMKLgpDzg6Ltp",
+      "primary_print_id": "MPW019",
+      "name": "Dealer's Grip",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Equipment - Arms",
+      "text_hash": "b1b4470ec056",
+      "printing_ids": [
+        "MPW019"
+      ]
+    },
+    {
+      "card_id": "MPW_020",
+      "unique_id": "dtg9jMjQFFbmncCBNHjW9",
+      "primary_print_id": "MPW020",
+      "name": "Refraction Bolters",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "FAB",
+        "MPW",
+        "SDO",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Warrior Equipment - Legs",
+      "text_hash": "2d629ac0d148",
+      "printing_ids": [
+        "MPW020"
+      ],
+      "reprint_of": "WTR_117"
+    },
+    {
+      "card_id": "MPW_134",
+      "unique_id": "Gb8JgWdw6LbKBHhMkBw9D",
+      "primary_print_id": "MPW134",
+      "name": "Blade Dance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Token - Aura",
+      "text_hash": "368e5aa842aa",
+      "printing_ids": [
+        "MPW134"
+      ]
+    },
+    {
+      "card_id": "MPW_135",
+      "unique_id": "jdkmHT8QfQmMbPLBHPrHJ",
+      "primary_print_id": "MPW135",
+      "name": "Flurry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW",
+        "SBL"
+      ],
+      "type_text": "Warrior Token - Aura",
+      "text_hash": "c0820d65a733",
+      "printing_ids": [
+        "MPW135"
+      ]
+    },
+    {
+      "card_id": "MPW_136",
+      "unique_id": "DW7LjrR6RwKPhNB8d9CGM",
+      "primary_print_id": "MPW136",
+      "name": "Hope Merchant's Hood",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "FAI",
+        "LSS",
+        "MPG",
+        "MPW",
+        "SDA",
+        "SFA",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "0c150359ded6",
+      "printing_ids": [
+        "MPW136"
+      ],
+      "reprint_of": "WTR_151"
+    },
+    {
+      "card_id": "MPW_137",
+      "unique_id": "wKhBB6Nb9RPQJ8zPFnpgJ",
+      "primary_print_id": "MPW137",
+      "name": "Deep Blue",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "DRO",
+        "ELE",
+        "LXI",
+        "MPW"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "cbc0c6bcab32",
+      "printing_ids": [
+        "MPW137"
+      ],
+      "reprint_of": "ELE_234"
+    },
+    {
+      "card_id": "MPW_138",
+      "unique_id": "j8dKbzJP7kqP96rpMMLMJ",
+      "primary_print_id": "MPW138",
+      "name": "Clip Flexor",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "f0a3d68ae89a",
+      "printing_ids": [
+        "MPW138"
+      ]
+    },
+    {
+      "card_id": "MPW_139",
+      "unique_id": "gFpfBH7cRPMKwQ6WNhWC8",
+      "primary_print_id": "MPW139",
+      "name": "Vigilant Dodgers",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "fd707c7b114e",
+      "printing_ids": [
+        "MPW139"
+      ]
+    },
+    {
+      "card_id": "MPW_140",
+      "unique_id": "b7fJPPc8CtNfr7TFqzqfH",
+      "primary_print_id": "MPW140",
+      "name": "Olde Leather Helm",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Equipment - Head",
+      "text_hash": "1af83405b5cf",
+      "printing_ids": [
+        "MPW140"
+      ]
+    },
+    {
+      "card_id": "MPW_141",
+      "unique_id": "JzK7qqpTrGcddqB9HBnkM",
+      "primary_print_id": "MPW141",
+      "name": "Olde Leather Plate",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "1af83405b5cf",
+      "printing_ids": [
+        "MPW141"
+      ]
+    },
+    {
+      "card_id": "MPW_142",
+      "unique_id": "nGrcRt9KdKDnhRbd7WjdP",
+      "primary_print_id": "MPW142",
+      "name": "Olde Leather Gloves",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "1af83405b5cf",
+      "printing_ids": [
+        "MPW142"
+      ]
+    },
+    {
+      "card_id": "MPW_143",
+      "unique_id": "dPBgWTKbQqMpfNBr7zrrL",
+      "primary_print_id": "MPW143",
+      "name": "Olde Leather Boots",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW",
+        "SBW"
+      ],
+      "type_text": "Generic Equipment - Legs",
+      "text_hash": "1af83405b5cf",
+      "printing_ids": [
+        "MPW143"
+      ]
+    },
+    {
+      "card_id": "MPW_154",
+      "unique_id": "8qdmprPg7kckn8ktMTKQh",
+      "primary_print_id": "MPW154",
+      "name": "Gold",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AGB",
+        "BET",
+        "DYN",
+        "FAB",
+        "HVY",
+        "KSI",
+        "LGS",
+        "MPW",
+        "OLA",
+        "SEA",
+        "SEN",
+        "SGB",
+        "SMP",
+        "VIC"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "9b8cd94b389e",
+      "printing_ids": [
+        "MPW154"
+      ],
+      "reprint_of": "DYN_243"
+    },
+    {
+      "card_id": "MPW_155",
+      "unique_id": "KGqRPDfRrnPqdj7Cm76fr",
+      "primary_print_id": "MPW155",
+      "name": "Dorinthea",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "HER",
+        "MPW",
+        "SDO",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Warrior Hero - Young",
+      "text_hash": "9a2e0b2f837a",
+      "printing_ids": [
+        "MPW155"
+      ],
+      "reprint_of": "WTR_114"
+    },
+    {
+      "card_id": "MPW_156",
+      "unique_id": "NDjHqNJrckK6pjK7LwfMW",
+      "primary_print_id": "MPW156",
+      "name": "Dawnblade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB",
+        "LGS",
+        "MPW",
+        "SDO",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "63a29a97eeb4",
+      "printing_ids": [
+        "MPW156"
+      ],
+      "reprint_of": "WTR_115"
+    },
+    {
+      "card_id": "DDD_009_R",
+      "unique_id": "M6pzcFzDLQDQLFLqPz9nd",
+      "primary_print_id": "DDD009",
+      "name": "Thrust",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "5965f3109010",
+      "printing_ids": [
+        "DDD009"
+      ],
+      "reprint_of": "DVR_014_R"
+    },
+    {
+      "card_id": "DDD_011_Y",
+      "unique_id": "NqtmztMtrJGPNNG9hNdQP",
+      "primary_print_id": "DDD011",
+      "name": "Back for Seconds",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "69a7853fe4ee",
+      "printing_ids": [
+        "DDD011"
+      ]
+    },
+    {
+      "card_id": "DDD_013_B",
+      "unique_id": "BmMFHFgmDWmHn9H7QHBdF",
+      "primary_print_id": "DDD013",
+      "name": "Blade Flash",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "LGS"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "ccc52cd7bd07",
+      "printing_ids": [
+        "DDD013"
+      ],
+      "reprint_of": "DVR_023_B"
+    },
+    {
+      "card_id": "MPW_021_R",
+      "unique_id": "9Frf6rQGgmQ9bqWRDzzjM",
+      "primary_print_id": "MPW021",
+      "name": "Blade Flurry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "4bbdb8810b22",
+      "printing_ids": [
+        "MPW021"
+      ],
+      "reprint_of": "HVY_101_R"
+    },
+    {
+      "card_id": "MPW_022_B",
+      "unique_id": "QDgDmcwTqJPDctWrbqMLt",
+      "primary_print_id": "MPW022",
+      "name": "Glint the Quicksilver",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPW",
+        "WTR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "1be8658985a2",
+      "printing_ids": [
+        "MPW022"
+      ],
+      "reprint_of": "WTR_118_B"
+    },
+    {
+      "card_id": "MPW_023_R",
+      "unique_id": "MHkPqWbqGjb7FwzdFphLk",
+      "primary_print_id": "MPW023",
+      "name": "Into the Muck",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "ba1c6989a973",
+      "printing_ids": [
+        "MPW023"
+      ]
+    },
+    {
+      "card_id": "MPW_024_Y",
+      "unique_id": "wdGWQ6BQfP67F9Tb7CFGT",
+      "primary_print_id": "MPW024",
+      "name": "Overwhelming Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "5ac35df01cba",
+      "printing_ids": [
+        "MPW024"
+      ]
+    },
+    {
+      "card_id": "MPW_025_Y",
+      "unique_id": "dGQHwjhbMcCh7QbQQDRJJ",
+      "primary_print_id": "MPW025",
+      "name": "Point of Escalation",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "d6d4732f4ea2",
+      "printing_ids": [
+        "MPW025"
+      ]
+    },
+    {
+      "card_id": "MPW_026_R",
+      "unique_id": "HRKwRGWdmgQrf7BGPnzK7",
+      "primary_print_id": "MPW026",
+      "name": "Sharpening Sparks",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "f73b41b55046",
+      "printing_ids": [
+        "MPW026"
+      ]
+    },
+    {
+      "card_id": "MPW_027_R",
+      "unique_id": "FRcp7jQfPRK6h8NfrJ77h",
+      "primary_print_id": "MPW027",
+      "name": "All In",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "3a7daba0700d",
+      "printing_ids": [
+        "MPW027"
+      ]
+    },
+    {
+      "card_id": "MPW_028_B",
+      "unique_id": "ncw9gNCtknnPLww6gGzGC",
+      "primary_print_id": "MPW028",
+      "name": "And Again...",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "d525a6a6d417",
+      "printing_ids": [
+        "MPW028"
+      ]
+    },
+    {
+      "card_id": "MPW_029_Y",
+      "unique_id": "BkgQ96BfrtLKmrrnPJwB8",
+      "primary_print_id": "MPW029",
+      "name": "Bluff Catcher",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "a0e959370f55",
+      "printing_ids": [
+        "MPW029"
+      ]
+    },
+    {
+      "card_id": "MPW_030_Y",
+      "unique_id": "bcRQrmgfTf9JdHgHJJNNT",
+      "primary_print_id": "MPW030",
+      "name": "Drawn to the Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "77f81e812a04",
+      "printing_ids": [
+        "MPW030"
+      ]
+    },
+    {
+      "card_id": "MPW_031_B",
+      "unique_id": "JHGDt9dft6zcwHdWrqKqC",
+      "primary_print_id": "MPW031",
+      "name": "Honed for Honor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "555dd4aa6ffd",
+      "printing_ids": [
+        "MPW031"
+      ]
+    },
+    {
+      "card_id": "MPW_032_R",
+      "unique_id": "MrHJtqLPBJqcQnJ9fNk9z",
+      "primary_print_id": "MPW032",
+      "name": "Raise Blades",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "e58a3a68fd3b",
+      "printing_ids": [
+        "MPW032"
+      ]
+    },
+    {
+      "card_id": "MPW_033_B",
+      "unique_id": "tPwwHTwt6hkdjgfzDtMfB",
+      "primary_print_id": "MPW033",
+      "name": "Rake Back",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "97d9c39cae67",
+      "printing_ids": [
+        "MPW033"
+      ]
+    },
+    {
+      "card_id": "MPW_034_R",
+      "unique_id": "m7RgJMCMttCkwRGdBMrGP",
+      "primary_print_id": "MPW034",
+      "name": "Terms of Combat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "81e8555b85bb",
+      "printing_ids": [
+        "MPW034"
+      ]
+    },
+    {
+      "card_id": "MPW_035_R",
+      "unique_id": "bjpwqRpN6hpdB9gMLWbmW",
+      "primary_print_id": "MPW035",
+      "name": "Unsheathed",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW",
+        "ROS"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "5e29e2989dd8",
+      "printing_ids": [
+        "MPW035"
+      ],
+      "reprint_of": "ROS_248_R"
+    },
+    {
+      "card_id": "MPW_036_B",
+      "unique_id": "RbQQFDFMgLp8MrGnzGNLc",
+      "primary_print_id": "MPW036",
+      "name": "Lessons Learned",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Instant",
+      "text_hash": "ff5d5c04f1d1",
+      "printing_ids": [
+        "MPW036"
+      ]
+    },
+    {
+      "card_id": "MPW_037_Y",
+      "unique_id": "PPhWjKkrPQmCFfrrWcddD",
+      "primary_print_id": "MPW037",
+      "name": "Stand Tall",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Block",
+      "text_hash": "55c14ca27a18",
+      "printing_ids": [
+        "MPW037"
+      ]
+    },
+    {
+      "card_id": "MPW_038_B",
+      "unique_id": "gHKL66LFPJ6Jq7qkqFQqn",
+      "primary_print_id": "MPW038",
+      "name": "Backside of the Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "ccaec80d5cea",
+      "printing_ids": [
+        "MPW038"
+      ]
+    },
+    {
+      "card_id": "MPW_039_R",
+      "unique_id": "nQnDqffcNrfCcFc7RLHwc",
+      "primary_print_id": "MPW039",
+      "name": "Display of Artistry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "29939ac26344",
+      "printing_ids": [
+        "MPW039"
+      ]
+    },
+    {
+      "card_id": "MPW_040_Y",
+      "unique_id": "RKRN9bHTHCLMrbrzhRN9F",
+      "primary_print_id": "MPW040",
+      "name": "Display of Artistry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "a1f876da9abe",
+      "printing_ids": [
+        "MPW040"
+      ]
+    },
+    {
+      "card_id": "MPW_041_B",
+      "unique_id": "k9pcRP8zH6Ldz8dNMWtHk",
+      "primary_print_id": "MPW041",
+      "name": "Display of Artistry",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "6a8fd14a1a3f",
+      "printing_ids": [
+        "MPW041"
+      ]
+    },
+    {
+      "card_id": "MPW_042_B",
+      "unique_id": "NmQKTmjkndPjrGGW8bBLk",
+      "primary_print_id": "MPW042",
+      "name": "Donkey",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "1665ba74bb2e",
+      "printing_ids": [
+        "MPW042"
+      ]
+    },
+    {
+      "card_id": "MPW_043_R",
+      "unique_id": "8fP9qJWHNqgWf6BgfBqLw",
+      "primary_print_id": "MPW043",
+      "name": "Downswing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "0580de293bb4",
+      "printing_ids": [
+        "MPW043"
+      ]
+    },
+    {
+      "card_id": "MPW_044_Y",
+      "unique_id": "P9zCBnmGGJLqgH79R89Br",
+      "primary_print_id": "MPW044",
+      "name": "Drawing Dead",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "5ab609cd14d5",
+      "printing_ids": [
+        "MPW044"
+      ]
+    },
+    {
+      "card_id": "MPW_045_R",
+      "unique_id": "6cMTKCkgKrCLPBBdRFPjh",
+      "primary_print_id": "MPW045",
+      "name": "Gleam of the Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "6995e93888f9",
+      "printing_ids": [
+        "MPW045"
+      ]
+    },
+    {
+      "card_id": "MPW_046_B",
+      "unique_id": "chGgK8FWnBB7dMj8nTRLR",
+      "primary_print_id": "MPW046",
+      "name": "Olé",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "b751c25115bb",
+      "printing_ids": [
+        "MPW046"
+      ]
+    },
+    {
+      "card_id": "MPW_047_B",
+      "unique_id": "rQTWW67kpJJP8GN9dN9PG",
+      "primary_print_id": "MPW047",
+      "name": "Quicksilver Dance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "e4f24c1d1579",
+      "printing_ids": [
+        "MPW047"
+      ]
+    },
+    {
+      "card_id": "MPW_048_R",
+      "unique_id": "Q9wHzF6BQjrjMwmKWBbpn",
+      "primary_print_id": "MPW048",
+      "name": "Run Through",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "d3e05bb88c55",
+      "printing_ids": [
+        "MPW048",
+        "DDD008"
+      ]
+    },
+    {
+      "card_id": "MPW_049_Y",
+      "unique_id": "DBDwbqjgnpnNfFrJ8Dmhr",
+      "primary_print_id": "MPW049",
+      "name": "Run Through",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "LGS",
+        "MPW",
+        "SDO"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "0d8fe5cda18c",
+      "printing_ids": [
+        "MPW049"
+      ],
+      "reprint_of": "DVR_013_Y"
+    },
+    {
+      "card_id": "MPW_050_B",
+      "unique_id": "RRBhCdRN8Fj7zw6hQdLPJ",
+      "primary_print_id": "MPW050",
+      "name": "Run Through",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "ab904e872233",
+      "printing_ids": [
+        "MPW050"
+      ]
+    },
+    {
+      "card_id": "MPW_051_R",
+      "unique_id": "pQRPKrhwqLmmQThgJbL7c",
+      "primary_print_id": "MPW051",
+      "name": "Shimmer of the Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "b758a75d48a0",
+      "printing_ids": [
+        "MPW051"
+      ]
+    },
+    {
+      "card_id": "MPW_052_B",
+      "unique_id": "Fkndk7fpqjJMjK7MWgwqk",
+      "primary_print_id": "MPW052",
+      "name": "Shove Off",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "DDD",
+        "LGS",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "4c48a16847c9",
+      "printing_ids": [
+        "MPW052",
+        "DDD014"
+      ]
+    },
+    {
+      "card_id": "MPW_053_R",
+      "unique_id": "bnQmtqDtDLfpqzfLfFqMR",
+      "primary_print_id": "MPW053",
+      "name": "Golden Company",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 6,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "8cf3fc58ed18",
+      "printing_ids": [
+        "MPW053"
+      ]
+    },
+    {
+      "card_id": "MPW_054_Y",
+      "unique_id": "f8B7rM7kBcncrTftJtntn",
+      "primary_print_id": "MPW054",
+      "name": "Golden Company",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 5,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "8cf3fc58ed18",
+      "printing_ids": [
+        "MPW054"
+      ]
+    },
+    {
+      "card_id": "MPW_055_B",
+      "unique_id": "cF8ftkLJ8W8jzpTzzGHTc",
+      "primary_print_id": "MPW055",
+      "name": "Golden Company",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "8cf3fc58ed18",
+      "printing_ids": [
+        "MPW055"
+      ]
+    },
+    {
+      "card_id": "MPW_056_R",
+      "unique_id": "dmnK9rtgp6tmCbN9LR9qQ",
+      "primary_print_id": "MPW056",
+      "name": "Steelblade Shunt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 6,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPW",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "4f19d50c50dc",
+      "printing_ids": [
+        "MPW056"
+      ],
+      "reprint_of": "WTR_126_R"
+    },
+    {
+      "card_id": "MPW_057_Y",
+      "unique_id": "JbTJprLM9CcMPHwFgL888",
+      "primary_print_id": "MPW057",
+      "name": "Steelblade Shunt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 5,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPW",
+        "WTR"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "4f19d50c50dc",
+      "printing_ids": [
+        "MPW057"
+      ],
+      "reprint_of": "WTR_127_Y"
+    },
+    {
+      "card_id": "MPW_058_B",
+      "unique_id": "CqjGDbBG9WMHfdcpF8fqJ",
+      "primary_print_id": "MPW058",
+      "name": "Steelblade Shunt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPW",
+        "WTR"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "4f19d50c50dc",
+      "printing_ids": [
+        "MPW058"
+      ],
+      "reprint_of": "WTR_128_B"
+    },
+    {
+      "card_id": "MPW_059_R",
+      "unique_id": "nQ6G8zFmGCBTwznGrfzhJ",
+      "primary_print_id": "MPW059",
+      "name": "Below the Belt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "71a5dc4726b4",
+      "printing_ids": [
+        "MPW059"
+      ]
+    },
+    {
+      "card_id": "MPW_060_R",
+      "unique_id": "CgNjQcrqDkb7tRMtdkBMJ",
+      "primary_print_id": "MPW060",
+      "name": "Big Slick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "86f4abf64733",
+      "printing_ids": [
+        "MPW060"
+      ]
+    },
+    {
+      "card_id": "MPW_061_Y",
+      "unique_id": "N9BznJBrP8LzDbcJQ9WFj",
+      "primary_print_id": "MPW061",
+      "name": "Big Slick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "f69596699def",
+      "printing_ids": [
+        "MPW061"
+      ]
+    },
+    {
+      "card_id": "MPW_062_B",
+      "unique_id": "BqTLWjKcLMg88cmd7Hd7n",
+      "primary_print_id": "MPW062",
+      "name": "Big Slick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "d3002877e230",
+      "printing_ids": [
+        "MPW062"
+      ]
+    },
+    {
+      "card_id": "MPW_063_Y",
+      "unique_id": "NbqfndrFKCf8HpK9zGMPQ",
+      "primary_print_id": "MPW063",
+      "name": "Blade Rush",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "a2a87974e8d3",
+      "printing_ids": [
+        "MPW063",
+        "DDD012"
+      ]
+    },
+    {
+      "card_id": "MPW_064_Y",
+      "unique_id": "M6nftGgw98wWJqMNWWWg8",
+      "primary_print_id": "MPW064",
+      "name": "Crimson Waltz",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "ba37b60b4cb6",
+      "printing_ids": [
+        "MPW064"
+      ]
+    },
+    {
+      "card_id": "MPW_065_R",
+      "unique_id": "kPfFLfQ8phzz6tpjd9gMb",
+      "primary_print_id": "MPW065",
+      "name": "Dusk Path Pilgrimage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "BOL",
+        "LGS",
+        "MON",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "b73fa6bb7f8d",
+      "printing_ids": [
+        "MPW065"
+      ],
+      "reprint_of": "MON_110_R"
+    },
+    {
+      "card_id": "MPW_066_B",
+      "unique_id": "6wNwBJcdhW7G7ghRp9mpG",
+      "primary_print_id": "MPW066",
+      "name": "Off Beat",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "c0d14bae2a36",
+      "printing_ids": [
+        "MPW066"
+      ]
+    },
+    {
+      "card_id": "MPW_067_Y",
+      "unique_id": "MjTmkPmq9FdTwjDFBGJKf",
+      "primary_print_id": "MPW067",
+      "name": "Rest Before Battle",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action - Aura",
+      "text_hash": "5726a9d74280",
+      "printing_ids": [
+        "MPW067"
+      ]
+    },
+    {
+      "card_id": "MPW_068_R",
+      "unique_id": "tDwh7jzrFpdjjTcdhDc7J",
+      "primary_print_id": "MPW068",
+      "name": "Shatter the Weakpoint",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "8281e58e2d1d",
+      "printing_ids": [
+        "MPW068"
+      ]
+    },
+    {
+      "card_id": "MPW_069_R",
+      "unique_id": "zLTNLtQTdkQqKtnWL6fQj",
+      "primary_print_id": "MPW069",
+      "name": "Slice and Dice",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "EVR",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "7fd4939fea2f",
+      "printing_ids": [
+        "MPW069"
+      ],
+      "reprint_of": "EVR_057_R"
+    },
+    {
+      "card_id": "MPW_070_R",
+      "unique_id": "6GcRhhrGgk8TwpLJpCjPk",
+      "primary_print_id": "MPW070",
+      "name": "Steel to the Dome",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "698ebf4e083b",
+      "printing_ids": [
+        "MPW070"
+      ]
+    },
+    {
+      "card_id": "MPW_071_B",
+      "unique_id": "KBJQtrMQQWfRNdRrt8wdD",
+      "primary_print_id": "MPW071",
+      "name": "Visit the Dawnsmith",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action - Aura",
+      "text_hash": "faef1c457c9d",
+      "printing_ids": [
+        "MPW071"
+      ]
+    },
+    {
+      "card_id": "MPW_072_R",
+      "unique_id": "rMhFpgrgBCtQdqrrcpHNh",
+      "primary_print_id": "MPW072",
+      "name": "Warrior's Valor",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "DDD",
+        "DVR",
+        "MPW",
+        "SDO",
+        "TNP",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "6ebab927a25a",
+      "printing_ids": [
+        "MPW072",
+        "DDD010"
+      ],
+      "reprint_of": "WTR_129_R"
+    },
+    {
+      "card_id": "MPW_073_R",
+      "unique_id": "fdR8zN6W8bmtBfmMzTmWg",
+      "primary_print_id": "MPW073",
+      "name": "Take the Lead",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Instant",
+      "text_hash": "7b23202cdf00",
+      "printing_ids": [
+        "MPW073"
+      ]
+    },
+    {
+      "card_id": "MPW_074_R",
+      "unique_id": "9dQLNwfWwhJGtMhNd9KzC",
+      "primary_print_id": "MPW074",
+      "name": "Toe the Line",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "GEM",
+        "MPW",
+        "SBL"
+      ],
+      "type_text": "Warrior Instant",
+      "text_hash": "d2d88a04aea3",
+      "printing_ids": [
+        "MPW074"
+      ]
+    },
+    {
+      "card_id": "MPW_075_B",
+      "unique_id": "dFKBHFkn8fDNGmdWktNnJ",
+      "primary_print_id": "MPW075",
+      "name": "A Moment's Peace",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Block",
+      "text_hash": "247c675f95e9",
+      "printing_ids": [
+        "MPW075"
+      ]
+    },
+    {
+      "card_id": "MPW_076_R",
+      "unique_id": "P9RtP9QddBCD8QjGFcBCt",
+      "primary_print_id": "MPW076",
+      "name": "Big Blinder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "91dccdac5e71",
+      "printing_ids": [
+        "MPW076"
+      ]
+    },
+    {
+      "card_id": "MPW_077_Y",
+      "unique_id": "mnWKB7zj8BMrjP6MrqkfG",
+      "primary_print_id": "MPW077",
+      "name": "Big Blinder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "19cdde112295",
+      "printing_ids": [
+        "MPW077"
+      ]
+    },
+    {
+      "card_id": "MPW_078_B",
+      "unique_id": "6nWPC67gz89pM77PJpqBw",
+      "primary_print_id": "MPW078",
+      "name": "Big Blinder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "6b87844c763f",
+      "printing_ids": [
+        "MPW078"
+      ]
+    },
+    {
+      "card_id": "MPW_079_Y",
+      "unique_id": "6NQchRgTdMDpdPjM9wfbh",
+      "primary_print_id": "MPW079",
+      "name": "Carve Up",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "8ac842eff2c3",
+      "printing_ids": [
+        "MPW079"
+      ]
+    },
+    {
+      "card_id": "MPW_080_R",
+      "unique_id": "TjbQ8B7bPdngTrkpGD8bG",
+      "primary_print_id": "MPW080",
+      "name": "Deadly Display",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "aff32ded9b28",
+      "printing_ids": [
+        "MPW080"
+      ]
+    },
+    {
+      "card_id": "MPW_081_Y",
+      "unique_id": "mHLrBTFFnBz7kWHFDbj6t",
+      "primary_print_id": "MPW081",
+      "name": "Deadly Display",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "859e09a21e80",
+      "printing_ids": [
+        "MPW081"
+      ]
+    },
+    {
+      "card_id": "MPW_082_B",
+      "unique_id": "FpzTKHqqhbqgK7zQkJtTk",
+      "primary_print_id": "MPW082",
+      "name": "Deadly Display",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "a2de990b80b5",
+      "printing_ids": [
+        "MPW082"
+      ]
+    },
+    {
+      "card_id": "MPW_083_B",
+      "unique_id": "BfcNQwMHpGNRFpcMczmPW",
+      "primary_print_id": "MPW083",
+      "name": "Dice Up",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "554a1ca0d045",
+      "printing_ids": [
+        "MPW083"
+      ]
+    },
+    {
+      "card_id": "MPW_084_R",
+      "unique_id": "tFcNdRJcpB69qcCBpTL7c",
+      "primary_print_id": "MPW084",
+      "name": "In the Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "DVR",
+        "EVR",
+        "FAB",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "350e25e7c99f",
+      "printing_ids": [
+        "MPW084",
+        "DDD007"
+      ],
+      "reprint_of": "EVR_063_R"
+    },
+    {
+      "card_id": "MPW_085_R",
+      "unique_id": "9Kp6GPmC6WKb7NqNPwNrd",
+      "primary_print_id": "MPW085",
+      "name": "Ironsong Response",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AOL",
+        "DVR",
+        "LGS",
+        "MPW",
+        "SDO",
+        "WTR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "f907b03209cd",
+      "printing_ids": [
+        "MPW085"
+      ],
+      "reprint_of": "WTR_132_R"
+    },
+    {
+      "card_id": "MPW_086_R",
+      "unique_id": "wqhjGpqqjbh6DfTLR7DGg",
+      "primary_print_id": "MPW086",
+      "name": "Silverdrop Downpour",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "0c7470e96021",
+      "printing_ids": [
+        "MPW086"
+      ]
+    },
+    {
+      "card_id": "MPW_087_Y",
+      "unique_id": "h9kdCQ9nn9CGh6CkJmHhH",
+      "primary_print_id": "MPW087",
+      "name": "Silverdrop Downpour",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "88b2c6e58a7a",
+      "printing_ids": [
+        "MPW087"
+      ]
+    },
+    {
+      "card_id": "MPW_088_B",
+      "unique_id": "dpGmjmrn8CCTKkr8f6KgF",
+      "primary_print_id": "MPW088",
+      "name": "Silverdrop Downpour",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "cb60844693c6",
+      "printing_ids": [
+        "MPW088"
+      ]
+    },
+    {
+      "card_id": "MPW_089_R",
+      "unique_id": "JdtnzDTQFLMPkFhmpz6BK",
+      "primary_print_id": "MPW089",
+      "name": "Slice Up",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "7d7ec780b08b",
+      "printing_ids": [
+        "MPW089"
+      ]
+    },
+    {
+      "card_id": "MPW_090_R",
+      "unique_id": "6dRWCNgFHTQJLpTnQcCD7",
+      "primary_print_id": "MPW090",
+      "name": "Small Blinder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "2b55728a397f",
+      "printing_ids": [
+        "MPW090"
+      ]
+    },
+    {
+      "card_id": "MPW_091_Y",
+      "unique_id": "bcKTRDJpM6bw7KPmKJWtF",
+      "primary_print_id": "MPW091",
+      "name": "Small Blinder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "34588ef8c04b",
+      "printing_ids": [
+        "MPW091"
+      ]
+    },
+    {
+      "card_id": "MPW_092_B",
+      "unique_id": "LH7bm7LbWkd6NcPbK6GWC",
+      "primary_print_id": "MPW092",
+      "name": "Small Blinder",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "12b7514e3566",
+      "printing_ids": [
+        "MPW092"
+      ]
+    },
+    {
+      "card_id": "MPW_093_R",
+      "unique_id": "p6Q8Fw6T7dfBwGGpwQDrq",
+      "primary_print_id": "MPW093",
+      "name": "Take the Upper Hand",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "HVY",
+        "MPW",
+        "OLA"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "ef017f3bbfb6",
+      "printing_ids": [
+        "MPW093"
+      ],
+      "reprint_of": "HVY_112_R"
+    },
+    {
+      "card_id": "MPW_094_Y",
+      "unique_id": "mKhjrDrWRrQRrTBjQPw8B",
+      "primary_print_id": "MPW094",
+      "name": "Take the Upper Hand",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "07ab3df37547",
+      "printing_ids": [
+        "MPW094"
+      ],
+      "reprint_of": "HVY_113_Y"
+    },
+    {
+      "card_id": "MPW_095_B",
+      "unique_id": "8fDjHmMPJKnqMtqcHbQBw",
+      "primary_print_id": "MPW095",
+      "name": "Take the Upper Hand",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "MPW"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "a56936e124db",
+      "printing_ids": [
+        "MPW095"
+      ],
+      "reprint_of": "HVY_114_B"
+    },
+    {
+      "card_id": "MPW_096_R",
+      "unique_id": "7KLLpHkFMKHdj8zt8kbKk",
+      "primary_print_id": "MPW096",
+      "name": "Steel on Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "fe8eeb7050b8",
+      "printing_ids": [
+        "MPW096"
+      ]
+    },
+    {
+      "card_id": "MPW_097_Y",
+      "unique_id": "qHhMBcQcgBKK7GgzrjGrQ",
+      "primary_print_id": "MPW097",
+      "name": "Steel on Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "fe8eeb7050b8",
+      "printing_ids": [
+        "MPW097"
+      ]
+    },
+    {
+      "card_id": "MPW_098_B",
+      "unique_id": "gt6TDJd9dG8CcMfwHqdtP",
+      "primary_print_id": "MPW098",
+      "name": "Steel on Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "MPW"
+      ],
+      "type_text": "Warrior Defense Reaction",
+      "text_hash": "fe8eeb7050b8",
+      "printing_ids": [
+        "MPW098",
+        "DDD015"
+      ]
+    },
+    {
+      "card_id": "MPW_099_R",
+      "unique_id": "NMKbDHWmhh8wcrcPmgnkh",
+      "primary_print_id": "MPW099",
+      "name": "Check-Raise",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "e81d80eb8f17",
+      "printing_ids": [
+        "MPW099"
+      ]
+    },
+    {
+      "card_id": "MPW_100_Y",
+      "unique_id": "QhRdtFcQmqP8dwqMgHhdL",
+      "primary_print_id": "MPW100",
+      "name": "Check-Raise",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "681b89b2dc0f",
+      "printing_ids": [
+        "MPW100"
+      ]
+    },
+    {
+      "card_id": "MPW_101_B",
+      "unique_id": "JNzb6WdcHpPngWH9Gpccf",
+      "primary_print_id": "MPW101",
+      "name": "Check-Raise",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "349203b6e119",
+      "printing_ids": [
+        "MPW101"
+      ]
+    },
+    {
+      "card_id": "MPW_102_R",
+      "unique_id": "gDcKMbmQqDqD6mkWBTqq8",
+      "primary_print_id": "MPW102",
+      "name": "Driving Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPW",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "6f487a61d607",
+      "printing_ids": [
+        "MPW102"
+      ],
+      "reprint_of": "WTR_144_R"
+    },
+    {
+      "card_id": "MPW_103_R",
+      "unique_id": "wKQrdNKc6tbpWbGfNDtcn",
+      "primary_print_id": "MPW103",
+      "name": "Edict of Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW",
+        "SBL"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "0005e820805d",
+      "printing_ids": [
+        "MPW103"
+      ]
+    },
+    {
+      "card_id": "MPW_104_Y",
+      "unique_id": "mTCJbPqB8m8hRTcQCHD7t",
+      "primary_print_id": "MPW104",
+      "name": "Edict of Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "815f3279bdcd",
+      "printing_ids": [
+        "MPW104"
+      ]
+    },
+    {
+      "card_id": "MPW_105_B",
+      "unique_id": "j8LdzKwQwGdHJffPKcntM",
+      "primary_print_id": "MPW105",
+      "name": "Edict of Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "56b007ab8c9f",
+      "printing_ids": [
+        "MPW105"
+      ]
+    },
+    {
+      "card_id": "MPW_106_R",
+      "unique_id": "WHmKWhmBrJ8Q7P8FF9GNk",
+      "primary_print_id": "MPW106",
+      "name": "Engage Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "9e0486b2d7da",
+      "printing_ids": [
+        "MPW106"
+      ]
+    },
+    {
+      "card_id": "MPW_107_Y",
+      "unique_id": "hDrLpdTjwKDFkzpkMd7bH",
+      "primary_print_id": "MPW107",
+      "name": "Engage Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "897f1909320f",
+      "printing_ids": [
+        "MPW107"
+      ]
+    },
+    {
+      "card_id": "MPW_108_B",
+      "unique_id": "jGhw79gfQJqcWcLnFtjGL",
+      "primary_print_id": "MPW108",
+      "name": "Engage Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "ce110e7ce295",
+      "printing_ids": [
+        "MPW108"
+      ]
+    },
+    {
+      "card_id": "MPW_109_R",
+      "unique_id": "BrHTcWTJCgTnGjC7NFcbp",
+      "primary_print_id": "MPW109",
+      "name": "Gutshot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "91460352b9e3",
+      "printing_ids": [
+        "MPW109"
+      ]
+    },
+    {
+      "card_id": "MPW_110_Y",
+      "unique_id": "nGGbCMQmmdwqdhW8QGPbF",
+      "primary_print_id": "MPW110",
+      "name": "Gutshot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "047466bc82cb",
+      "printing_ids": [
+        "MPW110"
+      ]
+    },
+    {
+      "card_id": "MPW_111_B",
+      "unique_id": "HCnqWbLnRrbdwP7RcqFrp",
+      "primary_print_id": "MPW111",
+      "name": "Gutshot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "456dd2cbc8e7",
+      "printing_ids": [
+        "MPW111"
+      ]
+    },
+    {
+      "card_id": "MPW_112_R",
+      "unique_id": "wnrwnDFQzMQChWBt7JWtr",
+      "primary_print_id": "MPW112",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "529ce3feb9f2",
+      "printing_ids": [
+        "MPW112"
+      ],
+      "reprint_of": "CRU_091_R"
+    },
+    {
+      "card_id": "MPW_113_Y",
+      "unique_id": "qbjpM6PbCPWjjQTfdt9TM",
+      "primary_print_id": "MPW113",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "9cfa49a53dee",
+      "printing_ids": [
+        "MPW113"
+      ],
+      "reprint_of": "CRU_092_Y"
+    },
+    {
+      "card_id": "MPW_114_B",
+      "unique_id": "gqHqnRkFrm7dmJRDf9kzJ",
+      "primary_print_id": "MPW114",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "DVR",
+        "MPW",
+        "SDO"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "55440bad7fd6",
+      "printing_ids": [
+        "MPW114"
+      ],
+      "reprint_of": "CRU_093_B"
+    },
+    {
+      "card_id": "MPW_115_B",
+      "unique_id": "KPBwhdMz8L9BFzTJ9NMtq",
+      "primary_print_id": "MPW115",
+      "name": "Jive",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "54188ff18210",
+      "printing_ids": [
+        "MPW115"
+      ]
+    },
+    {
+      "card_id": "MPW_116_R",
+      "unique_id": "DHDCCL77FKTkQPTqKnG9B",
+      "primary_print_id": "MPW116",
+      "name": "Nature's Path Pilgrimage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "MPW",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "0b8164ee27c1",
+      "printing_ids": [
+        "MPW116"
+      ],
+      "reprint_of": "WTR_147_R"
+    },
+    {
+      "card_id": "MPW_117_R",
+      "unique_id": "gNckqNrr8FBqDgGh877wQ",
+      "primary_print_id": "MPW117",
+      "name": "Push Forward",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "BOL",
+        "CRU",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "e90207e9af24",
+      "printing_ids": [
+        "MPW117"
+      ],
+      "reprint_of": "CRU_094_R"
+    },
+    {
+      "card_id": "MPW_118_R",
+      "unique_id": "TkkhfhFwwKKBFRb8TF6cW",
+      "primary_print_id": "MPW118",
+      "name": "Second Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "MON",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "6f41bb87c688",
+      "printing_ids": [
+        "MPW118"
+      ],
+      "reprint_of": "MON_116_R"
+    },
+    {
+      "card_id": "MPW_119_R",
+      "unique_id": "6dhcGczKkMnrNJg9gDWdw",
+      "primary_print_id": "MPW119",
+      "name": "Sharp Incline",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "c446ef4cdaaa",
+      "printing_ids": [
+        "MPW119"
+      ]
+    },
+    {
+      "card_id": "MPW_120_Y",
+      "unique_id": "qqhLtH6j9JNr7g6NHzCHR",
+      "primary_print_id": "MPW120",
+      "name": "Sharp Incline",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "fc21fc6bc29f",
+      "printing_ids": [
+        "MPW120"
+      ]
+    },
+    {
+      "card_id": "MPW_121_B",
+      "unique_id": "6mTWkJTLFBRrFDtcRK6Jh",
+      "primary_print_id": "MPW121",
+      "name": "Sharp Incline",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "718a88a38369",
+      "printing_ids": [
+        "MPW121"
+      ]
+    },
+    {
+      "card_id": "MPW_122_R",
+      "unique_id": "8TDBF99tdbMc9nQkwhJzc",
+      "primary_print_id": "MPW122",
+      "name": "Sharpen Steel",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "DVR",
+        "MPW",
+        "SDO",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "5bd2be352dcd",
+      "printing_ids": [
+        "MPW122"
+      ],
+      "reprint_of": "WTR_141_R"
+    },
+    {
+      "card_id": "MPW_123_R",
+      "unique_id": "pr6zf8H8GCPTRBHzWFQn8",
+      "primary_print_id": "MPW123",
+      "name": "Sharp 'n Shine",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "8bc8259e33b1",
+      "printing_ids": [
+        "MPW123"
+      ]
+    },
+    {
+      "card_id": "MPW_124_Y",
+      "unique_id": "GhWWCbCPqB9FCRQP6zzpm",
+      "primary_print_id": "MPW124",
+      "name": "Sharp 'n Shine",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "78affaf05e76",
+      "printing_ids": [
+        "MPW124"
+      ]
+    },
+    {
+      "card_id": "MPW_125_B",
+      "unique_id": "hRgD9BRWCc9jK9wdPnBC9",
+      "primary_print_id": "MPW125",
+      "name": "Sharp 'n Shine",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "602a619b4a8e",
+      "printing_ids": [
+        "MPW125"
+      ]
+    },
+    {
+      "card_id": "MPW_126_R",
+      "unique_id": "dLHqbBN9bkQ6DtLtprJ7g",
+      "primary_print_id": "MPW126",
+      "name": "Showdown",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "ff6c16929d77",
+      "printing_ids": [
+        "MPW126"
+      ]
+    },
+    {
+      "card_id": "MPW_127_Y",
+      "unique_id": "dHHDMCPmjB9nfctGcbfDF",
+      "primary_print_id": "MPW127",
+      "name": "Showdown",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "67940b5392d8",
+      "printing_ids": [
+        "MPW127"
+      ]
+    },
+    {
+      "card_id": "MPW_128_B",
+      "unique_id": "RPKmTWBNkJRdCQk79mHPR",
+      "primary_print_id": "MPW128",
+      "name": "Showdown",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "04d830eb52fe",
+      "printing_ids": [
+        "MPW128"
+      ]
+    },
+    {
+      "card_id": "MPW_129_B",
+      "unique_id": "Rq8CK88DfJfrn9F8BjcLH",
+      "primary_print_id": "MPW129",
+      "name": "Shuck",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "92b29af1d420",
+      "printing_ids": [
+        "MPW129"
+      ]
+    },
+    {
+      "card_id": "MPW_130_R",
+      "unique_id": "gTLKtttbcq6CcLMHghJKw",
+      "primary_print_id": "MPW130",
+      "name": "Swordmaster's Path",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "f30ae6021259",
+      "printing_ids": [
+        "MPW130"
+      ]
+    },
+    {
+      "card_id": "MPW_131_Y",
+      "unique_id": "mQgfBCzjFB6qBJfLhK8dd",
+      "primary_print_id": "MPW131",
+      "name": "Swordmaster's Path",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "a0b51ba82156",
+      "printing_ids": [
+        "MPW131"
+      ]
+    },
+    {
+      "card_id": "MPW_132_B",
+      "unique_id": "tpmhpDqjKq6NwtnKCBJwd",
+      "primary_print_id": "MPW132",
+      "name": "Swordmaster's Path",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AHA",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "ed58059247fa",
+      "printing_ids": [
+        "MPW132"
+      ]
+    },
+    {
+      "card_id": "MPW_133_R",
+      "unique_id": "KJCbCnCcqwBdCcCL88Cg8",
+      "primary_print_id": "MPW133",
+      "name": "Heavy Swing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Warrior Action - Aura",
+      "text_hash": "4f7f597a8a52",
+      "printing_ids": [
+        "MPW133"
+      ]
+    },
+    {
+      "card_id": "MPW_144_R",
+      "unique_id": "RhgzwQqqQ9g9mt8LkBzQm",
+      "primary_print_id": "MPW144",
+      "name": "Peaceful Sanctuary",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Action - Aura",
+      "text_hash": "1142b852e673",
+      "printing_ids": [
+        "MPW144"
+      ]
+    },
+    {
+      "card_id": "MPW_145_Y",
+      "unique_id": "Cj6pPn8Tdc7hqrfjrct7q",
+      "primary_print_id": "MPW145",
+      "name": "Thwart",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "block"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Block",
+      "text_hash": "8c5cc10b98b9",
+      "printing_ids": [
+        "MPW145"
+      ]
+    },
+    {
+      "card_id": "MPW_146_B",
+      "unique_id": "nHTP6hGgLz6zfpdFH9Fpt",
+      "primary_print_id": "MPW146",
+      "name": "Energy Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "FAB",
+        "KSU",
+        "MPW",
+        "SDO",
+        "SFA",
+        "TCC",
+        "TEA",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "002a3d43897a",
+      "printing_ids": [
+        "MPW146"
+      ],
+      "reprint_of": "WTR_170_B"
+    },
+    {
+      "card_id": "MPW_147_B",
+      "unique_id": "mjww7bNnkN6g7DtDfRcmW",
+      "primary_print_id": "MPW147",
+      "name": "Timesnap Potion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AGB",
+        "FAB",
+        "MPW",
+        "RNR",
+        "SGB",
+        "TCC",
+        "WTR"
+      ],
+      "type_text": "Generic Action - Item",
+      "text_hash": "85bf6bb10748",
+      "printing_ids": [
+        "MPW147"
+      ],
+      "reprint_of": "WTR_172_B"
+    },
+    {
+      "card_id": "MPW_148_B",
+      "unique_id": "Wk8pbbnHPWfp6ndkJb6QD",
+      "primary_print_id": "MPW148",
+      "name": "Nip at the Heels",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "FAB",
+        "HNT",
+        "MPW",
+        "SDO",
+        "SFA"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "1536f38b1e35",
+      "printing_ids": [
+        "MPW148"
+      ],
+      "reprint_of": "HNT_239_B"
+    },
+    {
+      "card_id": "MPW_149_B",
+      "unique_id": "MwtKH7HkBhbtFWTBCbDCm",
+      "primary_print_id": "MPW149",
+      "name": "Put in Context",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "CIN",
+        "FAB",
+        "HNT",
+        "MPW",
+        "SDO",
+        "SEN"
+      ],
+      "type_text": "Generic Defense Reaction",
+      "text_hash": "92878bcfa26f",
+      "printing_ids": [
+        "MPW149"
+      ],
+      "reprint_of": "HNT_238_B"
+    },
+    {
+      "card_id": "MPW_150_R",
+      "unique_id": "7mgnPjCmmLc9K9WwLdhJ6",
+      "primary_print_id": "MPW150",
+      "name": "Money Where Ya Mouth Is",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "AOL",
+        "BET",
+        "HVY",
+        "MPW"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "7976b79afe66",
+      "printing_ids": [
+        "MPW150"
+      ],
+      "reprint_of": "HVY_235_R"
+    },
+    {
+      "card_id": "MPW_151_R",
+      "unique_id": "Lb7cgqWB6RpKLMH7hJQdN",
+      "primary_print_id": "MPW151",
+      "name": "Overbear",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "MPW"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "85a63d164f59",
+      "printing_ids": [
+        "MPW151"
+      ]
+    },
+    {
+      "card_id": "MPW_152_Y",
+      "unique_id": "kD798qm7kWr9fhCLM9dDm",
+      "primary_print_id": "MPW152",
+      "name": "Starting Stake",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "MPW"
+      ],
+      "all_print_sets": [
+        "HVY",
+        "LGS",
+        "MPW"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "f26ab99079bf",
+      "printing_ids": [
+        "MPW152"
+      ],
+      "reprint_of": "HVY_238_Y"
+    },
+    {
+      "card_id": "MPW_153_B",
+      "unique_id": "HHr8zpKf7prKQkmG9L66B",
+      "primary_print_id": "MPW153",
+      "name": "Trot Along",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "MPW",
+        "DDD"
+      ],
+      "all_print_sets": [
+        "DDD",
+        "FAB",
+        "HNT",
+        "MPW",
+        "SDO",
+        "SVI"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "fc75dd248e7f",
+      "printing_ids": [
+        "MPW153",
+        "DDD016"
+      ],
+      "reprint_of": "HNT_240_B"
+    }
+  ]
+}

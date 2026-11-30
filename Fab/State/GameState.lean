@@ -268,6 +268,19 @@ structure GameState where
   triggeredThisTurn : List (ObjId × Nat) := []
 deriving DecidableEq, Repr
 
+/-- Whether player `p` is currently **Marked** (CR 9.3). -/
+def isPlayerMarked (s : GameState) (p : PlayerId) : Bool :=
+  s.markedPlayers.contains p
+
+/-- Mark player `p` (idempotent) (CR 9.3). -/
+def markPlayer (s : GameState) (p : PlayerId) : GameState :=
+  if s.markedPlayers.contains p then s
+  else { s with markedPlayers := p :: s.markedPlayers }
+
+/-- Remove the Marked condition from player `p` (CR 9.3). -/
+def clearMark (s : GameState) (p : PlayerId) : GameState :=
+  { s with markedPlayers := s.markedPlayers.filter (· != p) }
+
 /-- Total arcane damage one player has dealt to a particular hero this turn. -/
 def GameState.arcaneDamageDealtTo (s : GameState) (controller target : PlayerId) : Nat :=
   s.arcaneDamageThisTurn.foldl (fun acc damage =>
@@ -659,6 +672,12 @@ def playedOtherColorThisTurn (s : GameState) (p : PlayerId) (color : ColorStrip)
   s.cardColorsPlayedThisTurn.any fun (player, playedColor, other) =>
     player == p && playedColor == color && other != source
 
+/-- A hero is infected while they control a public Disease permanent. -/
+def isInfected (s : GameState) (p : PlayerId) : Bool :=
+  (s.zone (.player p .permanent)).any fun id =>
+    (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
+      (s.objectFace? id).any (fun face => face.hasSubtype .disease)
+
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
@@ -677,6 +696,16 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       if filter == { color := filter.color } then some (condition, EffectOp.addPower amount) else none
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some .attackingMarkedHero) .self_ (.addPower (.const amount)) =>
+      some (Condition.attackingMarkedHero, EffectOp.addPower amount)
+    | .static_ (some condition@(.controllerInfected)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.activeDefenderInfected)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.controllerInfected)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.activeDefenderInfected)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .transcendedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.transcendedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .transcendedThisTurn) .self_ (.addPower (.const amount)) =>
@@ -709,6 +738,15 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .playedOtherColorThisTurn color =>
             ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
               s.playedOtherColorThisTurn base.controller color id
+          | .attackingMarkedHero =>
+            (s.combat.bind CombatChain.activeLink?).any (fun link =>
+              link.attack == some id && isPlayerMarked s link.defender)
+          | .controllerInfected =>
+            (s.combat.bind CombatChain.activeLink?).any (fun link =>
+              link.attack == some id && s.isInfected base.controller)
+          | .activeDefenderInfected =>
+            (s.combat.bind CombatChain.activeLink?).any (fun link =>
+              link.attack == some id && s.isInfected link.defender)
           | .transcendedThisTurn =>
             s.transcendedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)

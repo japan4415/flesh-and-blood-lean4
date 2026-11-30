@@ -106,7 +106,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroy o => o.wfBool numSlots env
   | .banish o _ => o.wfBool numSlots env
   | .moveCard o _ _ _ => o.wfBool numSlots env
-  | .transcendSelf => true
+  | .transcendSelf | .markHero _ => true
   | .putHandOnDeck p _ => p.wfBool numSlots
   | .cycleArsenal p _ _ => p.wfBool numSlots
   | .putArsenalOnDeckBottom p => p.wfBool numSlots

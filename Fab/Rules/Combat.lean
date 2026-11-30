@@ -105,6 +105,20 @@ def attackOrdinalPower (s : GameState) (link : ChainLink) : Int :=
         | _ => power) total
     else total) 0
 
+/-- Piercing increases power while at least one equipment is defending (CR 8.3.23). -/
+def piercingPower (s : GameState) (link : ChainLink) : Int :=
+  if link.defending.any (fun id => (s.characteristics id).any (·.types.contains .equipment)) then
+    let source := link.attackSource.or link.attack
+    let keywords := (source.bind s.characteristics).map (·.keywords) |>.getD link.attackLki.keywords
+    let granted := (linkWeaponAttackModifiers s link).filterMap fun
+      | .grantKeyword keyword => some keyword
+      | _ => none
+    (keywords ++ link.grantedKeywords ++ granted).foldl (fun total keyword =>
+      match keyword with
+      | .piercing amount => total + Int.ofNat amount
+      | _ => total) 0
+  else 0
+
 /-- Effective attack power `{p}` of a `ChainLink` — falls back to `attackLki` if the attack left
 the combat chain (CR 3.5.4b) — clamped to `Nat` (CR 2.0.3, 7.5.2). -/
 def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
@@ -118,7 +132,8 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
     match op with
     | .addPower bonus => total + bonus
     | _ => total) 0
-  clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower + attackOrdinalPower s link)
+  clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower +
+    attackOrdinalPower s link + piercingPower s link)
 
 /-- Sum of effective defense values `{d}` of all defending cards on a `ChainLink` (CR 7.5.2). -/
 def linkTotalDefense (s : GameState) (link : ChainLink) : Nat :=

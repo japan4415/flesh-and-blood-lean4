@@ -59,6 +59,7 @@ CARD_TYPE_MAP = {
     "Defense Reaction": "defenseReaction",
     "Demi-Hero": "demiHero",
     "Equipment": "equipment",
+    "Event": "event",
     "Hero": "hero",
     "Instant": "instant",
     "Macro": "macro",
@@ -124,12 +125,18 @@ SUBTYPE_MAP = {
     "2H": "twoHanded",
     "Wrench": "wrench",
     "Young": "young",
+    "Cannon": "cannon",
+    "Cog": "cog",
+    "High Seas": "highSeas",
+    "Log": "log",
+    "Omens of the Third Age": "omensOfTheThirdAge",
+    "Zombie": "zombie",
 }
 
 PITCH_SUFFIX = {1: ("R", "red"), 2: ("Y", "yellow"), 3: ("B", "blue")}
 
 # Effect keywords (CR 8.5) that the-fab-cube puts in card_keywords but belong in IR Prim.
-EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate", "Attack Reaction", "Instant", "Freeze", "Clash", "Wager"}
+EFFECT_ONLY_KEYWORDS = {"Intimidate", "Opt", "Charge", "Transform", "Negate", "Attack Reaction", "Instant", "Freeze", "Clash", "Wager", "Mark", "Retrieve", "Attack", "Go Fish", "Steal", "Awaken", "Sharpen", "Traverse", "Cure"}
 
 
 def parse_opt_int(val: object) -> int | None:
@@ -162,6 +169,26 @@ def keyword_supertype(label: str) -> dict:
     raise ValueError(f"Unknown supertype {label!r} in keyword")
 
 
+ADDITIONAL_KEYWORDS = {
+    "Watery Grave": "wateryGrave",
+    "Perched": "perched",
+    "High Tide": "highTide",
+    "The Crowd Cheers": "crowdCheers",
+    "The Crowd Boos": "crowdBoos",
+    "Suspense": "suspense",
+    "Ice Bond": "iceBond",
+    "Lightning Bond": "lightningBond",
+    "Fragment": "fragment",
+    "Quickstrike": "quickstrike",
+    "Starfall": "starfall",
+    "Binds": "binds",
+    "Usurp": "usurp",
+    "Decay": "decay",
+    "Incarnate": "incarnate",
+    "Unique": "unique",
+}
+
+
 def extract_keywords(card: dict) -> list[dict]:
     """Extract printed KeywordInsts, avoiding conditional text false positives."""
     text = card.get("functional_text_plain") or ""
@@ -184,6 +211,15 @@ def extract_keywords(card: dict) -> list[dict]:
                 result.append({"kind": "goAgain"})
         elif kw == "Boost":
             result.append({"kind": "boost"})
+        elif kw in ADDITIONAL_KEYWORDS:
+            result.append({"kind": ADDITIONAL_KEYWORDS[kw]})
+        elif kw == "Arcane Barrier X":
+            result.append({"kind": "arcaneBarrierVariable"})
+        elif kw.startswith("Shadow Resist "):
+            amount = kw.removeprefix("Shadow Resist ")
+            if not amount.isdecimal():
+                raise ValueError(f"Invalid Shadow Resist amount {amount!r}")
+            result.append({"kind": "shadowResist", "arg": int(amount)})
         elif kw.startswith("Arcane Barrier "):
             amount = kw.removeprefix("Arcane Barrier ")
             if not amount.isdecimal():
@@ -292,7 +328,14 @@ def normalize_card(card: dict) -> dict:
     card_types: list[str] = []
     subtypes: list[str] = []
 
-    for t in card.get("types") or []:
+    printed_specializations = []
+    types = card.get("types") or []
+    for t in types:
+        if (t == "Arakni" and "Mentor" in types) or (
+            t in ("Puffin", "Scurv") and "Companion" in types
+        ):
+            printed_specializations.append({"kind": "specialization", "arg": t})
+            continue
         if t == "Generic":
             supertypes.append({"kind": "generic"})
         elif t in CLASS_MAP:
@@ -354,7 +397,7 @@ def normalize_card(card: dict) -> dict:
         "intellect": parse_opt_int(card.get("intelligence")),
         "life": None if variable_life else parse_opt_int(card.get("health")),
         **({"variable_life": True} if variable_life else {}),
-        "keywords": extract_keywords(card),
+        "keywords": extract_keywords(card) + printed_specializations,
         "sets": [card.get("target_set", "WTR")],
         "all_print_sets": card.get("set_ids") or [],
         "type_text": type_text,

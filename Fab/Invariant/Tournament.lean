@@ -686,6 +686,18 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
       exact ⟨ht, htn, fun hn => hr ▸ hn⟩
     · split <;> exact ⟨rfl, rfl, id⟩
 
+private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
+    (info : LayerInfo) (events : List Event) (rest : List Frame) :
+    let next := finishResolvedLayer s layer info events rest
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+  let queued := queueCardTriggers s (defenseReactionTriggers s info events)
+  let cleared : GameState := { queued with layerMeta := queued.layerMeta.erase layer.n }
+  let triggers := permanentEntryTriggers s info.fromArsenal events
+  have hg := gspRun_turn_tournament cleared
+  have ha := afterPermanentEntry_turn_tournament_result (gspRun cleared) triggers rest
+  exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2,
+    fun noneResult => gspRun_result_none (s := cleared) (ha.2.2.symm.trans noneResult)⟩
+
 set_option maxHeartbeats 400000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
@@ -879,15 +891,10 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               | none => exact ⟨rfl, rfl, rfl⟩
               | some _ => exact moveObj_turn_tournament_result hm
       · exact ⟨rfl, rfl, rfl⟩
-    let resolved := { p2.1 with layerMeta := p2.1.layerMeta.erase layerId.n }
-    have hg := gspRun_turn_tournament resolved
-    let triggers := permanentEntryTriggers p2.1 info.fromArsenal p2.2
-    have ha := afterPermanentEntry_turn_tournament_result (gspRun resolved) triggers rest
-    exact timeLimitBounded_of_eq hb (ha.1.trans (hg.1.trans (h2.1.trans h1.1)))
-      (ha.2.1.trans (hg.2.trans (h2.2.1.trans h1.2.1)))
-      (fun hr => by
-        have hr1 : resolved.result = none := gspRun_result_none (ha.2.2.symm.trans hr)
-        exact h1.2.2 ▸ h2.2.2 ▸ hr1)
+    obtain ⟨ht, htn, hr⟩ := finishResolvedLayer_ttr p2.1 layerId info p2.2 rest
+    exact timeLimitBounded_of_eq hb (ht.trans (h2.1.trans h1.1))
+      (htn.trans (h2.2.1.trans h1.2.1))
+      (fun noneResult => by simpa only [h2.2.2, h1.2.2] using hr noneResult)
   · -- combatStep .layer
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
