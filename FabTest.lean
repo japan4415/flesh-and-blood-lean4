@@ -53,6 +53,10 @@ public import FabTest.MonRunebladeArcaneSimulations
 public import FabTest.MonGenericEquipmentSimulations
 public import FabTest.MonGenericCombatSimulations
 public import FabTest.MonGenericCostSimulations
+public import FabTest.MonGenericTriggerSimulations
+public import FabTest.MonGenericDefenseSimulations
+public import FabTest.MonGenericFinishSimulations
+public import FabTest.MonLaunchDeckSimulations
 
 /-!
 # FabTest
