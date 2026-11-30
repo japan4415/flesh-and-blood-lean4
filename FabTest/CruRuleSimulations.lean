@@ -32,9 +32,10 @@ private def resource (abilities : List Ability) : CardDef :=
     front := { name := "Three-resource card", types := [.resource], color := some .blue
                pitch := some 3, abilities := abilities } }
 
-private def placeInHand (state : GameState) (card : CardDef) : Option (GameState × ObjId) :=
-  addObject state (.player payer .hand)
-    { kind := .card ⟨state.nextId⟩ card.id, owner := payer, controller := payer
+private def placeInHand (state : GameState) (player : PlayerId) (card : CardDef) :
+    Option (GameState × ObjId) :=
+  addObject state (.player player .hand)
+    { kind := .card ⟨state.nextId⟩ card.id, owner := player, controller := player
       timestamp := ⟨0⟩ } .top
 
 private def runActions (state : GameState) (actions : List Action) : Option GameState :=
@@ -46,8 +47,8 @@ private def payWith (pitchedCard : CardDef) : Option GameState := do
       turn := 2, turnOrder := [payer, opponent], active := some payer
       phase := .actionPhase, pending := [.priority payer 0] }
   let ready := ((state.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1 }
-  let (withResource, pitchId) ← placeInHand ready pitchedCard
-  let (withAction, actionId) ← placeInHand withResource payment
+  let (withResource, pitchId) ← placeInHand ready payer pitchedCard
+  let (withAction, actionId) ← placeInHand withResource payer payment
   runActions withAction
     [⟨.player payer, .playCard actionId⟩, ⟨.player payer, .pitchCard pitchId⟩]
 
@@ -113,5 +114,54 @@ private def attack (power : Int) : CardFace :=
 #guard dieResultPower { attack 7 with types := [.weapon], subtypes := [.claw] } 2 5 ==
   (some 7, some 9, 1)
 #guard dieResultPower { attack 7 with power := none } 2 5 == (none, none, 1)
+
+private structure DiscardObservation where
+  turn : Nat
+  player : PlayerId
+  power : Int
+
+private def observeDiscards (state : GameState) (events : List Event) : List DiscardObservation :=
+  events.filterMap fun
+    | .discarded player id => do
+      let power ← (state.characteristics id).bind (·.power)
+      return { turn := state.turn, player, power }
+    | _ => none
+
+-- CRU004/005 motivate a condition over the controller's entire current-turn discard history
+-- and granting a keyword to the resulting attack (CR 8.5.5, 8.3.5).
+private def discardGrantsGoAgain (state : GameState) (player : PlayerId)
+    (history : List DiscardObservation) : Bool :=
+  let eligible := history.any fun entry =>
+    entry.turn == state.turn && entry.player == player && decide (6 ≤ entry.power)
+  let link : ChainLink :=
+    { linkId := ⟨1⟩, attacker := player, defender := opponent
+      attackLki := captureLki state ⟨0⟩ player
+      grantedKeywords := if eligible then [.goAgain] else [] }
+  linkHasKeyword state link .goAgain
+
+private def discardHistoryScenario : Option Bool := do
+  let high : CardDef := { id := ⟨"simulation-discard-six"⟩, front := attack 6 }
+  let low : CardDef := { id := ⟨"simulation-discard-five"⟩, front := attack 5 }
+  let state : GameState := { config := GameConfig.ccDuel, cards := ⟨[high, low]⟩, turn := 3 }
+  let (holdingHigh, highId) ← placeInHand state payer high
+  let (holdingBoth, lowId) ← placeInHand holdingHigh payer low
+  let (discardedHigh, _, highEvents) ← discardOne holdingBoth payer highId
+  let (discardedBoth, _, lowEvents) ← discardOne discardedHigh payer lowId
+  let highHistory := observeDiscards discardedHigh highEvents
+  let lowHistory := observeDiscards discardedBoth lowEvents
+  let history := highHistory ++ lowHistory
+  let hand := Zone.player payer .hand
+  let graveyard := Zone.player payer .graveyard
+  let (plainMove, plainId) ← moveRuleObj holdingBoth highId graveyard .top false
+  let moveEvents := ruleMoveEvents holdingBoth highId plainId hand graveyard
+  let moveHistory := observeDiscards plainMove moveEvents
+  return highHistory.length == 1 && lowHistory.length == 1 &&
+    discardGrantsGoAgain discardedBoth payer history &&
+    !(discardGrantsGoAgain discardedBoth payer lowHistory) &&
+    !(discardGrantsGoAgain discardedBoth opponent history) &&
+    !(discardGrantsGoAgain { discardedBoth with turn := 4 } payer history) &&
+    moveHistory.isEmpty && !(discardGrantsGoAgain plainMove payer moveHistory)
+
+#guard discardHistoryScenario == some true
 
 end FabTest.CruRuleSimulations
