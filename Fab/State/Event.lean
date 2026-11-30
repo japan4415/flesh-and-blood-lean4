@@ -19,6 +19,8 @@ namespace Fab
 inductive Event where
   /-- An object moved from `src` to `dst` (`newId` differs from `oldId` iff `Zone.crosses`). -/
   | moved (oldId newId : ObjId) (src dst : Zone)
+  /-- A destroy instruction succeeded on this object, identified before it left its zone (CR 8.5.4). -/
+  | destroyed (source : ObjId)
   /-- Player `player` drew object `obj` from deck to hand (CR 4.1.6, 4.4.3f). -/
   | drawn (player : PlayerId) (obj : ObjId)
   /-- A private card's identity became public through a reveal effect (CR 8.5.17). -/
@@ -39,6 +41,8 @@ inductive Event where
   | pitched (player : PlayerId) (obj : ObjId) (resources chi : Nat)
   /-- Player `player` discarded object `obj` from hand, including a replaced destination (CR 8.5.5c). -/
   | discarded (player : PlayerId) (obj : ObjId)
+  /-- A card was charged to the hero's soul, creating the indicated new object (CR 8.5.29). -/
+  | charged (player : PlayerId) (obj : ObjId)
   /-- An object was banished to its owner's zone, with the performing player when known (CR 8.5.1). -/
   | banished (owner : PlayerId) (obj : ObjId) (faceDown : Bool) (banisher : Option PlayerId := none)
   /-- The given layer declared a hero as a target (CR 6.6.6a). -/

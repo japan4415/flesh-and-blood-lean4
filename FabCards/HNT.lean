@@ -187,8 +187,143 @@ def HNT_233_Y : CardDef :=
 def HNT_234_B : CardDef :=
   { discardToMark HNT_234_B_meta with status := .full }
 
+/-- Reduce the play cost for each Draconic link currently controlled. -/
+def draconicLinkDiscount (card : CardDef) (body : Option EffectDef := none) : CardDef :=
+  WTR.draftCard card [.static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1))] body
+
+/-- A preceding Draconic attack supplies this attack's conditional modifier. -/
+def growAfterDraconicAttack (card : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard card [.static_ (some (.precedingAttackHasSupertype (.talent .draconic))) .self_ modifier]
+
+/-- Strengthen a subsequent Draconic attack on the same open chain. -/
+def fireTenet (card : CardDef) : CardDef :=
+  let next := ModScope.nextAttack { supertypes := [.talent .draconic] }
+  WTR.draftCard card [.triggered .onAttack false none none {
+    body := .grant next (.addPower (.const 1)) .thisCombatChain }]
+
+/-- The play program of a reaction aimed at the active dagger attack. -/
+def daggerReactionEffect (body : Effect) : EffectDef :=
+  { targets := [{ kind := .weaponAttack, filter := { subtypes := [.dagger] } }], body }
+
+/-- A reaction aimed at the active dagger attack. -/
+def daggerReaction (card : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard card [] (some (daggerReactionEffect body))
+
+/-- Increase the selected dagger attack's power at the indicated Draconic-link threshold. -/
+def strengthenDaggerByLinks (ordinary enhanced : Int) : Effect :=
+  let bonus (amount : Int) := Effect.grant (.obj (.slot 0)) (.addPower (.const amount)) .thisChainLink
+  .ifThen (.controlledChainLinksGe (.talent .draconic) 2) (bonus enhanced) (bonus ordinary)
+
+/-- Strengthen a dagger attack and conditionally give it a hero-hit Mark trigger. -/
+def daggerLinkMark (power : Int) : Effect :=
+  let attack := ModScope.obj (.slot 0)
+  Effect.seqL [
+    .grant attack (.addPower (.const power)) .thisChainLink,
+    .ifThen (.controlledChainLinksGe (.talent .draconic) 2)
+      (.grant attack (.grantTrigger .onHitHero none (.prim (.markHero .defendingHero))) .thisChainLink) .nop ]
+
+/-- Fire Tenet: Strike First, red. -/
+def HNT_083_R : CardDef :=
+  { fireTenet HNT_083_R_meta with status := .full }
+
+/-- Fire Tenet: Strike First, yellow. -/
+def HNT_084_Y : CardDef :=
+  { fireTenet HNT_084_Y_meta with status := .full }
+
+/-- Fire Tenet: Strike First, blue. -/
+def HNT_085_B : CardDef :=
+  { fireTenet HNT_085_B_meta with status := .full }
+
+/-- Grow Claws, red. -/
+def HNT_086_R : CardDef :=
+  { growAfterDraconicAttack HNT_086_R_meta (.addPower (.const 1)) with status := .full }
+
+/-- Grow Claws, yellow. -/
+def HNT_087_Y : CardDef :=
+  { growAfterDraconicAttack HNT_087_Y_meta (.addPower (.const 1)) with status := .full }
+
+/-- Grow Claws, blue. -/
+def HNT_088_B : CardDef :=
+  { growAfterDraconicAttack HNT_088_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Grow Wings, red. -/
+def HNT_089_R : CardDef :=
+  { growAfterDraconicAttack HNT_089_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Grow Wings, yellow. -/
+def HNT_090_Y : CardDef :=
+  { growAfterDraconicAttack HNT_090_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Grow Wings, blue. -/
+def HNT_091_B : CardDef :=
+  { growAfterDraconicAttack HNT_091_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Blood Drop. -/
+def HNT_062_R : CardDef :=
+  { draconicLinkDiscount HNT_062_R_meta with status := .full }
+
+/-- Blood Line. -/
+def HNT_063_R : CardDef :=
+  { draconicLinkDiscount HNT_063_R_meta with status := .full }
+
+/-- Compounding Anger. -/
+def HNT_151_R : CardDef :=
+  { draconicLinkDiscount HNT_151_R_meta with status := .full }
+
+/-- Blistering Blade. -/
+def HNT_106_R : CardDef :=
+  { daggerReaction HNT_106_R_meta (strengthenDaggerByLinks 2 3) with status := .full }
+
+/-- Sizzling Steel. -/
+def HNT_113_R : CardDef :=
+  { daggerReaction HNT_113_R_meta (strengthenDaggerByLinks 3 4) with status := .full }
+
+/-- Dynastic Dedication. -/
+def HNT_108_R : CardDef :=
+  { draconicLinkDiscount HNT_108_R_meta (some (daggerReactionEffect
+    (.grant (.obj (.slot 0)) (.addPower (.const 3)) .thisChainLink))) with status := .full }
+
+/-- Imperial Intent. -/
+def HNT_109_R : CardDef :=
+  { draconicLinkDiscount HNT_109_R_meta (some (daggerReactionEffect
+    (.grant (.obj (.slot 0)) (.addPower (.const 2)) .thisChainLink))) with status := .full }
+
+/-- Scalding Iron. -/
+def HNT_110_R : CardDef :=
+  { daggerReaction HNT_110_R_meta
+    (.grant (.obj (.slot 0)) (.addPower (.chainLinksWithSupertype (.talent .draconic))) .thisChainLink) with status := .full }
+
+/-- Searing Gaze. -/
+def HNT_111_R : CardDef :=
+  { daggerReaction HNT_111_R_meta (daggerLinkMark 2) with status := .full }
+
+/-- Stabbing Pain. -/
+def HNT_114_R : CardDef :=
+  { daggerReaction HNT_114_R_meta (daggerLinkMark 3) with status := .full }
+
+/-- Drop of Dragon Blood. -/
+def HNT_155_R : CardDef :=
+  { draconicLinkDiscount HNT_155_R_meta (some { body := .seqL [
+    .prim (.gainResource .controller (.const 1)), .prim (.draw .controller (.const 1))] }) with status := .full }
+
+/-- Jagged Edge strengthens a weapon attack and bars prevention of its damage. -/
+def HNT_116_R : CardDef :=
+  let attack := ModScope.obj (.slot 0)
+  { WTR.draftCard HNT_116_R_meta [] (some {
+    targets := [{ kind := .weaponAttack }]
+    body := .seqL [.grant attack (.addPower (.const 3)) .thisChainLink,
+      .grant attack .forbidDamagePrevention .thisChainLink] }) with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_116_R,
+  HNT_083_R, HNT_084_Y, HNT_085_B,
+  HNT_086_R, HNT_087_Y, HNT_088_B,
+  HNT_089_R, HNT_090_Y, HNT_091_B,
+  HNT_062_R, HNT_063_R, HNT_151_R,
+  HNT_106_R, HNT_113_R, HNT_108_R,
+  HNT_109_R, HNT_110_R, HNT_111_R,
+  HNT_114_R, HNT_155_R,
     HNT_044_R, HNT_045_Y, HNT_046_B, HNT_232_R, HNT_233_Y, HNT_234_B,
   HNT_122_R, HNT_123_Y, HNT_124_B, HNT_131_R, HNT_132_Y, HNT_133_B, HNT_140_R, HNT_141_Y, HNT_142_B,
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,

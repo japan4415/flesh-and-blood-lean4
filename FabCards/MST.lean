@@ -136,8 +136,33 @@ def MST_197_R : CardDef :=
   { WTR.draftCard MST_197_R_meta [.triggered .onAttack false none none {
       body := .ifThen (.zoneEmpty .controller .hand) .nop exchange }] with status := .full }
 
+/-- A paid attack reaction enables both printed combat modifications. -/
+def pickToPieces (base : CardDef) : CardDef :=
+  let used := some Condition.attackReactionUsedOnLink
+  WTR.draftCard base [.static_ used .self_ (.addPower (.const 1)),
+    .static_ used .self_ .forbidDamagePrevention]
+
+/-- Pick to Pieces, red. -/
+def MST_127_R : CardDef := { pickToPieces MST_127_R_meta with status := .full }
+
+/-- Pick to Pieces, yellow. -/
+def MST_128_Y : CardDef := { pickToPieces MST_128_Y_meta with status := .full }
+
+/-- Pick to Pieces, blue. -/
+def MST_129_B : CardDef := { pickToPieces MST_129_B_meta with status := .full }
+
+/-- Kindle amplifies the controller's next arcane event and draws if their hand is empty. -/
+def MST_234_R : CardDef :=
+  { WTR.draftCard MST_234_R_meta [] (some { body := .seqL [
+    .prim (.amp .controller 1),
+    .ifThen (.zoneEmpty .controller .hand) (.prim (.draw .controller (.const 1))) .nop ] })
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
-def overrides : List CardDef := [MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
+def overrides : List CardDef := [
+  MST_234_R,
+  MST_127_R, MST_128_Y, MST_129_B,
+  MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
   MST_092_B, MST_093_B, MST_096_B, MST_100_B, MST_101_B,
   MST_185_R, MST_186_Y, MST_187_B, MST_212_R, MST_213_Y, MST_214_B, MST_218_R, MST_219_Y, MST_220_B]
 

@@ -97,6 +97,10 @@ structure LayerInfo where
   graveyardCost : Option ObjId := none
   /-- Whether the optional additional cost has actually been paid (CR 5.1.9). -/
   additionalCostPaid : Bool := false
+  /-- Whether the player declared the optional Charge cost for this card. -/
+  chargeChosen : Bool := false
+  /-- Color of the card actually charged to play this card. -/
+  chargedColor : Option ColorStrip := none
   /-- Face of the last card discarded to pay for this layer (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
   /-- Face of the card actually banished to pay for this layer's Boost (CR 8.3.9). -/
@@ -186,6 +190,10 @@ structure BoardSnapshot where
   activeReplacements : List ReplacementEffect := []
   /-- Saved players who charged their hero's soul this turn. -/
   chargedThisTurn : List PlayerId := []
+  /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
+  completedContractsThisTurn : List PlayerId := []
+  /-- Players who had a card enter their banished zone this turn. -/
+  cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
   /-- Saved players who banished a 6+ power card this turn. -/
@@ -272,6 +280,10 @@ structure GameState where
   activeReplacements : List ReplacementEffect := []
   /-- Players who have charged their hero's soul this turn (CR 8.5). -/
   chargedThisTurn : List PlayerId := []
+  /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
+  completedContractsThisTurn : List PlayerId := []
+  /-- Players who had a card enter their banished zone this turn. -/
+  cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
   /-- Players who have banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
@@ -614,6 +626,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     markedPlayers := s.markedPlayers
     activeReplacements := s.activeReplacements
     chargedThisTurn := s.chargedThisTurn
+    completedContractsThisTurn := s.completedContractsThisTurn
+    cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     boostsThisTurn := s.boostsThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     activatedThisTurn := s.activatedThisTurn
@@ -650,6 +664,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     markedPlayers := snap.markedPlayers
     activeReplacements := snap.activeReplacements
     chargedThisTurn := snap.chargedThisTurn
+    completedContractsThisTurn := snap.completedContractsThisTurn
+    cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     boostsThisTurn := snap.boostsThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     activatedThisTurn := snap.activatedThisTurn
@@ -713,6 +729,19 @@ def canTakeAction (s : GameState) (p : PlayerId) : Bool :=
 def stackPlayFromArsenal (s : GameState) (id : ObjId) : Bool :=
   (s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromArsenal)
 
+/-- Whether this exact card was announced from banished, on the stack or its chain link. -/
+def playedCardFromBanished (s : GameState) (id : ObjId) : Bool :=
+  ((s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromBanished)) ||
+    s.combat.any (fun chain => chain.links.any (fun link =>
+      link.attack == some id && link.playedFromBanished))
+
+/-- Read the optional Charge color of the exact card on the stack or its chain link. -/
+def chargedColorForCard (s : GameState) (id : ObjId) : Option ColorStrip :=
+  if (s.zone .stack).contains id then
+    (s.layerMeta.get? id.n).bind (·.chargedColor)
+  else
+    (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).bind (·.chargedColor)
+
 /-- Whether this player played a different object with the required color. -/
 def playedOtherColorThisTurn (s : GameState) (p : PlayerId) (color : ColorStrip) (source : ObjId) : Bool :=
   s.cardColorsPlayedThisTurn.any fun (player, playedColor, other) =>
@@ -731,6 +760,31 @@ def visibleControlledPermanentCount (s : GameState) (p : PlayerId) (filter : Car
     (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
       (s.objectFace? id).any (cardFaceMatches filter)
 
+/-- Evaluate the live properties of a chain link's attack or weapon (CR 7.0.3c). -/
+def liveChainLinkChars (s : GameState) (link : ChainLink) : Option DerivedChars := do
+  let attack ← link.attack
+  let source := link.attackSource.getD attack
+  let object ← s.obj? source
+  let face ← s.objectFace? source
+  some (evalCharacteristics s.activeEffects object face source)
+
+/-- Read the link's supertype from the attack or its final available snapshot (CR 7.0.3c). -/
+def linkHasSupertype (s : GameState) (link : ChainLink) (supertype : Supertype) : Bool :=
+  ((s.liveChainLinkChars link).map (·.supertypes) |>.getD link.attackLki.supertypes).contains supertype
+
+/-- Count controlled links of a particular supertype on the open chain (CR 7.0.3c). -/
+def controlledChainLinkCount (s : GameState) (controller : PlayerId) (supertype : Supertype) : Nat :=
+  ((s.combat.map (·.links)).getD []).countP fun link =>
+    let live := s.liveChainLinkChars link
+    ((live.map (·.controller)).getD link.attackLki.controller) == controller &&
+      ((live.map (·.supertypes)).getD link.attackLki.supertypes).contains supertype
+
+/-- Check the attack before this card on the open chain, including while it is on the stack. -/
+def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Supertype) : Bool :=
+  let preceding := s.combat.bind fun chain =>
+    if (s.zone .stack).contains source then chain.activeLink? else chain.prevLinkOf? source
+  preceding.any (fun link => s.linkHasSupertype link supertype)
+
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
@@ -747,6 +801,18 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.playedFromArsenal, EffectOp.addPower amount)
     | .static_ (some condition@(.not_ (.sourceCounterLt .aim _))) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.not_ (.sourceCounterLt .aim _))) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some .playedFromBanished) .self_ (.addPower (.const amount)) =>
+      some (Condition.playedFromBanished, EffectOp.addPower amount)
+    | .static_ (some .playedFromBanished) .self_ (.grantKeyword keyword) =>
+      some (Condition.playedFromBanished, EffectOp.grantKeyword keyword)
+    | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.cardEnteredBanishedThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.precedingAttackHasSupertype _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.precedingAttackHasSupertype _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .precedingAttackHit) .self_ (.addPower (.const amount)) =>
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
     | .static_ (some (condition@(.controlledPermanentCountGe _ _))) .self_ (.grantKeyword keyword) =>
@@ -757,6 +823,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       if filter == { color := filter.color } then some (condition, EffectOp.addPower amount) else none
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const amount)) =>
+      some (Condition.attackReactionUsedOnLink, EffectOp.addPower amount)
     | .static_ (some .attackingMarkedHero) .self_ (.addPower (.const amount)) =>
       some (Condition.attackingMarkedHero, EffectOp.addPower amount)
     | .static_ (some condition@(.controllerInfected)) .self_ (.addPower (.const amount)) =>
@@ -771,6 +839,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.transcendedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .transcendedThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.transcendedThisTurn, EffectOp.addPower amount)
+    | .static_ (some condition@(.chargedColorForPlay _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.chargedColorForPlay _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .chargedThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.chargedThisTurn, EffectOp.addPower amount)
     | .static_ (some .chargedThisTurn) .self_ (.grantKeyword keyword) =>
@@ -802,6 +874,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
           | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
+          | .playedFromBanished => s.playedCardFromBanished id
+          | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
+          | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
           | .precedingAttackHit =>
             (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
           | .controlledPermanentCountGe filter count =>
@@ -814,6 +889,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .playedOtherColorThisTurn color =>
             ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
               s.playedOtherColorThisTurn base.controller color id
+          | .attackReactionUsedOnLink =>
+            (s.combat.bind CombatChain.activeLink?).any (fun link =>
+              link.attack == some id && link.attackReactionUsed)
           | .attackingMarkedHero =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
               link.attack == some id && isPlayerMarked s link.defender)
@@ -826,6 +904,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .transcendedThisTurn =>
             s.transcendedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .chargedColorForPlay color => s.chargedColorForCard id == some color
           | .chargedThisTurn =>
             s.chargedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id ||

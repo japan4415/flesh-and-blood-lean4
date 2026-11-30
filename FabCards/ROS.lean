@@ -198,8 +198,55 @@ def ROS_105_Y : CardDef :=
 def ROS_106_B : CardDef :=
   { handInstant ROS_106_B_meta (.prim (.preventNextDamage .controller (.const 2) .thisTurn none)) with status := .full }
 
+/-- Register an Amp replacement for the controller's next arcane damage event. -/
+def ampAction (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.amp .controller amount) })
+
+/-- Sacrifice Hold Focus to amplify the next arcane damage event. -/
+def ROS_165 : CardDef :=
+  { WTR.draftCard ROS_165_meta [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+    none true { body := .prim (.amp .controller 1) }] with status := .full }
+
+/-- The spell targets a living object and may instead be discarded to Amp. -/
+def discardableArcaneAmp (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [.discardFromHand { body := .prim (.amp .controller 1) }]
+    (some { targets := [{ kind := .livingCard }], body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)) })
+
+/-- High Voltage amplifies one subsequent event. -/
+def ROS_078_B : CardDef := { ampAction ROS_078_B_meta 1 with status := .full }
+
+/-- Exploding Aether, red. -/
+def ROS_192_R : CardDef := { ampAction ROS_192_R_meta 3 with status := .full }
+
+/-- Exploding Aether, yellow. -/
+def ROS_193_Y : CardDef := { ampAction ROS_193_Y_meta 2 with status := .full }
+
+/-- Exploding Aether, blue. -/
+def ROS_194_B : CardDef := { ampAction ROS_194_B_meta 1 with status := .full }
+
+/-- Arcane Twining, red. -/
+def ROS_186_R : CardDef := { discardableArcaneAmp ROS_186_R_meta 3 with status := .full }
+
+/-- Arcane Twining, yellow. -/
+def ROS_187_Y : CardDef := { discardableArcaneAmp ROS_187_Y_meta 2 with status := .full }
+
+/-- Arcane Twining, blue. -/
+def ROS_188_B : CardDef := { discardableArcaneAmp ROS_188_B_meta 1 with status := .full }
+
+/-- Photon Splicing, red. -/
+def ROS_204_R : CardDef := { discardableArcaneAmp ROS_204_R_meta 4 with status := .full }
+
+/-- Photon Splicing, yellow. -/
+def ROS_205_Y : CardDef := { discardableArcaneAmp ROS_205_Y_meta 3 with status := .full }
+
+/-- Photon Splicing, blue. -/
+def ROS_206_B : CardDef := { discardableArcaneAmp ROS_206_B_meta 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_078_B, ROS_165, ROS_192_R, ROS_193_Y,
+  ROS_194_B, ROS_186_R, ROS_187_Y, ROS_188_B,
+  ROS_204_R, ROS_205_Y, ROS_206_B,
     ROS_055_R, ROS_056_Y, ROS_057_B, ROS_104_R, ROS_105_Y, ROS_106_B,
   ROS_113_B, ROS_210_B, ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
   ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,

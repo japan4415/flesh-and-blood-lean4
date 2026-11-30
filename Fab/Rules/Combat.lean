@@ -145,6 +145,21 @@ def piercingPower (s : GameState) (link : ChainLink) : Int :=
       | _ => total) 0
   else 0
 
+/-- Whether the attack's damage can be reduced by prevention (CR 6.4.10h). -/
+def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
+  if link.preventionForbidden then false else
+    let source := link.attackSource.or link.attack
+    let live := source.bind s.obj?
+    let face := source.bind s.objectFace?
+    let available := match live with
+      | some obj => !obj.faceDown && !(source.bind s.characteristics).any (·.abilitiesLost)
+      | none => true
+    let lastKnown := (link.attackLki.cardId.bind s.cards.find?).map (·.front)
+    !(available && (face.or lastKnown).any (fun card => card.abilities.any fun
+      | .static_ condition .self_ .forbidDamagePrevention =>
+        condition.all (evalCondition s link.attacker (source.getD ⟨0⟩) link.playedFromArsenal)
+      | _ => false))
+
 /-- Effective attack power `{p}` of a `ChainLink` — falls back to `attackLki` if the attack left
 the combat chain (CR 3.5.4b) — clamped to `Nat` (CR 2.0.3, 7.5.2). -/
 def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
@@ -897,6 +912,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       boostBanishedForPlay := attackInfo.boostBanishedForPlay
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
+      chargedColor := attackInfo.chargedColor
       powerBonus := attackInfo.attackPowerBonus
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
       grantedKeywords := attackInfo.attackKeywords
@@ -908,17 +924,25 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let conditionalGoAgain := (s3.objectFace? atkId).any (fun face => face.abilities.any fun
       | .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain) =>
         newLink.playedFromArsenal
+      | .static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain) =>
+        newLink.playedFromBanished
+      | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword .goAgain) =>
+        s3.cardsEnteredBanishedThisTurn.contains attacker
       | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword .goAgain) =>
         s3.nonAttackActionsThisTurn.contains attacker
       | _ => false) &&
     (s3.characteristics atkId).any (fun chars => chars.keywords.contains .goAgain)
   let captured :=
-    if prevLinks.head?.any (·.hit) &&
-        (s3.objectFace? atkId).any (fun face => face.abilities.any fun
-          | .static_ (some .precedingAttackHit) .self_ (.addPower (.const _)) => true
-          | _ => false) then
+    if (s3.objectFace? atkId).any (fun face => face.abilities.any fun
+      | .static_ (some .precedingAttackHit) .self_ (.addPower (.const _)) => prevLinks.head?.any (·.hit)
+      | .static_ (some .playedFromBanished) .self_ _ => newLink.playedFromBanished
+      | .static_ (some (.chargedColorForPlay color)) .self_ _ => newLink.chargedColor == some color
+      | .static_ (some (.precedingAttackHasSupertype supertype)) .self_ _ =>
+        s3.precedingAttackHasSupertype atkId supertype
+      | .static_ (some .cardEnteredBanishedThisTurn) .self_ _ => s3.cardsEnteredBanishedThisTurn.contains attacker
+      | _ => false) then
       match s3.characteristics atkId with
-      | some chars => { lki with power := chars.power.map (· - Int.ofNat lki.plusPowerCounters) }
+      | some chars => { lki with power := chars.power.map (· - Int.ofNat lki.plusPowerCounters), keywords := chars.keywords }
       | none => lki
     else lki
   let entered := { newLink with

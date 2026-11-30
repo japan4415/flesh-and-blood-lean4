@@ -350,8 +350,36 @@ def OUT_137_Y : CardDef := { DYN.aimedArrow OUT_137_Y_meta 1 (some OUT_235.id) w
 /-- Withering Shot, blue. -/
 def OUT_138_B : CardDef := { DYN.aimedArrow OUT_138_B_meta 1 (some OUT_235.id) with status := .full }
 
+/-- This attack's damage cannot be reduced by prevention. -/
+def implacableAttack (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .forbidDamagePrevention]
+
+/-- Murkmire has unpreventable damage and gets a power bonus from aim. -/
+def murkmireGrapnel (base : CardDef) : CardDef :=
+  let arrow := DYN.aimedArrow base 1
+  WTR.draftCard arrow (arrow.front.abilities ++ [.static_ none .self_ .forbidDamagePrevention])
+
+/-- Malign, red. -/
+def OUT_030_R : CardDef := { implacableAttack OUT_030_R_meta with status := .full }
+
+/-- Malign, yellow. -/
+def OUT_031_Y : CardDef := { implacableAttack OUT_031_Y_meta with status := .full }
+
+/-- Malign, blue. -/
+def OUT_032_B : CardDef := { implacableAttack OUT_032_B_meta with status := .full }
+
+/-- Murkmire Grapnel, red. -/
+def OUT_121_R : CardDef := { murkmireGrapnel OUT_121_R_meta with status := .full }
+
+/-- Murkmire Grapnel, yellow. -/
+def OUT_122_Y : CardDef := { murkmireGrapnel OUT_122_Y_meta with status := .full }
+
+/-- Murkmire Grapnel, blue. -/
+def OUT_123_B : CardDef := { murkmireGrapnel OUT_123_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_030_R, OUT_031_Y, OUT_032_B, OUT_121_R, OUT_122_Y, OUT_123_B,
   OUT_115_R, OUT_116_Y, OUT_117_B,
   OUT_118_R, OUT_119_Y, OUT_120_B,
   OUT_124_R, OUT_125_Y, OUT_126_B,

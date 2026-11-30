@@ -171,6 +171,13 @@ public import FabTest.PrintedChainHitSimulations
 public import FabTest.GateAndHandBanishSimulations
 public import FabTest.AimCounterSimulations
 public import FabTest.ChosenBanishSimulations
+public import FabTest.CombatHistorySimulations
+public import FabTest.ChargeCostSimulations
+public import FabTest.DrillShotSimulations
+public import FabTest.DraconicChainSimulations
+public import FabTest.UnpreventableDamageSimulations
+public import FabTest.SpecialRunechantSimulations
+public import FabTest.AmpEventSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

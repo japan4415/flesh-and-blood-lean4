@@ -473,9 +473,67 @@ def MON_018_Y : CardDef := { heraldOfRavages MON_018_Y_meta with status := .full
 /-- Herald of Ravages, blue. -/
 def MON_019_B : CardDef := { heraldOfRavages MON_019_B_meta with status := .full }
 
+/-- This card offers one optional Charge before the attack resolves. -/
+def optionalCharge (base : CardDef) (abilities : List Ability := []) : CardDef :=
+  WTR.draftCard base abilities (some { extraCosts := [{ cost := .chargeHandCard, optional := true }] })
+
+/-- Reward a hit after the player's first Charge of the turn. -/
+def chargedHit (base : CardDef) (reward : Effect) : CardDef :=
+  optionalCharge base [.triggered .onHit false none (some .chargedThisTurn) { body := reward }]
+
+/-- Bolt of Courage, red. -/
+def MON_042_R : CardDef := { chargedHit MON_042_R_meta (.prim (.draw .controller (.const 1))) with status := .full }
+
+/-- Bolt of Courage, yellow. -/
+def MON_043_Y : CardDef := { chargedHit MON_043_Y_meta (.prim (.draw .controller (.const 1))) with status := .full }
+
+/-- Bolt of Courage, blue. -/
+def MON_044_B : CardDef := { chargedHit MON_044_B_meta (.prim (.draw .controller (.const 1))) with status := .full }
+
+/-- Cross the Line, red. -/
+def MON_045_R : CardDef := { optionalCharge MON_045_R_meta with status := .full }
+
+/-- Cross the Line, yellow. -/
+def MON_046_Y : CardDef := { optionalCharge MON_046_Y_meta with status := .full }
+
+/-- Cross the Line, blue. -/
+def MON_047_B : CardDef := { optionalCharge MON_047_B_meta with status := .full }
+
+/-- Engulfing Light, red. -/
+def MON_048_R : CardDef := { chargedHit MON_048_R_meta (.prim (.moveCard .self_ .soul .bottom false)) with status := .full }
+
+/-- Engulfing Light, yellow. -/
+def MON_049_Y : CardDef := { chargedHit MON_049_Y_meta (.prim (.moveCard .self_ .soul .bottom false)) with status := .full }
+
+/-- Engulfing Light, blue. -/
+def MON_050_B : CardDef := { chargedHit MON_050_B_meta (.prim (.moveCard .self_ .soul .bottom false)) with status := .full }
+
+/-- Express Lightning, red. -/
+def MON_051_R : CardDef := { optionalCharge MON_051_R_meta with status := .full }
+
+/-- Express Lightning, yellow. -/
+def MON_052_Y : CardDef := { optionalCharge MON_052_Y_meta with status := .full }
+
+/-- Express Lightning, blue. -/
+def MON_053_B : CardDef := { optionalCharge MON_053_B_meta with status := .full }
+
+/-- Take Flight, red. -/
+def MON_054_R : CardDef := { optionalCharge MON_054_R_meta [.static_ (some .chargedThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Take Flight, yellow. -/
+def MON_055_Y : CardDef := { optionalCharge MON_055_Y_meta [.static_ (some .chargedThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Take Flight, blue. -/
+def MON_056_B : CardDef := { optionalCharge MON_056_B_meta [.static_ (some .chargedThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_042_R, MON_043_Y, MON_044_B,
+  MON_045_R, MON_046_Y, MON_047_B,
+  MON_048_R, MON_049_Y, MON_050_B,
+  MON_051_R, MON_052_Y, MON_053_B,
+  MON_054_R, MON_055_Y, MON_056_B,
   MON_017_R, MON_018_Y, MON_019_B,
   MON_194_R, MON_165_R, MON_166_Y, MON_167_B, MON_171_R, MON_172_Y,
   MON_173_B, MON_180_R, MON_181_Y, MON_182_B, MON_200_R, MON_201_Y,

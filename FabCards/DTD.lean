@@ -3,6 +3,7 @@ module
 public import FabCards.DTD.Meta
 public import FabCards.WTR
 public import FabCards.ARC
+public import FabCards.MON
 
 @[expose] public section
 
@@ -124,8 +125,62 @@ def DTD_159_Y : CardDef := { DTD_159_Y_meta with status := .full }
 /-- Vantom Wraith, blue, using the native Rune Gate and Blood Debt rules. -/
 def DTD_160_B : CardDef := { DTD_160_B_meta with status := .full }
 
+/-- This card creates Courage when put into soul specifically by Charge. -/
+def courageSolflare (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onChargedToSoul false none none {
+    body := .prim (.createToken .controller DTD_232.id 1) }]
+
+/-- Banneret of Courage. -/
+def DTD_048_Y : CardDef := { courageSolflare DTD_048_Y_meta with status := .full }
+
+/-- Banneret of Gallantry. -/
+def DTD_049_Y : CardDef := { courageSolflare DTD_049_Y_meta with status := .full }
+
+/-- Banneret of Protection. -/
+def DTD_050_Y : CardDef := { courageSolflare DTD_050_Y_meta with status := .full }
+
+/-- Beaming Bravado, red. -/
+def DTD_057_R : CardDef :=
+  { MON.optionalCharge DTD_057_R_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.addPower (.const 1))] with status := .full }
+
+/-- Beaming Bravado, yellow. -/
+def DTD_058_Y : CardDef :=
+  { MON.optionalCharge DTD_058_Y_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.addPower (.const 1))] with status := .full }
+
+/-- Beaming Bravado, blue. -/
+def DTD_059_B : CardDef :=
+  { MON.optionalCharge DTD_059_B_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.addPower (.const 1))] with status := .full }
+
+/-- Glaring Impact, red. -/
+def DTD_063_R : CardDef :=
+  { MON.optionalCharge DTD_063_R_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Glaring Impact, yellow. -/
+def DTD_064_Y : CardDef :=
+  { MON.optionalCharge DTD_064_Y_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Glaring Impact, blue. -/
+def DTD_065_B : CardDef :=
+  { MON.optionalCharge DTD_065_B_meta [.static_ (some (.chargedColorForPlay .yellow)) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Light the Way, red. -/
+def DTD_066_R : CardDef :=
+  { MON.optionalCharge DTD_066_R_meta [.triggered .onHit false none (some (.chargedColorForPlay .yellow)) { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }] with status := .full }
+
+/-- Light the Way, yellow. -/
+def DTD_067_Y : CardDef :=
+  { MON.optionalCharge DTD_067_Y_meta [.triggered .onHit false none (some (.chargedColorForPlay .yellow)) { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }] with status := .full }
+
+/-- Light the Way, blue. -/
+def DTD_068_B : CardDef :=
+  { MON.optionalCharge DTD_068_B_meta [.triggered .onHit false none (some (.chargedColorForPlay .yellow)) { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_048_Y, DTD_049_Y, DTD_050_Y,
+  DTD_057_R, DTD_058_Y, DTD_059_B,
+  DTD_063_R, DTD_064_Y, DTD_065_B,
+  DTD_066_R, DTD_067_Y, DTD_068_B,
   DTD_152_R, DTD_153_Y, DTD_154_B, DTD_155_R, DTD_156_Y, DTD_157_B,
   DTD_158_R, DTD_159_Y, DTD_160_B,
   DTD_091_R, DTD_092_Y, DTD_093_B, DTD_097_R, DTD_098_Y, DTD_099_B,

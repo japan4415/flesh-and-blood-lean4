@@ -3,6 +3,7 @@ module
 public import FabCards.IAR.Meta
 public import FabCards.WTR
 public import FabCards.ARC
+public import FabCards.MON
 
 @[expose] public section
 
@@ -436,8 +437,92 @@ def IAR_201_Y : CardDef :=
 def IAR_202_B : CardDef :=
   { shadowBanishAttack IAR_202_B_meta (createGate) with status := .full }
 
+/-- Strengthen this attack if it was played from banished and condition its additional ability. -/
+def shadowrealmAttack (base : CardDef) (ability : Ability) : CardDef :=
+  WTR.draftCard base [.static_ (some .playedFromBanished) .self_ (.addPower (.const 1)), ability]
+
+/-- Harrower gains life based on the damage of its hit when played from banished. -/
+def IAR_174_B : CardDef :=
+  { shadowrealmAttack IAR_174_B_meta (.triggered .onHitHero false none (some .playedFromBanished) {
+    body := .prim (.gainLifeForAttackDamage .controller) }) with status := .full }
+
+/-- Harvester has Overpower if it was played from banished. -/
+def IAR_175_R : CardDef :=
+  { shadowrealmAttack IAR_175_R_meta (.static_ (some .playedFromBanished) .self_ (.grantKeyword .overpower))
+    with status := .full }
+
+/-- Reaper has Go Again if it was played from banished. -/
+def IAR_176_Y : CardDef :=
+  { shadowrealmAttack IAR_176_Y_meta (.static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain))
+    with status := .full }
+
+/-- Murmur has Go Again once a card has entered its controller's banished zone this turn. -/
+def IAR_230_R : CardDef :=
+  { WTR.draftCard IAR_230_R_meta [
+    .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Rumbling has Overpower once a card has entered its controller's banished zone this turn. -/
+def IAR_231_R : CardDef :=
+  { WTR.draftCard IAR_231_R_meta [
+    .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword .overpower)] with status := .full }
+
+/-- Swordsmanship creates a Flurry token when it was charged into soul. -/
+def IAR_253_Y : CardDef :=
+  { WTR.draftCard IAR_253_Y_meta [.triggered .onChargedToSoul false none none {
+    body := .prim (.createToken .controller ⟨"MPW_135"⟩ 1) }] with status := .full }
+
+/-- Bravery has Go Again and a Courage reward on hit after the controller has charged this turn. -/
+def IAR_254_R : CardDef :=
+  { MON.optionalCharge IAR_254_R_meta [
+    .static_ (some .chargedThisTurn) .self_ (.grantKeyword .goAgain),
+    .triggered .onHit false none (some .chargedThisTurn) { body := .prim (.createToken .controller ⟨"DTD_232"⟩ 1) }]
+    with status := .full }
+
+/-- These Runechants turn into ordinary tokens when destroyed and have a distinct Usurp trigger. -/
+def specialRunechant (base : CardDef) (reward : Effect) : CardDef :=
+  let destroy := Effect.prim (.destroy .self_)
+  WTR.draftCard base [
+    .static_ none .self_ .countsAsRunechant,
+    .triggered .onUsurped false none none { body := reward },
+    .triggered .onDestroy false none none { body := .prim (.createToken .controller ARC.runechantToken.id 1) },
+    .triggered .onStartOfActionPhase false none none { body := destroy },
+    .triggered .onPlayAttackAction false none none { body := destroy }]
+
+/-- Runechant of Greed. -/
+def IAR_145_Y : CardDef :=
+  { specialRunechant IAR_145_Y_meta (.prim (.draw .controller (.const 1))) with status := .full }
+
+/-- Runechant of Envy. -/
+def IAR_152_Y : CardDef :=
+  { specialRunechant IAR_152_Y_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Runechant of Gluttony. -/
+def IAR_153_Y : CardDef :=
+  { specialRunechant IAR_153_Y_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Runechant of Lust. -/
+def IAR_154_Y : CardDef :=
+  { specialRunechant IAR_154_Y_meta (.prim (.createToken .controller ARC.runechantToken.id 1)) with status := .full }
+
+/-- Runechant of Pride. -/
+def IAR_155_Y : CardDef :=
+  { specialRunechant IAR_155_Y_meta (.grant .self_ (.addPower (.const 1)) .thisChainLink) with status := .full }
+
+/-- Runechant of Sloth. -/
+def IAR_156_Y : CardDef :=
+  { specialRunechant IAR_156_Y_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Runechant of Wrath. -/
+def IAR_157_Y : CardDef :=
+  { specialRunechant IAR_157_Y_meta (.grant .self_ (.grantKeyword .overpower) .thisChainLink) with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_145_Y, IAR_152_Y, IAR_153_Y, IAR_154_Y,
+  IAR_155_Y, IAR_156_Y, IAR_157_Y,
+  IAR_253_Y, IAR_254_R,
+  IAR_174_B, IAR_175_R, IAR_176_Y,
+  IAR_230_R, IAR_231_R,
   IAR_194_R, IAR_195_Y, IAR_196_B,
   IAR_197_R, IAR_198_Y, IAR_199_B,
   IAR_200_R, IAR_201_Y, IAR_202_B,

@@ -240,6 +240,8 @@ inductive NumExpr where
   | handCount (p : PlayerRef)
   /-- Number of attacks that have hit on the current combat chain (Fluster Fist). -/
   | chainHits
+  /-- Number of the controller's open chain links with the indicated supertype (CR 7.0.3c). -/
+  | chainLinksWithSupertype (supertype : Supertype)
   /-- Half of bound variable `v`, rounded down (Scabskin Leathers, Barkbone Strapping). -/
   | halfRoundDown (v : VarId)
   /-- Constant minus a lexically bound value. -/
@@ -264,6 +266,16 @@ inductive Condition where
   | prevChainLinkNamed (name : String)
   /-- The attack immediately before the source on this combat chain hit (CR 3.5.4, 7.5.3). -/
   | precedingAttackHit
+  /-- The attack immediately before this card on the open chain has this supertype (CR 7.0.3c). -/
+  | precedingAttackHasSupertype (supertype : Supertype)
+  /-- The controller has at least this many open chain links of this supertype (CR 7.0.3c). -/
+  | controlledChainLinksGe (supertype : Supertype) (minimum : Nat)
+  /-- The controller has hit with a weapon of this subtype on the open combat chain. -/
+  | hitWithWeaponThisChain (subtype : Subtype)
+  /-- At least one of the controller's Contracts was completed on this turn. -/
+  | completedContractThisTurn
+  /-- A card entered the controller's banished zone at any point on this turn. -/
+  | cardEnteredBanishedThisTurn
   /-- True for the source attack when its current link is at least this number. -/
   | chainLinkAtLeast (minimum : Nat)
   /-- `Reprise`: defending hero defended with a card from hand this chain link (CR 8.3.8). -/
@@ -316,6 +328,8 @@ inductive Condition where
   | sourceCounterLt (k : CounterKind) (n : Nat)
   /-- Controller has charged their hero's soul this turn (MON: Light Warrior). -/
   | chargedThisTurn
+  /-- A card of this color was charged to play this card (CR 5.1.9, 8.5.29). -/
+  | chargedColorForPlay (color : ColorStrip)
   /-- Controller has paid the optional boost cost at least n times this turn (CR 8.3.9). -/
   | boostedThisTurn (n : Nat)
   /-- Controller has banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/

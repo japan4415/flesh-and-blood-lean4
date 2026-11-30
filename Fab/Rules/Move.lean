@@ -99,11 +99,18 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         if !faceDown && !o.faceDown && aim > 0 then (.aim, aim) :: entry else entry
         else entry
       let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters counters
+      let banishedThisTurn := match dst with
+        | .player player .banished =>
+          if o.kind.phys?.isSome && !s.cardsEnteredBanishedThisTurn.contains player then
+            player :: s.cardsEnteredBanishedThisTurn
+          else s.cardsEnteredBanishedThisTurn
+        | _ => s.cardsEnteredBanishedThisTurn
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id' (s.zone dst))
       some ({ s1 with
                 objects := (s.objects.erase id.n).insert id'.n o',
                 nextId := s.nextId + 1,
-                nextTimestamp := s.nextTimestamp + 1 }, id')
+                nextTimestamp := s.nextTimestamp + 1,
+                cardsEnteredBanishedThisTurn := banishedThisTurn }, id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
       some (s1, id)
@@ -169,8 +176,8 @@ theorem graveyardRuleDestination (s : GameState) (id : ObjId) (p : PlayerId) (po
   simp only [ruleMoveParameters, ho, Option.map_some, Option.getD_some]
   split <;> simp [Zone.normalize, ZoneKind.isArena]
 
-/-- Everything outside zones, objects, counters, pools, and hero life is unchanged
-(config, cards, turn, active, and future metadata fields). -/
+/-- Everything outside zones, objects, counters, pools, hero life, and banished-zone entry history
+is unchanged (config, cards, turn, active, and future metadata fields). -/
 def SameMeta (s s' : GameState) : Prop :=
   { s' with
       objects := s.objects
@@ -178,7 +185,8 @@ def SameMeta (s s' : GameState) : Prop :=
       nextId := s.nextId
       nextTimestamp := s.nextTimestamp
       pools := s.pools
-      heroLife := s.heroLife } = s
+      heroLife := s.heroLife
+      cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn } = s
 
 namespace SameMeta
 
@@ -192,7 +200,8 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
   have := congrArg (fun x : GameState =>
     ({ x with
          objects := s.objects, zones := s.zones, nextId := s.nextId,
-         nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife } :
+         nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife,
+         cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn } :
       GameState)) h2
   simp only at this
   rw [← h1]
@@ -415,7 +424,7 @@ structure MoveSpec (s s' : GameState) (id id' : ObjId) (pos : Pos) (src dst : Zo
   pools : s'.pools = s.pools
   /-- Hero life totals are untouched. -/
   heroLife : s'.heroLife = s.heroLife
-  /-- All other metadata is unchanged. -/
+  /-- Metadata tracked by `SameMeta` is unchanged. -/
   other : SameMeta s s'
 
 /-- Full specification of a successful `moveObj`, including the normalized destination. -/

@@ -243,9 +243,15 @@ def OMN_081_Y : CardDef :=
 def OMN_082_B : CardDef :=
   { joltstep OMN_082_B_meta 1 with status := .full }
 
+/-- Constella Waves taps its controller's hero and sacrifices itself to Amp once. -/
+def OMN_097 : CardDef :=
+  { WTR.draftCard OMN_097_meta [.activated .instant false {} [{ cost := .tapHero }, { cost := .destroySelf }]
+    none false { body := .prim (.amp .controller 1) }] with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides := [
+    OMN_097,
     OMN_080_R, OMN_081_Y, OMN_082_B,
     OMN_015_R, OMN_016_Y, OMN_017_B, OMN_077_R, OMN_078_Y, OMN_079_B,
     OMN_121_R, OMN_122_Y, OMN_123_B,

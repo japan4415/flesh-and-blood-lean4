@@ -467,7 +467,61 @@ private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
            GameState.RollbackOk.preserve hrb hcfg.1 hcfg.2 hperm,
            hperm, hcfg.1⟩
 
-set_option maxHeartbeats 1600000 in
+private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
+    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest) := by
+  exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+    GameState.RollbackOk.of_none rfl, List.Perm.refl _, rfl⟩
+
+private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
+    {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
+    {cost : HandCardCost} {rest : List Frame} {es : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
+    StepPreserves s s' := by
+  cases cost with
+  | putOnDeck position =>
+    unfold paySelectedHandCardCost at h
+    cases hm : moveObj s id (.player p .deck) position false with
+    | none => simp [hm] at h
+    | some outcome =>
+      rcases outcome with ⟨moved, newId⟩
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      have movedOk := moveObj_preserves hwf hok hrb hm
+      exact movedOk.trans (finishPaidPlay_preserves_board movedOk.wf movedOk.ownerOk p layerId fromArsenal modeIdx rest)
+  | charge =>
+    unfold paySelectedHandCardCost at h
+    cases hm : moveObj s id (.player p .soul) .bottom false with
+    | none => simp [hm] at h
+    | some outcome =>
+      rcases outcome with ⟨moved, newId⟩
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      have movedOk := moveObj_preserves hwf hok hrb hm
+      let events := [Event.moved id newId (.player p .hand) (.player p .soul), .charged p newId]
+      let info := moved.layerMeta.getD layerId.n { controller := p }
+      let outcome := { info with
+        additionalCostPaid := true
+        chargedColor := (s.objectFace? id).bind (·.color) }
+      let players := if moved.chargedThisTurn.contains p then moved.chargedThisTurn
+        else p :: moved.chargedThisTurn
+      let charged := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
+      have recorded : StepPreserves moved charged :=
+        sameBoard_preserves movedOk.wf movedOk.ownerOk movedOk.rollbackOk rfl rfl rfl rfl rfl
+      have queued := queueRuleEventTriggers_preserves recorded.wf recorded.ownerOk recorded.rollbackOk events
+      exact movedOk.trans (recorded.trans (queued.trans
+        (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
+  | reveal filter =>
+    unfold paySelectedHandCardCost at h
+    cases hm : revealCostCard? s id filter with
+    | none => simp [hm] at h
+    | some card =>
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact finishPaidPlay_preserves_board hwf hok p layerId fromArsenal modeIdx rest
+
+set_option maxHeartbeats 2600000 in
 /-- Applying a legal frame answer preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config`. -/
 theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -708,21 +762,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- chooseHandCardCost pickHandCostCard
     split at h
-    · split at h
-      · dsimp only at h
-        split at h
-        · rename_i moved newId hm
-          simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-          have hp := moveObj_preserves hwf hok hrb hm
-          exact ⟨GameState.WF.congr hp.wf rfl rfl rfl rfl,
-                 GameState.OwnerOk.congr hp.ownerOk rfl rfl,
-                 GameState.RollbackOk.of_none rfl, hp.physIds, hp.config⟩
-        · cases h
-      · split at h
-        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-          exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
-                 GameState.RollbackOk.of_none rfl, List.Perm.refl _, rfl⟩
-        · cases h
+    · exact selectedHandCardCost_preserves hwf hok hrb h
     · cases h
   · -- chooseHandCardCost cancelPlay
     split at h
@@ -1322,7 +1362,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       rw [hl] at h
       dsimp only at h
       cases hp : damagePreventionFrame? s link.defender .physical
-          (linkDamageBeforePrevention s link) (some atkId) with
+          (linkDamageBeforePrevention s link) (some atkId)
+          (preventable := linkDamagePreventable s link) with
       | some prevention =>
         rw [hp] at h
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1330,9 +1371,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       | none =>
         rw [hp] at h
         have hinv := applyDamageWithPrevention_inv hwf hok link.defender .physical
-          (linkDamageBeforePrevention s link)
+          (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link)
         cases hdmg : applyDamageWithPrevention s link.defender .physical
-            (linkDamageBeforePrevention s link) with
+            (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link) with
         | mk settled events =>
           rw [hdmg] at h hinv
           simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -2377,6 +2418,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           simp only [hcan, and_self, ↓reduceIte]
           simp only [canPickHandCostCard, Bool.and_eq_true, List.contains_iff_mem] at hcan
           have hmem := hcan.1
+          unfold paySelectedHandCardCost
           cases cost with
           | putOnDeck position =>
             dsimp only
@@ -2390,6 +2432,19 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
               rw [hnorm]
               exact ⟨Zone.valid_player hq .deck, by intro heq; cases heq⟩
             cases heq : moveObj s id (.player q .deck) position false with
+            | none => simp [heq] at hm
+            | some pair => cases pair; rfl
+          | charge =>
+            dsimp only
+            have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
+            have hm : (moveObj s id (.player q .soul) .bottom false).isSome = true := by
+              apply moveObj_isSome hwf (Zone.valid_player hq .hand) hmem
+              intro o _
+              have hnorm : Zone.normalize o.owner (.player q .soul) = .player q .soul := by
+                simp [Zone.normalize, ZoneKind.isArena]
+              rw [hnorm]
+              exact ⟨Zone.valid_player hq .soul, by intro heq; cases heq⟩
+            cases heq : moveObj s id (.player q .soul) .bottom false with
             | none => simp [heq] at hm
             | some pair => cases pair; rfl
           | reveal filter =>

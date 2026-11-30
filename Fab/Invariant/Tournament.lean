@@ -1025,7 +1025,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       rw [hl] at h
       dsimp only at h
       cases hp : damagePreventionFrame? s link.defender .physical
-          (linkDamageBeforePrevention s link) (some atkId) with
+          (linkDamageBeforePrevention s link) (some atkId)
+          (preventable := linkDamagePreventable s link) with
       | some prevention =>
         rw [hp] at h
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1033,9 +1034,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       | none =>
         rw [hp] at h
         have httr := applyDamageWithPrevention_ttr s link.defender .physical
-          (linkDamageBeforePrevention s link)
+          (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link)
         cases hd : applyDamageWithPrevention s link.defender .physical
-            (linkDamageBeforePrevention s link) with
+            (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link) with
         | mk settled events =>
           rw [hd] at h httr
           simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1151,6 +1152,69 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
           exact advance_preserves_timeLimit n (microStep_preserves_timeLimit hb hm) h
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
     · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
+
+private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
+    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest
+    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
+  ⟨rfl, rfl, rfl⟩
+
+private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
+    (before : Option GameState := none) :
+    let queued := queueRuleEventTriggers s events (before := before)
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueRuleEventTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 650000 in
+private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
+    {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
+    {cost : HandCardCost} {rest : List Frame} {es : List Event}
+    (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  cases cost with
+  | putOnDeck position =>
+    unfold paySelectedHandCardCost at h
+    cases hm : moveObj s id (.player p .deck) position false with
+    | none => simp [hm] at h
+    | some outcome =>
+      rcases outcome with ⟨moved, newId⟩
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      have paid := finishPaidPlay_ttr moved p layerId fromArsenal modeIdx rest
+      obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
+      exact ⟨paid.1.trans ht, paid.2.1.trans htn, paid.2.2.trans hr⟩
+  | charge =>
+    unfold paySelectedHandCardCost at h
+    cases hm : moveObj s id (.player p .soul) .bottom false with
+    | none => simp [hm] at h
+    | some outcome =>
+      rcases outcome with ⟨moved, newId⟩
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      let events := [Event.moved id newId (.player p .hand) (.player p .soul), .charged p newId]
+      let info := moved.layerMeta.getD layerId.n { controller := p }
+      let outcome := { info with
+        additionalCostPaid := true
+        chargedColor := (s.objectFace? id).bind (·.color) }
+      let players := if moved.chargedThisTurn.contains p then moved.chargedThisTurn
+        else p :: moved.chargedThisTurn
+      let charged := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
+      let queued := queueRuleEventTriggers charged events
+      have hstate : finishPaidPlay queued p layerId fromArsenal modeIdx rest = s' := h.1
+      have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+      have same := queueRuleEventTriggers_fields charged events
+      obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
+      rw [← hstate]
+      exact ⟨paid.1.trans (same.1.trans ht), paid.2.1.trans (same.2.1.trans htn),
+        paid.2.2.trans (same.2.2.trans hr)⟩
+  | reveal filter =>
+    unfold paySelectedHandCardCost at h
+    cases hm : revealCostCard? s id filter with
+    | none => simp [hm] at h
+    | some card =>
+      simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact finishPaidPlay_ttr s p layerId fromArsenal modeIdx rest
 
 private theorem startActivation_turn_tournament_result {s s' : GameState} {p : PlayerId}
     {source : ObjId} {index : Nat} {target secondTarget : Option ObjId} {rest : List Frame} {es : List Event}
@@ -1391,17 +1455,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · cases h
   · -- chooseHandCardCost pickHandCostCard
     split at h
-    · split at h
-      · dsimp only at h
-        split at h
-        · rename_i moved newId hm
-          simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-          have hm' := moveObj_turn_tournament_result hm
-          exact ⟨hm'.1, hm'.2.1, hm'.2.2⟩
-        · cases h
-      · split at h
-        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
-        · cases h
+    · exact selectedHandCardCost_ttr h
     · cases h
   · -- chooseHandCardCost cancelPlay
     split at h
