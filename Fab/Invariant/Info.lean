@@ -553,12 +553,14 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have htargets : (activationTargetZones s1).flatMap s1.zone = (activationTargetZones s2).flatMap s2.zone := by
     simp only [activationTargetZones, List.flatMap_cons, hz, hsources, h.visibleZones .stack rfl]
   have hmatching (spec : TargetSpec) (id : ObjId) :
-      matchesActivationTarget s1 spec id = matchesActivationTarget s2 spec id := by
+      matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
+    have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
+      cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq,
-      htargets, ho, (h.cardDef_face id).2, h.characteristics_eq id]
+      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id]
   have hresolution (effect : EffectDef) (target : Option ObjId) :
-      activationResolution? s1 effect target = activationResolution? s2 effect target := by
+      activationResolution? s1 p effect target = activationResolution? s2 p effect target := by
     unfold activationResolution?
     split <;> simp only [hmatching]
   have hcanPitch (cost : AssetCost) : canPitchForCost s1 p cost = canPitchForCost s2 p cost := by
@@ -573,6 +575,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       have hhand : s1.zone (.player p .hand) = s2.zone (.player p .hand) :=
         h.visibleZones _ (by simp [Zone.isSecretTo])
       cases condition with
+      | heroNamed moniker =>
+        simp only [activationConditionMet, heroNamed, h.visibleZones (.player p .hero) rfl,
+          h.characteristics_eq]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | _ =>
@@ -615,7 +620,12 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         funext (fun item => (h.cardDef_face item).2)
       simp only [paymentResourceSurcharge, installedPaymentSurcharge, h.installedArenaContents_eq,
         hobj, hface, h.characteristics_eq, h.activeEffects, h.arenaContents_eq]
-    simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hgraveTarget]
+    have hhero : s1.zone (.player p .hero) = s2.zone (.player p .hero) := h.visibleZones _ rfl
+    have htaps : canPayTapCost s1 p = canPayTapCost s2 p := by
+      funext object
+      simp only [canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects]
+    simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hgraveTarget,
+      hhero, htaps]
   have hface (id : ObjId) := (h.cardDef_face id).2
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)

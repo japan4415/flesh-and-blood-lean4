@@ -340,6 +340,10 @@ inductive Condition where
   | attackSourceSharpened
   /-- The source card was played using Rune Gate (CR 8.3.27a). -/
   | runeGated
+  /-- The controlling hero's current name matches a moniker. -/
+  | heroNamed (moniker : String)
+  /-- This card or weapon is attacking a hero who controls a Disease. -/
+  | attackingInfectedHero
 deriving DecidableEq, Repr
 
 end Fab

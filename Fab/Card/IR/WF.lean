@@ -91,6 +91,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .createTokenForEachHero _ | .cure _ _ => true
   | .selectCure _ _ | .finishCure _ _ _ => false
+  | .clash opposing _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -123,7 +124,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
   | .searchDeck p _ _ _ _ _ _ price =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
-  | .putHandArsenal p _ _ _ => p.wfBool numSlots
+  | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ => p.wfBool numSlots
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _
@@ -169,7 +170,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindRevealTopCount p _ _ bindVar cont | .bindBanishTopCount p _ _ bindVar cont
   | .bindRevealTopPitch p bindVar cont _ =>
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX
-  | .onBoostThisTurn body | .onNextActionCardThisTurn _ body => body.wfBool 0 [] false
+  | .onBoostThisTurn body | .onNextActionCardThisTurn _ body
+  | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .grant scope mod _ =>

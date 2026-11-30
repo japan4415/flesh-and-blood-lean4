@@ -69,6 +69,12 @@ inductive Event where
   | wagered (player : PlayerId) (attack : ObjId)
   /-- The player won the wager upon resolution of its trigger (CR 8.5.46a). -/
   | wagerWon (winner : PlayerId) (attack : ObjId)
+  /-- The indicated permanent changed from untapped to tapped (CR 8.5.55). -/
+  | tapped (player : PlayerId) (permanent : ObjId)
+  /-- A token was actually created under the indicated player's control (CR 8.5.2). -/
+  | tokenCreated (creator recipient : PlayerId) (token : CardId)
+  /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/
+  | clashed (first second : PlayerId) (winner : Option PlayerId)
 deriving DecidableEq, Repr
 
 end Fab

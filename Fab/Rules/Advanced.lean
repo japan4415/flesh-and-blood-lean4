@@ -281,12 +281,10 @@ def tapObject (s : GameState) (id : ObjId) : GameState :=
 def untapObject (s : GameState) (id : ObjId) : GameState :=
   updateSingleObject s id fun o => { o with tapped := false }
 
-/-- Whether player `p` can pay a `{t}` (tap) cost using permanent `id`: must reside in an Arena
-zone, be controlled by `p`, and be currently untapped (CR 8.2). -/
+/-- Check whether the player controls this untapped public permanent (CR 8.5.55). -/
 def canPayTapCost (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
-  match s.locate id, s.obj? id with
-  | some z, some o => z.isArena && o.controller == p && !o.tapped
-  | _, _ => false
+  ((activationArenaZones s).flatMap s.zone).contains id &&
+    (s.obj? id).any (fun object => object.controller == p && !object.tapped && !object.faceDown)
 
 /-- Pay a `{t}` (tap) cost on permanent `id` for player `p` (CR 8.2). -/
 def payTapCost (s : GameState) (p : PlayerId) (id : ObjId) : Option GameState :=

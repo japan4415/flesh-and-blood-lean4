@@ -212,8 +212,71 @@ def HVY_236_Y : CardDef :=
 def HVY_237_B : CardDef :=
   { wagerAction HVY_237_B_meta .any 1 DYN.DYN_243.id with status := .full }
 
+/-- Clash with the attacking hero when this card becomes a defender. -/
+def defendAndClash (base : CardDef) (award : ClashAward) (trigger : Trigger := .onDefend) : CardDef :=
+  WTR.draftCard base [.triggered trigger false none none {
+    body := .prim (.clash .attackingHero award) }]
+
+/-- Clash of Might, red. -/
+def HVY_137_R : CardDef :=
+  { defendAndClash HVY_137_R_meta (.winnerToken TCC.TCC_105.id) with status := .full }
+
+/-- Clash of Might, yellow. -/
+def HVY_138_Y : CardDef :=
+  { defendAndClash HVY_138_Y_meta (.winnerToken TCC.TCC_105.id) with status := .full }
+
+/-- Clash of Might, blue. -/
+def HVY_139_B : CardDef :=
+  { defendAndClash HVY_139_B_meta (.winnerToken TCC.TCC_105.id) with status := .full }
+
+/-- Test of Might, red. -/
+def HVY_141_R : CardDef :=
+  { defendAndClash HVY_141_R_meta (.winnerToken TCC.TCC_105.id) with status := .full }
+
+/-- Clash of Agility, red. -/
+def HVY_157_R : CardDef :=
+  { defendAndClash HVY_157_R_meta (.winnerToken HVY_240.id) with status := .full }
+
+/-- Clash of Agility, yellow. -/
+def HVY_158_Y : CardDef :=
+  { defendAndClash HVY_158_Y_meta (.winnerToken HVY_240.id) with status := .full }
+
+/-- Clash of Agility, blue. -/
+def HVY_159_B : CardDef :=
+  { defendAndClash HVY_159_B_meta (.winnerToken HVY_240.id) with status := .full }
+
+/-- Test of Agility, red. -/
+def HVY_162_R : CardDef :=
+  { defendAndClash HVY_162_R_meta (.winnerToken HVY_240.id) with status := .full }
+
+/-- Clash of Vigor, red. -/
+def HVY_177_R : CardDef :=
+  { defendAndClash HVY_177_R_meta (.winnerToken TCC.TCC_107.id) with status := .full }
+
+/-- Clash of Vigor, yellow. -/
+def HVY_178_Y : CardDef :=
+  { defendAndClash HVY_178_Y_meta (.winnerToken TCC.TCC_107.id) with status := .full }
+
+/-- Clash of Vigor, blue. -/
+def HVY_179_B : CardDef :=
+  { defendAndClash HVY_179_B_meta (.winnerToken TCC.TCC_107.id) with status := .full }
+
+/-- Test of Vigor, red. -/
+def HVY_182_R : CardDef :=
+  { defendAndClash HVY_182_R_meta (.winnerToken TCC.TCC_107.id) with status := .full }
+
+/-- Test of Strength, red. -/
+def HVY_239_R : CardDef :=
+  { defendAndClash HVY_239_R_meta (.winnerToken DYN.DYN_243.id) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
-def overrides : List CardDef := [HVY_044_B, HVY_089_B, HVY_101_R, HVY_121_R, HVY_122_Y, HVY_123_B,
+def overrides : List CardDef := [
+  HVY_137_R, HVY_138_Y, HVY_139_B,
+  HVY_141_R, HVY_157_R, HVY_158_Y,
+  HVY_159_B, HVY_162_R, HVY_177_R,
+  HVY_178_Y, HVY_179_B, HVY_182_R,
+  HVY_239_R,
+  HVY_044_B, HVY_089_B, HVY_101_R, HVY_121_R, HVY_122_Y, HVY_123_B,
   HVY_133_B, HVY_135, HVY_155, HVY_175, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240,
   HVY_057_R, HVY_083_R, HVY_084_Y, HVY_085_B, HVY_086_R, HVY_087_Y,
   HVY_088_B, HVY_124_R, HVY_125_Y, HVY_126_B, HVY_130_R, HVY_131_Y,

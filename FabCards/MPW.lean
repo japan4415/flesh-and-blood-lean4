@@ -237,8 +237,21 @@ def MPW_127_Y : CardDef :=
 def MPW_128_B : CardDef :=
   { wagerNextSword MPW_128_B_meta 1 (.tokens [MPW_135.id]) with status := .full }
 
+/-- Hala taps to sharpen a controlled sword, then grants Go Again. -/
+def sharpenAsHala (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .action false { resources := 3, actionPoints := 1 }
+    [{ cost := .tapSource }] none true {
+      targets := [{ kind := .weapon .controller, filter := { subtypes := [.sword] } }]
+      body := .prim (.sharpen (.slot 0)) }]
+
+/-- Hala, Bladesaint of the Vow. -/
+def MPW_003 : CardDef := { sharpenAsHala MPW_003_meta with status := .full }
+
+/-- Hala, young. -/
+def MPW_004 : CardDef := { sharpenAsHala MPW_004_meta with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
-def overrides : List CardDef := [MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
+def overrides : List CardDef := [MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
   MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,

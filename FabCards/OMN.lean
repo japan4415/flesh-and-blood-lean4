@@ -4,7 +4,7 @@ public import FabCards.OMN.Meta
 public import FabCards.ARC
 public import FabCards.DYN
 public import FabCards.ELE
-public import FabCards.WTR
+public import FabCards.HVY
 
 @[expose] public section
 
@@ -50,9 +50,34 @@ def OMN_164_Y : CardDef := { OMN_164_Y_meta with status := .full }
 /-- Electrolyze, blue. -/
 def OMN_165_B : CardDef := { OMN_165_B_meta with status := .full }
 
+/-- Tap the hero and destroy this equipment to create a one-point shield. -/
+def sanctuaryArmor (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false {} [{ cost := .tapHero }, { cost := .destroySelf }]
+    none false { body := .prim (.preventDamageOnce .controller (.const 1)) }]
+
+/-- Helm of Astral Sanctuary. -/
+def OMN_209 : CardDef := { sanctuaryArmor OMN_209_meta with status := .full }
+
+/-- Robe of Astral Sanctuary. -/
+def OMN_210 : CardDef := { sanctuaryArmor OMN_210_meta with status := .full }
+
+/-- Gloves of Astral Sanctuary. -/
+def OMN_211 : CardDef := { sanctuaryArmor OMN_211_meta with status := .full }
+
+/-- Boots of Astral Sanctuary. -/
+def OMN_212 : CardDef := { sanctuaryArmor OMN_212_meta with status := .full }
+
+/-- Tap to attack and optionally wager Gold on Pile Driver's hit. -/
+def OMN_230 : CardDef :=
+  { WTR.draftCard OMN_230_meta [
+      .activated .action false { actionPoints := 1, resources := 4 } [{ cost := .tapSource }]
+        none false { body := .prim .weaponAttack },
+      .triggered .onAttack false none none { body := HVY.optionalWager (.tokens [DYN.DYN_243.id]) }]
+    with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
-  let overrides := [OMN_163_R, OMN_164_Y, OMN_165_B, OMN_106_R, OMN_107_Y, OMN_108_B, OMN_133_B, OMN_187_R, OMN_188_Y, OMN_189_B, OMN_203]
+  let overrides := [OMN_163_R, OMN_164_Y, OMN_165_B, OMN_106_R, OMN_107_Y, OMN_108_B, OMN_133_B, OMN_187_R, OMN_188_Y, OMN_189_B, OMN_203, OMN_209, OMN_210, OMN_211, OMN_212, OMN_230]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
 end FabCards.OMN

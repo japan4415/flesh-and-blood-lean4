@@ -35,6 +35,8 @@ inductive DefendCriterion where
   | attackKeyword (keyword : KeywordInst)
   /-- The attack's effective power exceeds its base power. -/
   | attackAboveBasePower
+  /-- The attack has this class or talent when it is defended. -/
+  | attackSupertype (supertype : Supertype)
 deriving DecidableEq, Repr
 
 /-- Printed characteristics that can fulfill a banishing Contract (CR 8.4.7, 8.5.39). -/
@@ -131,6 +133,10 @@ inductive Trigger where
   | onCompleteHitContract (criterion : ContractHitFilter)
   /-- When the controller finishes paying for any activated ability. -/
   | onActivateAbility
+  /-- A distinct Contract of this controller was completed (CR 8.5.39). -/
+  | onContractCompleted
+  /-- A player fulfilled a Contract to create Diseases for opposing heroes. -/
+  | onCompleteDiseaseCreationContract
 deriving DecidableEq, Repr
 
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
@@ -157,6 +163,10 @@ inductive ExtraCost where
   | payResources (n : Nat)
   /-- Pay `{x}` generic resources, binding `NumExpr.xValue` (Lord of Wind). -/
   | payX
+  /-- Tap the source permanent to pay for its ability (CR 8.5.55). -/
+  | tapSource
+  /-- Tap the activating player's hero to pay for this ability (CR 8.5.55). -/
+  | tapHero
 deriving DecidableEq, Repr
 
 /-- Specification of an additional cost on a card or activated ability (CR 5.1.5). -/
@@ -239,6 +249,14 @@ inductive CureAward where
   | life (amount : Nat)
   /-- Create the named token in the indicated quantity for each Disease cured. -/
   | tokensPerDisease (token : CardId) (amount : Nat)
+deriving DecidableEq, Repr
+
+/-- A printed prize or penalty following a two-player Clash. -/
+inductive ClashAward where
+  /-- The winning hero creates the named token. -/
+  | winnerToken (token : CardId)
+  /-- The other hero discards a card of their choice. -/
+  | loserDiscards
 deriving DecidableEq, Repr
 
 /-- Atomic discrete effect primitive executed by the M4/M5 interpreter (CR 1.7, 6.0). -/
@@ -397,6 +415,10 @@ inductive Prim where
   | selectCure (award : CureAward) (selected : List ObjId)
   /-- Internal continuation that destroys the chosen Disease cards together. -/
   | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
+  /-- Reveal both decks' top cards and apply an award to the decided heroes (CR 8.5.45). -/
+  | clash (opposing : PlayerRef) (award : ClashAward)
+  /-- Put a matching hand card face up into arsenal if any such card is available. -/
+  | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
@@ -447,6 +469,8 @@ inductive Effect where
   | custom (id : CustomId) (args : List String)
   /-- The affected player may pay generic resources to skip this effect. -/
   | unlessPayResources (payer : PlayerRef) (cost : Nat) (otherwise : Effect)
+  /-- Generate a delayed effect for one or every later Contract completion this turn. -/
+  | onContractCompletedThisTurn (once : Bool) (body : Effect)
 deriving DecidableEq, Repr
 
 /-- Monomorphic list of effects (avoids nested `List Effect` for `DecidableEq`). -/

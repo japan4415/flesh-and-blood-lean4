@@ -92,8 +92,27 @@ def SEA_231_B : CardDef := { strikeGold SEA_231_B_meta with status := .full }
 /-- Claw of Vynserakai is a one-resource dagger with Spellvoid. -/
 def SEA_257 : CardDef := { WTR.draftCard SEA_257_meta [WTR.weaponAttackAbility 1] with status := .full }
 
+/-- Redspine Manta taps to put a chosen arrow from hand into arsenal face up. -/
+def SEA_094 : CardDef :=
+  { WTR.draftCard SEA_094_meta [.activated .action false { actionPoints := 1 } [{ cost := .tapSource }]
+      none true { body := .prim (.putRequiredHandArsenal .controller { subtypes := [.arrow] }) }]
+    with status := .full }
+
+/-- Load a chosen arrow and give it one power for this turn after paying the Fins' cost. -/
+def SEA_097 : CardDef :=
+  { WTR.draftCard SEA_097_meta [.activated .action false { resources := 1, actionPoints := 1 }
+      [{ cost := .destroySelf }] none true {
+        body := .prim (.putRequiredHandArsenal .controller { subtypes := [.arrow] } (some 1)) }]
+    with status := .full }
+
+/-- Old Knocker taps the hero and destroys itself to gain a resource. -/
+def SEA_182 : CardDef :=
+  { WTR.draftCard SEA_182_meta [.activated .instant false {} [{ cost := .tapHero }, { cost := .destroySelf }]
+    none false { body := .prim (.gainResource .controller (.const 1)) }]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
-def overrides : List CardDef := [
+def overrides : List CardDef := [SEA_094, SEA_097, SEA_182,
   SEA_092_B, SEA_102_R, SEA_106_R, SEA_110_R, SEA_126, SEA_127, SEA_128, SEA_129,
   SEA_152_R, SEA_153_Y, SEA_154_B, SEA_166_R, SEA_167_Y, SEA_168_B,
   SEA_229_R, SEA_230_Y, SEA_231_B, SEA_257]

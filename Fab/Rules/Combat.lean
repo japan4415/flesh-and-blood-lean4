@@ -293,6 +293,14 @@ def weaponAttackCounterCost? (c : CardDef) : Option (Nat × CounterKind × Nat) 
     c.front.abilities[index]? | none
   return (index, kind, n)
 
+/-- Identify a printed attack ability with a mandatory tap of its source (CR 8.5.55). -/
+def weaponAttackTapCost? (c : CardDef) : Option Nat :=
+  c.front.abilities.zipIdx.findSome? fun (ability, index) =>
+    match ability with
+    | .activated .action _ _ costs _ _ effect =>
+      if effect.body == .prim .weaponAttack && costs.contains { cost := .tapSource } then some index else none
+    | _ => none
+
 /-- The ability index that a successful activation uses up for this turn. -/
 def limitedWeaponAttackIndex? (c : CardDef) : Option Nat := do
   let (index, once, _) ← weaponAttackSpec? c
@@ -334,7 +342,9 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
     let permitted := if allowsSecondWeaponAttack s.activeEffects p weaponId then 2 else 1
     let canPayCounters := (weaponAttackCounterCost? c).all fun (_, kind, n) =>
       (s.obj? weaponId).any (fun weapon => decide (n ≤ weapon.counterCount kind))
-    c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters &&
+    let canTap := (weaponAttackTapCost? c).all fun _ =>
+      (s.obj? weaponId).any (fun weapon => !weapon.tapped)
+    c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false
 

@@ -256,11 +256,18 @@ theorem sameBoard_preserves {s s' : GameState} (hwf : s.WF) (hok : s.OwnerOk) (h
          GameState.RollbackOk.preserve hrb hc hr hperm,
          hperm, hc⟩
 
-private theorem payActivationSource_preserves {s paid : GameState}
+private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (events : List Event) (fromActionOrActivation : Bool := false)
+    (before : Option GameState := none) :
+    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before) :=
+  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
+set_option maxHeartbeats 1000000 in
+private theorem payActivationSourceCosts_preserves {s paid : GameState}
     {payment : ActivationPayment} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (h : payActivationSource s payment = some (paid, events)) :
+    (hrb : s.RollbackOk) (h : payActivationSourceCosts s payment = some (paid, events)) :
     StepPreserves s paid := by
-  unfold payActivationSource at h
+  unfold payActivationSourceCosts at h
   split at h
   · rename_i p id _
     split at h
@@ -287,13 +294,37 @@ private theorem payActivationSource_preserves {s paid : GameState}
           have hp := updateSingleObject_physIds s payment.source (Object.removeCounterVal_kind · kind n)
           have hm := updateSingleObject_meta s payment.source f
           have hperm : (updateSingleObject s payment.source f).physIds.Perm s.physIds := by rw [hp]
-          exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
-            GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
+          have updated : StepPreserves s (updateSingleObject s payment.source f) :=
+            ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
+          exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
+            updated.rollbackOk (counterRemovalEvents s payment.source kind n))
         · cases h
     · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
       have hp := moveObj_preserves hwf hok hrb hm
       exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+
+set_option maxHeartbeats 1000000 in
+private theorem payActivationSource_preserves {s paid : GameState}
+    {payment : ActivationPayment} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (h : payActivationSource s payment = some (paid, events)) :
+    StepPreserves s paid := by
+  unfold payActivationSource at h
+  split at h
+  · exact payActivationSourceCosts_preserves hwf hok hrb h
+  · rename_i player id _
+    obtain ⟨tapped, ht, h⟩ := Option.bind_eq_some_iff.mp h
+    unfold payTapCost at ht
+    split at ht
+    · cases ht
+      obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+      cases h
+      obtain ⟨hWf, hOwner, hIds, hConfig, hRollback⟩ := tapObject_inv hwf hok id
+      have hPerm : (tapObject s id).physIds.Perm s.physIds := by rw [hIds]
+      have hNext : StepPreserves s (tapObject s id) :=
+        ⟨hWf, hOwner, GameState.RollbackOk.preserve hrb hConfig hRollback hPerm, hPerm, hConfig⟩
+      exact hNext.trans (payActivationSourceCosts_preserves hWf hOwner hNext.rollbackOk hs)
+    · cases ht
 
 set_option maxHeartbeats 800000 in
 private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {layerId : ObjId}
@@ -371,21 +402,24 @@ private theorem applySelectionEntryCounter_preserves {s : GameState}
         updateSingleObject_ownerOk hok id (fun obj => Object.addCounterVal_owner obj kind 1),
         GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
 
+set_option maxHeartbeats 1000000 in
 private theorem confirmShuffleCards_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (p : PlayerId) (selected : List ObjId) (drawSame : Bool)
     (search : Option DeckSearchChoice) (rest : List Frame) :
     StepPreserves s (confirmShuffleCards s p selected drawSame search rest).1 := by
   let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
-  obtain ⟨hw, ho, hp, hc, hr⟩ := moveManyObjs_inv
-    ((search.map (·.destination)).getD (.player p .deck))
-    (shuffleSelectionPosition search) false movers hwf hok
-  have hm := applySelectionEntryCounter_preserves hw ho (GameState.RollbackOk.preserve hrb hc hr hp)
-    (moveManyObjs s movers ((search.map (·.destination)).getD (.player p .deck))
-      (shuffleSelectionPosition search) false).2 search
+  let destination := (search.map (·.destination)).getD (.player p .deck)
+  let position := shuffleSelectionPosition search
+  let moved := moveManyObjs s movers destination position false
+  obtain ⟨hw, ho, hp, hc, hr⟩ := moveManyObjs_inv destination position false movers hwf hok
+  have hMoved : StepPreserves s moved.1 :=
+    ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+  have hEntered := applySelectionEntryCounter_preserves hMoved.wf hMoved.ownerOk
+    hMoved.rollbackOk moved.2 search
+  refine hMoved.trans (hEntered.trans ?_)
   unfold confirmShuffleCards
-  exact ⟨GameState.WF.congr hm.wf rfl rfl rfl rfl, GameState.OwnerOk.congr hm.ownerOk rfl rfl,
-    GameState.RollbackOk.preserve hm.rollbackOk rfl rfl (List.Perm.refl _),
-    hm.physIds.trans hp, hm.config.trans hc⟩
+  dsimp only
+  exact sameBoard_preserves hEntered.wf hEntered.ownerOk hEntered.rollbackOk rfl rfl rfl rfl rfl
 
 private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
     {trig : PendingTrigger} {hero : Option PlayerId} {equipment : Option ObjId}
@@ -414,7 +448,7 @@ private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
            GameState.RollbackOk.preserve hrb hcfg.1 hcfg.2 hperm,
            hperm, hcfg.1⟩
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 1600000 in
 /-- Applying a legal frame answer preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config`. -/
 theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -717,8 +751,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
         dsimp only at h
         cases h
         obtain ⟨hwf1, hok1, hids, hconfig, hrollback⟩ := hinv
-        exact ⟨GameState.WF.congr hwf1 rfl rfl rfl rfl, GameState.OwnerOk.congr hok1 rfl rfl,
-          GameState.RollbackOk.preserve hrb hconfig hrollback hids, hids, hconfig⟩
+        let discarded := discardManyObjs s p (id :: selected).reverse
+        have hDiscarded : StepPreserves s discarded.1 :=
+          ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hconfig hrollback hids, hids, hconfig⟩
+        exact hDiscarded.trans
+          (sameBoard_preserves hDiscarded.wf hDiscarded.ownerOk hDiscarded.rollbackOk rfl rfl rfl rfl rfl)
       · cases h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
@@ -901,6 +938,7 @@ private theorem finishCombatDamage_preserves {s : GameState}
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · refine sameBoard_gspRun_pending_preserves hwf hok hrb ?_ ?_ ?_ ?_ ?_ _ <;> rfl
 
+set_option maxHeartbeats 1000000 in
 private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     {result : ReplacementState} {batch : ArcaneDamageBatch} {rest : List Frame}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
@@ -998,7 +1036,7 @@ private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok 
   exact hclean.trans (hgsp.trans
     (afterPermanentEntry_preserves hgsp.wf hgsp.ownerOk hgsp.rollbackOk triggers rest))
 
-set_option maxHeartbeats 800000 in
+set_option maxHeartbeats 1600000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -1319,10 +1357,12 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     subst hs'
     have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
     have hperm := interpRunStep_physIds hwf hok ctrl src fromArsenal env todo rest
-    exact ⟨GameState.WF.congr (interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest) rfl rfl rfl rfl,
-           GameState.OwnerOk.congr (interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest) rfl rfl,
-           GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm,
-           hperm, hmeta.1⟩
+    have hRun : StepPreserves s ran.1 :=
+      ⟨interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest,
+        interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
+        GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
+    exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
+      ran.2 (resolvingActionOrActivation s rest) (before := some s))
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
