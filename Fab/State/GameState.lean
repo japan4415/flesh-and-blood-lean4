@@ -168,6 +168,8 @@ structure BoardSnapshot where
   attackActionHitsThisTurn : List PlayerId := []
   /-- Controller for each non-attack action card paid for during the turn. -/
   nonAttackActionsThisTurn : List PlayerId := []
+  /-- Controller for each attack action card paid for during the turn. -/
+  attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
@@ -244,6 +246,8 @@ structure GameState where
   attackActionHitsThisTurn : List PlayerId := []
   /-- Controller for each non-attack action card paid for during the turn. -/
   nonAttackActionsThisTurn : List PlayerId := []
+  /-- Controller for each attack action card paid for during the turn. -/
+  attackActionCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
@@ -553,6 +557,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     weaponHitsThisTurn := s.weaponHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
+    attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     attacksThisTurn := s.attacksThisTurn
@@ -584,6 +589,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     weaponHitsThisTurn := snap.weaponHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
+    attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     attacksThisTurn := snap.attacksThisTurn

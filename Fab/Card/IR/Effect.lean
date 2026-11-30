@@ -397,6 +397,8 @@ inductive ContinuousMod where
   | onlyPlayFromArsenal
   /-- Affected player cannot draw cards (Cranial Crush). -/
   | cantDrawCards
+  /-- The affected hero's life gain is zero during the designated action phase. -/
+  | cantGainLife
   /-- Affected weapon may attack an additional time this turn (Dorinthea). -/
   | additionalWeaponAttack
   /-- Damage dealt by affected attack to a hero is doubled (Pounding Gale). -/

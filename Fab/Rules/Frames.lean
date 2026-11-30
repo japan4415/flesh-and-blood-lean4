@@ -1450,6 +1450,8 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
     playRollback := none
     activatedThisTurn := s.activatedThisTurn ++ activation.toList
     nonAttackActionsThisTurn := if nonAttack then p :: s.nonAttackActionsThisTurn else s.nonAttackActionsThisTurn
+    attackActionCardsPlayedThisTurn := if isAttack && card.any (fun c => c.front.hasType .action) then
+      p :: s.attackActionCardsPlayedThisTurn else s.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := (s.objectFace? layerId).toList.map (fun face => (p, face.name)) ++
       s.cardNamesPlayedThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
@@ -1559,6 +1561,8 @@ def activationResolution? (s : GameState) (effect : EffectDef) (target : Option 
 def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition → Bool
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
+  | some .attackAndNonAttackActionPlayedThisTurn =>
+    s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
   | some (.boostedThisTurn n) => decide (n ≤ s.boostsThisTurn.count p)
   | some _ => false
 
@@ -2621,6 +2625,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       weaponHitsThisTurn := []
       attackActionHitsThisTurn := []
       nonAttackActionsThisTurn := []
+      attackActionCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
       arcaneDamageThisTurn := []
       attacksThisTurn := []

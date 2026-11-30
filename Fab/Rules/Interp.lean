@@ -176,6 +176,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | some z => (s.zone z).isEmpty
     | none => false
   | .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains ctrl
+  | .attackAndNonAttackActionPlayedThisTurn =>
+    s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.contains ctrl
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
@@ -1137,7 +1139,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .gainLife pref n =>
     let target := evalPlayerRef s ctrl pref
-    let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
+    let amt := if s.hasActionPhaseEffect target .cantGainLife then 0
+      else clampNonNeg (evalNumExpr s ctrl env n (some src))
     let events := if amt = 0 then [] else [.lifeGained target amt]
     (s.setLife target (s.lifeOf target + Int.ofNat amt), events, [])
   | .loseLife pref n =>
@@ -2294,6 +2297,7 @@ def declaredAttackStillMatches (s : GameState) (src : ObjId) (link : ChainLink) 
 def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (PlayerRef × EffectOp) :=
   match scope, mod with
   | .hero player, .cantDrawCards => some (player, .cantDrawCards)
+  | .hero player, .cantGainLife => some (player, .cantGainLife)
   | .playerActionsAndAttacks player, .cantGainGoAgain => some (player, .cantGainGoAgain)
   | .playerActionsAndAttacks player, .limitActions count => some (player, .limitActions count)
   | _, _ => none
