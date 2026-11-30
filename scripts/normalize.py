@@ -155,6 +155,12 @@ def extract_keywords(card: dict) -> list[dict]:
     raw_kws = card.get("card_keywords") or []
     result: list[dict] = []
 
+    # The source splits comma-separated keyword headings into separate entries.
+    essence_line = next((line for line in lines if line.startswith("Essence of ") and "," in line), "")
+    fragments = [part.strip() for part in essence_line.split(",")] if essence_line else []
+    if fragments and all(part in raw_kws for part in fragments):
+        raw_kws = [essence_line if kw == fragments[0] else kw for kw in raw_kws if kw not in fragments[1:]]
+
     for kw in raw_kws:
         if kw in EFFECT_ONLY_KEYWORDS or kw == "Reload" or kw.startswith("Opt "):
             continue
@@ -195,13 +201,13 @@ def extract_keywords(card: dict) -> list[dict]:
             result.append({"kind": "spectra"})
         elif kw == "Blood Debt":
             result.append({"kind": "bloodDebt"})
-        elif kw.startswith(("Spellvoid ", "Ward ")):
+        elif kw.startswith(("Spellvoid ", "Ward ", "Heave ")):
             keyword, _, amount = kw.partition(" ")
             if not amount.isdecimal():
                 raise ValueError(f"Invalid {keyword} amount {amount!r}")
             result.append({"kind": keyword.lower(), "arg": int(amount)})
         elif kw.startswith("Essence of "):
-            names = kw.removeprefix("Essence of ").split(" and ")
+            names = re.split(r",\s*(?:and\s+)?|\s+and\s+", kw.removeprefix("Essence of "))
             result.append({"kind": "essence", "supertypes": [keyword_supertype(name) for name in names]})
         elif kw.endswith(" Fusion"):
             joiner = " and/or " if " and/or " in kw else " and "
@@ -250,7 +256,12 @@ def normalize_card(card: dict) -> dict:
     pitch = parse_opt_int(card.get("pitch"))
     color = PITCH_SUFFIX[pitch][1] if pitch in PITCH_SUFFIX else None
     printed_cost = card.get("cost")
-    variable_factor = len(printed_cost) if printed_cost in ("X", "XX") else 0
+    multiplied_cost = re.fullmatch(r"X([1-9]\d*)", str(printed_cost))
+    variable_factor = (
+        int(multiplied_cost.group(1)) if multiplied_cost
+        else len(printed_cost) if printed_cost in ("X", "XX")
+        else 0
+    )
     cost_res = 0 if variable_factor else parse_opt_int(printed_cost)
     is_action_card = "action" in card_types and "token" not in card_types
     cost = (

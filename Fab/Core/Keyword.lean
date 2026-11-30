@@ -67,6 +67,8 @@ inductive KeywordInst where
   | fusion (supertypes : List Supertype) (requiresAll : Bool)
   /-- End-phase flow cost for this supertype (CR 8.3). -/
   | channel (supertype : Supertype)
+  /-- The printed resource cost of a Heave end-phase action (CR 8.3). -/
+  | heave (resources : Nat)
   /-- Flip to back face and put into owner's hand (CR 8.3). -/
   | transcend
   /-- Split card may be played for both halves via alternative cost (CR 8.3.38). -/

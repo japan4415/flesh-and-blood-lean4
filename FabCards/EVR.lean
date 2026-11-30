@@ -1,0 +1,87 @@
+module
+
+public import FabCards.EVR.Meta
+public import FabCards.WTR
+
+@[expose] public section
+
+namespace FabCards.EVR
+
+open Fab FabCards.EVR.Meta
+
+/-- The pitched resource creates a Seismic Surge while the paid card is on the stack. -/
+def EVR_000_B : CardDef :=
+  { WTR.draftCard EVR_000_B_meta [
+    .triggered .onPitch false none none {
+      body := .prim (.createToken .controller WTR.WTR_075.id 1) }] with status := .full }
+
+/-- Rolling Thunder grants its die result to the next Brute attack. -/
+def EVR_004_R : CardDef :=
+  { WTR.draftCard EVR_004_R_meta [] (some {
+    body := .rollDie6 ⟨0⟩ .nil
+      (.grant (.nextAttack { supertypes := [.class_ .brute] }) (.addPower (.varVal ⟨0⟩)) .thisTurn) })
+    with status := .full }
+
+/-- Draw before randomly discarding. The continuation runs for a discarded card with power at least six. -/
+def withBruteDiscardTrigger (base : CardDef) (reward : ContinuousMod) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none none {
+      body := .seqL [
+        .prim (.draw .controller (.const 1)),
+        .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
+        .discardTopOfHand .controller WTR.power6Filter (.grant .self_ reward .thisChainLink) .nop ] } ]
+
+/-- Red Bare Fangs. -/
+def EVR_008_R : CardDef := { withBruteDiscardTrigger EVR_008_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Yellow Bare Fangs. -/
+def EVR_009_Y : CardDef := { withBruteDiscardTrigger EVR_009_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Blue Bare Fangs. -/
+def EVR_010_B : CardDef := { withBruteDiscardTrigger EVR_010_B_meta (.addPower (.const 2)) with status := .full }
+
+/-- Red Wild Ride. -/
+def EVR_011_R : CardDef := { withBruteDiscardTrigger EVR_011_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Yellow Wild Ride. -/
+def EVR_012_Y : CardDef := { withBruteDiscardTrigger EVR_012_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Blue Wild Ride. -/
+def EVR_013_B : CardDef := { withBruteDiscardTrigger EVR_013_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- On a successful roll, boost one future Brute attack action card. -/
+def badBeats (base : CardDef) (threshold : Nat) : CardDef :=
+  let bruteAttack := { CardFilter.attackAction with supertypes := [.class_ .brute] }
+  let reward := Effect.grant (.nextCardPlayed bruteAttack) (.addPower (.const 5)) .thisTurn
+  WTR.draftCard base [] (some { body := .rollDie6 ⟨0⟩ (.cons threshold 6 reward .nil) .nop })
+
+/-- Red Bad Beats. -/
+def EVR_014_R : CardDef := { badBeats EVR_014_R_meta 4 with status := .full }
+
+/-- Yellow Bad Beats. -/
+def EVR_015_Y : CardDef := { badBeats EVR_015_Y_meta 5 with status := .full }
+
+/-- Blue Bad Beats. -/
+def EVR_016_B : CardDef := { badBeats EVR_016_B_meta 6 with status := .full }
+
+/-- Red Macho Grande uses the standard Dominate rule. -/
+def EVR_027_R : CardDef := { EVR_027_R_meta with status := .full }
+
+/-- Yellow Macho Grande uses the standard Dominate rule. -/
+def EVR_028_Y : CardDef := { EVR_028_Y_meta with status := .full }
+
+/-- Blue Macho Grande uses the standard Dominate rule. -/
+def EVR_029_B : CardDef := { EVR_029_B_meta with status := .full }
+
+/-- Card definitions with behavior available in the simulation database. -/
+def overrides : List CardDef :=
+  [EVR_000_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
+   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_027_R, EVR_028_Y, EVR_029_B]
+
+/-- Logical cards first printed in Everfest. -/
+def evrCards : List CardDef :=
+  Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
+
+end FabCards.EVR
+
+end

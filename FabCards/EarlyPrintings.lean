@@ -4,6 +4,7 @@ public import Fab.Core.Ids
 public import FabCards.CRU.Meta
 public import FabCards.MON.Meta
 public import FabCards.ELE.Meta
+public import FabCards.EVR.Meta
 
 /-!
 # Early printings
@@ -563,7 +564,60 @@ def earlyPrintingCardId? : String → Option CardId
   | "LGS078" => some ⟨"ELE_028_R"⟩
   | "XXX011" => some ⟨"ELE_062"⟩
   | "XXX012" => some ⟨"ELE_063"⟩
+  -- Everfest event and promotional printings.
+  | "FAB055" => some ⟨"CRU_197"⟩
+  | "FAB056" => some ⟨"EVR_195"⟩
+  | "FAB057" => some ⟨"EVR_063_R"⟩
+  | "FAB058" => some ⟨"EVR_173_R"⟩
+  | "FAB059" => some ⟨"EVR_174_Y"⟩
+  | "FAB060" => some ⟨"EVR_175_B"⟩
+  | "FAB061" => some ⟨"WTR_040"⟩
+  | "FAB062" => some ⟨"WTR_115"⟩
+  | "FAB063" => some ⟨"WTR_152"⟩
+  | "FAB064" => some ⟨"WTR_153"⟩
+  | "FAB065" => some ⟨"WTR_154"⟩
+  | "FAB066" => some ⟨"ARC_151"⟩
+  | "FAB067" => some ⟨"ARC_154"⟩
+  | "FAB068" => some ⟨"ARC_155"⟩
+  | "FAB069" => some ⟨"ARC_156"⟩
+  | "FAB070" => some ⟨"ARC_157"⟩
+  | "FAB071" => some ⟨"ARC_158"⟩
+  | "FAB072" => some ⟨"MON_188"⟩
+  | "FAB073" => some ⟨"CRU_081"⟩
+  | "FAB074" => some ⟨"CRU_179"⟩
+  | "FAB075" => some ⟨"ELE_034"⟩
+  | "FAB076" => some ⟨"EVR_020"⟩
+  | "FAB077" => some ⟨"EVR_086"⟩
+  | "FAB078" => some ⟨"EVR_018"⟩
+  | "HER051" => some ⟨"EVR_019"⟩
+  | "HER052" => some ⟨"EVR_120"⟩
+  | "HER053" => some ⟨"EVR_085"⟩
+  | "HER054" => some ⟨"WTR_002"⟩
+  | "HER055" => some ⟨"WTR_039"⟩
+  | "HER056" => some ⟨"WTR_077"⟩
+  | "HER057" => some ⟨"WTR_114"⟩
+  | "LGS079" => some ⟨"ELE_073_R"⟩
+  | "LGS080" => some ⟨"ELE_103_R"⟩
+  | "LGS081" => some ⟨"ELE_104_Y"⟩
+  | "LGS082" => some ⟨"ELE_105_B"⟩
+  | "LGS083" => some ⟨"WTR_224_Y"⟩
+  | "LGS084" => some ⟨"EVR_161_R"⟩
+  | "LGS085" => some ⟨"EVR_162_Y"⟩
+  | "LGS086" => some ⟨"EVR_163_B"⟩
+  | "LGS087" => some ⟨"EVR_027_R"⟩
+  | "LGS088" => some ⟨"EVR_028_Y"⟩
+  | "LGS089" => some ⟨"EVR_029_B"⟩
+  | "LGS090" => some ⟨"EVR_125_R"⟩
+  | "LGS091" => some ⟨"EVR_126_Y"⟩
+  | "LGS092" => some ⟨"EVR_127_B"⟩
+  | "LGS093" => some ⟨"EVR_141_B"⟩
+  | "LGS094" => some ⟨"EVR_142_B"⟩
+  | "LGS095" => some ⟨"EVR_143_B"⟩
+  | "LGS096" => some ⟨"EVR_091_R"⟩
+  | "LGS097" => some ⟨"EVR_092_Y"⟩
+  | "LGS098" => some ⟨"EVR_093_B"⟩
   | number => CRU.Meta.printingCardId? number <|> MON.Meta.printingCardId? number <|> ELE.Meta.printingCardId? number
+      <|> EVR.Meta.printingCardId? number
 
 end FabCards
 

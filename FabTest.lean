@@ -100,6 +100,8 @@ public import FabTest.EleClassRangerHitSimulations
 public import FabTest.EleClassRunebladeWeaponSimulations
 public import FabTest.EleClassRunebladeReactionSimulations
 public import FabTest.EleGenericEquipmentSimulations
+public import FabTest.EvrCatalog
+public import FabTest.EvrOpeningSimulations
 
 /-!
 # FabTest

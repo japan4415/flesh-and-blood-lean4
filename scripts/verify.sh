@@ -30,6 +30,8 @@ uv run --no-project scripts/gen_lean.py --check \
 uv run --no-project scripts/gen_lean.py --check \
   --in data/normalized/ele_cards.json --out FabCards/ELE/Meta.lean
 
+uv run --no-project scripts/gen_lean.py --check --in data/normalized/evr_cards.json --out FabCards/EVR/Meta.lean
+
 step "5/5 rule citations"
 uv run --no-project scripts/cr_citations.py
 
