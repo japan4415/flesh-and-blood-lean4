@@ -1,0 +1,8194 @@
+{
+  "source_repo": "the-fab-cube/flesh-and-blood-cards",
+  "source_commit": "cd479c9876a97bed142e4963ce7f84e747f3c976",
+  "set_code": "CRU",
+  "card_count": 194,
+  "printing_count": 198,
+  "cards": [
+    {
+      "card_id": "CRU_000_B",
+      "unique_id": "pkMGCRh9fDT98dRgnQF8W",
+      "primary_print_id": "CRU000",
+      "name": "Arknight Shard",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "resource"
+      ],
+      "subtypes": [
+        "gem"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "legendary"
+        },
+        {
+          "kind": "specialization",
+          "arg": "Viserai"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Runeblade Resource - Gem",
+      "text_hash": "5e5cc58daa5f",
+      "printing_ids": [
+        "CRU000"
+      ]
+    },
+    {
+      "card_id": "CRU_001",
+      "unique_id": "wr9wBtTWwRrPrdhCRHCdN",
+      "primary_print_id": "CRU001",
+      "name": "Rhinar, Reckless Rampage",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARR",
+        "CRU",
+        "HER",
+        "HVY",
+        "RNR",
+        "WIN",
+        "WTR"
+      ],
+      "type_text": "Brute Hero",
+      "text_hash": "4085dbbaaf73",
+      "printing_ids": [
+        "CRU001"
+      ],
+      "reprint_of": "WTR_001"
+    },
+    {
+      "card_id": "CRU_002",
+      "unique_id": "NcQMQ79gb9P7CTMfWfBz8",
+      "primary_print_id": "CRU002",
+      "name": "Kayo, Berserker Runt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 19,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER"
+      ],
+      "type_text": "Brute Hero - Young",
+      "text_hash": "a22c84c0536f",
+      "printing_ids": [
+        "CRU002"
+      ]
+    },
+    {
+      "card_id": "CRU_003",
+      "unique_id": "QT8JfjzmzqRR9MWgtgPLR",
+      "primary_print_id": "CRU003",
+      "name": "Romping Club",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "club",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 4,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARR",
+        "CRU",
+        "FAB",
+        "LGS",
+        "RNR",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Brute Weapon - Club (2H)",
+      "text_hash": "1ee0b9fd5097",
+      "printing_ids": [
+        "CRU003"
+      ],
+      "reprint_of": "WTR_003"
+    },
+    {
+      "card_id": "CRU_004",
+      "unique_id": "PRzqJ97HHdM6f8bLKhGzQ",
+      "primary_print_id": "CRU004",
+      "name": "Mandible Claw",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "claw",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AKO",
+        "CRU",
+        "HVY",
+        "RHI",
+        "SKA"
+      ],
+      "type_text": "Brute Weapon - Claw (1H)",
+      "text_hash": "6254c537125b",
+      "printing_ids": [
+        "CRU004",
+        "CRU005"
+      ]
+    },
+    {
+      "card_id": "CRU_006",
+      "unique_id": "dQB8pPfdFTDkKJwz9LQbD",
+      "primary_print_id": "CRU006",
+      "name": "Skullhorn",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB"
+      ],
+      "type_text": "Brute Equipment - Head",
+      "text_hash": "f948b2d3f96a",
+      "printing_ids": [
+        "CRU006"
+      ]
+    },
+    {
+      "card_id": "CRU_007_Y",
+      "unique_id": "dHNcBPjwggj8GdFnqbkrD",
+      "primary_print_id": "CRU007",
+      "name": "Beast Within",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARR",
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "93e0e3d51e59",
+      "printing_ids": [
+        "CRU007"
+      ]
+    },
+    {
+      "card_id": "CRU_008_R",
+      "unique_id": "dGqFDHg9FqzfbDcNcLPtP",
+      "primary_print_id": "CRU008",
+      "name": "Massacre",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARR",
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "75d65ae1c967",
+      "printing_ids": [
+        "CRU008"
+      ]
+    },
+    {
+      "card_id": "CRU_009_Y",
+      "unique_id": "g6JbT9QmdqT8nQwH8cFCh",
+      "primary_print_id": "CRU009",
+      "name": "Argh... Smash!",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action",
+      "text_hash": "140abca513e1",
+      "printing_ids": [
+        "CRU009"
+      ]
+    },
+    {
+      "card_id": "CRU_010_R",
+      "unique_id": "pRffgdg8BcqHjP9FfppLP",
+      "primary_print_id": "CRU010",
+      "name": "Barraging Big Horn",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "29e6ff0e65df",
+      "printing_ids": [
+        "CRU010"
+      ]
+    },
+    {
+      "card_id": "CRU_011_Y",
+      "unique_id": "6FM8BWrmKQJMQThd8DB9L",
+      "primary_print_id": "CRU011",
+      "name": "Barraging Big Horn",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "29e6ff0e65df",
+      "printing_ids": [
+        "CRU011"
+      ]
+    },
+    {
+      "card_id": "CRU_012_B",
+      "unique_id": "LwtnWk9MBzHk9TK6MrMJt",
+      "primary_print_id": "CRU012",
+      "name": "Barraging Big Horn",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "29e6ff0e65df",
+      "printing_ids": [
+        "CRU012"
+      ]
+    },
+    {
+      "card_id": "CRU_013_R",
+      "unique_id": "8zzHWnJ8WdM8HtWn7FFCF",
+      "primary_print_id": "CRU013",
+      "name": "Predatory Assault",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "f39ef600c6f0",
+      "printing_ids": [
+        "CRU013"
+      ]
+    },
+    {
+      "card_id": "CRU_014_Y",
+      "unique_id": "dzkNcddzgqbwg8k6KmD8c",
+      "primary_print_id": "CRU014",
+      "name": "Predatory Assault",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "f39ef600c6f0",
+      "printing_ids": [
+        "CRU014"
+      ]
+    },
+    {
+      "card_id": "CRU_015_B",
+      "unique_id": "WRkGPfTHMdgBnGtNpBhnp",
+      "primary_print_id": "CRU015",
+      "name": "Predatory Assault",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "f39ef600c6f0",
+      "printing_ids": [
+        "CRU015"
+      ]
+    },
+    {
+      "card_id": "CRU_016_R",
+      "unique_id": "FDktk7t9NkNdLDQQhCPBR",
+      "primary_print_id": "CRU016",
+      "name": "Riled Up",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "0b8ccb262724",
+      "printing_ids": [
+        "CRU016"
+      ]
+    },
+    {
+      "card_id": "CRU_017_Y",
+      "unique_id": "B9HmMb6jB9M8kWFLH86fT",
+      "primary_print_id": "CRU017",
+      "name": "Riled Up",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "0b8ccb262724",
+      "printing_ids": [
+        "CRU017"
+      ]
+    },
+    {
+      "card_id": "CRU_018_B",
+      "unique_id": "gnjKkBhQtpnDgQ6Q6KD9G",
+      "primary_print_id": "CRU018",
+      "name": "Riled Up",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AKO",
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "0b8ccb262724",
+      "printing_ids": [
+        "CRU018"
+      ]
+    },
+    {
+      "card_id": "CRU_019_R",
+      "unique_id": "GJdjP8QBqTFjbpwD7fKkf",
+      "primary_print_id": "CRU019",
+      "name": "Swing Fist, Think Later",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "b73264a77195",
+      "printing_ids": [
+        "CRU019"
+      ]
+    },
+    {
+      "card_id": "CRU_020_Y",
+      "unique_id": "NKnCpDpncwNQcfJrqTLPz",
+      "primary_print_id": "CRU020",
+      "name": "Swing Fist, Think Later",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "b73264a77195",
+      "printing_ids": [
+        "CRU020"
+      ]
+    },
+    {
+      "card_id": "CRU_021_B",
+      "unique_id": "FtFNN8f6NTbJtkPNGMmfJ",
+      "primary_print_id": "CRU021",
+      "name": "Swing Fist, Think Later",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "brute"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Brute Action - Attack",
+      "text_hash": "b73264a77195",
+      "printing_ids": [
+        "CRU021"
+      ]
+    },
+    {
+      "card_id": "CRU_022",
+      "unique_id": "NtLDgPBR7HqDqhDzJMHmk",
+      "primary_print_id": "CRU022",
+      "name": "Bravo, Showstopper",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "CRU",
+        "HER",
+        "WIN",
+        "WTR"
+      ],
+      "type_text": "Guardian Hero",
+      "text_hash": "a577a28e8a8f",
+      "printing_ids": [
+        "CRU022"
+      ],
+      "reprint_of": "WTR_038"
+    },
+    {
+      "card_id": "CRU_023",
+      "unique_id": "BFWbnQjgKgRBjw88jK8KH",
+      "primary_print_id": "CRU023",
+      "name": "Anothos",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "hammer",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 4,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "CRU",
+        "FAB",
+        "LGS",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Guardian Weapon - Hammer (2H)",
+      "text_hash": "b97e5734db23",
+      "printing_ids": [
+        "CRU023"
+      ],
+      "reprint_of": "WTR_040"
+    },
+    {
+      "card_id": "CRU_024",
+      "unique_id": "TGJ8mNQ6DnfnLqzH7WMFg",
+      "primary_print_id": "CRU024",
+      "name": "Sledge of Anvilheim",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "hammer",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 6,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB",
+        "SBR"
+      ],
+      "type_text": "Guardian Weapon - Hammer (2H)",
+      "text_hash": "47f2da9ed4ae",
+      "printing_ids": [
+        "CRU024"
+      ]
+    },
+    {
+      "card_id": "CRU_025",
+      "unique_id": "DbpdPtLqk9zqfp6bdQTP6",
+      "primary_print_id": "CRU025",
+      "name": "Crater Fist",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB"
+      ],
+      "type_text": "Guardian Equipment - Arms",
+      "text_hash": "c635d1d48e8d",
+      "printing_ids": [
+        "CRU025"
+      ]
+    },
+    {
+      "card_id": "CRU_026_R",
+      "unique_id": "q7GfHcHBpWqCbtghcpnTj",
+      "primary_print_id": "CRU026",
+      "name": "Mangle",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AJV",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "b1466f0cd3ad",
+      "printing_ids": [
+        "CRU026"
+      ]
+    },
+    {
+      "card_id": "CRU_027_Y",
+      "unique_id": "WjTbCjjCgPncF9w7WH9Q8",
+      "primary_print_id": "CRU027",
+      "name": "Righteous Cleansing",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 7
+      },
+      "power": 10,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "4c35836da905",
+      "printing_ids": [
+        "CRU027"
+      ]
+    },
+    {
+      "card_id": "CRU_028_B",
+      "unique_id": "6nBW69HNQRGM7mpMzNCGB",
+      "primary_print_id": "CRU028",
+      "name": "Stamp Authority",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "bc949f4b4732",
+      "printing_ids": [
+        "CRU028"
+      ]
+    },
+    {
+      "card_id": "CRU_029_R",
+      "unique_id": "7rNHHrKTMQDhQdp6tgKhD",
+      "primary_print_id": "CRU029",
+      "name": "Towering Titan",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 9
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "df6b8a06ed68",
+      "printing_ids": [
+        "CRU029"
+      ]
+    },
+    {
+      "card_id": "CRU_030_Y",
+      "unique_id": "6QjFBg8DFzJBbLNmzKjPj",
+      "primary_print_id": "CRU030",
+      "name": "Towering Titan",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 9
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "a7a10ca8e7b1",
+      "printing_ids": [
+        "CRU030"
+      ]
+    },
+    {
+      "card_id": "CRU_031_B",
+      "unique_id": "dDJjK9RbrTTMp7cBkgdqJ",
+      "primary_print_id": "CRU031",
+      "name": "Towering Titan",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 9
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "cc7557a848c4",
+      "printing_ids": [
+        "CRU031"
+      ]
+    },
+    {
+      "card_id": "CRU_032_R",
+      "unique_id": "qh8pckPwPHDHtPFj7tztn",
+      "primary_print_id": "CRU032",
+      "name": "Crush the Weak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "63232baaf650",
+      "printing_ids": [
+        "CRU032"
+      ]
+    },
+    {
+      "card_id": "CRU_033_Y",
+      "unique_id": "M8JWqJCWzWJWnbKQ7BjG6",
+      "primary_print_id": "CRU033",
+      "name": "Crush the Weak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "MPG"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "63232baaf650",
+      "printing_ids": [
+        "CRU033"
+      ]
+    },
+    {
+      "card_id": "CRU_034_B",
+      "unique_id": "m76gcHbBbBpjQnJgHpbQq",
+      "primary_print_id": "CRU034",
+      "name": "Crush the Weak",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "63232baaf650",
+      "printing_ids": [
+        "CRU034"
+      ]
+    },
+    {
+      "card_id": "CRU_035_R",
+      "unique_id": "fzzJk9PmQWWNpWN9qWHCH",
+      "primary_print_id": "CRU035",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 8,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "SBR"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "CRU035"
+      ]
+    },
+    {
+      "card_id": "CRU_036_Y",
+      "unique_id": "NQtBMGcTc8mwL9Whpm6RQ",
+      "primary_print_id": "CRU036",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 7,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "CRU036"
+      ]
+    },
+    {
+      "card_id": "CRU_037_B",
+      "unique_id": "hTcPj7fQfqChgCnpMCDPB",
+      "primary_print_id": "CRU037",
+      "name": "Chokeslam",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "crush"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPG",
+        "SBR",
+        "TCC"
+      ],
+      "type_text": "Guardian Action - Attack",
+      "text_hash": "1659d797dc80",
+      "printing_ids": [
+        "CRU037"
+      ]
+    },
+    {
+      "card_id": "CRU_038_R",
+      "unique_id": "jd9pfjNMhtjPhWPKqdnpg",
+      "primary_print_id": "CRU038",
+      "name": "Emerging Dominance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "690bf185026b",
+      "printing_ids": [
+        "CRU038"
+      ]
+    },
+    {
+      "card_id": "CRU_039_Y",
+      "unique_id": "dBh9zHWmcNHhCHBJjcNWQ",
+      "primary_print_id": "CRU039",
+      "name": "Emerging Dominance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "b4811d848ae5",
+      "printing_ids": [
+        "CRU039"
+      ]
+    },
+    {
+      "card_id": "CRU_040_B",
+      "unique_id": "RdftGrd8H6WJCkTPtNtGD",
+      "primary_print_id": "CRU040",
+      "name": "Emerging Dominance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Guardian Action - Aura",
+      "text_hash": "c521e7fb3150",
+      "printing_ids": [
+        "CRU040"
+      ]
+    },
+    {
+      "card_id": "CRU_041_R",
+      "unique_id": "nQ7gd6zCtctmGrkMDnKGk",
+      "primary_print_id": "CRU041",
+      "name": "Blessing of Serenity",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "74af94e64883",
+      "printing_ids": [
+        "CRU041"
+      ]
+    },
+    {
+      "card_id": "CRU_042_Y",
+      "unique_id": "fjQgK6kHbkD6TGbRzJDGf",
+      "primary_print_id": "CRU042",
+      "name": "Blessing of Serenity",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "958301e20aaa",
+      "printing_ids": [
+        "CRU042"
+      ]
+    },
+    {
+      "card_id": "CRU_043_B",
+      "unique_id": "hrDjqDGGDc8QBdbwpgKzH",
+      "primary_print_id": "CRU043",
+      "name": "Blessing of Serenity",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Guardian Instant",
+      "text_hash": "06e5bb3dff93",
+      "printing_ids": [
+        "CRU043"
+      ]
+    },
+    {
+      "card_id": "CRU_044",
+      "unique_id": "Rf8CHpzmhJNppCtDDKWDm",
+      "primary_print_id": "CRU044",
+      "name": "Seismic Surge",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "guardian"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AJV",
+        "BDD",
+        "CRU",
+        "DTD",
+        "ELE",
+        "EVR",
+        "FAB",
+        "MPG",
+        "OLD",
+        "SBR",
+        "SMP",
+        "WTR"
+      ],
+      "type_text": "Guardian Token - Aura",
+      "text_hash": "a1c351a3f215",
+      "printing_ids": [
+        "CRU044"
+      ],
+      "reprint_of": "WTR_075"
+    },
+    {
+      "card_id": "CRU_045",
+      "unique_id": "nM8BHGHd9qLGTPgwtWzkJ",
+      "primary_print_id": "CRU045",
+      "name": "Katsu, the Wanderer",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER",
+        "KSU",
+        "OUT",
+        "WIN",
+        "WTR"
+      ],
+      "type_text": "Ninja Hero",
+      "text_hash": "7d60c9b75eaa",
+      "printing_ids": [
+        "CRU045"
+      ],
+      "reprint_of": "WTR_076"
+    },
+    {
+      "card_id": "CRU_046",
+      "unique_id": "GCRQMpBtqBHWrk68GqnGP",
+      "primary_print_id": "CRU046",
+      "name": "Ira, Crimson Haze",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Hero - Young",
+      "text_hash": "f827944d97aa",
+      "printing_ids": [
+        "CRU046"
+      ],
+      "reprint_of": "IRA_001"
+    },
+    {
+      "card_id": "CRU_047",
+      "unique_id": "HT8r8mg8rHmbWJthCFHfH",
+      "primary_print_id": "CRU047",
+      "name": "Benji, the Piercing Wind",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 17,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BEN",
+        "CRU",
+        "HER",
+        "OUT",
+        "PEN"
+      ],
+      "type_text": "Ninja Hero - Young",
+      "text_hash": "9a198be3b6e5",
+      "printing_ids": [
+        "CRU047"
+      ]
+    },
+    {
+      "card_id": "CRU_048",
+      "unique_id": "gTNzqJLcQhkLkhBwKrpBQ",
+      "primary_print_id": "CRU048",
+      "name": "Harmonized Kodachi",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "dagger",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BEN",
+        "CRU",
+        "FAB",
+        "KAT",
+        "KSU",
+        "LGS",
+        "OUT",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Ninja Weapon - Dagger (1H)",
+      "text_hash": "984e6e65a046",
+      "printing_ids": [
+        "CRU048",
+        "CRU049"
+      ],
+      "reprint_of": "WTR_078"
+    },
+    {
+      "card_id": "CRU_050",
+      "unique_id": "FfRMHD8fbLP7FjLJdmbtM",
+      "primary_print_id": "CRU050",
+      "name": "Edge of Autumn",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "CRU",
+        "FAB",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Weapon - Sword (2H)",
+      "text_hash": "3e85ed370fbc",
+      "printing_ids": [
+        "CRU050"
+      ],
+      "reprint_of": "IRA_002"
+    },
+    {
+      "card_id": "CRU_051",
+      "unique_id": "DC8RfMDzMnthBkWJgmWpQ",
+      "primary_print_id": "CRU051",
+      "name": "Zephyr Needle",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "dagger",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Weapon - Dagger (1H)",
+      "text_hash": "62929b16333a",
+      "printing_ids": [
+        "CRU051",
+        "CRU052"
+      ]
+    },
+    {
+      "card_id": "CRU_053",
+      "unique_id": "LQFQqtHDnRNhPQ6GP8z9j",
+      "primary_print_id": "CRU053",
+      "name": "Breeze Rider Boots",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "battleworn"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Equipment - Legs",
+      "text_hash": "59fa0e3f34ed",
+      "printing_ids": [
+        "CRU053"
+      ]
+    },
+    {
+      "card_id": "CRU_054_B",
+      "unique_id": "PHz8kWCt6rw6Q6jMgbdQC",
+      "primary_print_id": "CRU054",
+      "name": "Find Center",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "db0dd9a80e15",
+      "printing_ids": [
+        "CRU054"
+      ]
+    },
+    {
+      "card_id": "CRU_055_Y",
+      "unique_id": "9QkzLM66JjHbrMD9M6KDf",
+      "primary_print_id": "CRU055",
+      "name": "Flood of Force",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "0fc94c92c57e",
+      "printing_ids": [
+        "CRU055"
+      ]
+    },
+    {
+      "card_id": "CRU_056_R",
+      "unique_id": "j8jNwqCDtMqHPbCrnLcbf",
+      "primary_print_id": "CRU056",
+      "name": "Heron's Flight",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "6f3bb7f43f1a",
+      "printing_ids": [
+        "CRU056"
+      ]
+    },
+    {
+      "card_id": "CRU_057_R",
+      "unique_id": "b9Hw6NhDgfdQWLDQffTPC",
+      "primary_print_id": "CRU057",
+      "name": "Crane Dance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "85822fe8ffc1",
+      "printing_ids": [
+        "CRU057"
+      ]
+    },
+    {
+      "card_id": "CRU_058_Y",
+      "unique_id": "hdwcfGdrfcJ9bK78tPgRW",
+      "primary_print_id": "CRU058",
+      "name": "Crane Dance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "85822fe8ffc1",
+      "printing_ids": [
+        "CRU058"
+      ]
+    },
+    {
+      "card_id": "CRU_059_B",
+      "unique_id": "KWNMNMjTzTQMRK7FF9J6T",
+      "primary_print_id": "CRU059",
+      "name": "Crane Dance",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "85822fe8ffc1",
+      "printing_ids": [
+        "CRU059"
+      ]
+    },
+    {
+      "card_id": "CRU_060_R",
+      "unique_id": "wmN6kmKhktkmfhWtqLmHm",
+      "primary_print_id": "CRU060",
+      "name": "Rushing River",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "236bd6c79e65",
+      "printing_ids": [
+        "CRU060"
+      ]
+    },
+    {
+      "card_id": "CRU_061_Y",
+      "unique_id": "cdcnJRkcCzJkDmb7NwnPQ",
+      "primary_print_id": "CRU061",
+      "name": "Rushing River",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "236bd6c79e65",
+      "printing_ids": [
+        "CRU061"
+      ]
+    },
+    {
+      "card_id": "CRU_062_B",
+      "unique_id": "tMDDnhBrcpCL8c9MW7BgC",
+      "primary_print_id": "CRU062",
+      "name": "Rushing River",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "combo"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "236bd6c79e65",
+      "printing_ids": [
+        "CRU062"
+      ]
+    },
+    {
+      "card_id": "CRU_063_R",
+      "unique_id": "fRMpqdL8MjMKkPq9rG8J8",
+      "primary_print_id": "CRU063",
+      "name": "Flying Kick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "ASR",
+        "CRU",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "baa93c760dd4",
+      "printing_ids": [
+        "CRU063"
+      ],
+      "reprint_of": "IRA_007_R"
+    },
+    {
+      "card_id": "CRU_064_Y",
+      "unique_id": "R7RwbN6Gw8g79hw7wwPMf",
+      "primary_print_id": "CRU064",
+      "name": "Flying Kick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "baa93c760dd4",
+      "printing_ids": [
+        "CRU064"
+      ]
+    },
+    {
+      "card_id": "CRU_065_B",
+      "unique_id": "MCtGBgjzJWb8rPmNPTDWp",
+      "primary_print_id": "CRU065",
+      "name": "Flying Kick",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "ASR",
+        "CRU",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "baa93c760dd4",
+      "printing_ids": [
+        "CRU065"
+      ]
+    },
+    {
+      "card_id": "CRU_066_R",
+      "unique_id": "DH8zBCdjRpQmLKgbnRF8q",
+      "primary_print_id": "CRU066",
+      "name": "Soulbead Strike",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "238a774274a1",
+      "printing_ids": [
+        "CRU066"
+      ]
+    },
+    {
+      "card_id": "CRU_067_Y",
+      "unique_id": "gz8JNPJGQNgq66jKkBzbD",
+      "primary_print_id": "CRU067",
+      "name": "Soulbead Strike",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "238a774274a1",
+      "printing_ids": [
+        "CRU067"
+      ]
+    },
+    {
+      "card_id": "CRU_068_B",
+      "unique_id": "DFrMBQFPRf7hTrcCwrRKd",
+      "primary_print_id": "CRU068",
+      "name": "Soulbead Strike",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "BEN",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "238a774274a1",
+      "printing_ids": [
+        "CRU068"
+      ]
+    },
+    {
+      "card_id": "CRU_069_R",
+      "unique_id": "9F67fMDKzMkLMJFr7GN67",
+      "primary_print_id": "CRU069",
+      "name": "Torrent of Tempo",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "CRU",
+        "IRA"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "238a774274a1",
+      "printing_ids": [
+        "CRU069"
+      ],
+      "reprint_of": "IRA_006_R"
+    },
+    {
+      "card_id": "CRU_070_Y",
+      "unique_id": "TR8gpGqrWD7JrKtjMqKbJ",
+      "primary_print_id": "CRU070",
+      "name": "Torrent of Tempo",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "238a774274a1",
+      "printing_ids": [
+        "CRU070"
+      ]
+    },
+    {
+      "card_id": "CRU_071_B",
+      "unique_id": "hRbLKmtGT7DJQqr9Q7MNN",
+      "primary_print_id": "CRU071",
+      "name": "Torrent of Tempo",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "CRU"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "238a774274a1",
+      "printing_ids": [
+        "CRU071"
+      ]
+    },
+    {
+      "card_id": "CRU_072_Y",
+      "unique_id": "HQPwgkmgJzK6ncfgQ7QBC",
+      "primary_print_id": "CRU072",
+      "name": "Bittering Thorns",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "IRA",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "8ddf509893c8",
+      "printing_ids": [
+        "CRU072"
+      ],
+      "reprint_of": "IRA_005_Y"
+    },
+    {
+      "card_id": "CRU_073_Y",
+      "unique_id": "zKtm8BQzLMCwJRgqcGLNm",
+      "primary_print_id": "CRU073",
+      "name": "Salt the Wound",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BEN",
+        "CRU",
+        "IRA",
+        "SFA",
+        "TCC"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "275ad12722c6",
+      "printing_ids": [
+        "CRU073"
+      ],
+      "reprint_of": "IRA_004_Y"
+    },
+    {
+      "card_id": "CRU_074_Y",
+      "unique_id": "w98kfFNz9prGgmD88ptJR",
+      "primary_print_id": "CRU074",
+      "name": "Whirling Mist Blossom",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "specialization",
+          "arg": "Ira"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASR",
+        "CRU",
+        "IRA"
+      ],
+      "type_text": "Ninja Action - Attack",
+      "text_hash": "53942e898eb6",
+      "printing_ids": [
+        "CRU074"
+      ],
+      "reprint_of": "IRA_003_Y"
+    },
+    {
+      "card_id": "CRU_075",
+      "unique_id": "HhTPF8HGRqhFbTT8HnBBh",
+      "primary_print_id": "CRU075",
+      "name": "Zen State",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ninja"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB",
+        "JDG",
+        "MST"
+      ],
+      "type_text": "Ninja Token - Aura",
+      "text_hash": "26d1b89a5b79",
+      "printing_ids": [
+        "CRU075"
+      ]
+    },
+    {
+      "card_id": "CRU_076",
+      "unique_id": "Djhg6DMpCpFHD9rcPNFrN",
+      "primary_print_id": "CRU076",
+      "name": "Dorinthea Ironsong",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER",
+        "TEA",
+        "WIN",
+        "WTR"
+      ],
+      "type_text": "Warrior Hero",
+      "text_hash": "9a2e0b2f837a",
+      "printing_ids": [
+        "CRU076"
+      ],
+      "reprint_of": "WTR_113"
+    },
+    {
+      "card_id": "CRU_077",
+      "unique_id": "wWmP8RJRq7MWk7kBh9q7w",
+      "primary_print_id": "CRU077",
+      "name": "Kassai, Cintari Sellsword",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER",
+        "PEN"
+      ],
+      "type_text": "Warrior Hero - Young",
+      "text_hash": "54e7110011e0",
+      "printing_ids": [
+        "CRU077"
+      ]
+    },
+    {
+      "card_id": "CRU_078",
+      "unique_id": "NDjHqNJrckK6pjK7LwfMW",
+      "primary_print_id": "CRU078",
+      "name": "Dawnblade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB",
+        "LGS",
+        "MPW",
+        "SDO",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Warrior Weapon - Sword (2H)",
+      "text_hash": "63a29a97eeb4",
+      "printing_ids": [
+        "CRU078"
+      ],
+      "reprint_of": "WTR_115"
+    },
+    {
+      "card_id": "CRU_079",
+      "unique_id": "PpwQBBjqmBbgBrKMPbbBr",
+      "primary_print_id": "CRU079",
+      "name": "Cintari Saber",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "oneHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB",
+        "HVY",
+        "KSI",
+        "OLA"
+      ],
+      "type_text": "Warrior Weapon - Sword (1H)",
+      "text_hash": "819775ec625c",
+      "printing_ids": [
+        "CRU079",
+        "CRU080"
+      ]
+    },
+    {
+      "card_id": "CRU_081",
+      "unique_id": "cH7LdkrKdFnjP7PLwFDhD",
+      "primary_print_id": "CRU081",
+      "name": "Courage of Bladehold",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB"
+      ],
+      "type_text": "Warrior Equipment - Chest",
+      "text_hash": "913fbef1c45f",
+      "printing_ids": [
+        "CRU081"
+      ]
+    },
+    {
+      "card_id": "CRU_082_Y",
+      "unique_id": "hcrwmGkbzW8zBft77cKpj",
+      "primary_print_id": "CRU082",
+      "name": "Twinning Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "9895b93fedb2",
+      "printing_ids": [
+        "CRU082"
+      ]
+    },
+    {
+      "card_id": "CRU_083_Y",
+      "unique_id": "kKGgdbFMjjhBjggrzwzkM",
+      "primary_print_id": "CRU083",
+      "name": "Unified Decree",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "f297655e324f",
+      "printing_ids": [
+        "CRU083"
+      ]
+    },
+    {
+      "card_id": "CRU_084_R",
+      "unique_id": "LKTc8bNLczk7p78FwWzTw",
+      "primary_print_id": "CRU084",
+      "name": "Spoils of War",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "3a3be07909f4",
+      "printing_ids": [
+        "CRU084"
+      ]
+    },
+    {
+      "card_id": "CRU_085_R",
+      "unique_id": "wNjKmtGB97kW7GWKRgjDt",
+      "primary_print_id": "CRU085",
+      "name": "Dauntless",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "83898c36f872",
+      "printing_ids": [
+        "CRU085"
+      ]
+    },
+    {
+      "card_id": "CRU_086_Y",
+      "unique_id": "Gntgf7CggCQKtzDBJLWLm",
+      "primary_print_id": "CRU086",
+      "name": "Dauntless",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "4f10dd34d9a1",
+      "printing_ids": [
+        "CRU086"
+      ]
+    },
+    {
+      "card_id": "CRU_087_B",
+      "unique_id": "qLMgQQ8rj8fBDQQLjLMDJ",
+      "primary_print_id": "CRU087",
+      "name": "Dauntless",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "72426414697e",
+      "printing_ids": [
+        "CRU087"
+      ]
+    },
+    {
+      "card_id": "CRU_088_R",
+      "unique_id": "gNPcP7pPgPCh6PCPBh9R8",
+      "primary_print_id": "CRU088",
+      "name": "Out for Blood",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SDO"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "88e63e2765d4",
+      "printing_ids": [
+        "CRU088"
+      ]
+    },
+    {
+      "card_id": "CRU_089_Y",
+      "unique_id": "hdBzQDmLW99WzrRmgqBcg",
+      "primary_print_id": "CRU089",
+      "name": "Out for Blood",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "DVR"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "e7764657dbb5",
+      "printing_ids": [
+        "CRU089"
+      ]
+    },
+    {
+      "card_id": "CRU_090_B",
+      "unique_id": "hmh7T87jmwTmpfdbdjBFR",
+      "primary_print_id": "CRU090",
+      "name": "Out for Blood",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "reprise"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Warrior Attack Reaction",
+      "text_hash": "aef4bf35a58e",
+      "printing_ids": [
+        "CRU090"
+      ]
+    },
+    {
+      "card_id": "CRU_091_R",
+      "unique_id": "wnrwnDFQzMQChWBt7JWtr",
+      "primary_print_id": "CRU091",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "529ce3feb9f2",
+      "printing_ids": [
+        "CRU091"
+      ]
+    },
+    {
+      "card_id": "CRU_092_Y",
+      "unique_id": "qbjpM6PbCPWjjQTfdt9TM",
+      "primary_print_id": "CRU092",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "9cfa49a53dee",
+      "printing_ids": [
+        "CRU092"
+      ]
+    },
+    {
+      "card_id": "CRU_093_B",
+      "unique_id": "gqHqnRkFrm7dmJRDf9kzJ",
+      "primary_print_id": "CRU093",
+      "name": "Hit and Run",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "DVR",
+        "MPW",
+        "SDO"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "55440bad7fd6",
+      "printing_ids": [
+        "CRU093"
+      ]
+    },
+    {
+      "card_id": "CRU_094_R",
+      "unique_id": "gNckqNrr8FBqDgGh877wQ",
+      "primary_print_id": "CRU094",
+      "name": "Push Forward",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "BOL",
+        "CRU",
+        "MPW"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "e90207e9af24",
+      "printing_ids": [
+        "CRU094"
+      ]
+    },
+    {
+      "card_id": "CRU_095_Y",
+      "unique_id": "pQfGDbkf79Rm8tnt6hLgR",
+      "primary_print_id": "CRU095",
+      "name": "Push Forward",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "7cecc769eed6",
+      "printing_ids": [
+        "CRU095"
+      ]
+    },
+    {
+      "card_id": "CRU_096_B",
+      "unique_id": "zwNPbN7wMRmNPhzmBhGLD",
+      "primary_print_id": "CRU096",
+      "name": "Push Forward",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "warrior"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Warrior Action",
+      "text_hash": "74f7b38aea69",
+      "printing_ids": [
+        "CRU096"
+      ]
+    },
+    {
+      "card_id": "CRU_097",
+      "unique_id": "n9r77QwMzdWJmnfhPLN9J",
+      "primary_print_id": "CRU097",
+      "name": "Shiyana, Diamond Gemini",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "shapeshifter"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Shapeshifter Hero - Young",
+      "text_hash": "1dd87a1e13f4",
+      "printing_ids": [
+        "CRU097"
+      ]
+    },
+    {
+      "card_id": "CRU_098",
+      "unique_id": "6CcjWGnThrTmTQFQ9zHMN",
+      "primary_print_id": "CRU098",
+      "name": "Dash, Inventor Extraordinaire",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "CRU",
+        "HER",
+        "WIN"
+      ],
+      "type_text": "Mechanologist Hero",
+      "text_hash": "2ff480400819",
+      "printing_ids": [
+        "CRU098"
+      ],
+      "reprint_of": "ARC_001"
+    },
+    {
+      "card_id": "CRU_099",
+      "unique_id": "kbdzm8R7MHCpWC79RdTGH",
+      "primary_print_id": "CRU099",
+      "name": "Data Doll MKII",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 3,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER"
+      ],
+      "type_text": "Mechanologist Hero - Young",
+      "text_hash": "4daa1ba4baf4",
+      "printing_ids": [
+        "CRU099"
+      ]
+    },
+    {
+      "card_id": "CRU_100",
+      "unique_id": "fNFqtdWLq6tCPnnwjLLWL",
+      "primary_print_id": "CRU100",
+      "name": "Teklo Plasma Pistol",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "pistol",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 2,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "CRU",
+        "FAB",
+        "LGS"
+      ],
+      "type_text": "Mechanologist Weapon - Pistol (2H)",
+      "text_hash": "dc86d1d4238e",
+      "printing_ids": [
+        "CRU100"
+      ],
+      "reprint_of": "ARC_003"
+    },
+    {
+      "card_id": "CRU_101",
+      "unique_id": "KPMtkfh8Dd6Dt9LJjGQLw",
+      "primary_print_id": "CRU101",
+      "name": "Plasma Barrel Shot",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "gun",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "variable_power": true,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SDA"
+      ],
+      "type_text": "Mechanologist Weapon - Gun (2H)",
+      "text_hash": "418cd76743dc",
+      "printing_ids": [
+        "CRU101"
+      ]
+    },
+    {
+      "card_id": "CRU_102",
+      "unique_id": "PFbLkp7H79TMzLwJfGMCp",
+      "primary_print_id": "CRU102",
+      "name": "Viziertronic Model i",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "head"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 2
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Equipment - Head",
+      "text_hash": "2766ceb09311",
+      "printing_ids": [
+        "CRU102"
+      ]
+    },
+    {
+      "card_id": "CRU_103_B",
+      "unique_id": "8hKgjhRrpGHqPGg76pzBN",
+      "primary_print_id": "CRU103",
+      "name": "Meganetic Shockwave",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "3fe00289bfd8",
+      "printing_ids": [
+        "CRU103"
+      ]
+    },
+    {
+      "card_id": "CRU_104_Y",
+      "unique_id": "6j7RrdTPfczH7PhHm8Brq",
+      "primary_print_id": "CRU104",
+      "name": "Absorption Dome",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Item",
+      "text_hash": "7b491ab16cef",
+      "printing_ids": [
+        "CRU104"
+      ]
+    },
+    {
+      "card_id": "CRU_105_R",
+      "unique_id": "rmdHP7ttKz7NqLwwwGGKg",
+      "primary_print_id": "CRU105",
+      "name": "Plasma Purifier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Item",
+      "text_hash": "4e66106d0a90",
+      "printing_ids": [
+        "CRU105"
+      ]
+    },
+    {
+      "card_id": "CRU_106_R",
+      "unique_id": "7wmJfzLNM6WKW6wNGtTkN",
+      "primary_print_id": "CRU106",
+      "name": "High Speed Impact",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "cf5935568a53",
+      "printing_ids": [
+        "CRU106"
+      ]
+    },
+    {
+      "card_id": "CRU_107_Y",
+      "unique_id": "pzBQ8dDpb78qTW8RwGbPJ",
+      "primary_print_id": "CRU107",
+      "name": "High Speed Impact",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "cf5935568a53",
+      "printing_ids": [
+        "CRU107"
+      ]
+    },
+    {
+      "card_id": "CRU_108_B",
+      "unique_id": "FRL8RKjcFT9zRbnn8gpTP",
+      "primary_print_id": "CRU108",
+      "name": "High Speed Impact",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "cf5935568a53",
+      "printing_ids": [
+        "CRU108"
+      ]
+    },
+    {
+      "card_id": "CRU_109_R",
+      "unique_id": "KwnFBgNNkWthnbL6kC8Cj",
+      "primary_print_id": "CRU109",
+      "name": "Combustible Courier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "44bb09fa4a32",
+      "printing_ids": [
+        "CRU109"
+      ]
+    },
+    {
+      "card_id": "CRU_110_Y",
+      "unique_id": "MMFBJgPGkQR8HwNjpjRwN",
+      "primary_print_id": "CRU110",
+      "name": "Combustible Courier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "44bb09fa4a32",
+      "printing_ids": [
+        "CRU110"
+      ]
+    },
+    {
+      "card_id": "CRU_111_B",
+      "unique_id": "zRWWLdH9LMtHDr6kRpHmF",
+      "primary_print_id": "CRU111",
+      "name": "Combustible Courier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "boost"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "44bb09fa4a32",
+      "printing_ids": [
+        "CRU111"
+      ]
+    },
+    {
+      "card_id": "CRU_112_R",
+      "unique_id": "wpLckQt7zw66h87TbjcWt",
+      "primary_print_id": "CRU112",
+      "name": "Overblast",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "SDA"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "f6dc2d30b083",
+      "printing_ids": [
+        "CRU112"
+      ]
+    },
+    {
+      "card_id": "CRU_113_Y",
+      "unique_id": "MHkLpfgkgh7hNwbrTJrDF",
+      "primary_print_id": "CRU113",
+      "name": "Overblast",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "f6dc2d30b083",
+      "printing_ids": [
+        "CRU113"
+      ]
+    },
+    {
+      "card_id": "CRU_114_B",
+      "unique_id": "JHRhwNCKG97trbQLfhg9j",
+      "primary_print_id": "CRU114",
+      "name": "Overblast",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action - Attack",
+      "text_hash": "f6dc2d30b083",
+      "printing_ids": [
+        "CRU114"
+      ]
+    },
+    {
+      "card_id": "CRU_115_R",
+      "unique_id": "r7dKM6g7knTpRG9fg9rGP",
+      "primary_print_id": "CRU115",
+      "name": "Teklovossen's Workshop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action",
+      "text_hash": "8842661f5f63",
+      "printing_ids": [
+        "CRU115"
+      ]
+    },
+    {
+      "card_id": "CRU_116_Y",
+      "unique_id": "bcW6MTgcrNQNWKCMjnWjg",
+      "primary_print_id": "CRU116",
+      "name": "Teklovossen's Workshop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action",
+      "text_hash": "988e0757ea0a",
+      "printing_ids": [
+        "CRU116"
+      ]
+    },
+    {
+      "card_id": "CRU_117_B",
+      "unique_id": "p6PjmQ69L8rmnHwCQ8DzQ",
+      "primary_print_id": "CRU117",
+      "name": "Teklovossen's Workshop",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "mechanologist"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Mechanologist Action",
+      "text_hash": "5d42c3bae12e",
+      "printing_ids": [
+        "CRU117"
+      ]
+    },
+    {
+      "card_id": "CRU_118",
+      "unique_id": "rgq8FqBMdhn9khbwjDK6Q",
+      "primary_print_id": "CRU118",
+      "name": "Kavdaen, Trader of Skins",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "merchant"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [
+        "young"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 20,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "HER"
+      ],
+      "type_text": "Merchant Hero - Young",
+      "text_hash": "2106b81ef938",
+      "printing_ids": [
+        "CRU118"
+      ]
+    },
+    {
+      "card_id": "CRU_119",
+      "unique_id": "PTFnJCdhWD9cFgMMNPqQj",
+      "primary_print_id": "CRU119",
+      "name": "Azalea, Ace in the Hole",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AAZ",
+        "ARC",
+        "CRU",
+        "HER",
+        "OUT",
+        "WIN"
+      ],
+      "type_text": "Ranger Hero",
+      "text_hash": "ae2c49443605",
+      "printing_ids": [
+        "CRU119"
+      ],
+      "reprint_of": "ARC_038"
+    },
+    {
+      "card_id": "CRU_120",
+      "unique_id": "Nnmtz6GrR6MWMcptb6wD7",
+      "primary_print_id": "CRU120",
+      "name": "Death Dealer",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "bow",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AAZ",
+        "ARC",
+        "CRU",
+        "FAB",
+        "LGS",
+        "SAZ"
+      ],
+      "type_text": "Ranger Weapon - Bow (2H)",
+      "text_hash": "b8ba4d113145",
+      "printing_ids": [
+        "CRU120"
+      ],
+      "reprint_of": "ARC_040"
+    },
+    {
+      "card_id": "CRU_121",
+      "unique_id": "6fGDjThJfHN7ttFCHGGnC",
+      "primary_print_id": "CRU121",
+      "name": "Red Liner",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "bow",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ranger Weapon - Bow (2H)",
+      "text_hash": "0e7205f5399a",
+      "printing_ids": [
+        "CRU121"
+      ]
+    },
+    {
+      "card_id": "CRU_122",
+      "unique_id": "8CLhBWj6dbMgg9gfPCQjH",
+      "primary_print_id": "CRU122",
+      "name": "Perch Grapplers",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "legs"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ranger Equipment - Legs",
+      "text_hash": "b1651ce2ce92",
+      "printing_ids": [
+        "CRU122"
+      ]
+    },
+    {
+      "card_id": "CRU_123_R",
+      "unique_id": "M9wDtMRwDFB9chfhJRNWJ",
+      "primary_print_id": "CRU123",
+      "name": "Remorseless",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "bb1896c1dd81",
+      "printing_ids": [
+        "CRU123"
+      ]
+    },
+    {
+      "card_id": "CRU_124_Y",
+      "unique_id": "LpcMH9ftTRHRc9gw9j6hw",
+      "primary_print_id": "CRU124",
+      "name": "Poison the Tips",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "3712ba8cc1d8",
+      "printing_ids": [
+        "CRU124"
+      ]
+    },
+    {
+      "card_id": "CRU_125_Y",
+      "unique_id": "pdwzQtmTgqMnFqkPQKNhq",
+      "primary_print_id": "CRU125",
+      "name": "Feign Death",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ranger Instant",
+      "text_hash": "aed9d493855e",
+      "printing_ids": [
+        "CRU125"
+      ]
+    },
+    {
+      "card_id": "CRU_126_R",
+      "unique_id": "WBpk6grrPj6wP8qgc9q9h",
+      "primary_print_id": "CRU126",
+      "name": "Tripwire Trap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 4,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "LGS"
+      ],
+      "type_text": "Ranger Defense Reaction - Trap",
+      "text_hash": "7912f4bd255d",
+      "printing_ids": [
+        "CRU126"
+      ]
+    },
+    {
+      "card_id": "CRU_127_Y",
+      "unique_id": "NDJfTHzHkWNMz77HPFkgD",
+      "primary_print_id": "CRU127",
+      "name": "Pitfall Trap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "LGS",
+        "LXI"
+      ],
+      "type_text": "Ranger Defense Reaction - Trap",
+      "text_hash": "4f3d0d6097ad",
+      "printing_ids": [
+        "CRU127"
+      ]
+    },
+    {
+      "card_id": "CRU_128_B",
+      "unique_id": "tJgBqNwrFDtHPqpzftbMj",
+      "primary_print_id": "CRU128",
+      "name": "Rockslide Trap",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [
+        "trap"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "LGS"
+      ],
+      "type_text": "Ranger Defense Reaction - Trap",
+      "text_hash": "17aa727d97bb",
+      "printing_ids": [
+        "CRU128"
+      ]
+    },
+    {
+      "card_id": "CRU_129_R",
+      "unique_id": "WMDBhmGwnGHT7MKf7dLdk",
+      "primary_print_id": "CRU129",
+      "name": "Pathing Helix",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "653c8dddb0ed",
+      "printing_ids": [
+        "CRU129"
+      ]
+    },
+    {
+      "card_id": "CRU_130_Y",
+      "unique_id": "KBND9JzTdFwBdtMgMq7Tj",
+      "primary_print_id": "CRU130",
+      "name": "Pathing Helix",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "653c8dddb0ed",
+      "printing_ids": [
+        "CRU130"
+      ]
+    },
+    {
+      "card_id": "CRU_131_B",
+      "unique_id": "b7DpNcDrnBrhFD78gQPdD",
+      "primary_print_id": "CRU131",
+      "name": "Pathing Helix",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "653c8dddb0ed",
+      "printing_ids": [
+        "CRU131"
+      ]
+    },
+    {
+      "card_id": "CRU_132_R",
+      "unique_id": "PzqrHpPGhk7qzw6Nq9DG6",
+      "primary_print_id": "CRU132",
+      "name": "Sleep Dart",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AAZ",
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "87ff900692d4",
+      "printing_ids": [
+        "CRU132"
+      ]
+    },
+    {
+      "card_id": "CRU_133_Y",
+      "unique_id": "wJ9r77rRnPFfdMmLWzHH7",
+      "primary_print_id": "CRU133",
+      "name": "Sleep Dart",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "87ff900692d4",
+      "printing_ids": [
+        "CRU133"
+      ]
+    },
+    {
+      "card_id": "CRU_134_B",
+      "unique_id": "R9kfhcPCFtLGfRWnBnqKT",
+      "primary_print_id": "CRU134",
+      "name": "Sleep Dart",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "arrow",
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Ranger Action - Arrow Attack",
+      "text_hash": "87ff900692d4",
+      "printing_ids": [
+        "CRU134"
+      ]
+    },
+    {
+      "card_id": "CRU_135_R",
+      "unique_id": "fgdcRDCnkGRWgNzJCwchR",
+      "primary_print_id": "CRU135",
+      "name": "Increase the Tension",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "RIP"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "bc0c21349b84",
+      "printing_ids": [
+        "CRU135"
+      ]
+    },
+    {
+      "card_id": "CRU_136_Y",
+      "unique_id": "8NWLmJqtTMGp7rgLjjbwJ",
+      "primary_print_id": "CRU136",
+      "name": "Increase the Tension",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "e604171dc03a",
+      "printing_ids": [
+        "CRU136"
+      ]
+    },
+    {
+      "card_id": "CRU_137_B",
+      "unique_id": "nnJzbrqgGRnJ8bbLjQPtN",
+      "primary_print_id": "CRU137",
+      "name": "Increase the Tension",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "ranger"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Ranger Action",
+      "text_hash": "4cd402ea8c46",
+      "printing_ids": [
+        "CRU137"
+      ]
+    },
+    {
+      "card_id": "CRU_138",
+      "unique_id": "TKbRWjjBLJThMmLkTFb6q",
+      "primary_print_id": "CRU138",
+      "name": "Viserai, Rune Blood",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 40,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "AVS",
+        "CRU",
+        "HER",
+        "WIN"
+      ],
+      "type_text": "Runeblade Hero",
+      "text_hash": "80f3f221ede7",
+      "printing_ids": [
+        "CRU138"
+      ],
+      "reprint_of": "ARC_075"
+    },
+    {
+      "card_id": "CRU_139",
+      "unique_id": "RWwk8hgBdnRdWfjkrfJHt",
+      "primary_print_id": "CRU139",
+      "name": "Nebula Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 1,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "AVS",
+        "CRU",
+        "LGS"
+      ],
+      "type_text": "Runeblade Weapon - Sword (2H)",
+      "text_hash": "c36ddd0ae27d",
+      "printing_ids": [
+        "CRU139"
+      ],
+      "reprint_of": "ARC_077"
+    },
+    {
+      "card_id": "CRU_140",
+      "unique_id": "HrWqnWfcFNdKB7TLnBLtC",
+      "primary_print_id": "CRU140",
+      "name": "Reaping Blade",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 3,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CON",
+        "CRU",
+        "SVI"
+      ],
+      "type_text": "Runeblade Weapon - Sword (2H)",
+      "text_hash": "2f1a18a8d015",
+      "printing_ids": [
+        "CRU140"
+      ]
+    },
+    {
+      "card_id": "CRU_141",
+      "unique_id": "nGHhHDgKmGgb7gjwWjHJF",
+      "primary_print_id": "CRU141",
+      "name": "Bloodsheath Skeleta",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "temper"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AVS",
+        "CRU"
+      ],
+      "type_text": "Runeblade Equipment - Chest",
+      "text_hash": "1ade5c25b7d6",
+      "printing_ids": [
+        "CRU141"
+      ]
+    },
+    {
+      "card_id": "CRU_142_B",
+      "unique_id": "HtQhWhjqqqtPNWbzNPjPf",
+      "primary_print_id": "CRU142",
+      "name": "Dread Triptych",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "0db2913894aa",
+      "printing_ids": [
+        "CRU142"
+      ]
+    },
+    {
+      "card_id": "CRU_143_R",
+      "unique_id": "fQW6hh8zJtbjJrQMzjkpD",
+      "primary_print_id": "CRU143",
+      "name": "Rattle Bones",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "84e9dfafda72",
+      "printing_ids": [
+        "CRU143"
+      ]
+    },
+    {
+      "card_id": "CRU_144_Y",
+      "unique_id": "NNF6jp7QzRTLGJwdK7Cdz",
+      "primary_print_id": "CRU144",
+      "name": "Runeblood Barrier",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 3
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Runeblade Action - Aura",
+      "text_hash": "8c3b2a8c7aff",
+      "printing_ids": [
+        "CRU144"
+      ]
+    },
+    {
+      "card_id": "CRU_145_R",
+      "unique_id": "9CDHQQCrpWcFb7WnQPnJN",
+      "primary_print_id": "CRU145",
+      "name": "Mauvrion Skies",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SVI",
+        "TNP"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "747131e8f376",
+      "printing_ids": [
+        "CRU145"
+      ]
+    },
+    {
+      "card_id": "CRU_146_Y",
+      "unique_id": "qgBwpjpHqRJFddcwwbCK8",
+      "primary_print_id": "CRU146",
+      "name": "Mauvrion Skies",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "TNP"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "098159bca8b3",
+      "printing_ids": [
+        "CRU146"
+      ]
+    },
+    {
+      "card_id": "CRU_147_B",
+      "unique_id": "tpCTjhFnCPJKBbPbRnFLM",
+      "primary_print_id": "CRU147",
+      "name": "Mauvrion Skies",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AVS",
+        "CRU",
+        "SVI",
+        "TNP"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "48acacdc5d8f",
+      "printing_ids": [
+        "CRU147"
+      ]
+    },
+    {
+      "card_id": "CRU_148_R",
+      "unique_id": "G6JkJJNJC8NHMMcDKWGf8",
+      "primary_print_id": "CRU148",
+      "name": "Consuming Volition",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CHN",
+        "CRU",
+        "ROS"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "966e763b0c37",
+      "printing_ids": [
+        "CRU148"
+      ]
+    },
+    {
+      "card_id": "CRU_149_Y",
+      "unique_id": "8JdJz9JCbBcDzkzkFbGz9",
+      "primary_print_id": "CRU149",
+      "name": "Consuming Volition",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "ROS"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "966e763b0c37",
+      "printing_ids": [
+        "CRU149"
+      ]
+    },
+    {
+      "card_id": "CRU_150_B",
+      "unique_id": "CFMcBQt8WGbLtPDqbQHKH",
+      "primary_print_id": "CRU150",
+      "name": "Consuming Volition",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "ROS"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "966e763b0c37",
+      "printing_ids": [
+        "CRU150"
+      ]
+    },
+    {
+      "card_id": "CRU_151_R",
+      "unique_id": "rpF86BNmBttKMGpckqJnq",
+      "primary_print_id": "CRU151",
+      "name": "Meat and Greet",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "AUA",
+        "CRU",
+        "ROS"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "eb08e445e467",
+      "printing_ids": [
+        "CRU151"
+      ]
+    },
+    {
+      "card_id": "CRU_152_Y",
+      "unique_id": "7cFGrC8JzLcFjRzJ8fnWH",
+      "primary_print_id": "CRU152",
+      "name": "Meat and Greet",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 3,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "ROS"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "eb08e445e467",
+      "printing_ids": [
+        "CRU152"
+      ]
+    },
+    {
+      "card_id": "CRU_153_B",
+      "unique_id": "kMHrRGnggnJtkzk7PhbH8",
+      "primary_print_id": "CRU153",
+      "name": "Meat and Greet",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": 2,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "ROS"
+      ],
+      "type_text": "Runeblade Action - Attack",
+      "text_hash": "eb08e445e467",
+      "printing_ids": [
+        "CRU153"
+      ]
+    },
+    {
+      "card_id": "CRU_154_R",
+      "unique_id": "QQMpBBLgqWwtCHqdfRBkR",
+      "primary_print_id": "CRU154",
+      "name": "Sutcliffe's Research Notes",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "32f68d9bdfa2",
+      "printing_ids": [
+        "CRU154"
+      ]
+    },
+    {
+      "card_id": "CRU_155_Y",
+      "unique_id": "CQCQjcqCrt7TkdtQ88kLM",
+      "primary_print_id": "CRU155",
+      "name": "Sutcliffe's Research Notes",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "23f0448e1ba5",
+      "printing_ids": [
+        "CRU155"
+      ]
+    },
+    {
+      "card_id": "CRU_156_B",
+      "unique_id": "brKBKrnCrpggpqBPwbpjN",
+      "primary_print_id": "CRU156",
+      "name": "Sutcliffe's Research Notes",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Runeblade Action",
+      "text_hash": "9a5dd5d674c9",
+      "printing_ids": [
+        "CRU156"
+      ]
+    },
+    {
+      "card_id": "CRU_157",
+      "unique_id": "zfrHQjbPkpBmdQGrWcTMB",
+      "primary_print_id": "CRU157",
+      "name": "Runechant",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "runeblade"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "AUA",
+        "AVS",
+        "CRU",
+        "DTD",
+        "DYN",
+        "EVR",
+        "FAB",
+        "FLR",
+        "ROS",
+        "SBA",
+        "SVI"
+      ],
+      "type_text": "Runeblade Token - Aura",
+      "text_hash": "ff4dba5ffae1",
+      "printing_ids": [
+        "CRU157"
+      ],
+      "reprint_of": "ARC_112"
+    },
+    {
+      "card_id": "CRU_158",
+      "unique_id": "kRPqHdCckKBKfRwjbfzNT",
+      "primary_print_id": "CRU158",
+      "name": "Kano, Dracai of Aether",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "hero"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": 4,
+      "life": 30,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "CRU",
+        "HER",
+        "WIN"
+      ],
+      "type_text": "Wizard Hero",
+      "text_hash": "449c51d06e13",
+      "printing_ids": [
+        "CRU158"
+      ],
+      "reprint_of": "ARC_113"
+    },
+    {
+      "card_id": "CRU_159",
+      "unique_id": "nzDWrNMqGWgmJfgJhChNb",
+      "primary_print_id": "CRU159",
+      "name": "Crucible of Aetherweave",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "staff",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ARC",
+        "CRU",
+        "FAB",
+        "LGS",
+        "SBZ",
+        "SIY"
+      ],
+      "type_text": "Wizard Weapon - Staff (2H)",
+      "text_hash": "12a3a98db3a9",
+      "printing_ids": [
+        "CRU159"
+      ],
+      "reprint_of": "ARC_115"
+    },
+    {
+      "card_id": "CRU_160",
+      "unique_id": "HFnfqgNGj6JdDwMjDC7KQ",
+      "primary_print_id": "CRU160",
+      "name": "Aether Conduit",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "staff",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Wizard Weapon - Staff (2H)",
+      "text_hash": "a9ca38d06935",
+      "printing_ids": [
+        "CRU160"
+      ]
+    },
+    {
+      "card_id": "CRU_161",
+      "unique_id": "RDTDDzfpjwLc9QrLWhqtB",
+      "primary_print_id": "CRU161",
+      "name": "Metacarpus Node",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "arcaneBarrier",
+          "arg": 1
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB"
+      ],
+      "type_text": "Wizard Equipment - Arms",
+      "text_hash": "682fd0ce981d",
+      "printing_ids": [
+        "CRU161"
+      ]
+    },
+    {
+      "card_id": "CRU_162_Y",
+      "unique_id": "bBtWcpCjGqkMMkwqwgtRT",
+      "primary_print_id": "CRU162",
+      "name": "Chain Lightning",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "e24b4c391e31",
+      "printing_ids": [
+        "CRU162"
+      ]
+    },
+    {
+      "card_id": "CRU_163_B",
+      "unique_id": "RzdGctLgfrTtr7MWkBwWr",
+      "primary_print_id": "CRU163",
+      "name": "Gaze the Ages",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "c86b1470473c",
+      "printing_ids": [
+        "CRU163"
+      ]
+    },
+    {
+      "card_id": "CRU_164_B",
+      "unique_id": "hp6NPdQkGkWhrwpd7JWTF",
+      "primary_print_id": "CRU164",
+      "name": "Aetherize",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 1
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Instant",
+      "text_hash": "c0bdcecc4a10",
+      "printing_ids": [
+        "CRU164"
+      ]
+    },
+    {
+      "card_id": "CRU_165_R",
+      "unique_id": "dzJfMfd9gL8JjpJ6hNKMk",
+      "primary_print_id": "CRU165",
+      "name": "Cindering Foresight",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SBZ",
+        "TNP"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "d28e319a281f",
+      "printing_ids": [
+        "CRU165"
+      ]
+    },
+    {
+      "card_id": "CRU_166_Y",
+      "unique_id": "nmkkNMhcPwJqzMjBRhPhh",
+      "primary_print_id": "CRU166",
+      "name": "Cindering Foresight",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SBZ",
+        "TNP"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "2873f1818af9",
+      "printing_ids": [
+        "CRU166"
+      ]
+    },
+    {
+      "card_id": "CRU_167_B",
+      "unique_id": "j6W8wLDwB8B8QQkGKQNdz",
+      "primary_print_id": "CRU167",
+      "name": "Cindering Foresight",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SBZ",
+        "TNP"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "84eaaea3dca4",
+      "printing_ids": [
+        "CRU167"
+      ]
+    },
+    {
+      "card_id": "CRU_168_R",
+      "unique_id": "LzzKmcmdQdKhcJkN7zhB7",
+      "primary_print_id": "CRU168",
+      "name": "Foreboding Bolt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "c2a6e4fcece7",
+      "printing_ids": [
+        "CRU168"
+      ]
+    },
+    {
+      "card_id": "CRU_169_Y",
+      "unique_id": "cdpfM6bdKzrfhDf6TTwQH",
+      "primary_print_id": "CRU169",
+      "name": "Foreboding Bolt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "78ed1dc0a6a8",
+      "printing_ids": [
+        "CRU169"
+      ]
+    },
+    {
+      "card_id": "CRU_170_B",
+      "unique_id": "wz7pNtnfqfnLjgknJ8n8h",
+      "primary_print_id": "CRU170",
+      "name": "Foreboding Bolt",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "68d8a1af7114",
+      "printing_ids": [
+        "CRU170"
+      ]
+    },
+    {
+      "card_id": "CRU_171_R",
+      "unique_id": "LqHg97rKtkDd9BznfDHHB",
+      "primary_print_id": "CRU171",
+      "name": "Rousing Aether",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "4895d3095c1f",
+      "printing_ids": [
+        "CRU171"
+      ]
+    },
+    {
+      "card_id": "CRU_172_Y",
+      "unique_id": "FcLnCMGp9RCkzjm8mRR9r",
+      "primary_print_id": "CRU172",
+      "name": "Rousing Aether",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "21c94aea8e7c",
+      "printing_ids": [
+        "CRU172"
+      ]
+    },
+    {
+      "card_id": "CRU_173_B",
+      "unique_id": "MrThq7hF8q8BFMhfjtqWh",
+      "primary_print_id": "CRU173",
+      "name": "Rousing Aether",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "54d085048945",
+      "printing_ids": [
+        "CRU173"
+      ]
+    },
+    {
+      "card_id": "CRU_174_R",
+      "unique_id": "FfHKcc6HWkdkbC76BwgqQ",
+      "primary_print_id": "CRU174",
+      "name": "Snapback",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SBZ"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "9e8fc6ae212e",
+      "printing_ids": [
+        "CRU174"
+      ]
+    },
+    {
+      "card_id": "CRU_175_Y",
+      "unique_id": "Tb8rJqp6nH9FhDQgNMgpH",
+      "primary_print_id": "CRU175",
+      "name": "Snapback",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "bbef376715b5",
+      "printing_ids": [
+        "CRU175"
+      ]
+    },
+    {
+      "card_id": "CRU_176_B",
+      "unique_id": "pBLw878jHjmLBLBbtpk6W",
+      "primary_print_id": "CRU176",
+      "name": "Snapback",
+      "supertypes": [
+        {
+          "kind": "class_",
+          "val": "wizard"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 1
+      },
+      "power": null,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU"
+      ],
+      "type_text": "Wizard Action",
+      "text_hash": "2686b6e8302a",
+      "printing_ids": [
+        "CRU176"
+      ]
+    },
+    {
+      "card_id": "CRU_177",
+      "unique_id": "8CrHbRjngmzcwbkWMg9gb",
+      "primary_print_id": "CRU177",
+      "name": "Talishar, the Lost Prince",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "weapon"
+      ],
+      "subtypes": [
+        "sword",
+        "twoHanded"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": 4,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "SDA"
+      ],
+      "type_text": "Generic Weapon - Sword (2H)",
+      "text_hash": "c9cb5d46e9a1",
+      "printing_ids": [
+        "CRU177"
+      ]
+    },
+    {
+      "card_id": "CRU_178",
+      "unique_id": "RP6pJj9WtwbTT79qdHPkz",
+      "primary_print_id": "CRU178",
+      "name": "Fyendal's Spring Tunic",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "chest"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 1,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "bladeBreak"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ANQ",
+        "CRU",
+        "EVO",
+        "FAB",
+        "LSS",
+        "PEN",
+        "WTR"
+      ],
+      "type_text": "Generic Equipment - Chest",
+      "text_hash": "38a1e942ceaf",
+      "printing_ids": [
+        "CRU178"
+      ],
+      "reprint_of": "WTR_150"
+    },
+    {
+      "card_id": "CRU_179",
+      "unique_id": "nC7DHjMkPCgnPbjPdCTdj",
+      "primary_print_id": "CRU179",
+      "name": "Gambler's Gloves",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "equipment"
+      ],
+      "subtypes": [
+        "arms"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": 0,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "FAB"
+      ],
+      "type_text": "Generic Equipment - Arms",
+      "text_hash": "5bc1df9fd115",
+      "printing_ids": [
+        "CRU179"
+      ]
+    },
+    {
+      "card_id": "CRU_180_R",
+      "unique_id": "LzjkDR6QcL9WBztfDTRt9",
+      "primary_print_id": "CRU180",
+      "name": "Coax a Commotion",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 4,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "TCC"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "3cd3628a30e6",
+      "printing_ids": [
+        "CRU180"
+      ]
+    },
+    {
+      "card_id": "CRU_181",
+      "unique_id": "rbMGNnJJBHjnNMdRCWBhw",
+      "primary_print_id": "CRU181",
+      "name": "Gorganian Tome",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": null,
+      "pitch": null,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "legendary"
+        },
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ANQ",
+        "CRU"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "8628a8726c77",
+      "printing_ids": [
+        "CRU181"
+      ]
+    },
+    {
+      "card_id": "CRU_182_B",
+      "unique_id": "rGc7TPKW7CDRmPRCLg6Jd",
+      "primary_print_id": "CRU182",
+      "name": "Snag",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "SUP"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "ed0bb0111a73",
+      "printing_ids": [
+        "CRU182"
+      ]
+    },
+    {
+      "card_id": "CRU_183_R",
+      "unique_id": "WDDHGnJfg7HGgWcnRGrN7",
+      "primary_print_id": "CRU183",
+      "name": "Promise of Plenty",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 3,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "89eac17b1323",
+      "printing_ids": [
+        "CRU183"
+      ]
+    },
+    {
+      "card_id": "CRU_184_Y",
+      "unique_id": "GTLKqwK6pfzjdmCgRgd9W",
+      "primary_print_id": "CRU184",
+      "name": "Promise of Plenty",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 2,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "89eac17b1323",
+      "printing_ids": [
+        "CRU184"
+      ]
+    },
+    {
+      "card_id": "CRU_185_B",
+      "unique_id": "g9LhkTgkgNBCtwmcPCgdP",
+      "primary_print_id": "CRU185",
+      "name": "Promise of Plenty",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 0
+      },
+      "power": 1,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "89eac17b1323",
+      "printing_ids": [
+        "CRU185"
+      ]
+    },
+    {
+      "card_id": "CRU_186_B",
+      "unique_id": "KTHGJMmtDhhmTdbm9zcQC",
+      "primary_print_id": "CRU186",
+      "name": "Lunging Press",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "attackReaction"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "BEN",
+        "BET",
+        "CRU",
+        "HVY",
+        "IRA",
+        "KAT",
+        "KSU"
+      ],
+      "type_text": "Generic Attack Reaction",
+      "text_hash": "1d400762eba7",
+      "printing_ids": [
+        "CRU186"
+      ],
+      "reprint_of": "IRA_011_B"
+    },
+    {
+      "card_id": "CRU_187_Y",
+      "unique_id": "g8DJ9bCBRCD6hLtGrzkQh",
+      "primary_print_id": "CRU187",
+      "name": "Springboard Somersault",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "defenseReaction"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "BVO",
+        "CRU",
+        "IRA",
+        "KSU",
+        "RNR",
+        "SBL",
+        "SDO",
+        "SEN",
+        "TEA"
+      ],
+      "type_text": "Generic Defense Reaction",
+      "text_hash": "64ad5d9c2f42",
+      "printing_ids": [
+        "CRU187"
+      ],
+      "reprint_of": "IRA_012_Y"
+    },
+    {
+      "card_id": "CRU_188_Y",
+      "unique_id": "Ld6twwNTNGTcWFw9rRWfh",
+      "primary_print_id": "CRU188",
+      "name": "Cash In",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 4
+      },
+      "power": null,
+      "defense": 2,
+      "intellect": null,
+      "life": null,
+      "keywords": [
+        {
+          "kind": "goAgain"
+        }
+      ],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "JDG"
+      ],
+      "type_text": "Generic Action",
+      "text_hash": "1ebafba58068",
+      "printing_ids": [
+        "CRU188"
+      ]
+    },
+    {
+      "card_id": "CRU_189_R",
+      "unique_id": "LG8rDGDD9gFGCJnQrjwPf",
+      "primary_print_id": "CRU189",
+      "name": "Reinforce the Line",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "GEM",
+        "HVY"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "f5214ce6f3a2",
+      "printing_ids": [
+        "CRU189"
+      ]
+    },
+    {
+      "card_id": "CRU_190_Y",
+      "unique_id": "9phFJ8cHN7MGqDp8Kppw7",
+      "primary_print_id": "CRU190",
+      "name": "Reinforce the Line",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "HVY"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "37a439b8eaed",
+      "printing_ids": [
+        "CRU190"
+      ]
+    },
+    {
+      "card_id": "CRU_191_B",
+      "unique_id": "GKhGdJJjhHfK7N6jFkQBC",
+      "primary_print_id": "CRU191",
+      "name": "Reinforce the Line",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "instant"
+      ],
+      "subtypes": [],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 0,
+        "resources": 0
+      },
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "BDD",
+        "CRU",
+        "HVY"
+      ],
+      "type_text": "Generic Instant",
+      "text_hash": "110319fa981f",
+      "printing_ids": [
+        "CRU191"
+      ]
+    },
+    {
+      "card_id": "CRU_192_R",
+      "unique_id": "JCprRtPfKncrRpBJDBJDF",
+      "primary_print_id": "CRU192",
+      "name": "Brutal Assault",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "red",
+      "pitch": 1,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 6,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "DRO"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "CRU192"
+      ]
+    },
+    {
+      "card_id": "CRU_193_Y",
+      "unique_id": "JdRbp7cnCzB8PLFTQ8rLM",
+      "primary_print_id": "CRU193",
+      "name": "Brutal Assault",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 5,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "CRU193"
+      ]
+    },
+    {
+      "card_id": "CRU_194_B",
+      "unique_id": "qhPfDmWPHpHT8gpFmNkkr",
+      "primary_print_id": "CRU194",
+      "name": "Brutal Assault",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "action"
+      ],
+      "subtypes": [
+        "attack"
+      ],
+      "color": "blue",
+      "pitch": 3,
+      "cost": {
+        "actionPoints": 1,
+        "resources": 2
+      },
+      "power": 4,
+      "defense": 3,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "CRU",
+        "IRA"
+      ],
+      "type_text": "Generic Action - Attack",
+      "text_hash": "e3b0c44298fc",
+      "printing_ids": [
+        "CRU194"
+      ],
+      "reprint_of": "IRA_010_B"
+    },
+    {
+      "card_id": "CRU_195_Y",
+      "unique_id": "Dbhn6rRcrbdRnKbqdPdwh",
+      "primary_print_id": "CRU195",
+      "name": "Cracked Bauble",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "resource"
+      ],
+      "subtypes": [],
+      "color": "yellow",
+      "pitch": 2,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "ARC",
+        "CRU",
+        "ELE",
+        "HNT",
+        "HVY",
+        "LGS",
+        "MON",
+        "MST",
+        "OMN",
+        "OUT",
+        "ROS",
+        "SEA",
+        "SUP",
+        "UPR",
+        "WTR"
+      ],
+      "type_text": "Generic Resource",
+      "text_hash": "2e0661d23069",
+      "printing_ids": [
+        "CRU195"
+      ],
+      "reprint_of": "WTR_224_Y"
+    },
+    {
+      "card_id": "CRU_196",
+      "unique_id": "cDpMQnr8LwPFGMdgffNb8",
+      "primary_print_id": "CRU196",
+      "name": "Quicken",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "aura"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "ASB",
+        "CRU",
+        "DTD",
+        "DVR",
+        "EVO",
+        "EVR",
+        "FAB",
+        "RNR",
+        "TCC",
+        "TEA",
+        "WTR",
+        "XXX"
+      ],
+      "type_text": "Generic Token - Aura",
+      "text_hash": "17ce27a37ff8",
+      "printing_ids": [
+        "CRU196"
+      ],
+      "reprint_of": "WTR_225"
+    },
+    {
+      "card_id": "CRU_197",
+      "unique_id": "gzDGmdfm6gHWctgrcgfKf",
+      "primary_print_id": "CRU197",
+      "name": "Copper",
+      "supertypes": [
+        {
+          "kind": "generic"
+        }
+      ],
+      "types": [
+        "token"
+      ],
+      "subtypes": [
+        "item"
+      ],
+      "color": null,
+      "pitch": null,
+      "cost": null,
+      "power": null,
+      "defense": null,
+      "intellect": null,
+      "life": null,
+      "keywords": [],
+      "sets": [
+        "CRU"
+      ],
+      "all_print_sets": [
+        "1HP",
+        "CRU",
+        "EVR",
+        "FAB",
+        "TCC"
+      ],
+      "type_text": "Generic Token - Item",
+      "text_hash": "fb046e830342",
+      "printing_ids": [
+        "CRU197"
+      ]
+    }
+  ]
+}

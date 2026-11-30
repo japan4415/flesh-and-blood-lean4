@@ -59,6 +59,29 @@ theorem CardDB.card_wf_of_find?_some {db : CardDB} {id : CardId} {c : CardDef}
     c.WF :=
   hwf.2 c (CardDB.mem_of_find?_some h).1
 
+/-- Appending checked databases preserves well-formedness when their card IDs are separated
+by a boolean predicate. -/
+theorem CardDB.append_wf_of_separated_ids (first second : CardDB) (isFirst : CardId → Bool)
+    (firstWf : first.WF) (secondWf : second.WF)
+    (firstIds : (first.cards.map CardDef.id).all isFirst = true)
+    (secondIds : (second.cards.map CardDef.id).all (fun id => !isFirst id) = true) :
+    (⟨first.cards ++ second.cards⟩ : CardDB).WF := by
+  refine ⟨?_, ?_⟩
+  · change ((first.cards ++ second.cards).map CardDef.id).Nodup
+    rw [List.map_append, List.nodup_append]
+    refine ⟨firstWf.1, secondWf.1, ?_⟩
+    intro id inFirst other inSecond same
+    subst other
+    have belongs := List.all_eq_true.mp firstIds id inFirst
+    have excluded := List.all_eq_true.mp secondIds id inSecond
+    rw [belongs] at excluded
+    exact Bool.noConfusion excluded
+  · intro card member
+    change card ∈ first.cards ++ second.cards at member
+    rcases List.mem_append.mp member with included | included
+    · exact firstWf.2 card included
+    · exact secondWf.2 card included
+
 /-- The empty `CardDB` is well formed. -/
 theorem CardDB.wf_empty : CardDB.empty.WF := by
   decide

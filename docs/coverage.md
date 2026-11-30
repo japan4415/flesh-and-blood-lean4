@@ -2,7 +2,7 @@
 
 `scripts/coverage.py` によって自動生成されています。
 
-データ源は `the-fab-cube/flesh-and-blood-cards@3f16c0b4ad8a` です。
+データ源は `the-fab-cube/flesh-and-blood-cards@3f16c0b4ad8a`, `the-fab-cube/flesh-and-blood-cards@cd479c9876a9` です。
 
 ## セット別サマリ
 
@@ -10,6 +10,7 @@
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | WTR | 226 | 116 | 0 | 226 | 0 | 0 | 0 | 226/226 (100.0%) | 0 |
 | ARC | 218 | 114 | 1 | 218 | 0 | 0 | 0 | 218/218 (100.0%) | 0 |
+| CRU | 163 | 94 | 31 | 0 | 0 | 0 | 163 | 0/163 (0.0%) | 0 |
 
 ## WTR クラス別内訳
 
@@ -30,3 +31,19 @@
 | Ranger | 37 | 37 | 0 | 0 | 0 |
 | Runeblade | 38 | 38 | 0 | 0 | 0 |
 | Wizard | 37 | 37 | 0 | 0 | 0 |
+
+## CRU クラス別内訳
+
+| クラス | 合計 | `full` | `partial` | `drafted` | `todo` |
+|---|---:|---:|---:|---:|---:|
+| Brute | 18 | 0 | 0 | 0 | 18 |
+| Generic | 15 | 0 | 0 | 0 | 15 |
+| Guardian | 20 | 0 | 0 | 0 | 20 |
+| Mechanologist | 18 | 0 | 0 | 0 | 18 |
+| Merchant | 1 | 0 | 0 | 0 | 1 |
+| Ninja | 20 | 0 | 0 | 0 | 20 |
+| Ranger | 17 | 0 | 0 | 0 | 17 |
+| Runeblade | 18 | 0 | 0 | 0 | 18 |
+| Shapeshifter | 1 | 0 | 0 | 0 | 1 |
+| Warrior | 18 | 0 | 0 | 0 | 18 |
+| Wizard | 17 | 0 | 0 | 0 | 17 |
