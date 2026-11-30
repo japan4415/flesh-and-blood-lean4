@@ -88,9 +88,138 @@ def HVY_226_Y : CardDef := { performanceBonus HVY_226_Y_meta with status := .ful
 /-- Performance Bonus, blue. -/
 def HVY_227_B : CardDef := { performanceBonus HVY_227_B_meta with status := .full }
 
+/-- Wager on attack only after the attacking player accepts. -/
+def optionalWager (prize : WagerPrize) : Effect :=
+  .may (.prim (.wager .currentAttack prize)) .nop
+
+/-- A single play or triggered effect strengthens the next matching attack and gives it a wager. -/
+def nextWager (filter : CardFilter) (bonus : Nat) (prize : CardId) : List Effect :=
+  let scope := ModScope.nextAttack filter
+  [.grant scope (.addPower (.const bonus)) .thisTurn,
+    .grant scope (.grantTrigger .onAttackHero none (optionalWager (.tokens [prize]))) .thisTurn]
+
+/-- A wager printed on an attack offers the choice as it attacks a hero. -/
+def printedWager (base : CardDef) (prize : WagerPrize) : CardDef :=
+  WTR.draftCard base [.triggered .onAttackHero false none none { body := optionalWager prize }]
+
+/-- A start-of-turn aura is used up before strengthening the next Guardian attack. -/
+def wagerAura (base : CardDef) (bonus : Nat) (prize : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfTurn false none none
+    { body := .seqL (.prim (.destroy .self_) :: nextWager { supertypes := [.class_ .guardian] } bonus prize) }]
+
+/-- A non-attack action sets up one future wager. -/
+def wagerAction (base : CardDef) (filter : CardFilter) (bonus : Nat) (prize : CardId) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL (nextWager filter bonus prize) })
+
+/-- Bet Big offers one wager with three token prizes. -/
+def HVY_057_R : CardDef :=
+  { printedWager HVY_057_R_meta (.tokens [DYN.DYN_243.id, TCC.TCC_105.id, TCC.TCC_107.id])
+    with status := .full }
+
+/-- Big Bop, red. -/
+def HVY_083_R : CardDef :=
+  { wagerAura HVY_083_R_meta 5 TCC.TCC_107.id with status := .full }
+
+/-- Big Bop, yellow. -/
+def HVY_084_Y : CardDef :=
+  { wagerAura HVY_084_Y_meta 4 TCC.TCC_107.id with status := .full }
+
+/-- Big Bop, blue. -/
+def HVY_085_B : CardDef :=
+  { wagerAura HVY_085_B_meta 3 TCC.TCC_107.id with status := .full }
+
+/-- Bigger Than Big, red. -/
+def HVY_086_R : CardDef :=
+  { wagerAura HVY_086_R_meta 5 TCC.TCC_105.id with status := .full }
+
+/-- Bigger Than Big, yellow. -/
+def HVY_087_Y : CardDef :=
+  { wagerAura HVY_087_Y_meta 4 TCC.TCC_105.id with status := .full }
+
+/-- Bigger Than Big, blue. -/
+def HVY_088_B : CardDef :=
+  { wagerAura HVY_088_B_meta 3 TCC.TCC_105.id with status := .full }
+
+/-- Edge Ahead, red. -/
+def HVY_124_R : CardDef :=
+  { wagerAction HVY_124_R_meta { supertypes := [.class_ .warrior] } 3 HVY_240.id with status := .full }
+
+/-- Edge Ahead, yellow. -/
+def HVY_125_Y : CardDef :=
+  { wagerAction HVY_125_Y_meta { supertypes := [.class_ .warrior] } 2 HVY_240.id with status := .full }
+
+/-- Edge Ahead, blue. -/
+def HVY_126_B : CardDef :=
+  { wagerAction HVY_126_B_meta { supertypes := [.class_ .warrior] } 1 HVY_240.id with status := .full }
+
+/-- Hold 'em, red. -/
+def HVY_130_R : CardDef :=
+  { wagerAction HVY_130_R_meta { supertypes := [.class_ .warrior] } 3 TCC.TCC_107.id with status := .full }
+
+/-- Hold 'em, yellow. -/
+def HVY_131_Y : CardDef :=
+  { wagerAction HVY_131_Y_meta { supertypes := [.class_ .warrior] } 2 TCC.TCC_107.id with status := .full }
+
+/-- Hold 'em, blue. -/
+def HVY_132_B : CardDef :=
+  { wagerAction HVY_132_B_meta { supertypes := [.class_ .warrior] } 1 TCC.TCC_107.id with status := .full }
+
+/-- Wage Might, red. -/
+def HVY_149_R : CardDef :=
+  { printedWager HVY_149_R_meta (.tokens [TCC.TCC_105.id]) with status := .full }
+
+/-- Wage Might, yellow. -/
+def HVY_150_Y : CardDef :=
+  { printedWager HVY_150_Y_meta (.tokens [TCC.TCC_105.id]) with status := .full }
+
+/-- Wage Might, blue. -/
+def HVY_151_B : CardDef :=
+  { printedWager HVY_151_B_meta (.tokens [TCC.TCC_105.id]) with status := .full }
+
+/-- Wage Agility, red. -/
+def HVY_169_R : CardDef :=
+  { printedWager HVY_169_R_meta (.tokens [HVY_240.id]) with status := .full }
+
+/-- Wage Agility, yellow. -/
+def HVY_170_Y : CardDef :=
+  { printedWager HVY_170_Y_meta (.tokens [HVY_240.id]) with status := .full }
+
+/-- Wage Agility, blue. -/
+def HVY_171_B : CardDef :=
+  { printedWager HVY_171_B_meta (.tokens [HVY_240.id]) with status := .full }
+
+/-- Wage Vigor, red. -/
+def HVY_189_R : CardDef :=
+  { printedWager HVY_189_R_meta (.tokens [TCC.TCC_107.id]) with status := .full }
+
+/-- Wage Vigor, yellow. -/
+def HVY_190_Y : CardDef :=
+  { printedWager HVY_190_Y_meta (.tokens [TCC.TCC_107.id]) with status := .full }
+
+/-- Wage Vigor, blue. -/
+def HVY_191_B : CardDef :=
+  { printedWager HVY_191_B_meta (.tokens [TCC.TCC_107.id]) with status := .full }
+
+/-- Money Where Ya Mouth Is, red. -/
+def HVY_235_R : CardDef :=
+  { wagerAction HVY_235_R_meta .any 3 DYN.DYN_243.id with status := .full }
+
+/-- Money Where Ya Mouth Is, yellow. -/
+def HVY_236_Y : CardDef :=
+  { wagerAction HVY_236_Y_meta .any 2 DYN.DYN_243.id with status := .full }
+
+/-- Money Where Ya Mouth Is, blue. -/
+def HVY_237_B : CardDef :=
+  { wagerAction HVY_237_B_meta .any 1 DYN.DYN_243.id with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [HVY_044_B, HVY_089_B, HVY_101_R, HVY_121_R, HVY_122_Y, HVY_123_B,
-  HVY_133_B, HVY_135, HVY_155, HVY_175, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240]
+  HVY_133_B, HVY_135, HVY_155, HVY_175, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240,
+  HVY_057_R, HVY_083_R, HVY_084_Y, HVY_085_B, HVY_086_R, HVY_087_Y,
+  HVY_088_B, HVY_124_R, HVY_125_Y, HVY_126_B, HVY_130_R, HVY_131_Y,
+  HVY_132_B, HVY_149_R, HVY_150_Y, HVY_151_B, HVY_169_R, HVY_170_Y,
+  HVY_171_B, HVY_189_R, HVY_190_Y, HVY_191_B, HVY_235_R, HVY_236_Y,
+  HVY_237_B]
 
 /-- Logical cards first printed in Heavy Hitters and its launch decks. -/
 def hvyCards : List CardDef :=

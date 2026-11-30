@@ -1,7 +1,7 @@
 module
 
 public import FabCards.MPA.Meta
-public import FabCards.WTR
+public import FabCards.DYN
 public import FabCards.OUT.Meta
 
 @[expose] public section
@@ -161,9 +161,133 @@ def AMO_019_R : CardDef :=
   { WTR.draftCard AMO_019_R_meta [
     .triggered .onDefend false none none { body := .seqL effects }] with status := .full }
 
+/-- Create Inertia for each hero when this card attacks or becomes a defender. -/
+def AMO_025_B : CardDef :=
+  let body := Effect.prim (.createTokenForEachHero OUT.Meta.OUT_236_meta.id)
+  { WTR.draftCard AMO_025_B_meta [
+      .triggered .onAttack false none none { body },
+      .triggered .onDefend false none none { body }]
+    with status := .full }
+
+/-- Give a targeted Assassin attack a modifier and a separate hero-hit trigger. -/
+def assassinHitReaction (base : CardDef) (modifier : ContinuousMod) (hit : Effect) : CardDef :=
+  let attack := ModScope.obj (.slot 0)
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+    body := .seqL [
+      .grant attack modifier .thisChainLink,
+      .grant attack (.grantTrigger .onHitHero none hit) .thisChainLink ] })
+
+/-- Add power and give the hero hit by this attack each standard Disease. -/
+def MPA_031_B : CardDef :=
+  let tokens := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
+  let hit := Effect.seqL (tokens.map fun token => .prim (.createToken .defendingHero token 1))
+  { assassinHitReaction MPA_031_B_meta (.addPower (.const 3)) hit with status := .«partial» }
+
+/-- Complete a Contract when the attacker hits a hero matching its criterion. -/
+def heroHitContract (base : CardDef) (criterion : ContractHitFilter) : CardDef :=
+  WTR.draftCard base [.triggered (.onCompleteHitContract criterion) false none none {
+    body := .prim (.createToken .controller EVR.EVR_195.id 1) }]
+
+/-- Professional Rivalry rewards a hit against an Assassin hero. -/
+def MPA_089_B : CardDef :=
+  { heroHitContract MPA_089_B_meta (.hasSupertype (.class_ .assassin)) with status := .full }
+
+/-- Give a targeted Assassin attack Go Again and one Disease on a hero hit. -/
+def festering (base : CardDef) (token : CardId) : CardDef :=
+  assassinHitReaction base (.grantKeyword .goAgain) (.prim (.createToken .defendingHero token 1))
+
+/-- Festering Exhaustion creates Inertia. -/
+def MPA_118_Y : CardDef := { festering MPA_118_Y_meta OUT.Meta.OUT_236_meta.id with status := .«partial» }
+
+/-- Festering Rot creates Bloodrot Pox. -/
+def MPA_119_Y : CardDef := { festering MPA_119_Y_meta OUT.Meta.OUT_234_meta.id with status := .«partial» }
+
+/-- Festering Weakness creates Frailty. -/
+def MPA_120_Y : CardDef := { festering MPA_120_Y_meta OUT.Meta.OUT_235_meta.id with status := .«partial» }
+
+/-- Create the named Disease for each hero. -/
+def seedDisease (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.createTokenForEachHero token) })
+
+/-- Seed Bloodrot. -/
+def MPA_125_B : CardDef := { seedDisease MPA_125_B_meta OUT.Meta.OUT_234_meta.id with status := .full }
+
+/-- Seed Frailty. -/
+def MPA_126_B : CardDef := { seedDisease MPA_126_B_meta OUT.Meta.OUT_235_meta.id with status := .full }
+
+/-- Seed Inertia. -/
+def MPA_127_B : CardDef := { seedDisease MPA_127_B_meta OUT.Meta.OUT_236_meta.id with status := .full }
+
+/-- Decapitate the Disloyal, red. -/
+def MPA_033_R : CardDef :=
+  { DYN.contractAttack MPA_033_R_meta .noClassOrTalent with status := .full }
+
+/-- Decapitate the Disloyal, yellow. -/
+def MPA_034_Y : CardDef :=
+  { DYN.contractAttack MPA_034_Y_meta .noClassOrTalent with status := .full }
+
+/-- Decapitate the Disloyal, blue. -/
+def MPA_035_B : CardDef :=
+  { DYN.contractAttack MPA_035_B_meta .noClassOrTalent with status := .full }
+
+/-- Eviscerate the Enervated, red. -/
+def MPA_079_R : CardDef :=
+  { DYN.contractAttack MPA_079_R_meta .infectedOwner with status := .full }
+
+/-- Eviscerate the Enervated, yellow. -/
+def MPA_080_Y : CardDef :=
+  { DYN.contractAttack MPA_080_Y_meta .infectedOwner with status := .full }
+
+/-- Eviscerate the Enervated, blue. -/
+def MPA_081_B : CardDef :=
+  { DYN.contractAttack MPA_081_B_meta .infectedOwner with status := .full }
+
+/-- Slice the Sickly, red. -/
+def MPA_096_R : CardDef :=
+  { DYN.contractAttack MPA_096_R_meta .infectedOwner with status := .full }
+
+/-- Slice the Sickly, yellow. -/
+def MPA_097_Y : CardDef :=
+  { DYN.contractAttack MPA_097_Y_meta .infectedOwner with status := .full }
+
+/-- Slice the Sickly, blue. -/
+def MPA_098_B : CardDef :=
+  { DYN.contractAttack MPA_098_B_meta .infectedOwner with status := .full }
+
+/-- Viral Sampling, red. -/
+def MPA_106_R : CardDef :=
+  { heroHitContract MPA_106_R_meta .infected with status := .full }
+
+/-- Viral Sampling, yellow. -/
+def MPA_107_Y : CardDef :=
+  { heroHitContract MPA_107_Y_meta .infected with status := .full }
+
+/-- Viral Sampling, blue. -/
+def MPA_108_B : CardDef :=
+  { heroHitContract MPA_108_B_meta .infected with status := .full }
+
+/-- Cure a controlled Disease, gaining life only if it was actually destroyed. -/
+def MPA_132 : CardDef :=
+  { WTR.draftCard MPA_132_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .prim (.cure .controlled (.life 1)) }]
+    with status := .full }
+
+/-- Cure up to one Disease of each name and make twice as many Silver. -/
+def MPA_069_B : CardDef :=
+  { WTR.draftCard MPA_069_B_meta [] (some {
+      body := .prim (.cure .distinctOpposing (.tokensPerDisease EVR.EVR_195.id 2)) })
+    with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
-  AMO_003,
+  AMO_003, AMO_025_B, MPA_031_B, MPA_089_B, MPA_118_Y, MPA_119_Y, MPA_120_Y,
+  MPA_069_B, MPA_125_B, MPA_126_B, MPA_127_B, MPA_132,
+  MPA_033_R, MPA_034_Y, MPA_035_B,
+  MPA_079_R, MPA_080_Y, MPA_081_B,
+  MPA_096_R, MPA_097_Y, MPA_098_B,
+  MPA_106_R, MPA_107_Y, MPA_108_B,
   MPA_036_R, MPA_037_Y, MPA_038_B, MPA_040_R, MPA_041_Y, MPA_042_B,
   MPA_073_R, MPA_074_Y, MPA_075_B, MPA_076_R, MPA_077_Y, MPA_078_B,
   MPA_043_R, MPA_044_R, MPA_045_R, MPA_057_B, MPA_058_B, MPA_059_B, MPA_063_B,

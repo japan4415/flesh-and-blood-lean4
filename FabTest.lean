@@ -140,6 +140,9 @@ public import FabTest.LeaveArenaSimulations
 public import FabTest.DiseaseSimulations
 public import FabTest.WarriorPackSimulations
 public import FabTest.ContractSimulations
+public import FabTest.WagerSimulations
+public import FabTest.AssassinContractSimulations
+public import FabTest.CureSimulations
 public import FabTest.LivingTargetSimulations
 public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations

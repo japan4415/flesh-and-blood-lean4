@@ -1003,33 +1003,52 @@ def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger �
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   queueCardTriggers after (events.flatMap (leavingArenaTriggers before))
 
-/-- Classify the public face of an opposing card banished for a Contract. -/
-def ContractBanishFilter.matches (criterion : ContractBanishFilter) (face : CardFace) : Bool :=
+/-- Decide a banish-based Contract from public characteristics at the event (CR 8.5.39). -/
+def ContractBanishFilter.matches (before after : GameState) (owner : PlayerId)
+    (card : ObjId) (criterion : ContractBanishFilter) (face : CardFace) : Bool :=
   match criterion with
   | .matching filter => cardFaceMatches filter face
   | .reaction => face.hasType .attackReaction || face.hasType .defenseReaction
   | .defenseAtMost maximum => face.defense.any (fun defense => decide (defense ≤ maximum))
+  | .noClassOrTalent =>
+    let supertypes := ((after.characteristics card).map (·.supertypes)).getD face.supertypes
+    supertypes.all (· == .generic)
+  | .infectedOwner => before.isInfected owner
 
 /-- Contracts on face-up attacks remain active on the combat chain (CR 8.4.7, 8.5.39). -/
+def activeAttackContractTriggers (s : GameState) (performer : PlayerId)
+    (eventMatches : Trigger → Bool) : List (PendingTrigger × Bool) :=
+  ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    if link.attacker != performer then [] else
+    match link.attack with
+    | none => []
+    | some source =>
+      matchingCardTriggers s source performer link.playedFromArsenal
+        (activeAttackPrintedAbilities s source) fun trigger condition =>
+          eventMatches trigger &&
+            condition.all (evalCondition s performer source link.playedFromArsenal)
+
+/-- A public banish may separately fulfill each active Contract of the performing player. -/
 def contractBanishTriggers (before after : GameState) : Event → List (PendingTrigger × Bool)
   | .banished owner card false (some banisher) =>
     if owner == banisher then [] else
     match after.objectFace? card with
     | none => []
-    | some face =>
-      ((before.combat.map (·.links)).getD []).flatMap fun link =>
-        if link.attacker != banisher then [] else
-        match link.attack with
-        | none => []
-        | some source =>
-          matchingCardTriggers before source banisher link.playedFromArsenal
-            (activeAttackPrintedAbilities before source) fun trigger condition =>
-              match trigger with
-              | .onCompleteBanishContract criterion =>
-                criterion.matches face &&
-                  condition.all (evalCondition before banisher source link.playedFromArsenal)
-              | _ => false
+    | some face => activeAttackContractTriggers before banisher fun trigger =>
+      match trigger with
+      | .onCompleteBanishContract criterion => criterion.matches before after owner card face
+      | _ => false
   | _ => []
+
+/-- A hit can fulfill a Contract carried by any of the attacker's active attacking cards. -/
+def contractHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
+  activeAttackContractTriggers s link.attacker fun trigger =>
+    match trigger with
+    | .onCompleteHitContract .infected => s.isInfected link.defender
+    | .onCompleteHitContract (.hasSupertype supertype) =>
+      (s.zone (.player link.defender .hero)).any fun hero =>
+        (s.characteristics hero).any (·.supertypes.contains supertype)
+    | _ => false
 
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
@@ -1104,11 +1123,34 @@ def grantedAttackAbilities (s : GameState) (source : ObjId) : List Ability :=
     | .obj id, .grantAttackAbility ability => if id == source then some ability else none
     | _, _ => none
 
-/-- Capture the hero hit by this attack before its triggered layer is placed on the stack. -/
-def Effect.bindMarkedDefender (defender : PlayerId) : Effect → Effect
-  | .prim (.markHero .defendingHero) => .prim (.markHero (.seated defender))
-  | .may body done => .may (body.bindMarkedDefender defender) (done.bindMarkedDefender defender)
+mutual
+
+/-- Bind the defender's public identity when a hit trigger is created (CR 6.6.5, 7.2.3b). -/
+def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
+  | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))
+  | .prim (.createToken .defendingHero token count) => .prim (.createToken (.seated p) token count)
+  | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
+  | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
+  | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
+  | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
+  | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
+    .grant (.playerActionsAndAttacks (.seated p)) mod dur
+  | .grant (.firstAttackNextTurn .defendingHero) mod dur =>
+    .grant (.firstAttackNextTurn (.seated p)) mod dur
+  | .grant (.firstActionNextTurn .defendingHero) mod dur =>
+    .grant (.firstActionNextTurn (.seated p)) mod dur
+  | .seq effects => .seq (effects.bindDefendingHero p)
+  | .chooseOne effects => .chooseOne (effects.bindDefendingHero p)
+  | .may body done => .may (body.bindDefendingHero p) (done.bindDefendingHero p)
   | other => other
+
+/-- Bind the same defending hero throughout a sequence of hit effects. -/
+def EffectList.bindDefendingHero (p : PlayerId) : EffectList → EffectList
+  | .nil => .nil
+  | .cons effect rest => .cons (effect.bindDefendingHero p) (rest.bindDefendingHero p)
+
+end
 
 /-- Collect hit triggers on the source weapon, including exact per-turn hit ordinals (CR 6.6.5d). -/
 def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
@@ -1123,7 +1165,7 @@ def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger 
           (trigger == .onHit || trigger == .onHitHero) &&
             (cond.map (evalCondition s link.attacker source false)).getD true)
         (fun ordinal => ordinal.all (· == count))).map fun (trigger, once) =>
-          ({ trigger with effect := trigger.effect.bindMarkedDefender link.defender }, once)
+          ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
   | none => []
 
 /-- Collect printed and granted hit and Crush triggers (CR 6.6, 7.5.5, 8.4.2). -/
@@ -1145,28 +1187,12 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       match trigger.effect with
       | .prim (.createTokenForAttackDamage player token) =>
         { trigger with effect := .prim (.createToken player token link.damageDealt) }
-      | .grant (.hero .defendingHero) mod dur =>
-        { trigger with effect := .grant (.hero (.seated link.defender)) mod dur }
-      | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
-        { trigger with effect := .grant (.playerActionsAndAttacks (.seated link.defender)) mod dur }
-      | .grant (.firstAttackNextTurn .defendingHero) mod dur =>
-        { trigger with effect := .grant (.firstAttackNextTurn (.seated link.defender)) mod dur }
-      | .grant (.firstActionNextTurn .defendingHero) mod dur =>
-        { trigger with effect := .grant (.firstActionNextTurn (.seated link.defender)) mod dur }
-      | .prim (.discardChoice .defendingHero filter count) =>
-        { trigger with effect := .prim (.discardChoice (.seated link.defender) filter count) }
-      | .prim (.createToken .defendingHero token count) =>
-        { trigger with effect := .prim (.createToken (.seated link.defender) token count) }
-      | .prim (.destroyArsenal .defendingHero) =>
-        { trigger with effect := .prim (.destroyArsenal (.seated link.defender)) }
+      | .prim .banishTopDeckForAttackDamage =>
+        { trigger with effect := .prim (.banishTopDeck (.seated link.defender) link.damageDealt false) }
       | .prim (.sharpen .currentAttack) =>
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }
-      | .prim (.banishTopDeck .defendingHero count faceDown) =>
-        { trigger with effect := .prim (.banishTopDeck (.seated link.defender) count faceDown) }
-      | .prim (.loseLife .defendingHero amount) =>
-        { trigger with effect := .prim (.loseLife (.seated link.defender) amount) }
-      | _ => { trigger with effect := trigger.effect.bindMarkedDefender link.defender }
+      | _ => { trigger with effect := trigger.effect.bindDefendingHero link.defender }
 
 /-- Record a resolved damage event on the current combat link and queue its hit triggers (CR 7.5). -/
 def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
@@ -1180,7 +1206,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
     | none => { s with combat := some { cc with step := .damage }, pending := next }
     | some link =>
       let hit := didCombatHit amount
-      let damagedLink := { link with hit, damageDealt := amount }
+      let damagedLink := { link with hit, damageDealt := amount, pendingWagers := [] }
       let cc' := { cc with step := .damage }.updateActiveLink fun _ => damagedLink
       let weaponHit := if hit then hitWeapon? s damagedLink else none
       let cardHit := attackActionHitController? s damagedLink
@@ -1199,12 +1225,18 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let damageTriggers := if hit && withDamage.result.isNone then
         (attackDamageTriggers withDamage damagedLink).map (fun trigger => (trigger, false)) ++
           installedHitTriggers withDamage damagedLink ++ weaponHitTriggers withDamage damagedLink ++
-          delayedTriggers ++
+          delayedTriggers ++ contractHitTriggers withDamage damagedLink ++
           installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged)
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.attacker != link.defender && p == link.defender) }
-      let queued := queueCardTriggers cleared damageTriggers
+      let wagerTriggers := if s.result.isNone then link.pendingWagers.map fun wager =>
+        let winner := if hit then wager.controller else wager.opposing
+        ({ id := 0, source := wager.source, sourceLki := wager.sourceLki,
+           controller := wager.controller,
+           effect := .prim (.awardWager wager.attack winner wager.prize) : PendingTrigger }, false)
+        else []
+      let queued := queueCardTriggers cleared (damageTriggers ++ wagerTriggers)
       let settled := gspRun queued
       let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       { settled with pending := triggers ++ next }
@@ -1304,7 +1336,8 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
     (fromArsenal : Bool) (granted : List Ability := []) : List PendingTrigger :=
   let onAttack (origin : ObjId) (trigger : Trigger) (condition : Option Condition) :=
-    trigger == .onAttack && condition.all (evalCondition s controller origin fromArsenal)
+    (trigger == .onAttack || trigger == .onAttackHero) &&
+      condition.all (evalCondition s controller origin fromArsenal)
   match (s.obj? source).map Object.kind with
   | some (.attackProxy origin _) =>
     let printed :=

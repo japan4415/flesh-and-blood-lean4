@@ -87,6 +87,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .restrictNamedCard name => name.all fun value => !value.isEmpty
   | .weaponAttack => true
   | .sharpen target => target.wfBool numSlots env
+  | .wager attack _ => attack.wfBool numSlots env
+  | .awardWager _ _ _ => false
+  | .banishTopDeckForAttackDamage | .createTokenForEachHero _ | .cure _ _ => true
+  | .selectCure _ _ | .finishCure _ _ _ => false
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX

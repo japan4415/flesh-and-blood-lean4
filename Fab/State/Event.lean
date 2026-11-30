@@ -63,6 +63,12 @@ inductive Event where
   | damageDealtToLivingCard (target : ObjId) (kind : DamageKind) (amount : Nat)
   /-- The player sharpened the indicated public arena object (CR 8.5.58a). -/
   | sharpened (player : PlayerId) (target : ObjId)
+  /-- A Cure effect destroyed a Disease previously controlled by the affected player. -/
+  | cured (affected : PlayerId) (disease : ObjId)
+  /-- A player established a wager on the identified attack (CR 8.5.46a). -/
+  | wagered (player : PlayerId) (attack : ObjId)
+  /-- The player won the wager upon resolution of its trigger (CR 8.5.46a). -/
+  | wagerWon (winner : PlayerId) (attack : ObjId)
 deriving DecidableEq, Repr
 
 end Fab
