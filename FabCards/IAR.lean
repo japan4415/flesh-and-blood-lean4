@@ -728,8 +728,70 @@ def IAR_045_Y : CardDef := { rocktopBellow IAR_045_Y_meta 3 with status := .full
 /-- Rocktop Bellow, blue. -/
 def IAR_046_B : CardDef := { rocktopBellow IAR_046_B_meta 2 with status := .full }
 
+/-- Restless Looter can tap to exchange a hand card for a draw. -/
+def IAR_063_R : CardDef :=
+  let draw := Effect.prim (.draw .controller (.const 1))
+  { WTR.draftCard IAR_063_R_meta [.activated .instant false {} [{ cost := .tapSource }] none false {
+    body := .discardChosen .controller .any .any draw .nop }] with status := .full }
+
+/-- Turn a controlled Ally's tap into a printed Action with Go Again. -/
+def restlessUtility (base : CardDef) (benefit : Effect) : CardDef :=
+  WTR.draftCard base [.activated .action false { actionPoints := 1 } [{ cost := .tapSource }] none true {
+    body := benefit }]
+
+/-- Restless Cleric restores one life to its controller. -/
+def IAR_084_R : CardDef :=
+  { restlessUtility IAR_084_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Restless Plowman gives one resource to its controller. -/
+def IAR_087_R : CardDef :=
+  { restlessUtility IAR_087_R_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Dark Arcanite Helm uses the standard Shadow Resist rule. -/
+def IAR_224 : CardDef := { IAR_224_meta with status := .full }
+
+/-- Dark Arcanite Plating uses the standard Shadow Resist rule. -/
+def IAR_225 : CardDef := { IAR_225_meta with status := .full }
+
+/-- Dark Arcanite Gloves use the standard Shadow Resist rule. -/
+def IAR_226 : CardDef := { IAR_226_meta with status := .full }
+
+/-- Dark Arcanite Boots use the standard Shadow Resist rule. -/
+def IAR_227 : CardDef := { IAR_227_meta with status := .full }
+
+/-- Restless Shieldmaiden uses the standard Decay and Shadow Resist rules. -/
+def IAR_088_R : CardDef := { IAR_088_R_meta with status := .full }
+
+/-- Offer the hand-to-deck cost option before setting up the next Shadow attack. -/
+def darkestHour (base : CardDef) (bonus : Int) : CardDef :=
+  let face := { base.front with keywords := (.goAgain :: base.front.keywords).eraseDups }
+  let shadow : CardFilter := { supertypes := [.talent .shadow] }
+  WTR.draftCard { base with front := face } [] (some {
+    handCardInsteadOfResources := true
+    body := .grant (.nextAttack shadow) (.addPower (.const bonus)) .thisTurn })
+
+/-- Darkest Hour, red. -/
+def IAR_209_R : CardDef := { darkestHour IAR_209_R_meta 4 with status := .full }
+
+/-- Darkest Hour, yellow. -/
+def IAR_210_Y : CardDef := { darkestHour IAR_210_Y_meta 3 with status := .full }
+
+/-- Darkest Hour, blue. -/
+def IAR_211_B : CardDef := { darkestHour IAR_211_B_meta 2 with status := .full }
+
+/-- When played after Edge of Autumn, this gains Go Again and sets up a hit reward. -/
+def IAR_245_R : CardDef :=
+  let reward := Effect.grant (.nextAttack .any) (.addPower (.const 2)) .thisCombatChain
+  let combo := Effect.seqL [
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
+    .grant .self_ (.grantTrigger .onHit none reward) .thisChainLink ]
+  { WTR.comboAttack IAR_245_R_meta "Edge of Autumn" combo with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
+  IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,
+  IAR_063_R, IAR_084_R, IAR_087_R,
   IAR_038, IAR_044_R, IAR_045_Y, IAR_046_B, IAR_121_Y, IAR_161, IAR_162, IAR_163, IAR_223,
   IAR_093_B, IAR_100_R, IAR_101_Y, IAR_102_B, IAR_103_R, IAR_104_Y, IAR_105_B, IAR_252_B,
   IAR_000, IAR_014_R, IAR_015_Y, IAR_016_B, IAR_017_R, IAR_018_Y, IAR_019_B,

@@ -119,13 +119,13 @@ theorem turnEquipmentFaceUp_sets_faceUp {s : GameState} {id : ObjId} {o : Object
   simp
 
 /-- **Ally End Phase life reset** (CR 4.4.3a): `resetAllyLife` restores a damaged front-face Ally
-object's `life` back to its printed base life. -/
+object's `life` to its base life as modified by its counters. -/
 theorem resetAllyLife_restores_base {db : CardDB} {o : Object} {cid : CardId} {c : CardDef}
     {baseHp : Int}
     (hcid : o.kind.cardId? = some cid) (hfind : db.find? cid = some c)
     (hfs : o.faceState = .front) (hally : c.front.hasSubtype .ally = true)
     (hlife : c.front.life = some baseHp) :
-    (resetAllyLife db o).life = some baseHp := by
+    (resetAllyLife db o).life = some (max 0 (baseHp - Int.ofNat (o.counterCount decayLifeCounter))) := by
   unfold resetAllyLife
   rw [hcid]
   dsimp only

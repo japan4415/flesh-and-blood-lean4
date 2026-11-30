@@ -127,7 +127,15 @@ theorem untapPlayer_idem (s : GameState) (p : PlayerId) :
   | none => rfl
   | some o => simp [untapIfControlled_idem]
 
-/-- Reset an Ally permanent's life total back to its printed base life at End Phase (CR 4.4.3a). -/
+/-- The Decay counter lowers the base life of an ally for as long as it remains on the object. -/
+def decayLifeCounter : CounterKind := .named "minus-one-life"
+
+/-- Apply one persistent life counter and the corresponding change to the current total. -/
+def Object.addDecayCounter (obj : Object) (current : Int) : Object :=
+  let countered := obj.addCounterVal decayLifeCounter 1
+  { countered with life := some (max 0 (current - 1)) }
+
+/-- Reset an Ally permanent's life total to its base life after counters at End Phase (CR 4.4.3a). -/
 def resetAllyLife (db : CardDB) (o : Object) : Object :=
   match o.kind.cardId? with
   | some cid =>
@@ -138,7 +146,7 @@ def resetAllyLife (db : CardDB) (o : Object) : Object :=
         | .back => c.back.getD c.front
       if face.hasSubtype .ally then
         match face.life with
-        | some baseHp => { o with life := some baseHp }
+        | some baseHp => { o with life := some (max 0 (baseHp - Int.ofNat (o.counterCount decayLifeCounter))) }
         | none => o
       else o
     | none => o

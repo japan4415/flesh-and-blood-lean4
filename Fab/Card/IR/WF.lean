@@ -88,7 +88,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
   | .banishNamedDeckTop _ _ (some _) => false
   | .revealDeckTopForKeyword _ _ | .revealDeckTopForNextAttack _ _ => true
-  | .resolveFragment _ => false
+  | .resolveFragment _ | .resolveDecay => false
   | .weaponAttack => true
   | .sharpen target => target.wfBool numSlots env
   | .wager attack _ => attack.wfBool numSlots env
@@ -234,7 +234,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .conditionalPower c _ => c.wfBool numSlots
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true
-  | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens => true
+  | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true

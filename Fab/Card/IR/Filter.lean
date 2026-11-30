@@ -282,6 +282,8 @@ inductive Condition where
   | defendedFromHandThisLink
   /-- Current attack is defended by fewer than `n` non-equipment cards (Barraging Beatdown/Brawnhide). -/
   | defendedByFewerNonEquip (n : Nat)
+  /-- The source is an attack that is currently defended by at least one card. -/
+  | defendedByAnyCard
   /-- Source card was played from arsenal (Tome of Fyendal, Unmovable, Scour the Battlescape). -/
   | playedFromArsenal
   /-- Optional additional cost was paid (Staunch Response, Regurgitating Slog, Lord of Wind). -/
@@ -334,6 +336,8 @@ inductive Condition where
   | boostedThisTurn (n : Nat)
   /-- Controller has banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   | banishedSixPowerThisTurn
+  /-- The controller discarded a card with at least six power this turn (CR 3.10). -/
+  | discardedSixPowerThisTurn
   /-- Source card was played from the banished zone (MON: Shadow / Chane). -/
   | playedFromBanished
   /-- Conjunction of two conditions. -/

@@ -48,6 +48,8 @@ inductive PlayRequirement where
   | boostedAtLeast (count : Nat)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
+  /-- The player discarded a card with at least six power this turn (CR 3.10). -/
+  | discardedSixPowerThisTurn
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split

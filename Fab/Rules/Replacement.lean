@@ -63,6 +63,8 @@ inductive ReplacementAction where
   /-- Stage C (optional): Spellvoid X — destroy source equipment to prevent up to `amt` arcane
   damage (CR 8.3.11). -/
   | spellvoidPrevent (amt : Nat)
+  /-- Stage C (optional): destroy a Resist source to prevent damage from the matching hero (CR 8.3.47). -/
+  | resistPrevent (amt : Nat)
   /-- Stage C (optional): Quell X — pay `amt` `{r}` to prevent up to `amt` damage of any kind and
   mark source for destruction (CR 8.3.19). -/
   | quellPrevent (amt : Nat)
@@ -155,6 +157,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .spellvoidPrevent _, .damage target .arcane dmg _ =>
     e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
   | .spellvoidPrevent _, _ => false
+  | .resistPrevent _, .damage target _ dmg _ =>
+    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
   | .quellPrevent amt, .damage target _ dmg _ =>
     e.controller == target && !(st.destroyedSources.contains e.source) &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
@@ -179,7 +183,7 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
     { stUsed with event := .moveToZone obj owner src newDst fd }
   | .replaceDrawWithLife gain, .drawCard p _ =>
     { stUsed with event := .drawCard p 0, lifeGained := st.lifeGained + gain }
-  | .wardPrevent amt, .damage target kind dmg tag =>
+  | .wardPrevent amt, .damage target kind dmg tag | .resistPrevent amt, .damage target kind dmg tag =>
     { stUsed with
       event := .damage target kind (remaining dmg amt) tag
       destroyedSources := st.destroyedSources ++ [e.source] }
