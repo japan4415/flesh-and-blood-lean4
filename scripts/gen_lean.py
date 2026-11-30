@@ -55,6 +55,14 @@ def fmt_supertype(st: dict) -> str:
 
 
 def fmt_keyword(kw: dict) -> str:
+    if kw["kind"] in ("essence", "fusion"):
+        supertypes = "[" + ", ".join(fmt_supertype(supertype) for supertype in kw["supertypes"]) + "]"
+        if kw["kind"] == "essence":
+            return f".essence {supertypes}"
+        requires_all = "true" if kw["requires_all"] else "false"
+        return f".fusion {supertypes} {requires_all}"
+    if kw["kind"] == "channel":
+        return f".channel ({fmt_supertype(kw['supertype'])})"
     if kw["kind"] == "specialization":
         return f".specialization {lean_str(kw['arg'])}"
     if kw["kind"] in ("arcaneBarrier", "spellvoid", "ward"):

@@ -50,12 +50,18 @@ def Loadout.allPoolCards (l : Loadout) : List CardId :=
   l.head.toList ++ l.chest.toList ++ l.arms.toList ++ l.legs.toList ++
     l.weapons ++ l.deck ++ l.inventory
 
+/-- Combine the hero's printed supertypes with their printed Essence permissions (CR 8.3.16). -/
+def deckBuildingSupertypes (hero : CardDef) : List Supertype :=
+  hero.front.supertypes ++ hero.front.keywords.flatMap fun
+    | .essence supertypes => supertypes
+    | _ => []
+
 /-- Whether a single pool card `cid` satisfies hero supertype, specialization, and non-hero
 requirements relative to `heroDef` (CR 1.1.3, 2.11, 8.3.16). -/
 def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :=
   ∃ c, db.find? cid = some c ∧
     c.isHero = false ∧
-    (c.isUniversal = true ∨ Supertype.matchesHero heroDef.front.supertypes c.front.supertypes) ∧
+    (c.isUniversal = true ∨ Supertype.matchesHero (deckBuildingSupertypes heroDef) c.front.supertypes) ∧
     (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)
 
 /-- Decidability of `∃ a, o = some a ∧ P a` when `P` is decidable. -/
