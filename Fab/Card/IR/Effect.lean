@@ -453,7 +453,7 @@ inductive Prim where
   /-- Place a selected object still in its player's deck at the top. -/
   | putChosenDeckCardOnTop (p : PlayerRef) (id : ObjId)
   /-- Optionally put a matching card from the player's graveyard on top of their deck. -/
-  | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter)
+  | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter) (putOnBottom : Bool := false)
   /-- If arsenal is empty, look at up to `count` cards, optionally load one matching
   card face up, then put the rest on the bottom in the chooser's order. -/
   | lookDeckToArsenal (p : PlayerRef) (count : Nat) (f : CardFilter)
@@ -754,6 +754,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (bindSequence effects).map .seq
+  | .ifThen condition body .nop =>
+    (body.bindHeroTarget hero).map (fun bound => .ifThen condition bound .nop)
   | _ => none
 where
   bindPrimitive : Prim → Option Prim

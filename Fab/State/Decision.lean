@@ -260,6 +260,8 @@ inductive OptionalPlayCost where
   | boost
   /-- Choose whether to charge one card after paying resources. -/
   | charge
+  /-- Reserve a matching hand card to reveal after asset payment (CR 8.3.17). -/
+  | revealFromHand (filter : CardFilter)
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/

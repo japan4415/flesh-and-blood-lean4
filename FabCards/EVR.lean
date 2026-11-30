@@ -161,10 +161,66 @@ def EVR_092_Y : CardDef :=
 def EVR_093_B : CardDef :=
   { releaseTheTension EVR_093_B_meta 1 with status := .full }
 
+/-- Drowning Dire benefits from Aura activity and can recover a non-attack action on hit. -/
+def drowningDire (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some .auraActivityThisTurn) .self_ (.grantKeyword .dominate),
+    .triggered .onHit false none none {
+      body := .prim (.putGraveyardCardOnDeck .controller { types := [.action], excludeSubtypes := [.attack] } true)
+    } ]
+
+/-- Reek of Corruption gains its discard trigger after the controller plays or creates an Aura. -/
+def reekOfCorruption (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some .auraActivityThisTurn) {
+    body := .prim (.discardChoice .defendingHero .any (.const 1))
+  }]
+
+/-- Give this attack the specified live modifier after the controller plays or creates an Aura. -/
+def auraActivityAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.static_ (some .auraActivityThisTurn) .self_ modifier]
+
+/-- Drowning Dire, red. -/
+def EVR_110_R : CardDef :=
+  { drowningDire EVR_110_R_meta with status := .full }
+
+/-- Drowning Dire, yellow. -/
+def EVR_111_Y : CardDef :=
+  { drowningDire EVR_111_Y_meta with status := .full }
+
+/-- Drowning Dire, blue. -/
+def EVR_112_B : CardDef :=
+  { drowningDire EVR_112_B_meta with status := .full }
+
+/-- Reek of Corruption, red. -/
+def EVR_113_R : CardDef :=
+  { reekOfCorruption EVR_113_R_meta with status := .full }
+
+/-- Reek of Corruption, yellow. -/
+def EVR_114_Y : CardDef :=
+  { reekOfCorruption EVR_114_Y_meta with status := .full }
+
+/-- Reek of Corruption, blue. -/
+def EVR_115_B : CardDef :=
+  { reekOfCorruption EVR_115_B_meta with status := .full }
+
+/-- Shrill of Skullform, red. -/
+def EVR_116_R : CardDef :=
+  { auraActivityAttack EVR_116_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Shrill of Skullform, yellow. -/
+def EVR_117_Y : CardDef :=
+  { auraActivityAttack EVR_117_Y_meta (.addPower (.const 3)) with status := .full }
+
+/-- Shrill of Skullform, blue. -/
+def EVR_118_B : CardDef :=
+  { auraActivityAttack EVR_118_B_meta (.addPower (.const 3)) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-   EVR_091_R, EVR_092_Y, EVR_093_B,
+  EVR_110_R, EVR_111_Y, EVR_112_B, EVR_113_R, EVR_114_Y, EVR_115_B,
+  EVR_116_R, EVR_117_Y, EVR_118_B,
+  EVR_091_R, EVR_092_Y, EVR_093_B,
   EVR_100_R, EVR_101_Y, EVR_102_B,
   EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
    EVR_014_R, EVR_015_Y, EVR_016_B, EVR_018, EVR_027_R, EVR_028_Y, EVR_029_B,

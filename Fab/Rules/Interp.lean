@@ -306,12 +306,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
     | none => false
-  | .additionalCostPaid =>
-    match s.layerMeta.get? src.n with
-    | some info => info.additionalCostPaid
-    | none =>
-      (s.combat.bind CombatChain.activeLink?).any fun link =>
-        link.attack == some src && link.additionalCostPaid
+  | .additionalCostPaid => s.additionalCostPaidForCard src
   | .lastDiscardedMatches filter =>
     let discarded := match s.layerMeta.get? src.n with
       | some info => info.discardedForPlay
@@ -349,6 +344,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       link.attacker == ctrl && link.hitWeaponSubtypes.contains subtype
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
+  | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
 
 /-- Resolve an `ObjRef` to a concrete `ObjId` if available. -/
 def evalObjRef (src : ObjId) : ObjRef → Option ObjId
@@ -2300,11 +2296,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .putArsenalOnDeckBottom pref =>
     let target := evalPlayerRef s ctrl pref
     match s.zone (.player target .arsenal) with
-    | aid :: _ =>
+    | [] => (s, [], [])
+    | [aid] =>
       match moveObj s aid (.player target .deck) .bottom false with
       | some (s1, aid') => (s1, [.moved aid aid' (.player target .arsenal) (.player target .deck)], [])
       | none => (s, [], [])
-    | [] => (s, [], [])
+    | first :: second :: rest =>
+      let choice : DeckSearchChoice :=
+        { destination := .player target .deck, reveal := false, mayFail := false,
+          shuffleAfter := false, searchesDeck := false,
+          viewedCards := if target == ctrl then none else some [],
+          bottomSelection := some (.moveToBottom 1) }
+      (s, [], [.chooseShuffleCards ctrl 1 (first :: second :: rest) [] false (some choice)])
   | .wager reference prize =>
     match wagerAttack? s src reference with
     | none => (s, [], [])
@@ -2487,13 +2490,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := deck, reveal := true, mayFail := true, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
       else [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .putGraveyardCardOnDeck pref filter =>
+  | .putGraveyardCardOnDeck pref filter putOnBottom =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.zone (.player player .graveyard)).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
       { destination := .player player .deck, reveal := false, mayFail := true,
-        shuffleAfter := false, searchesDeck := false }
+        shuffleAfter := false, searchesDeck := false,
+        bottomSelection := if putOnBottom then some (.moveToBottom 1) else none }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
   | .putChosenDeckCardOnTop pref id =>
@@ -2966,14 +2970,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only
     cases s.zone (.player (evalPlayerRef s ctrl pref) .arsenal) with
     | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | cons aid _ =>
-      dsimp only
-      cases hm : moveObj s aid (.player (evalPlayerRef s ctrl pref) .deck) .bottom false with
-      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      | some _ =>
-        have hmeta := moveObj_config_rollback hm
-        exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-               moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+    | cons aid tail =>
+      cases tail with
+      | cons _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | nil =>
+        dsimp only
+        cases hm : moveObj s aid (.player (evalPlayerRef s ctrl pref) .deck) .bottom false with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some _ =>
+          have hmeta := moveObj_config_rollback hm
+          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
+                 moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
   | wager reference _ =>
     unfold execPrim; dsimp only
     cases wagerAttack? s src reference with
@@ -3108,7 +3115,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
+  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -3464,13 +3471,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim; dsimp only
     cases s.zone (.player (evalPlayerRef s ctrl pref) .arsenal) with
     | nil => exact ⟨rfl, rfl, id⟩
-    | cons aid _ =>
-      dsimp only
-      cases hm : moveObj s aid (.player (evalPlayerRef s ctrl pref) .deck) .bottom false with
-      | none => exact ⟨rfl, rfl, id⟩
-      | some _ =>
-        have h := moveObj_ttr_core hm
-        exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+    | cons aid tail =>
+      cases tail with
+      | cons _ _ => exact ⟨rfl, rfl, id⟩
+      | nil =>
+        dsimp only
+        cases hm : moveObj s aid (.player (evalPlayerRef s ctrl pref) .deck) .bottom false with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some _ =>
+          have h := moveObj_ttr_core hm
+          exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | wager reference _ =>
     unfold execPrim; dsimp only
     cases wagerAttack? s src reference with
@@ -3587,7 +3597,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
+  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩

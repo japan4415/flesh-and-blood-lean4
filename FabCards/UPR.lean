@@ -227,9 +227,24 @@ def UPR_195_Y : CardDef := { fightingSpirit UPR_195_Y_meta with status := .full 
 /-- Fyendal's Fighting Spirit, blue. -/
 def UPR_196_B : CardDef := { fightingSpirit UPR_196_B_meta with status := .full }
 
+/-- Ward applies until the Aura is destroyed by prevention or its own phase trigger. -/
+def sigilOfProtection (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfActionPhase false none none {
+    body := .prim (.destroy .self_) }]
+
+/-- Sigil of Protection, red. -/
+def UPR_218_R : CardDef := { sigilOfProtection UPR_218_R_meta with status := .full }
+
+/-- Sigil of Protection, yellow. -/
+def UPR_219_Y : CardDef := { sigilOfProtection UPR_219_Y_meta with status := .full }
+
+/-- Sigil of Protection, blue. -/
+def UPR_220_B : CardDef := { sigilOfProtection UPR_220_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_218_R, UPR_219_Y, UPR_220_B,
   UPR_046, UPR_063_R, UPR_064_Y, UPR_065_B, UPR_069_R, UPR_070_Y, UPR_071_B,
   UPR_089_R, UPR_101_R, UPR_194_R, UPR_195_Y, UPR_196_B,
    UPR_182, UPR_176_R, UPR_177_Y, UPR_178_B, UPR_212_R, UPR_213_Y, UPR_214_B, UPR_042, UPR_066_R, UPR_067_Y, UPR_068_B,

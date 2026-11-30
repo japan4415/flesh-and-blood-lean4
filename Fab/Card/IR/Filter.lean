@@ -280,6 +280,8 @@ inductive Condition where
   | completedContractThisTurn
   /-- A card entered the controller's banished zone at any point on this turn. -/
   | cardEnteredBanishedThisTurn
+  /-- This player has played or created an Aura in the current turn. -/
+  | auraActivityThisTurn
   /-- True for the source attack when its current link is at least this number. -/
   | chainLinkAtLeast (minimum : Nat)
   /-- `Reprise`: defending hero defended with a card from hand this chain link (CR 8.3.8). -/

@@ -271,9 +271,37 @@ def MPW_032_R : CardDef :=
     .prim (.putHandOnDeck .controller .top),
     .grant (.nextAttack swordAttack) (.addPower (.const 3)) .thisTurn ] }) with status := .full }
 
+/-- Hot Top can recover a reaction to the top of its owner's deck when blocking a weapon. -/
+def MPW_017 : CardDef :=
+  { WTR.draftCard MPW_017_meta [.triggered .onDefend false none (some .defendingWeaponAttack) {
+    body := .prim (.putGraveyardCardOnDeck .controller { types := [.attackReaction] }) }]
+    with status := .full }
+
+/-- Give the current sword attack Go Again and leave a bonus for the next sword attack. -/
+def runThrough (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .weaponAttack, filter := swordAttack }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink,
+      .grant (.nextAttack swordAttack) (.addPower (.const power)) .thisTurn ] })
+
+/-- Run Through, red. -/
+def MPW_048_R : CardDef := { runThrough MPW_048_R_meta 3 with status := .full }
+
+/-- Run Through, blue. -/
+def MPW_050_B : CardDef := { runThrough MPW_050_B_meta 1 with status := .full }
+
+/-- Crimson Waltz strengthens the next sword attack and lets its controller exchange a hand card. -/
+def MPW_064_Y : CardDef :=
+  let scope := ModScope.nextAttack swordAttack
+  let exchange := Effect.seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .top)]
+  { WTR.draftCard MPW_064_Y_meta [] (some { body := .seqL [
+    .grant scope (.addPower (.const 4)) .thisTurn,
+    .grant scope (.grantTrigger .onAttack none exchange) .thisTurn ] }) with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
-    MPW_032_R,
+    MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,

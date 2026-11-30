@@ -1167,7 +1167,7 @@ private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok 
   exact hclean.trans (hgsp.trans
     (afterPermanentEntry_preserves hgsp.wf hgsp.ownerOk hgsp.rollbackOk triggers rest))
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 4000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -1897,7 +1897,8 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
             · cases hcontra
           · rintro ⟨rfl, hcan⟩
             left
-            exact ⟨id, ⟨mem_hand_of_canPitchCard (Bool.and_eq_true_iff.mp hcan).1, hcan⟩, rfl, rfl⟩
+            have hcard := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hcan).1).1
+            exact ⟨id, ⟨mem_hand_of_canPitchCard hcard, hcan⟩, rfl, rfl⟩
         | cancelPlay =>
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_singleton,
             Action.mk.injEq, Actor.player.injEq, and_true]
@@ -2468,7 +2469,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | pitchCard id =>
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
-          have hcard := (Bool.and_eq_true_iff.mp hcan).1
+          have hcard := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hcan).1).1
           have hmem : id ∈ s.zone (.player q .hand) := mem_hand_of_canPitchCard hcard
           have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
           have hpitch := pitchOne_isSome hwf hok hq hcard

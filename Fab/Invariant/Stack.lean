@@ -95,6 +95,7 @@ private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId :
   change (applyBoost s p false).1.poolOf p = s.poolOf p
   simp only [GameState.poolOf, applyBoost_pools]
 
+set_option maxHeartbeats 800000 in
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`
 and card payment has no remaining choice or discard to pay,
 `playPayCost` spends the cost immediately without prompting `choosePitch`, clears `playRollback`,
