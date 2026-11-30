@@ -32,11 +32,15 @@ private def resource (abilities : List Ability) : CardDef :=
     front := { name := "Three-resource card", types := [.resource], color := some .blue
                pitch := some 3, abilities := abilities } }
 
-private def placeInHand (state : GameState) (player : PlayerId) (card : CardDef) :
+private def placeCard (state : GameState) (player : PlayerId) (zone : ZoneKind) (card : CardDef) :
     Option (GameState × ObjId) :=
-  addObject state (.player player .hand)
+  addObject state (.player player zone)
     { kind := .card ⟨state.nextId⟩ card.id, owner := player, controller := player
       timestamp := ⟨0⟩ } .top
+
+private def placeInHand (state : GameState) (player : PlayerId) (card : CardDef) :
+    Option (GameState × ObjId) :=
+  placeCard state player .hand card
 
 private def runActions (state : GameState) (actions : List Action) : Option GameState :=
   actions.foldlM (fun current action => ((step 64 current action).toOption).map Prod.fst) state
@@ -339,5 +343,55 @@ private def attackAndPaymentDiscardScenario : Option Bool := do
       (fun unchanged => unchanged.zone hand == [defendingCard])
 
 #guard attackAndPaymentDiscardScenario == some true
+
+-- CRU009 motivates selecting up to half a die result's worth of public items.
+private def itemLimit (state : GameState) (roll : Fin 6) : Nat :=
+  (evalNumExpr state payer [(⟨0⟩, Int.ofNat (roll.val + 1))] (.halfRoundDown ⟨0⟩)).toNat
+
+private def destroyChosenItems (state : GameState) (roll : Fin 6) (chosen : List ObjId) :
+    Option GameState := do
+  if chosen.length > itemLimit state roll || chosen.eraseDups.length != chosen.length then none
+  else
+    let available := ((installedArenaZones state).flatMap state.zone).filter fun id =>
+      (state.obj? id).any (fun obj => !obj.faceDown) &&
+        (state.characteristics id).any (fun face => face.subtypes.contains .item)
+    if !chosen.all (available.contains ·) then none else
+      let (destroyed, _) := destroyManyObjs state chosen
+      some (execPrim destroyed payer ⟨0⟩ [] (.gainAP .controller (.const 1))).1
+
+private def selectItemsAfterRoll : Option Bool := do
+  let item : CardDef :=
+    { id := ⟨"simulation-destroy-item"⟩
+      front := { name := "Test item", types := [.action], subtypes := [.item] } }
+  let armor : CardDef :=
+    { id := ⟨"simulation-not-item"⟩
+      front := { name := "Test armor", types := [.equipment], subtypes := [.head] } }
+  let start : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[item, armor]⟩, active := some payer
+      phase := .actionPhase, turnOrder := [payer, opponent] }
+  let (one, own) ← placeCard start payer .permanent item
+  let (two, other) ← placeCard one opponent .permanent item
+  let (three, extra) ← placeCard two opponent .permanent item
+  let (wearing, helmet) ← placeCard three opponent .head armor
+  let (board, hiddenItem) ← placeInHand wearing opponent item
+  let declined ← destroyChosenItems board 5 []
+  let belowLimit ← destroyChosenItems board 5 [other]
+  let acrossOwners ← destroyChosenItems board 3 [own, other]
+  let atLimit ← destroyChosenItems board 5 [own, other, extra]
+  let graveyardCount (state : GameState) (player : PlayerId) :=
+    (state.zone (.player player .graveyard)).length
+  return (List.finRange 6).map (itemLimit board) == [0, 1, 1, 2, 2, 3] &&
+    (destroyChosenItems board 0 [own]).isNone && (destroyChosenItems board 2 [own, other]).isNone &&
+    (destroyChosenItems board 5 [own, own]).isNone &&
+    (destroyChosenItems board 5 [helmet]).isNone &&
+    (destroyChosenItems board 5 [hiddenItem]).isNone &&
+    declined.zone (.player opponent .permanent) == [extra, other] &&
+    graveyardCount belowLimit opponent == 1 && graveyardCount belowLimit payer == 0 &&
+    graveyardCount acrossOwners payer == 1 && graveyardCount acrossOwners opponent == 1 &&
+    graveyardCount atLimit payer == 1 && graveyardCount atLimit opponent == 2 &&
+    [declined, belowLimit, acrossOwners, atLimit].all (fun result =>
+      result.zone (.player opponent .head) == [helmet] && (result.poolOf payer).actionPoints == 1)
+
+#guard selectItemsAfterRoll == some true
 
 end FabTest.CruRuleSimulations
