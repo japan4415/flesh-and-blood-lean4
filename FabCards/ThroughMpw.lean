@@ -1,7 +1,7 @@
 module
 
 public import FabCards.ThroughOmn
-public import FabCards.MPW.Meta
+public import FabCards.MPW
 
 @[expose] public section
 
@@ -11,16 +11,16 @@ open Fab
 
 /-- Logical cards through Mastery Pack Warrior. -/
 def throughMpwDB : CardDB :=
-  ⟨MPW.Meta.allMeta ++ throughOmnDB.cards⟩
+  ⟨MPW.mpwCards ++ throughOmnDB.cards⟩
 
 /-- The collector-code prefixes guaranteed by the cumulative card database. -/
 def throughMpwCatalogCodes : List String :=
   ["MPW", "DDD"] ++ throughOmnCatalogCodes
 
-private theorem mpwCards_wf : (⟨MPW.Meta.allMeta⟩ : CardDB).WF :=
+private theorem mpwCards_wf : (⟨MPW.mpwCards⟩ : CardDB).WF :=
   CardDB.wf_of_distinctIdsCheck _ (by decide +kernel) (by decide +kernel)
 
-private theorem mpwCodes : (⟨MPW.Meta.allMeta⟩ : CardDB).catalogCodesIn ["MPW", "DDD"] :=
+private theorem mpwCodes : (⟨MPW.mpwCards⟩ : CardDB).catalogCodesIn ["MPW", "DDD"] :=
   CardDB.catalogCodesIn_of_check (by decide +kernel)
 
 /-- Every logical ID uses a recorded collector-code prefix. -/

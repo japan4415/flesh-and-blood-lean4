@@ -41,6 +41,7 @@ def effectSize : Effect → Nat
   | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n => 1 + max (effectSize m) (effectSize n)
   | .grant _ _ _ => 1
   | .custom _ _ => 1
+  | .unlessPayResources _ _ otherwise => 1 + effectSize otherwise
 
 /-- Structural AST measure of a monomorphic `EffectList` (**I12**). -/
 def effectListSize : EffectList → Nat
@@ -111,7 +112,8 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
   | prim _ | may _ _ | chooseOne _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-  | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _ =>
+  | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
+  | unlessPayResources _ _ _ =>
     simp [Effect.isPureAuto] at hpure
 
 /-- **I12b** (`bindRevealTopCount` strict decrease): splitting `bindRevealTopCount` into two

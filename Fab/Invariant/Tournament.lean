@@ -378,7 +378,8 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _ =>
+    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | discardChosen _ _ _ _ _ | custom _ _
+    | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -716,6 +717,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     TimeLimitBounded deadline s' := by
   unfold microStep at h
   split at h
+  · -- payEffectResources
+    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+    unfold payEffectResources
+    dsimp only
+    split
+    · rename_i paid hpaid
+      obtain ⟨ht, htn, hr⟩ := spendAssetCost_ttr hpaid
+      exact timeLimitBounded_of_eq hb ht htn (fun hnone => hr ▸ hnone)
+    · split <;> exact timeLimitBounded_of_eq hb rfl rfl id
   · -- revealLoadouts
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1326,6 +1336,11 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     split at h
     · split at h <;>
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
+    · cases h
+  · -- chooseEffectPayment pickMay
+    split at h
+    · cases h
+      exact ⟨rfl, rfl, rfl⟩
     · cases h
   · -- chooseModal pickMode
     split at h

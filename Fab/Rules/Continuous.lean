@@ -222,12 +222,14 @@ inductive EffectOp where
   | subCostRes (delta : Nat)
   /-- Stage 8 (add): modify hero intellect `{i}` by `delta` (CR 2.4, 6.3.2h). -/
   | addIntellect (delta : Int)
+  /-- Stage 6 (add): permit the weapon's second attack of the turn. -/
+  | allowSecondWeaponAttack
 deriving DecidableEq, Repr
 
 /-- Which of the 8 stages an `EffectOp` belongs to (CR 6.3.2). -/
 def EffectOp.stage : EffectOp → EffectStage
   | .restrictCardName _ => .stage6Ability
-  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => .stage6Ability
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
   | .setName _ | .setColor _ => .stage3NameColorText
@@ -244,7 +246,7 @@ def EffectOp.stage : EffectOp → EffectStage
 /-- Which sub-stage within its stage an `EffectOp` belongs to (CR 6.3.3). -/
 def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
-  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => .add
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
@@ -288,7 +290,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .addSupertype st => { c with supertypes := insertUnique st c.supertypes }
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
+  | .grantAttackAbility _ | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
   | .addTokenCreation _ _ | .addToNextArcaneCard _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }

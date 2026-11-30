@@ -300,6 +300,11 @@ def limitedWeaponAttackIndex? (c : CardDef) : Option Nat := do
 def ContinuousEffect.allowsWeaponAttack (effect : ContinuousEffect) (p : PlayerId) (weapon : ObjId) : Bool :=
   effect.controller == p && effect.target == .obj weapon && effect.op == .allowWeaponAttack
 
+/-- Whether this weapon's printed limit of one is raised to two. -/
+def allowsSecondWeaponAttack (effects : List ContinuousEffect) (p : PlayerId) (weapon : ObjId) : Bool :=
+  effects.any fun effect => effect.controller == p && effect.target == .obj weapon &&
+    effect.op == .allowSecondWeaponAttack && !effect.waitsForNextTurn
+
 /-- Weapon attack sources can stay on an open combat chain between links (CR 1.4.3, 7.6). -/
 def weaponAttackCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   let linked := ((s.combat.map (·.links)).getD []).filterMap fun link =>
@@ -323,12 +328,12 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
   (weaponId ∈ weaponAttackCandidateIds s p) &&
   match s.cardDefOf? weaponId with
   | some c =>
-    let alreadyUsed := (limitedWeaponAttackIndex? c).any fun index =>
-      s.activatedThisTurn.contains (weaponId, index)
+    let uses := ((limitedWeaponAttackIndex? c).map fun index => s.activatedThisTurn.count (weaponId, index)).getD 0
+    let permitted := if allowsSecondWeaponAttack s.activeEffects p weaponId then 2 else 1
     let canPayCounters := (weaponAttackCounterCost? c).all fun (_, kind, n) =>
       (s.obj? weaponId).any (fun weapon => decide (n ≤ weapon.counterCount kind))
     c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters &&
-      (!alreadyUsed || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
+      (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false
 
 /-- Return an Arena equipment card `id` from `Zone.combatChain` during Close Step (CR 7.7),

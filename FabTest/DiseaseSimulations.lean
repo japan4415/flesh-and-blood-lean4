@@ -1,10 +1,12 @@
 module
 
 import FabCards.CRU
+import FabCards.MPA
 import FabCards.OUT
 import FabTest.CruSimulationFixtures
 import Fab.Invariant.Info
 meta import FabCards.CRU
+meta import FabCards.MPA
 meta import FabCards.OUT
 meta import FabTest.CruSimulationFixtures
 meta import Fab.Invariant.Info
@@ -84,5 +86,95 @@ private def frailtyEnd : Option Bool := do
   return (completed.obj? own).isNone && (completed.obj? theirs).isSome
 
 #guard frailtyEnd == some true
+
+private def bloodrotPayment (pitch : Bool) : Option Bool := do
+  let disease := FabCards.OUT.OUT_234
+  let blue := fixture "bloodrot-payment-pitch"
+  let start := (sandbox [disease, blue]).setPool payer { resources := if pitch then 0 else 4 }
+  let (afflicted, token) ← placeCard start payer .permanent disease
+  let (ready, hand) ← placeInHand afflicted payer blue
+  let waiting ← orderEndTrigger ready
+  let pay : Action := ⟨.player payer, .pickMay true⟩
+  let (committed, _) ← applyFrame waiting pay
+  let (paid, _) ← microStep committed
+  let settled ← if !pitch then some paid else do
+    let action : Action := ⟨.player payer, .pitchCard hand⟩
+    if !(legalActions paid).contains action then none else do
+      let (pitching, _) ← applyFrame paid action
+      (microStep pitching).map Prod.fst
+  return (waiting.obj? token).isNone && (legalActions waiting).contains pay &&
+    settled.lifeOf payer == 20 && (settled.poolOf payer).resources == (if pitch then 0 else 1) &&
+    (settled.zone (.player payer .pitch)).length == (if pitch then 1 else 0)
+
+#guard bloodrotPayment false == some true
+#guard bloodrotPayment true == some true
+
+private def bloodrotDecline (prevent : Bool) : Option Bool := do
+  let disease := FabCards.OUT.OUT_234
+  let (ready, token) ← placeCard (sandbox [disease]) payer .permanent disease
+  let shielded := if prevent then
+    (execPrim ready payer token [] (.preventDamageOnce .controller (.const 1))).1 else ready
+  let waiting ← orderEndTrigger shielded
+  let pay : Action := ⟨.player payer, .pickMay true⟩
+  let decline : Action := ⟨.player payer, .pickMay false⟩
+  let (finished, events) ← (step 64 waiting decline).toOption
+  let dealt := if prevent then 1 else 2
+  return (waiting.obj? token).isNone && !(legalActions waiting).contains pay &&
+    (legalActions waiting).contains decline && events.contains (.damageDealt payer .generic dealt) &&
+    finished.lifeOf payer == 20 - Int.ofNat dealt && finished.lifeOf opponent == 20
+
+#guard bloodrotDecline false == some true
+#guard bloodrotDecline true == some true
+
+private def reactionPhase (reaction : CardDef) (cards : List CardDef) (infected : Bool) :
+    Option (GameState × ObjId) := do
+  let disease := FabCards.OUT.OUT_236
+  let attack := FabCards.CRU.CRU_192_R
+  let funded := (sandbox (attack :: reaction :: disease :: cards)).setPool payer
+    { resources := 4, actionPoints := 1 }
+  let started ← if infected then (placeCard funded opponent .permanent disease).map Prod.fst else some funded
+  let (armed, attacker) ← placeInHand started payer attack
+  let (ready, reactionId) ← placeInHand armed payer reaction
+  let defending ← runActions ready (⟨.player payer, .playCard attacker⟩ :: (passBoth ++ passBoth))
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  return (reacting, reactionId)
+
+private def sickeningRot (infected pay : Bool) : Option Bool := do
+  let (reacting, reaction) ← reactionPhase FabCards.MPA.MPA_058_B [] infected
+  let funded := reacting.setPool opponent { resources := 4 }
+  let resolved ← runActions funded (⟨.player payer, .playCard reaction⟩ :: passBoth)
+  let answer : Action := ⟨.player opponent, .pickMay pay⟩
+  if !infected then
+    return !(legalActions resolved).contains answer && resolved.lifeOf opponent == 20
+  else
+    let .chooseEffectPayment payment :: _ := resolved.pending | none
+    let done ← runActions resolved [answer]
+    return payment.payer == opponent && payment.controller == payer &&
+      !(legalActions resolved).contains ⟨.player payer, .pickMay pay⟩ &&
+      done.lifeOf opponent == (if pay then 20 else 18) && done.lifeOf payer == 20 &&
+      (done.poolOf opponent).resources == (if pay then 1 else 4)
+
+#guard sickeningRot false false == some true
+#guard sickeningRot true true == some true
+#guard sickeningRot true false == some true
+
+private def sickeningExhaustion : Option Bool := do
+  let first := fixture "first-arsenal"
+  let second := fixture "second-arsenal"
+  let handCard := fixture "retained-hand"
+  let (reacting, reaction) ← reactionPhase FabCards.MPA.MPA_057_B [first, second, handCard] true
+  let (withFirst, one) ← placeCard reacting opponent .arsenal first
+  let (withSecond, two) ← placeCard withFirst opponent .arsenal second
+  let (ready, hand) ← placeInHand withSecond opponent handCard
+  let waiting ← runActions ready (⟨.player payer, .playCard reaction⟩ :: passBoth)
+  let selected ← runActions waiting [⟨.player opponent, .pickShuffleCard (some two)⟩,
+    ⟨.player opponent, .pickShuffleCard (some one)⟩]
+  let (after, _) ← applyFrame selected ⟨.player opponent, .pickShuffleCard none⟩
+  let deck := after.zone (.player opponent .deck)
+  return (after.zone (.player opponent .arsenal)).isEmpty &&
+    after.zone (.player opponent .hand) == [hand] &&
+    deck.filterMap (fun id => (after.cardDefOf? id).map (·.id)) == [second.id, first.id]
+
+#guard sickeningExhaustion == some true
 
 end FabTest.DiseaseSimulations

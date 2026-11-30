@@ -79,6 +79,19 @@ def MPA_083_Y : CardDef :=
 def MPA_084_B : CardDef :=
   { hotZone MPA_084_B_meta with status := .full }
 
+/-- Send the infected defender's arsenal to the bottom of their deck. -/
+def MPA_057_B : CardDef :=
+  { WTR.draftCard MPA_057_B_meta [] (some {
+      body := .ifThen .activeDefenderInfected
+        (.prim (.putHeldCardsOnDeckBottom .defendingHero)) .nop }) with status := .full }
+
+/-- Give the infected defender a resource payment that avoids the reaction's damage. -/
+def MPA_058_B : CardDef :=
+  { WTR.draftCard MPA_058_B_meta [] (some {
+      body := .ifThen .activeDefenderInfected
+        (.unlessPayResources .defendingHero 3 (.prim (.dealDamage .generic .defendingHero (.const 2)))) .nop })
+    with status := .full }
+
 /-- A hit on an Assassin hero creates the specified Disease under that hero's control. -/
 def spawnDisease (base : CardDef) (token : CardId) : CardDef :=
   WTR.draftCard base [.triggered .onHitHero false none (some (.activeDefenderSupertype (.class_ .assassin))) {
@@ -121,7 +134,7 @@ def AMO_019_R : CardDef :=
 def overrides : List CardDef := [
   MPA_036_R, MPA_037_Y, MPA_038_B, MPA_040_R, MPA_041_Y, MPA_042_B,
   MPA_073_R, MPA_074_Y, MPA_075_B, MPA_076_R, MPA_077_Y, MPA_078_B,
-  MPA_082_R, MPA_083_Y, MPA_084_B, MPA_100_R, MPA_101_R, MPA_102_R,
+  MPA_057_B, MPA_058_B, MPA_082_R, MPA_083_Y, MPA_084_B, MPA_100_R, MPA_101_R, MPA_102_R,
   MPA_137, MPA_138, MPA_139, MPA_140, AMO_019_R]
 
 /-- Logical cards first printed in Mastery Pack Assassin and the Armory deck. -/

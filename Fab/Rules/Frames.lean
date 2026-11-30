@@ -596,6 +596,10 @@ def potentialResourceEnergy (s : GameState) (p : PlayerId) : Nat :=
   (pitchableCards s p).foldl (fun amount id => amount + ((s.objectFace? id).bind (·.pitch)).getD 0)
     (s.poolOf p).totalEnergy
 
+/-- Whether this answer is affordable in the pool or by pitching. -/
+def canAnswerEffectPayment (s : GameState) (payment : EffectResourcePayment) (accept : Bool) : Bool :=
+  !accept || decide (payment.amount ≤ potentialResourceEnergy s payment.payer)
+
 /-- Bound the offered X choices by the energy available to pay the printed cost (CR 5.1.3a). -/
 def printedXLimit (s : GameState) (p : PlayerId) (card : CardDef)
     (banishedDiscount : Nat := 0) : Nat :=
@@ -760,6 +764,20 @@ def spendAssetCost (s : GameState) (p : PlayerId) (cost : AssetCost) : Option Ga
   match pool.spend cost chiForRes with
   | some pool' => some (s.setPool p pool')
   | none => none
+
+/-- Resume the original effect when its optional cost is declined. -/
+def EffectResourcePayment.onDecline (payment : EffectResourcePayment) : Frame :=
+  .run payment.controller payment.source payment.fromArsenal payment.env [payment.otherwise]
+
+/-- Pay after accepting the offer, allowing the player to pitch until the cost is covered. -/
+def payEffectResources (s : GameState) (payment : EffectResourcePayment) (rest : List Frame) : GameState :=
+  let cost : AssetCost := { resources := payment.amount }
+  match spendAssetCost s payment.payer cost with
+  | some paid => { paid with pending := rest }
+  | none =>
+    if canPitchForCost s payment.payer cost then
+      { s with pending := .choosePreventionPitch payment.payer :: .payEffectResources payment :: rest }
+    else { s with pending := payment.onDecline :: rest }
 
 /-- Equipment characteristics checked for a requirement tied to a player (CR 1.8.5). -/
 def equipmentControlledBy (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -1323,8 +1341,9 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
   | none => []
   | some (face, isProxy) =>
     let attack := controlledPermanentTriggers s p .onPlayAttackOrWeapon
+    let weapon := if isProxy then controlledPermanentTriggers s p .onActivateWeaponAttack else []
     let card := if !isProxy && face.hasType .action then controlledPermanentTriggers s p .onPlayAttackAction else []
-    (attack ++ card).map fun trigger =>
+    (attack ++ weapon ++ card).map fun trigger =>
       { trigger with effect := trigger.effect.bindPlayedAttack layerId }
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
@@ -1511,7 +1530,9 @@ def finishPaidPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal
   let activation := paidWeaponActivation? s layerId
   let effects := match activation with
     | some (weapon, index) =>
-      if s.activatedThisTurn.contains (weapon, index) then
+      let uses := s.activatedThisTurn.count (weapon, index)
+      let permitted := if allowsSecondWeaponAttack remainingEffects p weapon then 2 else 1
+      if permitted ≤ uses then
         remainingEffects.eraseP (fun effect => effect.allowsWeaponAttack p weapon)
       else remainingEffects
     | none => remainingEffects
@@ -2250,6 +2271,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         some ({ s with pending := rest }, [])
     else
       none
+  | .chooseEffectPayment payment :: rest, .player q, .pickMay accept =>
+    if q = payment.payer ∧ canAnswerEffectPayment s payment accept = true then
+      let next := if accept then Frame.payEffectResources payment else payment.onDecline
+      some ({ s with pending := next :: rest }, [])
+    else none
   | .chooseModal ctrl src fromArsenal env modes :: rest, .player q, .pickMode idx =>
     if ctrl = q ∧ idx < modes.length then
       let chosen := modes.getD idx .nop
@@ -2437,6 +2463,8 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame) : GameStat
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
+  | .payEffectResources payment :: rest =>
+    some (payEffectResources s payment rest, [])
   | .revealLoadouts :: rest =>
     let s1 := revealAllLoadouts s
     some ({ s1 with pending := rest }, [])

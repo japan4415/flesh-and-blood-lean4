@@ -692,6 +692,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
   let modifiers := face.abilities.filterMap fun
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
+    | .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const amount)) =>
+      some (Condition.defendingWeaponAttack, EffectOp.addDefense amount)
     | .static_ (some .lessLifeThanOpponent) .self_ (.grantKeyword keyword) =>
       some (Condition.lessLifeThanOpponent, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromArsenal) .self_ (.grantKeyword keyword) =>
@@ -738,6 +740,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
         let applies : Bool := match condition with
           | .lessLifeThanOpponent =>
             ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
+          | .defendingWeaponAttack =>
+            s.combat.any fun chain =>
+              chain.links.any (fun link => link.defending.contains id && link.attackSource.isSome)
           | .playedFromArsenal =>
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)

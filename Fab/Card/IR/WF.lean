@@ -111,7 +111,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transcendSelf | .markHero _ => true
   | .putHandOnDeck p _ => p.wfBool numSlots
   | .cycleArsenal p _ _ => p.wfBool numSlots
-  | .putArsenalOnDeckBottom p | .putHandAndArsenalOnDeckBottom p => p.wfBool numSlots
+  | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
   | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
   | .searchDeck p _ _ _ _ _ _ price =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
@@ -167,6 +167,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .grant scope mod _ =>
     scope.wfBool numSlots env && mod.wfBool numSlots env hasX
   | .custom id _ => !id.val.isEmpty
+  | .unlessPayResources payer _ otherwise =>
+    payer.wfBool numSlots && otherwise.wfBool numSlots env hasX
 
 /-- Static well-formedness check for `EffectList`. -/
 def EffectList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : EffectList → Bool
@@ -200,7 +202,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true
   | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal => true
-  | .additionalWeaponAttack => true
+  | .additionalWeaponAttack | .allowSecondWeaponAttack => true
   | .doubleDamageToHero => true
   | .playableFromBanished => true
 
