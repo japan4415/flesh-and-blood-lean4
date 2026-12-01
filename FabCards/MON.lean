@@ -1219,6 +1219,66 @@ def MON_224_Y : CardDef := { pulping MON_224_Y_meta with status := .full }
 /-- Pulping, blue. -/
 def MON_225_B : CardDef := { pulping MON_225_B_meta with status := .full }
 
+/-- Soul Shackle banishes its controller's deck top at the start of each action phase. -/
+def MON_186 : CardDef := { WTR.draftCard MON_186_meta [
+  .triggered .onStartOfActionPhase false none none { body := .prim (.banishTopDeck .controller 1 false) } ]
+  with status := .full }
+
+/-- Chane creates the token as a cost before the ability can resolve. -/
+def chane (base : CardDef) : CardDef :=
+  let matching : CardFilter := { types := [.action], anySupertypes := [.class_ .runeblade, .talent .shadow] }
+  WTR.draftCard base [.activated .action true {} [{ cost := .createToken MON_186.id }] none true {
+    body := .grant (.nextCardPlayed matching) (.grantKeyword .goAgain) .thisTurn }]
+
+/-- Chane, Bound by Shadow. -/
+def MON_153 : CardDef := { chane MON_153_meta with status := .full }
+
+/-- Chane, young. -/
+def MON_154 : CardDef := { chane MON_154_meta with status := .full }
+
+/-- Shadow of Ursur can pay a Blood Debt card from hand for Go Again. -/
+def MON_156_B : CardDef := { WTR.draftCard MON_156_B_meta [
+  .static_ none .self_ .playableFromBanished,
+  .static_ (some (.banishedForPlayMatches { keywords := [.bloodDebt] } 1)) .self_ (.grantKeyword .goAgain) ]
+  (some { body := .nop, extraCosts := [{ cost := .banishHandCard { keywords := [.bloodDebt] }, optional := true }] })
+  with status := .full }
+
+/-- Opt before independently applying the Runeblade and Shadow outcomes of the reveal. -/
+def dimenxxionalGateway (base : CardDef) (optCount : Nat) : CardDef :=
+  let reveal := Prim.revealTopWithArcaneAndBanish { supertypes := [.class_ .runeblade] } 1
+    { supertypes := [.talent .shadow] }
+  WTR.draftCard base [] (some { body := .seqL [.prim (.opt .controller optCount), .prim reveal] })
+
+/-- Dimenxxional Gateway, red. -/
+def MON_162_R : CardDef := { dimenxxionalGateway MON_162_R_meta 3 with status := .full }
+
+/-- Dimenxxional Gateway, yellow. -/
+def MON_163_Y : CardDef := { dimenxxionalGateway MON_163_Y_meta 2 with status := .full }
+
+/-- Dimenxxional Gateway, blue. -/
+def MON_164_B : CardDef := { dimenxxionalGateway MON_164_B_meta 1 with status := .full }
+
+/-- Ebon Fold banishes a hand card and draws if it was Shadow. -/
+def MON_188 : CardDef := { WTR.draftCard MON_188_meta [
+  .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+    body := .banishChosen .controller .hand false { supertypes := [.talent .shadow] }
+      (.prim (.draw .controller (.const 1))) .nop } ] with status := .full }
+
+/-- Consuming Aftermath can banish any hand card, awarding Dominate for a Shadow card. -/
+def consumingAftermath (base : CardDef) : CardDef :=
+  let shadow : CardFilter := { supertypes := [.talent .shadow] }
+  WTR.draftCard base [.static_ (some (.banishedForPlayMatches shadow 1)) .self_ (.grantKeyword .dominate)]
+    (some { body := .nop, extraCosts := [{ cost := .banishHandCard .any, optional := true }] })
+
+/-- Consuming Aftermath, red. -/
+def MON_195_R : CardDef := { consumingAftermath MON_195_R_meta with status := .full }
+
+/-- Consuming Aftermath, yellow. -/
+def MON_196_Y : CardDef := { consumingAftermath MON_196_Y_meta with status := .full }
+
+/-- Consuming Aftermath, blue. -/
+def MON_197_B : CardDef := { consumingAftermath MON_197_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -1236,6 +1296,8 @@ def overrides : List CardDef :=
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
+  MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B, MON_186, MON_188,
+  MON_195_R, MON_196_Y, MON_197_B,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,

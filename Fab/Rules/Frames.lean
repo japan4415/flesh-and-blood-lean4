@@ -340,7 +340,8 @@ def canPitchPaymentCard (s : GameState) (p : PlayerId) (layerId id : ObjId) : Bo
         (s.zone (.player p .hand)).any fun remaining =>
           remaining != id && (s.objectFace? remaining).any (cardFaceMatches filter)) &&
       (!s.topDeckAdditionalCostForPlay layerId || (s.zone (.player p .hand)).any (· != id)) &&
-      (s.optionalDiscardForPlay layerId).all (fun filter => hasMatchingCardInHand s p filter (some id)))
+      (s.optionalDiscardForPlay layerId).all (fun filter => hasMatchingCardInHand s p filter (some id)) &&
+      (s.optionalBanishForPlay layerId).all (fun filter => hasMatchingCardInHand s p filter (some id)))
 
 /-- Pitchable cards for the announced layer (CR 1.14.3b, 5.1.7, 5.1.8). -/
 def paymentPitchableCards (s : GameState) (p : PlayerId) (layerId : ObjId) : List ObjId :=
@@ -987,8 +988,9 @@ def playCostCondition (s : GameState) (p : PlayerId) (source : ObjId) (fromArsen
   | condition => evalCondition s p source fromArsenal condition
 
 /-- Resource-equivalent assets available from pitching are private to the payer (CR 1.14.3). -/
-def potentialResourceEnergy (s : GameState) (p : PlayerId) : Nat :=
-  (pitchableCards s p).foldl (fun amount id => amount + ((s.objectFace? id).bind (·.pitch)).getD 0)
+def potentialResourceEnergy (s : GameState) (p : PlayerId) (reserved : Option ObjId := none) : Nat :=
+  ((pitchableCards s p).filter (fun id => reserved != some id)).foldl
+    (fun amount id => amount + ((s.objectFace? id).bind (·.pitch)).getD 0)
     (s.poolOf p).totalEnergy
 
 /-- Whether this answer is affordable in the pool or by pitching. -/
@@ -1080,6 +1082,12 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       (s.objectFace? id).any (cardFaceMatches filter)
     if candidates.isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
     else .chooseGraveyardCost p layerId fromArsenal modeIdx cost candidates
+  | some { extraCosts := [{ cost := .banishHandCard filter, optional := true, cond := none }], .. } =>
+    let eligible := (s.zone (.player p .hand)).any fun id =>
+      (s.objectFace? id).any (cardFaceMatches filter) &&
+        cost.resources + cost.chi ≤ potentialResourceEnergy s p (some id)
+    if eligible then .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.banishFromHand filter)
+    else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .destroyPermanent filter (count + 1), optional := false, cond := none }], .. } =>
     let candidates := permanentDestructionChoices s p filter
     .choosePermanentCost p layerId fromArsenal modeIdx cost (count + 1) candidates []
@@ -2741,6 +2749,7 @@ def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
 def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
   if let some filter := s.optionalRevealForPlay layerId then some (.reveal filter)
   else if let some filter := s.optionalDiscardForPlay layerId then some (.discard filter)
+  else if let some filter := s.optionalBanishForPlay layerId then some (.banish filter)
   else if (s.layerMeta.get? layerId.n).any (·.chargeChosen) then some .charge
   else if s.topDeckAdditionalCostForPlay layerId || (s.layerMeta.get? layerId.n).any (·.payHandCardInsteadOfResources) then
     some (.putOnDeck .top)
@@ -2763,7 +2772,7 @@ def canPickHandCostCard (s : GameState) (p : PlayerId) (cost : HandCardCost) (id
     match cost with
     | .putOnDeck _ | .charge => true
     | .reserveForActivation assets => (s.poolOf p).canPay assets || canPitchForCost s p assets (some id)
-    | .reveal filter | .discard filter => (revealCostCard? s id filter).isSome
+    | .reveal filter | .discard filter | .banish filter => (revealCostCard? s id filter).isSome
 
 /-- Find the source and index of a limited weapon attack when its payment completes (CR 5.2.2). -/
 def paidWeaponActivation? (s : GameState) (layerId : ObjId) : Option (ObjId × Nat) := do
@@ -3463,6 +3472,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let addCounters := match extra with
       | [{ cost := .addCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
+    let createToken := match extra with
+      | [{ cost := .createToken token, optional := false, cond := none }] =>
+        if (s.cards.find? token).any (·.front.hasType .token) && !tokenCanCrank s token &&
+            0 < tokenCreationCount s p token 1 (some p) then some token else none
+      | _ => none
     let turnArsenalFaceUp := extra == [{ cost := .turnArsenalFaceUp }]
     let arsenalCard := if turnArsenalFaceUp then target.filter (canTurnArsenalCardFaceUp s p) else none
     let canRemove := removeCounters.any fun (kind, n) => decide (n ≤ obj.counterCount kind)
@@ -3482,7 +3496,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         (once && s.activatedThisTurn.contains (source, index)) ||
         !tap.all (canPayTapCost s p) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || destroy || canRemove || addCounters.isSome || arsenalCard.isSome ||
-          surcharge.isSome || destroyPermanents.isSome) ||
+          surcharge.isSome || destroyPermanents.isSome || createToken.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
         (allyAttack && (fromHand || speed != .action || !chars.subtypes.contains .ally)) then none else
@@ -3512,9 +3526,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
     some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
-      tap, banishHand, destroyPermanents, cureController, handDestination, addCounters))
+      tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken))
   let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
-    tap, banishHand, destroyPermanents, cureController, handDestination, addCounters) := terms
+    tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -3531,7 +3545,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
         tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents
-        cureController, handDestination, addCounters }
+        cureController, handDestination, addCounters, createToken }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
   else none
 
@@ -3579,6 +3593,15 @@ def payHandSource (s : GameState) (p : PlayerId) (source : ObjId) (banishSource 
 /-- Pay the cost taken from an activation's source before returning priority (CR 5.2.2b). -/
 def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
     Option (GameState × List Event) := do
+  if let some token := payment.createToken then
+    let controller ← (s.characteristics payment.source).map (·.controller)
+    let count := tokenCreationCount s controller token 1 (some controller)
+    let paid := createTokens s controller token count
+    let created := paid.nextId - s.nextId
+    if created == 0 then none else
+      let events := List.replicate created (.tokenCreated controller controller token)
+      some (queueRuleEventTriggers paid events (before := some s), events)
+  else
   match payment.turnArsenalFaceUp with
   | some (p, id) =>
     if canTurnArsenalCardFaceUp s p id then
@@ -4052,6 +4075,14 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     let paid := queueRuleEventTriggers recorded events (before := some s)
     some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFace? id)
       (discardEvents := events), events)
+  | .banish _ =>
+    let (banished, events) := banishManyObjs s p false [id]
+    if !events.any (fun | .banished _ _ false _ => true | _ => false) then
+      some (rollbackPlay s rest, [])
+    else
+      let recorded := recordBanishPayment banished p layerId events
+      let paid := queueRuleEventTriggers recorded events (before := some s)
+      some (finishPaidPlay paid p layerId fromArsenal modeIdx rest, events)
   | .reveal filter =>
     match revealCostCard? s id filter with
     | some card =>
@@ -4415,7 +4446,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             { modifiedCardPlayCost s p card n (d + 1) (fromBanished := info.fromBanished) with
               actionPoints := cost.actionPoints }
           | _, _ => { cost with resources := cost.resources + n }
-        | .boost _ | .charge | .revealFromHand _ | .fusion _ | .discardFromHand _ | .putHandCardOnDeckTop => cost
+        | .boost _ | .charge | .revealFromHand _ | .fusion _ | .discardFromHand _ | .banishFromHand _
+        | .putHandCardOnDeckTop => cost
         | .handCardInsteadOfResources adjusted | .runeGate adjusted
         | .permanentsInsteadOfResources adjusted _ _ _ => if accept then adjusted else cost
       let declared := match extra with
@@ -4424,6 +4456,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .charge => { info with chargeChosen := accept }
         | .revealFromHand filter => { info with optionalRevealCost := if accept then some filter else none }
         | .discardFromHand filter => { info with optionalDiscardCost := if accept then some filter else none }
+        | .banishFromHand filter => { info with optionalBanishCost := if accept then some filter else none }
         | .putHandCardOnDeckTop => { info with payTopDeckAdditionalCost := accept }
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,267 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,256 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -46,25 +46,14 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_090` | MON090 | Dream Weavers | `todo` |
 | `MON_091_R` | MON091 | Phantasmaclasm | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
-| `MON_153` | MON153 | Chane, Bound by Shadow | `todo` |
-| `MON_154` | MON154 | Chane | `todo` |
-| `MON_156_B` | MON156 | Shadow of Ursur | `todo` |
 | `MON_157_Y` | MON157 | Dimenxxional Crossroads | `todo` |
 | `MON_158_B` | MON158 | Invert Existence | `todo` |
-| `MON_162_R` | MON162 | Dimenxxional Gateway | `todo` |
-| `MON_163_Y` | MON163 | Dimenxxional Gateway | `todo` |
-| `MON_164_B` | MON164 | Dimenxxional Gateway | `todo` |
 | `MON_183_R` | MON183 | Seeds of Agony | `todo` |
 | `MON_184_Y` | MON184 | Seeds of Agony | `todo` |
 | `MON_185_B` | MON185 | Seeds of Agony | `todo` |
-| `MON_186` | MON186 | Soul Shackle | `todo` |
-| `MON_188` | MON188 | Ebon Fold | `todo` |
 | `MON_189_B` | MON189 | Doomsday | `todo` |
 | `MON_190_B` | MON190 | Eclipse | `todo` |
 | `MON_192_R` | MON192 | Guardian of the Shadowrealm | `todo` |
-| `MON_195_R` | MON195 | Consuming Aftermath | `todo` |
-| `MON_196_Y` | MON196 | Consuming Aftermath | `todo` |
-| `MON_197_B` | MON197 | Consuming Aftermath | `todo` |
 | `MON_198_B` | MON198 | Soul Harvest | `todo` |
 | `MON_199_R` | MON199 | Soul Reaping | `todo` |
 | `MON_212_R` | MON212 | Spew Shadow | `todo` |

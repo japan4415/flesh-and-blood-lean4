@@ -4038,6 +4038,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let (placed, events) := moveManyObjs s (matchingRevealedDeckTop s player filter)
       (.player player .permanent) .top false
     (placed, revealed ++ events, [])
+  | .revealTopWithArcaneAndBanish damageMatch amount banishMatch =>
+    match revealedDeckTop s ctrl with
+    | none => (s, [], [])
+    | some (id, card) =>
+      let face := s.objectFace? id
+      let damage := if face.any (cardFaceMatches damageMatch) then
+          [.prim (.dealArcaneDamageToOpponents amount)] else []
+      let banish := if face.any (cardFaceMatches banishMatch) then
+          [.may (.prim (.banish (.declared id) false)) .nop] else []
+      (s, [.revealed ctrl id card.id], [.run ctrl src false env (damage ++ banish)])
   | .orderDeckTop pref count =>
     let player := evalPlayerRef s ctrl pref
     let deck := Zone.player player .deck
@@ -4782,6 +4792,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealTopToArenaIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
+  | revealTopWithArcaneAndBanish _ _ _ =>
+    unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | reorderDeckPrefix pref order =>
     unfold execPrim; dsimp only
     split
@@ -4930,7 +4942,8 @@ theorem execPrim_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Pla
     (execPrim s ctrl src env p).1.playRollback = s.playRollback :=
   ⟨(execPrim_inv hwf hok ctrl src env p).2.2.2.1, (execPrim_inv hwf hok ctrl src env p).2.2.2.2⟩
 
-private theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent) :
+/-- Creating tokens preserves the turn, tournament, and game result. -/
+theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent) :
     (createTokens st p tokId k cranked zone).turn = st.turn ∧
     (createTokens st p tokId k cranked zone).tournament = st.tournament ∧
     (createTokens st p tokId k cranked zone).result = st.result := by
@@ -5423,6 +5436,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | revealTopWithArcaneAndBanish _ _ _ =>
+    unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     let ids := (s.zone (.player player .deck)).take 1

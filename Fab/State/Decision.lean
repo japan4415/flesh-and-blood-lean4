@@ -161,6 +161,8 @@ inductive HandCardCost where
   | charge
   /-- Discard a chosen matching card. -/
   | discard (filter : CardFilter)
+  /-- Banish the chosen matching card face up. -/
+  | banish (filter : CardFilter)
   /-- Reveal the chosen card and keep it in hand. -/
   | reveal (filter : CardFilter)
 deriving DecidableEq, Repr
@@ -374,6 +376,8 @@ deriving DecidableEq, Repr
 inductive OptionalPlayCost where
   /-- Reserve a matching hand card for an optional discard as part of paying for play. -/
   | discardFromHand (filter : CardFilter)
+  /-- Reserve a matching hand card for an optional banishment as part of paying for play. -/
+  | banishFromHand (filter : CardFilter)
   /-- Commit to putting one hand card on top of the deck as an additional cost. -/
   | putHandCardOnDeckTop
   /-- Add this number of resources to the announced asset cost. -/

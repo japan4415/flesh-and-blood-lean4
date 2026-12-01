@@ -73,6 +73,8 @@ structure ActivationPayment where
   handDestination : Option ActivationHandDestination := none
   /-- Counters put on the source to pay for its activation. -/
   addCounters : Option (CounterKind × Nat) := none
+  /-- Token created before the ability can resolve or receive responses. -/
+  createToken : Option CardId := none
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -135,6 +137,8 @@ structure LayerInfo where
   optionalRevealCost : Option CardFilter := none
   /-- Matching hand card reserved to pay a declared optional discard. -/
   optionalDiscardCost : Option CardFilter := none
+  /-- The accepted additional cost requires banishing a matching hand card. -/
+  optionalBanishCost : Option CardFilter := none
   /-- Multi-talent Fusion accepted before selecting the relevant hand cards. -/
   fusionRequirement : Option FusionRequirement := none
   /-- Talents on the hand cards actually revealed as the Fusion cost. -/
@@ -1191,6 +1195,10 @@ def topDeckAdditionalCostForPlay (s : GameState) (id : ObjId) : Bool :=
 /-- Current publicly declared filter for an optional discard cost. -/
 def optionalDiscardForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalDiscardCost)
+
+/-- The eligible hand cards for an accepted optional banishment cost. -/
+def optionalBanishForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
+  (s.layerMeta.get? id.n).bind (·.optionalBanishCost)
 
 /-- The multi-talent reveal requested by an announced play. -/
 def fusionRequirementForPlay (s : GameState) (id : ObjId) : Option FusionRequirement :=

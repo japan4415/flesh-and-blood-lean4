@@ -45,6 +45,7 @@ public import FabTest.MonWeaponSimulations
 public import FabTest.MonBruteBanishSimulations
 public import FabTest.MonBruteDebtSimulations
 public import FabTest.MonRunebladeOriginSimulations
+public import FabTest.MonShadowRunebladeCostSimulations
 public import FabTest.MonRunebladeBanishSimulations
 public import FabTest.MonSharedShadowSimulations
 public import FabTest.MonShadowSoulSimulations

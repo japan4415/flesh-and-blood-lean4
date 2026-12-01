@@ -255,6 +255,10 @@ inductive ExtraCost where
   | putHandCardOnDeckTop
   /-- Banish one card selected from the payer's hand face down (CR 3.3, 5.2.2b). -/
   | banishHandCardFaceDown
+  /-- Banish one matching card from the payer's hand face up. -/
+  | banishHandCard (filter : CardFilter)
+  /-- Create a token as part of paying for an activated ability. -/
+  | createToken (token : CardId)
   /-- Reveal a card from hand matching `f` (Demolition Crew, Flock of the Feather Walkers). -/
   | revealHandCard (f : CardFilter)
   /-- Reveal the hand cards chosen for a multi-talent Fusion (CR 8.3.17). -/
@@ -662,6 +666,8 @@ inductive Prim where
       (attackBonus : Option (Int × KeywordInst) := none)
   /-- Reveal the top card and put it into the player's arena if it matches. -/
   | revealTopToArenaIf (p : PlayerRef) (filter : CardFilter)
+  /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/
+  | revealTopWithArcaneAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter)
   /-- Let the player reorder the indicated prefix of their deck. -/
   | orderDeckTop (p : PlayerRef) (count : Nat)
   /-- Apply the chosen top-to-bottom order to the current deck prefix. -/
@@ -1164,7 +1170,7 @@ mutual
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
-  | .prim (.dealArcaneDamageToOpponents _)
+  | .prim (.dealArcaneDamageToOpponents _) | .prim (.revealTopWithArcaneAndBanish _ _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
