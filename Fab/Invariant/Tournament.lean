@@ -840,6 +840,23 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
       exact settled _ _ rfl rfl rfl
 
 set_option maxHeartbeats 2000000 in
+private theorem completedArcaneBatch_ttr (state : GameState) (completed : ArcaneDamageBatch)
+    (rest : List Frame) :
+    let losses := applyArcaneBatchLosses state completed
+    let damaged := checkHeroDefeat losses
+    let events := completed.settled.reverse.filterMap fun (target, amount) =>
+      if amount == 0 then none else some (Event.damageDealt target .arcane amount)
+    let recorded := queueRuleEventTriggers damaged events
+    let next := { recorded with pending := if damaged.result.isSome then [] else rest }
+    next.turn = state.turn ∧ next.tournament = state.tournament ∧
+      (next.result = none → state.result = none) := by
+  intro losses damaged events recorded next
+  dsimp only [next]
+  obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
+  obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
+  exact ⟨ht.trans hd, htn.trans hdn, fun noneResult => hdr (hr.symm.trans noneResult)⟩
+
+set_option maxHeartbeats 2000000 in
 private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
     (result : ReplacementState) (batch : ArcaneDamageBatch) (rest : List Frame) :
     let next := (finishArcaneBatch s p result batch rest).1
@@ -859,30 +876,10 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
   dsimp only at beforeDamage ⊢
   let prepared := queueRuleEventTriggers preparedBoard preventionEvents (before := some s)
   split
-  · have complete (state : GameState) (completed : ArcaneDamageBatch)
-        (ht : state.turn = s.turn) (htn : state.tournament = s.tournament)
-        (hr : state.result = s.result) :
-        let losses := applyArcaneBatchLosses state completed
-        let damaged := checkHeroDefeat losses
-        let events := completed.settled.reverse.filterMap fun (target, amount) =>
-          if amount == 0 then none else some (Event.damageDealt target .arcane amount)
-        let recorded := queueRuleEventTriggers damaged events
-        let next := { recorded with pending := if damaged.result.isSome then [] else rest }
-        next.turn = s.turn ∧ next.tournament = s.tournament ∧
-          (next.result = none → s.result = none) := by
-      let losses := applyArcaneBatchLosses state completed
-      have lossFields : losses.turn = state.turn ∧ losses.tournament = state.tournament ∧
-          losses.result = state.result := ⟨rfl, rfl, rfl⟩
-      let damaged := checkHeroDefeat losses
-      let events := completed.settled.reverse.filterMap fun (target, amount) =>
-        if amount == 0 then none else some (Event.damageDealt target .arcane amount)
-      have outcomes := checkHeroDefeat_ttr_core losses
-      have record := queueRuleEventTriggers_fields damaged events
-      exact ⟨record.1.trans (outcomes.1.trans (lossFields.1.trans ht)),
-        record.2.1.trans (outcomes.2.1.trans (lossFields.2.1.trans htn)),
-        fun h => hr.symm.trans (lossFields.2.2.symm.trans (outcomes.2.2 (record.2.2.symm.trans h)))⟩
-    exact complete prepared { batch with settled := (p, remainingDamage result.event) :: batch.settled }
-      beforeDamage.1 beforeDamage.2.1 beforeDamage.2.2
+  · let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
+    obtain ⟨ht, htn, hr⟩ := completedArcaneBatch_ttr prepared completed rest
+    exact ⟨ht.trans beforeDamage.1, htn.trans beforeDamage.2.1,
+      fun noneResult => beforeDamage.2.2.symm.trans (hr noneResult)⟩
   · exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
 
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)

@@ -363,6 +363,56 @@ def CRU_121 : CardDef :=
   { WTR.draftCard CRU_121_meta [.activated .action true { actionPoints := 1 }
       [] none true { body := effect }] with status := .full }
 
+/-- Perch Grapplers rewards arrows announced face up from the arsenal this turn. -/
+def CRU_122 : CardDef :=
+  let arrow : CardFilter := { CardFilter.attackAction with subtypes := [.attack, .arrow] }
+  { WTR.draftCard CRU_122_meta [.activated .action false { actionPoints := 1, resources := 2 }
+      [{ cost := .destroySelf }] none true {
+        body := .grant (.allFaceUpArsenalAttacks arrow) (.grantKeyword .goAgain) .thisTurn }]
+    with status := .full }
+
+/-- Remorseless tracks its face-up arsenal entry and penalizes the hero it hits for action plays. -/
+def CRU_123_R : CardDef :=
+  { WTR.draftCard CRU_123_R_meta [
+    .triggered .onArsenalFaceUp false none none {
+      body := .grant .self_ (.forbidDefenseReactionsFrom .arsenal) .thisTurn },
+    .triggered .onHitHero false none none {
+      body := .prim (.loseLifeForActionPlays .defendingHero 1) }] with status := .full }
+
+/-- Poison the Tips grants controlled arrows a discard trigger and then offers Reload. -/
+def CRU_124_Y : CardDef :=
+  let arrow : CardFilter := { CardFilter.attackAction with subtypes := [.attack, .arrow] }
+  let discard := Effect.prim (.discardChoice .defendingHero .any (.const 1))
+  { WTR.draftCard CRU_124_Y_meta [] (some { body := .seqL [
+    .grant (.allMatching .controller arrow) (.grantTrigger .onHitHero none discard) .thisTurn,
+    .prim (.reload .controller)] }) with status := .full }
+
+/-- Feign Death prevents the next event after the hero has already been dealt damage. -/
+def CRU_125_Y : CardDef :=
+  let card := WTR.draftCard CRU_125_Y_meta [] (some { body := .prim (.preventAllDamageOnce .controller) })
+  { card with front := { card.front with playRequirement := some .damagedThisTurn }, status := .full }
+
+/-- Arsenal-only traps offer the attacking hero a resource payment when they defend. -/
+def arsenalTrap (base : CardDef) (penalty : Effect) (targets : List TargetSpec := []) : CardDef :=
+  let card := WTR.draftCard base [.triggered .onDefend false none none {
+    targets, body := .unlessPayResources .attackingHero 1 penalty }]
+  { card with front := { card.front with playRequirement := some .arsenalOnly } }
+
+/-- Tripwire Trap suppresses hit effects on this link if the attacking hero declines to pay. -/
+def CRU_126_R : CardDef :=
+  { arsenalTrap CRU_126_R_meta (.grant (.obj .currentAttack) .suppressHitTriggers .thisChainLink)
+    with status := .full }
+
+/-- Pitfall Trap deals damage to the attacking hero if they decline to pay. -/
+def CRU_127_Y : CardDef :=
+  { arsenalTrap CRU_127_Y_meta (.prim (.dealDamage .generic .attackingHero (.const 2)))
+    with status := .full }
+
+/-- Rockslide Trap reduces the targeted attack's power if the attacking hero declines to pay. -/
+def CRU_128_B : CardDef :=
+  { arsenalTrap CRU_128_B_meta (.grant (.obj (.slot 0)) (.addPower (.const (-2))) .thisChainLink)
+      [{ kind := .anyAttack }] with status := .full }
+
 /-- Aether Conduit is a once-per-turn targeted arcane action. -/
 def CRU_160 : CardDef :=
   { WTR.draftCard CRU_160_meta [.activated .action true { actionPoints := 1, resources := 2 }
@@ -752,6 +802,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,
    CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
    CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,
   CRU_189_R, CRU_190_Y, CRU_191_B,

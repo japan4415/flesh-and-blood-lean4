@@ -725,6 +725,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
+    GameState.tookDamage, h.heroDamageThisTurn,
     canLinkTakeDefenseReaction, h.linkCanAddNonBlockDefense_eq, h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,

@@ -48,6 +48,8 @@ structure PendingTrigger where
   requiresOpposingHero : Bool := false
   /-- Number and filter of graveyard cards to target before the trigger is stacked. -/
   graveyardTargets : Option (Nat × CardFilter) := none
+  /-- The only eligible active attack for a single attack target. -/
+  attackTarget : Option (TargetSpec × ObjId) := none
 deriving DecidableEq, Repr
 
 /-- Bind the hero declared for direct damage or damage after destroying the source. -/
@@ -70,9 +72,11 @@ def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
 def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
     (equipment : Option ObjId) : Effect :=
   if t.requiresOpposingHero then (hero.bind t.effect.bindOpposingHeroDamage).getD .nop
-  else match t.effect, equipment with
-  | .prim (.addCounter (.slot 0) kind amount), some id => .prim (.addCounter (.declared id) kind amount)
-  | _, _ => (hero.bind t.effect.bindHeroTarget).getD t.effect
+  else match t.effect, equipment, t.attackTarget with
+  | .prim (.addCounter (.slot 0) kind amount), some id, _ => .prim (.addCounter (.declared id) kind amount)
+  | .unlessPayResources payer cost (.grant (.obj (.slot 0)) mod dur), _, some (_, target) =>
+    .unlessPayResources payer cost (.grant (.paidAttack target) mod dur)
+  | _, _, _ => (hero.bind t.effect.bindHeroTarget).getD t.effect
 
 /-- An event that a delayed trigger can watch (CR 6.6.3). -/
 inductive DelayedTriggerWatch where
@@ -90,6 +94,8 @@ inductive DelayedTriggerWatch where
   | attackHitThisTurn (turn : Nat) (watch : DelayedAttackHit)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
+  /-- Watch each action card played by the hero through the end of their next turn. -/
+  | actionCardThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
   /-- The next matching card paid from banishment by this effect's controller. -/
   | nextBanishedCardThisTurn (turn : Nat) (filter : CardFilter)
   /-- Watch qualifying completions on the same turn, optionally consuming the first. -/

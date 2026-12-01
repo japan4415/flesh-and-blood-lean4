@@ -62,7 +62,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextCardPlayed _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
-  | .allAttacks _ => true
+  | .allAttacks _ | .allFaceUpArsenalAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .nextDefend _ => true
   | .allMatching p _ => p.wfBool numSlots
@@ -200,6 +200,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .removeAllCounters o _ => o.wfBool numSlots env
   | .preventNextDamage p n _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .preventDamageOnce p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .preventAllDamageOnce p | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .closeCombatChain => true
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ => p.wfBool numSlots
@@ -295,7 +296,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerDefenderWithPower _ _ => true
-  | .doubleDamageToHero | .forbidDamagePrevention | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
+  | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers
+  | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true
 
 end

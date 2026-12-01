@@ -136,6 +136,8 @@ structure ChainLink where
   damageMultiplier : Nat := 1
   /-- A resolved ability made damage from this attack unpreventable (CR 6.4.10h). -/
   preventionForbidden : Bool := false
+  /-- The link can hit and deal damage without producing hit triggered layers. -/
+  hitTriggersSuppressed : Bool := false
   /-- Keywords dynamically granted to this link's attack (e.g., Go Again, Dominate). -/
   grantedKeywords : List KeywordInst := []
   /-- Triggered abilities granted to this attack for this chain link. -/

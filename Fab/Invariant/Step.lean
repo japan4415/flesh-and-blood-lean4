@@ -1236,6 +1236,11 @@ private theorem finishCombatDamage_preserves {s : GameState}
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · refine sameBoard_processGameStateWithDeaths hwf hok hrb ?_ ?_ ?_ ?_ ?_ _ <;> rfl
 
+private theorem applyArcaneBatchLosses_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (batch : ArcaneDamageBatch) :
+    StepPreserves s (applyArcaneBatchLosses s batch) :=
+  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 set_option maxHeartbeats 1000000 in
 private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     {result : ReplacementState} {batch : ArcaneDamageBatch} {rest : List Frame}
@@ -1252,13 +1257,17 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
   have hprepared : StepPreserves s prepared := hprevention.trans
     (queueRuleEventTriggers_preserves hprevention.wf hprevention.ownerOk
       hprevention.rollbackOk prevention.2 (before := some s))
+  dsimp only [prepared, prevention] at hprepared
   unfold finishArcaneBatch
+  generalize hprevention : settleDamagePrevention s result = outcome at hprepared ⊢
+  rcases outcome with ⟨preparedBoard, preventionEvents⟩
   dsimp only
+  let prepared := queueRuleEventTriggers preparedBoard preventionEvents (before := some s)
   split
   · let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
     let losses := applyArcaneBatchLosses prepared completed
     have hlosses : StepPreserves s losses := hprepared.trans
-      (sameBoard_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk rfl rfl rfl rfl rfl)
+      (applyArcaneBatchLosses_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk completed)
     let damaged := checkHeroDefeat losses
     obtain ⟨hconfig, hrollback⟩ := checkHeroDefeat_config_rollback losses
     have hphys : damaged.physIds.Perm losses.physIds := by simp [damaged, checkHeroDefeat_physIds]

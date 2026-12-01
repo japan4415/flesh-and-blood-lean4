@@ -1735,7 +1735,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       effect.eligible .prevention { damage with availResources := offeredEnergy }
     let canRequireOrder := candidates.any fun effect =>
       match effect.action with
-      | .fixedPrevent _ | .wardPrevent _ | .shieldPrevent _ (some _) => true
+      | .fixedPrevent _ | .fixedPreventAll | .wardPrevent _ | .shieldPrevent _ (some _) => true
       | _ => false
     let optionalPrevention := candidates.any fun effect =>
       match effect.action with
@@ -2414,6 +2414,10 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           paidPlay && !isProxy && !filter.isWeaponAttack && cardFaceMatches filter face
         | .nextAttack filter | .allAttacks filter =>
           (!filter.isWeaponAttack || isWeapon) && cardFaceMatches filter face
+        | .allFaceUpArsenalAttacks filter =>
+          paidPlay && !isProxy && info.faceUpFromArsenal && cardFaceMatches filter face
+        | .playTrackedCard id =>
+          paidPlay && id == layerId && (match effect.op with | .grantAttackAbility _ => true | _ => false)
         | .nextAttackBy _ => true
         | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
         | .nextAttackWithCost .charge => info.chargedForPlay
@@ -2436,8 +2440,11 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           ({ layer with attackPowerForFewerDefenders := (limit, bonus) ::
               layer.attackPowerForFewerDefenders }, rest)
         | .grantKeyword keyword =>
-          if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, rest)
-          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
+          let remaining := match effect.target with
+            | .allFaceUpArsenalAttacks _ => effect :: rest
+            | _ => rest
+          if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, remaining)
+          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
           else ({ layer with attackPowerBonus := layer.attackPowerBonus + powerDelta bonus }, rest)
@@ -2484,6 +2491,7 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     attackReactionCount := link.attackReactionCount
     reactionCardPlayers := link.reactionCardPlayers
     instantCardPlayers := link.instantCardPlayers
+    hitTriggersSuppressed := link.hitTriggersSuppressed
     pendingWagers := link.pendingWagers
     flickedDaggerHits := link.flickedDaggerHits }
   let defenseEffects := effects.map fun effect =>
@@ -3829,6 +3837,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .closeCombatChain =>
     (s, [], [.combatStep .close src])
+  | .preventAllDamageOnce pref =>
+    let target := evalPlayerRef s ctrl pref
+    let shield : ReplacementEffect :=
+      { id := s.nextTimestamp, source := src, controller := target, stage := .prevention,
+        action := .fixedPreventAll, optional := false }
+    ({ s with
+      activeReplacements := s.activeReplacements ++ [shield]
+      nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .loseLifeForActionPlays pref amount =>
+    let target := evalPlayerRef s ctrl pref
+    let reward := Effect.prim (.loseLife (.seated target) (.const (Int.ofNat amount)))
+    (registerDelayedEffect s ctrl src (.actionCardThroughNextTurn target s.turn) reward, [], [])
   | .charge pref =>
     let target := evalPlayerRef s ctrl pref
     match s.zone (.player target .hand) with
@@ -4401,6 +4421,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | putHandOnTop _ _ | orderDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | preventAllDamageOnce _ | loseLifeForActionPlays _ _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | putRandomHandCardsOnBottom _ _ _ =>
     simp only [execPrim]
     split
@@ -5043,7 +5066,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
-  | taxNextDefendingHeroPlay _ _ =>
+  | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ =>
     exact ⟨rfl, rfl, id⟩
   | discountCardPlaysOnLink _ _ _ =>
     simp only [execPrim]
@@ -5242,6 +5265,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         if targetsAttack then { link with damageMultiplier := link.damageMultiplier * 2 } else link
       | .forbidDamagePrevention =>
         if targetsAttack then { link with preventionForbidden := true } else link
+      | .suppressHitTriggers =>
+        { link with hitTriggersSuppressed := true }
       | .grantTrigger trigger cond body =>
         if targetsAttack then
           { link with grantedAbilities := link.grantedAbilities ++
@@ -5333,6 +5358,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .forbidDefenseReactionsFrom origin =>
         match scope with
         | .nextAttack _ => some (.grantAttackAbility (.static_ none .self_ (.forbidDefenseReactionsFrom origin)))
+        | .self_ =>
+          if (s.locate src).any (fun | .player _ .arsenal => true | _ => false) then
+            some (.grantAttackAbility (.static_ none .self_ (.forbidDefenseReactionsFrom origin)))
+          else none
         | _ => none
       | .grantTrigger trigger cond body =>
         match scope with
@@ -5340,7 +5369,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           if dur == .thisCombatChain && trigger == .onChainClose then
             some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
           else none
-        | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .obj (.declared _) =>
+        | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .allMatching _ _ | .obj (.declared _) =>
           some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
         | .obj (.slot 0) =>
           weaponTarget.map (fun _ => .grantAttackAbility (.triggered trigger false none cond { body := body }))
@@ -5382,12 +5411,14 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextDefend filter, .addDefense _ => .nextDefend filter
         | .allAttacks filter, .addPower _
         | .allAttacks filter, .grantAttackAbility _ => .allAttacks filter
+        | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some (.player ctrl .arsenal) &&
               (s.obj? src).any (fun card => !card.faceDown) then .playTrackedCard src else .obj src
         | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _
         | .self_, .addDefense _ | .obj .self_, .addDefense _
-        | .self_, .grantAttackAbility _ | .obj .self_, .grantAttackAbility _ => .obj src
+        | .self_, .grantAttackAbility _ | .obj .self_, .grantAttackAbility _ =>
+          if (s.locate src).any (fun | .player _ .arsenal => true | _ => false) then .playTrackedCard src else .obj src
         | .obj .currentAttack, .allowWeaponAttack =>
           (((s.combat.bind CombatChain.activeLink?).bind (·.attackSource)).map EffectTarget.obj).getD (.objects [])
         | .paidAttack id, .allowSecondWeaponAttack =>

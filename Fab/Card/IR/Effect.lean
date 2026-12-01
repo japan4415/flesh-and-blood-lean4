@@ -309,6 +309,8 @@ inductive ModScope where
   | nextAttackWithCost (kind : AttackCostKind)
   /-- Every attack matching `f` made by controller during the duration. -/
   | allAttacks (f : CardFilter)
+  /-- Paid attacks that were face up in arsenal when announced. -/
+  | allFaceUpArsenalAttacks (f : CardFilter)
   /-- The specified attack of this controller in each turn, counting weapons and attack cards. -/
   | attackOrdinal (ordinal : Nat)
   /-- The next card matching `f` controller defends with during the duration (Flic Flak). -/
@@ -666,6 +668,10 @@ inductive Prim where
       (onlyKind : Option DamageKind := none)
   /-- Prevent up to `n` damage from the next single event this turn (CR 6.4.10i). -/
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
+  /-- Prevent all damage from the next damage event to this hero this turn. -/
+  | preventAllDamageOnce (p : PlayerRef)
+  /-- Each action card the hero plays through the end of their next turn triggers life loss. -/
+  | loseLifeForActionPlays (p : PlayerRef) (amount : Nat)
   /-- Immediately close the combat chain (Phantasm, Spectra) (CR 7.7). -/
   | closeCombatChain
   /-- Charge: put a card from player `p`'s hand into their hero's Soul (CR 3.9, 8.5). -/
@@ -959,6 +965,8 @@ inductive ContinuousMod where
   | doubleDamageToHero
   /-- Prevent effects from reducing damage that this attack would deal (CR 6.4.10h). -/
   | forbidDamagePrevention
+  /-- Hit effects cannot create triggered layers on this chain link. -/
+  | suppressHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
   /-- The affected weapon may be used twice during the turn. -/

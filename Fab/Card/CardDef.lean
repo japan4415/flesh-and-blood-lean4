@@ -58,6 +58,10 @@ inductive PlayRequirement where
   | attackedWithWeaponThisTurn
   /-- The card cannot be announced from the hand, even with an enabling effect (CR 1.0.2). -/
   | outsideHand
+  /-- The card can only be announced from arsenal. -/
+  | arsenalOnly
+  /-- The announcing hero has been dealt positive damage this turn. -/
+  | damagedThisTurn
   /-- A card matching this filter was pitched before the play is announced. -/
   | pitchedMatchingThisTurn (filter : CardFilter)
 deriving DecidableEq, Repr

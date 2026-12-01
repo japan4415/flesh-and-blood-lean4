@@ -72,6 +72,8 @@ inductive ReplacementAction where
   | shieldPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Stage C: prevent up to `amt` damage from one eligible event (CR 6.4.10i). -/
   | fixedPrevent (amt : Nat)
+  /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
+  | fixedPreventAll
   /-- Stage D: replace an event's outcome tag (CR 6.4.10e). -/
   | replaceOutcome (newTag : Nat)
 deriving DecidableEq, Repr
@@ -166,7 +168,7 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
       decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .shieldPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
-  | .fixedPrevent _, .damage target _ dmg _ =>
+  | .fixedPrevent _, .damage target _ dmg _ | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
   | .replaceOutcome _, .damage _ _ _ _ => true
   | .replaceOutcome _, .clashOutcome _ _ => true
@@ -210,6 +212,8 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
       shieldRemainders := (e.id, if st.damagePreventable then amt - dmg else amt) :: stUsed.shieldRemainders }
   | .fixedPrevent amt, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg amt) tag }
+  | .fixedPreventAll, .damage target kind dmg tag =>
+    { stUsed with event := .damage target kind (remaining dmg dmg) tag }
   | .replaceOutcome newTag, .damage target kind dmg _ =>
     { stUsed with event := .damage target kind dmg newTag }
   | .replaceOutcome newTag, .clashOutcome w _ =>

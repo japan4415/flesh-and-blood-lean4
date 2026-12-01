@@ -77,6 +77,8 @@ structure LayerInfo where
   controller : PlayerId
   /-- Whether this card-layer was played from the player's arsenal (Tome of Fyendal, Unmovable). -/
   fromArsenal : Bool := false
+  /-- The card was face up just before it was announced from arsenal. -/
+  faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/
   fromBanished : Bool := false
   /-- Chosen modal index when the card has play-time `ModeSpec`s (CR 5.1.2a). -/
@@ -91,6 +93,8 @@ structure LayerInfo where
   attackRecipient : Option AttackTarget := none
   /-- Attack declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
   attackTarget : Option ObjId := none
+  /-- The active attack declared for a resolving triggered layer. -/
+  triggerAttackTarget : Option (TargetSpec × ObjId) := none
   /-- Weapon declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
   weaponTarget : Option ObjId := none
   /-- Target and its filter saved before paying for an activated layer (CR 5.2.2b). -/
