@@ -104,6 +104,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroySelfAtEndPhase => true
   | .offerArcaneDamageIncrease none cost amount => decide (0 < cost ∧ 0 < amount)
   | .offerArcaneDamageIncrease (some _) _ _ | .increasePlayedArcaneDamage _ _ => false
+  | .scalePlayedAttackBasePower layer numerator denominator =>
+    layer.isNone && decide (0 < numerator ∧ 0 < denominator)
+  | .choosePermanentsToDestroy _ limit selected =>
+    selected.isEmpty && limit.wfBool numSlots env hasX
   | .transferPermanent previous next _ _ chosen =>
     previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
   | .wager attack _ => attack.wfBool numSlots env

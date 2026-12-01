@@ -2415,15 +2415,26 @@ def cardPlayRandomDiscardCost (s : GameState) (layerId : ObjId) : Nat :=
 
 mutual
 /-- Bind the attack referenced by an attack-play triggered effect. -/
-def Effect.bindPlayedAttack (attack : ObjId) : Effect → Effect
-  | .grant (.obj .currentAttack) mod duration => .grant (.paidAttack attack) mod duration
-  | .seq effects => .seq (effects.bindPlayedAttack attack)
+def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effect → Effect
+  | .grant (.obj .currentAttack) mod duration =>
+    .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
+  | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
+    .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
+  | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
+  | .rollDie6 var branches after =>
+    .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
   | effect => effect
 
 /-- Bind an attack reference throughout a sequence of triggered effects. -/
-def EffectList.bindPlayedAttack (attack : ObjId) : EffectList → EffectList
+def EffectList.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool) : EffectList → EffectList
   | .nil => .nil
-  | .cons first rest => .cons (first.bindPlayedAttack attack) (rest.bindPlayedAttack attack)
+  | .cons first rest => .cons (first.bindPlayedAttack attack bindCurrent) (rest.bindPlayedAttack attack bindCurrent)
+
+/-- Bind the played attack in each outcome of a die roll. -/
+def DieBranchList.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool) : DieBranchList → DieBranchList
+  | .nil => .nil
+  | .cons lo hi body rest =>
+    .cons lo hi (body.bindPlayedAttack attack bindCurrent) (rest.bindPlayedAttack attack bindCurrent)
 end
 
 /-- Collect an active permanent's triggered abilities matching the given event (CR 6.6). -/
@@ -2468,12 +2479,16 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
       let triggers := installedCardTriggers s p fun
         | .onPlayCard filter => cardFaceMatches filter face
         | .onPlayArcaneCard => dealsArcane
+        | .onPlayAttackWithBasePower minimum =>
+          (s.obj? layerId).any (·.kind.isCard) && (s.characteristics layerId).any fun chars =>
+            chars.types.contains .action && chars.subtypes.contains .attack &&
+              chars.basePower.any (fun power => decide (minimum ≤ power))
         | _ => false
       triggers.map fun (trigger, once) =>
         let body := match trigger.effect with
           | .prim (.offerArcaneDamageIncrease none cost amount) =>
             .prim (.offerArcaneDamageIncrease (some layerId) cost amount)
-          | other => other
+          | other => other.bindPlayedAttack layerId false
         ({ trigger with effect := body }, once)
 
 /-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/

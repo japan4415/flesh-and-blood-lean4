@@ -1404,6 +1404,21 @@ def destroyManyObjs (s : GameState) : List ObjId → GameState × List Event
     let (s2, es2) := destroyManyObjs s1 rest
     (s2, es1 ++ es2)
 
+/-- Public permanents eligible for destruction, including permanents attacking on the combat chain
+(CR 1.3.3, 8.5.4). -/
+def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
+  let attacking := (s.zone .combatChain).filter fun id =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attackSource == some id && link.attackSourceOrigin.any Zone.isArena
+  (((installedArenaZones s).flatMap s.zone) ++ attacking).filter fun id =>
+    match s.obj? id, s.objectFace? id, s.characteristics id with
+    | some object, some face, some chars =>
+      !object.faceDown && !filter.isWeaponAttack && cardFaceMatches filter { face with
+        name := chars.name, color := chars.color, types := chars.types, subtypes := chars.subtypes
+        supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
+        power := chars.power, defense := chars.baseDefense }
+    | _, _, _ => false
+
 /-- `destroyManyObjs` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem destroyManyObjs_inv :
     ∀ (ids : List ObjId) {s : GameState}, s.WF → s.OwnerOk →
@@ -3380,6 +3395,24 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := ctrl, target := .obj card
       op := .replaceArcaneDamageFromSource amount, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [bonus], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .scalePlayedAttackBasePower layer numerator denominator =>
+    let effects := (layer.filter (s.zone .stack).contains).toList.map fun card =>
+      { id := s.nextTimestamp, source := src, controller := ctrl, target := .playTrackedCard card
+        op := .scaleBasePower numerator denominator, duration := .thisTurn
+        timestamp := ⟨s.nextTimestamp⟩ : ContinuousEffect }
+    ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
+  | .choosePermanentsToDestroy filter limit selected =>
+    let remaining := (evalNumExpr s ctrl env limit).toNat
+    let eligible := destructionCandidates s filter
+    let unselected := eligible.filter (!selected.contains ·)
+    if remaining == 0 || unselected.isEmpty then
+      let (after, events) := destroyManyObjs s (selected.filter eligible.contains)
+      (after, events, [])
+    else
+      let finish := Effect.prim (.choosePermanentsToDestroy filter (.const 0) selected)
+      let choices := unselected.map fun id =>
+        Effect.prim (.choosePermanentsToDestroy filter (.const (Int.ofNat (remaining - 1))) (selected ++ [id]))
+      (s, [], [.chooseModal ctrl src false env (finish :: choices)])
   | .cure scope award =>
     (s, [], [cureSelectionFrame s ctrl src scope award []])
   | .selectCure award selected =>
@@ -4136,9 +4169,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ =>
+  | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | choosePermanentsToDestroy filter _ selected =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact destroyManyObjs_inv (selected.filter (destructionCandidates s filter).contains) hwf hok
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
     dsimp only
@@ -4865,10 +4904,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
-  | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _
+  | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
+  | choosePermanentsToDestroy filter _ selected =>
+    unfold execPrim
+    dsimp only
+    split
+    · obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (selected.filter (destructionCandidates s filter).contains) s
+      exact ⟨ht, hm, fun h => hr.symm.trans h⟩
+    · exact ⟨rfl, rfl, id⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
     dsimp only

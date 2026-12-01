@@ -67,44 +67,56 @@ private def pitchTriggerCreatesOneToken : Option Bool := do
   paid.pendingTriggers.isEmpty && (paid.zone (.player payer .permanent)).isEmpty &&
     (paid.poolOf payer).resources == 2
 
--- CRU002 motivates scaling stage 7 base power before a previously fixed stage 8 bonus
--- (CR 6.3.2g, 6.3.2h).
-private def dieResultPower (face : CardFace) (bonus : Int) (roll : Fin 6) :
-    Option Int × Option Int × Nat :=
-  let id : ObjId := ⟨1⟩
-  let obj : Object :=
-    { kind := .card ⟨1⟩ ⟨"simulation-power"⟩, owner := payer, controller := payer
-      timestamp := ⟨0⟩ }
-  let additive : ContinuousEffect :=
-    { id := 1, source := id, controller := payer, target := .obj id
-      op := .addPower bonus, timestamp := ⟨1⟩ }
-  let before := evalCharacteristics [additive] obj face id
-  let scaling : List ContinuousEffect :=
-    match before.basePower with
-    | some value =>
-      if face.hasType .action && face.hasSubtype .attack && decide (6 ≤ value) then
-        let scaled := if roll.val < 4 then value / 2 else value * 2
-        [{ additive with id := 2, op := .setBasePower scaled, timestamp := ⟨2⟩ }]
-      else []
-    | none => []
-  let (after, applied) := evalCharacteristicsWithSteps (additive :: scaling) obj face id
-  (after.basePower, after.power, applied)
+private def bruteBoard (cards : List CardDef) : GameState :=
+  let state : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨cards⟩, turn := 3
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
+      pending := [.priority payer 0] }
+  ((state.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1, resources := 8 }
 
 private def attack (power : Int) : CardFace :=
   { name := "Test attack", types := [.action], subtypes := [.attack], power := some power }
 
--- Internal indices 0 through 5 represent the six faces numbered 1 through 6.
-#guard (List.finRange 6).map (dieResultPower (attack 7) 2) ==
-  [(some 3, some 5, 2), (some 3, some 5, 2), (some 3, some 5, 2),
-   (some 3, some 5, 2), (some 14, some 16, 2), (some 14, some 16, 2)]
+private def kayoPlay (power bonus : Int) (baseOverride : Option Int := none) : Option GameState := do
+  let card : CardDef :=
+    { id := ⟨"simulation-kayo-attack"⟩
+      front := { attack power with cost := some { actionPoints := 1 } } }
+  let (state, hero) ← placeCard (bruteBoard [CRU_002, card]) payer .hero CRU_002
+  let (state, attackId) ← placeInHand state payer card
+  let additive : ContinuousEffect :=
+    { id := state.nextTimestamp, source := hero, controller := payer, target := .nextAttack .attackAction
+      op := .addPower bonus, timestamp := ⟨state.nextTimestamp⟩ }
+  let base := baseOverride.toList.map fun value =>
+    { additive with
+      id := state.nextTimestamp + 1, target := .nextAttackCard .attackAction
+      op := .setBasePower value, timestamp := ⟨state.nextTimestamp + 1⟩ }
+  let ready := { state with activeEffects := additive :: base, nextTimestamp := state.nextTimestamp + 2 }
+  runActions ready [⟨.player payer, .playCard attackId⟩]
 
--- The official example fixes the +6 bonus before the roll changes the base power.
-#guard dieResultPower (attack 6) 6 0 == (some 3, some 9, 2)
-#guard dieResultPower (attack 6) 6 5 == (some 12, some 18, 2)
-#guard dieResultPower (attack 5) 2 5 == (some 5, some 7, 1)
-#guard dieResultPower { attack 7 with types := [.weapon], subtypes := [.claw] } 2 5 ==
-  (some 7, some 9, 1)
-#guard dieResultPower { attack 7 with power := none } 2 5 == (none, none, 1)
+-- CRU002 applies to the paid attack card on the stack and the same card on the chain.
+private def kayoPower (power bonus : Int) (roll : Nat) (baseOverride : Option Int := none) :
+    Option (Int × Int × Nat) := do
+  let paid ← kayoPlay power bonus baseOverride
+  let trigger ← paid.pendingTriggers.head?
+  let rolling ← runActions paid
+    ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+  let rolled ← runActions rolling [⟨.chance, .die6Roll roll⟩]
+  let stillOnStack ← (rolled.zone .stack).head?
+  let stackBase ← (rolled.characteristics stillOnStack).bind (·.basePower)
+  let attacking ← runActions rolled passBoth
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let id ← link.attack
+  let attackBase ← (attacking.characteristics id).bind (·.basePower)
+  return (stackBase, attackBase, linkAttackPower attacking link)
+
+#guard (List.range 6).map (fun i => kayoPower 7 2 (i + 1)) ==
+  [some (3, 3, 5), some (3, 3, 5), some (3, 3, 5), some (3, 3, 5),
+   some (14, 14, 16), some (14, 14, 16)]
+#guard kayoPower 6 6 1 == some (3, 3, 9)
+#guard kayoPower 6 6 6 == some (12, 12, 18)
+#guard (kayoPlay 5 2).any (·.pendingTriggers.isEmpty)
+#guard (kayoPlay 7 2 (some 5)).any (·.pendingTriggers.isEmpty)
+#guard kayoPower 5 2 6 (some 7) == some (14, 14, 16)
 
 private structure DiscardObservation where
   turn : Nat
@@ -259,13 +271,6 @@ private def repeatDeckSearchScenario : Option Bool := do
 
 #guard repeatDeckSearchScenario == some true
 
-private def bruteBoard (cards : List CardDef) : GameState :=
-  let state : GameState :=
-    { config := GameConfig.ccDuel, cards := ⟨cards⟩, turn := 3
-      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
-      pending := [.priority payer 0] }
-  ((state.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1, resources := 8 }
-
 private def opponentIntimidated (state : GameState) : Bool :=
   let hand := Zone.player opponent .hand
   let banished := Zone.player opponent .banished
@@ -322,55 +327,62 @@ private def massacreAttacksAfterDiscard (highPower : Bool) : Option Bool := do
 #guard massacreAttacksAfterDiscard true == some true
 #guard massacreAttacksAfterDiscard false == some true
 
--- CRU009 motivates selecting up to half a die result's worth of public items.
-private def itemLimit (state : GameState) (roll : Fin 6) : Nat :=
-  (evalNumExpr state payer [(⟨0⟩, Int.ofNat (roll.val + 1))] (.halfRoundDown ⟨0⟩)).toNat
+-- CRU009 offers public Items from both sides and resolves all selected destruction together.
+private def smashChoices (state : GameState) : List ObjId :=
+  match state.pending with
+  | .chooseModal _ _ _ _ modes _ :: _ =>
+    (modes.drop 1).filterMap fun mode => match mode with
+      | .prim (.choosePermanentsToDestroy _ (.const _) selected) => selected.getLast?
+      | _ => none
+  | _ => []
 
-private def destroyChosenItems (state : GameState) (roll : Fin 6) (chosen : List ObjId) :
-    Option GameState := do
-  if chosen.length > itemLimit state roll || chosen.eraseDups.length != chosen.length then none
-  else
-    let available := ((installedArenaZones state).flatMap state.zone).filter fun id =>
-      (state.obj? id).any (fun obj => !obj.faceDown) &&
-        (state.characteristics id).any (fun face => face.subtypes.contains .item)
-    if !chosen.all (available.contains ·) then none else
-      let (destroyed, _) := destroyManyObjs state chosen
-      some (execPrim destroyed payer ⟨0⟩ [] (.gainAP .controller (.const 1))).1
+private def pickSmashItem (state : GameState) (id : ObjId) : Option GameState := do
+  let index ← (smashChoices state).idxOf? id
+  runActions state [⟨.player payer, .pickMode (index + 1)⟩]
 
-private def selectItemsAfterRoll : Option Bool := do
+private def selectItemsAfterRoll (roll : Nat) : Option Bool := do
   let item : CardDef :=
     { id := ⟨"simulation-destroy-item"⟩
       front := { name := "Test item", types := [.action], subtypes := [.item] } }
+  let itemToken : CardDef :=
+    { id := ⟨"simulation-destroy-item-token"⟩
+      front := { name := "Test item token", types := [.token], subtypes := [.item] } }
   let armor : CardDef :=
     { id := ⟨"simulation-not-item"⟩
       front := { name := "Test armor", types := [.equipment], subtypes := [.head] } }
-  let start : GameState :=
-    { config := GameConfig.ccDuel, cards := ⟨[item, armor]⟩, active := some payer
-      phase := .actionPhase, turnOrder := [payer, opponent] }
+  let start := bruteBoard [CRU_009_Y, item, itemToken, armor]
   let (one, own) ← placeCard start payer .permanent item
   let (two, other) ← placeCard one opponent .permanent item
-  let (three, extra) ← placeCard two opponent .permanent item
+  let three := createTokens two opponent itemToken.id 1
+  let extra ← (three.zone (.player opponent .permanent)).head?
   let (wearing, helmet) ← placeCard three opponent .head armor
-  let (board, hiddenItem) ← placeInHand wearing opponent item
-  let declined ← destroyChosenItems board 5 []
-  let belowLimit ← destroyChosenItems board 5 [other]
-  let acrossOwners ← destroyChosenItems board 3 [own, other]
-  let atLimit ← destroyChosenItems board 5 [own, other, extra]
-  let graveyardCount (state : GameState) (player : PlayerId) :=
-    (state.zone (.player player .graveyard)).length
-  return (List.finRange 6).map (itemLimit board) == [0, 1, 1, 2, 2, 3] &&
-    (destroyChosenItems board 0 [own]).isNone && (destroyChosenItems board 2 [own, other]).isNone &&
-    (destroyChosenItems board 5 [own, own]).isNone &&
-    (destroyChosenItems board 5 [helmet]).isNone &&
-    (destroyChosenItems board 5 [hiddenItem]).isNone &&
-    declined.zone (.player opponent .permanent) == [extra, other] &&
-    graveyardCount belowLimit opponent == 1 && graveyardCount belowLimit payer == 0 &&
-    graveyardCount acrossOwners payer == 1 && graveyardCount acrossOwners opponent == 1 &&
-    graveyardCount atLimit payer == 1 && graveyardCount atLimit opponent == 2 &&
-    [declined, belowLimit, acrossOwners, atLimit].all (fun result =>
-      result.zone (.player opponent .head) == [helmet] && (result.poolOf payer).actionPoints == 1)
+  let (holding, hiddenItem) ← placeInHand wearing opponent item
+  let (ready, smash) ← placeInHand holding payer CRU_009_Y
+  let rolling ← runActions ready (⟨.player payer, .playCard smash⟩ :: passBoth)
+  let rolled ← runActions rolling [⟨.chance, .die6Roll roll⟩]
+  let limit := roll / 2
+  let picks := [own, other, extra]
+  let available := smashChoices rolled
+  let finished (state : GameState) (count : Nat) : Bool :=
+    (state.poolOf payer).actionPoints == 1 &&
+      (state.zone (.player payer .graveyard)).length == (if count == 0 then 1 else 2) &&
+      (state.zone (.player opponent .graveyard)).length == (if count < 2 then 0 else 1) &&
+      state.zone (.player opponent .head) == [helmet] &&
+      state.zone (.player opponent .hand) == [hiddenItem] &&
+      (picks.drop count).all (fun id => (state.locate id).any Zone.isArena) &&
+      (picks.take count).all (fun id => !(state.locate id).any Zone.isArena)
+  if limit == 0 then return available.isEmpty && finished rolled 0
+  let declined ← runActions rolled [⟨.player payer, .pickMode 0⟩]
+  let chosen ← (picks.take limit).foldlM pickSmashItem rolled
+  let first ← pickSmashItem rolled own
+  let oneChosen ← if limit == 1 then some first else runActions first [⟨.player payer, .pickMode 0⟩]
+  return available.length == 3 && picks.all available.contains &&
+    !(available.contains hiddenItem) && !(available.contains helmet) &&
+    (limit == 1 || (picks.all (fun id => (first.locate id).any Zone.isArena) &&
+      (smashChoices first).length == 2 && !((smashChoices first).contains own))) &&
+    finished declined 0 && finished oneChosen 1 && finished chosen limit
 
-#guard selectItemsAfterRoll == some true
+#guard (List.range 6).all fun i => selectItemsAfterRoll (i + 1) == some true
 
 private def grantActiveAttack (state : GameState) (keyword : KeywordInst) : GameState :=
   { state with combat := state.combat.map fun chain =>

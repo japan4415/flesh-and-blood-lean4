@@ -72,7 +72,7 @@ def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (
   let game ← GameState.initialDraft draft (a, first) (b, second) MatchState.swissBo1.gameConfig.ruleSet
   chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
 
-private def actionPreview : ActionKind → String × Option ObjId × String
+private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
   | .loadoutToDeck id => ("deck", some id, "")
@@ -92,7 +92,14 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .defendDone => ("defendDone", none, "")
   | .pitchCard id => ("pitch", some id, "")
   | .cancelPlay => ("cancel", none, "")
-  | .pickMode idx => ("mode", none, toString (idx + 1))
+  | .pickMode idx =>
+    let mode := match s.pending with
+      | .chooseModal _ _ _ _ modes _ :: _ => modes[idx]?
+      | _ => none
+    match mode with
+    | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
+      if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
+    | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")
   | .pickObjectTarget id => ("objectTarget", some id, "")
@@ -210,7 +217,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
         let card ← obj.kind.cardId?
         return (id, card))
     let moves := actions.zipIdx.map fun (action, index) =>
-      let (kind, obj, info) := actionPreview action.kind
+      let (kind, obj, info) := actionPreview s action.kind
       let id := (obj.map (toString ∘ (·.n))).getD "-"
       let card := ((obj.bind fun id => known.lookup id).map (·.val)).getD "-"
       String.intercalate "\t" ["a", toString index, kind, id, card, info]

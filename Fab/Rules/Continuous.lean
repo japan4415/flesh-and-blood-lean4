@@ -210,6 +210,8 @@ inductive EffectOp where
   | replaceArcaneDamageFromSource (amount : Nat)
   /-- Stage 7: set base power `{p}` to `v` (CR 6.3.2g). -/
   | setBasePower (v : Int)
+  /-- Stage 7: scale base power, rounding down before modifiers to power (CR 6.3.2, 6.3.3). -/
+  | scaleBasePower (numerator denominator : Nat)
   /-- Stage 7: set base defense `{d}` to `v` (CR 6.3.2g). -/
   | setBaseDefense (v : Int)
   /-- Stage 7: set base generic resource cost `{r}` to `v` (CR 6.3.2g). -/
@@ -263,7 +265,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
-  | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
+  | .setBasePower _ | .scaleBasePower _ _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
   | .addIntellect _ | .addPowerIfFewerDefenders _ _ => .stage8ModNumeric
@@ -278,7 +280,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
-  | .mulPower _ | .divPower _ => .mulDiv
+  | .scaleBasePower _ _ | .mulPower _ | .divPower _ => .mulDiv
   | .addType _ | .addSubtype _ | .addSupertype _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .addPower _ | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _
@@ -328,6 +330,11 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
   | .setBasePower v => { c with basePower := some v, power := some v }
+  | .scaleBasePower numerator denominator =>
+    if denominator == 0 then c
+    else
+      let scaled := c.basePower.map fun power => power * Int.ofNat numerator / Int.ofNat denominator
+      { c with basePower := scaled, power := scaled }
   | .setBaseDefense v => { c with baseDefense := some v, defense := some v }
   | .setBaseCostRes v =>
     let newCost := match c.baseCost with

@@ -93,6 +93,8 @@ inductive Trigger where
   | onPlayCard (filter : CardFilter)
   /-- The controller finished paying to play a card with an arcane damage effect. -/
   | onPlayArcaneCard
+  /-- The controller finished paying to play an attack action card with sufficient base power. -/
+  | onPlayAttackWithBasePower (minimum : Int)
   /-- A player completed their first reaction card play on this attack's chain link. -/
   | onFirstReactionCardPlay
   /-- When this attacks (CR 7.2). -/
@@ -745,6 +747,10 @@ inductive Prim where
   | offerArcaneDamageIncrease (layer : Option ObjId) (cost amount : Nat)
   /-- Install the paid damage replacement on the exact card layer. -/
   | increasePlayedArcaneDamage (layer : ObjId) (amount : Nat)
+  /-- Multiply or divide the base power of the attack action card that caused this trigger. -/
+  | scalePlayedAttackBasePower (layer : Option ObjId) (numerator denominator : Nat)
+  /-- Choose up to the given number of matching permanents and destroy them in one effect. -/
+  | choosePermanentsToDestroy (filter : CardFilter) (limit : NumExpr) (selected : List ObjId := [])
   /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
   | selectCure (award : CureAward) (selected : List ObjId)
   /-- Internal continuation that destroys the chosen Disease cards together. -/

@@ -10,6 +10,20 @@ namespace FabCards.CRU
 
 open Fab FabCards.CRU.Meta
 
+/-- Kayo scales the base power of the exact attack action card that caused the die roll. -/
+def CRU_002 : CardDef :=
+  let halve := Effect.prim (.scalePlayedAttackBasePower none 1 2)
+  let double := Effect.prim (.scalePlayedAttackBasePower none 2 1)
+  let outcomes := DieBranchList.cons 1 4 halve (.cons 5 6 double .nil)
+  { WTR.draftCard CRU_002_meta [.triggered (.onPlayAttackWithBasePower 6) false none none
+      { body := .rollDie6 ⟨0⟩ outcomes .nop }] with status := .full }
+
+/-- Argh... Smash! lets its controller choose up to half the die result in public Items. -/
+def CRU_009_Y : CardDef :=
+  { WTR.draftCard CRU_009_Y_meta [] (some {
+      body := .rollDie6 ⟨0⟩ .nil (.prim (.choosePermanentsToDestroy { subtypes := [.item] } (.halfRoundDown ⟨0⟩))) })
+    with status := .full }
+
 /-- Red Brutal Assault. -/
 def CRU_192_R : CardDef := { CRU_192_R_meta with status := .full }
 
@@ -927,7 +941,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-   CRU_007_Y, CRU_008_R,
+   CRU_002, CRU_007_Y, CRU_008_R, CRU_009_Y,
    CRU_143_R, CRU_161,
    CRU_026_R, CRU_028_B, CRU_118,
    CRU_077, CRU_079, CRU_081, CRU_177,

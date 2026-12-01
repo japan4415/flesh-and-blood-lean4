@@ -15,6 +15,7 @@ const actionLabels = {
   weaponTarget: "武器を対象にする", objectTarget: "対象にする",
   yes: "実行する", no: "見送る", resources: "追加リソース",
   handToDeck: "デッキに戻す", discard: "捨てる", select: "選ぶ", confirm: "選択を確定",
+  destroySelect: "破壊するカードに選ぶ",
   handCost: "コストに使う", graveCost: "コストで追放する", top: "山札の上へ", bottom: "山札の下へ",
   arsenal: "アーセナルに置く", skipArsenal: "アーセナルに置かない", pitchReturn: "山札の下へ戻す",
   concede: "投了", triggerStart: "誘発の開始席", trigger: "誘発効果", graveTarget: "墓地から選ぶ",
