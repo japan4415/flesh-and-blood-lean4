@@ -453,48 +453,70 @@
 }
 
 @media (min-width: 58rem) {
+  .silver-age-page #duel[data-stage="play"] {
+    --table-card-width: clamp(2rem, min(6.4vw, 6.25dvh, (100dvh - 21.5rem) / 9), 4.45rem);
+  }
   .silver-age-page #duel[data-stage="play"] .duel-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(12.5rem, 19vw, 16.5rem);
+    grid-template-columns: minmax(0, 1fr) clamp(12.75rem, 19vw, 16.5rem);
+    align-items: start;
   }
-  .silver-age-page #duel[data-stage="play"] .duel-bottom { display: contents; }
-  .silver-age-page #duel[data-stage="play"] .duel-dock {
-    position: sticky;
-    top: .25rem;
-    grid-column: 2;
-    grid-row: 1 / 3;
-    align-self: start;
+  .silver-age-page #duel[data-stage="play"] .duel-bottom {
     display: block;
+    align-self: stretch;
+    min-width: 0;
     border-inline-start: 1px solid var(--duel-line);
+    border-radius: 0;
     background: #142d2b;
   }
+  .silver-age-page #duel[data-stage="play"] .duel-dock { display: flex; flex-direction: column; }
   .silver-age-page #duel[data-stage="play"] #duel-hand {
-    grid-column: 1;
+    padding: .6rem .55rem .45rem;
+    border-top: 0;
+    border-bottom: 1px solid var(--duel-line);
   }
-  .silver-age-page #duel[data-stage="play"] #duel-preview {
+  .silver-age-page #duel[data-stage="play"] #duel-hand .duel-zone-label { justify-content: flex-start; }
+  .silver-age-page #duel[data-stage="play"] #duel-hand .duel-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, clamp(3.55rem, 11.5dvh, 5.5rem)));
+    max-height: clamp(12rem, 43dvh, 23rem);
+    gap: .35rem;
+    padding: .35rem .26rem .28rem;
+    overflow: auto;
+    scroll-padding: .26rem;
+    scrollbar-gutter: stable both-edges;
+  }
+  .silver-age-page #duel[data-stage="play"] #duel-hand .duel-cards > li {
+    width: 100%;
+    transform: none;
+  }
+  .silver-age-page #duel[data-stage="play"] #duel-hand .duel-cards > li:is(:hover, :focus-within) {
+    transform: none;
+  }
+  .silver-age-page #duel[data-stage="play"] #duel-preview { display: none; }
+  .silver-age-page #duel[data-stage="play"] #duel-preview:has(#duel-preview-image:not(:empty)) {
+    order: 1;
     display: grid;
     justify-items: center;
     gap: .45rem;
     padding: .65rem .5rem;
+    border-bottom: 0;
     color: var(--duel-muted);
     font-size: .82rem;
   }
   .silver-age-page #duel[data-stage="play"] #duel-preview-image {
-    width: min(100%, 25dvh, 12rem);
+    width: min(100%, 23dvh, 11rem);
     aspect-ratio: 5 / 7;
     border-radius: .4rem;
     background: #0a201f;
   }
-}
-
-@media (min-width: 78rem) {
   .silver-age-page #duel[data-stage="play"] .duel-side {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     column-gap: .6rem;
   }
   .silver-age-page #duel[data-stage="play"] .duel-playmat {
     grid-area: 1 / 2;
-    width: min(56vw, 48rem);
+    width: min(59vw, 54rem);
   }
   .silver-age-page #duel[data-stage="play"] .duel-side .duel-player {
     grid-area: 1 / 1;
@@ -509,6 +531,8 @@
     padding-inline: 0 .3rem;
   }
   .silver-age-page #duel[data-stage="play"] .duel-player-stats { margin-inline-start: 0; }
+  .silver-age-page #duel[data-stage="play"] .duel-player-hero { overflow-wrap: anywhere; }
+  .silver-age-page #duel[data-stage="play"] [data-zone="opponent.hand"] .duel-backs { flex-wrap: wrap; }
 }
 
 @media (max-width: 44rem) {
