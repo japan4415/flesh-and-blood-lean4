@@ -1032,8 +1032,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have htaps : canPayTapCost s1 p = canPayTapCost s2 p := by
       funext object
       simp only [canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects]
+    have htokens (token : CardId) :
+        tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
+      simp only [tokenCreationCount, h.activeEffects, h.cards]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
-      hhero, htaps, hattackOwner, hcures]
+      hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
