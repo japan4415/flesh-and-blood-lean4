@@ -811,8 +811,9 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     fun noneResult => hg.2.2 (ha.2.2.symm.trans noneResult)⟩
 
 private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
-    (fromActionOrActivation : Bool := false) (before : Option GameState := none) :
-    let queued := queueRuleEventTriggers s events fromActionOrActivation before
+    (fromActionOrActivation : Bool := false) (before : Option GameState := none)
+    (source : Option ObjId := none) :
+    let queued := queueRuleEventTriggers s events fromActionOrActivation before source
     queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
   unfold queueRuleEventTriggers
   exact ⟨rfl, rfl, rfl⟩
@@ -1184,11 +1185,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rename_i ctrl src fa env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fa env todo rest
-    let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s)
+    let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+      (before := some s) (source := some src)
     have hs' : s' = queued := congrArg Prod.fst h.symm
     subst hs'
     have hi := interpRunStep_ttr s ctrl src fa env todo rest
-    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest) (some s)
+    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest) (some s) (some src)
     exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
       (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
   · -- optStep 0

@@ -103,6 +103,8 @@ inductive Trigger where
   | onCountersEmptied (kind : CounterKind)
   /-- When this is banished (CR 3.3). -/
   | onBanish
+  /-- This source's own effect banishes a face-up card matching any supplied filter. -/
+  | onThisBanishesCard (filters : List CardFilter)
   /-- When this is pitched, as on Heart of Fyendal (CR 1.14.3). -/
   | onPitch
   /-- Whenever the controller pays the additional cost of Boost (CR 8.3.9). -/
@@ -718,13 +720,17 @@ inductive ContinuousMod where
   /-- For each single die roll by the player, roll an additional die and ignore the lowest. -/
   | extraDieIgnoreLowest
   /-- Increase the arcane damage dealt by the next eligible card played this turn. -/
-  | addToNextArcaneCard (amount : NumExpr)
+  | addToNextArcaneCard (amount : NumExpr) (filter : CardFilter := .any)
   /-- Permit the next matching action card to be played as though it were an instant. -/
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
   | nextNonAttackActionGoAgain
+  /-- Give the affected player's next successfully played card the given supertype. -/
+  | nextPlayedCardSupertype (supertype : Supertype)
   /-- Defense reactions cannot be played to this card's attack link. -/
   | forbidDefenseReactionsOnAttack
+  /-- This card can only defend attacks controlled by a player who drew during this turn. -/
+  | onlyDefendIfAttackerDrew
   /-- Defense reaction cards cannot be played from the indicated zone on this attack. -/
   | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
   /-- The affected player may defend with attack action cards from arsenal. -/

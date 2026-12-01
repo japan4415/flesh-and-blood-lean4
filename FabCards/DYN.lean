@@ -2,6 +2,7 @@ module
 
 public import FabCards.DYN.Meta
 public import FabCards.WTR
+public import FabCards.ARC
 public import FabCards.EVR
 
 @[expose] public section
@@ -438,8 +439,40 @@ def DYN_063_Y : CardDef := { predatoryStreak DYN_063_Y_meta 2 with status := .fu
 /-- Predatory Streak, blue. -/
 def DYN_064_B : CardDef := { predatoryStreak DYN_064_B_meta 1 with status := .full }
 
+/-- Increase the next arcane card that satisfies the printed resource-cost limit. -/
+def tempestAurora (base : CardDef) (maximum : Nat) : CardDef :=
+  let eligible : CardFilter := { maxCost := some maximum }
+  WTR.draftCard base [] (some {
+    body := .grant (.player .controller) (.addToNextArcaneCard (.const 1) eligible) .thisTurn })
+
+/-- Aether Quickening, red. -/
+def DYN_197_R : CardDef :=
+  { ARC.surgeGoAgain DYN_197_R_meta 4 with status := .full }
+
+/-- Aether Quickening, yellow. -/
+def DYN_198_Y : CardDef :=
+  { ARC.surgeGoAgain DYN_198_Y_meta 3 with status := .full }
+
+/-- Aether Quickening, blue. -/
+def DYN_199_B : CardDef :=
+  { ARC.surgeGoAgain DYN_199_B_meta 2 with status := .full }
+
+/-- Tempest Aurora, red. -/
+def DYN_209_R : CardDef :=
+  { tempestAurora DYN_209_R_meta 2 with status := .full }
+
+/-- Tempest Aurora, yellow. -/
+def DYN_210_Y : CardDef :=
+  { tempestAurora DYN_210_Y_meta 1 with status := .full }
+
+/-- Tempest Aurora, blue. -/
+def DYN_211_B : CardDef :=
+  { tempestAurora DYN_211_B_meta 0 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_197_R, DYN_198_Y, DYN_199_B,
+  DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,
   DYN_007_R, DYN_022_R, DYN_023_Y, DYN_024_B,
   DYN_156_R, DYN_157_Y, DYN_158_B,

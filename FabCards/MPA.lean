@@ -220,7 +220,7 @@ def MPA_054_R : CardDef :=
 def MPA_031_B : CardDef :=
   let tokens := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
   let hit := Effect.seqL (tokens.map fun token => .prim (.createToken .defendingHero token 1))
-  { assassinHitReaction MPA_031_B_meta (.addPower (.const 3)) hit with status := .«partial» }
+  { assassinHitReaction MPA_031_B_meta (.addPower (.const 3)) hit with status := .full }
 
 /-- Complete a Contract when the attacker hits a hero matching its criterion. -/
 def heroHitContract (base : CardDef) (criterion : ContractHitFilter) : CardDef :=
@@ -236,13 +236,13 @@ def festering (base : CardDef) (token : CardId) : CardDef :=
   assassinHitReaction base (.grantKeyword .goAgain) (.prim (.createToken .defendingHero token 1))
 
 /-- Festering Exhaustion creates Inertia. -/
-def MPA_118_Y : CardDef := { festering MPA_118_Y_meta OUT.Meta.OUT_236_meta.id with status := .«partial» }
+def MPA_118_Y : CardDef := { festering MPA_118_Y_meta OUT.Meta.OUT_236_meta.id with status := .full }
 
 /-- Festering Rot creates Bloodrot Pox. -/
-def MPA_119_Y : CardDef := { festering MPA_119_Y_meta OUT.Meta.OUT_234_meta.id with status := .«partial» }
+def MPA_119_Y : CardDef := { festering MPA_119_Y_meta OUT.Meta.OUT_234_meta.id with status := .full }
 
 /-- Festering Weakness creates Frailty. -/
-def MPA_120_Y : CardDef := { festering MPA_120_Y_meta OUT.Meta.OUT_235_meta.id with status := .«partial» }
+def MPA_120_Y : CardDef := { festering MPA_120_Y_meta OUT.Meta.OUT_235_meta.id with status := .full }
 
 /-- Create the named Disease for each hero. -/
 def seedDisease (base : CardDef) (token : CardId) : CardDef :=
@@ -558,9 +558,50 @@ def MPA_010 : CardDef :=
       body := .onContractCompletedThisTurn false (.prim (.gainLife .controller (.const 1))) }]
     with status := .full }
 
+/-- Pay the recurring Silver cost or give the chosen dagger a Disease ability for the turn. -/
+def MPA_006 : CardDef :=
+  { WTR.draftCard MPA_006_meta [silverRecovery,
+    .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .anyWeapon, filter := { subtypes := [.dagger] } }]
+      body := .grant (.obj (.slot 0)) (.grantTrigger .onHitHero none diseaseAfterHit) .thisTurn }]
+    with status := .full }
+
+/-- Weaken the cards defending the declared Assassin attack against an infected hero. -/
+def MPA_007 : CardDef :=
+  { WTR.draftCard MPA_007_meta [silverRecovery,
+    .activated .attackReaction false {} [{ cost := .destroySelf }] (some .activeDefenderInfected) false {
+      targets := [{ kind := .anyAttack, filter := { supertypes := [.class_ .assassin] } }]
+      body := .grant .defendingCards (.addDefense (.const (-1))) .thisChainLink }]
+    with status := .full }
+
+/-- Give the chosen Assassin attack Go Again after the defender has played a reaction card. -/
+def MPA_012 : CardDef :=
+  { WTR.draftCard MPA_012_meta [silverRecovery,
+    .activated .attackReaction false {} [{ cost := .destroySelf }] (some .defenseReactionPlayedOnLink) false {
+      targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }]
+    with status := .full }
+
+/-- Turn one of this card's controller's aura tokens into power for this attacking object. -/
+def freeOfBurdens (base : CardDef) : CardDef :=
+  let auraToken : CardFilter := { types := [.token], subtypes := [.aura] }
+  WTR.draftCard base [
+    .activated .instant true {} [{ cost := .destroyPermanent auraToken 1 }] none false {
+      body := .grant .self_ (.addPower (.const 1)) .thisTurn }]
+
+/-- Free of Burdens, red. -/
+def MPA_147_R : CardDef := { freeOfBurdens MPA_147_R_meta with status := .full }
+
+/-- Free of Burdens, yellow. -/
+def MPA_148_Y : CardDef := { freeOfBurdens MPA_148_Y_meta with status := .full }
+
+/-- Free of Burdens, blue. -/
+def MPA_149_B : CardDef := { freeOfBurdens MPA_149_B_meta with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
-  AMO_006, MPA_009, MPA_010,
+  AMO_006, MPA_006, MPA_007, MPA_009, MPA_010, MPA_012,
+  MPA_147_R, MPA_148_Y, MPA_149_B,
   MPA_018_Y, MPA_022_R, MPA_141_B, MPA_142_B,
   MPA_046_R, MPA_047_Y, MPA_048_B,
   MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,

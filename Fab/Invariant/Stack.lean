@@ -89,13 +89,41 @@ theorem playCard_pushes_stack_top {s s1 sOut : GameState} {p : PlayerId} {passCo
         simp [GameState.zone, GameState.setZone, Pos.insert, Zone.normalize]
   · cases hm
 
+set_option maxHeartbeats 900000 in
 private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
     (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1.poolOf p = s.poolOf p := by
-  change (applyBoost s p false).1.poolOf p = s.poolOf p
-  simp only [GameState.poolOf, applyBoost_pools]
+  have pools := applyBoost_pools s p false
+  unfold finishBoostedPlay
+  generalize applyBoost s p false = outcome at pools ⊢
+  obtain ⟨boosted, _, _⟩ := outcome
+  unfold finishPaidPlay
+  change boosted.poolOf p = s.poolOf p
+  unfold GameState.poolOf
+  rw [pools]
 
-set_option maxHeartbeats 800000 in
+private theorem finishPaidPlay_pending (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
+    (discarded : Option CardFace := none) (boostPaid : Option Bool := none)
+    (boostBanished : Option CardFace := none) :
+    let finished := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded boostPaid boostBanished
+    finished.pending =
+      (if finished.pendingTriggers.isEmpty then [] else [.flushTriggers]) ++ (.priority p 0 :: rest) := by
+  unfold finishPaidPlay
+  rfl
+
+private theorem finishBoostedPlay_pending (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
+    let finished := (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1
+    finished.pending =
+      (if finished.pendingTriggers.isEmpty then [] else [.flushTriggers]) ++ (.priority p 0 :: rest) := by
+  unfold finishBoostedPlay
+  generalize applyBoost s p false = outcome
+  obtain ⟨boosted, _, _⟩ := outcome
+  dsimp only [Prod.fst]
+  apply finishPaidPlay_pending
+
+set_option maxHeartbeats 2600000 in
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`
 and card payment has no remaining choice or discard to pay,
 `playPayCost` spends the cost immediately without prompting `choosePitch`, clears `playRollback`,
@@ -154,16 +182,15 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
       (finishBoostedPlay_pool (s.setPool p pool') p layerId fromArsenal modeIdx rest).trans
         (GameState.poolOf_setPool_self s p pool')
     refine ⟨paid.1, paid.2, rfl, ?_, rfl, ?_, ?_⟩
-    · unfold paid finishBoostedPlay finishPaidPlay
-      dsimp only
-      exact hpriority _
-    · rw [hpaidPool]
-      exact hacc.1
-    · rw [hpaidPool]
-      exact hacc.2
+    · have pending := finishBoostedPlay_pending (s.setPool p pool') p layerId fromArsenal modeIdx rest
+      change paid.1.pending =
+        (if paid.1.pendingTriggers.isEmpty then [] else [.flushTriggers]) ++ (.priority p 0 :: rest) at pending
+      rw [pending]
+      exact hpriority paid.1.pendingTriggers.isEmpty
+    · exact (congrArg (fun pool => pool.actionPoints + cost.actionPoints) hpaidPool).trans hacc.1
+    · exact (congrArg (fun pool => pool.totalEnergy + (cost.resources + cost.chi)) hpaidPool).trans hacc.2
   · refine ⟨_, [], rfl, ?_, rfl, ?_, ?_⟩
-    · unfold finishPaidPlay
-      dsimp only
+    · rw [finishPaidPlay_pending]
       exact hpriority _
     · change ((s.setPool p pool').poolOf p).actionPoints + cost.actionPoints = _
       rw [GameState.poolOf_setPool_self]

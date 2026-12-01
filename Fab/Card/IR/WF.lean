@@ -236,11 +236,11 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addIntellect _ => true
   | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
-  | .forbidDefenseReactionsFrom _ => true
+  | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
   | .allowAttackActionDefendFromArsenal => true
   | .destroySelfToPreventDamage amount => decide (0 < amount)
-  | .addToNextArcaneCard amount => amount.wfBool numSlots env hasX
+  | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
   | .grantKeyword _ => true
   | .grantTrigger _ cond body =>
     (match cond with | none => true | some c => c.wfBool numSlots) &&

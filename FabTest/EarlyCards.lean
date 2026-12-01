@@ -3307,7 +3307,7 @@ meta def aetherFlareScenario (name : String) (damage : Nat) : Option Bool := do
     { id := 100, source := flare, controller := q, stage := .prevention, action := .fixedPrevent amount }
   let waiting (s : GameState) := s.activeEffects.filterMap fun effect =>
     match effect.op with
-    | .addToNextArcaneCard n => some n
+    | .addToNextArcaneCard n _ => some n
     | _ => none
   let full ← resolve ready
   let reduced ← resolve { ready with activeReplacements := [prevent 1] }

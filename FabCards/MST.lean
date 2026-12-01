@@ -255,9 +255,76 @@ def MST_193_Y : CardDef :=
   { WTR.draftCard MST_193_Y_meta [] (some { body := .seqL [
     bonus .red 1, bonus .yellow 2, bonus .blue 3 ] }) with status := .full }
 
+/-- Reward matching cards banished by this attack, including its own hero-hit ability. -/
+def desireAttack (base : CardDef) (filters : List CardFilter) (reward : Effect) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onHitHero false none none { body := .prim (.banishTopDeck .defendingHero 1 false) },
+    .triggered (.onThisBanishesCard filters) false none none { body := reward } ]
+
+/-- Art of Desire draws one card and gains life for its corresponding color. -/
+def coloredDesire (base : CardDef) (color : ColorStrip) : CardDef :=
+  desireAttack base [{ color := some color }] (.seqL [
+    .prim (.draw .controller (.const 1)), .prim (.gainLife .controller (.const 1)) ])
+
+/-- Art of Desire: Body. -/
+def MST_106_R : CardDef := { coloredDesire MST_106_R_meta .red with status := .full }
+
+/-- Art of Desire: Soul. -/
+def MST_107_Y : CardDef := { coloredDesire MST_107_Y_meta .yellow with status := .full }
+
+/-- Art of Desire: Mind. -/
+def MST_108_B : CardDef := { coloredDesire MST_108_B_meta .blue with status := .full }
+
+/-- Desires of Flesh, red. -/
+def MST_118_R : CardDef :=
+  { desireAttack MST_118_R_meta [.attackAction] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Desires of Flesh, yellow. -/
+def MST_119_Y : CardDef :=
+  { desireAttack MST_119_Y_meta [.attackAction] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Desires of Flesh, blue. -/
+def MST_120_B : CardDef :=
+  { desireAttack MST_120_B_meta [.attackAction] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Impulsive Desire, red. -/
+def MST_121_R : CardDef :=
+  { desireAttack MST_121_R_meta [{ types := [.attackReaction] }, { types := [.defenseReaction] }, { types := [.instant] }] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Impulsive Desire, yellow. -/
+def MST_122_Y : CardDef :=
+  { desireAttack MST_122_Y_meta [{ types := [.attackReaction] }, { types := [.defenseReaction] }, { types := [.instant] }] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Impulsive Desire, blue. -/
+def MST_123_B : CardDef :=
+  { desireAttack MST_123_B_meta [{ types := [.attackReaction] }, { types := [.defenseReaction] }, { types := [.instant] }] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Mind's Desire, red. -/
+def MST_124_R : CardDef :=
+  { desireAttack MST_124_R_meta [{ types := [.action], excludeSubtypes := [.attack] }] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Mind's Desire, yellow. -/
+def MST_125_Y : CardDef :=
+  { desireAttack MST_125_Y_meta [{ types := [.action], excludeSubtypes := [.attack] }] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
+/-- Mind's Desire, blue. -/
+def MST_126_B : CardDef :=
+  { desireAttack MST_126_B_meta [{ types := [.action], excludeSubtypes := [.attack] }] (.prim (.gainLife .controller (.const 1)))
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-    MST_193_Y,
+  MST_106_R, MST_107_Y, MST_108_B, MST_118_R, MST_119_Y, MST_120_B,
+  MST_121_R, MST_122_Y, MST_123_B, MST_124_R, MST_125_Y, MST_126_B,
+  MST_193_Y,
   MST_164_R, MST_165_Y, MST_166_B,
   MST_173_R, MST_174_Y, MST_175_B, MST_176_R, MST_177_Y, MST_178_B,
   MST_050, MST_057_R, MST_058_Y, MST_059_B,

@@ -258,9 +258,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       (·.boostBanishedForPlay)
     (recorded.or onChain).any fun face => filters.any fun filter => cardFaceMatches filter face
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
+  | .sourceDealtArcaneAtLeast amount => decide (amount ≤ s.arcaneDamageFrom src)
   | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
   | .attackReactionUsedOnLink =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.attacker == ctrl && link.attackReactionUsed)
+  | .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
   | .attackReactionsAtLeast minimum =>
     (s.combat.bind CombatChain.activeLink?).any (fun link =>
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
@@ -363,6 +365,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
+  | .createdTokenThisTurn card => s.tokensCreatedThisTurn.contains (ctrl, card)
+  | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
   | .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains ctrl
   | .drewCardThisTurn => s.drewCardThisTurn.contains ctrl
 
@@ -1924,13 +1928,25 @@ def equipSlotZone (p : PlayerId) : EquipSlot → Zone
   | .arms => .player p .arms
   | .legs => .player p .legs
 
+/-- Whether a weapon zone currently holds a two-handed weapon (CR 3.16). -/
+def GameState.hasTwoHandedEquipped (s : GameState) (p : PlayerId) : Bool :=
+  (s.zone (.player p .weapon)).any fun wid =>
+    match s.cardDefOf? wid with
+    | some c => c.isTwoHanded
+    | none => false
+
 /-- Find an empty armor zone for a physical equipment card in its owner's graveyard. -/
 def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Option Zone := do
   if s.locate source != some (.player p .graveyard) then none else
     let card ← s.cardDefOf? source
-    let slot ← card.equipSlot?
-    let zone := equipSlotZone p slot
-    if (s.zone zone).isEmpty then some zone else none
+    match card.equipSlot? with
+    | some slot =>
+      let zone := equipSlotZone p slot
+      if (s.zone zone).isEmpty then some zone else none
+    | none =>
+      let hands := Zone.player p .weapon
+      if card.isOffHand && (s.zone hands).length < 2 && !s.hasTwoHandedEquipped p then some hands
+      else none
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
@@ -3929,12 +3945,13 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
-      | .addToNextArcaneCard amount =>
+      | .addToNextArcaneCard amount filter =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
         | 0 => none
-        | bonus + 1 => some (.addToNextArcaneCard (bonus + 1))
+        | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter)
       | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
+      | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
       | .nonBlockDefenseLimit maximum =>
@@ -3948,7 +3965,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .grantTrigger trigger cond body =>
         match scope with
-        | .nextAttack _ | .paidAttack _ | .allAttacks _ =>
+        | .nextAttack _ | .paidAttack _ | .allAttacks _ | .obj (.declared _) =>
           some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
         | .obj (.slot 0) =>
           weaponTarget.map (fun _ => .grantAttackAbility (.triggered trigger false none cond { body := body }))
@@ -3991,8 +4008,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addCostRes _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
         | .player player, .addToNextEphemeralCreation _
-        | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _
-        | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain =>
+        | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _
+        | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
+        | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
@@ -4003,6 +4021,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           .matchingControlledCard (evalPlayerRef s ctrl player) filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
         | .paidAttack id, _ => .obj id
+        | .obj (.declared id), .grantAttackAbility _ => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
         | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _ =>

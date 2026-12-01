@@ -888,6 +888,15 @@ def ARC_130_Y : CardDef := { stirTheAetherwinds Meta.ARC_130_Y_meta 2 with statu
 /-- Stir the Aetherwinds (ARC131). -/
 def ARC_131_B : CardDef := { stirTheAetherwinds Meta.ARC_131_B_meta 1 with status := .full }
 
+/-- Gain Go Again after a targeted arcane spell actually deals more damage than printed. -/
+def surgeGoAgain (base : CardDef) (damage : Nat) : CardDef :=
+  let hit := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const (Int.ofNat damage)))
+  let surge := Effect.grant .self_ (.grantKeyword .goAgain) .thisTurn
+  let effect : EffectDef := {
+    targets := [{ kind := .hero }]
+    body := .seqL [hit, .ifThen (.sourceDealtArcaneAtLeast (damage + 1)) surge .nop] }
+  { base with front := { base.front with playEffect := some effect } }
+
 /-- Aether Flare uses the damage actually dealt to modify the next eligible card. -/
 def aetherFlare (card : CardDef) (damage : Int) : CardDef :=
   let effect : EffectDef :=
