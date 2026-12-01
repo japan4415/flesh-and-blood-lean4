@@ -453,9 +453,30 @@ def SUP_022_R : CardDef :=
 def SUP_084_B : CardDef :=
   { escalateToken SUP_084_B_meta TCC.TCC_105 with status := .full }
 
+/-- Energetic Impact creates Vigor when a six-power card defends at the same time. -/
+def SUP_131_B : CardDef :=
+  { WTR.defendTogether SUP_131_B_meta [{ filter := WTR.power6Filter }]
+    (.prim (.createToken .controller TCC.TCC_107.id 1)) with status := .full }
+
+/-- Right Behind You, red. -/
+def SUP_233_R : CardDef :=
+  { WTR.defendTogether SUP_233_R_meta [{ fromHand := true }] (.seqL [
+    .grant .self_ (.addDefense (.const 1)) .thisChainLink, .prim (.opt .controller 1) ]) with status := .full }
+
+/-- Right Behind You, yellow. -/
+def SUP_234_Y : CardDef :=
+  { WTR.defendTogether SUP_234_Y_meta [{ fromHand := true }] (.seqL [
+    .grant .self_ (.addDefense (.const 1)) .thisChainLink, .prim (.opt .controller 1) ]) with status := .full }
+
+/-- Right Behind You, blue. -/
+def SUP_235_B : CardDef :=
+  { WTR.defendTogether SUP_235_B_meta [{ fromHand := true }] (.seqL [
+    .grant .self_ (.addDefense (.const 1)) .thisChainLink, .prim (.opt .controller 1) ]) with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_131_B, SUP_233_R, SUP_234_Y, SUP_235_B,
   SUP_004_Y, SUP_022_R, SUP_084_B,
   SUP_023_Y,
   SUP_214, SUP_275, SUP_075_B,

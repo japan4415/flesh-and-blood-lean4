@@ -7,6 +7,7 @@ public import FabCards.MON
 public import FabCards.ELE
 public import FabCards.DYN
 public import FabCards.ARC
+public import FabCards.MST
 
 @[expose] public section
 
@@ -287,14 +288,58 @@ def PEN_283_Y : CardDef := { hyperInflation PEN_283_Y_meta with status := .full 
 /-- Hyper Inflation, blue. -/
 def PEN_284_B : CardDef := { hyperInflation PEN_284_B_meta with status := .full }
 
+/-- Heavy Metal Hardcore reads actual Evo cards banished for Boost across the turn. -/
+def heavyMetalHardcore (base : CardDef) : CardDef :=
+  let evo : CardFilter := { subtypes := [.evo] }
+  WTR.draftCard base [.static_ (some (.boostBanishedMatchingThisTurn evo)) .self_ (.addPower (.const 1))]
+
+/-- Heavy Metal Hardcore, red. -/
+def PEN_072_R : CardDef := { heavyMetalHardcore PEN_072_R_meta with status := .full }
+
+/-- Heavy Metal Hardcore, yellow. -/
+def PEN_073_Y : CardDef := { heavyMetalHardcore PEN_073_Y_meta with status := .full }
+
+/-- Heavy Metal Hardcore, blue. -/
+def PEN_074_B : CardDef := { heavyMetalHardcore PEN_074_B_meta with status := .full }
+
+/-- Helm of Unity. -/
+def PEN_044 : CardDef :=
+  { WTR.unityArmor PEN_044_meta with status := .full }
+
+/-- Plating of Unity. -/
+def PEN_045 : CardDef :=
+  { WTR.unityArmor PEN_045_meta with status := .full }
+
+/-- Gauntlets of Unity. -/
+def PEN_046 : CardDef :=
+  { WTR.unityArmor PEN_046_meta with status := .full }
+
+/-- Pillar of Unity. -/
+def PEN_047 : CardDef :=
+  { WTR.unityArmor PEN_047_meta with status := .full }
+
+/-- Serpent's Kiss creates Ephemeral reactions and can banish a privately viewed card on a hero hit. -/
+def PEN_262_B : CardDef :=
+  let fang := Effect.prim (.createCard .controller MST.MST_023.id (.const 1) .hand)
+  let slither := Effect.prim (.createCard .controller MST.MST_024.id (.const 1) .hand)
+  { WTR.draftCard PEN_262_B_meta [
+      .triggered .onAttack false none none {
+        body := .ifThen .transcendedThisTurn (.seqL [fang, slither]) (.chooseOne (.ofList [fang, slither])) },
+      .triggered .onHitHero false none none {
+        body := .prim (.lookDeckToBanish .defendingHero 2 .any false) } ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_044, PEN_045, PEN_046, PEN_047,
+
+  PEN_262_B,
   PEN_092,
   PEN_022_Y,
     PEN_114_R, PEN_115_Y, PEN_116_B,
   PEN_130_R, PEN_131_Y, PEN_132_B, PEN_133_R, PEN_134_Y, PEN_135_B,
   PEN_282_R, PEN_283_Y, PEN_284_B,
+  PEN_072_R, PEN_073_Y, PEN_074_B,
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,

@@ -54,7 +54,7 @@ private def flickerTest (power : Int) (illusionist boost : Bool) : Option Bool :
     else some blocked
   let triggers := !illusionist && decide (power + (if boost then 1 else 0) ≥ 6)
   let after ← if triggers then resolveMirage waiting else some waiting
-  let noDupes := (queueMirageState waiting).pendingTriggers == waiting.pendingTriggers
+  let noDupes := (queueCombatStateTriggers waiting).pendingTriggers == waiting.pendingTriggers
   return linkTotalDefense blocked link == 5 && noDupes &&
     (waiting.pendingTriggers.length == if triggers then 1 else 0) &&
     ((after.locate defender).isNone == triggers) &&

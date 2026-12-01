@@ -35,7 +35,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .sourceCounterCount _ | .sourceArcaneDamage => true
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
-  | .chainHits | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
+  | .chainHits | .chainBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
   | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p
@@ -97,6 +97,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
   | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
+  | .createTokenForChosenOpponent _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash opposing _ => opposing.wfBool numSlots
@@ -105,7 +106,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
   | .equipSelfFromGraveyard => true
-  | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount => decide (0 < amount)
+  | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount
+  | .discountCardPlaysOnLink _ amount _ => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
   | .untapSelected .. => false
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
@@ -160,7 +162,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
-  | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _ => p.wfBool numSlots
+  | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _
+  | .lookDeckToBanish p _ _ _ _ => p.wfBool numSlots
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
   | .putHandPermanent p _ _ => p.wfBool numSlots
@@ -235,6 +238,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
+  | .definePower _ | .defineDefense _ | .addPowerWithKeyword _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d => d.wfBool numSlots env hasX
   | .addDefenseWhileDefending _ => true

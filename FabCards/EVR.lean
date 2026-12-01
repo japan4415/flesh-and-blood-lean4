@@ -280,9 +280,37 @@ def EVR_183_B : CardDef :=
   { WTR.draftCard EVR_183_B_meta [.activated .action false { actionPoints := 1, resources := 0 }
     [{ cost := .destroySelf }] none true { body := .prim (.gainLife .controller (.const 2)) }] with status := .full }
 
+/-- Payload, red. -/
+def EVR_076_R : CardDef :=
+  { WTR.draftCard EVR_076_R_meta [.static_ (some .boostedOnChain) .self_ (.grantKeyword .dominate)] with status := .full }
+
+/-- Payload, yellow. -/
+def EVR_077_Y : CardDef :=
+  { WTR.draftCard EVR_077_Y_meta [.static_ (some .boostedOnChain) .self_ (.grantKeyword .dominate)] with status := .full }
+
+/-- Payload, blue. -/
+def EVR_078_B : CardDef :=
+  { WTR.draftCard EVR_078_B_meta [.static_ (some .boostedOnChain) .self_ (.grantKeyword .dominate)] with status := .full }
+
+/-- Zoom In, red. -/
+def EVR_079_R : CardDef :=
+  { WTR.draftCard EVR_079_R_meta [.triggered .onAttack false none none {
+      body := .prim (.optValue .controller .chainBoostCount) }] with status := .full }
+
+/-- Zoom In, yellow. -/
+def EVR_080_Y : CardDef :=
+  { WTR.draftCard EVR_080_Y_meta [.triggered .onAttack false none none {
+      body := .prim (.optValue .controller .chainBoostCount) }] with status := .full }
+
+/-- Zoom In, blue. -/
+def EVR_081_B : CardDef :=
+  { WTR.draftCard EVR_081_B_meta [.triggered .onAttack false none none {
+      body := .prim (.optValue .controller .chainBoostCount) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_076_R, EVR_077_Y, EVR_078_B, EVR_079_R, EVR_080_Y, EVR_081_B,
   EVR_103, EVR_183_B,
   EVR_082_R, EVR_083_Y, EVR_084_B,
   EVR_147_R, EVR_148_Y, EVR_149_B,

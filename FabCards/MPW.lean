@@ -311,8 +311,24 @@ def MPW_139 : CardDef :=
     (some .anyWeaponAttackedThisTurn) false { body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) }]
     with status := .full }
 
+/-- Silverdrop Downpour discounts its resource payment if the weapon sourcing its target was sharpened. -/
+def silverdropDownpour (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .attackSourceSharpened) .self_ (.modifyCost (-1))]
+    (some { targets := [{ kind := .weaponAttack }]
+            body := .grant (.obj (.slot 0)) (.addPower (.const 4)) .thisChainLink })
+
+/-- Silverdrop Downpour, red. -/
+def MPW_086_R : CardDef := { silverdropDownpour MPW_086_R_meta with status := .full }
+
+/-- Silverdrop Downpour, yellow. -/
+def MPW_087_Y : CardDef := { silverdropDownpour MPW_087_Y_meta with status := .full }
+
+/-- Silverdrop Downpour, blue. -/
+def MPW_088_B : CardDef := { silverdropDownpour MPW_088_B_meta with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_139,
     MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,

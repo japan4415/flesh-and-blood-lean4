@@ -359,7 +359,8 @@ private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {l
     StepPreserves s s' := by
   have heq : (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1 = s' := congrArg Prod.fst h
   subst s'
-  have hb := applyBoost_inv hwf hok p false
+  let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
+  have hb := payDeclaredBoosts_inv p count hwf hok
   exact ⟨GameState.WF.congr hb.1 rfl rfl rfl rfl,
     GameState.OwnerOk.congr hb.2.1 rfl rfl, GameState.RollbackOk.of_none rfl,
     hb.2.2.1, hb.2.2.2.1⟩
@@ -1407,16 +1408,24 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                       exact rollbackPlay_preserves hwf hok hrb _
                   · split at h
-                    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                      exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
-                             GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
-                             GameState.RollbackOk.of_none rfl,
-                             hp1.physIds, hp1.config⟩
+                    · split at h
+                      · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                        rw [← heq]
+                        exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
+                      · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                        rw [← heq]
+                        exact rollbackPlay_preserves hwf hok hrb _
                     · split at h
                       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                        exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
-                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                        exact rollbackPlay_preserves hwf hok hrb _
+                        exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
+                               GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
+                               GameState.RollbackOk.of_none rfl,
+                               hp1.physIds, hp1.config⟩
+                      · split at h
+                        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                          exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
+                        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                          exact rollbackPlay_preserves hwf hok hrb _
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -1440,6 +1449,25 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     have hQueued := queueRuleEventTriggers_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk events
     exact hPaid.trans (hQueued.trans
       (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest _))
+  · -- payRandomBanish
+    rename_i p layerId fromArsenal modeIdx count fromHand rest _
+    let ids := (s.zone (randomBanishCostZone p fromHand)).take count
+    have hinv := banishManyObjs_inv p false ids hwf hok
+    dsimp only at h
+    generalize banishManyObjs s p false ids = paid at h hinv
+    rcases paid with ⟨paidState, events⟩
+    have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+    rw [← heq]
+    obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv
+    have hPaid : StepPreserves s paidState :=
+      ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
+    let recorded := recordBanishPayment paidState p layerId events
+    have hRecorded : StepPreserves paidState recorded :=
+      sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
+    have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
+      events (before := some s)
+    exact hPaid.trans (hRecorded.trans (hQueued.trans
+      (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest)))
   · -- resolveStack
     split at h
     · split at h <;>
@@ -2308,7 +2336,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
           · cases hcontra
           · split at hdecl <;> simp at hdecl
     | revealLoadouts | chanceShuffle _ | openingDraws | draw _ _ | beginTurn
-    | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _
+    | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack
     | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _
     | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
@@ -2941,7 +2969,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
     | revealLoadouts | openingDraws | draw _ _ | beginTurn | startPhaseWork _
-    | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _
+    | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack | finishResolve _
     | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _ | optStep _ _
     | endPhaseStart _ | endPhaseArsenal _ | returnPitch _ | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
@@ -2993,7 +3021,7 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
   | playPayCost _ _ _ _ _ =>
     dsimp only
     repeat' first | rfl | split
-  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payEffectResources _ => rfl
+  | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _ | payEffectResources _ => rfl
   | resolveStack =>
     dsimp only
     split

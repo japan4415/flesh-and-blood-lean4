@@ -228,6 +228,18 @@ inductive ObjRef where
   | lastDiscarded
 deriving DecidableEq, Repr
 
+/-- A value that substitutes for a printed property in every zone (CR 5.4.5). -/
+inductive PropertyValue where
+  /-- A printed constant plus Boost costs paid by the card's controller on this combat chain. -/
+  | boostCountPlus (base : Nat)
+  /-- Distinct printed resource costs in the controller's pitch zone, times a factor. -/
+  | distinctPitchCostsTimes (factor : Nat)
+  /-- The number of public permanents of this name controlled by this card's controller. -/
+  | controlledPermanentNames (name : String)
+  /-- The number of opposing living heroes with more life than this card's controller. -/
+  | opposingHigherLife
+deriving DecidableEq, Repr
+
 /-- Integer-valued expression inside an effect body. -/
 inductive NumExpr where
   /-- Constant integer value. -/
@@ -242,6 +254,8 @@ inductive NumExpr where
   | handCount (p : PlayerRef)
   /-- Number of attacks that have hit on the current combat chain (Fluster Fist). -/
   | chainHits
+  /-- Paid Boost costs by the controller on this combat chain. -/
+  | chainBoostCount
   /-- Count distinct defending cards still present on the combat chain. -/
   | defendingCardsOnChain
   /-- Count cards in every pitch zone, multiplied by this factor. -/
@@ -272,6 +286,14 @@ inductive NumExpr where
   | heroesWithLifeLossThisTurn
 deriving DecidableEq, Repr
 
+/-- Which card plays a discount can affect on this combat link. -/
+inductive LinkCardPlayScope where
+  /-- A single matching card played by the effect's controller. -/
+  | controllersNext
+  /-- Every matching play by any player until the link ends. -/
+  | everyPlayer
+deriving DecidableEq, Repr
+
 /-- Distinct crowd responses that a player may receive in the same turn (CR 8.5.57). -/
 inductive CrowdResponse where
   /-- The crowd cheers the hero. -/
@@ -300,6 +322,8 @@ inductive Condition where
   | missedDefendingHeroOnChain
   /-- This source is an attacking or defending card on the open combat chain (CR 7.0.4, 7.0.5). -/
   | sourceAttackingOrDefending
+  /-- The source is still attacking with at least this many live defending cards (CR 7.0.5). -/
+  | sourceDefendedByAtLeast (minimum : Nat)
   /-- The previous attack came from an attack action card with the specified color. -/
   | precedingAttackActionColor (color : ColorStrip)
   /-- The attack immediately before this card on the open chain has this supertype (CR 7.0.3c). -/
@@ -408,6 +432,8 @@ inductive Condition where
   | chargedColorForPlay (color : ColorStrip)
   /-- Controller has paid the optional boost cost at least n times this turn (CR 8.3.9). -/
   | boostedThisTurn (n : Nat)
+  /-- The controller paid a Boost cost during this combat chain. -/
+  | boostedOnChain
   /-- Controller has banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   | banishedSixPowerThisTurn
   /-- The controller discarded a card with at least six power this turn (CR 3.10). -/
@@ -444,6 +470,10 @@ inductive Condition where
   | attackingInfectedHero
   /-- The card banished to Boost this source matched at least one printed filter. -/
   | boostBanishedMatches (filters : List CardFilter)
+  /-- A matching card was actually banished to pay any Boost this turn (CR 8.3.9a). -/
+  | boostBanishedMatchingThisTurn (filter : CardFilter)
+  /-- This play banished at least the specified number of matching cards to pay its effect-cost. -/
+  | banishedForPlayMatches (filter : CardFilter) (minimum : Nat := 1)
   /-- The controller has an eligible face-up permanent they can select for destruction. -/
   | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/

@@ -93,19 +93,18 @@ set_option maxHeartbeats 900000 in
 private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
     (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1.poolOf p = s.poolOf p := by
-  have pools := applyBoost_pools s p false
-  unfold finishBoostedPlay
-  generalize applyBoost s p false = outcome at pools ⊢
-  obtain ⟨boosted, _, _⟩ := outcome
-  unfold finishPaidPlay
-  change boosted.poolOf p = s.poolOf p
+  let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
+  let paid := payDeclaredBoosts p count s
+  have pools : paid.state.pools = s.pools := payDeclaredBoosts_pools p count s
+  unfold finishBoostedPlay finishPaidPlay
+  change paid.state.poolOf p = s.poolOf p
   unfold GameState.poolOf
   rw [pools]
 
 private theorem finishPaidPlay_pending (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
     (discarded : Option CardFace := none) (boostPaid : Option Bool := none)
-    (boostBanished : Option CardFace := none) :
+    (boostBanished : List CardFace := []) :
     let finished := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded boostPaid boostBanished
     finished.pending =
       (if finished.pendingTriggers.isEmpty then [] else [.flushTriggers]) ++ (.priority p 0 :: rest) := by
@@ -118,8 +117,6 @@ private theorem finishBoostedPlay_pending (s : GameState) (p : PlayerId) (layerI
     finished.pending =
       (if finished.pendingTriggers.isEmpty then [] else [.flushTriggers]) ++ (.priority p 0 :: rest) := by
   unfold finishBoostedPlay
-  generalize applyBoost s p false = outcome
-  obtain ⟨boosted, _, _⟩ := outcome
   dsimp only [Prod.fst]
   apply finishPaidPlay_pending
 
@@ -138,7 +135,8 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     (husurp : usurpPaymentFrame? s p layerId = none)
     (hfusion : s.fusionRequirementForPlay layerId = none)
     (hpay : (s.poolOf p).canPay cost) (hhand : cardPlayHandCost? s layerId = none)
-    (hdiscard : cardPlayRandomDiscardCost s layerId = 0) :
+    (hdiscard : cardPlayRandomDiscardCost s layerId = 0)
+    (hbanish : (s.cardDefOf? layerId).bind randomBanishPlayCost? = none) :
     ∃ s' es, microStep s = some (s', es) ∧
       (s'.pending = .priority p 0 :: rest ∨ s'.pending = .flushTriggers :: .priority p 0 :: rest) ∧
       s'.playRollback = none ∧
@@ -169,7 +167,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
   rw [hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     exact husurp
-  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, husurpPaid, hfusion, ↓reduceIte]
+  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hfusion, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
         .priority p 0 :: rest ∨

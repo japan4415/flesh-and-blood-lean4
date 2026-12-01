@@ -485,8 +485,15 @@ def DYN_034_Y : CardDef := { blessingOfPatience DYN_034_Y_meta 2 with status := 
 /-- Blessing of Patience, blue. -/
 def DYN_035_B : CardDef := { blessingOfPatience DYN_035_B_meta 1 with status := .full }
 
+/-- Spectral Procession's base power equals the controller's live Spectral Shield count. -/
+def DYN_216_R : CardDef :=
+  { WTR.draftCard DYN_216_R_meta [
+      .static_ none .self_ (.definePower (.controlledPermanentNames "Spectral Shield")) ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_216_R,
   DYN_033_R, DYN_034_Y, DYN_035_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_209_R, DYN_210_Y, DYN_211_B,

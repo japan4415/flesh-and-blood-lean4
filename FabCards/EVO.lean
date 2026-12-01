@@ -261,8 +261,14 @@ def EVO_232_Y : CardDef :=
 def EVO_233_B : CardDef :=
   { tekloneticForceField EVO_233_B_meta with status := .full }
 
+/-- Twin Drive offers both printed Boost costs independently. -/
+def EVO_142_R : CardDef :=
+  { EVO_142_R_meta with front := { EVO_142_R_meta.front with
+      keywords := .boost :: EVO_142_R_meta.front.keywords }, status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_142_R,
   EVO_231_R, EVO_232_Y, EVO_233_B,
   EVO_147_R, EVO_148_Y, EVO_149_B, EVO_177_R, EVO_178_Y, EVO_179_B, EVO_183_R, EVO_184_Y, EVO_185_B,
   EVO_154_R, EVO_192_R, EVO_193_Y, EVO_194_B, EVO_195_R, EVO_196_Y,

@@ -78,11 +78,16 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             if scope.isSelf then total + delta * Int.ofNat qualifying else total
           | .static_ none scope (.addPower .chainHits) =>
             if scope.isSelf then total + evalNumExpr s chars.controller [] .chainHits else total
+          | .static_ none scope (.addPower (.handCount .controller)) =>
+            if scope.isSelf then total + evalNumExpr s chars.controller [] (.handCount .controller) else total
+          | .static_ none scope (.addPower .chainBoostCount) =>
+            if scope.isSelf then total + evalNumExpr s chars.controller [] .chainBoostCount else total
           | .static_ (some (.defendedByFewerNonEquip limit)) scope (.addPower (.const delta)) =>
             if scope.isSelf && decide (defenders < limit) then total + delta else total
           | .static_ (some condition) .self_ (.addPower (.const delta)) =>
             match condition with
-            | .boostedThisTurn _ | .boostBanishedMatches _ | .defendedByAnyCard | .defendedByActionCard =>
+            | .boostedThisTurn _ | .boostBanishedMatches _ | .boostBanishedMatchingThisTurn _
+            | .defendedByAnyCard | .defendedByActionCard =>
               if evalCondition s chars.controller id attack.playedFromArsenal condition then total + delta else total
             | _ => total
           | _ => total) 0
@@ -166,6 +171,76 @@ def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
         condition.all (evalCondition s link.attacker (source.getD ⟨0⟩) link.playedFromArsenal)
       | _ => false))
 
+/-- A weapon proxy inherits Go Again from the source's current static abilities (CR 1.4.3a). -/
+def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  let hasGoAgain : Option Bool := do
+    let attack ← link.attack.bind s.obj?
+    let .attackProxy source _ := attack.kind | none
+    let chars ← s.characteristics source
+    return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
+  hasGoAgain.getD false
+
+/-- Check Go Again on attack cards that depend on the assigned defenders (CR 7.3, 7.4). -/
+def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  link.attack.any fun attack =>
+    (s.obj? attack).any (fun obj => !obj.faceDown) &&
+      (s.characteristics attack).any (fun chars => !chars.abilitiesLost) &&
+      (s.objectFace? attack).any fun face => face.abilities.any fun
+        | .static_ (some (.defendedByFewerNonEquip maximum)) .self_ (.grantKeyword .goAgain) =>
+          nonEquipmentDefenderCount s link < maximum
+        | _ => false
+
+/-- The printed abilities of a face-up attack card currently on the combat chain. -/
+def activeAttackPrintedAbilities (s : GameState) (id : ObjId) : List Ability :=
+  if (s.zone .combatChain).contains id && !(s.obj? id).any (·.faceDown) &&
+      !(s.characteristics id).any (·.abilitiesLost) then
+    ((s.objectFace? id).map (·.abilities)).getD []
+  else []
+
+/-- Self-scoped keywords available while the attacker has boosted on this chain (CR 8.3.9). -/
+def linkBoostConditionalKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+  s.boostsOnChain.contains link.attacker && link.attack.any fun id =>
+    (activeAttackPrintedAbilities s id).any fun
+      | .static_ (some .boostedOnChain) .self_ (.grantKeyword keyword) => keyword == kw
+      | _ => false
+
+/-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
+live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
+def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+  if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
+    let live := link.attack.bind s.characteristics
+    let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
+      (link.attackLki.keywords.contains kw)
+    link.grantedKeywords.contains kw ||
+    objectKeyword || linkBoostConditionalKeyword s link kw ||
+    (if kw = .goAgain then
+      weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
+        (link.conditionalGoAgainAtEntry && live.isNone)
+     else false) ||
+    (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
+
+/-- Live power bonuses depending on a keyword of the active attack (CR 6.2.3). -/
+def linkPowerWithKeyword (s : GameState) (link : ChainLink) : Int :=
+  match link.attack with
+  | none => 0
+  | some source =>
+    if (s.characteristics source).any (·.powerLocked) then 0 else
+      let abilities := activeAttackPrintedAbilities s source ++ link.grantedAbilities
+      abilities.foldl (fun total ability =>
+        match ability with
+        | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
+          if linkHasKeyword s link keyword then total + amount else total
+        | _ => total) 0
+
+/-- Apply granted power effects that are conditional on infection of this link's defending hero. -/
+def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
+  if !(link.attack.any (s.zone .combatChain).contains) ||
+      (link.attack.bind s.characteristics).any (·.powerLocked) || !s.isInfected link.defender then 0
+  else link.grantedAbilities.foldl (fun total ability =>
+    match ability with
+    | .static_ (some .activeDefenderInfected) .self_ (.addPower (.const amount)) => total + amount
+    | _ => total) 0
+
 /-- Effective attack power `{p}` of a `ChainLink` — falls back to `attackLki` if the attack left
 the combat chain (CR 3.5.4b) — clamped to `Nat` (CR 2.0.3, 7.5.2). -/
 def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
@@ -180,7 +255,7 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
     | .addPower bonus => total + bonus
     | _ => total) 0
   clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower +
-    attackOrdinalPower s link + attackOriginPower s link + piercingPower s link)
+    attackOrdinalPower s link + attackOriginPower s link + piercingPower s link + linkPowerWithKeyword s link + linkGrantedInfectedPower s link)
 
 /-- Sum of effective defense values `{d}` of all defending cards on a `ChainLink` (CR 7.5.2). -/
 def linkTotalDefense (s : GameState) (link : ChainLink) : Nat :=
@@ -230,40 +305,6 @@ theorem CombatDamageSpec.unique {p d dmg1 dmg2 : Nat} {hit1 hit2 : Bool}
     dmg1 = dmg2 ∧ hit1 = hit2 := by
   cases h1 <;> cases h2 <;> first | exact ⟨rfl, rfl⟩ | omega
 
-/-- A weapon proxy inherits Go Again from the source's current static abilities (CR 1.4.3a). -/
-def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
-  let hasGoAgain : Option Bool := do
-    let attack ← link.attack.bind s.obj?
-    let .attackProxy source _ := attack.kind | none
-    let chars ← s.characteristics source
-    return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
-  hasGoAgain.getD false
-
-/-- Check Go Again on attack cards that depend on the assigned defenders (CR 7.3, 7.4). -/
-def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
-  link.attack.any fun attack =>
-    (s.obj? attack).any (fun obj => !obj.faceDown) &&
-      (s.characteristics attack).any (fun chars => !chars.abilitiesLost) &&
-      (s.objectFace? attack).any fun face => face.abilities.any fun
-        | .static_ (some (.defendedByFewerNonEquip maximum)) .self_ (.grantKeyword .goAgain) =>
-          nonEquipmentDefenderCount s link < maximum
-        | _ => false
-
-/-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
-live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
-def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
-    let live := link.attack.bind s.characteristics
-    let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
-      (link.attackLki.keywords.contains kw)
-    link.grantedKeywords.contains kw ||
-    objectKeyword ||
-    (if kw = .goAgain then
-      weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
-        (link.conditionalGoAgainAtEntry && live.isNone)
-     else false) ||
-    (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
-
 /-- All currently un-defended armor equipment `ObjId`s in player `p`'s Arena equipment slots. -/
 def equipZoneIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .head) ++ s.zone (.player p .chest) ++
@@ -287,13 +328,6 @@ def hasAmbush (s : GameState) (id : ObjId) : Bool :=
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   (s.zone (.player p .hand) ++ equipZoneIds s p ++ offHandDefenders s p) ++
     ((s.zone (.player p .arsenal)).filter fun id => canDefendFromArsenal s p || hasAmbush s id)
-
-/-- The printed abilities of a face-up attack card currently on the combat chain. -/
-def activeAttackPrintedAbilities (s : GameState) (id : ObjId) : List Ability :=
-  if (s.zone .combatChain).contains id && !(s.obj? id).any (·.faceDown) &&
-      !(s.characteristics id).any (·.abilitiesLost) then
-    ((s.objectFace? id).map (·.abilities)).getD []
-  else []
 
 /-- Check printed equipment restrictions on the defending step of this live attack. -/
 def linkForbidsEquipment (s : GameState) (link : ChainLink) : Bool :=
@@ -680,7 +714,7 @@ owner's graveyard, remove attack-proxies, expire chain-scoped continuous effects
 def closeCombatChainStep (s : GameState) : GameState × List Event :=
   let (s1, es) := closeChainList s (s.zone .combatChain)
   let s2 := (s1.expireEffects .thisChainLink).expireEffects .thisCombatChain
-  ({ s2 with combat := none }, es)
+  ({ s2 with combat := none, boostsOnChain := [] }, es)
 
 /-- `closeChainObj` preserves `WF`. -/
 theorem closeChainObj_wf {s : GameState} (hwf : s.WF) (id : ObjId) :
@@ -947,6 +981,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       attackLki := lki
       discardedForPlay := attackInfo.discardedForPlay
       boostBanishedForPlay := attackInfo.boostBanishedForPlay
+      effectCostBanished := attackInfo.effectCostBanished
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
       fusedTalents := attackInfo.fusedTalents
@@ -955,8 +990,10 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
       grantedKeywords := attackInfo.attackKeywords
       grantedAbilities := attackInfo.attackAbilities }
+  let combat := { (s2.combat.getD { step := .attack }) with
+    step := .attack, links := newLink :: prevLinks }
   let s3 := { attackState with
-    combat := some { step := .attack, links := newLink :: prevLinks }
+    combat := some combat
     attacksThisTurn := attacker :: s2.attacksThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
@@ -973,6 +1010,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         s3.cardsEnteredBanishedThisTurn.contains attacker
       | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword .goAgain) =>
         s3.nonAttackActionsThisTurn.contains attacker
+      | .static_ (some (.banishedForPlayMatches filter minimum)) .self_ (.grantKeyword .goAgain) =>
+        decide (minimum ≤ newLink.effectCostBanished.countP (cardFaceMatches filter))
       | _ => false) &&
     (s3.characteristics atkId).any (fun chars => chars.keywords.contains .goAgain)
   let captured :=
@@ -983,6 +1022,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         s3.discardedSixPowerThisTurn.contains attacker
       | .static_ (some (.lastDiscardedMatches filter)) .self_ (.addPower (.const _)) =>
         newLink.discardedForPlay.any (cardFaceMatches filter)
+      | .static_ (some (.banishedForPlayMatches filter minimum)) .self_ _ =>
+        decide (minimum ≤ newLink.effectCostBanished.countP (cardFaceMatches filter))
       | .static_ (some .precedingAttackHit) .self_ (.addPower (.const _)) => prevLinks.head?.any (·.hit)
       | .static_ (some .playedFromBanished) .self_ _ => newLink.playedFromBanished
       | .static_ (some (.chargedColorForPlay color)) .self_ _ => newLink.chargedColor == some color
@@ -997,8 +1038,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let entered := { newLink with
     attackLki := captured
     conditionalGoAgainAtEntry := conditionalGoAgain }
-  let combat : CombatChain := { step := .attack, links := entered :: prevLinks }
-  ({ s3 with combat := some combat }, atkId, esWep ++ esAtk)
+  ({ s3 with combat := some { combat with links := entered :: prevLinks } }, atkId, esWep ++ esAtk)
 
 /-- `enterAttackStep` preserves `WF`, `OwnerOk`, `physIds`, `config`, and `playRollback`. -/
 theorem enterAttackStep_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)

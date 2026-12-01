@@ -236,8 +236,92 @@ def DTD_148_B : CardDef :=
 /-- Flicker Trick defends with Mirage. -/
 def DTD_218_R : CardDef := { DTD_218_R_meta with status := .full }
 
+/-- Bastion of Unity. -/
+def DTD_206 : CardDef :=
+  { WTR.unityArmor DTD_206_meta with status := .full }
+
+/-- Dusk till Dawn Shadow Brute cards that banish one random hand card after pitching. -/
+def handBanishPlay (base : CardDef) (abilities : List Ability := [])
+    (body : Effect := .nop) : CardDef :=
+  WTR.draftCard base abilities (some { extraCosts := [{ cost := .banishRandom 1 true }], body })
+
+/-- An attack whose power or keyword depends on its exact random hand payment. -/
+def sixPowerHandBanishAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  handBanishPlay base [.static_ (some MON.sixPowerForBanishCost) .self_ modifier]
+
+/-- Give the next Brute or Shadow attack, including a qualifying weapon, extra power. -/
+def shadenScream (base : CardDef) (power : Int) : CardDef :=
+  let eligible : CardFilter := { anySupertypes := [.class_ .brute, .talent .shadow] }
+  handBanishPlay base [] (.grant (.nextAttack eligible) (.addPower (.const power)) .thisTurn)
+
+/-- Ram Raider, red. -/
+def DTD_112_R : CardDef :=
+  { sixPowerHandBanishAttack DTD_112_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Ram Raider, yellow. -/
+def DTD_113_Y : CardDef :=
+  { sixPowerHandBanishAttack DTD_113_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Ram Raider, blue. -/
+def DTD_114_B : CardDef :=
+  { sixPowerHandBanishAttack DTD_114_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Shaden Scream, red. -/
+def DTD_118_R : CardDef :=
+  { shadenScream DTD_118_R_meta 5 with status := .full }
+
+/-- Shaden Scream, yellow. -/
+def DTD_119_Y : CardDef :=
+  { shadenScream DTD_119_Y_meta 4 with status := .full }
+
+/-- Shaden Scream, blue. -/
+def DTD_120_B : CardDef :=
+  { shadenScream DTD_120_B_meta 3 with status := .full }
+
+/-- Shaden Swing, red. -/
+def DTD_124_R : CardDef :=
+  { handBanishPlay DTD_124_R_meta with status := .full }
+
+/-- Shaden Swing, yellow. -/
+def DTD_125_Y : CardDef :=
+  { handBanishPlay DTD_125_Y_meta with status := .full }
+
+/-- Shaden Swing, blue. -/
+def DTD_126_B : CardDef :=
+  { handBanishPlay DTD_126_B_meta with status := .full }
+
+/-- Tribute to Demolition, red. -/
+def DTD_127_R : CardDef :=
+  { sixPowerHandBanishAttack DTD_127_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Tribute to Demolition, yellow. -/
+def DTD_128_Y : CardDef :=
+  { sixPowerHandBanishAttack DTD_128_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Tribute to Demolition, blue. -/
+def DTD_129_B : CardDef :=
+  { sixPowerHandBanishAttack DTD_129_B_meta (.addPower (.const 2)) with status := .full }
+
+/-- Tribute to the Legions of Doom, red. -/
+def DTD_130_R : CardDef :=
+  { sixPowerHandBanishAttack DTD_130_R_meta (.addPower (.const 2)) with status := .full }
+
+/-- Tribute to the Legions of Doom, yellow. -/
+def DTD_131_Y : CardDef :=
+  { sixPowerHandBanishAttack DTD_131_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Tribute to the Legions of Doom, blue. -/
+def DTD_132_B : CardDef :=
+  { sixPowerHandBanishAttack DTD_132_B_meta (.addPower (.const 2)) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_112_R, DTD_113_Y, DTD_114_B,
+  DTD_118_R, DTD_119_Y, DTD_120_B,
+  DTD_124_R, DTD_125_Y, DTD_126_B,
+  DTD_127_R, DTD_128_Y, DTD_129_B,
+  DTD_130_R, DTD_131_Y, DTD_132_B,
+  DTD_206,
   DTD_137_B, DTD_138_Y, DTD_139_R, DTD_143_R, DTD_144_Y, DTD_145_B, DTD_146_R, DTD_147_Y, DTD_148_B,
   DTD_218_R,
   DTD_072_R, DTD_073_Y, DTD_074_B,

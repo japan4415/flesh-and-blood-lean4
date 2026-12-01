@@ -93,7 +93,9 @@ structure ChainLink where
   /-- Face of the last card discarded to pay for this attack (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
   /-- Face of the card banished for this attack's Boost cost (CR 8.3.9). -/
-  boostBanishedForPlay : Option CardFace := none
+  boostBanishedForPlay : List CardFace := []
+  /-- Faces of the cards banished to pay for this attack's effect-cost (CR 5.1.8). -/
+  effectCostBanished : List CardFace := []
   /-- Whether the optional additional cost of the attack was paid. -/
   additionalCostPaid : Bool := false
   /-- Talents publicly revealed for this attack's Fusion (CR 8.3.17d). -/
@@ -171,6 +173,8 @@ structure CombatChain where
   links : List ChainLink := []
   /-- Defending cards whose state-based Mirage condition was already satisfied. -/
   mirageDefenders : List ObjId := []
+  /-- Source and ability index of each satisfied defending-card threshold. -/
+  defendedThresholds : List (ObjId × Nat) := []
 deriving DecidableEq, Repr
 
 /-- Active (most recent) chain link on a combat chain, if any. -/
