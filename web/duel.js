@@ -236,6 +236,13 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     opener.focus({ preventScroll: true });
   });
 
+  grid.addEventListener("keydown", (event) => {
+    const pile = event.target.closest(".duel-piles details[open]");
+    if (event.key !== "Escape" || !pile) return;
+    pile.open = false;
+    pile.querySelector("summary").focus();
+  });
+
   function zone(key, expanded, fold = false) {
     const board = current.board;
     const area = board.zones[key];
@@ -249,6 +256,13 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     label.append(node("span", standalone && name === "inventory" ? "登録カード" : zones[name]));
     if (fold || name === "hand" || name === "inventory" || area.count > 1 || (area.count && !hasCards)) {
       label.append(node("span", String(area.count), "duel-count"));
+    }
+    const pileCard = fold && board.phase !== "setup" && area.cards[0]?.card;
+    if (pileCard && pileCard !== "?" && name !== "deck") {
+      const thumb = cardMedia(cardInfo(pileCard), true);
+      thumb.classList.add("duel-pile-face");
+      thumb.setAttribute("aria-hidden", "true");
+      label.prepend(thumb);
     }
     section.append(label);
     if (section.tagName === "DETAILS") {
