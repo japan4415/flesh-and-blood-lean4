@@ -136,6 +136,7 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
     rw [hnorm]
     simp only [hne, false_or, hdst_valid, not_true_eq_false, ↓reduceIte, hnot_cross,
       Bool.false_eq_true, Pos.insert]
+    cases slot <;> rfl
   have hremoval : replacesMoveWithRemoval s1 id dst = false := by
     unfold replacesMoveWithRemoval
     cases slot <;> cases s1.characteristics id <;> simp [dst, Zone.isArena, ZoneKind.isArena, Option.any]
