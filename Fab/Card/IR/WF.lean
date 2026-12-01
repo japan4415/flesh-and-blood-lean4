@@ -192,6 +192,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .loadEmptyArsenals => true
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtOwnDeckTop => true
+  | .lookAtHand player => player.wfBool numSlots
   | .discardInspectedCard _ _ _ => false
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _
@@ -302,7 +303,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
-  | .grantKeyword _ => true
+  | .grantKeyword _ | .goAgainUnlessDefendedByEqualPower => true
   | .grantTrigger _ cond body =>
     (match cond with | none => true | some c => c.wfBool numSlots) &&
     body.wfBool numSlots env hasX

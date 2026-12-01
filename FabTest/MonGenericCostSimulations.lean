@@ -130,15 +130,7 @@ private def riseScenario (reaction : CardDef) (alternate funded : Bool) : Option
 
 -- MON260–MON262 choose one mode during announcement, skip an attack above
 -- the printed cost cap, and consume the selected reward on the next match.
-private def captainsScenario (cap : Nat) (powerMode : Bool) : Option Bool := do
-  let filter := { CardFilter.attackAction with maxCost := some cap }
-  let power := Effect.grant (.nextCardPlayed filter) (.addPower (.const 2)) .thisTurn
-  let again := Effect.grant (.nextCardPlayed filter) (.grantKeyword .goAgain) .thisTurn
-  let options : EffectDef := { modes := [{ body := power }, { body := again }] }
-  let call : CardDef :=
-    { id := ⟨"simulation-mode-based-next-attack"⟩
-      front := { name := "Test two-mode action", types := [.action], keywords := [.goAgain]
-                 cost := some { actionPoints := 1 }, defense := some 2, playEffect := some options } }
+private def captainsScenario (call : CardDef) (cap : Nat) (powerMode : Bool) : Option Bool := do
   let skip := strike "Test above-cap attack" 2 (cap + 1)
   let over := strike "Test matching cap attack" 3 cap
   let (withCall, source) ← placeInHand (table [call, skip, over] 8 3) payer call
@@ -164,7 +156,7 @@ private def captainsScenario (cap : Nat) (powerMode : Bool) : Option Bool := do
     firstAgain == !powerMode && laterPower == 3 && !laterAgain &&
     done.lifeOf opponent == (if powerMode then 20 else 22)
 
-#guard [2, 1, 0].all fun cap => [true, false].all fun mode =>
-  captainsScenario cap mode == some true
+#guard [(FabCards.MON.MON_260_R, 2), (FabCards.MON.MON_261_Y, 1), (FabCards.MON.MON_262_B, 0)].all fun (card, cap) =>
+  [true, false].all fun mode => captainsScenario card cap mode == some true
 
 end FabTest.MonGenericCostSimulations

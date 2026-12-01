@@ -264,6 +264,14 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       namedZones.map fun (name, kind) => (side ++ "." ++ name, Zone.player who kind)) ++
       [("chain", .combatChain), ("stack", .stack)]
     let zones := named.map fun (name, zone) => (name, zone, viewZone p s zone)
+    let inspection := match s.pending with
+      | .chooseShuffleCards chooser 0 [] [] false (some choice) :: _ =>
+        if chooser == p && !choice.searchesDeck && choice.viewedCards.isSome &&
+            !observed.selectionChoices.isEmpty then
+          let cards := observed.selectionChoices.map fun (id, card) => s!"{id.n}:{card.val}"
+          [String.intercalate "\t" ["z", "inspection", toString cards.length, String.intercalate " " cards]]
+        else []
+      | _ => []
     let known := observed.selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
       (visibleObjects s zone visible).filterMap fun entry => do
         let (id, obj) ← entry
@@ -276,7 +284,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       String.intercalate "\t" ["a", toString index, kind, id, card, info]
     let fill := if canFill s p then ["a\t" ++ toString (fillerIndex actions) ++ "\tfill\t-\t-\t"] else []
     String.intercalate "\n" ([header] ++ combat.toList ++ dice ++
-      (zones.map fun (name, zone, visible) => zoneRow s known zone name visible) ++ moves ++ fill)
+      (zones.map fun (name, zone, visible) => zoneRow s known zone name visible) ++ inspection ++ moves ++ fill)
 
 end FabDriver
 

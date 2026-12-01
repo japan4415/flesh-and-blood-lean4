@@ -2,6 +2,8 @@ module
 
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
+import FabCards.MON
+meta import FabCards.MON
 
 /-! # Monarch generic follow-up actions, item, and graveyard targets -/
 
@@ -125,10 +127,7 @@ private def talismanScenario (arcane accept : Bool) : Option Bool := do
 
 -- MON303–MON305 declare an actual target in the owner's graveyard. A
 -- target that has left before resolution is no longer the same object.
-private def memorialScenario (cap : Nat) (removed : Bool) : Option Bool := do
-  let spell : CardDef :=
-    { id := ⟨"simulation-recurring-graveyard-instant"⟩
-      front := { name := "Test graveyard target instant", types := [.instant], cost := some {} } }
+private def memorialScenario (spell : CardDef) (cap : Nat) (removed : Bool) : Option Bool := do
   let eligible := attack "Test eligible target on deck" 3 cap
   let expensive := attack "Test above-cap target" 3 (cap + 1)
   let nonAttack := action "Test non-attack target" cap .nop
@@ -138,23 +137,21 @@ private def memorialScenario (cap : Nat) (removed : Bool) : Option Bool := do
   let (withAction, wrongType) ← placeCard withLarge payer .graveyard nonAttack
   let (withOpponent, wrongOwner) ← placeCard withAction opponent .graveyard eligible
   let (ready, top) ← placeCard withOpponent payer .deck expensive
-  let filter := { CardFilter.attackAction with maxCost := some cap }
-  let valid (s : GameState) (id : ObjId) := s.locate id == some (.player payer .graveyard) &&
-    (s.objectFace? id).any (cardFaceMatches filter)
-  let paid ← if valid ready chosen then runActions ready [play source] else none
+  let declaring ← runActions ready [play source]
+  let target (id : ObjId) : Action := ⟨.player payer, .pickObjectTarget id⟩
+  let (paid, events) ← (step 64 declaring (target chosen)).toOption
   let response ← if removed then (moveRuleObj paid chosen (.player payer .banished)).map Prod.fst else some paid
   let [layer] ← some (response.zone .stack) | none
-  let info ← response.layerMeta.get? layer.n
-  let reward := if valid response chosen then Effect.prim (.moveCard (.declared chosen) .deck .top true) else .nop
-  let armed := { response with layerMeta := response.layerMeta.insert layer.n { info with triggerEffect := some reward } }
-  let resolved ← runActions armed passBoth
+  let resolved ← runActions response passBoth
   let deck := resolved.zone (.player payer .deck)
-  return !valid ready tooMuch && !valid ready wrongType && !valid ready wrongOwner &&
+  return [tooMuch, wrongType, wrongOwner].all (fun id => !(legalActions declaring).contains (target id)) &&
+    events.contains (.targetedGraveyardCard layer chosen) &&
     deck.getLast? == some top && deck.length == (if removed then 1 else 2) &&
     (removed || (deck.head?.bind resolved.cardDefOf?).any (·.id == eligible.id)) &&
     resolved.locate wrongOwner == some (.player opponent .graveyard) &&
     (resolved.poolOf payer).actionPoints == 3 && (resolved.poolOf payer).resources == 5
 
-#guard [2, 1, 0].all fun cap => [true, false].all fun removed => memorialScenario cap removed == some true
+#guard [(FabCards.MON.MON_303_R, 2), (FabCards.MON.MON_304_Y, 1), (FabCards.MON.MON_305_B, 0)].all fun (card, cap) =>
+  [true, false].all fun removed => memorialScenario card cap removed == some true
 
 end FabTest.MonGenericFinishSimulations

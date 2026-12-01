@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,328 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,307 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -110,33 +110,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_245_R` | MON245 | Exude Confidence | `todo` |
 | `MON_246_R` | MON246 | Nourishing Emptiness | `todo` |
 | `MON_247_B` | MON247 | Rouse the Ancients | `todo` |
-| `MON_248_R` | MON248 | Out Muscle | `todo` |
-| `MON_249_Y` | MON249 | Out Muscle | `todo` |
-| `MON_250_B` | MON250 | Out Muscle | `todo` |
 | `MON_251_R` | MON251 | Seek Horizon | `todo` |
 | `MON_252_Y` | MON252 | Seek Horizon | `todo` |
 | `MON_253_B` | MON253 | Seek Horizon | `todo` |
-| `MON_260_R` | MON260 | Captain's Call | `todo` |
-| `MON_261_Y` | MON261 | Captain's Call | `todo` |
-| `MON_262_B` | MON262 | Captain's Call | `todo` |
-| `MON_266_R` | MON266 | Belittle | `todo` |
-| `MON_267_Y` | MON267 | Belittle | `todo` |
-| `MON_268_B` | MON268 | Belittle | `todo` |
-| `MON_272_R` | MON272 | Frontline Scout | `todo` |
-| `MON_273_Y` | MON273 | Frontline Scout | `todo` |
-| `MON_274_B` | MON274 | Frontline Scout | `todo` |
 | `MON_281_R` | MON281 | Rally the Rearguard | `todo` |
 | `MON_282_Y` | MON282 | Rally the Rearguard | `todo` |
 | `MON_283_B` | MON283 | Rally the Rearguard | `todo` |
-| `MON_290_R` | MON290 | Yinti Yanti | `todo` |
-| `MON_291_Y` | MON291 | Yinti Yanti | `todo` |
-| `MON_292_B` | MON292 | Yinti Yanti | `todo` |
-| `MON_293_R` | MON293 | Zealous Belting | `todo` |
-| `MON_294_Y` | MON294 | Zealous Belting | `todo` |
-| `MON_295_B` | MON295 | Zealous Belting | `todo` |
-| `MON_303_R` | MON303 | Memorial Ground | `todo` |
-| `MON_304_Y` | MON304 | Memorial Ground | `todo` |
-| `MON_305_B` | MON305 | Memorial Ground | `todo` |
 | `BOL_002` | BOL002 | Minerva Themis | `todo` |
 | `CHN_002` | CHN002 | Lord Sutcliffe | `todo` |
 | `LEV_002` | LEV002 | Lady Barthimont | `todo` |

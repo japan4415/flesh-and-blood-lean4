@@ -620,6 +620,8 @@ inductive Prim where
   | lookDeckToTopAndBottom (p : PlayerRef) (count : Nat)
   /-- Privately look at the top card of the controller's deck, leaving it there (CR 8.5.11). -/
   | lookAtOwnDeckTop
+  /-- Privately inspect every card in the selected player's hand. -/
+  | lookAtHand (owner : PlayerRef)
   /-- Optionally select one face-down arsenal or equipment card to look at privately. -/
   | lookAtPrivateEquipmentOrArsenal (owner : PlayerRef)
   /-- Look at this hero's hand and banish a card the hero may play through their next turn. -/
@@ -923,6 +925,8 @@ inductive ContinuousMod where
   | grantAllyAttack (filter : CardFilter) (resources : Nat)
   /-- While the attack has the given keyword, increase its live power. -/
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
+  /-- Gain Go Again unless a defending card's power equals or exceeds this attack's. -/
+  | goAgainUnlessDefendedByEqualPower
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
   | definePower (value : PropertyValue)
   /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/

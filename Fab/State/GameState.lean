@@ -1206,7 +1206,17 @@ def playedInstantCardOnLink (s : GameState) (id : ObjId) (p : PlayerId) (defendi
     link.instantCardPlayers.contains p &&
       (if defending then link.defending.contains id else link.attack == some id)
 
-/-- Check a supported self-scoped static condition against the object's current state. -/
+/-- Whether this object is still an attacker on an open chain link. -/
+def isSourceAttacking (s : GameState) (id : ObjId) : Bool :=
+  (s.zone .combatChain).contains id && s.combat.any fun chain =>
+    chain.links.any (fun link => link.attack == some id || link.attackSource == some id)
+
+/-- Whether this object is still a defender on an open chain link. -/
+def isSourceDefending (s : GameState) (id : ObjId) : Bool :=
+  (s.zone .combatChain).contains id && s.combat.any fun chain =>
+    chain.links.any (fun link => link.defending.contains id)
+
+/-- Check the supported self-scoped static conditions on the live object. -/
 def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     (base : DerivedChars) (condition : Condition) : Bool :=
   match condition with
@@ -1243,6 +1253,10 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     ((activationArenaZones s).flatMap s.zone).contains id &&
       decide (a ≤ s.visibleControlledPermanentCount base.controller left) &&
       decide (b ≤ s.visibleControlledPermanentCount base.controller right)
+  | .and_ .sourceAttacking (.controlledPermanentCountGe filter count) =>
+    s.isSourceAttacking id && decide (count ≤ s.visibleControlledPermanentCount base.controller filter)
+  | .and_ .sourceDefending (.controlledPermanentCountGe filter count) =>
+    s.isSourceDefending id && decide (count ≤ s.visibleControlledPermanentCount base.controller filter)
   | .zoneCountGe .controller .pitch filter count =>
     let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
@@ -1382,6 +1396,12 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.and_ (.controlledPermanentCountGe _ _) (.controlledPermanentCountGe _ _)))
+        .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
+    | .static_ (some condition@(.and_ .sourceAttacking (.controlledPermanentCountGe _ _)))
+        .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.and_ .sourceDefending (.controlledPermanentCountGe _ _)))
         .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.zoneCountGe .controller .pitch _ _)) .self_ (.grantKeyword keyword) =>
@@ -1537,6 +1557,12 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars
   | _, _ => none
+
+/-- Check live power in the controller's pitch zone against this object's base power. -/
+def pitchPowerExceedsBase (s : GameState) (controller : PlayerId) (id : ObjId) : Bool :=
+  ((s.characteristics id).bind (·.basePower)).any fun base =>
+    (s.zone (.player controller .pitch)).any fun pitched =>
+      ((s.characteristics pitched).bind (·.power)).any (fun power => decide (base < power))
 
 /-- Whether an arena source forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
 def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none) : Bool :=

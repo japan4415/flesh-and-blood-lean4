@@ -2,6 +2,8 @@ module
 
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
+import FabCards.MON
+meta import FabCards.MON
 
 /-! # Monarch generic defense and live attack modifiers -/
 
@@ -99,15 +101,18 @@ private def defenderCountScenario (power : Int) (militia : Bool) (count : Nat) :
 #guard [5, 4, 3].all fun power => [0, 1, 2, 3].all fun count => defenderCountScenario power true count == some true
 
 -- MON290–MON292 use the controller's aura on offense and defense.
-private def yantiScenario (power : Int) (hasAura defending : Bool) : Option Bool := do
-  let card := strike "Test aura-dependent attack or defense" power 0
+private def yantiScenario (card : CardDef) (hasAura defending removeAura : Bool) : Option Bool := do
+  let power ← card.front.power
   let enemy := strike "Test aura scenario attacker" 5 0
   let aura : CardDef :=
     { id := ⟨"simulation-controlling-aura"⟩
       front := { name := "Test relevant aura token", types := [.token], subtypes := [.aura] } }
   let (holding, id) ← placeInHand (table [card, enemy, aura]) payer card
-  let (withAura, _) ← placeCard holding (if hasAura then payer else opponent) .permanent aura
-  let condition := Condition.zoneCountGe .controller .arena { subtypes := [.aura] } 1
+  let auraOwner := if hasAura then payer else opponent
+  let (withAura, auraId) ← placeCard holding auraOwner .permanent aura
+  let changeAura (state : GameState) := if removeAura then
+    (moveRuleObj state auraId (.player auraOwner .graveyard)).map Prod.fst else some state
+  let boosted := hasAura && !removeAura
   if defending then
     let funded := withAura.setPool opponent { actionPoints := 1 }
     let prep := { funded with active := some opponent, pending := [.priority opponent 0] }
@@ -117,50 +122,44 @@ private def yantiScenario (power : Int) (hasAura defending : Bool) : Option Bool
     let guarded ← runActions entering [⟨.player payer, .defendCard id⟩]
     let original ← guarded.combat.bind CombatChain.activeLink?
     let [source] ← some original.defending | none
-    let bonus := evalCondition guarded payer source false condition
-    let effect : ContinuousEffect :=
-      { id := guarded.nextTimestamp, source, controller := payer, target := .obj source, op := .addDefense 1
-        duration := .thisChainLink, timestamp := ⟨guarded.nextTimestamp⟩ }
-    let buffed := if bonus then { guarded with activeEffects := effect :: guarded.activeEffects } else guarded
-    let hit ← runActions buffed (⟨.player payer, .defendDone⟩ :: (steps ++ steps))
-    return bonus == hasAura && hit.lifeOf payer == (if hasAura then 28 else 27)
+    let current ← changeAura guarded
+    let hit ← runActions current (⟨.player payer, .defendDone⟩ :: (steps ++ steps))
+    return objEffectivePower guarded source == some power &&
+      objEffectiveDefense guarded source == some (if hasAura then 3 else 2) &&
+      hit.lifeOf payer == (if boosted then 28 else 27)
   else
     let attacking ← runActions withAura (play id :: passBoth)
     let link ← attacking.combat.bind CombatChain.activeLink?
     let source ← link.attack
-    let bonus := evalCondition attacking payer source false condition
-    let buffed := if bonus then
-      applyChainLinkMod attacking payer source [] (.obj .currentAttack) (.addPower (.const 1)) .thisChainLink
-      else attacking
-    let guardPhase ← runActions buffed passBoth
+    let current ← changeAura attacking
+    let guardPhase ← runActions current passBoth
     let hit ← finishDamage guardPhase
-    return bonus == hasAura && hit.lifeOf opponent == 30 - power - (if hasAura then 1 else 0)
+    return objEffectiveDefense attacking source == some 2 &&
+      linkAttackPower attacking link == (power + if hasAura then 1 else 0).toNat &&
+      hit.lifeOf opponent == 30 - power - (if boosted then 1 else 0)
 
-#guard [3, 2, 1].all fun power => [true, false].all fun aura => [true, false].all fun defending =>
-  yantiScenario power aura defending == some true
+#guard [FabCards.MON.MON_290_R, FabCards.MON.MON_291_Y, FabCards.MON.MON_292_B].all fun card =>
+  [true, false].all fun aura => [true, false].all fun defending => [true, false].all fun removeAura =>
+    yantiScenario card aura defending removeAura == some true
 
 -- MON293–MON295 check a strict power comparison against a card in the
 -- controller's pitch zone, after the ordinary pitch payment.
-private def beltingScenario (base comparison : Int) : Option Bool := do
-  let card := strike "Test pitch power attack" base 2
+private def beltingScenario (card : CardDef) (comparison : Int) (pitchedForAttack : Bool) : Option Bool := do
+  let base ← card.front.power
   let resource := strike "Test candidate pitched for the attack" comparison 0
   let fuel := { resource with front := { resource.front with pitch := some 2, color := some .yellow } }
   let decoy := strike "Test opposing high-power pitch" 8 0
-  let (holding, source) ← placeInHand (table [card, fuel, decoy] 0) payer card
-  let (withPitch, pitch) ← placeInHand holding payer fuel
+  let (holding, source) ← placeInHand (table [card, fuel, decoy] (if pitchedForAttack then 0 else 2)) payer card
+  let (withPitch, pitch) ← placeCard holding payer (if pitchedForAttack then .hand else .pitch) fuel
   let (ready, _) ← placeCard withPitch opponent .pitch decoy
   let owing ← runActions ready [play source]
-  let paid ← runActions owing [⟨.player payer, .pitchCard pitch⟩]
+  let paid ← if pitchedForAttack then runActions owing [⟨.player payer, .pitchCard pitch⟩] else some owing
   let attacking ← runActions paid passBoth
   let link ← attacking.combat.bind CombatChain.activeLink?
   let live ← link.attack
   let original ← (attacking.characteristics live).bind (·.basePower)
-  let qualifies := (attacking.zone (.player payer .pitch)).any fun id =>
-    (objEffectivePower attacking id).any fun p => original < p
-  let buffed := if qualifies then
-    applyChainLinkMod attacking payer live [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
-    else attacking
-  let defending ← runActions buffed passBoth
+  let qualifies := linkHasKeyword attacking link .goAgain
+  let defending ← runActions attacking passBoth
   let hit ← finishDamage defending
   let resolved ← runActions hit passBoth
   return original == base && qualifies == decide (base < comparison) &&
@@ -168,7 +167,9 @@ private def beltingScenario (base comparison : Int) : Option Bool := do
     hit.lifeOf opponent == 30 - base &&
     (resolved.poolOf payer).actionPoints == (if comparison > base then 1 else 0)
 
-#guard [5, 4, 3].all fun base =>
-  [base - 1, base, base + 1].all fun comparison => beltingScenario base comparison == some true
+#guard [FabCards.MON.MON_293_R, FabCards.MON.MON_294_Y, FabCards.MON.MON_295_B].all fun card =>
+  let base := card.front.power.getD 0
+  [base - 1, base, base + 1].all fun comparison => [true, false].all fun paid =>
+    beltingScenario card comparison paid == some true
 
 end FabTest.MonGenericDefenseSimulations

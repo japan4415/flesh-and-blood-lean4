@@ -1934,6 +1934,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
     .prim (.lookAtPrivateEquipmentOrArsenal (.seated p))
+  | .prim (.lookAtHand .defendingHero) => .prim (.lookAtHand (.seated p))
   | .prim (.inspectAndBanishFromHand .defendingHero permission) =>
     .prim (.inspectAndBanishFromHand (.seated p) permission)
   | .prim (.inspectAndDiscardFromHand .defendingHero filter draw) =>
@@ -2051,6 +2052,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let prior := before.getD s
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let observed := { s with
+    combat := combatWithDepartingAttackGoAgain prior s events
     itemsDestroyedThisTurn := itemDestructions
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := auraActivity
