@@ -149,26 +149,12 @@ private def boostLootScenario : Option Bool := do
 
 #guard boostLootScenario == some true
 
--- CRU103 asks for as many eligible equipment defenders as the chain's boost
--- count requires. A zero-defense equipment is still eligible (CR 7.3.2, 8.3.9).
-private def requiredEquipment (state : GameState) (link : ChainLink) (boostCount : Nat) :
-    Nat :=
-  let available := (defendCandidateIds state link.defender).countP fun id =>
-    canDefendWith state link link.defender id &&
-      (state.characteristics id).any (·.types.contains .equipment)
-  min boostCount available
-
-private def enoughEquipmentDefenders (state : GameState) (link : ChainLink) (owed : Nat) : Bool :=
-  owed <= link.defending.countP (fun id =>
-    (state.characteristics id).any (·.types.contains .equipment))
-
-private def compulsoryEquipmentScenario (firstEquipmentUsed : Bool) : Option Bool := do
+-- A zero-defense equipment can fulfill Meganetic Shockwave's requirement.
+private def compulsoryEquipmentScenario (firstEquipmentUsed : Bool) (extraBoosts : Nat) :
+    Option Bool := do
   let booster := boostingAttack "simulation-equipment-count-boost"
   let payment := deckCard "Test boost payment" (.class_ .mechanologist)
-  let shock : CardDef :=
-    { id := ⟨"simulation-equipment-count-attack"⟩
-      front := { name := "Test equipment-count strike", types := [.action], subtypes := [.attack]
-                 power := some 4, cost := some { actionPoints := 1, resources := 2 } } }
+  let shock := FabCards.CRU.CRU_103_B
   let armor (name : String) (slot : Subtype) (defense : Int) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.equipment], subtypes := [slot], defense := some defense } }
@@ -183,32 +169,51 @@ private def compulsoryEquipmentScenario (firstEquipmentUsed : Bool) : Option Boo
   let (withArmor, firstId) ← placeCard withShock opponent .chest first
   let (withZero, zeroId) ← placeCard withArmor opponent .head empty
   let (armed, handId) ← placeInHand withZero opponent hand
-  let (ready, _) ← placeCard armed payer .deck payment
+  let (prepared, boosters) ← (List.range extraBoosts).foldlM (fun (state, ids) _ => do
+    let (state, id) ← placeInHand state payer booster
+    let (state, _) ← placeCard state payer .deck payment
+    some (state, id :: ids)) (armed, [])
+  let (ready, _) ← placeCard prepared payer .deck payment
   let (paid, _) ← payBoost ready boosterId
   let firstDefend ← runActions paid (passBoth ++ passBoth)
   let firstActions : List Action := (if firstEquipmentUsed then
     [⟨.player opponent, .defendCard firstId⟩] else []) ++
     (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth))
-  let prior ← runActions firstDefend firstActions
+  let opened ← runActions firstDefend firstActions
+  let prior ← boosters.foldlM (fun state id => do
+    let (paid, _) ← payBoost state id
+    finishPaidAttack paid) opened
   let defending ← runActions prior (⟨.player payer, .playCard shockId⟩ :: (passBoth ++ passBoth))
-  let link ← defending.combat.bind CombatChain.activeLink?
-  let count := chainBoostsSince defending 0
-  let owed := requiredEquipment defending link count
-  let withHand ← runActions defending [⟨.player opponent, .defendCard handId⟩]
-  let onlyHand ← withHand.combat.bind CombatChain.activeLink?
-  let withArmor ← runActions withHand [⟨.player opponent, .defendCard zeroId⟩]
-  let armored ← withArmor.combat.bind CombatChain.activeLink?
-  return count == 1 && owed == 1 &&
-    requiredEquipment defending link 3 == (if firstEquipmentUsed then 1 else 2) &&
-    canDefendWith defending link opponent firstId == !firstEquipmentUsed &&
-    canDefendWith defending link opponent zeroId &&
-    !enoughEquipmentDefenders defending link owed &&
-    enoughEquipmentDefenders defending link 0 &&
-    !enoughEquipmentDefenders withHand onlyHand owed &&
-    enoughEquipmentDefenders withArmor armored owed
+  let done : Action := ⟨.player opponent, .defendDone⟩
+  let handBlock : Action := ⟨.player opponent, .defendCard handId⟩
+  let headBlock : Action := ⟨.player opponent, .defendCard zeroId⟩
+  let chestBlock : Action := ⟨.player opponent, .defendCard firstId⟩
+  let unrestricted := legalFrameActions defending
+  let noCurrentBoosts := { defending with boostsOnChain := [opponent] }
+  let capped := { defending with combat := defending.combat.map (·.updateActiveLink fun link =>
+    { link with grantedAbilities := [.static_ none .self_ (.nonBlockDefenseLimit 1)] }) }
+  let cappedOptions := legalFrameActions capped
+  let cappedAfterArmor ← runActions capped [headBlock]
+  let withHand ← runActions defending [handBlock]
+  let withArmor ← runActions withHand [headBlock]
+  let needsChest := !firstEquipmentUsed && extraBoosts > 0
+  let complete ← if needsChest then runActions withArmor [chestBlock] else some withArmor
+  let finished ← runActions complete [done]
+  return defending.boostsOnChain.count payer == extraBoosts + 1 &&
+    !unrestricted.contains done && (applyFrame defending done).isNone &&
+    (runActions defending [done]).isNone &&
+    unrestricted.contains chestBlock == !firstEquipmentUsed &&
+    (legalFrameActions noCurrentBoosts).contains done &&
+    !cappedOptions.contains handBlock && (applyFrame capped handBlock).isNone &&
+    cappedOptions.contains headBlock && (legalFrameActions cappedAfterArmor).contains done &&
+    !(legalFrameActions withHand).contains done &&
+    (legalFrameActions withArmor).contains done == !needsChest &&
+    finished.pending.head? == some (.priority payer 0)
 
-#guard compulsoryEquipmentScenario true == some true
-#guard compulsoryEquipmentScenario false == some true
+#guard compulsoryEquipmentScenario true 0 == some true
+#guard compulsoryEquipmentScenario false 0 == some true
+#guard compulsoryEquipmentScenario true 2 == some true
+#guard compulsoryEquipmentScenario false 2 == some true
 
 private def resolveSteamTrigger (state : GameState) (controller : PlayerId := payer) :
     Option GameState := do

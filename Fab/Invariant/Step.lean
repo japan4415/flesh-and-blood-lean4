@@ -2166,66 +2166,9 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       | chance | clock | judge =>
         cases kind <;> simp [Actor.isPlayer]
     | defendPick defender =>
-      cases actor with
-      | player q =>
-        cases kind with
-        | defendCard id =>
-          simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_singleton,
-            Action.mk.injEq, Actor.player.injEq]
-          cases hc : s.combat.bind CombatChain.activeLink? with
-          | none =>
-            simp only [List.not_mem_nil, false_or, and_false, iff_false]
-            rintro ⟨_, hcontra⟩; cases hcontra
-          | some link =>
-            simp only [List.mem_map, List.mem_filter, Action.mk.injEq, Actor.player.injEq,
-              ActionKind.defendCard.injEq]
-            constructor
-            · rintro (⟨x, ⟨_, hcan⟩, rfl, rfl⟩ | ⟨_, hcontra⟩)
-              · exact ⟨rfl, hcan⟩
-              · cases hcontra
-            · rintro ⟨rfl, hcan⟩
-              left
-              exact ⟨id, ⟨mem_defendCandidates_of_canDefendWith hcan, hcan⟩, rfl, rfl⟩
-        | defendDone =>
-          simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_singleton,
-            Action.mk.injEq, Actor.player.injEq, and_true]
-          constructor
-          · rintro (hdef | hq)
-            · cases hc : s.combat.bind CombatChain.activeLink? with
-              | none => simp [hc] at hdef
-              | some link =>
-                simp only [hc, List.mem_map, Action.mk.injEq] at hdef
-                obtain ⟨_, _, _, hcontra⟩ := hdef
-                cases hcontra
-            · exact hq
-          · intro hq; right; exact hq
-        | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
-        | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _
-        | pitchCard _ | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _
-        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
-        | pickVariableResources _ | pickTriggerGraveyardCard _ =>
-          simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_singleton,
-            Action.mk.injEq, iff_false]
-          rintro (hdef | ⟨_, hcontra⟩)
-          · cases hc : s.combat.bind CombatChain.activeLink? with
-            | none => simp [hc] at hdef
-            | some link =>
-              simp only [hc, List.mem_map, Action.mk.injEq] at hdef
-              obtain ⟨_, _, _, hcontra⟩ := hdef
-              cases hcontra
-          · cases hcontra
-      | chance | clock | judge =>
-        cases kind <;> simp only [Actor.isPlayer, Bool.false_eq_true, and_false, iff_false,
-          List.mem_append, List.mem_singleton, Action.mk.injEq]
-        all_goals
-          rintro (hdef | ⟨hcontra, _⟩)
-          · cases hc : s.combat.bind CombatChain.activeLink? with
-            | none => simp [hc] at hdef
-            | some link =>
-              simp only [hc, List.mem_map, Action.mk.injEq] at hdef
-              obtain ⟨_, _, hcontra, _⟩ := hdef
-              cases hcontra
-          · cases hcontra
+      cases actor <;> cases kind <;>
+        simp [Actor.isPlayer, List.mem_map, List.mem_filter, Action.mk.injEq]
+      exact ⟨fun ⟨hid, hq⟩ => ⟨hq.symm, hid⟩, fun ⟨hq, hid⟩ => ⟨hid, hq.symm⟩⟩
     | chooseMode p _ _ modeCount _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer, List.mem_filter]
       all_goals grind
@@ -2760,44 +2703,42 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         cases kind with
         | defendCard id =>
           obtain ⟨rfl, hdef⟩ := hlf
-          cases hc : s.combat.bind CombatChain.activeLink? with
-          | none => rw [hc] at hdef; exact False.elim hdef
-          | some link =>
-            rw [hc] at hdef
-            simp only [hdef, and_self, ↓reduceIte]
-            have hcand := mem_defendCandidates_of_canDefendWith hdef
-            unfold defendCandidateIds equipZoneIds at hcand
-            simp only [List.mem_append] at hcand
-            have hloc_and_move :
+          obtain ⟨link, hc, hcan⟩ := canDefendWith_of_mem_defendingOptions hdef
+          rw [hc]
+          simp only [hdef, and_self, ↓reduceIte]
+          have hcand := mem_defendCandidates_of_canDefendWith hcan
+          unfold defendCandidateIds equipZoneIds at hcand
+          simp only [List.mem_append] at hcand
+          have hloc_and_move :
+              ∃ srcZ, s.locate id = some srcZ ∧ (moveObj s id .combatChain .top false).isSome = true := by
+            have aux : ∀ k : ZoneKind, id ∈ s.zone (.player q k) →
                 ∃ srcZ, s.locate id = some srcZ ∧ (moveObj s id .combatChain .top false).isSome = true := by
-              have aux : ∀ k : ZoneKind, id ∈ s.zone (.player q k) →
-                  ∃ srcZ, s.locate id = some srcZ ∧ (moveObj s id .combatChain .top false).isSome = true := by
-                intro k hmem
-                have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
-                refine ⟨.player q k, GameState.locate_eq hwf (Zone.valid_player hq k) hmem, ?_⟩
-                apply moveObj_isSome hwf (Zone.valid_player hq k) hmem
-                intro o _
-                exact ⟨Zone.valid_combatChain s.playerCount, by intro heq; cases heq⟩
-              rcases hcand with ((hh | (((hhe | hch) | har) | hle)) | hoff) | hars
-              · exact aux .hand hh
-              · exact aux .head hhe
-              · exact aux .chest hch
-              · exact aux .arms har
-              · exact aux .legs hle
-              · exact aux .weapon ((List.mem_filter.mp hoff).1)
-              · by_cases harm : canDefendFromArsenal s q
-                · exact aux .arsenal (by simpa [harm] using hars)
-                · have selected : id ∈ s.zone (.player q .arsenal) ∧ hasAmbush s id = true := by
-                    simpa [harm] using hars
-                  exact aux .arsenal selected.1
-            obtain ⟨srcZ, hloc, hm⟩ := hloc_and_move
-            rw [hloc]
-            cases hm' : moveObj s id .combatChain .top false with
-            | none => rw [hm'] at hm; simp at hm
-            | some _ => rfl
+              intro k hmem
+              have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
+              refine ⟨.player q k, GameState.locate_eq hwf (Zone.valid_player hq k) hmem, ?_⟩
+              apply moveObj_isSome hwf (Zone.valid_player hq k) hmem
+              intro o _
+              exact ⟨Zone.valid_combatChain s.playerCount, by intro heq; cases heq⟩
+            rcases hcand with ((hh | (((hhe | hch) | har) | hle)) | hoff) | hars
+            · exact aux .hand hh
+            · exact aux .head hhe
+            · exact aux .chest hch
+            · exact aux .arms har
+            · exact aux .legs hle
+            · exact aux .weapon ((List.mem_filter.mp hoff).1)
+            · by_cases harm : canDefendFromArsenal s q
+              · exact aux .arsenal (by simpa [harm] using hars)
+              · have selected : id ∈ s.zone (.player q .arsenal) ∧ hasAmbush s id = true := by
+                  simpa [harm] using hars
+                exact aux .arsenal selected.1
+          obtain ⟨srcZ, hloc, hm⟩ := hloc_and_move
+          rw [hloc]
+          cases hm' : moveObj s id .combatChain .top false with
+          | none => rw [hm'] at hm; simp at hm
+          | some _ => rfl
         | defendDone =>
-          subst hlf
-          simp
+          obtain ⟨rfl, hdone⟩ := hlf
+          simp [hdone]
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _
         | pitchCard _ | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _

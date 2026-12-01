@@ -37,12 +37,9 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
   | .priority p _ :: _, .player q, .activateAbility source index target secondTarget =>
     q = p ∧ (source, index, target, secondTarget) ∈ availableActivations s p
   | .defendPick defender :: _, .player q, .defendCard id =>
-    q = defender ∧
-    match s.combat.bind CombatChain.activeLink? with
-    | some link => canDefendWith s link defender id = true
-    | none => False
+    q = defender ∧ id ∈ (defendingOptions s defender).1
   | .defendPick defender :: _, .player q, .defendDone =>
-    q = defender
+    q = defender ∧ (defendingOptions s defender).2 = true
   | .chooseMode p layerId _ modeCount _ :: _, .player q, .pickMode idx =>
     q = p ∧ idx < modeCount ∧ canPickCardMode s layerId idx = true
   | .chooseMode p _ _ _ _ :: _, .player q, .cancelPlay =>

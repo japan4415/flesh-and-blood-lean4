@@ -473,6 +473,102 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
   else
     false
 
+/-- A public equipment controlled by the defending hero. -/
+def isControlledEquipment (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
+  (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (s.characteristics id).any (fun chars => chars.types.contains .equipment && chars.controller == p)
+
+/-- Equipment still required by the live attack before accounting for defense restrictions. -/
+def outstandingEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId) : Nat :=
+  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
+  if abilities.any (· == .static_ none .self_ .requireEquipmentDefenseForBoosts) then
+    s.boostsOnChain.count link.attacker - link.defending.countP (fun id =>
+      (s.zone .combatChain).contains id && !link.defendingFromHand.contains id &&
+        isControlledEquipment s p id)
+  else
+    0
+
+/-- Track the hypothetical declaration for the restrictions that inspect the link's defenders. -/
+def previewDefender (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : ChainLink :=
+  link.addDefender id (id ∈ s.zone (.player p .hand)) ((s.objectFace? id).any (·.hasType .action))
+
+/-- Count the most equipment that can still defend together without violating restrictions.
+Equipment is drawn from arena slots, and the search stops once the requirement is met. -/
+def equipmentDefenseCapacity (s : GameState) (p : PlayerId) :
+    List ObjId → ChainLink → Nat → Nat
+  | [], _, _ | _, _, 0 => 0
+  | id :: rest, link, needed + 1 =>
+    if canDefendWith s link p id then
+      let picked := 1 + equipmentDefenseCapacity s p rest (previewDefender s link p id) needed
+      if picked = needed + 1 then picked
+      else max picked (equipmentDefenseCapacity s p rest link (needed + 1))
+    else
+      equipmentDefenseCapacity s p rest link (needed + 1)
+
+/-- Keep declarations tied for the most equipment defenders still attainable. -/
+def bestDefenderChoices (scored : List (ObjId × Nat)) : List ObjId × Bool :=
+  let best := (scored.map Prod.snd).max?.getD 0
+  ((scored.filter (fun choice => choice.2 == best)).map Prod.fst, best == 0)
+
+private theorem bestDefenderChoices_has_choice {scored : List (ObjId × Nat)}
+    (h : (bestDefenderChoices scored).2 = false) : ∃ id, id ∈ (bestDefenderChoices scored).1 := by
+  unfold bestDefenderChoices at *
+  cases hbest : (scored.map Prod.snd).max? with
+  | none => simp [hbest] at h
+  | some best =>
+    obtain ⟨choice, hchoice, hscore⟩ := List.mem_map.mp (List.max?_mem hbest)
+    exact ⟨choice.1, List.mem_map.mpr ⟨choice, List.mem_filter.mpr
+      ⟨hchoice, by simp [hscore]⟩, rfl⟩⟩
+
+/-- Return the choices that preserve the best attainable equipment count, and whether the
+defender may finish declaring defenders. An ordinary block is legal if it preserves that count. -/
+def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
+    List ObjId × Bool :=
+  let legal := (defendCandidateIds s p).filter (canDefendWith s link p)
+  let needed := outstandingEquipmentDefense s link p
+  if needed = 0 then (legal, true)
+  else
+    let equipment := ((equipZoneIds s p ++ offHandDefenders s p).filter (isControlledEquipment s p)).eraseDups
+    let scored := legal.map fun id =>
+      let contributed := if equipment.contains id then 1 else 0
+      (id, contributed + equipmentDefenseCapacity s p (equipment.erase id)
+        (previewDefender s link p id) (needed - contributed))
+    bestDefenderChoices scored
+
+/-- Legal defender choices and permission to finish the active Defend Step. -/
+def defendingOptions (s : GameState) (p : PlayerId) : List ObjId × Bool :=
+  match s.combat.bind CombatChain.activeLink? with
+  | none => ([], true)
+  | some link => defendingOptionsForLink s link p
+
+theorem canDefendWith_of_mem_defendingOptions {s : GameState} {p : PlayerId} {id : ObjId}
+    (h : id ∈ (defendingOptions s p).1) :
+    ∃ link, s.combat.bind CombatChain.activeLink? = some link ∧ canDefendWith s link p id = true := by
+  unfold defendingOptions at h
+  split at h
+  · simp at h
+  · rename_i link hlink
+    refine ⟨link, hlink, ?_⟩
+    by_cases needed : outstandingEquipmentDefense s link p = 0
+    · simp only [defendingOptionsForLink, ite_eq_left needed] at h
+      exact (List.mem_filter.mp h).2
+    · simp only [defendingOptionsForLink, ite_eq_right needed] at h
+      unfold bestDefenderChoices at h
+      obtain ⟨choice, hchoice, rfl⟩ := List.mem_map.mp h
+      obtain ⟨candidate, hcandidate, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hchoice).1
+      exact (List.mem_filter.mp hcandidate).2
+
+theorem defendingOptions_has_choice {s : GameState} {p : PlayerId}
+    (h : (defendingOptions s p).2 = false) : ∃ id, id ∈ (defendingOptions s p).1 := by
+  unfold defendingOptions at *
+  split at h
+  · simp at h
+  · rename_i link _
+    by_cases needed : outstandingEquipmentDefense s link p = 0
+    · simp [defendingOptionsForLink, needed] at h
+    · simp only [defendingOptionsForLink, ite_eq_right needed] at h ⊢
+      exact bestDefenderChoices_has_choice h
+
 /-- Read the index, use limit and cost of the weapon's attack ability (CR 5.2.2, 8.3.1). -/
 def weaponAttackSpec? (c : CardDef) : Option (Nat × Bool × AssetCost) :=
   c.front.abilities.zipIdx.findSome? fun (ability, index) =>

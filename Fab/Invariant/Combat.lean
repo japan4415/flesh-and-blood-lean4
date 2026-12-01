@@ -348,14 +348,21 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
             | none => rfl
             | some _ => rw [hm] at hm_eq; simp at hm_eq
 
-/-- **I5** (Progress on `defendPick`): `defendDone` is always a legal non-concede action. -/
+/-- **I5** (Progress on `defendPick`): the defender can either declare a defender or finish. -/
 theorem progress_defendPick {s : GameState} {defender : PlayerId} {rest : List Frame}
     (hres : s.result = none)
     (hp : s.pending = .defendPick defender :: rest) :
     ∃ a ∈ legalActions s, a.kind ≠ .concede := by
-  refine ⟨⟨.player defender, .defendDone⟩, ?_, by simp⟩
-  rw [legalActions_iff]
-  exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
+  cases hdone : (defendingOptions s defender).2 with
+  | true =>
+    refine ⟨⟨.player defender, .defendDone⟩, ?_, by simp⟩
+    rw [legalActions_iff]
+    exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp, hdone])⟩, rfl⟩
+  | false =>
+    obtain ⟨id, hid⟩ := defendingOptions_has_choice hdone
+    refine ⟨⟨.player defender, .defendCard id⟩, ?_, by simp⟩
+    rw [legalActions_iff]
+    exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp, hid])⟩, rfl⟩
 
 end Fab
 

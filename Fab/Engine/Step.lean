@@ -77,13 +77,9 @@ def legalFrameActions (s : GameState) : List Action :=
       (⟨.player p, .activateAbility source index target secondTarget⟩ : Action)
     ⟨.player p, .pass⟩ :: (plays ++ weapons ++ abilities)
   | .defendPick defender :: _ =>
-    let defs :=
-      match s.combat.bind CombatChain.activeLink? with
-      | some link =>
-        ((defendCandidateIds s defender).filter (canDefendWith s link defender)).map
-          fun id => ⟨.player defender, .defendCard id⟩
-      | none => []
-    defs ++ [⟨.player defender, .defendDone⟩]
+    let options := defendingOptions s defender
+    (options.1.map fun id => ⟨.player defender, .defendCard id⟩) ++
+      ([⟨.player defender, .defendDone⟩].filter fun _ => options.2)
   | .chooseMode p layerId _ modeCount _ :: _ =>
     (((List.range modeCount).filter (canPickCardMode s layerId)).map fun idx => ⟨.player p, .pickMode idx⟩) ++
       [⟨.player p, .cancelPlay⟩]

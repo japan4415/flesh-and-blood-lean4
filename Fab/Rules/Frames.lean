@@ -4106,8 +4106,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = q then startActivation s p source index target rest secondTarget else none
   | .defendPick defender :: rest, .player q, .defendCard id =>
     match s.combat.bind CombatChain.activeLink? with
-    | some link =>
-      if defender = q ∧ canDefendWith s link defender id = true then
+    | some _ =>
+      if defender = q ∧ id ∈ (defendingOptions s defender).1 then
         let fromHand := id ∈ s.zone (.player defender .hand)
         let isAction := match s.objectFace? id with | some f => f.hasType .action | none => false
         match s.locate id, moveObj s id .combatChain .top false with
@@ -4124,7 +4124,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         none
     | none => none
   | .defendPick defender :: rest, .player q, .defendDone =>
-    if defender = q then
+    if defender = q ∧ (defendingOptions s defender).2 = true then
       let tp := s.active.getD ⟨0⟩
       let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
       let queued := queueCombatStateTriggers

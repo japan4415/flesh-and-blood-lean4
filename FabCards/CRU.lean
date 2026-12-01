@@ -803,6 +803,11 @@ def CRU_102 : CardDef :=
   { WTR.draftCard CRU_102_meta [.activated .action false { actionPoints := 1 }
       [{ cost := .destroySelf }] none true { body := .onBoostThisTurn loot }] with status := .full }
 
+/-- Meganetic Shockwave requires equipment defense for Boosts on the current chain. -/
+def CRU_103_B : CardDef :=
+  { WTR.draftCard CRU_103_B_meta [.static_ none .self_ .requireEquipmentDefenseForBoosts]
+    with status := .full }
+
 /-- Absorption Dome enters charged by Boost and spends steam on each incoming damage event. -/
 def CRU_104_Y : CardDef :=
   { WTR.draftCard CRU_104_Y_meta [
@@ -966,7 +971,7 @@ def overrides : List CardDef :=
    CRU_143_R, CRU_144_Y, CRU_161,
    CRU_026_R, CRU_027_Y, CRU_028_B, CRU_118,
    CRU_077, CRU_079, CRU_081, CRU_177,
-   CRU_099, CRU_102, CRU_104_Y, CRU_105_R, CRU_140,
+   CRU_099, CRU_102, CRU_103_B, CRU_104_Y, CRU_105_R, CRU_140,
    CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,
    CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
    CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,

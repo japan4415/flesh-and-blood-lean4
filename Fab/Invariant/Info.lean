@@ -984,6 +984,38 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
   rw [h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide),
       h.linkHasKeyword_eq_of_ne_goAgain link .overpower (by decide)]
 
+private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : defendingOptions s1 p = defendingOptions s2 p := by
+  have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have hequip : isControlledEquipment s1 p = isControlledEquipment s2 p := by
+    funext id
+    simp only [isControlledEquipment, GameState.obj?, h.objects, h.characteristics_eq id]
+  have hslots : equipZoneIds s1 p ++ offHandDefenders s1 p =
+      equipZoneIds s2 p ++ offHandDefenders s2 p := by
+    unfold equipZoneIds offHandDefenders
+    rw [h.visibleZones (.player p .head) rfl, h.visibleZones (.player p .chest) rfl,
+      h.visibleZones (.player p .arms) rfl, h.visibleZones (.player p .legs) rfl,
+      h.visibleZones (.player p .weapon) rfl, hface]
+  have hpreview (link : ChainLink) (id : ObjId) :
+      previewDefender s1 link p id = previewDefender s2 link p id := by
+    simp only [previewDefender, h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]), hface]
+  have hcapacity (ids : List ObjId) (link : ChainLink) (needed : Nat) :
+      equipmentDefenseCapacity s1 p ids link needed = equipmentDefenseCapacity s2 p ids link needed := by
+    induction ids generalizing link needed with
+    | nil => simp [equipmentDefenseCapacity]
+    | cons id rest ih =>
+      cases needed <;> simp [equipmentDefenseCapacity, h.canDefendWith_eq, hpreview, ih]
+  unfold defendingOptions
+  rw [h.combat]
+  cases s2.combat.bind CombatChain.activeLink? with
+  | none => rfl
+  | some link =>
+    have hneeded : outstandingEquipmentDefense s1 link p = outstandingEquipmentDefense s2 link p := by
+      simp only [outstandingEquipmentDefense, h.activeAttackPrintedAbilities_eq, h.boostsOnChain,
+        h.visibleZones .combatChain rfl, hequip]
+    simp only [defendingOptionsForLink, hneeded, h.defendCandidateIds_eq,
+      funext (h.canDefendWith_eq link), hslots, hequip, hpreview, hcapacity]
+
 /-- **I10 (Hidden Information Non-Interference — Core Theorem)**:
 If two game states `s1` and `s2` satisfy `HiddenEquiv p s1 s2` (differing arbitrarily in ANY
 player's Deck order/contents or any opponent `q ≠ p`'s hidden Hand / Arsenal / Banished /
@@ -1073,16 +1105,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             dsimp only
             by_cases hdp : defender = p
             · subst hdp
-              rw [h.combat]
-              cases s2.combat.bind CombatChain.activeLink? with
-              | none => rfl
-              | some link =>
-                dsimp only
-                have hdef : canDefendWith s1 link defender = canDefendWith s2 link defender :=
-                  funext (h.canDefendWith_eq link)
-                rw [h.defendCandidateIds_eq, hdef]
+              rw [h.defendingOptions_eq]
             · have hne : (Actor.player defender == Actor.player p) = false := by simp [hdp]
-              simp only [List.filter_append, List.filter_cons, List.filter_nil, hne]
               have hnil : ∀ (l : List ObjId),
                   List.filter (fun a => a.actor == Actor.player p)
                     (l.map fun id => Action.mk (.player defender) (.defendCard id)) = [] := by
@@ -1090,8 +1114,9 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 induction l with
                 | nil => rfl
                 | cons x xs ih => simp [hne, ih]
-              cases s1.combat.bind CombatChain.activeLink? <;>
-                cases s2.combat.bind CombatChain.activeLink? <;> simp [hnil]
+              cases (defendingOptions s1 defender).2 <;>
+                cases (defendingOptions s2 defender).2 <;>
+                simp [List.filter_append, hne, hnil]
           | chooseMode _ layerId _ _ _ =>
             dsimp only
             rw [show canPickCardMode s1 layerId = canPickCardMode s2 layerId from

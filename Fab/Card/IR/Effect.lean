@@ -1027,6 +1027,8 @@ inductive ContinuousMod where
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
   | forbidEquipmentDefenseOnAttack
+  /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
+  | requireEquipmentDefenseForBoosts
   /-- Only attack or only non-attack action cards can defend this link. -/
   | onlyActionDefenders (attackCards : Bool)
   /-- An attack action card cannot defend with base power above the attacker's link count. -/
