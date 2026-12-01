@@ -469,8 +469,25 @@ def DYN_210_Y : CardDef :=
 def DYN_211_B : CardDef :=
   { tempestAurora DYN_211_B_meta 0 with status := .full }
 
+/-- Destroy the aura at turn start and let its declared hero gain life. -/
+def blessingOfPatience (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfTurn false none none {
+    targets := [{ kind := .hero }]
+    body := .seqL [.prim (.destroy .self_),
+      .prim (.gainLife (.ownerOfSlot 0) (.const amount))] }]
+
+/-- Blessing of Patience, red. -/
+def DYN_033_R : CardDef := { blessingOfPatience DYN_033_R_meta 3 with status := .full }
+
+/-- Blessing of Patience, yellow. -/
+def DYN_034_Y : CardDef := { blessingOfPatience DYN_034_Y_meta 2 with status := .full }
+
+/-- Blessing of Patience, blue. -/
+def DYN_035_B : CardDef := { blessingOfPatience DYN_035_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_033_R, DYN_034_Y, DYN_035_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,

@@ -357,6 +357,8 @@ structure EffectResourcePayment where
   amount : Nat
   /-- Instruction to resolve after the offer is declined. -/
   otherwise : Effect
+  /-- Resolve this instruction only after the resource cost is paid. -/
+  whenPaid : Effect := .nop
 deriving DecidableEq, Repr
 
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame

@@ -365,9 +365,63 @@ def OMN_119_Y : CardDef :=
 def OMN_120_B : CardDef :=
   { starfallBolt OMN_120_B_meta 1 3 with status := .full }
 
+/-- Haven Veil protects only against arcane damage during the turn it enters. -/
+def havenVeil (base : CardDef) (prevented : Nat) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onEnterArena false none none {
+      body := .prim (.preventNextDamage .controller (.const prevented) .thisTurn (some .arcane)) },
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+
+/-- Haven Veil, red. -/
+def OMN_137_R : CardDef := { havenVeil OMN_137_R_meta 3 with status := .full }
+
+/-- Haven Veil, yellow. -/
+def OMN_138_Y : CardDef := { havenVeil OMN_138_Y_meta 2 with status := .full }
+
+/-- Haven Veil, blue. -/
+def OMN_139_B : CardDef := { havenVeil OMN_139_B_meta 1 with status := .full }
+
+/-- Exchange the aura for Go Again on the next attack when its controller's action phase starts. -/
+def thunderousRetort (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfActionPhase false none none { body := .seqL [
+    .prim (.destroy .self_), .grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn ] }]
+
+/-- Thunderous Retort, red. -/
+def OMN_196_R : CardDef := { thunderousRetort OMN_196_R_meta with status := .full }
+
+/-- Thunderous Retort, yellow. -/
+def OMN_197_Y : CardDef := { thunderousRetort OMN_197_Y_meta with status := .full }
+
+/-- Thunderous Retort, blue. -/
+def OMN_198_B : CardDef := { thunderousRetort OMN_198_B_meta with status := .full }
+
+/-- Core Reaction declares a living target before its start-of-action trigger resolves. -/
+def coreReaction (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfActionPhase false none none {
+    targets := [{ kind := .livingCard false }]
+    body := .seqL [.prim (.destroy .self_),
+      .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount))] }]
+
+/-- Core Reaction, red. -/
+def OMN_103_R : CardDef := { coreReaction OMN_103_R_meta 4 with status := .full }
+
+/-- Core Reaction, yellow. -/
+def OMN_104_Y : CardDef := { coreReaction OMN_104_Y_meta 3 with status := .full }
+
+/-- Core Reaction, blue. -/
+def OMN_105_B : CardDef := { coreReaction OMN_105_B_meta 2 with status := .full }
+
+/-- Static Shelter can pay a resource for a Lightning Flow when defending. -/
+def OMN_147_Y : CardDef :=
+  { WTR.draftCard OMN_147_Y_meta [.triggered .onDefend false none none {
+    body := .mayPayResources .controller 1 (.prim (.createToken .controller OMN_203.id 1)) }] with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
-  let overrides := [
+  let overrides : List CardDef := [
+  OMN_147_Y,
+    OMN_137_R, OMN_138_Y, OMN_139_B, OMN_196_R, OMN_197_Y, OMN_198_B,
+    OMN_103_R, OMN_104_Y, OMN_105_B,
   OMN_109_R, OMN_110_Y, OMN_111_B, OMN_118_R, OMN_119_Y, OMN_120_B,
   OMN_166_R, OMN_167_Y, OMN_168_B, OMN_178_R, OMN_179_Y, OMN_180_B, OMN_181_R, OMN_182_Y, OMN_183_B,
     OMN_100_R, OMN_101_Y, OMN_102_B, OMN_160_R, OMN_161_Y, OMN_162_B, OMN_175_R, OMN_176_Y, OMN_177_B,

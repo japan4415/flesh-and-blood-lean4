@@ -74,8 +74,32 @@ def TCC_098_Y : CardDef := { tigerEyeReflex TCC_098_Y_meta with status := .full 
 /-- Tiger Eye Reflex, blue. -/
 def TCC_102_B : CardDef := { tigerEyeReflex TCC_102_B_meta with status := .full }
 
+/-- Sacrifice the aura at turn start and modify one subsequent Guardian attack card. -/
+def guardianPrep (base : CardDef) (power : Nat) (discount : Bool) : CardDef :=
+  let next := ModScope.nextCardPlayed WTR.guardianAttackAction
+  let cheaper : List Effect := if discount then [.grant next (.modifyCost (-1)) .thisTurn] else []
+  WTR.draftCard base [.triggered .onStartOfTurn false none none {
+    body := .seqL ([.prim (.destroy .self_), .grant next (.addPower (.const power)) .thisTurn] ++ cheaper) }]
+
+/-- Crash Down, red. -/
+def TCC_037_R : CardDef :=
+  { guardianPrep TCC_037_R_meta 6 false with status := .full }
+
+/-- Crash Down, yellow. -/
+def TCC_042_Y : CardDef :=
+  { guardianPrep TCC_042_Y_meta 5 false with status := .full }
+
+/-- Earthlore Empowerment, red. -/
+def TCC_038_R : CardDef :=
+  { guardianPrep TCC_038_R_meta 5 true with status := .full }
+
+/-- Earthlore Empowerment, yellow. -/
+def TCC_043_Y : CardDef :=
+  { guardianPrep TCC_043_Y_meta 4 true with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
-def overrides : List CardDef := [TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
+def overrides : List CardDef := [
+  TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
   TCC_082, TCC_098_Y, TCC_102_B, TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
 
 /-- Logical cards first printed in Round the Table. -/

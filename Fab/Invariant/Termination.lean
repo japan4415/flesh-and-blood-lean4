@@ -46,7 +46,7 @@ def effectSize : Effect → Nat
     1 + effectSize reward
   | .grant _ _ _ => 1
   | .custom _ _ => 1
-  | .unlessPayResources _ _ otherwise => 1 + effectSize otherwise
+  | .unlessPayResources _ _ body | .mayPayResources _ _ body => 1 + effectSize body
 
 /-- Structural AST measure of a monomorphic `EffectList` (**I12**). -/
 def effectListSize : EffectList → Nat
@@ -120,7 +120,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
   | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _
   | finishDestroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _
-  | payDestroyedPermanents _ _ _ _ _ | unlessPayResources _ _ _ =>
+  | payDestroyedPermanents _ _ _ _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
     simp [Effect.isPureAuto] at hpure
 
 /-- **I12b** (`bindRevealTopCount` strict decrease): splitting `bindRevealTopCount` into two

@@ -420,20 +420,24 @@ def cardPlayTargets (card : CardDef) (modeIdx : Option Nat) : List TargetSpec :=
   (card.front.playEffect.map fun effect =>
     (modeIdx.bind (fun idx => effect.modes[idx]?)).map (·.targets) |>.getD effect.targets).getD []
 
-/-- Public living cards satisfying the declared target restriction (CR 1.8.5). -/
+/-- Public living heroes and arena occupants satisfying the target restriction (CR 1.8.5). -/
+def livingCardChoices (s : GameState) (p : PlayerId) (opposingOnly : Bool) : List ObjId :=
+  let players := allPlayers s.playerCount
+  let heroes := players.flatMap fun player =>
+    if s.lifeOf player > 0 && (!opposingOnly || player != p) then
+      (s.zone (.player player .hero)).filter (fun target => (s.obj? target).any (fun obj => !obj.faceDown))
+    else []
+  let permanents := (players.flatMap fun player => s.zone (.player player .permanent)).filter fun target =>
+    (livingPermanent? s target).any (fun (controller, _) => !opposingOnly || controller != p)
+  (heroes ++ permanents).eraseDups
+
+/-- Public living cards satisfying a declared play-time target (CR 5.1.4a). -/
 def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
   let [spec] := cardPlayTargets card modeIdx | none
   let .livingCard opposingOnly := spec.kind | none
-  if spec != { kind := .livingCard opposingOnly } then none else
-    let players := allPlayers s.playerCount
-    let heroes := players.flatMap fun player =>
-      if s.lifeOf player > 0 && (!opposingOnly || player != p) then
-        (s.zone (.player player .hero)).filter (fun target => (s.obj? target).any (fun obj => !obj.faceDown))
-      else []
-    let permanents := (players.flatMap fun player => s.zone (.player player .permanent)).filter fun target =>
-      (livingPermanent? s target).any (fun (controller, _) => !opposingOnly || controller != p)
-    some (heroes ++ permanents).eraseDups
+  if spec != { kind := .livingCard opposingOnly } then none
+  else some (livingCardChoices s p opposingOnly)
 
 /-- A mandatory cost that discards one selected card as part of playing a card (CR 5.1.9). -/
 def singleDiscardPlayCost? (card : CardDef) : Option CardFilter :=
@@ -834,6 +838,8 @@ def layerMetaWithAttackTarget (s : GameState) (p : PlayerId) (layerId : ObjId)
     let info := s.layerMeta.getD layerId.n { controller := p }
     s.layerMeta.insert layerId.n { info with attackTarget := some attack }
 
+mutual
+
 /-- Bind a declared living-card target, including a hero, in each conditional branch. -/
 def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → Option Effect
   | .prim (.dealDamageToLiving kind (.slot 0) amount) =>
@@ -844,8 +850,21 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     let granted ← bindLivingCardTarget target hero yes
     let otherwise ← bindLivingCardTarget target hero no
     return .ifThen condition granted otherwise
+  | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
+  | .prim (.destroy .self_) => some (.prim (.destroy .self_))
+  | .prim (.createToken .controller token amount) => some (.prim (.createToken .controller token amount))
   | .nop => some .nop
   | _ => none
+
+/-- Bind the same target throughout the supported sequence. -/
+def bindLivingCardTargetList (target : ObjId) (hero : Option PlayerId) : EffectList → Option EffectList
+  | .nil => some .nil
+  | .cons head tail => do
+    let first ← bindLivingCardTarget target hero head
+    let rest ← bindLivingCardTargetList target hero tail
+    return .cons first rest
+
+end
 
 /-- Read the card-layer's resolution effect with its declared hero target bound. -/
 def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effect :=
@@ -940,7 +959,10 @@ def EffectResourcePayment.onDecline (payment : EffectResourcePayment) : Frame :=
 def payEffectResources (s : GameState) (payment : EffectResourcePayment) (rest : List Frame) : GameState :=
   let cost : AssetCost := { resources := payment.amount }
   match spendAssetCost s payment.payer cost with
-  | some paid => { paid with pending := rest }
+  | some paid =>
+    let next := if payment.whenPaid == .nop then rest
+      else .run payment.controller payment.source payment.fromArsenal payment.env [payment.whenPaid] :: rest
+    { paid with pending := next }
   | none =>
     if canPitchForCost s payment.payer cost then
       { s with pending := .choosePreventionPitch payment.payer :: .payEffectResources payment :: rest }
@@ -958,11 +980,12 @@ def matchesTriggerEquipment (s : GameState) (p : PlayerId) (id : ObjId) : Bool :
 /-- Legal declarations for a pending trigger. Equipment defending on the chain is in the arena. -/
 def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     List (Option PlayerId × Option ObjId) :=
-  match t.equipmentTargetPlayer with
-  | some p =>
+  match t.equipmentTargetPlayer, t.livingTargetOpposingOnly with
+  | some p, _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
       if equipmentControlledBy s p id then some (none, some id) else none
-  | none => (t.heroChoices s.turnOrder).map fun p => (p, none)
+  | none, some opposingOnly => (livingCardChoices s t.controller opposingOnly).map fun id => (none, some id)
+  | none, none => (t.heroChoices s.turnOrder).map fun p => (p, none)
 
 /-- Match a declaration against a trigger and its target choices (CR 6.6.6a). -/
 def PendingTrigger.matchesDeclaration (t : PendingTrigger) (s : GameState) (id : Nat) (p : PlayerId)
@@ -993,9 +1016,17 @@ def resolvingSource (s : GameState) (layer : ObjId) : ObjId :=
   | some (.layer src _ _ _) => src
   | _ => layer
 
+/-- The optional restriction for an effect with one required living target. -/
+def livingTriggerRestriction? (effect : EffectDef) : Option Bool := do
+  let [spec] := effect.targets | none
+  let .livingCard opposingOnly := spec.kind | none
+  if spec != { kind := .livingCard opposingOnly } ||
+      (bindLivingCardTarget ⟨0⟩ none effect.body).isNone then none
+  else some opposingOnly
+
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
-  effect.targets.isEmpty ||
+  effect.targets.isEmpty || (livingTriggerRestriction? effect).isSome ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.bindHeroTarget ⟨0⟩).isSome) ||
     (effect.targets == [{ kind := .opposingHero }] &&
@@ -1025,7 +1056,8 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           effect := eff.body
           requiresOpposingHero := eff.targets == [{ kind := .opposingHero }]
           equipmentTargetPlayer := if eff.targets == [{ kind := .equipment .defendingHero }] then
-            damageRecipient else none }, once)
+            damageRecipient else none
+          livingTargetOpposingOnly := livingTriggerRestriction? eff }, once)
       else none
     | _ => none
 
@@ -1458,6 +1490,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .grant (.firstActionNextTurn (.seated p)) mod dur
   | .unlessPayResources .defendingHero amount declined =>
     .unlessPayResources (.seated p) amount (declined.bindDefendingHero p)
+  | .mayPayResources .defendingHero amount paid =>
+    .mayPayResources (.seated p) amount (paid.bindDefendingHero p)
   | .ifThen condition hit other =>
     .ifThen condition (hit.bindDefendingHero p) (other.bindDefendingHero p)
   | .seq effects => .seq (effects.bindDefendingHero p)
@@ -2755,17 +2789,24 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       timestamp := ⟨s.nextTimestamp⟩ }
   let (s1, lid) ← addObject s .stack layerObj .top
   let remTrigs := s1.pendingTriggers.filter (fun t => t.id != trig.id)
+  let living := trig.livingTargetOpposingOnly.bind fun onlyOpposing =>
+    equipment.map (·, onlyOpposing)
   let info : LayerInfo :=
     { controller := p
       fromArsenal := trig.fromArsenal
       heroTarget := hero
-      triggerEffect := some (trig.declaredEffect hero equipment)
+      triggerEffect := some (match living with
+        | some (target, _) => (bindLivingCardTarget target (activationHeroTarget? s target) trig.effect).getD .nop
+        | none => trig.declaredEffect hero equipment)
+      triggerLivingTarget := living
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerEquipment := trig.equipmentTargetPlayer.bind fun player => equipment.map (player, ·)
       triggerGraveyard := trig.graveyardTargets.map fun (_, filter) => (filter, graveyard) }
   let s2 := { s1 with pendingTriggers := remTrigs, layerMeta := s1.layerMeta.insert lid.n info }
-  let events := (hero.map (.targetedHero lid)).toList ++ (equipment.map (.targetedEquipment lid)).toList ++
-    graveyard.map (.targetedGraveyardCard lid)
+  let objectEvent := match living with
+    | some (target, _) => [Event.targetedLivingCard lid target]
+    | none => (equipment.map (.targetedEquipment lid)).toList
+  let events := (hero.map (.targetedHero lid)).toList ++ objectEvent ++ graveyard.map (.targetedGraveyardCard lid)
   some ({ s2 with pending := nextTriggerFrame s2 (p :: rem) ++ rest }, events)
 
 /-- Recheck each declared graveyard target and shuffle only if some remain (CR 1.8.9, 5.3.4b). -/
@@ -3513,6 +3554,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target) ||
               !(info.triggerEquipment.all fun (player, target) => matchesTriggerEquipment s player target) ||
+              !(info.triggerLivingTarget.all fun (target, opposingOnly) =>
+                (livingCardChoices s info.controller opposingOnly).contains target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
               !(info.triggerOpposingHero.all fun target =>
                 target != info.controller && s.turnOrder.contains target) then
@@ -3713,6 +3756,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | _ => true
       banishedSixPowerThisTurn := []
       discardedSixPowerThisTurn := []
+      crowdResponsesThisTurn := []
       activatedThisTurn := []
       weaponHitsThisTurn := []
       attackActionHitsThisTurn := []

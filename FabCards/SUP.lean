@@ -195,9 +195,205 @@ def SUP_179_Y : CardDef := { fullOfBravado SUP_179_Y_meta with status := .full }
 /-- Full of Bravado, blue. -/
 def SUP_180_B : CardDef := { fullOfBravado SUP_180_B_meta with status := .full }
 
+/-- The attack loses power if its controller declines or cannot pay one resource. -/
+def blusterAttack (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .unlessPayResources .controller 1 (.grant .self_ (.addPower (.const (-1))) .thisChainLink) }]
+
+/-- Bluster Buff. -/
+def SUP_221_R : CardDef := { blusterAttack SUP_221_R_meta with status := .full }
+
+/-- Chest Puff. -/
+def SUP_222_R : CardDef := { blusterAttack SUP_222_R_meta with status := .full }
+
+/-- Look Tuff. -/
+def SUP_223_R : CardDef := { blusterAttack SUP_223_R_meta with status := .full }
+
+/-- Strengthen the attack only after the controller successfully pays its resolving cost. -/
+def punchAbove (base : CardDef) (power : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .mayPayResources .controller 3 (.grant .self_ (.addPower (.const power)) .thisChainLink) }]
+
+/-- Punch Above Your Weight, red. -/
+def SUP_224_R : CardDef := { punchAbove SUP_224_R_meta 5 with status := .full }
+
+/-- Punch Above Your Weight, yellow. -/
+def SUP_225_Y : CardDef := { punchAbove SUP_225_Y_meta 4 with status := .full }
+
+/-- Punch Above Your Weight, blue. -/
+def SUP_226_B : CardDef := { punchAbove SUP_226_B_meta 3 with status := .full }
+
+/-- Choose up to three resources and create a token for each resource actually paid. -/
+def resolvingTokenPayment (base : CardDef) (trigger : Trigger) (token : CardId) : CardDef :=
+  let amounts : List Effect := (List.range 3).map fun index =>
+    .mayPayResources .controller (index + 1) (.prim (.createToken .controller token (index + 1)))
+  WTR.draftCard base [.triggered trigger false none none { body := .chooseOneL (.nop :: amounts) }]
+
+/-- Dig In, red. -/
+def SUP_036_R : CardDef := { resolvingTokenPayment SUP_036_R_meta .onDefend SUP_241.id with status := .full }
+
+/-- Dig In, yellow. -/
+def SUP_037_Y : CardDef := { resolvingTokenPayment SUP_037_Y_meta .onDefend SUP_241.id with status := .full }
+
+/-- Dig In, blue. -/
+def SUP_038_B : CardDef := { resolvingTokenPayment SUP_038_B_meta .onDefend SUP_241.id with status := .full }
+
+/-- Bask in Your Own Greatness, red. -/
+def SUP_098_R : CardDef := { resolvingTokenPayment SUP_098_R_meta .onAttack TCC.TCC_105.id with status := .full }
+
+/-- Bask in Your Own Greatness, yellow. -/
+def SUP_099_Y : CardDef := { resolvingTokenPayment SUP_099_Y_meta .onAttack TCC.TCC_105.id with status := .full }
+
+/-- Bask in Your Own Greatness, blue. -/
+def SUP_100_B : CardDef := { resolvingTokenPayment SUP_100_B_meta .onAttack TCC.TCC_105.id with status := .full }
+
+/-- Grant a bonus to the next attack and record the controller's crowd response. -/
+def crowdPose (base : CardDef) (power : Nat) (response : CrowdResponse) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const power)) .thisTurn,
+    .prim (.crowdRespond (.player .controller) response) ] })
+
+/-- React when the controller is ahead of or behind every other hero. -/
+def crowdAttackOrDefense (base : CardDef) (ordering : Ordering) (response : CrowdResponse) : CardDef :=
+  let condition := Condition.compareLifeToOtherHeroes ordering
+  let effect : EffectDef := { body := .prim (.crowdRespond (.player .controller) response) }
+  WTR.draftCard base [.triggered .onAttack false none (some condition) effect,
+    .triggered .onDefend false none (some condition) effect]
+
+/-- Reward targeting a hero of the indicated talent and respond to a subsequent hit. -/
+def crowdAgainstTalent (base : CardDef) (talent : Talent) (power : Nat) (response : CrowdResponse) : CardDef :=
+  let condition := Condition.activeDefenderSupertype (.talent talent)
+  WTR.draftCard base [
+    .triggered .onAttackHero false none (some condition) {
+      body := .grant .self_ (.addPower (.const power)) .thisChainLink },
+    .triggered .onHitHero false none (some condition) {
+      body := .prim (.crowdRespond (.player .controller) response) } ]
+
+/-- Strengthen the attack whenever the controller has already received the specified response. -/
+def crowdForLifeGap (base : CardDef) (ordering : Ordering) (power : Nat) (response : CrowdResponse) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttackHero false none (some (.compareLifeToDefendingHero ordering)) {
+      body := .prim (.crowdRespond (.player .controller) response) },
+    .static_ (some (.crowdResponseThisTurn response)) .self_ (.addPower (.const power)) ]
+
+/-- Strengthen the next attack action and send each audience response to matching heroes. -/
+def primeCrowd (base : CardDef) (power : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextCardPlayed .attackAction) (.addPower (.const power)) .thisTurn,
+    .prim (.crowdRespond (.heroesWith (.talent .revered)) .cheer),
+    .prim (.crowdRespond (.heroesWith (.talent .reviled)) .boo) ] })
+
+/-- Comeback Kid, red. -/
+def SUP_027_R : CardDef := { crowdForLifeGap SUP_027_R_meta .lt 1 .cheer with status := .full }
+
+/-- Comeback Kid, yellow. -/
+def SUP_028_Y : CardDef := { crowdForLifeGap SUP_028_Y_meta .lt 1 .cheer with status := .full }
+
+/-- Comeback Kid, blue. -/
+def SUP_029_B : CardDef := { crowdForLifeGap SUP_029_B_meta .lt 1 .cheer with status := .full }
+
+/-- Fight from Behind, red. -/
+def SUP_040_R : CardDef := { crowdAttackOrDefense SUP_040_R_meta .lt .cheer with status := .full }
+
+/-- Fight from Behind, yellow. -/
+def SUP_041_Y : CardDef := { crowdAttackOrDefense SUP_041_Y_meta .lt .cheer with status := .full }
+
+/-- Fight from Behind, blue. -/
+def SUP_042_B : CardDef := { crowdAttackOrDefense SUP_042_B_meta .lt .cheer with status := .full }
+
+/-- Turn the Crowd Grateful, red. -/
+def SUP_049_R : CardDef := { crowdAgainstTalent SUP_049_R_meta .reviled 1 .cheer with status := .full }
+
+/-- Turn the Crowd Grateful, yellow. -/
+def SUP_050_Y : CardDef := { crowdAgainstTalent SUP_050_Y_meta .reviled 1 .cheer with status := .full }
+
+/-- Turn the Crowd Grateful, blue. -/
+def SUP_051_B : CardDef := { crowdAgainstTalent SUP_051_B_meta .reviled 1 .cheer with status := .full }
+
+/-- Heroic Pose, red. -/
+def SUP_057_R : CardDef := { crowdPose SUP_057_R_meta 3 .cheer with status := .full }
+
+/-- Heroic Pose, yellow. -/
+def SUP_058_Y : CardDef := { crowdPose SUP_058_Y_meta 2 .cheer with status := .full }
+
+/-- Heroic Pose, blue. -/
+def SUP_059_B : CardDef := { crowdPose SUP_059_B_meta 1 .cheer with status := .full }
+
+/-- Mocking Blow, red. -/
+def SUP_090_R : CardDef := { crowdForLifeGap SUP_090_R_meta .gt 4 .boo with status := .full }
+
+/-- Mocking Blow, yellow. -/
+def SUP_091_Y : CardDef := { crowdForLifeGap SUP_091_Y_meta .gt 3 .boo with status := .full }
+
+/-- Mocking Blow, blue. -/
+def SUP_092_B : CardDef := { crowdForLifeGap SUP_092_B_meta .gt 2 .boo with status := .full }
+
+/-- Clench the Upper Hand, red. -/
+def SUP_101_R : CardDef := { crowdAttackOrDefense SUP_101_R_meta .gt .boo with status := .full }
+
+/-- Clench the Upper Hand, yellow. -/
+def SUP_102_Y : CardDef := { crowdAttackOrDefense SUP_102_Y_meta .gt .boo with status := .full }
+
+/-- Clench the Upper Hand, blue. -/
+def SUP_103_B : CardDef := { crowdAttackOrDefense SUP_103_B_meta .gt .boo with status := .full }
+
+/-- Turn the Crowd Hateful, red. -/
+def SUP_114_R : CardDef := { crowdAgainstTalent SUP_114_R_meta .revered 3 .boo with status := .full }
+
+/-- Turn the Crowd Hateful, yellow. -/
+def SUP_115_Y : CardDef := { crowdAgainstTalent SUP_115_Y_meta .revered 3 .boo with status := .full }
+
+/-- Turn the Crowd Hateful, blue. -/
+def SUP_116_B : CardDef := { crowdAgainstTalent SUP_116_B_meta .revered 3 .boo with status := .full }
+
+/-- Villainous Pose, red. -/
+def SUP_120_R : CardDef := { crowdPose SUP_120_R_meta 4 .boo with status := .full }
+
+/-- Villainous Pose, yellow. -/
+def SUP_121_Y : CardDef := { crowdPose SUP_121_Y_meta 3 .boo with status := .full }
+
+/-- Villainous Pose, blue. -/
+def SUP_122_B : CardDef := { crowdPose SUP_122_B_meta 2 .boo with status := .full }
+
+/-- Prime the Crowd, red. -/
+def SUP_236_R : CardDef := { primeCrowd SUP_236_R_meta 4 with status := .full }
+
+/-- Prime the Crowd, yellow. -/
+def SUP_237_Y : CardDef := { primeCrowd SUP_237_Y_meta 3 with status := .full }
+
+/-- Prime the Crowd, blue. -/
+def SUP_238_B : CardDef := { primeCrowd SUP_238_B_meta 2 with status := .full }
+
+/-- Toby Jugs offers a resource for two defense through the turn. -/
+def SUP_214 : CardDef :=
+  { WTR.draftCard SUP_214_meta [.triggered .onDefend false none none {
+    body := .mayPayResources .controller 1 (.grant .self_ (.addDefense (.const 2)) .thisTurn) }] with status := .full }
+
+/-- Boots to the Boards pays for up to three Toughness tokens when defending. -/
+def SUP_275 : CardDef :=
+  { resolvingTokenPayment SUP_275_meta .onDefend SUP_241.id with status := .full }
+
+/-- Two Steps Ahead destroys itself at turn start to create Confidence and Might. -/
+def SUP_075_B : CardDef :=
+  { WTR.draftCard SUP_075_B_meta [.triggered .onStartOfTurn false none none {
+    body := .seqL [.prim (.destroy .self_), .prim (.createToken .controller SUP_239.id 1),
+      .prim (.createToken .controller TCC.TCC_105.id 3)] }] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_214, SUP_275, SUP_075_B,
+    SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
+    SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
+    SUP_027_R, SUP_028_Y, SUP_029_B,
+    SUP_040_R, SUP_041_Y, SUP_042_B,
+    SUP_049_R, SUP_050_Y, SUP_051_B,
+    SUP_057_R, SUP_058_Y, SUP_059_B,
+    SUP_090_R, SUP_091_Y, SUP_092_B,
+    SUP_101_R, SUP_102_Y, SUP_103_B,
+    SUP_114_R, SUP_115_Y, SUP_116_B,
+    SUP_120_R, SUP_121_Y, SUP_122_B,
+    SUP_236_R, SUP_237_Y, SUP_238_B,
   SUP_169, SUP_178_R, SUP_179_Y, SUP_180_B, SUP_239,
     SUP_060_B, SUP_241,
     SUP_119_R, SUP_138_R,

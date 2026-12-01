@@ -268,6 +268,13 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
   | .opposingTurn => s.active.any (· != ctrl)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
+  | .compareLifeToDefendingHero ordering =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      compare (s.lifeOf ctrl) (s.lifeOf link.defender) == ordering
+  | .compareLifeToOtherHeroes ordering =>
+    let others := (allPlayers s.playerCount).filter fun p => p != ctrl && s.lifeOf p > 0
+    others.all fun p => compare (s.lifeOf ctrl) (s.lifeOf p) == ordering
+  | .crowdResponseThisTurn response => s.crowdResponsesThisTurn.contains (ctrl, response)
   | .sourceInArena =>
     (s.locate src).any fun
       | .player _ .soul => false
@@ -2150,6 +2157,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match moveRuleObj s src zone .top false with
       | none => (s, [], [])
       | some (equipped, id) => (equipped, ruleMoveEvents s src id (.player ctrl .graveyard) zone, [])
+  | .crowdRespond audience response =>
+    let players := match audience with
+      | .player player => [evalPlayerRef s ctrl player]
+      | .heroesWith supertype =>
+        (allPlayers s.playerCount).filter fun player =>
+          s.lifeOf player > 0 && (s.zone (.player player .hero)).any fun id =>
+            (s.characteristics id).any (fun (chars : DerivedChars) => chars.supertypes.contains supertype)
+    let responses := players.foldl (fun seen player => insertUnique (player, response) seen)
+      s.crowdResponsesThisTurn
+    ({ s with crowdResponsesThisTurn := responses }, players.map (fun player => .crowdResponded player response), [])
   | .taxOpposingPaymentsThisTurn amount =>
     let opponents := (allPlayers s.playerCount).filter (· != ctrl)
     let actions := opponents.map fun player =>
@@ -2785,6 +2802,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | drawOnNextAttackActionHit _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | crowdRespond _ _ =>
+    unfold execPrim
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | createTokenForEachHero _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -3355,7 +3376,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
-  | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
+  | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | createTokenForEachHero _ _
   | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -3998,7 +4019,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some (.player ctrl .arsenal) &&
               (s.obj? src).any (fun card => !card.faceDown) then .playTrackedCard src else .obj src
-        | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _ => .obj src
+        | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _
+        | .self_, .addDefense _ | .obj .self_, .addDefense _
+        | .self_, .grantAttackAbility _ | .obj .self_, .grantAttackAbility _ => .obj src
         | .obj .currentAttack, .allowWeaponAttack =>
           (((s.combat.bind CombatChain.activeLink?).bind (·.attackSource)).map EffectTarget.obj).getD (.objects [])
         | .paidAttack id, .allowSecondWeaponAttack =>
@@ -4253,6 +4276,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       { payer := evalPlayerRef s ctrl pref, controller := ctrl, source := src,
         fromArsenal, env, amount, otherwise }
     ({ s with pending := .chooseEffectPayment payment :: .run ctrl src fromArsenal env more :: rest }, [])
+  | .mayPayResources pref amount whenPaid :: more =>
+    let payment : EffectResourcePayment :=
+      { payer := evalPlayerRef s ctrl pref, controller := ctrl, source := src,
+        fromArsenal, env, amount, otherwise := .nop, whenPaid }
+    ({ s with pending := .chooseEffectPayment payment :: .run ctrl src fromArsenal env more :: rest }, [])
 
 /-- **L4** (`WF` preservation for `interpRunStep`): stepping any `Effect` preserves `WF`. -/
 theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -4267,7 +4295,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -4306,7 +4334,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -4346,7 +4374,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -4389,7 +4417,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref

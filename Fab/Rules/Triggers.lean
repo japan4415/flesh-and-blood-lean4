@@ -42,6 +42,8 @@ structure PendingTrigger where
   effect : Effect := .nop
   /-- Controller of the equipment this trigger must target, when required. -/
   equipmentTargetPlayer : Option PlayerId := none
+  /-- One living target, optionally restricted to other heroes and their Allies. -/
+  livingTargetOpposingOnly : Option Bool := none
   /-- Whether the trigger must choose one opposing hero. -/
   requiresOpposingHero : Bool := false
   /-- Number and filter of graveyard cards to target before the trigger is stacked. -/

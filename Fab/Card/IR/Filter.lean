@@ -264,6 +264,22 @@ inductive NumExpr where
   | lifeGainedThisTurn (p : PlayerRef)
 deriving DecidableEq, Repr
 
+/-- Distinct crowd responses that a player may receive in the same turn (CR 8.5.57). -/
+inductive CrowdResponse where
+  /-- The crowd cheers the hero. -/
+  | cheer
+  /-- The crowd boos the hero. -/
+  | boo
+deriving DecidableEq, Repr
+
+/-- Which heroes receive a response from the crowd. -/
+inductive CrowdAudience where
+  /-- The specific hero named by the resolving instruction. -/
+  | player (player : PlayerRef)
+  /-- Every living hero with the specified supertype. -/
+  | heroesWith (supertype : Supertype)
+deriving DecidableEq, Repr
+
 /-- Boolean condition checked by static abilities, triggers, or `ifThen` combinators. -/
 inductive Condition where
   /-- Always true. -/
@@ -322,6 +338,12 @@ inductive Condition where
   | zoneEmpty (p : PlayerRef) (z : ZoneRef)
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- The controller's life compares to the current link's defending hero's life. -/
+  | compareLifeToDefendingHero (ordering : Ordering)
+  /-- The controller's life compares the same way to every other hero's life. -/
+  | compareLifeToOtherHeroes (ordering : Ordering)
+  /-- The crowd has given this player the indicated response this turn (CR 8.5.57). -/
+  | crowdResponseThisTurn (response : CrowdResponse)
   /-- An opposing hero is the current turn player. -/
   | opposingTurn
   /-- A weapon controlled by controller has hit this turn (Braveforge Bracers). -/
