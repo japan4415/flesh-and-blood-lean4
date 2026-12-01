@@ -308,6 +308,8 @@ inductive NumExpr where
   | soulCount (p : PlayerRef)
   /-- Number of cards currently in player `p`'s Banished zone (MON: Shadow / Chane / Levia). -/
   | banishedCount (p : PlayerRef)
+  /-- Cards matching the filter that were banished to pay for this play. -/
+  | banishedForPlayCount (filter : CardFilter)
   /-- Number of non-attack action cards the indicated player paid to play this turn. -/
   | nonAttackCardsPlayedThisTurn (p : PlayerRef)
   /-- Arcane damage dealt by the controller to a hero this turn. -/

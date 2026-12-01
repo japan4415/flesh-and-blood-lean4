@@ -144,6 +144,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .banishedCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .banished)).length
+  | .banishedForPlayCount filter =>
+    Int.ofNat ((source.toList.flatMap s.effectCostBanishedForCard).countP (cardFaceMatches filter))
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .zoneCountPlus pref zone filter base =>
@@ -4184,6 +4186,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let picked := (s.zone (.player target .soul)).take n
     let (s1, es) := banishManyObjs s target false picked
     (s1, es, [])
+  | .banishSoulAndLoseLife pref =>
+    let target := evalPlayerRef s ctrl pref
+    let (moved, events) := banishManyObjs s target false (s.zone (.player target .soul))
+    let amount := events.countP fun | .banished _ _ _ _ => true | _ => false
+    let next := if amount == 0 then [] else
+      [.run ctrl src false env [.prim (.loseLife (.seated target) (.const (Int.ofNat amount)))]]
+    (moved, events, next)
   | .banishChosenSoulCard pref mayDecline =>
     let owner := evalPlayerRef s ctrl pref
     let cards := s.zone (.player owner .soul)
@@ -4926,6 +4935,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                hp, hmeta.1, hmeta.2⟩
   | banishFromSoul pref n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
+  | banishSoulAndLoseLife pref =>
+    exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
   | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishCardToPlay ref =>
@@ -5552,6 +5563,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishFromSoul pref n =>
     have h := banishManyObjs_ttr (evalPlayerRef s ctrl pref) false
       ((s.zone (.player (evalPlayerRef s ctrl pref) .soul)).take n) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishSoulAndLoseLife pref =>
+    let target := evalPlayerRef s ctrl pref
+    have h := banishManyObjs_ttr target false (s.zone (.player target .soul)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨rfl, rfl, id⟩

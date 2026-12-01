@@ -232,6 +232,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
   /-- The choice to reserve a hand card on top of the deck agrees. -/
   topDeckAdditionalCostForPlay : s1.topDeckAdditionalCostForPlay = s2.topDeckAdditionalCostForPlay
+  /-- The choice to banish cards from hand as alternative payment agrees. -/
+  handBanishAlternativeForPlay : s1.handBanishAlternativeForPlay = s2.handBanishAlternativeForPlay
   /-- The observer's own reserved activation selections remain their private information. -/
   ownReservedActivationCard : selectedActivationBottomCard s1 p = selectedActivationBottomCard s2 p
   /-- Same publicly declared filters for optional discard costs. -/
@@ -586,7 +588,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
         GameState.isSourceAttacking, GameState.isSourceDefending]
     unfold GameState.conditionalSelfStaticEffects
-    rw [h.visibleZones .combatChain rfl, h.combat,
+    rw [h.visibleZones .combatChain rfl, h.combat, h.effectCostBanishedForCard,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
   have hmaterial : s1.materialKeywords = s2.materialKeywords := by
     funext object
@@ -820,7 +822,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq,
-    hasSoulBanishPlayCost, h.visibleZones (.player p .soul) rfl, h.characteristics_eq,
+    hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
+    h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
     GameState.obj?, h.objects] <;> rfl
@@ -1237,7 +1240,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                     funext (h.canReserveRandomBanishCost_eq id)
                   simp only [canPitchPaymentCard, hasMatchingCardInHand, h.canPitchCard_eq id, hsource,
                     h.optionalRevealForPlay, h.optionalDiscardForPlay, h.optionalBanishForPlay,
-                    h.topDeckAdditionalCostForPlay,
+                    h.topDeckAdditionalCostForPlay, h.handBanishAlternativeForPlay,
                     h.fusionRequirementForPlay, fusionMaterials,
                     h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hface,
                     (h.cardDef_face layerId).1, hreserve]
@@ -1385,6 +1388,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
+      handBanishAlternativeForPlay := rfl,
       effectCostBanishedForCard := rfl,
       declaredCardX := rfl,
       stackPlayFromArsenal := by
@@ -1473,6 +1477,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
+      handBanishAlternativeForPlay := rfl,
       effectCostBanishedForCard := rfl,
       declaredCardX := rfl,
       stackPlayFromArsenal := by
