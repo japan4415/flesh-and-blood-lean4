@@ -72,7 +72,16 @@ def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (
   let game ← GameState.initialDraft draft (a, first) (b, second) MatchState.swissBo1.gameConfig.ruleSet
   chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
 
-private def actionPreview : ActionKind → String × Option ObjId × String
+private def modePreview (s : GameState) (index : Nat) : String × Option ObjId × String :=
+  match s.pending.head? with
+  | some (.chooseModal _ _ _ _ modes _) =>
+    match modes[index]? with
+    | some (.prim (.moveCard (.declared id) .hand .top false)) => ("returnToHand", some id, "")
+    | some (.prim (.stealPermanentForActionPhase _ _ (some id))) => ("takeItem", some id, "")
+    | _ => ("mode", none, toString (index + 1))
+  | _ => ("mode", none, toString (index + 1))
+
+private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
   | .loadoutToDeck id => ("deck", some id, "")
@@ -80,7 +89,9 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .pass => ("pass", none, "")
   | .playCard id instant mode =>
     let title := match mode with
-      | .left => if instant then "instant" else "play"
+      | .left =>
+        if (s.cardDefOf? id).any (·.splitRight.isSome) then "play-left"
+        else if instant then "instant" else "play"
       | .right => "play-right"
       | .both => "meld"
     (title, some id, "")
@@ -92,7 +103,7 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .defendDone => ("defendDone", none, "")
   | .pitchCard id => ("pitch", some id, "")
   | .cancelPlay => ("cancel", none, "")
-  | .pickMode idx => ("mode", none, toString (idx + 1))
+  | .pickMode idx => modePreview s idx
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")
   | .pickObjectTarget id => ("objectTarget", some id, "")
@@ -129,6 +140,80 @@ private def shownCard (known : List (ObjId × CardId)) (obj : Object) : Option C
   | .layer source .. | .attackProxy source _ => known.lookup source
   | kind => kind.cardId?
 
+private def combatStepName : CombatStep → String
+  | .layer => "layer"
+  | .attack => "attack"
+  | .defend => "defend"
+  | .reaction => "reaction"
+  | .damage => "damage"
+  | .resolution => "resolution"
+  | .close => "close"
+
+private def subjectFields (s : GameState) (known : List (ObjId × CardId))
+    (subject : Option ObjId) : List String :=
+  let visible := subject.bind fun id =>
+    (known.lookup id <|> (s.obj? id).bind (fun obj =>
+      match obj.kind with
+      | .layer .. | .attackProxy .. => shownCard known obj
+      | _ => none)).map fun card => (id, card)
+  [visible.map (toString ∘ (·.1.n)) |>.getD "-", visible.map (·.2.val) |>.getD "-"]
+
+private def decisionPreview (s : GameState) (observer : PlayerId) :
+    String × Option ObjId × Option Nat :=
+  let stack := (s.zone .stack).head?
+  let attack := (s.combat.bind CombatChain.activeLink?).bind fun link =>
+    link.attack <|> link.attackSource
+  let resolving := s.pending.findSome? fun
+    | .run _ src .. | .finishResolve src => some src
+    | _ => none
+  match s.pending with
+  | .chooseFirstPlayer _ :: _ => ("first", none, none)
+  | .chooseLoadout _ :: _ => ("loadout", none, none)
+  | .priority _ _ :: _ =>
+    if stack.isSome then ("respond", stack, none)
+    else if (s.combat.map (·.step)) == some .reaction then ("reaction", attack, none)
+    else ("priority", attack, none)
+  | .defendPick _ :: _ => ("defend", attack, none)
+  | .choosePitch p id _ _ cost :: _ =>
+    ("pitch", some id, some ((s.poolOf p).resourceDeficit cost))
+  | .choosePreventionPitch p :: .arcaneDamage _ _ damage (.pay effect) _ :: _ =>
+    ("preventionPitch", damage.damageSource.map Prod.snd,
+      some (preventionResourceCost effect - (s.poolOf p).totalEnergy))
+  | .choosePreventionPitch p :: .payEffectResources payment :: _ =>
+    ("effectPitch", some payment.source, some (payment.amount - (s.poolOf p).totalEnergy))
+  | .choosePreventionPitch _ :: _ => ("pitch", none, none)
+  | .chooseEffectPayment payment :: _ => ("effectPayment", some payment.source, some payment.amount)
+  | .chooseMode _ id .. :: _ | .chooseModal _ id .. :: _ => ("mode", some id, none)
+  | .chooseMay _ id .. :: _ => ("may", some id, none)
+  | .chooseAttackRecipient _ id _ :: _ => ("attackTarget", some id, none)
+  | .choosePlayHero _ id .. :: _ | .choosePlayWeapon _ id .. :: _
+  | .choosePlayObject _ id .. :: _ => ("target", some id, none)
+  | .chooseOptionalPlayCost _ id .. :: _ => ("optionalCost", some id, none)
+  | .chooseVariableResources _ id .. :: _ => ("variableCost", some id, none)
+  | .chooseGraveyardCost _ id .. :: _ => ("graveCost", some id, none)
+  | .chooseHandCardCost _ id .. :: _ => ("handCost", some id, none)
+  | .choosePermanentCost _ id _ _ _ remaining _ _ :: _ =>
+    ("permanentCost", some id, some remaining)
+  | .chooseHandToDeck _ pos :: _ =>
+    (if pos == .bottom then "handToBottom" else if pos == .top then "handToTop" else "handToDeck",
+      resolving, none)
+  | .chooseDiscard p remaining .. :: _ =>
+    ("discard", resolving, if p == observer then some remaining else none)
+  | .chooseShuffleCards .. :: _ => ("selection", resolving, none)
+  | .chooseOpt .. :: _ => ("opt", resolving, none)
+  | .chooseArsenal _ :: _ => ("arsenal", none, none)
+  | .choosePitchOrder _ :: _ => ("pitchOrder", none, none)
+  | .chooseTriggerStart _ :: _ => ("triggerStart", none, none)
+  | .chooseTriggerOrder .. :: _ => ("triggerOrder", none, none)
+  | .chooseTriggerGraveyard _ _ trigger remaining _ _ :: _ =>
+    ("triggerTarget", some trigger.source, some remaining)
+  | .chooseReplacement _ .prevention _ _ :: .arcaneDamage _ _ damage _ _ :: _ =>
+    let amount := match damage.event with | .damage _ _ n _ => some n | _ => none
+    ("prevention", damage.damageSource.map Prod.snd, amount)
+  | .chooseReplacement .. :: _ => ("replacement", none, none)
+  | .chooseArcaneDamageOrder _ _ source _ :: _ => ("damageOrder", some source, none)
+  | _ => ("other", none, none)
+
 private def zoneRow (s : GameState) (known : List (ObjId × CardId))
     (zone : Zone) (name : String) (visible : VisibleZone) : String :=
   let data := match visible with
@@ -139,6 +224,17 @@ private def zoneRow (s : GameState) (known : List (ObjId × CardId))
           ((shownCard known obj).map (·.val)).getD "?").getD "-"
       [toString entries.length, String.intercalate " " labels]
   String.intercalate "\t" (["z", name] ++ data)
+
+private def combatLinkRows (s : GameState) (viewer : PlayerId) : List String :=
+  let publicIds := (visibleObjects s .combatChain (viewZone viewer s .combatChain)).filterMap
+    (fun entry => entry.map Prod.fst)
+  let visibleId (id : Option ObjId) :=
+    (id.filter publicIds.contains).map (toString ∘ (·.n)) |>.getD "-"
+  (s.combat.toList.flatMap (·.links)).map fun link =>
+    let blocks := link.defending.filter publicIds.contains |>.map (toString ∘ (·.n))
+    String.intercalate "\t" ["l", toString link.linkId.n, toString link.attacker.n,
+      toString link.defender.n, visibleId link.attack, visibleId link.attackSource,
+      String.intercalate " " blocks]
 
 private def resultName (p : PlayerId) : Option GameResult → String
   | some (.won players) => if players.contains p then "win" else "loss"
@@ -193,8 +289,6 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
     let header := String.intercalate "\t" ["v", phase, toString s.turn,
       playerField s.active, playerField acting, toString (s.lifeOf p), toString (s.lifeOf q),
       toString assets.resources, toString assets.actionPoints, toString assets.chi, resultName p s.result]
-    let combat := (s.combat.bind CombatChain.activeLink?).map fun link =>
-      String.intercalate "\t" ["c", toString (linkAttackPower s link), toString (linkTotalDefense s link)]
     let namedZones : List (String × ZoneKind) := [
       ("hero", .hero), ("head", .head), ("chest", .chest), ("arms", .arms), ("legs", .legs),
       ("weapon", .weapon), ("permanent", .permanent), ("deck", .deck), ("hand", .hand),
@@ -204,18 +298,27 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       namedZones.map fun (name, kind) => (side ++ "." ++ name, Zone.player who kind)) ++
       [("chain", .combatChain), ("stack", .stack)]
     let zones := named.map fun (name, zone) => (name, zone, viewZone p s zone)
-    let known := (view p s).selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
+    let visibleCards := zones.flatMap fun (_, zone, visible) =>
       (visibleObjects s zone visible).filterMap fun entry => do
         let (id, obj) ← entry
         let card ← obj.kind.cardId?
-        return (id, card))
+        return (id, card)
+    let known := (view p s).selectionChoices ++ visibleCards
+    let combat := s.combat.map fun chain =>
+      let (attack, defense) := match chain.activeLink? with
+        | some link => (toString (linkAttackPower s link), toString (linkTotalDefense s link))
+        | none => ("-", "-")
+      String.intercalate "\t" ["c", attack, defense, combatStepName chain.step]
+    let (decisionKind, subject, amount) := decisionPreview s p
+    let decision := String.intercalate "\t" (["q", decisionKind] ++ subjectFields s visibleCards subject ++
+      [amount.map toString |>.getD "-"])
     let moves := actions.zipIdx.map fun (action, index) =>
-      let (kind, obj, info) := actionPreview action.kind
+      let (kind, obj, info) := actionPreview s action.kind
       let id := (obj.map (toString ∘ (·.n))).getD "-"
       let card := ((obj.bind fun id => known.lookup id).map (·.val)).getD "-"
       String.intercalate "\t" ["a", toString index, kind, id, card, info]
     let fill := if canFill s p then ["a\t" ++ toString (fillerIndex actions) ++ "\tfill\t-\t-\t"] else []
-    String.intercalate "\n" ([header] ++ combat.toList ++
+    String.intercalate "\n" ([header, decision] ++ combat.toList ++ combatLinkRows s p ++
       (zones.map fun (name, zone, visible) => zoneRow s known zone name visible) ++ moves ++ fill)
 
 end FabDriver

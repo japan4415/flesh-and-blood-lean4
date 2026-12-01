@@ -241,6 +241,14 @@ def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : Ke
         granted == keyword && link.pitchedForPlay.any (cardFaceMatches filter)
       | _ => false
 
+/-- Go Again on an attack whose Combo predecessor matches (CR 8.3.6). -/
+def linkComboGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  link.attack.any fun attack =>
+    let previous := (s.combat.bind (·.prevLinkOf? attack)).map (·.attackLki.name)
+    (activeAttackPrintedAbilities s attack ++ link.grantedAbilities).any fun
+      | .static_ (some (.prevChainLinkNamed name)) .self_ (.grantKeyword .goAgain) => previous == some name
+      | _ => false
+
 /-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
 live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
@@ -251,7 +259,7 @@ def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool 
     link.grantedKeywords.contains kw ||
     objectKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
-      weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
+      weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link || linkComboGoAgain s link ||
         attackSourceGrantsGoAgain s link ||
         (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
@@ -1161,6 +1169,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let s3 := { attackState with
     combat := some combat
     attacksThisTurn := attacker :: s2.attacksThisTurn
+    attackNamesThisTurn := insertUnique (attacker, lki.name) s2.attackNamesThisTurn
     attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
       else s2.attackRecipientsThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then

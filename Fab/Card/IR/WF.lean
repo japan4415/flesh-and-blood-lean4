@@ -169,7 +169,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
   | .putRandomHandCardsOnBottom player count sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
-  | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
+  | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ | .returnControlledPermanentToHand _ => true
+  | .stealPermanentForActionPhase previous _ chosen => previous.wfBool numSlots && chosen.isNone
   | .searchDeck p _ _ _ _ _ _ price =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ => p.wfBool numSlots
@@ -224,11 +225,13 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindRevealTopCount p _ _ bindVar cont | .bindBanishTopCount p _ _ bindVar cont
   | .bindRevealTopPitch p bindVar cont _ =>
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX
+  | .dealArcaneThen target amount reward =>
+    target.wfBool numSlots && amount.wfBool numSlots env hasX && reward.wfBool numSlots env hasX
   | .onCombatClose body | .onAttackHitThisTurn _ body
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise =>
-    (zone == .hand || zone == .arsenal) && p.wfBool numSlots &&
+    (zone == .hand || zone == .arsenal || zone == .graveyard) && p.wfBool numSlots &&
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX

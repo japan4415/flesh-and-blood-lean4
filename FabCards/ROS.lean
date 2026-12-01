@@ -449,8 +449,42 @@ def ROS_213 : CardDef := { ELE.preventAfterTakingDamage ROS_213_meta with status
 /-- Four Finger Gloves activates after its controller takes damage. -/
 def ROS_214 : CardDef := { ELE.preventAfterTakingDamage ROS_214_meta with status := .full }
 
+/-- Flash of Brilliance trades a chosen Lightning card for returning a controlled aura (CR 7.3.2, 8.5.9). -/
+def ROS_072 : CardDef :=
+  let lightning : CardFilter := { supertypes := [.talent .lightning] }
+  let reward := Effect.prim (.returnControlledPermanentToHand { subtypes := [.aura] })
+  let body := Effect.ifThen (.zoneCountGe .controller .hand lightning 1)
+    (.may (.discardChosen .controller lightning lightning reward .nop) .nop) .nop
+  { WTR.draftCard ROS_072_meta [.triggered .onDefend false none none { body }]
+    with status := .full }
+
+/-- Arcane Polarity uses the larger amount only after its hero actually took arcane damage (CR 8.5.3). -/
+def ROS_231_R : CardDef :=
+  let gain (amount : Int) := Effect.prim (.gainLife .controller (.const amount))
+  { WTR.draftCard ROS_231_R_meta [] (some {
+      body := .ifThen .tookArcaneDamageThisTurn (gain 4) (gain 1) }) with status := .full }
+
+/-- Burn Up watches the next hit on a hero; Shock can target a hero or a living permanent (CR 8.4.6, 6.6.3). -/
+def ROS_012_R : CardDef :=
+  let burn := Effect.onAttackHitThisTurn { hitsHero := true }
+    (.prim (.dealDamage .arcane .defendingHero (.const 4)))
+  let shock : EffectDef := {
+    targets := [{ kind := .livingCard false }]
+    body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const 1)) }
+  { ROS_012_R_meta with
+    front := { ROS_012_R_meta.front with playEffect := some { body := burn } }
+    splitRight := ROS_012_R_meta.splitRight.map fun face => { face with playEffect := some shock }
+    status := .full }
+
+/-- Second Strike rewards damage already dealt by its controller when this attacks (CR 7.2.2, 8.5.3). -/
+def ROS_101_R : CardDef := { WTR.draftCard ROS_101_R_meta [
+    .triggered .onAttack false none (some .dealtAnyDamageThisTurn) { body := .seqL [
+      .grant .self_ (.addPower (.const 1)) .thisCombatChain,
+      .grant .self_ (.grantKeyword .goAgain) .thisCombatChain ] } ] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_012_R, ROS_072, ROS_101_R, ROS_231_R,
   ROS_212, ROS_213, ROS_214,
   ROS_133_B, ROS_182_B, ROS_230_B,
   ROS_176_R, ROS_177_Y, ROS_178_B,

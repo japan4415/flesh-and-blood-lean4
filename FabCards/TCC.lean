@@ -143,8 +143,15 @@ def TCC_012_R : CardDef := { liquidCooledMayhem TCC_012_R_meta with status := .f
 /-- Liquid-Cooled Mayhem, blue. -/
 def TCC_023_B : CardDef := { liquidCooledMayhem TCC_023_B_meta with status := .full }
 
-/-- Card definitions with native behavior in the simulation database. -/
+/-- Blood Scent provides a resource after its hero attacked with a Crouching Tiger (CR 5.2.2). -/
+def TCC_080 : CardDef := { WTR.draftCard TCC_080_meta [
+    .activated .instant false {} [{ cost := .destroySelf }]
+      (some (.attackedWithNamedCardThisTurn "Crouching Tiger")) false {
+        body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
+
+/-- Definitions with executable effects for Round the Table. -/
 def overrides : List CardDef := [
+  TCC_080,
   TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,

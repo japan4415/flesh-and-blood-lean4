@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [source, date] = process.argv.slice(2);
@@ -27,15 +27,20 @@ if (date >= "2026-10-26") {
   }
 }
 
-const normalized = ["wtr", "arc"].flatMap((set) =>
-  read(new URL(`data/normalized/${set}_cards.json`, root)).cards
-);
-const early = {
+// Some normalized sets come from a newer source revision. Give those cards a
+// legality entry when their identity is available in the pinned printing data.
+const normalizedDirectory = new URL("data/normalized/", root);
+const normalized = readdirSync(normalizedDirectory).sort()
+  .filter((file) => /^[a-z0-9]+_cards\.json$/.test(file))
+  .flatMap((file) => read(new URL(file, normalizedDirectory)).cards)
+  .filter((entry) => !entry.reprint_of && byId.has(entry.unique_id));
+const supplements = {
   IRA001: "IRA_001", IRA002: "IRA_002", IRA003: "IRA_003_Y", IRA004: "IRA_004_Y",
   IRA005: "IRA_005_Y", IRA006: "IRA_006_R", IRA007: "IRA_007_R", IRA010: "IRA_010_B",
   IRA011: "IRA_011_B", IRA012: "IRA_012_Y", LSS002: "LSS_002_Y",
+  ASR012: "ASR_012_R", ASR022: "ASR_022_B", ASR026: "ASR_026_B",
 };
-for (const [number, id] of Object.entries(early)) {
+for (const [number, id] of Object.entries(supplements)) {
   const card = cards.find((item) => item.printings.some((printing) => printing.id === number));
   if (!card) throw new Error(`Missing ${number}`);
   normalized.push({ card_id: id, unique_id: card.unique_id, primary_print_id: number,
@@ -65,6 +70,17 @@ const catalog = Object.fromEntries(normalized.map((entry) => {
 
 const versions = `the-fab-cube/flesh-and-blood-cards @ ${commit}, effective ${date}`;
 const leanList = (entries) => [...entries.keys()].sort().join(",\n  ");
+function eligibleChunks(entries) {
+  const items = [...entries.keys()].sort();
+  const chunks = [];
+  for (let start = 0; start < items.length; start += 128) {
+    const name = `silverAgePrintingGroup${chunks.length}`;
+    const values = items.slice(start, start + 128).join(",\n  ");
+    chunks.push({ name, definition: `private def ${name} : List (String × Option Nat) := [\n  ${values}\n]` });
+  }
+  return chunks;
+}
+const groups = eligibleChunks(eligible);
 writeFileSync(new URL("FabCards/SilverAge.lean", root), `module
 
 public import Fab.Tournament.DeckLegality
@@ -78,12 +94,15 @@ namespace FabCards
 
 open Fab
 
-/-- Implemented card identities with a basic (including the old token rarity), common or rare printing. -/
-def silverAgeEligible : List (String × Option Nat) := [
-  ${leanList(eligible)}
-]
+${groups.map(({ definition }) => definition).join("\n\n")}
 
-/-- Silver Age bans for implemented card identities, including color-specific bans. -/
+/-- Catalog identities with a basic (including the old token rarity), common or rare printing. -/
+def silverAgeEligible : List (String × Option Nat) :=
+  List.flatten [
+    ${groups.map(({ name }) => name).join(",\n    ")}
+  ]
+
+/-- Silver Age bans for catalog identities, including color-specific bans. -/
 def silverAgeBans : FormatBanList := {
   bannedUnique := [
   ${leanList(excluded)}

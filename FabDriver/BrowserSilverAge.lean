@@ -1,7 +1,8 @@
 module
 
 import FabCards.SilverAge
-import FabCards.ThroughArc
+import FabCards.ThroughMpa
+import FabCards.ASR
 public import FabDriver.BrowserDuel
 
 public section
@@ -13,18 +14,21 @@ open Fab
 private def config : GameConfig :=
   .silverAgeDuel FabCards.silverAgeEligible FabCards.silverAgeBans
 
+private def database : CardDB :=
+  ⟨FabCards.ASR.cards ++ FabCards.throughMpaDB.cards⟩
+
 private def parseDeck (input : String) : Except String DeckList := do
   let hero :: cards := input.splitOn " " | throw "ヒーローを指定してください。"
   if hero.isEmpty || cards.length > 55 then
     throw "ヒーローとは別に、カードプールは55枚までです。"
-  let db := FabCards.throughArcDB
+  let db := database
   let heroId : CardId := ⟨hero⟩
   let pool : List CardId := cards.map CardId.mk
   let some heroDef := db.find? heroId | throw s!"未対応のヒーローです（{hero}）。"
   if !heroDef.isYoungHero then throw "若者ヒーローを指定してください。"
   for cid in heroId :: pool do
     let some card := db.find? cid | throw s!"未対応のカードです（{cid.val}）。"
-    if card.status == .todo then
+    if card.status != .full then
       throw s!"カードの効果が未実装です（{card.front.name}）。"
     if !config.silverAgeEligible.contains card.uniqueKey then
       throw s!"Silver Ageの対象レアリティではありません（{card.front.name}）。"
@@ -54,7 +58,7 @@ def browserSilverValidate (input : String) : String :=
 def browserSilverStart (first second : String) (seed : UInt32) : Option BrowserDuel := do
   let a ← (parseDeck first).toOption
   let b ← (parseDeck second).toOption
-  startConstructedBrowserDuel config FabCards.throughArcDB a b seed
+  startConstructedBrowserDuel config database a b seed
 
 /-- Apply an action from the active player's latest Silver Age view. -/
 @[export fab_silver_move]

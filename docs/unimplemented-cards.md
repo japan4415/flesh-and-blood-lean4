@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,414 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,398 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -636,7 +636,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_043_Y` | DYN043 | Withstand | `todo` |
 | `DYN_044_B` | DYN044 | Withstand | `todo` |
 | `DYN_045` | DYN045 | Blazen Yoroi | `todo` |
-| `DYN_046` | DYN046 | Tearing Shuko | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_067` | DYN067 | Jubeel, Spellbane | `todo` |
 | `DYN_068` | DYN068 | Merciless Battleaxe | `todo` |
@@ -999,7 +998,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_069_B` | TCC069 | Song of Yesteryears | `todo` |
 | `TCC_075_B` | TCC075 | Interlude | `todo` |
 | `TCC_079` | TCC079 | Mask of Three Tails | `todo` |
-| `TCC_080` | TCC080 | Blood Scent | `todo` |
 | `TCC_088_R` | TCC088 | Mauling Qi | `todo` |
 
 ## EVO
@@ -1366,12 +1364,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `AUR_001` | AUR001 | Aurora | `todo` |
-| `AUR_002` | AUR002 | Star Fall | `todo` |
 | `AUR_005` | AUR005 | Aether Crackers | `todo` |
 | `AUR_007_R` | AUR007 | Crackling | `todo` |
 | `AUR_011_R` | AUR011 | Photon Rush | `todo` |
-| `AUR_012_R` | AUR012 | Static Shock | `todo` |
 | `AUR_013_R` | AUR013 | Harness Lightning | `todo` |
 | `AUR_015_Y` | AUR015 | Crackling | `todo` |
 | `AUR_019_Y` | AUR019 | Static Shock | `todo` |
@@ -1396,7 +1391,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_007` | ROS007 | Aurora, Shooting Star | `todo` |
 | `ROS_010_Y` | ROS010 | Arc Lightning | `todo` |
 | `ROS_011_Y` | ROS011 | Vaporize | `todo` |
-| `ROS_012_R` | ROS012 | Burn Up | `todo` |
 | `ROS_013` | ROS013 | Verdance, Thorn of the Rose | `todo` |
 | `ROS_014` | ROS014 | Verdance | `todo` |
 | `ROS_015` | ROS015 | Staff of Verdant Shoots | `todo` |
@@ -1432,7 +1426,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_059_Y` | ROS059 | Strength of Four Seasons | `todo` |
 | `ROS_060_B` | ROS060 | Strength of Four Seasons | `todo` |
 | `ROS_071` | ROS071 | Lightning Greaves | `todo` |
-| `ROS_072` | ROS072 | Flash of Brilliance | `todo` |
 | `ROS_073` | ROS073 | Twinkle Toes | `todo` |
 | `ROS_074_B` | ROS074 | Current Funnel | `todo` |
 | `ROS_075_R` | ROS075 | Eclectic Magnetism | `todo` |
@@ -1444,7 +1437,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_085_R` | ROS085 | Electromagnetic Somersault | `todo` |
 | `ROS_086_Y` | ROS086 | Electromagnetic Somersault | `todo` |
 | `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
-| `ROS_101_R` | ROS101 | Second Strike | `todo` |
 | `ROS_102_Y` | ROS102 | Second Strike | `todo` |
 | `ROS_103_B` | ROS103 | Second Strike | `todo` |
 | `ROS_115` | ROS115 | Bloodtorn Bodice | `todo` |
@@ -1498,7 +1490,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_220_R` | ROS220 | Hand Behind the Pen | `todo` |
 | `ROS_221_R` | ROS221 | Smash Up | `todo` |
 | `ROS_222_R` | ROS222 | Tongue Tied | `todo` |
-| `ROS_231_R` | ROS231 | Arcane Polarity | `todo` |
 | `ROS_232_Y` | ROS232 | Arcane Polarity | `todo` |
 | `ROS_233_B` | ROS233 | Arcane Polarity | `todo` |
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |
@@ -1808,7 +1799,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_198_R` | SEA198 | Crash Down the Gates | `todo` |
 | `SEA_199_Y` | SEA199 | Crash Down the Gates | `todo` |
 | `SEA_200_B` | SEA200 | Crash Down the Gates | `todo` |
-| `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
 | `SEA_203_R` | SEA203 | Money or Your Life? | `todo` |
 | `SEA_204_Y` | SEA204 | Money or Your Life? | `todo` |
@@ -2079,8 +2069,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_017` | PEN017 | Magmatic Carapace | `todo` |
 | `PEN_029` | PEN029 | Wind Cutter | `todo` |
-| `PEN_030` | PEN030 | Mask of the Swarming Claw | `todo` |
-| `PEN_031` | PEN031 | Double Cross Strap | `todo` |
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
 | `PEN_033` | PEN033 | Two Steps Forward | `todo` |
 | `PEN_043` | PEN043 | Templar Spellbane | `todo` |
@@ -2248,7 +2236,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_234_R` | PEN234 | Put on Ice | `todo` |
 | `PEN_235_Y` | PEN235 | Put on Ice | `todo` |
 | `PEN_236_B` | PEN236 | Put on Ice | `todo` |
-| `PEN_237_B` | PEN237 | Sigil of Voltaris | `todo` |
 | `PEN_238_R` | PEN238 | Strike Twice | `todo` |
 | `PEN_241_R` | PEN241 | Astravolt Elemental | `todo` |
 | `PEN_242_Y` | PEN242 | Ion Charged | `todo` |
@@ -2347,7 +2334,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_059_R` | OMN059 | Mercurial Skies | `todo` |
 | `OMN_060_Y` | OMN060 | Mercurial Skies | `todo` |
 | `OMN_061_B` | OMN061 | Mercurial Skies | `todo` |
-| `OMN_065_R` | OMN065 | Path of Same Ends | `todo` |
 | `OMN_066_Y` | OMN066 | Path of Same Ends | `todo` |
 | `OMN_067_B` | OMN067 | Path of Same Ends | `todo` |
 | `OMN_071_R` | OMN071 | Singeing Flowstride | `todo` |
@@ -2383,8 +2369,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
 | `OMN_149_R` | OMN149 | Flowshard Elemental | `todo` |
-| `OMN_151_R` | OMN151 | Visionary of Orbits | `todo` |
-| `OMN_152_R` | OMN152 | Flowing Stormstrike | `todo` |
 | `OMN_153_R` | OMN153 | Meteoric Rise | `todo` |
 | `OMN_154_R` | OMN154 | Voltic Impact | `todo` |
 | `OMN_159_R` | OMN159 | Livewire Press | `todo` |

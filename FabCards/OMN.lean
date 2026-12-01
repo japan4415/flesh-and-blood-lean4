@@ -105,6 +105,30 @@ def OMN_004_R : CardDef := { WTR.draftCard OMN_004_R_meta [
         types := [.instant], supertypes := [.talent .lightning] }) }]
   with status := .full }
 
+/-- Visionary of Orbits can recycle a chosen instant on a hit (CR 7.5.4, 8.5.7). -/
+def OMN_151_R : CardDef := { WTR.draftCard OMN_151_R_meta [
+    .triggered .onHit false none none {
+      body := .prim (.putGraveyardCardOnDeck .controller { types := [.instant] } true) } ]
+  with status := .full }
+
+/-- Flowing Stormstrike can buy two power increases and creates Lightning Flow when it hits (CR 5.2.1a). -/
+def OMN_152_R : CardDef := { WTR.draftCard OMN_152_R_meta [
+    .activated .instant false { resources := 1 } [] (some .sourceAttacking) false {
+      activationLimit := some 2
+      body := .grant .self_ (.addPower (.const 1)) .thisCombatChain },
+    .triggered .onHit false none none {
+      body := .prim (.createToken .controller OMN_203.id 1) } ]
+  with status := .full }
+
+/-- Path of Same Ends gains Go Again if its own arcane damage is dealt, or through its instant (CR 8.5.3). -/
+def OMN_065_R : CardDef :=
+  let goAgain := Effect.grant .self_ (.grantKeyword .goAgain) .thisCombatChain
+  { WTR.draftCard OMN_065_R_meta [
+      .triggered .onAttackHero false none none {
+        body := .dealArcaneThen .defendingHero (.const 1) goAgain },
+      .activated .instant false { resources := 1 } [] (some .sourceAttacking) false {
+        body := goAgain } ] with status := .full }
+
 /-- Fraying Lifeforce, red. -/
 def OMN_007_R : CardDef := { onFragment OMN_007_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
 
@@ -560,6 +584,7 @@ def OMN_085_B : CardDef := { quickSuccession OMN_085_B_meta 1 with status := .fu
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+    OMN_065_R, OMN_151_R, OMN_152_R,
   OMN_083_R, OMN_084_Y, OMN_085_B,
   OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
   OMN_158_B,

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/silver-age.css">
     <script type="module" src="/draft.js"></script>
   </head>
-  <body>
+  <body class="silver-age-page">
     <header class="site-header">
       <div class="frame header-inner">
         <a href="/">パック開封</a>
@@ -28,7 +28,25 @@
             <h1 id="duel-title">Silver Age</h1>
             <p id="duel-seats"></p>
           </div>
-          <p id="duel-status" role="status" tabindex="-1"></p>
+          <div class="duel-timeline">
+            <ol id="duel-phase-track" class="duel-timeline-row" aria-label="ターンのフェイズ" hidden>
+              <li>開始</li>
+              <li>アクション</li>
+              <li>終了</li>
+            </ol>
+            <ol id="duel-combat-track" class="duel-timeline-row" aria-label="戦闘ステップ" hidden>
+              <li>攻撃</li>
+              <li>防御</li>
+              <li>リアクション</li>
+              <li>ダメージ</li>
+              <li>解決</li>
+            </ol>
+          </div>
+          <div class="duel-prompt" role="status">
+            <p id="duel-phase"><span id="duel-turn"></span><span id="duel-step-description" class="duel-visually-hidden"></span></p>
+            <p id="duel-status" tabindex="-1" aria-describedby="duel-phase"></p>
+          </div>
+          <a class="silver-connection" href="#silver-room">ルーム情報</a>
         </header>
         <div class="duel-layout">
           <div id="duel-board"></div>
@@ -40,7 +58,7 @@
                 <div id="duel-preview-image"></div>
               </div>
               <p id="duel-feedback" role="status"></p>
-              <div id="duel-controls" aria-label="対戦操作" role="group"></div>
+              <div id="duel-controls" aria-label="対戦操作" aria-describedby="duel-status" role="group"></div>
             </aside>
           </div>
         </div>
@@ -52,10 +70,11 @@
           <div id="duel-inspect-image"></div>
         </dialog>
       </section>
-      <section class="draft-panel" aria-label="ルーム操作">
+      <section id="silver-room" class="draft-panel" aria-label="ルーム操作">
         <div class="draft-summary">
           <h2>ルーム</h2>
           <p id="connection-count" role="status">0 / 1 接続</p>
+          <a class="silver-return" href="#duel">対戦画面に戻る</a>
         </div>
         <div class="draft-actions">
           <button id="enter" type="button">ルームを作成</button>

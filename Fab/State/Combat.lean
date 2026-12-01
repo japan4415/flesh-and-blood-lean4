@@ -152,6 +152,8 @@ structure ChainLink where
   hit : Bool := false
   /-- Daggers that hit a hero due to another effect while this link was active. -/
   flickedDaggerHits : List ObjId := []
+  /-- Players who hit using an independent dagger effect on this link. -/
+  flickedDaggerHitters : List PlayerId := []
   /-- Amount of physical damage dealt by this link during the Damage Step (CR 7.5.2). -/
   damageDealt : Nat := 0
   /-- Subtypes of the weapon that dealt this link's damage, captured at the hit. -/

@@ -62,7 +62,9 @@ WASM をビルドしてサーバーを起動し、[Silver Age 対戦画面](http
 2. 両者が Fabrary のデッキで **Deck actions → Copy card list** を選び、対戦画面に貼り付けて登録します。サーバーに `FABRARY_API_KEY` を設定した環境では、Fabrary の公開デッキ URL も貼り付けられます。
 3. ホストが対戦を開始します。先攻を決め、各自が装備と40枚の開始デッキを選び、時間制限なしで1ゲームをプレイします。相手が切断すると一時停止し、同じ席に再接続すると再開します。
 
-Lean は若者ヒーロー、ヒーロー以外の55枚上限、開始デッキ40枚、同一カードの枚数、使用可能なレアリティと禁止カードを検証します。Fabrary の再版番号は同じ論理カードに解決します。現在のカード範囲は Lean に実装された Welcome to Rathe、Arcane Rising と初期プロモの一部です。使用できないカードを含むリストは登録時にカード名付きで表示されます。禁止・レアリティのデータは2026年12月1日適用分です。[公式フォーマット規定](https://rules.fabtcg.com/en/trp/07-constructed-formats/#74-silver-age-format) · [公式カード適用ポリシー](https://fabtcg.com/rules-and-policy-center/card-legality-policy/)
+Lean は若者ヒーロー、ヒーロー以外の55枚上限、開始デッキ40枚、同一カードの枚数、使用可能なレアリティと禁止カードを検証します。Fabrary の再版番号は同じ論理カードに解決します。使用できないカードを含むリストは登録時にカード名付きで表示されます。禁止・レアリティのデータは2026年12月1日適用分です。[公式フォーマット規定](https://rules.fabtcg.com/en/trp/07-constructed-formats/#74-silver-age-format) · [公式カード適用ポリシー](https://fabtcg.com/rules-and-policy-center/card-legality-policy/)
+
+[Aurora と Ira の対戦用デッキ](docs/silver-age-aurora-ira.md)に、登録用リストとデッキごとのカード実装履歴があります。他のセットは[未実装カード一覧](docs/unimplemented-cards.md)で確認できます。
 
 別の端末やネットワークで遊ぶ場合は、両者からアクセスできる HTTPS の同じ URL を使ってください。リバースプロキシ経由でも `Cross-Origin-Opener-Policy` と `Cross-Origin-Embedder-Policy` を維持します。既定の ICE 設定は公開 STUN です。直接接続が難しいネットワークでは、サーバーの `FAB_ICE_SERVERS` にブラウザへ配布できる TURN の設定を JSON 配列で指定します。対戦中はホストのタブを開いたままにします。
 
