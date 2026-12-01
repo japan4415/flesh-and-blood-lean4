@@ -572,9 +572,146 @@ def MON_240 : CardDef :=
   { WTR.draftCard MON_240_meta [.activated .action false { actionPoints := 1, resources := 3 }
     [{ cost := .destroySelf }] none false { body := .prim (.gainAP .controller (.const 2)) }] with status := .full }
 
+/-- Shadow Puppetry grants the next attack action additional power, Go Again and a private banish choice. -/
+def MON_193_R : CardDef :=
+  let scope := ModScope.nextAttack CardFilter.attackAction
+  let hit := Effect.prim (.lookDeckToBanish .controller 1 .any true)
+  { WTR.draftCard MON_193_R_meta [] (some { body := .seqL [
+      .grant scope (.addPower (.const 1)) .thisTurn,
+      .grant scope (.grantKeyword .goAgain) .thisTurn,
+      .grant scope (.grantTrigger .onHit none hit) .thisTurn ] }) with status := .full }
+
+/-- Mutated Mass defines both base combat stats from the distinct costs in its controller's pitch zone. -/
+def MON_191_B : CardDef :=
+  let size := PropertyValue.distinctPitchCostsTimes 2
+  { WTR.draftCard MON_191_B_meta [
+      .static_ none .self_ .playableFromBanished,
+      .static_ none .self_ (.definePower size),
+      .static_ none .self_ (.defineDefense size) ] with status := .full }
+
+/-- One high-power card was among those banished to pay for this play. -/
+def sixPowerForBanishCost : Condition :=
+  .banishedForPlayMatches { minPower := some 6 }
+
+/-- Monarch Shadow Brute cards that banish three random graveyard cards as an effect-cost. -/
+def graveyardBanishPlay (base : CardDef) (abilities : List Ability := [])
+    (body : Effect := .nop) : CardDef :=
+  WTR.draftCard base abilities (some {
+    extraCosts := [{ cost := .banishRandom 3 }], body })
+
+/-- An attack whose printed bonus depends on the cards actually banished to play it. -/
+def sixPowerBanishAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  graveyardBanishPlay base [.static_ (some sixPowerForBanishCost) .self_ modifier]
+
+/-- If the random payment included a high-power card, the next attack action gains both bonuses. -/
+def convulsions (base : CardDef) (power : Int) : CardDef :=
+  let next : ModScope := .nextCardPlayed .attackAction
+  let bonuses := Effect.seqL [
+    .grant next (.addPower (.const power)) .thisTurn,
+    .grant next (.grantKeyword .dominate) .thisTurn ]
+  graveyardBanishPlay base [] (.ifThen sixPowerForBanishCost bonuses .nop)
+
+/-- Give the next Brute or Shadow attack action its power bonus after paying the graveyard cost. -/
+def unworldlyBellow (base : CardDef) (power : Int) : CardDef :=
+  let eligible := { CardFilter.attackAction with anySupertypes := [.class_ .brute, .talent .shadow] }
+  graveyardBanishPlay base [] (.grant (.nextCardPlayed eligible) (.addPower (.const power)) .thisTurn)
+
+/-- Endless Maw, red. -/
+def MON_126_R : CardDef :=
+  { sixPowerBanishAttack MON_126_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Endless Maw, yellow. -/
+def MON_127_Y : CardDef :=
+  { sixPowerBanishAttack MON_127_Y_meta (.addPower (.const 3)) with status := .full }
+
+/-- Endless Maw, blue. -/
+def MON_128_B : CardDef :=
+  { sixPowerBanishAttack MON_128_B_meta (.addPower (.const 3)) with status := .full }
+
+/-- Writhing Beast Hulk, red. -/
+def MON_129_R : CardDef :=
+  { sixPowerBanishAttack MON_129_R_meta (.grantKeyword .dominate) with status := .full }
+
+/-- Writhing Beast Hulk, yellow. -/
+def MON_130_Y : CardDef :=
+  { sixPowerBanishAttack MON_130_Y_meta (.grantKeyword .dominate) with status := .full }
+
+/-- Writhing Beast Hulk, blue. -/
+def MON_131_B : CardDef :=
+  { sixPowerBanishAttack MON_131_B_meta (.grantKeyword .dominate) with status := .full }
+
+/-- Convulsions from the Bellows of Hell, red. -/
+def MON_132_R : CardDef :=
+  { convulsions MON_132_R_meta 3 with status := .full }
+
+/-- Convulsions from the Bellows of Hell, yellow. -/
+def MON_133_Y : CardDef :=
+  { convulsions MON_133_Y_meta 2 with status := .full }
+
+/-- Convulsions from the Bellows of Hell, blue. -/
+def MON_134_B : CardDef :=
+  { convulsions MON_134_B_meta 1 with status := .full }
+
+/-- Boneyard Marauder, red. -/
+def MON_135_R : CardDef :=
+  { graveyardBanishPlay MON_135_R_meta with status := .full }
+
+/-- Boneyard Marauder, yellow. -/
+def MON_136_Y : CardDef :=
+  { graveyardBanishPlay MON_136_Y_meta with status := .full }
+
+/-- Boneyard Marauder, blue. -/
+def MON_137_B : CardDef :=
+  { graveyardBanishPlay MON_137_B_meta with status := .full }
+
+/-- Dread Screamer, red. -/
+def MON_141_R : CardDef :=
+  { sixPowerBanishAttack MON_141_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Dread Screamer, yellow. -/
+def MON_142_Y : CardDef :=
+  { sixPowerBanishAttack MON_142_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Dread Screamer, blue. -/
+def MON_143_B : CardDef :=
+  { sixPowerBanishAttack MON_143_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Hungering Slaughterbeast, red. -/
+def MON_147_R : CardDef :=
+  { graveyardBanishPlay MON_147_R_meta with status := .full }
+
+/-- Hungering Slaughterbeast, yellow. -/
+def MON_148_Y : CardDef :=
+  { graveyardBanishPlay MON_148_Y_meta with status := .full }
+
+/-- Hungering Slaughterbeast, blue. -/
+def MON_149_B : CardDef :=
+  { graveyardBanishPlay MON_149_B_meta with status := .full }
+
+/-- Unworldly Bellow, red. -/
+def MON_150_R : CardDef :=
+  { unworldlyBellow MON_150_R_meta 4 with status := .full }
+
+/-- Unworldly Bellow, yellow. -/
+def MON_151_Y : CardDef :=
+  { unworldlyBellow MON_151_Y_meta 3 with status := .full }
+
+/-- Unworldly Bellow, blue. -/
+def MON_152_B : CardDef :=
+  { unworldlyBellow MON_152_B_meta 2 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_126_R, MON_127_Y, MON_128_B,
+  MON_129_R, MON_130_Y, MON_131_B,
+  MON_132_R, MON_133_Y, MON_134_B,
+  MON_135_R, MON_136_Y, MON_137_B,
+  MON_141_R, MON_142_Y, MON_143_B,
+  MON_147_R, MON_148_Y, MON_149_B,
+  MON_150_R, MON_151_Y, MON_152_B,
+  MON_191_B,
+  MON_193_R,
   MON_240,
   MON_187, MON_241, MON_242, MON_243, MON_244,
   MON_116_R, MON_117_Y, MON_118_B,

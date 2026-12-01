@@ -64,7 +64,7 @@ private def gearPower (card top : CardDef) (boost : Bool) (bonus : Nat) : Option
   let resolved ← runActions announced passBoth
   let link ← resolved.combat.bind CombatChain.activeLink?
   return linkAttackPower resolved link == (card.front.power.getD 0).toNat + bonus &&
-    link.boostBanishedForPlay.map (·.name) == (if boost then some top.front.name else none) &&
+    link.boostBanishedForPlay.map (·.name) == (if boost then [top.front.name] else []) &&
     (resolved.zone (.player payer .deck)).contains topId == !boost &&
     linkHasKeyword resolved link .goAgain ==
       (boost && top.front.supertypes.contains (.class_ .mechanologist))

@@ -61,6 +61,16 @@ inductive ContractHitFilter where
   | hasSupertype (supertype : Supertype)
 deriving DecidableEq, Repr
 
+/-- One requirement for other cards in the same group of declared defenses (CR 7.0.5e). -/
+structure DefendingCompanion where
+  /-- Characteristics of the other cards after they become defending. -/
+  filter : CardFilter := .any
+  /-- Whether the other cards must have been declared from hand. -/
+  fromHand : Bool := false
+  /-- How many other cards must satisfy this requirement. -/
+  count : Nat := 1
+deriving DecidableEq, Repr
+
 /-- Trigger condition for a triggered ability (CR 6.6). -/
 inductive Trigger where
   /-- When this card is played (CR 5.1). -/
@@ -145,6 +155,10 @@ inductive Trigger where
   | onActivateWeaponAttack
   /-- When this defends and the attack meets the event-time criterion. -/
   | onDefendAttack (criterion : DefendCriterion)
+  /-- This became defending simultaneously with other cards satisfying the requirements (CR 7.0.5e). -/
+  | onDefendTogether (requirements : List DefendingCompanion)
+  /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
+  | onDefendedThreshold (minimum : Nat)
   /-- A face-up attacking card's controller fulfills its Contract by banishing an opposing card. -/
   | onCompleteBanishContract (criterion : ContractBanishFilter)
   /-- The source attacks a hero (CR 7.2.3). -/
@@ -183,6 +197,8 @@ inductive ExtraCost where
   | resourcePerRunechant
   /-- Discard `n` cards at random from controller's hand (Brute cards). -/
   | discardRandom (n : Nat)
+  /-- Banish a random sample of the payer's graveyard or hand (CR 5.1.8). -/
+  | banishRandom (count : Nat) (fromHand : Bool := false)
   /-- Choose and discard `n` cards matching `f` from hand. -/
   | discardChoice (f : CardFilter) (n : Nat)
   /-- Put a card from hand on the bottom of deck (Enlightened Strike). -/
@@ -377,6 +393,16 @@ inductive BanishedRecoveryReward where
   | goAgain
 deriving DecidableEq, Repr
 
+/-- An optional play permission for a card banished from a privately viewed deck. -/
+structure DeckBanishPermission where
+  /-- How long the permission lasts. -/
+  duration : Duration
+  /-- Permit the selected card to be played as though it were an instant. -/
+  asInstant : Bool := false
+  /-- The selected card must meet this condition to gain the play permission. -/
+  filter : CardFilter := .any
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
@@ -391,6 +417,8 @@ inductive Prim where
   | taxOpposingPaymentsThisTurn (amount : Nat)
   /-- Add to the resources all living players pay to play cards this turn. -/
   | taxCardPlaysThisTurn (amount : Nat)
+  /-- Reduce resource costs of matching card plays on the active chain link (CR 5.1.7, 7.0.3d). -/
+  | discountCardPlaysOnLink (filter : CardFilter) (amount : Nat) (scope : LinkCardPlayScope)
   /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
   | equipSelfFromGraveyard
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
@@ -497,6 +525,9 @@ inductive Prim where
   With `discountFromDamage`, this requires the source to have dealt positive arcane damage
   and reduces the selected card's resource cost by that amount. -/
   | lookTopToBanishedAsInstant (p : PlayerRef) (filter : CardFilter) (discountFromDamage : Bool := false)
+  /-- Privately look at cards from a hero's deck, then choose one matching card to banish face up. -/
+  | lookDeckToBanish (owner : PlayerRef) (count : Nat) (eligible : CardFilter) (mayDecline : Bool)
+      (permission : Option DeckBanishPermission := none)
   /-- Optionally banish an eligible hand card to play as an instant this turn. -/
   | banishHandToPlayAsInstant (p : PlayerRef) (filter : CardFilter) (maxCost : NumExpr)
   /-- Optionally banish one matching hand card and draw only if the move succeeds. -/
@@ -568,6 +599,8 @@ inductive Prim where
   | banishTopDeckForAttackDamage
   /-- Create the named token for each living hero, optionally skipping the controller. -/
   | createTokenForEachHero (token : CardId) (includeController : Bool := true)
+  /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
+  | createTokenForChosenOpponent (token : CardId)
   /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/
   | chooseOpposingTokens (tokens : List CardId) (createUnchosen : Bool)
   /-- Continue collecting opponents' choices, then create rewards in seating order. -/
@@ -707,6 +740,12 @@ deriving DecidableEq, Repr
 
 /-- Continuous modification applied by static abilities or `Effect.grant` (CR 6.2-6.3). -/
 inductive ContinuousMod where
+  /-- While the attack has the given keyword, increase its live power. -/
+  | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
+  /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
+  | definePower (value : PropertyValue)
+  /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/
+  | defineDefense (value : PropertyValue)
   /-- Modify power `{p}` by `delta` (positive or negative). -/
   | addPower (delta : NumExpr)
   /-- Modify defense `{d}` by `delta`. -/

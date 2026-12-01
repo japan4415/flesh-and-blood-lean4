@@ -415,9 +415,49 @@ def CRU_095_Y : CardDef := { pushForward CRU_095_Y_meta 2 with status := .full }
 /-- Push Forward, blue. -/
 def CRU_096_B : CardDef := { pushForward CRU_096_B_meta 1 with status := .full }
 
+/-- Overblast, red. Its power scales with the controller's Boosts on this chain. -/
+def CRU_112_R : CardDef :=
+  { WTR.draftCard CRU_112_R_meta [.static_ none .self_ (.addPower .chainBoostCount)]
+    with status := .full }
+
+/-- Overblast, yellow. Its power scales with the controller's Boosts on this chain. -/
+def CRU_113_Y : CardDef :=
+  { WTR.draftCard CRU_113_Y_meta [.static_ none .self_ (.addPower .chainBoostCount)]
+    with status := .full }
+
+/-- Overblast, blue. Its power scales with the controller's Boosts on this chain. -/
+def CRU_114_B : CardDef :=
+  { WTR.draftCard CRU_114_B_meta [.static_ none .self_ (.addPower .chainBoostCount)]
+    with status := .full }
+
+/-- Unified Decree bolsters a weapon attack and uses Reprise to offer a banished attack reaction. -/
+def CRU_083_Y : CardDef :=
+  let look := Effect.prim (.lookDeckToBanish .controller 1 { types := [.attackReaction] } true
+    (some { duration := .thisCombatChain }))
+  { WTR.draftCard CRU_083_Y_meta [] (some {
+      targets := [{ kind := .weaponAttack }]
+      body := .seqL [
+        .grant (.obj (.slot 0)) (.addPower (.const 3)) .thisChainLink,
+        .ifThen .defendedFromHandThisLink look .nop ] }) with status := .full }
+
+/-- Plasma Barrel Shot pays a steam counter to attack and defines power from the open chain's Boosts. -/
+def CRU_101 : CardDef :=
+  let load := Effect.ifThen (.sourceCounterLt .steam 1)
+    (.prim (.addCounter .self_ .steam (.const 1))) .nop
+  { WTR.draftCard CRU_101_meta [
+      .static_ none .self_ (.definePower (.boostCountPlus 1)),
+      .activated .action true { actionPoints := 1 }
+        [{ cost := .removeCounters .steam 1 }] none false { body := .prim .weaponAttack },
+      .activated .action false { actionPoints := 1, resources := 2 } [] none true { body := load } ]
+    with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  CRU_101,
+  CRU_112_R, CRU_113_Y, CRU_114_B,
+
+  CRU_083_Y,
   CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,
    CRU_135_R, CRU_136_Y, CRU_137_B,
    CRU_082_Y, CRU_088_R, CRU_089_Y, CRU_090_B,

@@ -473,9 +473,44 @@ def OMN_199_B : CardDef :=
       .triggered .onLeaveArena false none none { body := .prim (.createToken .controller OMN_203.id 1) } ]
     with status := .full }
 
+/-- Volzar pays its tap cost to Amp after an instant entered its controller's graveyard. -/
+def OMN_096 : CardDef :=
+  { WTR.draftCard OMN_096_meta [.activated .instant false {} [{ cost := .tapSource }]
+      (some .instantEnteredGraveyardThisTurn) false {
+        body := .prim (.amp .controller 1) }] with status := .full }
+
+/-- Browbeat checks the current hand size throughout the combat link. -/
+def OMN_213_B : CardDef :=
+  { WTR.draftCard OMN_213_B_meta [
+      .static_ none .self_ (.addPower (.handCount .controller)) ] with status := .full }
+
+/-- Rush of Power grows while it has Go Again and deals one arcane damage on a hero hit. -/
+def rushOfPower (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.addPowerWithKeyword .goAgain 1),
+    .triggered .onHitHero false none none {
+      body := .prim (.dealDamage .arcane .defendingHero (.const 1)) } ]
+
+/-- Rush of Power, red. -/
+def OMN_068_R : CardDef := { rushOfPower OMN_068_R_meta with status := .full }
+
+/-- Rush of Power, yellow. -/
+def OMN_069_Y : CardDef := { rushOfPower OMN_069_Y_meta with status := .full }
+
+/-- Rush of Power, blue. -/
+def OMN_070_B : CardDef := { rushOfPower OMN_070_B_meta with status := .full }
+
+/-- Beckoning Brilliance discounts the controller's next instant card on this link. -/
+def OMN_148_R : CardDef :=
+  { WTR.draftCard OMN_148_R_meta [.triggered .onAttack false none none {
+      body := .prim (.discountCardPlaysOnLink { types := [.instant] } 1 .controllersNext) }] with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_148_R,
+    OMN_068_R, OMN_069_Y, OMN_070_B,
+    OMN_096, OMN_213_B,
     OMN_000_B, OMN_034_Y, OMN_038_B, OMN_047, OMN_048,
     OMN_115_R, OMN_116_Y, OMN_117_B, OMN_140, OMN_199_B,
   OMN_147_Y,

@@ -488,6 +488,14 @@ def WTR_073_Y : CardDef := { stonewallConfidence WTR_073_Y_meta 3 with status :=
 /-- Stonewall Confidence Blue. -/
 def WTR_074_B : CardDef := { stonewallConfidence WTR_074_B_meta 2 with status := .full }
 
+/-- Attach an ability that triggers when the card defends with the specified companions. -/
+def defendTogether (base : CardDef) (requirements : List DefendingCompanion) (body : Effect) : CardDef :=
+  draftCard base [.triggered (.onDefendTogether requirements) false none none { body }]
+
+/-- Equipment with Unity gains one defense through the end of the turn. -/
+def unityArmor (base : CardDef) : CardDef :=
+  defendTogether base [{ fromHand := true }] (.grant .self_ (.addDefense (.const 1)) .thisTurn)
+
 /-- Seismic Surge reduces the cost of the next Guardian attack action. -/
 def WTR_075 : CardDef :=
   { draftCard WTR_075_meta

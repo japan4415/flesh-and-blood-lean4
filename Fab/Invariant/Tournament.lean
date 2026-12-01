@@ -685,7 +685,8 @@ private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   have heq : (finishBoostedPlay s p layerId fa modeIdx rest).1 = s' := congrArg Prod.fst h
   subst s'
-  exact applyBoost_ttr s p false
+  let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
+  exact payDeclaredBoosts_ttr p count s
 
 set_option maxHeartbeats 800000 in
 private theorem destroySelectedCostPermanents_ttr {s s' : GameState} {p : PlayerId}
@@ -942,7 +943,7 @@ private theorem finishCombatClose_ttr (s : GameState) (rest : List Frame) :
   exact ⟨hg.1.trans (hq.1.trans hc.1), hg.2.1.trans (hq.2.1.trans hc.2.1),
     fun hr => hc.2.2.symm.trans (hq.2.2.symm.trans (hg.2.2 hr))⟩
 
-set_option maxHeartbeats 4600000 in
+set_option maxHeartbeats 6500000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
 `turn` by 1 while decrementing `timeLimitTurnsLeft` by 1, preserving `turn + k ≤ deadline` (TRP 4). -/
@@ -1068,14 +1069,23 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                       unfold rollbackPlay
                       cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
                   · split at h
-                    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                      exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                    · split at h
+                      · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                        rw [← heq]
+                        exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                      · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                        rw [← heq]
+                        unfold rollbackPlay
+                        cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
                     · split at h
                       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                         exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
-                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                        unfold rollbackPlay
-                        cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
+                      · split at h
+                        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                          exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                          unfold rollbackPlay
+                          cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1096,6 +1106,26 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rcases paid with ⟨paidState, events⟩
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb hinv.1 hinv.2.1 (fun hr => hinv.2.2 ▸ hr)
+  · -- payRandomBanish
+    rename_i p layerId fromArsenal modeIdx count fromHand rest _
+    let ids := (s.zone (randomBanishCostZone p fromHand)).take count
+    have hinv := banishManyObjs_ttr p false ids s
+    dsimp only at h
+    generalize banishManyObjs s p false ids = paid at h hinv
+    rcases paid with ⟨paidState, events⟩
+    let recorded := recordBanishPayment paidState p layerId events
+    let queued := queueRuleEventTriggers recorded events (before := some s)
+    have heq : finishPaidPlay queued p layerId fromArsenal modeIdx rest = s' :=
+      congrArg Prod.fst (Option.some.inj h)
+    rw [← heq]
+    have hturn : recorded.turn = s.turn := hinv.1
+    have htournament : recorded.tournament = s.tournament := hinv.2.1
+    have hresult : recorded.result = s.result := hinv.2.2
+    have hq := queueRuleEventTriggers_fields recorded events (before := some s)
+    have hf := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+    exact timeLimitBounded_of_eq hb (hf.1.trans (hq.1.trans hturn))
+      (hf.2.1.trans (hq.2.1.trans htournament))
+      (fun hr => (hf.2.2.trans (hq.2.2.trans hresult)) ▸ hr)
   · -- resolveStack
     split at h
     · split at h <;>

@@ -151,13 +151,15 @@ the boosting attack, it can apply the keyword directly to that link. -/
 def applyBoost (s : GameState) (p : PlayerId) (grantActiveLink : Bool := true) :
     GameState × Bool × List Event :=
   let (banished, events) := banishManyObjs s p false ((s.zone (.player p .deck)).take 1)
-  let isMechanologist := events.any fun
-    | .banished _ id false _ =>
-      (banished.objectFace? id).any (fun face => face.supertypes.contains (.class_ .mechanologist))
-    | _ => false
+  let faces := events.filterMap fun
+    | .banished _ id false _ => (banished.objectFace? id).map (id, ·)
+    | _ => none
+  let isMechanologist := faces.any fun (_, face) => face.supertypes.contains (.class_ .mechanologist)
   let paid := !events.isEmpty
   let next := { banished with
     boostsThisTurn := if paid then p :: banished.boostsThisTurn else banished.boostsThisTurn
+    boostsOnChain := if paid then p :: banished.boostsOnChain else banished.boostsOnChain
+    boostBanishedThisTurn := faces ++ banished.boostBanishedThisTurn
     combat := if grantActiveLink && isMechanologist then
         banished.combat.map fun chain => chain.updateActiveLink fun link =>
           { link with grantedKeywords := .goAgain :: link.grantedKeywords }

@@ -103,6 +103,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .handCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .hand)).length
+  | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .chainHits =>
     match s.combat with
     | some cc => Int.ofNat (cc.links.filter (·.hit)).length
@@ -218,6 +219,13 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
 def chosenDestruction (s : GameState) (player : PlayerId) (filter : CardFilter) (id : ObjId) : List ObjId :=
   (permanentDestructionChoices s player filter).filter (· == id)
 
+/-- Count only cards that remain on the link of a live attacking card (CR 7.0.5). -/
+def sourceDefendedByAtLeast (s : GameState) (source : ObjId) (minimum : Nat) : Bool :=
+  let cards := s.zone .combatChain
+  cards.contains source && s.combat.any fun chain =>
+    chain.links.any fun link =>
+      link.attack == some source && decide (minimum ≤ link.defending.countP cards.contains)
+
 /-- Evaluate an IR condition in the current game state. -/
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
     Condition → Bool
@@ -263,10 +271,14 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       (s.zone (.player link.defender .hero)).any fun hero =>
         (s.characteristics hero).any (·.supertypes.contains supertype)
   | .boostBanishedMatches filters =>
-    let recorded := (s.layerMeta.get? src.n).bind (·.boostBanishedForPlay)
-    let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some src)).bind
+    let recorded := (s.layerMeta.get? src.n).map (·.boostBanishedForPlay)
+    let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some src)).map
       (·.boostBanishedForPlay)
-    (recorded.or onChain).any fun face => filters.any fun filter => cardFaceMatches filter face
+    ((recorded.or onChain).getD []).any fun face => filters.any fun filter => cardFaceMatches filter face
+  | .boostBanishedMatchingThisTurn filter =>
+    s.boostBanishedThisTurn.any (fun (_, face) => cardFaceMatches filter face)
+  | .banishedForPlayMatches filter minimum =>
+    decide (minimum ≤ (s.effectCostBanishedForCard src).countP (cardFaceMatches filter))
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .sourceDealtArcaneAtLeast amount => decide (amount ≤ s.arcaneDamageFrom src)
   | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
@@ -323,6 +335,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.zone .combatChain).contains src &&
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
+  | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
   | .chainLinkAtLeast minimum =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.attack == some src && decide (minimum ≤ link.linkId.n)
@@ -380,6 +393,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .chargedThisTurn => s.chargedThisTurn.contains ctrl
   | .chargedColorForPlay color => s.chargedColorForCard src == some color
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
+  | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
   | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains ctrl
   | .heroNamed moniker => heroNamed s ctrl moniker
@@ -2195,6 +2209,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         target := .cardPlaysBy player, op := .addCostRes amount, duration := .thisTurn,
         timestamp := ⟨s.nextTimestamp + index⟩ : ContinuousEffect }
     ({ s with activeEffects := s.activeEffects ++ taxes, nextTimestamp := s.nextTimestamp + taxes.length }, [], [])
+  | .discountCardPlaysOnLink filter amount scope =>
+    if (s.combat.bind CombatChain.activeLink?).isNone then (s, [], []) else
+      let players := match scope with
+        | .controllersNext => [ctrl]
+        | .everyPlayer => s.turnOrder.filter (fun player => s.lifeOf player > 0)
+      let discounts := players.zipIdx.map fun (player, index) =>
+        { id := s.nextTimestamp + index, source := src, controller := ctrl,
+          target := .cardPlaysBy player filter (scope == .controllersNext),
+          op := .subCostRes amount, duration := .thisChainLink,
+          timestamp := ⟨s.nextTimestamp + index⟩ : ContinuousEffect }
+      ({ s with activeEffects := s.activeEffects ++ discounts,
+                nextTimestamp := s.nextTimestamp + discounts.length }, [], [])
   | .taxOpposingPaymentsThisTurn amount =>
     let opponents := (allPlayers s.playerCount).filter (· != ctrl)
     let actions := opponents.map fun player =>
@@ -2260,6 +2286,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (includeController || player != ctrl) && decide (0 < s.lifeOf player)
     let effects := players.map fun player => Effect.prim (.createToken (.seated player) token 1)
     (s, [], [.run ctrl src false [] effects])
+  | .createTokenForChosenOpponent token =>
+    let opponents := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
+      player != ctrl && decide (0 < s.lifeOf player)
+    let choices := opponents.map fun recipient => Effect.prim (.createToken (.seated recipient) token 1)
+    let pending := match choices with
+      | [] => []
+      | [choice] => [.run ctrl src false env [choice]]
+      | _ => [.chooseModal ctrl src false env choices]
+    (s, [], pending)
   | .chooseOpposingTokens tokens createUnchosen =>
     let opponents := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
       player != ctrl && decide (0 < s.lifeOf player)
@@ -2666,6 +2701,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         resourceDiscount := discount, viewedCards := some viewed, searchesDeck := false }
     (s, [], if viewed.isEmpty || (discountFromDamage && discount == 0) then [] else
       [.chooseShuffleCards player candidates.length candidates [] false (some choice)])
+  | .lookDeckToBanish ownerRef count eligible mayDecline permission =>
+    let owner := evalPlayerRef s ctrl ownerRef
+    let viewed := (s.zone (.player owner .deck)).take count
+    let candidates := viewed.filter fun id => (s.objectFace? id).any (cardFaceMatches eligible)
+    let choice : DeckSearchChoice :=
+      { destination := .player owner .banished, reveal := false, mayFail := mayDecline || candidates.isEmpty,
+        shuffleAfter := false, playableDuration := permission.map (·.duration),
+        playableFilter := (permission.map (·.filter)).getD .any,
+        playAsInstant := permission.any (·.asInstant), banishingPlayer := some ctrl,
+        viewedCards := some viewed, searchesDeck := false }
+    (s, [], if viewed.isEmpty then [] else
+      [.chooseShuffleCards ctrl (min 1 candidates.length) candidates [] false (some choice)])
   | .banishHandToPlayAsInstant pref filter cap =>
     let player := evalPlayerRef s ctrl pref
     let limit := clampNonNeg (evalNumExpr s ctrl env cap (some src))
@@ -2842,7 +2889,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
-  | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _
+  | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
@@ -3258,12 +3306,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
+  | lookDeckToBanish _ _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | discountCardPlaysOnLink _ _ _ =>
+    simp only [execPrim]
+    split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -3417,7 +3470,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
-  | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
@@ -3755,7 +3808,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some _ => exact ⟨rfl, rfl, id⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ =>
     exact ⟨rfl, rfl, id⟩
-  | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨rfl, rfl, id⟩
+  | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
+  | lookDeckToBanish _ _ _ _ _ => exact ⟨rfl, rfl, id⟩
   | revealTopPairToHand pref first second =>
     let player := evalPlayerRef s ctrl pref
     let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
@@ -3765,6 +3819,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _ =>
     exact ⟨rfl, rfl, id⟩
+  | discountCardPlaysOnLink _ _ _ =>
+    simp only [execPrim]
+    split <;> exact ⟨rfl, rfl, id⟩
   | putRandomHandCardsOnBottom _ _ _ =>
     simp only [execPrim]
     split
@@ -3936,6 +3993,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .cantGainGoAgain =>
         if targetsAttack then
           { link with goAgainForbidden := true, grantedKeywords := link.grantedKeywords.filter (· != .goAgain) }
+        else link
+      | .conditionalPower .activeDefenderInfected amount =>
+        if targetsAttack then
+          { link with grantedAbilities := link.grantedAbilities ++
+              [.static_ (some .activeDefenderInfected) .self_ (.addPower (.const amount))] }
         else link
       | .doubleDamageToHero =>
         if targetsAttack then { link with damageMultiplier := link.damageMultiplier * 2 } else link

@@ -598,8 +598,54 @@ def MPA_148_Y : CardDef := { freeOfBurdens MPA_148_Y_meta with status := .full }
 /-- Free of Burdens, blue. -/
 def MPA_149_B : CardDef := { freeOfBurdens MPA_149_B_meta with status := .full }
 
+/-- Carriers sacrifices itself when a Contract is completed to give an opposing hero a Disease. -/
+def MPA_065_B : CardDef :=
+  let diseases := [OUT.Meta.OUT_235_meta.id, OUT.Meta.OUT_236_meta.id, OUT.Meta.OUT_234_meta.id]
+  let reward := Effect.chooseOneL (diseases.map fun token => .prim (.createTokenForChosenOpponent token))
+  { rewardLockbox MPA_065_B_meta reward with status := .full }
+
+/-- Give the declared Assassin attack live power only against an infected hero. -/
+def easyPrey (base : CardDef) (amount : Int) : CardDef :=
+  let assassin : CardFilter := { supertypes := [.class_ .assassin] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack, filter := assassin }]
+    body := .grant (.obj (.slot 0)) (.conditionalPower .activeDefenderInfected amount) .thisChainLink })
+
+/-- Easy Prey, red. -/
+def MPA_115_R : CardDef := { easyPrey MPA_115_R_meta 3 with status := .full }
+
+/-- Easy Prey, yellow. -/
+def MPA_116_Y : CardDef := { easyPrey MPA_116_Y_meta 2 with status := .full }
+
+/-- Easy Prey, blue. -/
+def MPA_117_B : CardDef := { easyPrey MPA_117_B_meta 1 with status := .full }
+
+/-- Spike Slasher discounts attack reaction cards throughout this combat link. -/
+def MPA_028_R : CardDef :=
+  { WTR.draftCard MPA_028_R_meta [.triggered .onAttack false none none {
+      body := .prim (.discountCardPlaysOnLink { types := [.attackReaction] } 1 .everyPlayer) }] with status := .full }
+
+/-- An Uzuri attack can recover an exactly two-cost attack when its defenders reach two. -/
+def repeatReconnaissance (base : CardDef) : CardDef :=
+  let twoCost := { CardFilter.attackAction with minCost := some 2, maxCost := some 2 }
+  WTR.draftCard base [.triggered (.onDefendedThreshold 2) false none (some (.heroNamed "Uzuri")) {
+        body := .ifThen (.sourceDefendedByAtLeast 2)
+          (.prim (.putGraveyardCardOnDeck .controller twoCost true)) .nop }]
+
+/-- Repeat Reconnaissance, red. -/
+def MPA_090_R : CardDef := { repeatReconnaissance MPA_090_R_meta with status := .full }
+
+/-- Repeat Reconnaissance, yellow. -/
+def MPA_091_Y : CardDef := { repeatReconnaissance MPA_091_Y_meta with status := .full }
+
+/-- Repeat Reconnaissance, blue. -/
+def MPA_092_B : CardDef := { repeatReconnaissance MPA_092_B_meta with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_028_R,
+  MPA_090_R, MPA_091_Y, MPA_092_B,
+  MPA_065_B, MPA_115_R, MPA_116_Y, MPA_117_B,
   AMO_006, MPA_006, MPA_007, MPA_009, MPA_010, MPA_012,
   MPA_147_R, MPA_148_Y, MPA_149_B,
   MPA_018_Y, MPA_022_R, MPA_141_B, MPA_142_B,

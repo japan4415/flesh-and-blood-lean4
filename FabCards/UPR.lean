@@ -304,9 +304,17 @@ def UPR_204_Y : CardDef :=
 def UPR_205_B : CardDef :=
   { brothersInArms UPR_205_B_meta with status := .full }
 
+/-- Tome of Duplicity banishes one of two privately viewed cards, with conditional instant-speed play. -/
+def UPR_168_B : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard UPR_168_B_meta [] (some {
+      body := .prim (.lookDeckToBanish .controller 2 .any false
+        (some { duration := .thisTurn, asInstant := true, filter := nonAttack })) }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,
   UPR_021_R, UPR_022_Y, UPR_023_B,
   UPR_027_R, UPR_028_Y, UPR_029_B,

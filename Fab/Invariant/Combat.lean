@@ -226,11 +226,11 @@ theorem overpower_blocks_second_action {s : GameState} {link : ChainLink}
 
 set_option maxHeartbeats 1800000 in
 private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Option CombatChain)
-    (mirage : List ObjId) (pending : List Frame) (triggers : List PendingTrigger)
+    (mirage : List ObjId) (thresholds : List (ObjId × Nat)) (pending : List Frame) (triggers : List PendingTrigger)
     (used : List (ObjId × Nat)) (timestamp : Nat) (id : ObjId) (destination : Zone) :
     ruleMoveParameters
         { s with
-          combat := combat.map (fun chain => { chain with mirageDefenders := mirage })
+          combat := combat.map (fun chain => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
           pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
           nextTimestamp := timestamp } id destination .top false =
       ruleMoveParameters { s with combat } id destination .top false := by
@@ -252,11 +252,13 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   unfold processGameStateWithDeaths
   generalize gspRun s = t at hfp ⊢
   let deaths := queueCardTriggers t (allyDeathTriggers s t)
-  let queued := queueMirageState deaths
+  let queued := queueCombatStateTriggers deaths
   let mirage := (t.combat.map (mirageDefenders deaths)).getD []
+  let active := (t.combat.map (defendedThresholdTriggers deaths)).getD []
+  let thresholds := active.map (fun candidate => (candidate.1.source, candidate.1.abilityIdx))
   let flush := if s.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
   let ready : GameState := { t with
-    combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage })
+    combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp
@@ -320,7 +322,7 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
                 (moveRuleObj t id (.player o.owner .graveyard) .top false).isNone := by
               have hargs : ruleMoveParameters ready id (.player o.owner .graveyard) .top false =
                   ruleMoveParameters t id (.player o.owner .graveyard) .top false :=
-                ruleMoveParameters_queueBookkeeping t t.combat mirage (flush ++ rest)
+                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds (flush ++ rest)
                   queued.pendingTriggers queued.triggeredThisTurn queued.nextTimestamp id
                   (.player o.owner .graveyard)
               unfold moveRuleObj

@@ -90,7 +90,7 @@ structure LayerInfo where
   /-- The controller declared the hand-to-deck alternative to base resource payment (CR 5.1.3c). -/
   payHandCardInsteadOfResources : Bool := false
   /-- The layer's controller chose to pay its boost cost (CR 8.3.9). -/
-  boostChosen : Bool := false
+  boostsChosen : Nat := 0
   /-- The additional Usurp cost was processed before finishing card payment (CR 8.3.49). -/
   usurpProcessed : Bool := false
   /-- Declared X for the selected variable additional cost (including X = 0). -/
@@ -116,7 +116,9 @@ structure LayerInfo where
   /-- Face of the last card discarded to pay for this layer (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
   /-- Face of the card actually banished to pay for this layer's Boost (CR 8.3.9). -/
-  boostBanishedForPlay : Option CardFace := none
+  boostBanishedForPlay : List CardFace := []
+  /-- Faces of cards actually banished to pay this layer's effect-cost (CR 5.1.8). -/
+  effectCostBanished : List CardFace := []
   /-- Whether this layer has Go Again on resolution (CR 5.3.4, 8.3.5). -/
   goAgain : Bool := false
   /-- Power granted to an attack before it enters the combat chain. -/
@@ -216,6 +218,10 @@ structure BoardSnapshot where
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
+  /-- Paid Boost costs on the open combat chain, including its announced attack. -/
+  boostsOnChain : List PlayerId := []
+  /-- Public faces and identities of the cards successfully banished for Boost this turn (CR 8.3.9). -/
+  boostBanishedThisTurn : List (ObjId × CardFace) := []
   /-- Saved players who banished a 6+ power card this turn. -/
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
@@ -326,6 +332,10 @@ structure GameState where
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
+  /-- Paid Boost costs on the open combat chain, including its announced attack. -/
+  boostsOnChain : List PlayerId := []
+  /-- Public faces and identities of the cards successfully banished for Boost this turn (CR 8.3.9). -/
+  boostBanishedThisTurn : List (ObjId × CardFace) := []
   /-- Players who have banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
@@ -502,8 +512,8 @@ def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
   if card.splitRight.isNone then return card
   return { card with front := card.declaredSplitFace (obj.splitPlay.getD .both) }
 
-/-- Look up the current face of an object, including double-faced and split cards. -/
-def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
+/-- Look up the printed face before evaluating property-static abilities. -/
+def printedObjectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let obj ← s.obj? id
   let card ← s.cardDefOf? id
   match obj.faceState with
@@ -521,6 +531,44 @@ def setPool (s : GameState) (p : PlayerId) (pool : AssetPool) : GameState :=
 /-- Current hero life total of player `p` (CR 2.5). -/
 def lifeOf (s : GameState) (p : PlayerId) : Int :=
   s.heroLife.getD p.n 0
+
+/-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
+def propertyStaticValue (s : GameState) (controller : PlayerId) : PropertyValue → Int
+  | .boostCountPlus base => Int.ofNat (base + s.boostsOnChain.count controller)
+  | .distinctPitchCostsTimes factor =>
+    let costs := (s.zone (.player controller .pitch)).filterMap fun id =>
+      (s.printedObjectFace? id).bind (fun face => face.cost.map (·.resources))
+    Int.ofNat (costs.eraseDups.length * factor)
+  | .controlledPermanentNames name =>
+    let permanents := (allPlayers s.playerCount).flatMap (fun player => s.zone (.player player .permanent))
+    Int.ofNat (permanents.countP fun id =>
+      match s.obj? id, s.printedObjectFace? id with
+      | some object, some face =>
+        let live := evalCharacteristics s.activeEffects object face id
+        !object.faceDown && live.controller == controller && live.name == name
+      | _, _ => false)
+  | .opposingHigherLife =>
+    Int.ofNat ((allPlayers s.playerCount).countP fun player =>
+      player != controller && decide (0 < s.lifeOf player ∧ s.lifeOf controller < s.lifeOf player))
+
+/-- Substitute for the printed power and defense before applying continuous modifiers (CR 5.4.5). -/
+def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id : ObjId) : CardFace :=
+  let (power, defense) := face.abilities.foldl (fun (power, defense) ability =>
+    match ability with
+    | .static_ none .self_ (.definePower value) => (some value, defense)
+    | .static_ none .self_ (.defineDefense value) => (power, some value)
+    | _ => (power, defense)) (none, none)
+  if power.isNone && defense.isNone then face else
+    let controller := (evalCharacteristics s.activeEffects object face id).controller
+    { face with
+      power := (power.map (s.propertyStaticValue controller)).or face.power
+      defense := (defense.map (s.propertyStaticValue controller)).or face.defense }
+
+/-- Look up the current rules-visible face, including intrinsic power and defense. -/
+def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
+  let object ← s.obj? id
+  let face ← s.printedObjectFace? id
+  return s.propertyStaticFace object face id
 
 /-- Whether an opponent has strictly more life than this player. -/
 def lessLifeThanOpponent (s : GameState) (p : PlayerId) : Bool :=
@@ -696,6 +744,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
     drewCardThisTurn := s.drewCardThisTurn
     boostsThisTurn := s.boostsThisTurn
+    boostsOnChain := s.boostsOnChain
+    boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
@@ -744,6 +794,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn
     drewCardThisTurn := snap.drewCardThisTurn
     boostsThisTurn := snap.boostsThisTurn
+    boostsOnChain := snap.boostsOnChain
+    boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
@@ -826,6 +878,13 @@ def discardedCardForPlay (s : GameState) (id : ObjId) : Option CardFace :=
     (s.layerMeta.get? id.n).bind (·.discardedForPlay)
   else
     (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).bind (·.discardedForPlay)
+
+/-- Read the public faces banished for this play, on its stack layer or chain link. -/
+def effectCostBanishedForCard (s : GameState) (id : ObjId) : List CardFace :=
+  let paid := (s.layerMeta.get? id.n).map (·.effectCostBanished)
+  let attacking := (s.combat.bind (fun chain => chain.links.find? (·.attack == some id))).map
+    (·.effectCostBanished)
+  (paid.or attacking).getD []
 
 /-- Read the optional Charge color of the exact card on the stack or its chain link. -/
 def chargedColorForCard (s : GameState) (id : ObjId) : Option ColorStrip :=
@@ -1017,6 +1076,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.discardedSixPowerThisTurn, EffectOp.addPower amount)
     | .static_ (some condition@(.lastDiscardedMatches _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.nonAttackActionPlayedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.grantKeyword keyword) =>
@@ -1034,6 +1097,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .lessLifeThanOpponent =>
             ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
           | .additionalCostPaid => s.additionalCostPaidForCard id
+          | .banishedForPlayMatches filter minimum =>
+            decide (minimum ≤ (s.effectCostBanishedForCard id).countP (cardFaceMatches filter))
           | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
           | .defendingWeaponAttack =>
             s.combat.any fun chain =>
@@ -1122,6 +1187,7 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     let face := match o.faceState with
       | .front => c.front
       | .back => c.back.getD c.front
+    let face := s.propertyStaticFace o face id
     let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target with
       | .matchingControlledCard _ _ =>

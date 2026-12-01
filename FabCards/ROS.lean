@@ -398,8 +398,15 @@ def ROS_065_Y : CardDef := { strongYield ROS_065_Y_meta 2 with status := .full }
 /-- Strong Yield, blue. -/
 def ROS_066_B : CardDef := { strongYield ROS_066_B_meta 1 with status := .full }
 
+/-- Face Purgatory rewards simultaneous attack and non-attack defenders. -/
+def ROS_114 : CardDef :=
+  { WTR.defendTogether ROS_114_meta [{ filter := .attackAction },
+    { filter := { types := [.action], excludeSubtypes := [.attack] } }] (.seqL [
+    .prim (.discardChoice .attackingHero .any (.const 1)), .prim (.draw .controller (.const 1)) ]) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_114,
   ROS_064_R, ROS_065_Y, ROS_066_B,
   ROS_207_R, ROS_208_Y, ROS_209_B,
   ROS_134_R, ROS_135_Y, ROS_136_B,

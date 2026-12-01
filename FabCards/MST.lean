@@ -370,8 +370,21 @@ def MST_055_Y : CardDef := { windChakra MST_055_Y_meta 2 with status := .full }
 /-- Wind Chakra, blue. -/
 def MST_056_B : CardDef := { windChakra MST_056_B_meta 1 with status := .full }
 
+/-- Fang Strike lends an attack action card one power until the link resolves. -/
+def MST_023 : CardDef :=
+  { WTR.draftCard MST_023_meta [] (some {
+      targets := [{ kind := .attackAction }]
+      body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink }) with status := .full }
+
+/-- Slither grants Go Again to the targeted attack action on this link. -/
+def MST_024 : CardDef :=
+  { WTR.draftCard MST_024_meta [] (some {
+      targets := [{ kind := .attackAction }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_023, MST_024,
   MST_011_R, MST_012_Y, MST_013_B, MST_034_R, MST_035_Y, MST_036_B,
   MST_054_R, MST_055_Y, MST_056_B,
   MST_106_R, MST_107_Y, MST_108_B, MST_118_R, MST_119_Y, MST_120_B,

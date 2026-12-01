@@ -425,8 +425,39 @@ def HVY_211_Y : CardDef :=
   { WTR.draftCard HVY_211_Y_meta [.triggered .onAttack false none none {
     body := .grant .self_ (.addPower .defendingCardsOnChain) .thisChainLink }] with status := .full }
 
+/-- Apex Bonebreaker creates Might when a six-power card defends at the same time. -/
+def HVY_008 : CardDef :=
+  { WTR.defendTogether HVY_008_meta [{ filter := WTR.power6Filter }]
+    (.prim (.createToken .controller TCC.TCC_105.id 1)) with status := .full }
+
+/-- Golden Glare awards Gold for two other simultaneous yellow defenders. -/
+def HVY_054 : CardDef :=
+  { WTR.defendTogether HVY_054_meta [{ filter := { color := some .yellow }, count := 2 }]
+    (.prim (.createToken .controller DYN.DYN_243.id 1)) with status := .full }
+
+/-- The equipment's base defense counts living opponents with strictly more life. -/
+def higherLifeDefense (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.defineDefense .opposingHigherLife)]
+
+/-- Headliner Helm. -/
+def HVY_202 : CardDef := { higherLifeDefense HVY_202_meta with status := .full }
+
+/-- Stadium Centerpiece. -/
+def HVY_203 : CardDef := { higherLifeDefense HVY_203_meta with status := .full }
+
+/-- Ticket Puncher. -/
+def HVY_204 : CardDef := { higherLifeDefense HVY_204_meta with status := .full }
+
+/-- Grandstand Legplates. -/
+def HVY_205 : CardDef := { higherLifeDefense HVY_205_meta with status := .full }
+
+/-- Bloodied Oval. -/
+def HVY_206 : CardDef := { higherLifeDefense HVY_206_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
+  HVY_008, HVY_054,
   HVY_211_Y,
   HVY_181_R,
   HVY_049, HVY_198,

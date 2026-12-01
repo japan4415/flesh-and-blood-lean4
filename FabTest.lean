@@ -226,6 +226,15 @@ public import FabTest.ResolvingResourceOfferSimulations
 public import FabTest.StandardEffectFamiliesSimulations
 public import FabTest.TemporaryDefensiveAuraSimulations
 public import FabTest.TriggeredLivingTargetSimulations
+public import FabTest.AssassinResolvingChoiceSimulations
+public import FabTest.CombatChainBoostSimulations
+public import FabTest.ConditionalAttackKeywordSimulations
+public import FabTest.DefinedBasePropertySimulations
+public import FabTest.LookedAtDeckBanishSimulations
+public import FabTest.MultipleBoostPaymentSimulations
+public import FabTest.PublicPaymentConditionSimulations
+public import FabTest.RandomBanishPaymentSimulations
+public import FabTest.SimultaneousDefenseSimulations
 public import FabTest.CombatCloseRuleSimulations
 public import FabTest.DelayedCombatCloseSimulations
 public import FabTest.LifeLossOnCloseSimulations

@@ -252,6 +252,10 @@ structure DeckSearchChoice where
   shuffleAfter : Bool := true
   /-- Permission granted to the selected card if it is moved to banished. -/
   playableDuration : Option Duration := none
+  /-- Only selected cards matching this filter receive the play permission. -/
+  playableFilter : CardFilter := .any
+  /-- Player credited with the selection effect's banishment, if specified. -/
+  banishingPlayer : Option PlayerId := none
   /-- Whether that permission allows the selected card to be played as though it were an instant. -/
   playAsInstant : Bool := false
   /-- Reduction in resource cost for the selected card played using this permission. -/
@@ -323,7 +327,7 @@ inductive OptionalPlayCost where
   /-- Add this number of resources to the announced asset cost. -/
   | resources (n : Nat)
   /-- Banish the top card of the deck after paying the assets. -/
-  | boost
+  | boost (remaining : Nat := 1)
   /-- Choose whether to charge one card after paying resources. -/
   | charge
   /-- Reserve a matching hand card to reveal after asset payment (CR 8.3.17). -/
@@ -403,6 +407,9 @@ inductive Frame where
   (CR 5.1.9, 5.1.10). -/
   | payRandomDiscard (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (count : Nat)
+  /-- Work frame: banish the sampled cards and complete payment (CR 5.1.8). -/
+  | payRandomBanish (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+      (modeIdx : Option Nat) (count : Nat) (fromHand : Bool)
   /-- Player decision: pitch a card from hand while paying `cost`, or cancel play (CR 1.14.3, 5.1.6). -/
   | choosePitch (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat)
       (cost : AssetCost)
@@ -515,7 +522,7 @@ def Frame.isWork : Frame → Bool
   | .startPhaseWork _ => true
   | .actionPhaseStart _ => true
   | .playPayCost _ _ _ _ _ => true
-  | .payRandomDiscard _ _ _ _ _ => true
+  | .payRandomDiscard _ _ _ _ _ | .payRandomBanish _ _ _ _ _ _ => true
   | .resolveStack => true
   | .finishResolve _ => true
   | .combatStep _ _ | .finishCombatClose => true
