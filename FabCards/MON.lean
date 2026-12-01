@@ -763,9 +763,72 @@ def MON_169_Y : CardDef :=
 def MON_170_B : CardDef :=
   { boundingDemigon MON_170_B_meta with status := .full }
 
+/-- Rift Bind counts paid non-attack action cards when its on-play trigger resolves. -/
+def riftBind (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ .playableFromBanished,
+    .triggered .onPlay false none (some .playedFromBanished) {
+      body := .grant .self_ (.addPower (.nonAttackCardsPlayedThisTurn .controller)) .thisChainLink } ]
+
+/-- Rifted Torment deals one arcane damage to its chosen hero when played from banishment. -/
+def riftedTorment (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ .playableFromBanished,
+    .triggered .onPlay false none (some .playedFromBanished) {
+      targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) } ]
+
+/-- Tremor gets its bonus when a card has entered the controller's banished zone. -/
+def tremorOfIArathael (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .cardEnteredBanishedThisTurn) .self_ (.addPower (.const 2))]
+
+/-- Offer the hand-to-top alternative when paying for Rise Above. -/
+def riseAbove (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some { handCardInsteadOfResources := true })
+
+/-- Rift Bind, red. -/
+def MON_174_R : CardDef := { riftBind MON_174_R_meta with status := .full }
+
+/-- Rift Bind, yellow. -/
+def MON_175_Y : CardDef := { riftBind MON_175_Y_meta with status := .full }
+
+/-- Rift Bind, blue. -/
+def MON_176_B : CardDef := { riftBind MON_176_B_meta with status := .full }
+
+/-- Rifted Torment, red. -/
+def MON_177_R : CardDef := { riftedTorment MON_177_R_meta with status := .full }
+
+/-- Rifted Torment, yellow. -/
+def MON_178_Y : CardDef := { riftedTorment MON_178_Y_meta with status := .full }
+
+/-- Rifted Torment, blue. -/
+def MON_179_B : CardDef := { riftedTorment MON_179_B_meta with status := .full }
+
+/-- Tremor of i’Arathael, red. -/
+def MON_254_R : CardDef := { tremorOfIArathael MON_254_R_meta with status := .full }
+
+/-- Tremor of i’Arathael, yellow. -/
+def MON_255_Y : CardDef := { tremorOfIArathael MON_255_Y_meta with status := .full }
+
+/-- Tremor of i’Arathael, blue. -/
+def MON_256_B : CardDef := { tremorOfIArathael MON_256_B_meta with status := .full }
+
+/-- Rise Above, red. -/
+def MON_257_R : CardDef := { riseAbove MON_257_R_meta with status := .full }
+
+/-- Rise Above, yellow. -/
+def MON_258_Y : CardDef := { riseAbove MON_258_Y_meta with status := .full }
+
+/-- Rise Above, blue. -/
+def MON_259_B : CardDef := { riseAbove MON_259_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_174_R, MON_175_Y, MON_176_B,
+  MON_177_R, MON_178_Y, MON_179_B,
+  MON_254_R, MON_255_Y, MON_256_B,
+  MON_257_R, MON_258_Y, MON_259_B,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,

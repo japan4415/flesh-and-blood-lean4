@@ -576,8 +576,15 @@ def HNT_027_Y : CardDef := { orbWeaverSpinneret HNT_027_Y_meta 2 with status := 
 /-- Orb-Weaver Spinneret, blue. -/
 def HNT_028_B : CardDef := { orbWeaverSpinneret HNT_028_B_meta 1 with status := .full }
 
+/-- March of Loyalty rewards creating Fealty this turn. -/
+def HNT_153_R : CardDef :=
+  { WTR.draftCard HNT_153_R_meta
+      [.static_ (some (.createdTokenThisTurn HNT_167.id)) .self_ (.grantKeyword .goAgain)] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_153_R,
+
   HNT_053, HNT_020_R, HNT_021_Y, HNT_022_B, HNT_026_R, HNT_027_Y, HNT_028_B,
   HNT_074_R, HNT_077_R, HNT_078_Y, HNT_079_B, HNT_164_R,
   HNT_202_R, HNT_203_Y, HNT_204_B, HNT_226_R,

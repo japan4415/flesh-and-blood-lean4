@@ -67,8 +67,15 @@ def DVR_013_Y : CardDef :=
   let sword : CardFilter := { CardFilter.weaponAttack with subtypes := [.sword] }
   { WTR.weaponAttackFollowup DVR_013_Y_meta sword sword (.grantKeyword .goAgain) 2 with status := .full }
 
+/-- Beast Mode, red. -/
+def RVD_009_R : CardDef :=
+  { WTR.draftCard RVD_009_R_meta
+      [.static_ (some (.intimidatedOpponentThisTurn)) .self_ (.addPower (.const 2))] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  RVD_009_R,
+
   DVR_013_Y,
   RVD_003, RVD_015_Y,
   RVD_002, RVD_004, RVD_018_Y, RVD_025_B, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]

@@ -6,6 +6,7 @@ public import FabCards.HNT
 public import FabCards.ARC
 public import FabCards.MON
 public import FabCards.ELE
+public import FabCards.SEA
 
 @[expose] public section
 
@@ -1038,8 +1039,27 @@ def IAR_035_B : CardDef := { WTR.draftCard IAR_035_B_meta [
     .static_ none .self_ (.definePower (.ifControlsNamedArenaObject blasmophetNames 6 0)) ]
   with status := .full }
 
+/-- Seven Sin Nebula's tap cost is available after a card has been played from banishment. -/
+def IAR_108 : CardDef := { WTR.draftCard IAR_108_meta [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }]
+      (some .playedFromBanishmentThisTurn) false { body := .prim .weaponAttack },
+    .triggered .onHitHero false none none { body := .prim (.createToken .controller ARC.ARC_112.id 1) } ]
+  with status := .full }
+
+/-- Cogwerx Prong Bot can supply steam on a hit or be discarded to create a Golden Cog. -/
+def IAR_247_Y : CardDef :=
+  let crankItems : CardFilter := { subtypes := [.item], keywords := [.crank] }
+  { WTR.draftCard IAR_247_Y_meta [
+      .triggered .onHitHero false none none {
+        body := .ifThen (.controlledPermanentCountGe crankItems 1)
+          (.may (.prim (.addCounterToControlledPermanent crankItems .steam 1 false)) .nop) .nop },
+      .activated .instant false { resources := 1 } [{ cost := .discardSelf }] none false {
+        body := .prim (.createToken .controller SEA.SEA_042.id 1) } ]
+    with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_108, IAR_247_Y,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
   IAR_243_R,
   IAR_123_R, IAR_124_Y, IAR_125_B,

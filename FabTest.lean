@@ -235,6 +235,12 @@ public import FabTest.MultipleBoostPaymentSimulations
 public import FabTest.PublicPaymentConditionSimulations
 public import FabTest.RandomBanishPaymentSimulations
 public import FabTest.SimultaneousDefenseSimulations
+public import FabTest.AttackSubstitutionSimulations
+public import FabTest.DaggerFlickSimulations
+public import FabTest.IarNebulaAndCogSimulations
+public import FabTest.MonarchBanishedPlaySimulations
+public import FabTest.ObservedCombatConditionSimulations
+public import FabTest.PitchAndDaggerConditionSimulations
 public import FabTest.AttackRecipientHistorySimulations
 public import FabTest.DefendingReactionTaxSimulations
 public import FabTest.EquippedDaggerTokenSimulations

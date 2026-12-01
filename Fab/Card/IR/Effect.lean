@@ -233,6 +233,8 @@ inductive ExtraCost where
   | discardChoice (f : CardFilter) (n : Nat)
   /-- Put a card from hand on the bottom of deck (Enlightened Strike). -/
   | putHandCardOnDeckBottom
+  /-- Banish one card selected from the payer's hand face down (CR 3.3, 5.2.2b). -/
+  | banishHandCardFaceDown
   /-- Reveal a card from hand matching `f` (Demolition Crew, Flock of the Feather Walkers). -/
   | revealHandCard (f : CardFilter)
   /-- Reveal the hand cards chosen for a multi-talent Fusion (CR 8.3.17). -/
@@ -730,6 +732,10 @@ inductive Prim where
   | revealDeckTopForNextAttack (filter : CardFilter) (keywordOnMatch : Option KeywordInst := none)
   /-- Finish payment of the selected Runechant as an additional play cost (CR 8.3.49). -/
   | payUsurp (rune : ObjId)
+  /-- Turn the reserved payment face up and substitute an eligible attack on the active link (CR 7.0.4a). -/
+  | substituteAttack (oldAttack : ObjRef) (paidCard : Option ObjId := none)
+  /-- A controlled dagger off the active link deals damage, may hit, and is then destroyed. -/
+  | flickDagger (dagger : ObjRef) (target : PlayerRef)
   /-- Permit the controller to play the declared banished action this turn. -/
   | permitBanishedAction (card : ObjRef)
 deriving DecidableEq, Repr

@@ -29,6 +29,14 @@ primitive can state and prove its preservation independently.
 
 namespace Fab
 
+/-- Destination of an independently reserved card paid from hand (CR 5.2.2b). -/
+inductive ActivationHandDestination where
+  /-- Put the selected card on the bottom of its owner's deck. -/
+  | deckBottom
+  /-- Banish the selected card face down before an activation is passed priority. -/
+  | banishedFaceDown
+deriving DecidableEq, Repr
+
 /-- Source and effect-cost declared for an activation before asset payment (CR 5.2.2b). -/
 structure ActivationPayment where
   /-- Object activating the ability. -/
@@ -59,8 +67,8 @@ structure ActivationPayment where
   destroyPermanents : Option (CardFilter × Nat) := none
   /-- If present, the required permanent destruction is a Cure of this opponent's Disease. -/
   cureController : Option PlayerId := none
-  /-- This activation also requires putting a card from hand on the bottom of its owner's deck. -/
-  bottomHandCard : Bool := false
+  /-- Destination of an additional card reserved from the payer's hand. -/
+  handDestination : Option ActivationHandDestination := none
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -91,8 +99,10 @@ structure LayerInfo where
   activationGraveyardTargets : List (TargetSpec × ObjId) := []
   /-- Activation awaiting the payment of assets and effect-costs (CR 5.2.2b). -/
   activationPayment : Option ActivationPayment := none
-  /-- The chosen hand card reserved for the activation's bottom-deck cost. -/
-  activationBottomCard : Option ObjId := none
+  /-- The chosen hand card while the payer is still paying. -/
+  activationHandCard : Option ObjId := none
+  /-- Object ID of the face-down banished card used to pay for this layer. -/
+  activationBanishedCard : Option ObjId := none
   /-- Whether to include the optional resources when paying for this layer (CR 5.1.5). -/
   payAdditionalResources : Bool := false
   /-- The controller declared the hand-to-deck alternative to base resource payment (CR 5.1.3c). -/
@@ -224,6 +234,8 @@ structure BoardSnapshot where
   completedContractsThisTurn : List PlayerId := []
   /-- Players who had a card enter their banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players who have paid to play a card from banishment on this turn. -/
+  playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
   instantsEnteredGraveyardThisTurn : List PlayerId := []
   /-- Players who drew at least one card on this turn. -/
@@ -352,6 +364,8 @@ structure GameState where
   completedContractsThisTurn : List PlayerId := []
   /-- Players who had a card enter their banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players who have paid to play a card from banishment on this turn. -/
+  playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
   instantsEnteredGraveyardThisTurn : List PlayerId := []
   /-- Players who drew at least one card on this turn. -/
@@ -806,6 +820,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     chargedThisTurn := s.chargedThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+    playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
     drewCardThisTurn := s.drewCardThisTurn
     boostsThisTurn := s.boostsThisTurn
@@ -863,6 +878,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     chargedThisTurn := snap.chargedThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
+    playedFromBanishmentThisTurn := snap.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn
     drewCardThisTurn := snap.drewCardThisTurn
     boostsThisTurn := snap.boostsThisTurn
@@ -1069,9 +1085,124 @@ def playedInstantCardOnLink (s : GameState) (id : ObjId) (p : PlayerId) (defendi
     link.instantCardPlayers.contains p &&
       (if defending then link.defending.contains id else link.attack == some id)
 
-/-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
-def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
-    (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
+/-- Check a supported self-scoped static condition against the object's current state. -/
+def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
+    (base : DerivedChars) (condition : Condition) : Bool :=
+  match condition with
+  | .lessLifeThanOpponent =>
+    ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
+  | .additionalCostPaid => s.additionalCostPaidForCard id
+  | .banishedForPlayMatches filter minimum =>
+    decide (minimum ≤ (s.effectCostBanishedForCard id).countP (cardFaceMatches filter))
+  | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
+  | .defendingWeaponAttack =>
+    s.combat.any fun chain =>
+      chain.links.any (fun link => link.defending.contains id && link.attackLki.types.contains .weapon)
+  | .playedFromArsenal =>
+    s.stackPlayFromArsenal id || s.combat.any fun chain =>
+      chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
+  | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
+  | .drewCardThisTurn => !base.types.contains .weapon && s.drewCardThisTurn.contains base.controller
+  | .auraActivityThisTurn =>
+    s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .playedFromBanished => s.playedCardFromBanished id
+  | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
+  | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
+  | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
+  | .controlledChainLinksGe supertype minimum =>
+    ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+      decide (minimum ≤ s.controlledChainLinkCount base.controller supertype)
+  | .precedingAttackHit =>
+    (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
+  | .controlledPermanentCountGe filter count =>
+    decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
+      ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
+  | .and_ (.controlledPermanentCountGe left a) (.controlledPermanentCountGe right b) =>
+    ((activationArenaZones s).flatMap s.zone).contains id &&
+      decide (a ≤ s.visibleControlledPermanentCount base.controller left) &&
+      decide (b ≤ s.visibleControlledPermanentCount base.controller right)
+  | .zoneCountGe .controller .pitch filter count =>
+    let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
+      (s.objectFace? id).any (cardFaceMatches filter)
+    decide (count ≤ matching) && !base.types.contains .weapon &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .hitWithWeaponThisChain subtype =>
+    s.combat.any (fun chain => chain.hitWithWeapon base.controller subtype) &&
+      ((s.zone .stack).contains id || (s.combat.any fun chain =>
+        chain.links.any (·.attack == some id)))
+  | .playedOtherColorThisTurn color =>
+    ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+      s.playedOtherColorThisTurn base.controller color id
+  | .attackReactionUsedOnLink =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      (link.attack == some id || link.defending.contains id) && link.attackReactionUsed)
+  | .attackReactionsAtLeast minimum =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      link.attack == some id && decide (minimum ≤ link.attackReactionCount))
+  | .attackingMarkedHero =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      link.attack == some id && link.targetsHero && isPlayerMarked s link.defender)
+  | .controllerInfected =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      link.attack == some id && s.isInfected base.controller)
+  | .activeDefenderInfected =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      link.attack == some id && link.targetsHero && s.isInfected link.defender)
+  | .transcendedThisTurn =>
+    s.transcendedThisTurn.contains base.controller &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .chargedColorForPlay color => s.chargedColorForCard id == some color
+  | .chargedThisTurn =>
+    s.chargedThisTurn.contains base.controller &&
+      ((s.zone .stack).contains id ||
+        s.combat.any (fun chain => chain.links.any (·.attack == some id)))
+  | .banishedSixPowerThisTurn =>
+    s.banishedSixPowerThisTurn.contains base.controller &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .chainLinkAtLeast minimum =>
+    s.combat.any fun chain =>
+      chain.links.any (fun link => link.attack == some id && decide (minimum ≤ link.linkId.n))
+  | .crowdResponseThisTurn response =>
+    s.crowdResponsesThisTurn.contains (base.controller, response) &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .boostedThisTurn count =>
+    decide (count ≤ s.boostsThisTurn.count base.controller) &&
+      ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
+  | .createdTokenThisTurn card =>
+    s.tokensCreatedThisTurn.contains (base.controller, card) &&
+      ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
+  | .intimidatedOpponentThisTurn =>
+    s.intimidatedOpponentsThisTurn.contains base.controller &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .attacksReceivedThisTurn minimum =>
+    ((activationArenaZones s).flatMap s.zone).contains id &&
+      decide (minimum ≤ s.attackRecipientsThisTurn.count base.controller)
+  | .itemDestroyedThisTurn =>
+    s.itemsDestroyedThisTurn.contains base.controller &&
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .discardedSixPowerThisTurn =>
+    base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&
+      ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
+  | .pitchedMatchingThisTurn filter =>
+    ((activationArenaZones s).flatMap s.zone).contains id && s.pitchedMatchingThisTurn base.controller filter
+  | .not_ (.pitchedMatchingThisTurn filter) =>
+    ((activationArenaZones s).flatMap s.zone).contains id && !s.pitchedMatchingThisTurn base.controller filter
+  | .lastDiscardedMatches filter =>
+    (s.discardedCardForPlay id).any (cardFaceMatches filter)
+  | .nonAttackActionPlayedThisTurn =>
+    s.nonAttackActionsThisTurn.contains base.controller &&
+      s.combat.any fun chain => chain.links.any (·.attack == some id)
+  | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero id
+  | .dealtArcaneDamageThisTurn opposingHeroOnly =>
+    ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) &&
+      s.hasDealtArcaneDamage base.controller opposingHeroOnly
+  | _ => false
+
+/-- Materialize a face's self-scoped static modifiers using the supplied condition evaluator (CR 6.2.3). -/
+def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFace)
+    (effects : List ContinuousEffect) (isAttacking : Unit → Bool)
+    (applies : DerivedChars → Condition → Bool) : List ContinuousEffect :=
   let modifiers := face.abilities.filterMap fun
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
@@ -1109,6 +1240,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.playedFromBanished, EffectOp.grantKeyword keyword)
     | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.cardEnteredBanishedThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.addPower (.const amount)) =>
+      if isAttacking () then
+        some (Condition.cardEnteredBanishedThisTurn, EffectOp.addPower amount)
+      else none
     | .static_ (some condition@(.precedingAttackHasSupertype _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.precedingAttackHasSupertype _)) .self_ (.grantKeyword keyword) =>
@@ -1128,12 +1263,16 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     | .static_ (some condition@(.and_ (.controlledPermanentCountGe _ _) (.controlledPermanentCountGe _ _)))
         .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
-    | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.grantKeyword keyword) =>
-      if filter == { color := filter.color } then some (condition, EffectOp.grantKeyword keyword) else none
+    | .static_ (some condition@(.zoneCountGe .controller .pitch _ _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.hitWithWeaponThisChain _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some (condition@(.zoneCountGe .controller .pitch _ _))) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, .addDefense amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .drewCardThisTurn) .self_ (.addPower (.const amount)) =>
@@ -1178,6 +1317,12 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
       some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
+    | .static_ (some .intimidatedOpponentThisTurn) .self_ (.addPower (.const amount)) =>
+      some (.intimidatedOpponentThisTurn, .addPower amount)
+    | .static_ (some condition@(.boostedThisTurn _)) .self_ (.addPower (.const amount)) =>
+      some (condition, .addPower amount)
+    | .static_ (some condition@(.createdTokenThisTurn _)) .self_ (.grantKeyword keyword) =>
+      some (condition, .grantKeyword keyword)
     | .static_ (some condition@(.attacksReceivedThisTurn _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
     | .static_ (some .itemDestroyedThisTurn) .self_ (.grantKeyword keyword) =>
@@ -1203,6 +1348,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.dealtDamageToDefendingHeroThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, .addDefense amount)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | _ => none
@@ -1212,111 +1359,18 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
     if base.abilitiesLost then []
     else
       let enabled := modifiers.filterMap fun (condition, op) =>
-        let applies : Bool := match condition with
-          | .lessLifeThanOpponent =>
-            ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
-          | .additionalCostPaid => s.additionalCostPaidForCard id
-          | .banishedForPlayMatches filter minimum =>
-            decide (minimum ≤ (s.effectCostBanishedForCard id).countP (cardFaceMatches filter))
-          | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
-          | .defendingWeaponAttack =>
-            s.combat.any fun chain =>
-              chain.links.any (fun link => link.defending.contains id && link.attackLki.types.contains .weapon)
-          | .playedFromArsenal =>
-            s.stackPlayFromArsenal id || s.combat.any fun chain =>
-              chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
-          | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
-          | .drewCardThisTurn => !base.types.contains .weapon && s.drewCardThisTurn.contains base.controller
-          | .auraActivityThisTurn =>
-            s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .playedFromBanished => s.playedCardFromBanished id
-          | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
-          | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
-          | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
-          | .controlledChainLinksGe supertype minimum =>
-            ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
-              decide (minimum ≤ s.controlledChainLinkCount base.controller supertype)
-          | .precedingAttackHit =>
-            (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
-          | .controlledPermanentCountGe filter count =>
-            decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
-              ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
-          | .and_ (.controlledPermanentCountGe left a) (.controlledPermanentCountGe right b) =>
-            ((activationArenaZones s).flatMap s.zone).contains id &&
-              decide (a ≤ s.visibleControlledPermanentCount base.controller left) &&
-              decide (b ≤ s.visibleControlledPermanentCount base.controller right)
-          | .zoneCountGe .controller .pitch filter count =>
-            let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
-              (s.objectFace? id).any (cardFaceMatches filter)
-            decide (count ≤ matching) && !base.types.contains .weapon &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .playedOtherColorThisTurn color =>
-            ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
-              s.playedOtherColorThisTurn base.controller color id
-          | .attackReactionUsedOnLink =>
-            (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              (link.attack == some id || link.defending.contains id) && link.attackReactionUsed)
-          | .attackReactionsAtLeast minimum =>
-            (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && decide (minimum ≤ link.attackReactionCount))
-          | .attackingMarkedHero =>
-            (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && link.targetsHero && isPlayerMarked s link.defender)
-          | .controllerInfected =>
-            (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && s.isInfected base.controller)
-          | .activeDefenderInfected =>
-            (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && link.targetsHero && s.isInfected link.defender)
-          | .transcendedThisTurn =>
-            s.transcendedThisTurn.contains base.controller &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .chargedColorForPlay color => s.chargedColorForCard id == some color
-          | .chargedThisTurn =>
-            s.chargedThisTurn.contains base.controller &&
-              ((s.zone .stack).contains id ||
-                s.combat.any (fun chain => chain.links.any (·.attack == some id)))
-          | .banishedSixPowerThisTurn =>
-            s.banishedSixPowerThisTurn.contains base.controller &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .chainLinkAtLeast minimum =>
-            s.combat.any fun chain =>
-              chain.links.any (fun link => link.attack == some id && decide (minimum ≤ link.linkId.n))
-          | .crowdResponseThisTurn response =>
-            s.crowdResponsesThisTurn.contains (base.controller, response) &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .intimidatedOpponentThisTurn =>
-            s.intimidatedOpponentsThisTurn.contains base.controller &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .attacksReceivedThisTurn minimum =>
-            ((activationArenaZones s).flatMap s.zone).contains id &&
-              decide (minimum ≤ s.attackRecipientsThisTurn.count base.controller)
-          | .itemDestroyedThisTurn =>
-            s.itemsDestroyedThisTurn.contains base.controller &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
-          | .discardedSixPowerThisTurn =>
-            base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&
-              ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
-          | .pitchedMatchingThisTurn filter =>
-            ((activationArenaZones s).flatMap s.zone).contains id && s.pitchedMatchingThisTurn base.controller filter
-          | .not_ (.pitchedMatchingThisTurn filter) =>
-            ((activationArenaZones s).flatMap s.zone).contains id && !s.pitchedMatchingThisTurn base.controller filter
-          | .lastDiscardedMatches filter =>
-            (s.discardedCardForPlay id).any (cardFaceMatches filter)
-          | .nonAttackActionPlayedThisTurn =>
-            s.nonAttackActionsThisTurn.contains base.controller &&
-              s.combat.any fun chain => chain.links.any (·.attack == some id)
-          | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero id
-          | .dealtArcaneDamageThisTurn opposingHeroOnly =>
-            ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
-              s.hasDealtArcaneDamage base.controller opposingHeroOnly
-          | _ => false
-        if applies then some op else none
+        if applies base condition then some op else none
       let firstId := effects.foldl (fun next effect => max next (effect.id + 1)) 0
       enabled.zipIdx.map fun (op, index) =>
         { id := firstId + index, source := id, controller := base.controller,
           target := .obj id, op, duration := .whileSourceInArena, timestamp := obj.timestamp }
+
+/-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
+def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
+    (face : CardFace) (effects : List ContinuousEffect) : List ContinuousEffect :=
+  let isAttacking (_ : Unit) : Bool :=
+    (s.zone .combatChain).contains id && (s.combat.any fun chain => chain.links.any (·.attack == some id))
+  materializeConditionalSelfStatics id obj face effects isAttacking (s.conditionalSelfStaticApplies id obj)
 
 /-- Apply keywords granted by tokens underneath this object (CR 3.0.14, 8.4.5). -/
 def materialKeywords (s : GameState) (object : Object) : List KeywordInst :=

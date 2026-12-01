@@ -190,6 +190,8 @@ inductive TargetKind where
   | weaponAttack
   /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
   | anyAttack
+  /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/
+  | activeAttackingCard
   /-- A weapon permanent controlled by a player. -/
   | weapon (p : PlayerRef)
   /-- A weapon permanent without a controller requirement. -/
@@ -290,6 +292,8 @@ inductive NumExpr where
   | soulCount (p : PlayerRef)
   /-- Number of cards currently in player `p`'s Banished zone (MON: Shadow / Chane / Levia). -/
   | banishedCount (p : PlayerRef)
+  /-- Number of non-attack action cards the indicated player paid to play this turn. -/
+  | nonAttackCardsPlayedThisTurn (p : PlayerRef)
   /-- Arcane damage dealt by the controller to a hero this turn. -/
   | arcaneDamageDealtTo (p : PlayerRef)
   /-- Resolved arcane damage dealt by the current effect source this turn. -/
@@ -486,6 +490,8 @@ inductive Condition where
   | beatenChestThisTurn
   /-- Source card was played from the banished zone (MON: Shadow / Chane). -/
   | playedFromBanished
+  /-- The controller successfully played a card from a banished zone this turn. -/
+  | playedFromBanishmentThisTurn
   /-- The source card occupied a defending position on this combat chain (CR 7.0.5). -/
   | defendedOnThisChain
   /-- The attack was played outside hand and arsenal or put directly on the chain (CR 7.1.1). -/
