@@ -361,6 +361,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
   | .opposingTurn => s.active.any (· != ctrl)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
+  | .moreLifeThanOpponentWithTalent talent =>
+    s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&
+      0 < s.lifeOf player && s.lifeOf player < s.lifeOf ctrl
+  | .sourceInBanished => (s.zone (.player ctrl .banished)).contains src
   | .sourceDefenseAtLeast minimum =>
     (s.characteristics src).any fun chars =>
       chars.defense.any (fun defense => decide (Int.ofNat minimum ≤ defense))
@@ -4202,6 +4206,31 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       searchesDeck := false
       banishingPlayer := some ctrl }
     (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some choice)])
+  | .banishGraveyardActionsForArcane amount owner =>
+    let opponents := s.turnOrder.filter fun player => player != ctrl && 0 < s.lifeOf player &&
+      !(s.zone (.player player .graveyard)).isEmpty
+    let selection (player : PlayerId) :=
+      let candidates := (s.zone (.player player .graveyard)).filter fun id => (s.obj? id).any (!·.faceDown)
+      let choice : DeckSearchChoice := {
+        destination := .player player .banished, reveal := false, mayFail := true,
+        shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl,
+        banishedActionPairDamage := some (src, amount) }
+      if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 2 candidates [] false (some choice)]
+    let frames : List Frame := match owner, opponents with
+      | some player, _ => if opponents.contains player then selection player else []
+      | none, [] => []
+      | none, [player] => selection player
+      | none, _ => [.chooseModal ctrl src false env (opponents.map fun player =>
+          .prim (.banishGraveyardActionsForArcane amount (some player)))]
+    (s, [], frames)
+  | .prepareBanishedAttackAgainstTalent filter talent power =>
+    let zone := Zone.player ctrl .banished
+    let candidates := (s.zone zone).filter fun id =>
+      (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
+    let choice : DeckSearchChoice := {
+      destination := zone, reveal := false, mayFail := false, shuffleAfter := false,
+      searchesDeck := false, banishedAttackPower := some (src, talent, power) }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .banishAttackAndDefendingCards link =>
     let (after, events) := banishManyObjs s ctrl false (attackAndDefendingCards s src link)
     (after, events, [])
@@ -4897,7 +4926,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                hp, hmeta.1, hmeta.2⟩
   | banishFromSoul pref n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
-  | banishChosenSoulCard _ _ | banishChosenGraveyardCard => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
+  | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishCardToPlay ref =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishUntilPowerOrDefeat minimum =>
@@ -5523,7 +5553,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := banishManyObjs_ttr (evalPlayerRef s ctrl pref) false
       ((s.zone (.player (evalPlayerRef s ctrl pref) .soul)).take n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishChosenSoulCard _ _ | banishChosenGraveyardCard => exact ⟨rfl, rfl, id⟩
+  | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
+  | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨rfl, rfl, id⟩
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -6092,17 +6123,21 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let extra := if choices.isEmpty then [] else
       [.chooseDiscard player 1 choices [] (some ⟨ctrl, src, fromArsenal, env, classify, ifMatches, otherwise⟩)]
     ({ s with pending := extra ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
-  | .banishChosen pref zone optional classify ifMatches otherwise :: more =>
+  | .banishChosen pref zone optional classify ifMatches otherwise eligible :: more =>
     let player := evalPlayerRef s ctrl pref
-    let candidates := if zone == .hand || zone == .arsenal then
-        ((zoneOfRef player zone).map s.zone).getD []
+    let publicZone := zone == .soul || zone == .graveyard
+    let chooser := if publicZone then ctrl else player
+    let candidates := if zone == .hand || zone == .arsenal || publicZone then
+        ((zoneOfRef player zone).map s.zone).getD [] |>.filter fun id =>
+          (!publicZone || (s.obj? id).any (!·.faceDown)) &&
+            (eligible == .any || (s.objectFace? id).any (cardFaceMatches eligible))
       else []
     let follow := if candidates.isEmpty then [] else
       let choice : DeckSearchChoice :=
         { destination := .player player .banished, reveal := false, mayFail := optional,
           shuffleAfter := false, searchesDeck := false,
           banishContinuation := some ⟨ctrl, src, fromArsenal, env, classify, ifMatches, otherwise⟩ }
-      [.chooseShuffleCards player 1 candidates [] false (some choice)]
+      [.chooseShuffleCards chooser 1 candidates [] false (some choice)]
     ({ s with pending := follow ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
   | .destroyPermanentChoice player filter optional ifDestroyed otherwise controller :: more =>
     let chooser := evalPlayerRef s ctrl player
@@ -6166,7 +6201,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
@@ -6209,7 +6244,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
@@ -6253,7 +6288,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ =>
@@ -6299,7 +6334,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ =>

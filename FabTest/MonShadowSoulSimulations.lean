@@ -86,14 +86,10 @@ private def plunderScenario (attack : CardDef) (hit hasSoul : Bool) (bonus : Int
 #guard plunderScenario FabCards.MON.MON_207_Y true false (-1) == some true
 #guard plunderScenario FabCards.MON.MON_206_R true true 0 false == some true
 
--- MON212–MON214 grant temporary permission to one face-up banished attack
--- that meets the printed cost limit. Only a Light defender supplies the bonus.
-private def spewScenario (limit : Nat) (light validCost hidden : Bool) : Option Bool := do
-  let spell : CardDef :=
-    { id := ⟨"simulation-banished-attack-permission"⟩
-      front := { name := "Test banished attack permission action", types := [.action],
-                 keywords := [.goAgain], defense := some 2
-                 cost := some { actionPoints := 1, resources := 2 } } }
+private def chooseBanish (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+
+-- Only the selected face-up attack receives play permission. The bonus depends on the actual recipient.
+private def spewScenario (spell : CardDef) (limit : Nat) (light validCost hidden : Bool) : Option Bool := do
   let attack := strike "Test candidate for play permission" 3 (if validCost then limit else limit + 1)
   let hero : CardDef :=
     { id := ⟨"simulation-talent-hero"⟩
@@ -102,42 +98,28 @@ private def spewScenario (limit : Nat) (light validCost hidden : Bool) : Option 
   let (withSpell, id) ← placeInHand (table [spell, attack, hero]) payer spell
   let (withTarget, candidate) ← placeCard withSpell payer .banished attack
   let (withDecoy, decoy) ← placeCard withTarget payer .banished attack
-  let (ready, defender) ← placeCard withDecoy opponent .hero hero
+  let (ready, _) ← placeCard withDecoy opponent .hero hero
   let obscured := updateSingleObject ready candidate (fun o => { o with faceDown := hidden })
-  let resolved ← runActions obscured (play id :: passBoth)
-  let filter := { CardFilter.attackAction with maxCost := some limit }
-  let qualifies := (resolved.obj? candidate).any (fun o => !o.faceDown) &&
-    (resolved.objectFace? candidate).any (cardFaceMatches filter)
-  let permission : ContinuousEffect :=
-    { id := resolved.nextTimestamp, source := candidate, controller := payer, target := .obj candidate
-      op := .allowBanishedPlay none, duration := .thisTurn, timestamp := ⟨resolved.nextTimestamp⟩ }
-  let armed := if qualifies then { resolved with activeEffects := permission :: resolved.activeEffects } else resolved
-  let eligible := (legalActions armed).contains (play candidate)
-  if !eligible then
-    return !validCost || hidden
+  let prompt ← runActions obscured (play id :: passBoth)
+  if !validCost || hidden then
+    return !(legalActions prompt).contains (chooseBanish (some candidate)) &&
+      !(legalActions prompt).contains (play candidate)
   else
-    let attacking ← runActions armed (play candidate :: passBoth)
-    let link ← attacking.combat.bind CombatChain.activeLink?
-    let source ← link.attack
-    let attacksLight := link.defender == opponent &&
-      (attacking.characteristics defender).any (·.supertypes.contains (.talent .light))
-    let boosted := if attacksLight then
-        applyChainLinkMod attacking payer source [] (.obj .currentAttack) (.addPower (.const 2)) .thisChainLink
-      else attacking
-    let defending ← runActions boosted passBoth
-    let live ← defending.combat.bind CombatChain.activeLink?
+    let armed ← runActions prompt [chooseBanish (some candidate), chooseBanish none]
+    let defending ← runActions armed (play candidate :: (passBoth ++ passBoth))
+    let link ← defending.combat.bind CombatChain.activeLink?
     let hit ← combatDamage defending
-    return !hidden && validCost && !(legalActions resolved).contains (play candidate) &&
+    return !(legalActions prompt).contains (chooseBanish none) &&
       !(legalActions armed).contains (play decoy) &&
       !(legalActions (armed.expireEffects .thisTurn)).contains (play candidate) &&
-      (resolved.poolOf payer).resources == 3 && (resolved.poolOf payer).actionPoints == 1 &&
-      (defending.poolOf payer).resources == 3 - limit && attacksLight == light &&
-      linkAttackPower defending live == (if light then 5 else 3) &&
+      (armed.poolOf payer).resources == 3 && (armed.poolOf payer).actionPoints == 1 &&
+      (defending.poolOf payer).resources == 3 - limit &&
+      linkAttackPower defending link == (if light then 5 else 3) &&
       hit.lifeOf opponent == (if light then 15 else 17)
 
-#guard [2, 1, 0].all fun limit =>
-  [true, false].all fun light => [true, false].all fun validCost => [true, false].all fun hidden =>
-    spewScenario limit light validCost hidden == some true
+#guard [(FabCards.MON.MON_212_R, 2), (FabCards.MON.MON_213_Y, 1), (FabCards.MON.MON_214_B, 0)].all
+  fun (spell, limit) => [true, false].all fun light => [true, false].all fun validCost =>
+    [true, false].all fun hidden => spewScenario spell limit light validCost hidden == some true
 
 -- MON215–MON217 finish all Opt decisions before banishing the new top card.
 private def tributeScenario (depth : Nat) (hasDeck : Bool) : Option Bool := do
@@ -181,19 +163,10 @@ private def tributeScenario (depth : Nat) (hasDeck : Bool) : Option Bool := do
   tributeScenario depth deck == some true
 
 
-private def runEffect (state : GameState) (source : ObjId) (effects : List Effect) : Option GameState :=
-  ((advance 64 { state with pending := .run payer source false [] effects :: state.pending } []).toOption).map Prod.fst
-
-private def isLightHero (state : GameState) (player : PlayerId) : Bool :=
-  (state.zone (.player player .hero)).any fun id =>
-    (state.characteristics id).any (·.supertypes.contains (.talent .light))
-
 -- MON218 offers one own graveyard move at resolution and separate optional
 -- moves from the Light defending hero's soul per successful attack.
 private def existenceScenario (light ahead takeOwn takeOpponent : Bool) : Option Bool := do
-  let spell : CardDef :=
-    { id := ⟨"simulation-light-hero-soul-interrupt"⟩
-      front := { name := "Test light hero instant", types := [.instant], cost := some {} } }
+  let spell := FabCards.MON.MON_218_B
   let hero : CardDef :=
     { id := ⟨"simulation-soul-target-hero"⟩
       front := { name := "Test opposing hero", types := [.hero], life := some 20, intellect := some 4
@@ -209,33 +182,25 @@ private def existenceScenario (light ahead takeOwn takeOpponent : Bool) : Option
   let (withHeldSpell, marker) ← placeInHand withMoreSoul payer spell
   let (withFirstAttack, first) ← placeInHand withHeldSpell payer attack
   let (ready, second) ← placeInHand withFirstAttack payer attack
-  let announced ← runActions ready [play marker]
-  let [layer] ← some (announced.zone .stack) | none
-  let [ownCandidate] ← some ((announced.zone (.player payer .graveyard)).filter fun id =>
-    (announced.characteristics id).any (·.types.contains .action)) | none
-  let ownAllowed := isLightHero announced opponent && announced.lifeOf payer > announced.lifeOf opponent
-  let trigger := Effect.may (.prim (.banish (.declared ownCandidate) false)) .nop
-  let offered ← if ownAllowed then runEffect announced layer [trigger] else some announced
-  let paying ← if ownAllowed then runActions offered [⟨.player payer, .pickMay takeOwn⟩] else some offered
-  let prepared ← runActions paying passBoth
+  let offered ← runActions ready (play marker :: passBoth)
+  let ownAllowed := light && ahead
+  let prepared ← if ownAllowed then
+      runActions offered (if takeOwn then [chooseBanish (some own), chooseBanish none] else [chooseBanish none])
+    else some offered
   let strikeOnce (state : GameState) (id : ObjId) : Option GameState := do
     let defending ← runActions state (play id :: (passBoth ++ passBoth))
     let damaged ← combatDamage defending
-    let link ← damaged.combat.bind CombatChain.activeLink?
-    let source ← link.attack
-    let targets := damaged.zone (.player link.defender .soul)
-    let withTrigger ← if link.hit && isLightHero damaged link.defender && !targets.isEmpty then do
-      let selected ← targets.head?
-      let move := Effect.prim (.banish (.declared selected) false)
-      let loss := Effect.prim (.loseLife (.seated link.defender) (.const 1))
-      let waiting ← runEffect damaged source [.may move loss]
-      runActions waiting [⟨.player payer, .pickMay takeOpponent⟩]
+    let withTrigger ← if light then do
+      let waiting ← resolveSingleTrigger damaged
+      let selected ← (waiting.zone (.player opponent .soul)).head?
+      runActions waiting (if takeOpponent then [chooseBanish (some selected), chooseBanish none]
+        else [chooseBanish none])
       else some damaged
     runActions withTrigger passBoth
   let one ← strikeOnce prepared first
   let two ← strikeOnce one second
   let moved := light && takeOpponent
-  return ownAllowed == (light && ahead) && ownCandidate == own &&
+  return (legalActions offered).contains (chooseBanish (some own)) == ownAllowed &&
     (prepared.locate own).isNone == (ownAllowed && takeOwn) &&
     (two.locate reserve) == some (.player opponent .graveyard) &&
     (two.zone (.player opponent .soul)).length == (if moved then 0 else 2) &&
@@ -247,26 +212,12 @@ private def existenceScenario (light ahead takeOwn takeOpponent : Bool) : Option
     existenceScenario light ahead takeOwn takeOpponent == some true
 
 
-private def startAllyAttack (state : GameState) (ally : ObjId) : Option GameState := do
-  let chainReady := state.combat.all (·.step == .resolution)
-  if !canAttackWithAlly state payer ally || !state.canTakeAction payer || !chainReady ||
-      state.activatedThisTurn.contains (ally, 0) then none else
-    let paid ← spendAssetCost state payer { actionPoints := 1 }
-    let proxy : Object :=
-      { kind := .attackProxy ally (some (captureLki paid ally payer)), owner := payer, controller := payer
-        timestamp := ⟨paid.nextTimestamp⟩ }
-    let (stacked, source) ← addObject paid .stack proxy .top
-    let pending := Frame.combatStep .attack source :: stacked.pending
-    let declared := { stacked with pending, activatedThisTurn := (ally, 0) :: stacked.activatedThisTurn }
-    ((advance 64 declared []).toOption).map Prod.fst
+private def allyAttack (id : ObjId) : Action := ⟨.player payer, .activateAbility id 0⟩
 
 -- MON219–MON220 share an ally attack lifecycle. They differ in the optional
 -- hand/soul moves and the condition that grants Go Again.
 private def allyScenario (usesPayment hasSoul takePayment takeSoul : Bool) : Option Bool := do
-  let token : CardDef :=
-    { id := ⟨"simulation-shadow-demon-ally"⟩
-      front := { name := "Test Shadow demon ally", types := [.token], subtypes := [.ally, .demon]
-                 supertypes := [.talent .shadow], life := some 6, power := some 6 } }
+  let token := if usesPayment then FabCards.MON.MON_219 else FabCards.MON.MON_220
   let offering := strike "Test Shadow ally payment" 3 0
   let payment := { offering with front := { offering.front with supertypes := [.talent .shadow] } }
   let ordinary := strike "Test generic ally payment" 3 0
@@ -279,28 +230,20 @@ private def allyScenario (usesPayment hasSoul takePayment takeSoul : Bool) : Opt
   let (withOrdinary, ineligible) ← placeInHand holding payer ordinary
   let (withOwnSoul, ourSoul) ← placeCard withOrdinary payer .soul ordinary
   let armed ← if hasSoul then (placeCard withOwnSoul opponent .soul ordinary).map Prod.fst else some withOwnSoul
-  let attacking ← startAllyAttack armed ally
+  let attacking ← runActions armed (allyAttack ally :: passBoth)
   let link ← attacking.combat.bind CombatChain.activeLink?
-  let source ← link.attack
-  let targets := (attacking.zone (.player payer .hand)).filter fun card =>
-    (attacking.characteristics card).any (·.supertypes.contains (.talent .shadow))
-  let [chosen] ← some targets | none
-  let mayPay := Effect.may (.prim (.banish (.declared chosen) false)) .nop
-  let withPayment ← if usesPayment then do
-      let asked ← runEffect attacking source [mayPay]
-      runActions asked [⟨.player payer, .pickMay takePayment⟩]
-    else some attacking
-  let paid := (withPayment.locate chosen).isNone
-  let moved ← if paid && !((withPayment.zone (.player link.defender .soul)).isEmpty) then do
-      let id ← (withPayment.zone (.player link.defender .soul)).head?
-      let offered ← runEffect withPayment source [.may (.prim (.banish (.declared id) false)) .nop]
-      runActions offered [⟨.player payer, .pickMay takeSoul⟩]
-    else some withPayment
-  let continued := !usesPayment && !((moved.zone (.player link.defender .soul)).isEmpty)
-  let adjusted := if continued then
-      applyChainLinkMod moved payer source [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
-    else moved
-  let defending ← runActions adjusted passBoth
+  let (moved, rejectedOrdinary) ← if usesPayment then do
+      let asked ← resolveSingleTrigger attacking
+      let rejected := !(legalActions asked).contains (chooseBanish (some ineligible))
+      let paid ← runActions asked (if takePayment then [chooseBanish (some selected), chooseBanish none]
+        else [chooseBanish none])
+      let result ← if takePayment && hasSoul then do
+        let soul ← (paid.zone (.player opponent .soul)).head?
+        runActions paid (if takeSoul then [chooseBanish (some soul), chooseBanish none] else [chooseBanish none])
+        else some paid
+      some (result, rejected)
+    else some (attacking, true)
+  let defending ← runActions moved passBoth
   let combat ← combatDamage defending
   let resolved ← runActions combat passBoth
   let closed ← runActions resolved passBoth
@@ -312,14 +255,14 @@ private def allyScenario (usesPayment hasSoul takePayment takeSoul : Bool) : Opt
   let nextTurn := { funded with
     phase := .actionPhase, pending := [.priority payer 0], turn := cleanup.turn + 2 }
   let tookSoul := usesPayment && takePayment && hasSoul && takeSoul
-  return link.attackSource == some ally && paid == (usesPayment && takePayment) &&
-    chosen == selected && !(targets.contains ineligible) && (moved.zone (.player payer .soul)) == [ourSoul] &&
+  return link.attackSource == some ally && (moved.locate selected).isNone == (usesPayment && takePayment) &&
+    rejectedOrdinary && (moved.zone (.player payer .soul)) == [ourSoul] &&
     (moved.zone (.player opponent .banished)).length == (if tookSoul then 1 else 0) &&
     (moved.zone (.player opponent .soul)).length == (if hasSoul && !tookSoul then 1 else 0) &&
     combat.lifeOf opponent == 14 && (closed.poolOf payer).resources == 5 &&
     (closed.poolOf payer).actionPoints == (if !usesPayment && hasSoul then 2 else 1) &&
-    (startAllyAttack closed ally).isNone && (startAllyAttack nextTurn ally).isSome &&
-    (startAllyAttack { armed with active := some opponent } ally).isNone &&
+    !(legalActions closed).contains (allyAttack ally) && (legalActions nextTurn).contains (allyAttack ally) &&
+    !(legalActions { armed with active := some opponent }).contains (allyAttack ally) &&
     (injured.obj? ally).bind (·.life) == some 4 && (healed.obj? ally).bind (·.life) == some 6 &&
     (destroyed.zone (.player payer .permanent)).isEmpty
 

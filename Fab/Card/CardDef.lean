@@ -52,6 +52,10 @@ inductive PlayRequirement where
   | controlsNamedArenaObject (names : List String)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
+  /-- Require this many face-up Blood Debt cards currently in the player's banished zone. -/
+  | banishedBloodDebtAtLeast (count : Nat)
+  /-- Require this many cards with Blood Debt to have been played this turn. -/
+  | playedBloodDebtAtLeast (count : Nat)
   /-- The player discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
   /-- The controller has attacked with a weapon this turn. -/

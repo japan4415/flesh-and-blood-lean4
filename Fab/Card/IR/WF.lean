@@ -221,7 +221,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ => p.wfBool numSlots
   | .banishChosenSoulCard p _ => p.wfBool numSlots
-  | .banishChosenGraveyardCard => true
+  | .banishChosenGraveyardCard | .prepareBanishedAttackAgainstTalent _ _ _ => true
+  | .banishGraveyardActionsForArcane _ owner => owner.isNone
   | .banishTopDeck p _ _ => p.wfBool numSlots
   | .banishFromGraveyard p _ _ => p.wfBool numSlots
 
@@ -252,8 +253,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onCombatClose body | .onAttackHitThisTurn _ body
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
-  | .banishChosen p zone _ _ ifMatches otherwise =>
-    (zone == .hand || zone == .arsenal) && p.wfBool numSlots &&
+  | .banishChosen p zone _ _ ifMatches otherwise _ =>
+    (zone == .hand || zone == .arsenal || zone == .soul || zone == .graveyard) && p.wfBool numSlots &&
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX

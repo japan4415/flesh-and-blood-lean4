@@ -298,6 +298,8 @@ structure BoardSnapshot where
   nonAttackActionsThisTurn : List PlayerId := []
   /-- Controller for each attack action card paid for during the turn. -/
   attackActionCardsPlayedThisTurn : List PlayerId := []
+  /-- One entry per paid play of a card with Blood Debt during this turn. -/
+  bloodDebtCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
@@ -440,6 +442,8 @@ structure GameState where
   nonAttackActionsThisTurn : List PlayerId := []
   /-- Controller for each attack action card paid for during the turn. -/
   attackActionCardsPlayedThisTurn : List PlayerId := []
+  /-- One entry per paid play of a card with Blood Debt during this turn. -/
+  bloodDebtCardsPlayedThisTurn : List PlayerId := []
   /-- Each player's names of cards played this turn (CR 5.1.10). -/
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
@@ -936,6 +940,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
+    bloodDebtCardsPlayedThisTurn := s.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     auraActivityThisTurn := s.auraActivityThisTurn
     tokensCreatedThisTurn := s.tokensCreatedThisTurn
@@ -1000,6 +1005,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn
+    bloodDebtCardsPlayedThisTurn := snap.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     auraActivityThisTurn := snap.auraActivityThisTurn
     tokensCreatedThisTurn := snap.tokensCreatedThisTurn
@@ -1612,6 +1618,11 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars
   | _, _ => none
+
+/-- Check the talent of the player's live hero. -/
+def heroHasTalent (s : GameState) (player : PlayerId) (talent : Talent) : Bool :=
+  (s.zone (.player player .hero)).any fun hero =>
+    (s.characteristics hero).any fun chars => chars.types.contains .hero && chars.supertypes.contains (.talent talent)
 
 /-- Check live power in the controller's pitch zone against this object's base power. -/
 def pitchPowerExceedsBase (s : GameState) (controller : PlayerId) (id : ObjId) : Bool :=

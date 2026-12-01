@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,256 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,247 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -47,20 +47,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_091_R` | MON091 | Phantasmaclasm | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
 | `MON_157_Y` | MON157 | Dimenxxional Crossroads | `todo` |
-| `MON_158_B` | MON158 | Invert Existence | `todo` |
 | `MON_183_R` | MON183 | Seeds of Agony | `todo` |
 | `MON_184_Y` | MON184 | Seeds of Agony | `todo` |
 | `MON_185_B` | MON185 | Seeds of Agony | `todo` |
-| `MON_189_B` | MON189 | Doomsday | `todo` |
-| `MON_190_B` | MON190 | Eclipse | `todo` |
-| `MON_192_R` | MON192 | Guardian of the Shadowrealm | `todo` |
 | `MON_198_B` | MON198 | Soul Harvest | `todo` |
 | `MON_199_R` | MON199 | Soul Reaping | `todo` |
-| `MON_212_R` | MON212 | Spew Shadow | `todo` |
-| `MON_213_Y` | MON213 | Spew Shadow | `todo` |
-| `MON_214_B` | MON214 | Spew Shadow | `todo` |
-| `MON_218_B` | MON218 | Eclipse Existence | `todo` |
-| `MON_219` | MON219 | Blasmophet, the Soul Harvester | `todo` |
 | `MON_229` | MON229 | Dread Scythe | `todo` |
 | `MON_231_R` | MON231 | Sonata Arcanix | `todo` |
 | `MON_245_R` | MON245 | Exude Confidence | `todo` |

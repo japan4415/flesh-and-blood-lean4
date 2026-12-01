@@ -1279,6 +1279,55 @@ def MON_196_Y : CardDef := { consumingAftermath MON_196_Y_meta with status := .f
 /-- Consuming Aftermath, blue. -/
 def MON_197_B : CardDef := { consumingAftermath MON_197_B_meta with status := .full }
 
+/-- Invert Existence can be played from banishment and checks which cards actually moved. -/
+def MON_158_B : CardDef := { WTR.draftCard MON_158_B_meta [.static_ none .self_ .playableFromBanished]
+  (some { body := .prim (.banishGraveyardActionsForArcane 2) }) with status := .full }
+
+/-- Blasmophet can spend a Shadow card to banish a card from the defending hero's soul. -/
+def MON_219 : CardDef := { WTR.draftCard MON_219_meta [
+  .activated .action true { actionPoints := 1 } [] none false { body := .prim .allyAttack },
+  .triggered .onAttack false none none {
+    body := .banishChosen .controller .hand true .any
+      (.prim (.banishChosenSoulCard .defendingHero true)) .nop { supertypes := [.talent .shadow] } } ]
+  with status := .full }
+
+/-- Doomsday requires six Blood Debt cards currently in the caster's banishment. -/
+def MON_189_B : CardDef :=
+  let base := WTR.draftCard MON_189_B_meta [] (some { body := .prim (.createToken .controller MON_219.id 1) })
+  { base with front := { base.front with playRequirement := some (.banishedBloodDebtAtLeast 6) }, status := .full }
+
+/-- Eclipse counts cards already played with Blood Debt and creates Ursur. -/
+def MON_190_B : CardDef :=
+  let base := WTR.draftCard MON_190_B_meta [.static_ none .self_ .playableFromBanished]
+    (some { body := .prim (.createToken .controller MON_220.id 1) })
+  { base with front := { base.front with playRequirement := some (.playedBloodDebtAtLeast 6) }, status := .full }
+
+/-- Guardian of the Shadowrealm returns to hand by activating from face-up banishment. -/
+def MON_192_R : CardDef := { WTR.draftCard MON_192_R_meta [
+  .activated .action false { resources := 2 } [] (some .sourceInBanished) false {
+    body := .prim (.moveCard .self_ .hand .top true) } ] with status := .full }
+
+/-- Spew Shadow grants permission to one chosen attack and power against a Light hero. -/
+def spewShadow (base : CardDef) (limit : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with maxCost := some limit }
+  WTR.draftCard base [] (some { body := .prim (.prepareBanishedAttackAgainstTalent filter .light 2) })
+
+/-- Spew Shadow, red. -/
+def MON_212_R : CardDef := { spewShadow MON_212_R_meta 2 with status := .full }
+
+/-- Spew Shadow, yellow. -/
+def MON_213_Y : CardDef := { spewShadow MON_213_Y_meta 1 with status := .full }
+
+/-- Spew Shadow, blue. -/
+def MON_214_B : CardDef := { spewShadow MON_214_B_meta 0 with status := .full }
+
+/-- Eclipse Existence watches hits on Light heroes and checks their relative life at resolution. -/
+def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .seqL [
+  .onAttackHitThisTurn { hitsHero := true, defenderTalent := some .light, controllerOnly := false, once := false }
+    (.banishChosen .defendingHero .soul true .any (.prim (.loseLife .defendingHero (.const 1))) .nop),
+  .ifThen (.moreLifeThanOpponentWithTalent .light)
+    (.banishChosen .controller .graveyard true .any .nop .nop { types := [.action] }) .nop ] }) with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -1298,6 +1347,7 @@ def overrides : List CardDef :=
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
   MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B, MON_186, MON_188,
   MON_195_R, MON_196_Y, MON_197_B,
+  MON_158_B, MON_189_B, MON_190_B, MON_192_R, MON_212_R, MON_213_Y, MON_214_B, MON_218_B, MON_219,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,
