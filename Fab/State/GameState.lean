@@ -1548,6 +1548,21 @@ def materialKeywords (s : GameState) (object : Object) : List KeywordInst :=
         | .static_ none .self_ (.materialKeyword keyword) => some keyword
         | _ => none
 
+/-- Read keyword losses granted to owned cards by a functional hero during the end phase. -/
+def ownedEndPhaseKeywordLosses (s : GameState) (owner : PlayerId) : List KeywordInst :=
+  if s.phase != .endPhase || !s.banishedSixPowerThisTurn.contains owner then [] else
+    (s.zone (.player owner .hero)).flatMap fun id =>
+      match s.obj? id, s.copiableObjectFace? id with
+      | some hero, some face =>
+        let live := evalCharacteristics s.activeEffects hero face id
+        if hero.faceDown || live.abilitiesLost || live.controller != owner ||
+            !live.types.contains .hero then []
+        else face.abilities.filterMap fun
+          | .static_ (some .banishedSixPowerThisTurn) .self_ (.loseOwnedKeywordAtEndPhase keyword) =>
+            some keyword
+          | _ => none
+      | _, _ => []
+
 /-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
 def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
   match s.obj? id, s.declaredCardDefOf? id with
@@ -1582,6 +1597,9 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
         then none else some effect
       | _, _ => some effect) ++ classes ++ s.arenaDefenseEffects id
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id
+    let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
+    let chars := { chars with keywords := if lost.isEmpty then chars.keywords
+        else chars.keywords.filter (!lost.contains ·) }
     if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars

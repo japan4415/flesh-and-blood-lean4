@@ -90,6 +90,13 @@ def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : Li
         some (kind, s.boostsThisTurn.count controller)
       | _ => none).getD []
 
+/-- A moving object exposes its properties if it is public at either end (CR 3.0.7a). -/
+def publicDuringMove (src : Zone) (wasFaceDown faceDown : Bool) : Bool :=
+  let privateOrigin := match src with
+    | .player _ .hand | .player _ .deck | .player _ .inventory => true
+    | _ => wasFaceDown
+  !faceDown || !privateOrigin
+
 /-- Move `id` to `dst` at `pos` (with optional `faceDown` state on boundary crossing).
 Returns the updated state and resulting `ObjId`. Preserves `ObjId` and transient state when both
 source and normalized destination are Arena zones (CR 3.0.9). -/
@@ -132,11 +139,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         | _ => s.instantsEnteredGraveyardThisTurn
       let sixPowerThisTurn := match dst with
         | .player player .banished =>
-          let privateOrigin := match src with
-            | .player _ .hand | .player _ .deck | .player _ .inventory => true
-            | _ => o.faceDown
-          -- A move exposes properties if the card is public at either end (CR 3.0.7a).
-          if (!faceDown || !privateOrigin) && o.kind.isCard && !s.isSourceAttacking id &&
+          if publicDuringMove src o.faceDown faceDown && o.kind.isCard && !s.isSourceAttacking id &&
               ((s.characteristics id).bind (·.power)).any (fun power => decide (6 ≤ power)) then
             insertUnique player s.banishedSixPowerThisTurn
           else s.banishedSixPowerThisTurn

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,279 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,267 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -45,14 +45,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_089` | MON089 | Phantasmal Footsteps | `todo` |
 | `MON_090` | MON090 | Dream Weavers | `todo` |
 | `MON_091_R` | MON091 | Phantasmaclasm | `todo` |
-| `MON_119` | MON119 | Levia, Shadowborn Abomination | `todo` |
-| `MON_120` | MON120 | Levia | `todo` |
-| `MON_122` | MON122 | Hooves of the Shadowbeast | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
-| `MON_125_R` | MON125 | Shadow of Blasmophet | `todo` |
-| `MON_138_R` | MON138 | Deadwood Rumbler | `todo` |
-| `MON_139_Y` | MON139 | Deadwood Rumbler | `todo` |
-| `MON_140_B` | MON140 | Deadwood Rumbler | `todo` |
 | `MON_153` | MON153 | Chane, Bound by Shadow | `todo` |
 | `MON_154` | MON154 | Chane | `todo` |
 | `MON_156_B` | MON156 | Shadow of Ursur | `todo` |
@@ -79,11 +72,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_214_B` | MON214 | Spew Shadow | `todo` |
 | `MON_218_B` | MON218 | Eclipse Existence | `todo` |
 | `MON_219` | MON219 | Blasmophet, the Soul Harvester | `todo` |
-| `MON_221` | MON221 | Ravenous Meataxe | `todo` |
-| `MON_222_B` | MON222 | Tear Limb from Limb | `todo` |
-| `MON_223_R` | MON223 | Pulping | `todo` |
-| `MON_224_Y` | MON224 | Pulping | `todo` |
-| `MON_225_B` | MON225 | Pulping | `todo` |
 | `MON_229` | MON229 | Dread Scythe | `todo` |
 | `MON_231_R` | MON231 | Sonata Arcanix | `todo` |
 | `MON_245_R` | MON245 | Exude Confidence | `todo` |

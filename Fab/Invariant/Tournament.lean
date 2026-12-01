@@ -645,7 +645,8 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
   · split at h
     · rename_i p _
       let movedFromHand := payHandSource s p payment.source payment.banishHandSource
-      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2,
+      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
+        (before := some s),
         movedFromHand.2)) = some (paid, events) at h
       split at h
       · cases h
@@ -658,7 +659,7 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
           split
           · exact banishManyObjs_ttr p false selected s
           · exact discardManyObjs_ttr p selected s
-        have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2
+        have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2 (before := some s)
         exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
     · split at h
       · split at h
@@ -993,10 +994,12 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
     finished.2.2.trans (eventFields.2.2.trans fields.2.2)⟩
 
 private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (rest : List Frame) :
-    let ended := beginEndPhase (applyBloodDebt s p).1 p rest
+    let phaseState := { s with phase := .endPhase }
+    let ended := beginEndPhase (applyBloodDebt phaseState p).1 p rest
     ended.turn = s.turn ∧ ended.tournament = s.tournament ∧ (ended.result = none → s.result = none) := by
-  have debt := applyBloodDebt_ttr s p
-  have phase := beginEndPhase_turn_tournament_result (applyBloodDebt s p).1 p rest
+  let phaseState := { s with phase := .endPhase }
+  have debt := applyBloodDebt_ttr phaseState p
+  have phase := beginEndPhase_turn_tournament_result (applyBloodDebt phaseState p).1 p rest
   exact ⟨phase.1.trans debt.1, phase.2.1.trans debt.2.1,
     fun hr => debt.2.2 (phase.2.2.symm.trans hr)⟩
 
@@ -1523,7 +1526,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- endPhaseStart
     rename_i tp rest _
-    let debt := applyBloodDebt s tp
+    let debt := applyBloodDebt { s with phase := .endPhase } tp
     let ending := beginEndPhase debt.1 tp rest
     have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm
     subst hstate

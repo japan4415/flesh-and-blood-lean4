@@ -141,6 +141,8 @@ inductive Trigger where
   | onBanish
   /-- This card was banished from a hand or deck and arrived face up (CR 6.6.5, 8.5.1). -/
   | onBanishedFromHandOrDeck
+  /-- A card with at least this power entered the controller's banished zone (CR 3.0.7a). -/
+  | onCardEnteredBanishedAtPower (minimum : Nat)
   /-- A face-up card matching the filter moved from the controller's deck to their banished zone. -/
   | onDeckCardBanished (filter : CardFilter)
   /-- This source's own effect banishes a face-up card matching any supplied filter. -/
@@ -714,6 +716,8 @@ inductive Prim where
   | banishFromSoul (p : PlayerRef) (n : Nat)
   /-- Choose a card in this player's Soul and banish it face up. -/
   | banishChosenSoulCard (owner : PlayerRef) (mayDecline : Bool)
+  /-- Choose a card from any graveyard during resolution and banish it face up. -/
+  | banishChosenGraveyardCard
   /-- Banish the top `n` cards of player `p`'s deck, optionally face-down (MON: Chane / Levia) (CR 3.3). -/
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
@@ -983,6 +987,10 @@ inductive ContinuousMod where
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- Assign the printed base power of the next played card matching the scope. -/
   | nextPlayedCardBasePower (power : Int)
+  /-- The next matching attack gets an additive bonus equal to its base power when played. -/
+  | nextPlayedCardPowerFromBase
+  /-- Cards owned by the source's controller lose this keyword during the end phase. -/
+  | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
   /-- Defense reactions cannot be played to this card's attack link. -/
   | forbidDefenseReactionsOnAttack
   /-- This card can only defend attacks controlled by a player who drew during this turn. -/

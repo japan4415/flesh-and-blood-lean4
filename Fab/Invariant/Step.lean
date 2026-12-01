@@ -290,7 +290,8 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
   · split at h
     · rename_i p _
       let movedFromHand := payHandSource s p payment.source payment.banishHandSource
-      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2,
+      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
+        (before := some s),
         movedFromHand.2)) = some (paid, events) at h
       split at h
       · cases h
@@ -305,7 +306,8 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
         obtain ⟨hw, ho, hp, hc, hr⟩ := invariant
         have moved : StepPreserves s movedFromHand.1 :=
           ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2)
+        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2
+          (before := some s))
     · split at h
       · split at h
         · split at h
@@ -1953,8 +1955,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- endPhaseStart
     rename_i tp rest _
-    have hbd := applyBloodDebt_inv hwf hok tp
-    cases hba : applyBloodDebt s tp with
+    let phaseState := { s with phase := .endPhase }
+    have hbd := applyBloodDebt_inv (s := phaseState) hwf hok tp
+    change some (beginEndPhase (applyBloodDebt phaseState tp).1 tp rest, (applyBloodDebt phaseState tp).2) =
+      some (s', es) at h
+    cases hba : applyBloodDebt phaseState tp with
     | mk sBd esBd =>
       rw [hba] at h hbd
       dsimp only at h hbd

@@ -591,10 +591,15 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.copiedObjectFace?, h.activeEffects]
   have hattacking : s1.isSourceAttacking id = s2.isSourceAttacking id := by
     simp only [GameState.isSourceAttacking, h.visibleZones .combatChain rfl, h.combat]
+  have hlost : s1.ownedEndPhaseKeywordLosses = s2.ownedEndPhaseKeywordLosses := by
+    funext owner
+    have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
+    simp only [GameState.ownedEndPhaseKeywordLosses, h.phase, h.banishedSixPowerThisTurn,
+      h.visibleZones (.player owner .hero) rfl, hobj, h.copiableObjectFace_eq, h.activeEffects]
   unfold GameState.characteristics
   rw [hmaterial, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking]
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hlost]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
