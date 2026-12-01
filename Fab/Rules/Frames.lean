@@ -40,13 +40,6 @@ def nextInOrder (order : List PlayerId) (p : PlayerId) : PlayerId :=
     if order.isEmpty then p
     else order.getD ((idx + 1) % order.length) p
 
-/-- Whether a weapon zone currently holds a two-handed weapon (CR 3.16). -/
-def GameState.hasTwoHandedEquipped (s : GameState) (p : PlayerId) : Bool :=
-  (s.zone (.player p .weapon)).any fun wid =>
-    match s.cardDefOf? wid with
-    | some c => c.isTwoHanded
-    | none => false
-
 /-- Whether the hero permits a deck card to start in the arena (CR 4.1.5b). -/
 def setupPermanentAllowed (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   card.isDeckCard && ((s.zone (.player p .hero)).head?.bind s.objectFace?).any (fun hero =>
@@ -1302,9 +1295,26 @@ def fragmentEventTriggers (s : GameState) (attack : ObjId)
         ({ trigger with effect := .prim (.dealDamage kind (.seated defender) amount) }, once)
       | _ => (trigger, once)
 
+/-- Collect the source's abilities for a public banish attributable to its own effect (CR 6.6). -/
+def sourceBanishTriggers (before after : GameState) (source : ObjId) (event : Event) :
+    List (PendingTrigger × Bool) := Id.run do
+  let .banished _ card false (some player) := event | return []
+  let some face := after.objectFace? card | return []
+  if !(before.obj? source).any (fun obj => !obj.faceDown) ||
+      !(before.characteristics source).any (fun chars => chars.controller == player && !chars.abilitiesLost) then
+    return []
+  let abilities := ((before.objectFace? source).map (·.abilities)).getD []
+  return matchingCardTriggers before source player false abilities fun trigger condition =>
+    match trigger with
+    | .onThisBanishesCard filters =>
+      filters.any (fun filter => cardFaceMatches filter face) &&
+        condition.all (evalCondition after player source false)
+    | _ => false
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
-    (fromActionOrActivation : Bool := false) (before : Option GameState := none) : GameState :=
+    (fromActionOrActivation : Bool := false) (before : Option GameState := none)
+    (source : Option ObjId := none) : GameState :=
   let history := events.foldl (fun players event =>
     match event with
     | .discarded p id =>
@@ -1321,7 +1331,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       if (s.cards.find? card).any (fun c => c.front.hasSubtype .aura) then
         insertUnique creator players else players
     | none => players) s.auraActivityThisTurn
-  let observed := { s with discardedSixPowerThisTurn := history, auraActivityThisTurn := auraActivity }
+  let creations := events.foldl (fun created event =>
+    match event with
+    | .tokenCreated creator _ card => insertUnique (creator, card) created
+    | _ => created) s.tokensCreatedThisTurn
+  let observed := { s with
+    discardedSixPowerThisTurn := history
+    auraActivityThisTurn := auraActivity
+    tokensCreatedThisTurn := creations }
   let prior := before.getD s
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
@@ -1359,10 +1376,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | _ => []
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event)).getD [] ++
       standard ++ graveyardEntryTriggers s event ++
+      (source.map (fun origin => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   { s with
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := auraActivity
+    tokensCreatedThisTurn := creations
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
@@ -1703,7 +1722,11 @@ def attackLayerFace? (s : GameState) (layerId : ObjId) : Option (CardFace × Boo
   | some (.attackProxy source _) => (s.objectFace? source).map fun face => (face, true)
   | some (.card _ _) | some (.createdCard _) => do
     let face ← s.objectFace? layerId
-    if face.hasType .action && face.hasSubtype .attack then some (announcedFace s layerId face, false) else none
+    if face.hasType .action && face.hasSubtype .attack then
+      let announced := announcedFace s layerId face
+      let supertypes := ((s.characteristics layerId).map (·.supertypes)).getD announced.supertypes
+      some ({ announced with supertypes }, false)
+    else none
   | _ => none
 
 /-- Apply matching attack modifiers after successful payment. Card-cost filters read
@@ -1982,11 +2005,11 @@ def cardAnnouncedArcaneDamage (card : CardDef) (modeIdx : Option Nat) : Bool :=
 
 /-- Bind active arcane damage bonuses to a paid card, retaining them through resolution. -/
 def bindNextArcaneCard (effects : List ContinuousEffect) (p : PlayerId)
-    (source : ObjId) : List ContinuousEffect :=
+    (source : ObjId) (face : CardFace) : List ContinuousEffect :=
   effects.map fun effect =>
     match effect.target, effect.op with
-    | .player player, .addToNextArcaneCard amount =>
-      if effect.controller == p && player == p && !effect.waitsForNextTurn then
+    | .player player, .addToNextArcaneCard amount filter =>
+      if effect.controller == p && player == p && !effect.waitsForNextTurn && cardFaceMatches filter face then
         { effect with target := .obj source, op := .addArcaneDamageFromSource amount }
       else effect
     | _, _ => effect
@@ -2029,16 +2052,32 @@ def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
       if isInstantCard then { paid with instantCardPlayers := insertUnique p paid.instantCardPlayers }
       else paid
 
+/-- Bind pending supertype effects to the successfully played layer (CR 5.1.10, 6.3.2e). -/
+def bindNextPlayedCardSupertypes (s : GameState) (p : PlayerId) (layer : ObjId) :
+    List ContinuousEffect :=
+  s.activeEffects.map fun effect =>
+    match effect.target, effect.op with
+    | .player player, .nextPlayedCardSupertype tag =>
+      if player == p && !effect.waitsForNextTurn then
+        { effect with target := .playTrackedCard layer, op := .addSupertype tag }
+      else effect
+    | _, _ => effect
+
 /-- Finalize a paid layer, then stack triggers queued during play and return priority (CR 5.1.10, 6.6.6). -/
 def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
     (boostPaid : Option Bool := none) (boostBanished : Option CardFace := none)
     (revealedHandCost : Bool := false) : GameState :=
-  let playedAura := (announced.obj? layerId).any (·.kind.isCard) &&
-    (announced.characteristics layerId).any (·.subtypes.contains .aura)
-  let activity := if playedAura then insertUnique p announced.auraActivityThisTurn
-    else announced.auraActivityThisTurn
-  let s := { announced with auraActivityThisTurn := activity }
+  let isCard := (announced.obj? layerId).any (·.kind.isCard)
+  let activeEffects := if isCard then bindNextPlayedCardSupertypes announced p layerId
+    else announced.activeEffects
+  let current := { announced with activeEffects }
+  let face := if isCard then current.characteristics layerId else none
+  let playedAura := face.any (·.subtypes.contains .aura)
+  let tags := (face.map (·.supertypes)).getD []
+  let s := { current with
+    auraActivityThisTurn := if playedAura then insertUnique p current.auraActivityThisTurn else current.auraActivityThisTurn
+    supertypesPlayedThisTurn := tags.foldl (fun seen tag => insertUnique (p, tag) seen) current.supertypesPlayedThisTurn }
   let card := s.cardDefOf? layerId
   let isAttack := card.any (fun c => c.front.hasSubtype .attack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
@@ -2088,7 +2127,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
   let dealsArcane := card.any (cardAnnouncedArcaneDamage · modeIdx)
-  let remainingEffects := if dealsArcane then bindNextArcaneCard remainingEffects p layerId
+  let remainingEffects := if dealsArcane then
+      (card.map fun played => bindNextArcaneCard remainingEffects p layerId
+        (announcedFace s layerId played.front)).getD remainingEffects
     else remainingEffects
   let remainingEffects := remainingEffects.filterMap fun effect =>
     if card.any (fun c => effect.appliesNextInstant p c.front) then
@@ -2277,6 +2318,15 @@ def activationGraveyardResolution (s : GameState) (p : PlayerId)
 
 /-- Bind the attack or weapon referenced in a supported activated modifier. -/
 def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Option Effect
+  | .grant (.obj (.slot 0)) modifier@(.grantTrigger .onHitHero _ _) .thisTurn =>
+    match spec.kind with
+    | .weapon _ | .anyWeapon => some (.grant (.obj (.declared id)) modifier .thisTurn)
+    | _ => none
+  | .grant .defendingCards (.addDefense amount) .thisChainLink =>
+    match spec.kind with
+    | .attackAction | .weaponAttack | .anyAttack =>
+      some (.grant .defendingCards (.addDefense amount) .thisChainLink)
+    | _ => none
   | .grant (.obj (.slot 0)) mod duration =>
     let supported : Bool := match mod with
       | .addPower _ | .grantKeyword _ => duration == .thisTurn || duration == .thisChainLink
@@ -2313,6 +2363,10 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
+  | some .drewCardThisTurn => s.drewCardThisTurn.contains p
+  | some .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
+  | some .activeDefenderInfected =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link => s.isInfected link.defender)
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
@@ -3614,7 +3668,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some ({ s1 with pending := flush ++ rest }, [])
   | .run ctrl src fromArsenal env todo :: rest =>
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
-    some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s), ran.2)
+    some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+      (before := some s) (source := some src), ran.2)
   | .optStep _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .optStep p (n + 1) :: rest =>
@@ -3665,6 +3720,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attackActionCardsPlayedThisTurn := []
       cardNamesPlayedThisTurn := []
       auraActivityThisTurn := []
+      tokensCreatedThisTurn := []
+      supertypesPlayedThisTurn := []
       cardColorsPlayedThisTurn := []
       transcendedThisTurn := []
       arcaneDamageThisTurn := []

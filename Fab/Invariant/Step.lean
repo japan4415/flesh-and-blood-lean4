@@ -258,8 +258,8 @@ theorem sameBoard_preserves {s s' : GameState} (hwf : s.WF) (hok : s.OwnerOk) (h
 
 private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (events : List Event) (fromActionOrActivation : Bool := false)
-    (before : Option GameState := none) :
-    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before) :=
+    (before : Option GameState := none) (source : Option ObjId := none) :
+    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before source) :=
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
 set_option maxHeartbeats 1000000 in
@@ -495,13 +495,15 @@ private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
            GameState.RollbackOk.preserve hrb hcfg.1 hcfg.2 hperm,
            hperm, hcfg.1⟩
 
+set_option maxHeartbeats 600000 in
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
     (discarded : Option CardFace := none) (revealedHandCost : Bool := false) :
     StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
       (revealedHandCost := revealedHandCost)) := by
+  unfold finishPaidPlay
   exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
-    GameState.RollbackOk.of_none rfl, List.Perm.refl _, rfl⟩
+    GameState.RollbackOk.of_none rfl, List.Perm.refl s.physIds, rfl⟩
 
 private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (p : PlayerId) (fusion : FusionSelection) (selected : List ObjId)
@@ -1543,7 +1545,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     rename_i ctrl src fromArsenal env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
-    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest) (before := some s) :=
+    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+        (before := some s) (source := some src) :=
       congrArg Prod.fst h.symm
     subst hs'
     have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
@@ -1553,7 +1556,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
         interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
         GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
     exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
-      ran.2 (resolvingActionOrActivation s rest) (before := some s))
+      ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some src))
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl

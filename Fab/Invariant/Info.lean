@@ -680,6 +680,12 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
         simp only [activationConditionMet, GameState.visibleControlledPermanentCount,
           h.playerCount, hzone, hobj, hface] <;> rfl
+      | activeDefenderInfected =>
+        have infected (player : PlayerId) : s1.isInfected player = s2.isInfected player := by
+          have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+          have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+          simp only [GameState.isInfected, h.visibleZones (.player player .permanent) rfl, hobj, hface]
+        simp only [activationConditionMet, h.combat, infected]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | _ =>
@@ -687,8 +693,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         | rfl
         | simp only [activationConditionMet, hasWeaponHitThisTurn, h.weaponAttackersThisTurn,
             h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
-            h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn,
-            GameState.hasSharpenedSword, h.sharpenedThisTurn]
+            h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn, h.drewCardThisTurn,
+            GameState.hasSharpenedSword, h.sharpenedThisTurn, GameState.defenseReactionPlayedOnLink, h.combat]
   have ha : s1.zone (.player p .arsenal) = s2.zone (.player p .arsenal) :=
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have hturn : canTurnArsenalCardFaceUp s1 p = canTurnArsenalCardFaceUp s2 p := by
@@ -762,7 +768,8 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
     simp only [hasAmbush, h.characteristics_eq id]
   unfold canDefendWith
   rw [h.linkCanAddNonBlockDefense_eq link]
-  rw [hambush, hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha, (h.cardDef_face id).2, h.nameRestricted_eq id]
+  rw [hambush, hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha,
+    (h.cardDef_face id).2, h.nameRestricted_eq id, h.drewCardThisTurn]
   rw [h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide),
       h.linkHasKeyword_eq_of_ne_goAgain link .overpower (by decide)]
 

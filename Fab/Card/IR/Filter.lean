@@ -286,6 +286,10 @@ inductive Condition where
   | cardEnteredBanishedThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
+  /-- The controller created this token in the current turn. -/
+  | createdTokenThisTurn (card : CardId)
+  /-- The controller successfully played a card of this supertype in the current turn. -/
+  | playedSupertypeThisTurn (supertype : Supertype)
   /-- An instant card was put into the controller's graveyard this turn. -/
   | instantEnteredGraveyardThisTurn
   /-- The controller has drawn a card this turn. -/
@@ -346,6 +350,8 @@ inductive Condition where
   | activeDefenderInfected
   /-- The current source has dealt positive arcane damage this turn. -/
   | sourceDealtArcaneDamage
+  /-- Source dealt at least this much actual arcane damage. -/
+  | sourceDealtArcaneAtLeast (amount : Nat)
   /-- Source is defending a weapon attack (Steelblade Shunt). -/
   | defendingWeaponAttack
   /-- The source is defending against an attack with this subtype (CR 7.0.5c). -/
@@ -380,6 +386,8 @@ inductive Condition where
   | dealtArcaneDamageThisTurn (opposingHeroOnly : Bool := false)
   /-- The controller played or activated an attack reaction on the active link. -/
   | attackReactionUsedOnLink
+  /-- The defending hero has paid to play a defense reaction card on this link. -/
+  | defenseReactionPlayedOnLink
   /-- The current attacker has paid for at least this many attack reactions on the link. -/
   | attackReactionsAtLeast (count : Nat)
   /-- The controller has played an instant card on this object's attack or defense link (CR 7.2.2). -/

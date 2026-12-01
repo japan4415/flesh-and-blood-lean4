@@ -371,8 +371,21 @@ def ROS_135_Y : CardDef := { arcanicSpike ROS_135_Y_meta with status := .full }
 /-- Arcanic Spike, blue. -/
 def ROS_136_B : CardDef := { arcanicSpike ROS_136_B_meta with status := .full }
 
+/-- Trailblazing Aether, red. -/
+def ROS_207_R : CardDef :=
+  { ARC.surgeGoAgain ROS_207_R_meta 3 with status := .full }
+
+/-- Trailblazing Aether, yellow. -/
+def ROS_208_Y : CardDef :=
+  { ARC.surgeGoAgain ROS_208_Y_meta 2 with status := .full }
+
+/-- Trailblazing Aether, blue. -/
+def ROS_209_B : CardDef :=
+  { ARC.surgeGoAgain ROS_209_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_207_R, ROS_208_Y, ROS_209_B,
   ROS_134_R, ROS_135_Y, ROS_136_B,
   ROS_223_R, ROS_224_Y, ROS_225_B,
   ROS_089_R, ROS_090_Y, ROS_091_B,

@@ -405,8 +405,18 @@ def HVY_185_B : CardDef :=
   { WTR.draftCard HVY_185_B_meta [.static_ (some .drewCardThisTurn) .self_ (.modifyCost (-1))]
     with status := .full }
 
+/-- High Riser gains power after its controller draws a card. -/
+def HVY_049 : CardDef :=
+  { WTR.draftCard HVY_049_meta [WTR.weaponAttackAbility 3,
+      .static_ (some .drewCardThisTurn) .self_ (.addPower (.const 1))] with status := .full }
+
+/-- Face Adversity can only defend an attacker who drew a card on this turn. -/
+def HVY_198 : CardDef :=
+  { WTR.draftCard HVY_198_meta [.static_ none .self_ .onlyDefendIfAttackerDrew] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_049, HVY_198,
   HVY_146_R, HVY_147_Y, HVY_148_B, HVY_166_R, HVY_167_Y, HVY_168_B,
   HVY_183_R, HVY_184_Y, HVY_185_B,
 

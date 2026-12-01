@@ -378,11 +378,50 @@ def HNT_218 : CardDef := { bladeBeckonerArmor HNT_218_meta with status := .full 
 /-- Blade Beckoner Boots. -/
 def HNT_219 : CardDef := { bladeBeckonerArmor HNT_219_meta with status := .full }
 
+/-- Fealty makes the next card Draconic and expires in an inactive end phase. -/
+def HNT_167 : CardDef :=
+  let draconic := Supertype.talent .draconic
+  let active := Condition.or_ (.createdTokenThisTurn HNT_167_meta.id) (.playedSupertypeThisTurn draconic)
+  { WTR.draftCard HNT_167_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .grant (.player .controller) (.nextPlayedCardSupertype draconic) .thisTurn },
+      .triggered .onStartOfEndPhase false none (some (.not_ active)) {
+        body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- At two Draconic links an attack gains Go Again and creates Fealty when attacking a hero. -/
+def draconicFealtyAttack (base : CardDef) : CardDef :=
+  let threshold := Condition.controlledChainLinksGe (.talent .draconic) 2
+  WTR.draftCard base [
+    .static_ (some threshold) .self_ (.grantKeyword .goAgain),
+    .triggered .onAttackHero false none (some threshold) {
+      body := .prim (.createToken .controller HNT_167.id 1) } ]
+
+/-- Demonstrate Devotion checks Draconic links when attacking a hero. -/
+def HNT_059_R : CardDef := { draconicFealtyAttack HNT_059_R_meta with status := .full }
+
+/-- Display Loyalty checks Draconic links when attacking a hero. -/
+def HNT_060_R : CardDef := { draconicFealtyAttack HNT_060_R_meta with status := .full }
+
+/-- A dagger reaction can create Fealty if the Draconic chain threshold is met on resolution. -/
+def daggerFealty (base : CardDef) (power : Nat) : CardDef :=
+  daggerReaction base (.seqL [
+    .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink,
+    .ifThen (.controlledChainLinksGe (.talent .draconic) 2)
+      (.prim (.createToken .controller HNT_167.id 1)) .nop ])
+
+/-- Affirm Loyalty gives two power and may generate Fealty through the chain condition. -/
+def HNT_103_R : CardDef := { daggerFealty HNT_103_R_meta 2 with status := .full }
+
+/-- Endear Devotion gives three power and may generate Fealty through the chain condition. -/
+def HNT_104_R : CardDef := { daggerFealty HNT_104_R_meta 3 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
   HNT_192, HNT_193, HNT_194, HNT_195,
   HNT_216, HNT_217, HNT_218, HNT_219,
   HNT_223_Y,
+  HNT_167, HNT_059_R, HNT_060_R, HNT_103_R, HNT_104_R,
   HNT_067_R, HNT_069_R, HNT_107_R, HNT_112_R,
   HNT_116_R,
   HNT_083_R, HNT_084_Y, HNT_085_B,

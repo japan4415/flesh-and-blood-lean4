@@ -230,6 +230,10 @@ structure BoardSnapshot where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
+  /-- Public token creations by actor and token identity this turn. -/
+  tokensCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Public supertypes of cards when their announced play completed this turn. -/
+  supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
   /-- Players whose Transcend effect succeeded this turn. -/
@@ -332,6 +336,10 @@ structure GameState where
   cardNamesPlayedThisTurn : List (PlayerId × String) := []
   /-- Players who have played or created at least one Aura this turn. -/
   auraActivityThisTurn : List PlayerId := []
+  /-- Public token creations by actor and token identity this turn. -/
+  tokensCreatedThisTurn : List (PlayerId × CardId) := []
+  /-- Public supertypes of cards when their announced play completed this turn. -/
+  supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
   /-- Players whose Transcend effect succeeded this turn. -/
@@ -676,6 +684,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := s.cardNamesPlayedThisTurn
     auraActivityThisTurn := s.auraActivityThisTurn
+    tokensCreatedThisTurn := s.tokensCreatedThisTurn
+    supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
@@ -720,6 +730,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn
     cardNamesPlayedThisTurn := snap.cardNamesPlayedThisTurn
     auraActivityThisTurn := snap.auraActivityThisTurn
+    tokensCreatedThisTurn := snap.tokensCreatedThisTurn
+    supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
@@ -867,6 +879,11 @@ def additionalCostPaidForCard (s : GameState) (id : ObjId) : Bool :=
   | none => s.combat.any fun chain =>
     chain.links.any (fun link => link.attack == some id && link.additionalCostPaid)
 
+/-- The current defending hero has played a defense reaction card on this chain link. -/
+def defenseReactionPlayedOnLink (s : GameState) : Bool :=
+  (s.combat.bind CombatChain.activeLink?).any fun link =>
+    link.reactionCardPlayers.contains link.defender
+
 /-- Read an instant play from the link to which this attacking or defending object belongs. -/
 def playedInstantCardOnLink (s : GameState) (id : ObjId) (p : PlayerId) (defending : Bool) : Bool :=
   s.combat.any fun chain => chain.links.any fun link =>
@@ -998,7 +1015,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
           | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
-          | .drewCardThisTurn => s.drewCardThisTurn.contains base.controller
+          | .drewCardThisTurn => !base.types.contains .weapon && s.drewCardThisTurn.contains base.controller
           | .auraActivityThisTurn =>
             s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)

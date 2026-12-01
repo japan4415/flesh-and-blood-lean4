@@ -317,7 +317,11 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
     match s.objectFace? id with
     | none => false
     | some face =>
+      let needsDraw := !(s.characteristics id).any (·.abilitiesLost) && face.abilities.any fun
+        | .static_ none .self_ .onlyDefendIfAttackerDrew => true
+        | _ => false
       if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction ||
+          (needsDraw && !s.drewCardThisTurn.contains link.attacker) ||
           ((s.characteristics id).any (·.types.contains .equipment) && linkForbidsEquipment s link) then
         false
       else if !(s.characteristics id).any (·.types.contains .block) && !linkCanAddNonBlockDefense s link then

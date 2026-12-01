@@ -304,8 +304,15 @@ def SEA_210_B : CardDef :=
     .grant (.nextAttack .any)
       (.grantTrigger .onHit none (.prim (.untapHero .controller))) .thisTurn ] }) with status := .full }
 
+/-- Captain's Coat gives a resource after its controller has drawn this turn. -/
+def SEA_181 : CardDef :=
+  { WTR.draftCard SEA_181_meta [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      (some .drewCardThisTurn) true { body := .prim (.gainResource .controller (.const 1)) }]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_181,
   SEA_212_R, SEA_213_Y, SEA_214_B, SEA_226_R, SEA_227_Y, SEA_228_B,
   SEA_010, SEA_022_B, SEA_039_R, SEA_040_R, SEA_041_R, SEA_101_R, SEA_210_B,
     SEA_120_R, SEA_121_Y, SEA_122_B,
