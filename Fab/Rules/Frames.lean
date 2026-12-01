@@ -3861,12 +3861,13 @@ def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection
   (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
 
 /-- Record the public face of each card actually banished to pay this layer's cost. -/
-def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event) : GameState :=
+def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event)
+    (additional : Bool := true) : GameState :=
   let faces := events.filterMap fun
     | .banished _ id false _ => s.objectFace? id
     | _ => none
   let info := s.layerMeta.getD layerId.n { controller := p }
-  let recorded := { info with effectCostBanished := faces, additionalCostPaid := true }
+  let recorded := { info with effectCostBanished := faces, additionalCostPaid := info.additionalCostPaid || additional }
   { s with layerMeta := s.layerMeta.insert layerId.n recorded }
 
 /-- Banish the selected cards before announcing the play and queuing its triggers. -/
@@ -3876,7 +3877,7 @@ def finishBanishPlayPayment (s : GameState) (p : PlayerId) (payment : BanishPlay
     let (paid, events) := banishManyObjs s p false selected.reverse
     let count := events.countP fun | .banished _ _ _ _ => true | _ => false
     if count != selected.length || !payment.accepts count then (rollbackPlay s rest, []) else
-      let recorded := recordBanishPayment paid p payment.layer events
+      let recorded := recordBanishPayment paid p payment.layer events (!s.handBanishAlternativeForPlay payment.layer)
       let queued := queueRuleEventTriggers recorded events (before := some s)
       (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, events)
 

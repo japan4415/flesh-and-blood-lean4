@@ -1698,7 +1698,7 @@ private theorem finishBanishPlayPayment_ttr (s : GameState) (p : PlayerId)
     split
     · unfold rollbackPlay
       cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
-    · let recorded := recordBanishPayment paid p payment.layer events
+    · let recorded := recordBanishPayment paid p payment.layer events (!s.handBanishAlternativeForPlay payment.layer)
       let queued := queueRuleEventTriggers recorded events (before := some s)
       obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events (before := some s)
       obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr queued p payment.layer payment.fromArsenal payment.modeIndex rest

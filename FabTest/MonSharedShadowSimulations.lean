@@ -433,6 +433,7 @@ private def harvestScenario (debtCount soulCount : Nat) (canPay hit : Bool) : Op
   let last ← selection.getLast?
   let six ← runActions five [pick (some last)]
   let paid ← runActions six [pick none]
+  let layer ← (paid.zone .stack).head?
   let defending ← runActions paid (passBoth ++ passBoth)
   let link ← defending.combat.bind CombatChain.activeLink?
   let guarded ← if hit then some defending else runActions defending [⟨.player opponent, .defendCard block⟩]
@@ -445,6 +446,7 @@ private def harvestScenario (debtCount soulCount : Nat) (canPay hit : Bool) : Op
     !(legalActions five).contains (pick none) &&
     !(legalActions six).contains (pick (some unchosen)) &&
     paid.zone (.player payer .graveyard) == [unchosen] &&
+    paid.additionalCostPaidForCard layer &&
     (paid.zone (.player payer .banished)).length == 7 &&
     (paid.poolOf payer).resources == 1 && linkAttackPower defending link == 6 + debtCount &&
     resolvedLink.hit == hit && (damaged.zone (.player opponent .soul)).length == souls.length &&
@@ -486,6 +488,7 @@ private def reapingScenario (selectedCount : Nat) (opposingSoul ownSoul taxed : 
   let choice ← if taxed && alternative then runActions chosen [⟨.player payer, .pitchCard pitch⟩] else some chosen
   let selected := [first, second, third].take selectedCount
   let paid ← if alternative then runActions choice (selected.map (pick ∘ some) ++ [pick none]) else some choice
+  let layer ← (paid.zone .stack).head?
   let funded ← if alternative then resolveSingleTrigger paid else some paid
   let defending ← runActions funded (passBoth ++ passBoth)
   let link ← defending.combat.bind CombatChain.activeLink?
@@ -499,6 +502,7 @@ private def reapingScenario (selectedCount : Nat) (opposingSoul ownSoul taxed : 
   let reward : Nat := if selectedCount == 3 then 2 else if alternative then 1 else 0
   return !(legalActions choice).contains (pick none) &&
     (paid.zone (.player payer .banished)).length == selectedCount &&
+    !paid.additionalCostPaidForCard layer &&
     (paid.poolOf payer).resources == 0 && (paid.poolOf payer).actionPoints == 0 &&
     (funded.poolOf payer).resources == reward && canContinue == opposingSoul &&
     linkHasKeyword changed link .goAgain == !opposingSoul &&
