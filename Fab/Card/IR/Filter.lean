@@ -358,6 +358,8 @@ inductive Condition where
   | sourceAttacking
   /-- The source is a defending object on the open combat chain (CR 7.0.5). -/
   | sourceDefending
+  /-- The controller dealt or received positive physical damage this turn. -/
+  | involvedInPhysicalDamageThisTurn
   /-- A card in the controller's pitch zone has more power than the source's base power. -/
   | pitchPowerExceedsSourceBase
   /-- The source is still attacking with at least this many live defending cards (CR 7.0.5). -/

@@ -999,6 +999,85 @@ def MON_304_Y : CardDef := { memorialGround MON_304_Y_meta 1 with status := .ful
 /-- Memorial Ground, blue. -/
 def MON_305_B : CardDef := { memorialGround MON_305_B_meta 0 with status := .full }
 
+/-- Graveling Growl can be played after a card with at least six power entered the payer's banished zone. -/
+def gravelingGrowl (base : CardDef) : CardDef :=
+  { base with front := { base.front with playRequirement := some .banishedSixPowerThisTurn } }
+
+/-- Graveling Growl, red. -/
+def MON_144_R : CardDef := { gravelingGrowl MON_144_R_meta with status := .full }
+
+/-- Graveling Growl, yellow. -/
+def MON_145_Y : CardDef := { gravelingGrowl MON_145_Y_meta with status := .full }
+
+/-- Graveling Growl, blue. -/
+def MON_146_B : CardDef := { gravelingGrowl MON_146_B_meta with status := .full }
+
+/-- Lunartide Plunderer banishes itself on a hero hit and can banish one card from that hero's Soul. -/
+def lunartidePlunderer (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .seqL [.prim (.banish .self_ false), .prim (.banishChosenSoulCard .defendingHero true)] }]
+
+/-- Lunartide Plunderer, red. -/
+def MON_206_R : CardDef := { lunartidePlunderer MON_206_R_meta with status := .full }
+
+/-- Lunartide Plunderer, yellow. -/
+def MON_207_Y : CardDef := { lunartidePlunderer MON_207_Y_meta with status := .full }
+
+/-- Lunartide Plunderer, blue. -/
+def MON_208_B : CardDef := { lunartidePlunderer MON_208_B_meta with status := .full }
+
+/-- Aether Ironweave generates resources after both kinds of action card were played this turn. -/
+def MON_230 : CardDef := { WTR.draftCard MON_230_meta [
+    .activated .action false {} [{ cost := .destroySelf }] (some .attackAndNonAttackActionPlayedThisTurn) true
+      { body := .prim (.gainResource .controller (.const 2)) }] with status := .full }
+
+/-- Blood Drop Brocade generates a resource after its controller dealt or took physical damage. -/
+def MON_238 : CardDef := { WTR.draftCard MON_238_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .involvedInPhysicalDamageThisTurn) false
+      { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Stubby Hammerers strengthens low-base-power attack action cards while they are attacking. -/
+def MON_239 : CardDef := { WTR.draftCard MON_239_meta [
+    .activated .action false {} [{ cost := .destroySelf }] none true
+      { body := .grant (.attackingCards { CardFilter.attackAction with maxPower := some 3 })
+          (.addPower (.const 1)) .thisTurn }] with status := .full }
+
+/-- Nourishing Emptiness grants Dominate and the hit reward while the controller's graveyard qualifies. -/
+def MON_246_R : CardDef :=
+  let condition := Condition.not_ (.zoneCountGe .controller .graveyard .attackAction 1)
+  { WTR.draftCard MON_246_R_meta [
+      .static_ (some condition) .self_ (.grantKeyword .dominate),
+      .triggered .onHit false none (some condition) {
+        body := .grant (.hero .controller) (.addIntellect 1) .thisTurn }] with status := .full }
+
+/-- Seek Horizon grants Go Again when the optional additional cost has been paid. -/
+def seekHorizon (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .additionalCostPaid) .self_ (.grantKeyword .goAgain)]
+    (some { extraCosts := [{ cost := .putHandCardOnDeckTop, optional := true }] })
+
+/-- Seek Horizon, red. -/
+def MON_251_R : CardDef := { seekHorizon MON_251_R_meta with status := .full }
+
+/-- Seek Horizon, yellow. -/
+def MON_252_Y : CardDef := { seekHorizon MON_252_Y_meta with status := .full }
+
+/-- Seek Horizon, blue. -/
+def MON_253_B : CardDef := { seekHorizon MON_253_B_meta with status := .full }
+
+/-- Rally the Rearguard can discard a card to improve its defense once per turn. -/
+def rallyTheRearguard (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true {} [{ cost := .discardChoice .any 1 }]
+    (some .sourceDefending) false { body := .grant .self_ (.addDefense (.const 3)) .thisTurn }]
+
+/-- Rally the Rearguard, red. -/
+def MON_281_R : CardDef := { rallyTheRearguard MON_281_R_meta with status := .full }
+
+/-- Rally the Rearguard, yellow. -/
+def MON_282_Y : CardDef := { rallyTheRearguard MON_282_Y_meta with status := .full }
+
+/-- Rally the Rearguard, blue. -/
+def MON_283_B : CardDef := { rallyTheRearguard MON_283_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -1011,6 +1090,8 @@ def overrides : List CardDef :=
   MON_248_R, MON_249_Y, MON_250_B, MON_260_R, MON_261_Y, MON_262_B, MON_266_R, MON_267_Y, MON_268_B,
   MON_272_R, MON_273_Y, MON_274_B, MON_290_R, MON_291_Y, MON_292_B, MON_293_R, MON_294_Y, MON_295_B,
   MON_303_R, MON_304_Y, MON_305_B,
+  MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_230, MON_238, MON_239,
+  MON_246_R, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,

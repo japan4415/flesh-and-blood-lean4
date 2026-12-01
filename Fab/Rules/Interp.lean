@@ -402,6 +402,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
   | .sourceAttacking => s.isSourceAttacking src
   | .sourceDefending => s.isSourceDefending src
+  | .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains ctrl
   | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
   | .sourceDefendedByHandCard =>
@@ -1162,28 +1163,14 @@ theorem discardManyObjs_ttr (p : PlayerId) :
     have h2 := discardManyObjs_ttr p rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
-/-- Banish a list of objects via `banishOne`, recording `p ∈ banishedSixPowerThisTurn` whenever a
-card with printed power `≥ 6` is banished (CR 3.3). -/
+/-- Banish a list of objects, crediting the given player for each banishment (CR 3.3). -/
 def banishManyObjs (s : GameState) (p : PlayerId) (fd : Bool) :
     List ObjId → GameState × List Event
   | [] => (s, [])
   | id :: rest =>
-    let isSix :=
-      match s.objectFace? id with
-      | some face =>
-        match face.power with
-        | some pw => decide (6 ≤ pw)
-        | none => false
-      | none => false
     let (s1, es1) :=
       match banishOne s id fd (some p) with
-      | some (sb, _, es) =>
-        let sb' :=
-          if isSix && !(sb.banishedSixPowerThisTurn.contains p) then
-            { sb with banishedSixPowerThisTurn := p :: sb.banishedSixPowerThisTurn }
-          else
-            sb
-        (sb', es)
+      | some (sb, _, es) => (sb, es)
       | none => (s, [])
     let (s2, es2) := banishManyObjs s1 p fd rest
     (s2, es1 ++ es2)
@@ -1200,17 +1187,8 @@ theorem banishManyObjs_inv (p : PlayerId) (fd : Bool) :
   | id :: rest, s, hwf, hok => by
     unfold banishManyObjs
     dsimp only
-    let isSix :=
-      match s.objectFace? id with
-      | some face => match face.power with | some pw => decide (6 ≤ pw) | none => false
-      | none => false
     have h1 : let p1 := match banishOne s id fd (some p) with
-        | some (sb, _, es) =>
-          let sb' :=
-            if isSix && !(sb.banishedSixPowerThisTurn.contains p) then
-              { sb with banishedSixPowerThisTurn := p :: sb.banishedSixPowerThisTurn }
-            else sb
-          (sb', es)
+        | some (sb, _, es) => (sb, es)
         | none => (s, [])
         p1.1.WF ∧ p1.1.OwnerOk ∧ p1.1.physIds.Perm s.physIds ∧
         p1.1.config = s.config ∧ p1.1.playRollback = s.playRollback := by
@@ -1235,12 +1213,7 @@ theorem banishManyObjs_inv (p : PlayerId) (fd : Bool) :
         have hwf1 := banishOne_wf hwf hb
         have hok1 := banishOne_ownerOk hwf hok hb
         have hp1 := banishOne_physIds hwf hb
-        cases (isSix && !sb.banishedSixPowerThisTurn.contains p) with
-        | true =>
-          exact ⟨GameState.WF.congr hwf1 rfl rfl rfl rfl,
-                 GameState.OwnerOk.congr hok1 rfl rfl,
-                 hp1, hmeta.1, hmeta.2⟩
-        | false => exact ⟨hwf1, hok1, hp1, hmeta.1, hmeta.2⟩
+        exact ⟨hwf1, hok1, hp1, hmeta.1, hmeta.2⟩
     obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := h1
     obtain ⟨hwf2, hok2, hp2, hc2, hr2⟩ := banishManyObjs_inv p fd rest hwf1 hok1
     exact ⟨hwf2, hok2, hp2.trans hp1, hc2.trans hc1, hr2.trans hr1⟩
@@ -1255,17 +1228,8 @@ theorem banishManyObjs_ttr (p : PlayerId) (fd : Bool) :
   | id :: rest, s => by
     unfold banishManyObjs
     dsimp only
-    let isSix :=
-      match s.objectFace? id with
-      | some face => match face.power with | some pw => decide (6 ≤ pw) | none => false
-      | none => false
     let p1 := match banishOne s id fd (some p) with
-      | some (sb, _, es) =>
-        let sb' :=
-          if isSix && !(sb.banishedSixPowerThisTurn.contains p) then
-            { sb with banishedSixPowerThisTurn := p :: sb.banishedSixPowerThisTurn }
-          else sb
-        (sb', es)
+      | some (sb, _, es) => (sb, es)
       | none => (s, [])
     have h1 : p1.1.turn = s.turn ∧ p1.1.tournament = s.tournament ∧ p1.1.result = s.result := by
       dsimp only [p1]
@@ -1287,7 +1251,7 @@ theorem banishManyObjs_ttr (p : PlayerId) (fd : Bool) :
               obtain ⟨rfl, rfl, rfl⟩ := hb
               exact moveObj_ttr_core hm
           · cases hb
-        cases (isSix && !sb.banishedSixPowerThisTurn.contains p) <;> exact httr
+        exact httr
     have h2 := banishManyObjs_ttr p fd rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
@@ -1523,7 +1487,15 @@ def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
   applyReplacementStage .standard [] (ampReplacements s controller ++ sourceArcaneDamageReplacements s)
     { event := .damage targetController kind amount, damageSource := some (controller, source) }
 
-/-- Deduct resolved damage and credit positive arcane damage to its source. -/
+/-- Track positive physical damage dealt by a source or received by a hero. -/
+def physicalDamageParticipants (s : GameState) (kind : DamageKind) (amount : Nat)
+    (source recipient : Option PlayerId) : List PlayerId :=
+  if kind == .physical && amount > 0 then
+    (source.toList ++ recipient.toList).foldl (fun players p => insertUnique p players)
+      s.physicalDamageParticipantsThisTurn
+  else s.physicalDamageParticipantsThisTurn
+
+/-- Deduct resolved damage, preserving the source and recipient history. -/
 def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     (amount : Nat) (origin : Option (PlayerId × ObjId)) : GameState :=
   let history := match kind, origin with
@@ -1532,7 +1504,10 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     | _, _ => s.arcaneDamageThisTurn
   let dealt := if amount == 0 then s.heroDamageThisTurn
     else insertUnique (origin.map Prod.fst, target) s.heroDamageThisTurn
-  { s.loseLife target amount with arcaneDamageThisTurn := history, heroDamageThisTurn := dealt }
+  { s.loseLife target amount with
+    arcaneDamageThisTurn := history
+    heroDamageThisTurn := dealt
+    physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (origin.map Prod.fst) (some target) }
 
 /-- Consume used shields and register the delayed destruction of paid Quell sources (CR 8.3.19). -/
 def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameState :=
@@ -3079,6 +3054,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           else s.arcaneDamageThisTurn
         let settled := { hit with
           arcaneDamageThisTurn := history
+          physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (some ctrl) none
           activeReplacements := keepDamageReplacements hit.activeReplacements damage }
         (settled, [.damageDealtToLivingCard id kind amount], [])
   | .amp player amount =>
@@ -4182,6 +4158,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let picked := (s.zone (.player target .soul)).take n
     let (s1, es) := banishManyObjs s target false picked
     (s1, es, [])
+  | .banishChosenSoulCard pref mayDecline =>
+    let owner := evalPlayerRef s ctrl pref
+    let cards := s.zone (.player owner .soul)
+    let choice : DeckSearchChoice := {
+      destination := .player owner .banished
+      reveal := false
+      mayFail := mayDecline
+      shuffleAfter := false
+      searchesDeck := false
+      banishingPlayer := some ctrl }
+    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some choice)])
   | .banishAttackAndDefendingCards link =>
     let (after, events) := banishManyObjs s ctrl false (attackAndDefendingCards s src link)
     (after, events, [])
@@ -4875,6 +4862,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                hp, hmeta.1, hmeta.2⟩
   | banishFromSoul pref n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
+  | banishChosenSoulCard _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishCardToPlay ref =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishUntilPowerOrDefeat minimum =>
@@ -5497,6 +5485,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := banishManyObjs_ttr (evalPlayerRef s ctrl pref) false
       ((s.zone (.player (evalPlayerRef s ctrl pref) .soul)).take n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishChosenSoulCard _ _ => exact ⟨rfl, rfl, id⟩
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -5803,6 +5792,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allAttacks filter, .grantAttackAbility _
         | .allAttacks filter, .addCostRes _
         | .allAttacks filter, .subCostRes _ => .allAttacks filter
+        | .attackingCards filter, .addPower _ => .attackingCards ctrl filter
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&

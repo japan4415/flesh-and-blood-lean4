@@ -426,6 +426,8 @@ inductive EffectTarget where
   | playTrackedCard (id : ObjId)
   /-- Applies to each paid attack matching the filter while the effect is active. -/
   | allAttacks (filter : CardFilter)
+  /-- A live attacking card matching the filter by base power. -/
+  | attackingCards (controller : PlayerId) (filter : CardFilter)
   /-- Applies to each matching attack announced face up from arsenal while active. -/
   | allFaceUpArsenalAttacks (filter : CardFilter)
   /-- Applies to cards defending one identified attack, while its link is active. -/
@@ -436,10 +438,10 @@ deriving DecidableEq, Repr
 
 /-- Whether `target` currently matches object `id` with derived characteristics `c`. -/
 def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bool :=
-  let matchesCard (filter : CardFilter) := !filter.isWeaponAttack && cardFaceMatches filter {
+  let matchesCard (filter : CardFilter) (power : Option Int) := !filter.isWeaponAttack && cardFaceMatches filter {
     name := c.name, types := c.types, subtypes := c.subtypes,
     supertypes := c.supertypes, color := c.color, keywords := c.keywords,
-    cost := c.baseCost, power := c.power }
+    cost := c.baseCost, power }
   match t with
   | .obj tid => tid == id
   | .playTrackedCard tid => tid == id
@@ -448,8 +450,9 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .allFaceUpArsenalAttacks _
   | .attackDefenders _ | .nextAttackWithCost _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
-    c.controller == controller && matchesCard filter
-  | .matchingAllCards filter => matchesCard filter
+    c.controller == controller && matchesCard filter c.power
+  | .matchingAllCards filter => matchesCard filter c.power
+  | .attackingCards controller filter => c.controller == controller && matchesCard filter c.basePower
   | .matching ctrl reqT reqSub reqSup reqMinP reqName =>
     (match ctrl with | some p => c.controller == p | none => true) &&
     (match reqT with | some ty => c.types.contains ty | none => true) &&

@@ -35,6 +35,8 @@ inductive ActivationHandDestination where
   | deckBottom
   /-- Banish the selected card face down before an activation is passed priority. -/
   | banishedFaceDown
+  /-- Discard the selected card before the activation is passed priority. -/
+  | discard
 deriving DecidableEq, Repr
 
 /-- Source and effect-cost declared for an activation before asset payment (CR 5.2.2b). -/
@@ -113,6 +115,8 @@ structure LayerInfo where
   payAdditionalResources : Bool := false
   /-- The controller declared the hand-to-deck alternative to base resource payment (CR 5.1.3c). -/
   payHandCardInsteadOfResources : Bool := false
+  /-- Whether the card's additional cost requires a hand card on top of the deck. -/
+  payTopDeckAdditionalCost : Bool := false
   /-- The chosen destruction payment replacing this card's base resource cost. -/
   permanentResourceAlternative : Option (CardFilter × Nat) := none
   /-- The layer's controller chose to pay its boost cost (CR 8.3.9). -/
@@ -308,6 +312,8 @@ structure BoardSnapshot where
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who dealt or received physical damage during the turn. -/
+  physicalDamageParticipantsThisTurn : List PlayerId := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
@@ -446,6 +452,8 @@ structure GameState where
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who dealt or received physical damage during the turn. -/
+  physicalDamageParticipantsThisTurn : List PlayerId := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
@@ -929,6 +937,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
+    physicalDamageParticipantsThisTurn := s.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
@@ -991,6 +1000,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     heroDamageThisTurn := snap.heroDamageThisTurn
+    physicalDamageParticipantsThisTurn := snap.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
@@ -1168,6 +1178,10 @@ def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Su
 def optionalRevealForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalRevealCost)
 
+/-- Whether announcing this play committed one hand card to its additional cost. -/
+def topDeckAdditionalCostForPlay (s : GameState) (id : ObjId) : Bool :=
+  (s.layerMeta.get? id.n).any (·.payTopDeckAdditionalCost)
+
 /-- Current publicly declared filter for an optional discard cost. -/
 def optionalDiscardForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalDiscardCost)
@@ -1262,6 +1276,10 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
       (s.objectFace? id).any (cardFaceMatches filter)
     decide (count ≤ matching) && !base.types.contains .weapon &&
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .not_ (.zoneCountGe .controller .graveyard filter count) =>
+    ((s.zone .stack).contains id || s.isSourceAttacking id) &&
+      decide ((s.zone (.player base.controller .graveyard)).countP
+        (fun card => (s.objectFace? card).any (cardFaceMatches filter)) < count)
   | .hitWithWeaponThisChain subtype =>
     s.combat.any (fun chain => chain.hitWithWeapon base.controller subtype) &&
       ((s.zone .stack).contains id || (s.combat.any fun chain =>
@@ -1406,6 +1424,9 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.zoneCountGe .controller .pitch _ _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.not_ (.zoneCountGe .controller .graveyard _ _)))
+        .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.hitWithWeaponThisChain _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some (condition@(.zoneCountGe .controller .pitch _ _))) .self_ (.addPower (.const amount)) =>
@@ -1543,6 +1564,8 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
         if !o.faceDown && o.kind.isCard &&
           ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
           some effect else none
+      | .attackingCards _ _, _ =>
+        if s.isSourceAttacking id && o.kind.isCard then some effect else none
       | .attackDefenders attack, _ => do
         let link ← s.combat.bind CombatChain.activeLink?
         if link.attack == some attack && link.defending.contains id && o.kind.isCard then

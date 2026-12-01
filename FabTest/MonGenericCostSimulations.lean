@@ -37,35 +37,39 @@ private def armAttack (paid : GameState) (mod : Option ContinuousMod) : Option G
 
 -- MON251–MON253 put a chosen hand card on top during payment and grant Go
 -- Again only if the optional move occurred.
-private def seekScenario (power : Int) (accept : Bool) : Option Bool := do
-  let attack := strike "Test optional top-deck attack" power 0
+private def seekScenario (attack : CardDef) (accept : Bool) : Option Bool := do
+  let power ← attack.front.power
   let chosen := strike "Test selected hand payment" 1 0
   let ordinary := strike "Test existing top card" 2 0
   let (withAttack, source) ← placeInHand (table [attack, chosen, ordinary]) payer attack
   let (withChoice, handCard) ← placeInHand withAttack payer chosen
   let (ready, previousTop) ← placeCard withChoice payer .deck ordinary
-  let (announced, _) ← applyFrame ready (play source)
-  let choose : Action := ⟨.player payer, .handToDeckPick handCard⟩
-  let staged := { announced with pending := .chooseHandToDeck payer .top :: announced.pending }
-  let (paid, es) ← if accept then (step 64 staged choose).toOption else (advance 64 announced []).toOption
+  let (emptyHand, _) ← moveRuleObj ready handCard (.player payer .graveyard)
+  let soleCard ← runActions emptyHand [play source]
+  let offered ← runActions ready [play source]
+  let (staged, decisions) ← (step 64 offered ⟨.player payer, .pickMay accept⟩).toOption
+  let choose : Action := ⟨.player payer, .pickHandCostCard handCard⟩
+  let (paid, es) ← if accept then (step 64 staged choose).toOption else some (staged, decisions)
   let moved := es.any fun
     | .moved old _ (.player owner .hand) (.player dst .deck) =>
       old == handCard && owner == payer && dst == payer
     | _ => false
-  let defending ← armAttack paid (if moved then some (.grantKeyword .goAgain) else none)
+  let defending ← armAttack paid none
   let link ← defending.combat.bind CombatChain.activeLink?
   let hit ← damage defending
   let finished ← runActions hit passBoth
   let deck := paid.zone (.player payer .deck)
   return moved == accept && linkHasKeyword defending link .goAgain == accept &&
-    !(legalActions staged).contains ⟨.player payer, .handToDeckPick previousTop⟩ &&
+    (legalActions offered).contains ⟨.player payer, .pickMay true⟩ &&
+    !(legalActions soleCard).contains ⟨.player payer, .pickMay true⟩ &&
+    !(legalActions staged).contains ⟨.player payer, .pickHandCostCard previousTop⟩ &&
     deck.length == (if accept then 2 else 1) && deck.getLast? == some previousTop &&
     (!accept || (deck.head?.bind paid.cardDefOf?).any (·.id == chosen.id)) &&
     hit.lifeOf opponent == 30 - power &&
     (finished.poolOf payer).actionPoints == (if accept then 1 else 0)
 
-#guard [4, 3, 2].all fun power => [true, false].all fun accept =>
-  seekScenario power accept == some true
+#guard [FabCards.MON.MON_251_R, FabCards.MON.MON_252_Y, FabCards.MON.MON_253_B].all fun card =>
+  [true, false].all fun accept => seekScenario card accept == some true
 
 -- MON254–MON256 check any move to the payer's banished zone, including a
 -- low-power card now back in another zone. An opponent's move does not count.

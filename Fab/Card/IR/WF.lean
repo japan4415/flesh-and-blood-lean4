@@ -63,7 +63,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextCardPlayed _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
-  | .allAttacks _ | .allFaceUpArsenalAttacks _ => true
+  | .allAttacks _ | .attackingCards _ | .allFaceUpArsenalAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .nextDefend _ => true
   | .allMatching p _ => p.wfBool numSlots
@@ -219,6 +219,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .closeCombatChain => true
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ => p.wfBool numSlots
+  | .banishChosenSoulCard p _ => p.wfBool numSlots
   | .banishTopDeck p _ _ => p.wfBool numSlots
   | .banishFromGraveyard p _ _ => p.wfBool numSlots
 

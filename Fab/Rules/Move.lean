@@ -130,12 +130,24 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
             insertUnique player s.instantsEnteredGraveyardThisTurn
           else s.instantsEnteredGraveyardThisTurn
         | _ => s.instantsEnteredGraveyardThisTurn
+      let sixPowerThisTurn := match dst with
+        | .player player .banished =>
+          let privateOrigin := match src with
+            | .player _ .hand | .player _ .deck | .player _ .inventory => true
+            | _ => o.faceDown
+          -- A move exposes properties if the card is public at either end (CR 3.0.7a).
+          if (!faceDown || !privateOrigin) && o.kind.isCard && !s.isSourceAttacking id &&
+              ((s.characteristics id).bind (·.power)).any (fun power => decide (6 ≤ power)) then
+            insertUnique player s.banishedSixPowerThisTurn
+          else s.banishedSixPowerThisTurn
+        | _ => s.banishedSixPowerThisTurn
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id' (s.zone dst))
       some ({ s1 with
                 objects := (s.objects.erase id.n).insert id'.n o',
                 nextId := s.nextId + 1,
                 nextTimestamp := s.nextTimestamp + 1,
                 cardsEnteredBanishedThisTurn := banishedThisTurn
+                banishedSixPowerThisTurn := sixPowerThisTurn
                 cardsEnteredSoulThisTurn := soulThisTurn
                 instantsEnteredGraveyardThisTurn := instantsThisTurn }, id')
     else
@@ -231,6 +243,7 @@ def SameMeta (s s' : GameState) : Prop :=
       pools := s.pools
       heroLife := s.heroLife
       cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+      banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
       cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
       instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } = s
 
@@ -248,6 +261,7 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
          objects := s.objects, zones := s.zones, nextId := s.nextId,
          nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife,
          cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+         banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
          cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
          instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } :
       GameState)) h2

@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.MON
 
 /-! # Monarch Shadow Brute rule simulations -/
 
@@ -183,11 +185,9 @@ private def bootsScenario (owner : PlayerId) (eligible accept activeTurn : Bool)
 
 -- MON123, MON144–MON146 share a turn history condition. Only MON123 creates a
 -- zone permission, while the other three require the history for any origin.
-private def entryScenario (power : Int) (permissionCard : Bool) : Option Bool := do
-  let cost := if permissionCard then 3 else 1
-  let base := strike "Test history play" power cost (if permissionCard then none else some 3)
-  let attack := { base with front := { base.front with
-    playRequirement := if permissionCard then none else some .banishedSixPowerThisTurn } }
+private def entryScenario (attack : CardDef) (permissionCard : Bool) : Option Bool := do
+  let power ← attack.front.power
+  let cost ← attack.front.cost.map (·.resources)
   let offering := strike "Test other history enabler" 6
   let (withHand, inHand) ← placeInHand (table [attack, offering]) payer attack
   let (withDeck, toBanish) ← placeCard withHand payer .deck (if permissionCard then attack else offering)
@@ -197,6 +197,9 @@ private def entryScenario (power : Int) (permissionCard : Bool) : Option Bool :=
   let allow (state : GameState) (id : ObjId) :=
     addModifier state id id (.allowBanishedPlay none)
   let early := if permissionCard then withCandidate else allow withCandidate supplied
+  let hiddenBanish := (execPrim early payer inHand [] (.banishTopDeck .controller 1 true)).1
+  let (publicOrigin, exposed) ← moveRuleObj early toBanish (.player payer .graveyard)
+  let (byOpponent, _, _) ← banishOne publicOrigin exposed true (some opponent)
   let banished := (execPrim early payer inHand [] (.banishTopDeck .controller 1 false)).1
   let [fromDeck] ← some ((banished.zone (.player payer .banished)).take 1) | none
   let id := if permissionCard then fromDeck else supplied
@@ -209,8 +212,10 @@ private def entryScenario (power : Int) (permissionCard : Bool) : Option Bool :=
   let done ← damage defending
   let (removed, _) ← moveRuleObj ready fromDeck (.player payer .deck) .top false
   return qualifies && id != inHand &&
+    byOpponent.banishedSixPowerThisTurn == [payer] &&
     (legalActions early).contains (play inHand) == permissionCard &&
     (legalActions opposingHistory).contains (play inHand) == permissionCard &&
+    (legalActions hiddenBanish).contains (play inHand) == permissionCard &&
     (legalActions expired).contains (play inHand) == permissionCard &&
     (permissionCard || !(legalActions early).contains (play supplied)) &&
     (legalActions ready).contains (play id) && (legalActions ready).contains (play inHand) &&
@@ -219,8 +224,9 @@ private def entryScenario (power : Int) (permissionCard : Bool) : Option Bool :=
     (legalActions removed).contains (play inHand) && (defending.poolOf payer).resources == 5 - cost &&
     done.lifeOf opponent == 20 - power
 
-#guard entryScenario 6 true == some true
-#guard [7, 6, 5].all fun p => entryScenario p false == some true
+#guard entryScenario (strike "Test history play" 6 3 none) true == some true
+#guard [FabCards.MON.MON_144_R, FabCards.MON.MON_145_Y, FabCards.MON.MON_146_B].all fun card =>
+  entryScenario card false == some true
 
 -- MON124 redirects a move that the normal interpreter would send to the
 -- graveyard. Exercise discard and combat close using their original snapshots.

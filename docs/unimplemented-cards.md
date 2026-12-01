@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,307 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,291 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -64,9 +64,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_138_R` | MON138 | Deadwood Rumbler | `todo` |
 | `MON_139_Y` | MON139 | Deadwood Rumbler | `todo` |
 | `MON_140_B` | MON140 | Deadwood Rumbler | `todo` |
-| `MON_144_R` | MON144 | Graveling Growl | `todo` |
-| `MON_145_Y` | MON145 | Graveling Growl | `todo` |
-| `MON_146_B` | MON146 | Graveling Growl | `todo` |
 | `MON_153` | MON153 | Chane, Bound by Shadow | `todo` |
 | `MON_154` | MON154 | Chane | `todo` |
 | `MON_155` | MON155 | Galaxxi Black | `todo` |
@@ -89,9 +86,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_197_B` | MON197 | Consuming Aftermath | `todo` |
 | `MON_198_B` | MON198 | Soul Harvest | `todo` |
 | `MON_199_R` | MON199 | Soul Reaping | `todo` |
-| `MON_206_R` | MON206 | Lunartide Plunderer | `todo` |
-| `MON_207_Y` | MON207 | Lunartide Plunderer | `todo` |
-| `MON_208_B` | MON208 | Lunartide Plunderer | `todo` |
 | `MON_212_R` | MON212 | Spew Shadow | `todo` |
 | `MON_213_Y` | MON213 | Spew Shadow | `todo` |
 | `MON_214_B` | MON214 | Spew Shadow | `todo` |
@@ -103,19 +97,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_224_Y` | MON224 | Pulping | `todo` |
 | `MON_225_B` | MON225 | Pulping | `todo` |
 | `MON_229` | MON229 | Dread Scythe | `todo` |
-| `MON_230` | MON230 | Aether Ironweave | `todo` |
 | `MON_231_R` | MON231 | Sonata Arcanix | `todo` |
-| `MON_238` | MON238 | Blood Drop Brocade | `todo` |
-| `MON_239` | MON239 | Stubby Hammerers | `todo` |
 | `MON_245_R` | MON245 | Exude Confidence | `todo` |
-| `MON_246_R` | MON246 | Nourishing Emptiness | `todo` |
 | `MON_247_B` | MON247 | Rouse the Ancients | `todo` |
-| `MON_251_R` | MON251 | Seek Horizon | `todo` |
-| `MON_252_Y` | MON252 | Seek Horizon | `todo` |
-| `MON_253_B` | MON253 | Seek Horizon | `todo` |
-| `MON_281_R` | MON281 | Rally the Rearguard | `todo` |
-| `MON_282_Y` | MON282 | Rally the Rearguard | `todo` |
-| `MON_283_B` | MON283 | Rally the Rearguard | `todo` |
 | `BOL_002` | BOL002 | Minerva Themis | `todo` |
 | `CHN_002` | CHN002 | Lord Sutcliffe | `todo` |
 | `LEV_002` | LEV002 | Lady Barthimont | `todo` |

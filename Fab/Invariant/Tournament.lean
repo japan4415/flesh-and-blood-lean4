@@ -766,11 +766,21 @@ private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
     obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
-    · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-      have eq := congrArg Prod.fst (Option.some.inj h)
-      dsimp only at eq
-      subst s'
-      exact moveObj_turn_tournament_result (s' := moved) hm
+    · split at h
+      · have heq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at heq
+        subst s'
+        let paid := discardManyObjs s p [id]
+        let recorded := { paid.1 with
+          layerMeta := paid.1.layerMeta.insert layerId.n { info with activationHandCard := none } }
+        obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [id] s
+        obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields recorded paid.2 (before := some s)
+        exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
+      · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+        have eq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at eq
+        subst s'
+        exact moveObj_turn_tournament_result (s' := moved) hm
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
@@ -1582,7 +1592,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
       rcases outcome with ⟨moved, newId⟩
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      have paid := finishPaidPlay_ttr moved p layerId fromArsenal modeIdx rest
+      have paid := finishPaidPlay_ttr (recordTopDeckAdditionalCost moved p layerId) p layerId fromArsenal modeIdx rest
       obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
       exact ⟨paid.1.trans ht, paid.2.1.trans htn, paid.2.2.trans hr⟩
   | charge =>

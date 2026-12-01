@@ -29,14 +29,10 @@ private def finishDamage (state : GameState) : Option GameState :=
 
 -- MON281–MON283 use the native once-per-turn activation and stack. Supply
 -- the discard as part of the cost while the card is an active defender.
-private def rallyScenario (power : Int) (pay : Bool) : Option Bool := do
-  let prototype := strike "Test defending discard ability" power 2
-  let armor := { prototype with front := { prototype.front with abilities :=
-    [.activated .instant true {} [] none false
-      { body := .grant .self_ (.addDefense (.const 3)) .thisChainLink }] } }
+private def rallyScenario (card : CardDef) (pay : Bool) : Option Bool := do
   let enemy := strike "Test attack defended by Rally" 7 0
-  let initial := (table [armor, enemy]).setPool opponent { actionPoints := 1 }
-  let (holding, source) ← placeInHand initial payer armor
+  let initial := (table [card, enemy]).setPool opponent { actionPoints := 1 }
+  let (holding, source) ← placeInHand initial payer card
   let (withDiscard, candidate) ← placeInHand holding payer enemy
   let (ready, threat) ← placeInHand { withDiscard with active := some opponent, pending := [.priority opponent 0] }
     opponent enemy
@@ -47,26 +43,28 @@ private def rallyScenario (power : Int) (pay : Bool) : Option Bool := do
   let [declared] ← some link.defending | none
   let prepare ← runActions blocked (⟨.player payer, .defendDone⟩ :: passes ++ [⟨.player opponent, .pass⟩])
   let activate : Action := ⟨.player payer, .activateAbility declared 0 none⟩
-  let stageActivation (state : GameState) (payment : ObjId) : Option (GameState × List Event) := do
-    let link ← state.combat.bind CombatChain.activeLink?
-    if !(link.defending.contains declared) || !(state.zone (.player payer .hand)).contains payment then none else
-      let (onStack, _) ← applyFrame state activate
-      let cost := Frame.run payer declared false [] [.prim (.discardChoice .controller .any (.const 1))]
-      (advance 64 { onStack with pending := cost :: onStack.pending } []).toOption
-  let (paid, events) ← if pay then stageActivation prepare candidate else some (prepare, [])
+  let (empty, _) ← moveRuleObj prepare candidate (.player payer .graveyard)
+  let (paid, events) ← if pay then do
+      let announcing ← runActions prepare [activate]
+      if (legalActions announcing).contains ⟨.player payer, .pickHandCostCard declared⟩ then none
+      else (step 64 announcing ⟨.player payer, .pickHandCostCard candidate⟩).toOption
+    else some (prepare, [])
+  let paidLink ← paid.combat.bind CombatChain.activeLink?
   let resolved ← if pay then runActions paid passBoth else some paid
   let damaged ← runActions resolved (if pay then passes else [⟨.player payer, .pass⟩])
   let finalLink ← damaged.combat.bind CombatChain.activeLink?
-  return (stageActivation prepare declared).isNone &&
-    (stageActivation { prepare with combat := none } candidate).isNone &&
+  return (legalActions prepare).contains activate && !(legalActions empty).contains activate &&
+    !(legalActions { prepare with combat := none }).contains activate &&
     events.any (fun | .discarded player _ => player == payer | _ => false) == pay &&
     (paid.zone (.player payer .hand)).isEmpty == pay &&
     paid.activatedThisTurn.contains (declared, 0) == pay &&
-    (!pay || (!(legalActions paid).contains activate && (stageActivation paid candidate).isNone)) &&
+    (!pay || !(legalActions resolved).contains activate) &&
+    linkTotalDefense paid paidLink == 2 &&
     linkTotalDefense damaged finalLink == (if pay then 5 else 2) &&
     damaged.lifeOf payer == (if pay then 28 else 25)
 
-#guard [6, 5, 4].all fun power => [true, false].all fun accept => rallyScenario power accept == some true
+#guard [FabCards.MON.MON_281_R, FabCards.MON.MON_282_Y, FabCards.MON.MON_283_B].all fun card =>
+  [true, false].all fun accept => rallyScenario card accept == some true
 
 -- MON284–MON289 recalculate power from the number of non-equipment
 -- defenders. The same equipment block is present for each boundary.

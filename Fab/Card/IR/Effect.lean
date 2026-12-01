@@ -249,6 +249,8 @@ inductive ExtraCost where
   | discardChoice (f : CardFilter) (n : Nat)
   /-- Put a card from hand on the bottom of deck (Enlightened Strike). -/
   | putHandCardOnDeckBottom
+  /-- Put a chosen hand card on top of the deck as a play cost. -/
+  | putHandCardOnDeckTop
   /-- Banish one card selected from the payer's hand face down (CR 3.3, 5.2.2b). -/
   | banishHandCardFaceDown
   /-- Reveal a card from hand matching `f` (Demolition Crew, Flock of the Feather Walkers). -/
@@ -325,6 +327,8 @@ inductive ModScope where
   | nextAttackWithCost (kind : AttackCostKind)
   /-- Every attack matching `f` made by controller during the duration. -/
   | allAttacks (f : CardFilter)
+  /-- Apply to the controller's currently attacking cards, matching the filter by base power. -/
+  | attackingCards (filter : CardFilter)
   /-- Paid attacks that were face up in arsenal when announced. -/
   | allFaceUpArsenalAttacks (f : CardFilter)
   /-- The specified attack of this controller in each turn, counting weapons and attack cards. -/
@@ -706,6 +710,8 @@ inductive Prim where
   | charge (p : PlayerRef)
   /-- Banish up to `n` cards from player `p`'s Soul (MON: Boltyn / Light) (CR 3.9). -/
   | banishFromSoul (p : PlayerRef) (n : Nat)
+  /-- Choose a card in this player's Soul and banish it face up. -/
+  | banishChosenSoulCard (owner : PlayerRef) (mayDecline : Bool)
   /-- Banish the top `n` cards of player `p`'s deck, optionally face-down (MON: Chane / Levia) (CR 3.3). -/
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/

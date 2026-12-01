@@ -218,12 +218,7 @@ theorem applyBoost_pools (s : GameState) (p : PlayerId) (grantActiveLink : Bool)
               · split at hm <;> cases hm <;> rfl
             · cases hm
         · cases hb
-      have hunchanged (b : Bool) :
-          (if b then { banished with
-            banishedSixPowerThisTurn := p :: banished.banishedSixPowerThisTurn }
-           else banished).pools = s.pools := by
-        cases b <;> exact hpools
-      exact hunchanged _
+      exact hpools
 
 /-- Whether object `id` is a **face-up** card with **Blood Debt** (CR 8.3.12). -/
 def isFaceUpBloodDebt (s : GameState) (id : ObjId) : Bool :=

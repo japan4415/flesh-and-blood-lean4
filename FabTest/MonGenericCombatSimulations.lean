@@ -90,10 +90,7 @@ private def confidenceScenario (defenderPower : Int) (boost : Bool) : Option Boo
 -- contains no attack action cards. The intellect reward expires this turn.
 private def nutritionScenario (ownAttack hit : Bool) : Option Bool := do
   let condition := Condition.not_ (.zoneCountGe .controller .graveyard .attackAction 1)
-  let bounty := Effect.grant (.hero .controller) (.addIntellect 1) .thisTurn
-  let base := attackCard "Test graveyard-sensitive attack" 6 2 3
-  let attack := { base with front := { base.front with abilities :=
-    [.triggered .onHit false none (some condition) { body := bounty }] } }
+  let attack := FabCards.MON.MON_246_R
   let guardCard := attackCard "Test nutrition defender" 2 0 (if hit then 2 else 6)
   let utility : CardDef :=
     { id := ⟨"simulation-nutrition-graveyard-nonattack"⟩
@@ -111,10 +108,7 @@ private def nutritionScenario (ownAttack hit : Bool) : Option Bool := do
   let link ← attacking.combat.bind CombatChain.activeLink?
   let live ← link.attack
   let qualifies := evalCondition attacking payer live false condition
-  let armed := if qualifies then
-    applyChainLinkMod attacking payer live [] (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink
-    else attacking
-  let defending ← runActions armed (passBoth ++ [defend wall])
+  let defending ← runActions attacking (passBoth ++ [defend wall])
   let reactions ← startReaction defending
   let damaged ← runActions reactions passBoth
   let reward := qualifies && hit
@@ -122,7 +116,8 @@ private def nutritionScenario (ownAttack hit : Bool) : Option Bool := do
       let [trigger] ← some damaged.pendingTriggers | none
       runActions damaged ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
     else some damaged
-  return qualifies == !ownAttack && (legalActions defending).contains (defend another) == ownAttack &&
+  return qualifies == !ownAttack && linkHasKeyword attacking link .dominate == qualifies &&
+    (legalActions defending).contains (defend another) == ownAttack &&
     damaged.lifeOf opponent == (if hit then 26 else 30) &&
     damaged.pendingTriggers.length == (if reward then 1 else 0) &&
     (endState.characteristics heroId).any (·.intellect == some (if reward then 5 else 4)) &&
