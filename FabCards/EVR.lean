@@ -1,6 +1,7 @@
 module
 
 public import FabCards.EVR.Meta
+public import FabCards.CRU
 public import FabCards.MON.Meta
 public import FabCards.WTR
 public import FabCards.ELE.Meta
@@ -307,9 +308,58 @@ def EVR_081_B : CardDef :=
   { WTR.draftCard EVR_081_B_meta [.triggered .onAttack false none none {
       body := .prim (.optValue .controller .chainBoostCount) }] with status := .full }
 
+/-- Strengthen a one-handed weapon and reward the first hit by a weapon of either size. -/
+def outlandSkirmish (base : CardDef) (power : Nat) : CardDef :=
+  let oneHand := { CardFilter.weaponAttack with subtypes := [.oneHanded] }
+  let copper := Effect.prim (.createToken .controller CRU.CRU_197.id 1)
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack oneHand) (.addPower (.const power)) .thisTurn,
+    .onAttackHitThisTurn { filter := .weaponAttack, controllerOnly := false } copper ] })
+
+/-- High Striker rewards the controller's next actual hit. -/
+def highStriker (base : CardDef) (amount : Nat) : CardDef :=
+  let reward := Effect.prim (.createToken .controller CRU.CRU_197.id amount)
+  WTR.draftCard base [] (some { body := .onAttackHitThisTurn {} reward })
+
+/-- Offer destruction at the next attack action's hero hit and strengthen the next attack if played from arsenal. -/
+def delayedHitDestruction (base : CardDef) (filter : CardFilter) (power : Nat) : CardDef :=
+  let destroy := Effect.destroyPermanentChoice .controller filter true .nop .nop (some .defendingHero)
+  let watch : DelayedAttackHit := { filter := .attackAction, hitsHero := true, controllerOnly := false }
+  WTR.draftCard base [] (some { body := .seqL [
+    .onAttackHitThisTurn watch destroy,
+    .ifThen .playedFromArsenal (.grant (.nextCardPlayed .attackAction) (.addPower (.const power)) .thisTurn) .nop ] })
+
+/-- Outland Skirmish, red. -/
+def EVR_066_R : CardDef := { outlandSkirmish EVR_066_R_meta 3 with status := .full }
+
+/-- Outland Skirmish, yellow. -/
+def EVR_067_Y : CardDef := { outlandSkirmish EVR_067_Y_meta 2 with status := .full }
+
+/-- Outland Skirmish, blue. -/
+def EVR_068_B : CardDef := { outlandSkirmish EVR_068_B_meta 1 with status := .full }
+
+/-- High Striker, red. -/
+def EVR_164_R : CardDef := { highStriker EVR_164_R_meta 6 with status := .full }
+
+/-- High Striker, yellow. -/
+def EVR_165_Y : CardDef := { highStriker EVR_165_Y_meta 4 with status := .full }
+
+/-- High Striker, blue. -/
+def EVR_166_B : CardDef := { highStriker EVR_166_B_meta 2 with status := .full }
+
+/-- Smashing Good Time, red. -/
+def EVR_170_R : CardDef := { delayedHitDestruction EVR_170_R_meta { subtypes := [.item], maxCost := some 2 } 3 with status := .full }
+
+/-- Smashing Good Time, yellow. -/
+def EVR_171_Y : CardDef := { delayedHitDestruction EVR_171_Y_meta { subtypes := [.item], maxCost := some 2 } 2 with status := .full }
+
+/-- Smashing Good Time, blue. -/
+def EVR_172_B : CardDef := { delayedHitDestruction EVR_172_B_meta { subtypes := [.item], maxCost := some 2 } 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_066_R,EVR_067_Y,EVR_068_B,EVR_164_R,EVR_165_Y,EVR_166_B,EVR_170_R,EVR_171_Y,EVR_172_B,
   EVR_076_R, EVR_077_Y, EVR_078_B, EVR_079_R, EVR_080_Y, EVR_081_B,
   EVR_103, EVR_183_B,
   EVR_082_R, EVR_083_Y, EVR_084_B,

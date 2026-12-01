@@ -384,9 +384,36 @@ def PEN_125 : CardDef :=
 def PEN_126 : CardDef :=
   { WTR.draftCard PEN_126_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller HVY.HVY_240.id 1) }] with status := .full }
 
+/-- Intimidate the declared hero and reward the controller's next successful attack this turn. -/
+def badBreath (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .prim (.intimidate (.ownerOfSlot 0)),
+      .onAttackHitThisTurn {} (.prim (.createToken .controller TCC.TCC_105.id count)) ] })
+
+/-- Bad Breath, red. -/
+def PEN_306_R : CardDef := { badBreath PEN_306_R_meta 3 with status := .full }
+
+/-- Bad Breath, yellow. -/
+def PEN_307_Y : CardDef := { badBreath PEN_307_Y_meta 2 with status := .full }
+
+/-- Bad Breath, blue. -/
+def PEN_308_B : CardDef := { badBreath PEN_308_B_meta 1 with status := .full }
+
+/-- The targeted weapon gains power, with a discount from power counters on controlled swords. -/
+def PEN_048_R : CardDef :=
+  let swords : CardFilter := { types := [.weapon], subtypes := [.sword] }
+  { WTR.draftCard PEN_048_R_meta [
+      .static_ none .self_ (.modifyPlayCostPerCounter swords .plusOnePower (-1)) ] (some {
+      targets := [WTR.targetWeaponAttack]
+      body := .grant (.obj (.slot 0)) (.addPower (.const 5)) .thisChainLink }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_048_R,
+  PEN_306_R,PEN_307_Y,PEN_308_B,
   PEN_004, PEN_012_R, PEN_013_Y, PEN_014_B, PEN_107, PEN_123, PEN_124, PEN_125, PEN_126,
   PEN_019, PEN_036_B,
   PEN_044, PEN_045, PEN_046, PEN_047,

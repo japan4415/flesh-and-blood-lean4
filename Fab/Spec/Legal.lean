@@ -47,6 +47,8 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p ∧ idx < modeCount ∧ canPickCardMode s layerId idx = true
   | .chooseMode p _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
+  | .chooseAttackRecipient p _ candidates :: _, .player q, action =>
+    q = p ∧ (action = .cancelPlay ∨ action ∈ candidates.map AttackTarget.selection)
   | .choosePlayHero p layerId _ modeIdx _ :: _, .player q, .pickHeroTarget hero =>
     q = p ∧ hero ∈ cardPlayHeroChoices s p layerId modeIdx
   | .choosePlayHero p _ _ _ _ :: _, .player q, .cancelPlay =>

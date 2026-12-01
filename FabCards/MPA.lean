@@ -665,8 +665,14 @@ def MPA_019_Y : CardDef :=
 def MPA_021_B : CardDef :=
   { departingAttack MPA_021_B_meta (.addPower (.const 1)) with status := .full }
 
+/-- Prolonged Illness copies each Disease when its name is destroyed for the first time this turn. -/
+def MPA_032_B : CardDef :=
+  { WTR.draftCard MPA_032_B_meta [] (some {
+    body := .prim .copyFirstDestroyedDiseasesThisTurn }) with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_032_B,
   MPA_019_Y, MPA_021_B, MPA_023_R, MPA_028_R,
   MPA_090_R, MPA_091_Y, MPA_092_B,
   MPA_065_B, MPA_115_R, MPA_116_Y, MPA_117_B,

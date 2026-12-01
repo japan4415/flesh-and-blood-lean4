@@ -659,9 +659,44 @@ def ELE_170_Y : CardDef := { wintersBite ELE_170_Y_meta 2 with status := .full }
 /-- Winter's Bite, blue. -/
 def ELE_171_B : CardDef := { wintersBite ELE_171_B_meta 1 with status := .full }
 
+/-- A qualifying hero hit gives the victim the printed number of Frostbites. -/
+def lateFrostbite (watch : DelayedAttackHit) (number : Nat) : Effect :=
+  .onAttackHitThisTurn watch (.prim (.createToken .defendingHero ELE_111.id number))
+
+/-- Ice Quake strengthens the next attack and watches every hero hit for the rest of the turn. -/
+def iceQuake (base : CardDef) (power : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.addPower (.const power)) .thisTurn,
+    lateFrostbite { hitsHero := true, controllerOnly := false, once := false } 1 ] })
+
+/-- Chill to the Bone watches for the next Ice or Elemental attack that hits a hero. -/
+def chillToTheBone (base : CardDef) (number : Nat) : CardDef :=
+  let filter : CardFilter := { anySupertypes := [.talent .ice, .talent .elemental] }
+  WTR.draftCard base [] (some {
+    body := lateFrostbite { filter, hitsHero := true, controllerOnly := false } number })
+
+/-- Ice Quake, red. -/
+def ELE_151_R : CardDef := { iceQuake ELE_151_R_meta 3 with status := .full }
+
+/-- Ice Quake, yellow. -/
+def ELE_152_Y : CardDef := { iceQuake ELE_152_Y_meta 2 with status := .full }
+
+/-- Ice Quake, blue. -/
+def ELE_153_B : CardDef := { iceQuake ELE_153_B_meta 1 with status := .full }
+
+/-- Chill to the Bone, red. -/
+def ELE_163_R : CardDef := { chillToTheBone ELE_163_R_meta 3 with status := .full }
+
+/-- Chill to the Bone, yellow. -/
+def ELE_164_Y : CardDef := { chillToTheBone ELE_164_Y_meta 2 with status := .full }
+
+/-- Chill to the Bone, blue. -/
+def ELE_165_B : CardDef := { chillToTheBone ELE_165_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_151_R,ELE_152_Y,ELE_153_B,ELE_163_R,ELE_164_Y,ELE_165_B,
   ELE_203,
   ELE_119_R, ELE_120_Y, ELE_121_B,
   ELE_169_R, ELE_170_Y, ELE_171_B,

@@ -1,6 +1,7 @@
 module
 
 public import FabCards.SUP.Meta
+public import FabCards.EVR
 public import FabCards.TCC
 public import FabCards.WTR
 
@@ -548,9 +549,30 @@ def SUP_162_Y : CardDef := { winClashReward SUP_162_Y_meta (.prim (.dealDamage .
 /-- Unexpected Backhand, blue. -/
 def SUP_163_B : CardDef := { winClashReward SUP_163_B_meta (.prim (.dealDamage .physical .defendingHero (.const 1))) with status := .full }
 
+/-- The next attack action hero hit can destroy an aura chosen by this card's controller. -/
+def SUP_220_R : CardDef :=
+  { EVR.delayedHitDestruction SUP_220_R_meta { subtypes := [.aura] } 3 with status := .full }
+
+/-- Check the same printed class when calculating live power and when the attack hits a hero. -/
+def bashClass (base : CardDef) (printedClass : ClassType) : CardDef :=
+  let tag : Supertype := .class_ printedClass
+  let aura : CardFilter := { types := [.token], subtypes := [.aura] }
+  WTR.draftCard base [
+    .static_ (some (.defendedByMatching { supertypes := [tag] })) .self_ (.addPower (.const 1)),
+    .triggered .onHitHero false none (some (.activeDefenderSupertype tag)) {
+      body := .destroyPermanentChoice .controller aura false .nop .nop (some .defendingHero) } ]
+
+/-- Bash Guardian gains power from Guardian defenders and can destroy their hero's aura token. -/
+def SUP_141_R : CardDef := { bashClass SUP_141_R_meta .guardian with status := .full }
+
+/-- Bash Brute gains power from Brute defenders and can destroy their hero's aura token. -/
+def SUP_184_R : CardDef := { bashClass SUP_184_R_meta .brute with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_141_R, SUP_184_R,
+  SUP_220_R,
   SUP_043_R, SUP_044_Y, SUP_045_B, SUP_161_R, SUP_162_Y, SUP_163_B,
   SUP_003, SUP_011, SUP_065, SUP_073, SUP_008_R, SUP_016_B, SUP_070_B, SUP_078_Y, SUP_105_B,
   SUP_131_B, SUP_233_R, SUP_234_Y, SUP_235_B,

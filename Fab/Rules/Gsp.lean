@@ -45,10 +45,25 @@ def isDeadAlly (s : GameState) (id : ObjId) : Bool :=
     | none => false
   | none => false
 
-/-- All dead living permanents (`life ≤ 0`) currently in Arena permanent zones (CR 1.10.2b). -/
+/-- Zones where a living non-hero permanent can be, including while it attacks (CR 7.2.2b). -/
+def permanentGspZones (playerCount : Nat) : List Zone :=
+  (allZones playerCount).filter fun
+    | .combatChain | .player _ .permanent => true
+    | _ => false
+
+/-- Each of the zones inspected for dead living permanents is part of the arena. -/
+theorem permanentGspZone_isArena {players : Nat} {z : Zone}
+    (h : z ∈ permanentGspZones players) : z.isArena = true := by
+  have condition := (List.mem_filter.mp h).2
+  cases z with
+  | stack => cases condition
+  | combatChain => rfl
+  | player p kind =>
+    cases kind <;> first | rfl | cases condition
+
+/-- All dead living permanents (`life ≤ 0`), including attacking Allies (CR 1.10.2b, 7.2.2b). -/
 def deadAllies (s : GameState) : List ObjId :=
-  (allPlayers s.playerCount).flatMap fun p =>
-    (s.zone (.player p .permanent)).filter (isDeadAlly s)
+  (permanentGspZones s.playerCount).flatMap fun zone => (s.zone zone).filter (isDeadAlly s)
 
 /-- Whether object `id` is a Landmark permanent (CR 1.10.2b, 2.16). -/
 def isLandmarkObj (s : GameState) (id : ObjId) : Bool :=
@@ -90,27 +105,27 @@ older Landmarks violating Landmark uniqueness (CR 1.10.2b). -/
 def gspPermanentsToClear (s : GameState) : List ObjId :=
   deadAllies s ++ olderLandmarks s
 
-/-- Every `id ∈ gspPermanentsToClear s` resides in some seated player's `.permanent` zone. -/
+/-- Every permanent that the GSP clears occupies one of its arena zones. -/
 theorem mem_permanent_of_mem_gspPermanentsToClear {s : GameState} {id : ObjId}
     (hmem : id ∈ gspPermanentsToClear s) :
-    ∃ p ∈ allPlayers s.playerCount, id ∈ s.zone (.player p .permanent) := by
+    ∃ zone ∈ permanentGspZones s.playerCount, id ∈ s.zone zone := by
   unfold gspPermanentsToClear at hmem
   rw [List.mem_append] at hmem
-  rcases hmem with hda | hlm
-  · unfold deadAllies at hda
-    rw [List.mem_flatMap] at hda
-    obtain ⟨p, hp, hf⟩ := hda
-    exact ⟨p, hp, (List.mem_filter.mp hf).1⟩
-  · unfold olderLandmarks at hlm
-    cases hnew : newestLandmark? s with
-    | none => rw [hnew] at hlm; cases hlm
+  rcases hmem with dead | landmark
+  · unfold deadAllies at dead
+    obtain ⟨zone, eligible, contains⟩ := List.mem_flatMap.mp dead
+    exact ⟨zone, eligible, (List.mem_filter.mp contains).1⟩
+  · unfold olderLandmarks at landmark
+    cases newest : newestLandmark? s with
+    | none => rw [newest] at landmark; cases landmark
     | some keep =>
-      rw [hnew] at hlm
-      have hmem_ar := (List.mem_filter.mp hlm).1
-      unfold arenaLandmarks at hmem_ar
-      rw [List.mem_flatMap] at hmem_ar
-      obtain ⟨p, hp, hf⟩ := hmem_ar
-      exact ⟨p, hp, (List.mem_filter.mp hf).1⟩
+      rw [newest] at landmark
+      have saved := (List.mem_filter.mp landmark).1
+      unfold arenaLandmarks at saved
+      obtain ⟨player, seated, permanent⟩ := List.mem_flatMap.mp saved
+      have valid := Zone.valid_player (mem_allPlayers_iff.mp seated) .permanent
+      exact ⟨.player player .permanent, List.mem_filter.mpr ⟨valid, rfl⟩,
+        (List.mem_filter.mp permanent).1⟩
 
 /-- A game state is `Settled` (GSP fixed point: **I17**) when no hero defeat is pending, no stray
 tokens or attack-proxies occupy Non-Arena zones, no dead living permanents remain in the Arena,
@@ -129,9 +144,9 @@ instance decidableSettled (s : GameState) : Decidable (Settled s) := by
 def nonArenaObjCount (s : GameState) : Nat :=
   (((allZones s.playerCount).filter fun z => !z.isArena).flatMap s.zone).length
 
-/-- Total count of objects across all players' Arena permanent zones. -/
+/-- Total count of objects in the arena zones inspected for dead permanents. -/
 def permanentObjCount (s : GameState) : Nat :=
-  ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .permanent)).length
+  ((permanentGspZones s.playerCount).flatMap s.zone).length
 
 /-- Weighted lexicographic measure strictly decreasing on every `gspStep` (**I12a**):
 - Hero defeat drops `(if result.isNone then 1 else 0)` by 1.
@@ -329,11 +344,12 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
         unfold permanentObjCount
         congr 1
         apply gsp_flatMap_congr
-        intro p _
-        have hne : Zone.player p .permanent ≠ z := by
-          intro heq
-          subst heq
-          simp [Zone.isArena, ZoneKind.isArena] at hz_na
+        intro arena belongs
+        have hne : arena ≠ z := by
+          intro same
+          have live := permanentGspZone_isArena belongs
+          rw [same] at live
+          simp [live] at hz_na
         exact GameState.zone_setZone_ne s hne _
       have hna_lt : nonArenaObjCount (removeNonPhysObj s id) < nonArenaObjCount s := by
         rw [hrem_eq]
@@ -361,11 +377,9 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
         rw [hda_list] at h
         dsimp only at h
         have hmem_da : id ∈ gspPermanentsToClear s := by rw [hda_list]; exact List.mem_cons_self
-        obtain ⟨p, hp_in, hid_perm⟩ := mem_permanent_of_mem_gspPermanentsToClear hmem_da
-        have hp_lt : p.n < s.playerCount := mem_allPlayers_iff.mp hp_in
-        have hz_perm : (Zone.player p .permanent).Valid s.playerCount :=
-          Zone.valid_player hp_lt .permanent
-        have hloc : s.locate id = some (.player p .permanent) :=
+        obtain ⟨home, hp_in, hid_perm⟩ := mem_permanent_of_mem_gspPermanentsToClear hmem_da
+        have hz_perm : home.Valid s.playerCount := (List.mem_filter.mp hp_in).1
+        have hloc : s.locate id = some home :=
           GameState.locate_eq hwf hz_perm hid_perm
         cases ho : s.obj? id with
         | none => rw [ho] at h; cases h
@@ -377,7 +391,7 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
             simp only [Option.some.injEq] at h
             subst h
             have hrem_eq : removeNonPhysObj s id =
-                { s.setZone (.player p .permanent) ((s.zone (.player p .permanent)).erase id) with
+                { s.setZone home ((s.zone home).erase id) with
                   objects := s.objects.erase id.n } := by
               unfold removeNonPhysObj
               rw [hloc, ho]
@@ -392,22 +406,20 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
               apply gsp_flatMap_congr
               intro z hz
               rw [List.mem_filter] at hz
-              have hne : z ≠ .player p .permanent := by
-                intro heq; subst heq; simp [Zone.isArena, ZoneKind.isArena] at hz
+              have hne : z ≠ home := by
+                intro same; simp [same, permanentGspZone_isArena hp_in] at hz
               exact GameState.zone_setZone_ne s hne _
             have hp_lt_cnt : permanentObjCount (removeNonPhysObj s id) < permanentObjCount s := by
               rw [hrem_eq]
               unfold permanentObjCount
               rw [length_flatMap_sum, length_flatMap_sum]
-              apply sum_map_lt_of_one (allPlayers_nodup s.playerCount) hp_in
-              · change ((s.setZone (.player p .permanent) _).zone (.player p .permanent)).length < _
+              apply sum_map_lt_of_one ((allZones_nodup s.playerCount).filter _) hp_in
+              · change ((s.setZone home _).zone home).length < _
                 rw [GameState.zone_setZone_self]
                 exact length_erase_lt hid_perm
-              · intro q _ hqp
-                have hne : Zone.player q .permanent ≠ Zone.player p .permanent := by
-                  intro heq; cases heq; exact hqp rfl
-                change ((s.setZone (.player p .permanent) _).zone (.player q .permanent)).length = _
-                rw [GameState.zone_setZone_ne s hne]
+              · intro other _ different
+                change ((s.setZone home _).zone other).length = _
+                rw [GameState.zone_setZone_ne s different]
             unfold gspMeasure
             rw [hres, hna_eq]
             omega
@@ -419,7 +431,7 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
               simp only [Option.some.injEq] at h
               subst h
               obtain ⟨source, dst, move, movedObj, hobj, hdst⟩ := moveObj_spec_dst hm
-              have hsource : source = .player p .permanent :=
+              have hsource : source = home :=
                 Option.some.inj (move.locate.symm.trans hloc)
               subst source
               have hsame : movedObj = o := Option.some.inj (hobj.symm.trans ho)
@@ -428,37 +440,35 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
               have hnon : dst.isArena = false := by
                 rw [hdst, hchoice.1]
                 rcases hchoice.2 with hdest | hdest | hdest <;> simp [hdest, Zone.isArena, ZoneKind.isArena]
-              have hp_ne (q : PlayerId) : Zone.player q .permanent ≠ dst := by
-                intro hEq
-                rw [← hEq] at hnon
-                simp [Zone.isArena, ZoneKind.isArena] at hnon
+              have hp_ne (zone : Zone) (eligible : zone ∈ permanentGspZones s.playerCount) : zone ≠ dst := by
+                intro same
+                have live := permanentGspZone_isArena eligible
+                simp [same, hnon] at live
               have hcount : s1.playerCount = s.playerCount := by
                 simp [GameState.playerCount, move.config]
               let pos := (ruleMoveParameters s id (.player o.owner .graveyard) .top false).2.1
               have hzones : ∀ z, s1.zone z =
                   if z = dst then pos.insert id1 (s.zone dst)
-                  else if z = .player p .permanent then (s.zone (.player p .permanent)).erase id
+                  else if z = home then (s.zone home).erase id
                   else s.zone z := by
                 intro z
-                have hz : s1.zone z = ((s.setZone (.player p .permanent)
-                    ((s.zone (.player p .permanent)).erase id)).setZone dst
+                have hz : s1.zone z = ((s.setZone home
+                    ((s.zone home).erase id)).setZone dst
                     (pos.insert id1 (s.zone dst))).zone z := by
                   unfold GameState.zone
                   rw [move.zones]
                   rfl
-                rw [hz, GameState.zone_move (hp_ne p)]
+                rw [hz, GameState.zone_move (hp_ne home hp_in)]
               have hp_lt_cnt : permanentObjCount s1 < permanentObjCount s := by
                 unfold permanentObjCount
                 rw [hcount, length_flatMap_sum, length_flatMap_sum]
-                apply sum_map_lt_of_one (allPlayers_nodup s.playerCount) hp_in
-                · rw [hzones (.player p .permanent)]
-                  simp only [hp_ne p, ↓reduceIte]
+                apply sum_map_lt_of_one ((allZones_nodup s.playerCount).filter _) hp_in
+                · rw [hzones home]
+                  simp only [hp_ne home hp_in, ↓reduceIte]
                   exact length_erase_lt hid_perm
-                · intro q _ hqp
-                  rw [hzones (.player q .permanent)]
-                  have hne : Zone.player q .permanent ≠ Zone.player p .permanent := by
-                    intro heq; cases heq; exact hqp rfl
-                  simp [hp_ne q, hne]
+                · intro other eligible different
+                  rw [hzones other]
+                  simp [hp_ne other eligible, different]
               have hna_le : nonArenaObjCount s1 ≤ nonArenaObjCount s + 1 := by
                 unfold nonArenaObjCount
                 rw [hcount, length_flatMap_sum, length_flatMap_sum]
@@ -472,8 +482,8 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
                 · intro z hz hzne
                   rw [hzones z]
                   rw [List.mem_filter] at hz
-                  have hnep : z ≠ .player p .permanent := by
-                    intro heq; subst heq; simp [Zone.isArena, ZoneKind.isArena] at hz
+                  have hnep : z ≠ home := by
+                    intro same; simp [same, permanentGspZone_isArena hp_in] at hz
                   simp [hzne, hnep]
               unfold gspMeasure
               rw [move.other.result]
@@ -634,10 +644,8 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
           rw [h2] at h
           dsimp only at h
           have hmem_da : id ∈ gspPermanentsToClear s := by rw [h2]; exact List.mem_cons_self
-          obtain ⟨p, hp_in, hid_perm⟩ := mem_permanent_of_mem_gspPermanentsToClear hmem_da
-          have hp_lt : p.n < s.playerCount := mem_allPlayers_iff.mp hp_in
-          have hz_perm : (Zone.player p .permanent).Valid s.playerCount :=
-            Zone.valid_player hp_lt .permanent
+          obtain ⟨home, hp_in, hid_perm⟩ := mem_permanent_of_mem_gspPermanentsToClear hmem_da
+          have hz_perm : home.Valid s.playerCount := (List.mem_filter.mp hp_in).1
           have hin : id.n ∈ s.objects := hwf.table_of_zone id (GameState.mem_zoneIds hz_perm hid_perm)
           cases ho : s.obj? id with
           | none =>
@@ -649,7 +657,7 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
             dsimp only at h
             split at h
             · cases h
-            · have hloc : s.locate id = some (.player p .permanent) :=
+            · have hloc : s.locate id = some home :=
                 GameState.locate_eq hwf hz_perm hid_perm
               have hmove_some :
                   (moveRuleObj s id (.player o.owner .graveyard) .top false).isSome = true := by
@@ -658,21 +666,25 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
                 rw [hloc, ho]
                 dsimp only
                 rw [hchoice.1]
+                have different (destination : ZoneKind) (privateZone : destination.isArena = false) :
+                    home ≠ .player o.owner destination := by
+                  intro same
+                  have live := permanentGspZone_isArena hp_in
+                  rw [same] at live
+                  change destination.isArena = true at live
+                  simp [privateZone] at live
                 rcases hchoice.2 with hdst | hdst | hdst
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .graveyard
-                  have hne : Zone.player p .permanent ≠ Zone.player o.owner .graveyard := by
-                    intro heq; cases heq
+                  have hne := different .graveyard rfl
                   simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .deck
-                  have hne : Zone.player p .permanent ≠ Zone.player o.owner .deck := by
-                    intro heq; cases heq
+                  have hne := different .deck rfl
                   simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .outside
-                  have hne : Zone.player p .permanent ≠ Zone.player o.owner .outside := by
-                    intro heq; cases heq
+                  have hne := different .outside rfl
                   simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
               cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
               | none => rw [hm] at hmove_some; simp at hmove_some

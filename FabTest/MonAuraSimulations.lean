@@ -42,32 +42,29 @@ private def dealCombat (s : GameState) : Option GameState :=
 private def ownedCardIn (s : GameState) (p : PlayerId) (zone : ZoneKind) (card : CardDef) : Bool :=
   (s.zone (.player p zone)).any fun id => (s.cardDefOf? id).any (·.id == card.id)
 
--- MON005 chooses a mandatory target at declaration time. The simulation supplies
--- that target to the Spectra rule after the attack has paid its cost.
-private def sentinelTarget (s : GameState) (guard : CardDef) : AttackTarget :=
-  let candidates := s.zone (.player opponent .permanent)
-  match candidates.find? (fun id => (s.cardDefOf? id).any (·.id == guard.id)) with
-  | some id => .spectra id
-  | none => .hero opponent
-
+-- Spectra is selected when the attack is announced. An aura installed after
+-- that announcement does not change the attack's recipient.
 private def sentinelScenario (installedBefore : Bool) : Option Bool := do
   let guard := aura "simulation-forced-spectra-target" 6
   let strike := attack "simulation-attack-at-aura" 4 true [.goAgain]
   let (holding, strikeId) ← placeInHand (table [guard, strike]) payer strike
   let (ready, guardId) ← placeCard holding opponent (if installedBefore then .permanent else .hand) guard
-  let target := sentinelTarget ready guard
   let declared ← runActions ready [play payer strikeId]
-  let withAura ← if installedBefore then some declared else
-    runActions declared [⟨.player payer, .pass⟩, play opponent guardId,
+  let (withAura, finished) ← if installedBefore then do
+    let selected ← runActions declared [⟨.player payer, .pickObjectTarget guardId⟩]
+    let [trigger] := selected.pendingTriggers | none
+    let stacked ← runActions selected [⟨.player payer, .pickTriggerStart opponent⟩,
+      ⟨.player opponent, .pickTrigger trigger.id⟩]
+    let settled ← runActions stacked (passBoth ++ passBoth)
+    some (selected, settled)
+  else do
+    let flashed ← runActions declared [⟨.player payer, .pass⟩, play opponent guardId,
       ⟨.player opponent, .pass⟩, ⟨.player payer, .pass⟩]
-  let defending ← runActions withAura (passBoth ++ passBoth)
-  let finished ← match target with
-    | .spectra id => some (damageAttackTarget defending (.spectra id) 0).1
-    | .hero _ => do
-      let damaged ← dealCombat defending
-      runActions damaged passBoth
-    | .ally _ => none
-  return ownedCardIn withAura opponent .permanent guard && (defending.poolOf payer).resources == 2 &&
+    let defending ← runActions flashed (passBoth ++ passBoth)
+    let damaged ← dealCombat defending
+    let settled ← runActions damaged passBoth
+    some (flashed, settled)
+  return ownedCardIn withAura opponent .permanent guard && (finished.poolOf payer).resources == 2 &&
     (finished.poolOf payer).actionPoints == (if installedBefore then 0 else 1) &&
     finished.lifeOf opponent == (if installedBefore then 20 else 16) &&
     finished.combat.isNone == installedBefore &&
@@ -143,7 +140,8 @@ private def parableScenario (controller : PlayerId) : Option Bool := do
   let (installed, source) ← placeCard (table [permanent, strike, block]) controller .permanent permanent
   let (holding, attacker) ← placeInHand installed payer strike
   let (ready, defender) ← placeInHand holding opponent block
-  let defending ← beginAttack ready attacker
+  let defending ← if friendly then beginAttack ready attacker else
+    runActions ready ([play payer attacker, ⟨.player payer, .pickHeroTarget opponent⟩] ++ passBoth ++ passBoth)
   let blocked ← runActions defending [⟨.player opponent, .defendCard defender⟩]
   let link ← blocked.combat.bind CombatChain.activeLink?
   let [blocker] ← some link.defending | none

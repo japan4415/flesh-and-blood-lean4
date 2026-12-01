@@ -488,8 +488,11 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       h.effectCostBanishedForCard, GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn,
       GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
       isPlayerMarked, h.markedPlayers, GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn] <;> rfl
+  have hmaterial : s1.materialKeywords = s2.materialKeywords := by
+    funext object
+    simp only [GameState.materialKeywords, h.cards]
   unfold GameState.characteristics
-  rw [ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase, h.propertyStaticFace_eq,
+  rw [hmaterial, ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase, h.propertyStaticFace_eq,
     h.visibleZones .stack rfl, h.arenaContents_eq, h.combat]
 
 private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
@@ -514,12 +517,13 @@ private theorem HiddenEquiv.livingCardChoices_eq {p : PlayerId} {s1 s2 : GameSta
       s1.zone (.player player .hero) = s2.zone (.player player .hero) :=
     h.visibleZones _ rfl
   have hlife : s1.lifeOf = s2.lifeOf := funext (fun _ => by simp [GameState.lifeOf, h.heroLife])
+  have hchain : s1.zone .combatChain = s2.zone .combatChain := h.visibleZones _ rfl
   have hpermanentLife : livingPermanent? s1 = livingPermanent? s2 := by
     funext target
     unfold livingPermanent?
-    simp only [h.playerCount, hpermanent, hobj, h.characteristics_eq]
+    simp only [h.playerCount, hpermanent, hchain, hobj, h.characteristics_eq]
   unfold livingCardChoices
-  simp only [h.playerCount, hpermanent, hhero, hobj, hlife, hpermanentLife]
+  simp only [h.playerCount, hpermanent, hchain, hhero, hobj, hlife, hpermanentLife]
 
 private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :
@@ -783,6 +787,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       matchesActivationGraveyardTarget s1 p spec id = matchesActivationGraveyardTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     simp only [matchesActivationGraveyardTarget, hgrave, ho, (h.cardDef_face id).2]
+  have habilities (id : ObjId) : printedAndGrantedActivations s1 id = printedAndGrantedActivations s2 id := by
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
   have hplan (id : ObjId) (index : Nat) (target secondTarget : Option ObjId) :
       activationPlan? s1 p id index target secondTarget =
         activationPlan? s2 p id index target secondTarget := by
@@ -791,7 +799,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     unfold activationPlan?
     rw [hz]
     simp only [List.find?_cons, hh, hfind]
-    rw [ho, h.characteristics_eq, (h.cardDef_face id).2, hp, h.playerCount,
+    rw [ho, h.characteristics_eq, habilities id, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
       simp only [nextActionSurcharge, h.activeEffects]
@@ -808,11 +816,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       simp only [canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects]
     simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       hhero, htaps]
-  have hface (id : ObjId) := (h.cardDef_face id).2
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
-  simp only [hz, hsources, hface, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets, hbanished]
+  simp only [hz, hsources, habilities, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets, hbanished]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -866,6 +873,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
         | nil => rfl
         | cons f rest =>
           cases f with
+          | chooseAttackRecipient _ _ _ => rfl
           | chooseFirstPlayer chooser =>
             dsimp only
             rw [h.playerCount]

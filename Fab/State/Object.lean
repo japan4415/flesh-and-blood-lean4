@@ -82,6 +82,8 @@ structure Object where
   extraCounters : List (String × Nat) := []
   /-- Current life total for living objects such as Heroes and Allies (CR 2.5). -/
   life : Option Int := none
+  /-- Non-physical sub-cards carried by this permanent, in attachment order (CR 3.0.14). -/
+  tokenMaterials : List CardId := []
   /-- Timestamp when this object instance was created (CR 6.3.3). -/
   timestamp : Timestamp
 deriving DecidableEq, Repr
@@ -97,6 +99,7 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     minusDefenseCounters := 0
     plusPowerCounters := 0
     extraCounters := []
+    tokenMaterials := []
     timestamp := ts }
 
 /-- Resetting an object on zone change preserves its `ObjectKind` (and thus `PhysId`). -/

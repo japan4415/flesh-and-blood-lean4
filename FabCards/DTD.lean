@@ -314,8 +314,45 @@ def DTD_131_Y : CardDef :=
 def DTD_132_B : CardDef :=
   { sixPowerHandBanishAttack DTD_132_B_meta (.addPower (.const 2)) with status := .full }
 
+/-- Permit the card to be played from banishment, where its cost is reduced by two. -/
+def inexpensiveFromBanishment (base : CardDef) (play : EffectDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ .playableFromBanished,
+    .static_ (some .playedFromBanished) .self_ (.modifyCost (-2)) ] (some play)
+
+/-- Grim Feast restores life in either permitted play zone. -/
+def grimFeast (base : CardDef) (amount : Nat) : CardDef :=
+  inexpensiveFromBanishment base { body := .prim (.gainLife .controller (.const amount)) }
+
+/-- A targeted hero banishes their own top card and loses one life if its color matches. -/
+def vileInquisition (base : CardDef) (color : ColorStrip) : CardDef :=
+  let target : PlayerRef := .ownerOfSlot 0
+  inexpensiveFromBanishment base {
+    targets := [{ kind := .hero }]
+    body := .bindBanishTopCount target 1 { color := some color } ⟨0⟩
+      (.prim (.loseLife target (.varVal ⟨0⟩))) }
+
+/-- Grim Feast, red. -/
+def DTD_175_R : CardDef := { grimFeast DTD_175_R_meta 3 with status := .full }
+
+/-- Grim Feast, yellow. -/
+def DTD_176_Y : CardDef := { grimFeast DTD_176_Y_meta 2 with status := .full }
+
+/-- Grim Feast, blue. -/
+def DTD_177_B : CardDef := { grimFeast DTD_177_B_meta 1 with status := .full }
+
+/-- Vile Inquisition, red. -/
+def DTD_178_R : CardDef := { vileInquisition DTD_178_R_meta .red with status := .full }
+
+/-- Vile Inquisition, yellow. -/
+def DTD_179_Y : CardDef := { vileInquisition DTD_179_Y_meta .yellow with status := .full }
+
+/-- Vile Inquisition, blue. -/
+def DTD_180_B : CardDef := { vileInquisition DTD_180_B_meta .blue with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_175_R, DTD_176_Y, DTD_177_B, DTD_178_R, DTD_179_Y, DTD_180_B,
   DTD_112_R, DTD_113_Y, DTD_114_B,
   DTD_118_R, DTD_119_Y, DTD_120_B,
   DTD_124_R, DTD_125_Y, DTD_126_B,

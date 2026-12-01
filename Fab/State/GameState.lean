@@ -75,6 +75,8 @@ structure LayerInfo where
   secondHeroTarget : Option PlayerId := none
   /-- Resource discount attached to the permission used to play this layer from banished. -/
   banishedResourceDiscount : Nat := 0
+  /-- The chosen recipient of the attack represented by this layer (CR 1.4.5). -/
+  attackRecipient : Option AttackTarget := none
   /-- Attack declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
   attackTarget : Option ObjId := none
   /-- Weapon declared in target slot 0 before paying for a card-layer (CR 5.1.4a). -/
@@ -208,7 +210,7 @@ structure BoardSnapshot where
   markedPlayers : List PlayerId := []
   /-- Saved active replacement / prevention effects (CR 6.4-6.5). -/
   activeReplacements : List ReplacementEffect := []
-  /-- Saved players who charged their hero's soul this turn. -/
+  /-- Saved Charge history, with one entry per completed Charge. -/
   chargedThisTurn : List PlayerId := []
   /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
   completedContractsThisTurn : List PlayerId := []
@@ -232,6 +234,8 @@ structure BoardSnapshot where
   pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who completed a Beat Chest additional cost during this turn. -/
   beatenChestThisTurn : List PlayerId := []
+  /-- Names of Disease tokens already destroyed by any player during this turn. -/
+  destroyedDiseaseNamesThisTurn : List String := []
   /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
@@ -326,7 +330,7 @@ structure GameState where
   markedPlayers : List PlayerId := []
   /-- Active replacement and damage-prevention effects evaluated on proposed events (CR 6.4-6.5). -/
   activeReplacements : List ReplacementEffect := []
-  /-- Players who have charged their hero's soul this turn (CR 8.5). -/
+  /-- Who charged their hero's soul this turn, with one entry per completed Charge (CR 8.5.29). -/
   chargedThisTurn : List PlayerId := []
   /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
   completedContractsThisTurn : List PlayerId := []
@@ -350,6 +354,8 @@ structure GameState where
   pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who completed a Beat Chest additional cost during this turn. -/
   beatenChestThisTurn : List PlayerId := []
+  /-- Names of Disease tokens already destroyed by any player during this turn. -/
+  destroyedDiseaseNamesThisTurn : List String := []
   /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
@@ -764,6 +770,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
+    destroyedDiseaseNamesThisTurn := s.destroyedDiseaseNamesThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     activatedThisTurn := s.activatedThisTurn
     weaponHitsThisTurn := s.weaponHitsThisTurn
@@ -816,6 +823,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn
+    destroyedDiseaseNamesThisTurn := snap.destroyedDiseaseNamesThisTurn
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     activatedThisTurn := snap.activatedThisTurn
     weaponHitsThisTurn := snap.weaponHitsThisTurn
@@ -1136,7 +1144,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
           | .defendingWeaponAttack =>
             s.combat.any fun chain =>
-              chain.links.any (fun link => link.defending.contains id && link.attackSource.isSome)
+              chain.links.any (fun link => link.defending.contains id && link.attackLki.types.contains .weapon)
           | .playedFromArsenal =>
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
@@ -1176,13 +1184,13 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
               link.attack == some id && decide (minimum ≤ link.attackReactionCount))
           | .attackingMarkedHero =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && isPlayerMarked s link.defender)
+              link.attack == some id && link.targetsHero && isPlayerMarked s link.defender)
           | .controllerInfected =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
               link.attack == some id && s.isInfected base.controller)
           | .activeDefenderInfected =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && s.isInfected link.defender)
+              link.attack == some id && link.targetsHero && s.isInfected link.defender)
           | .transcendedThisTurn =>
             s.transcendedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
@@ -1222,6 +1230,14 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
         { id := firstId + index, source := id, controller := base.controller,
           target := .obj id, op, duration := .whileSourceInArena, timestamp := obj.timestamp }
 
+/-- Apply keywords granted by tokens underneath this object (CR 3.0.14, 8.4.5). -/
+def materialKeywords (s : GameState) (object : Object) : List KeywordInst :=
+  if object.faceDown then [] else
+    object.tokenMaterials.flatMap fun id =>
+      (((s.cards.find? id).map (·.front.abilities)).getD []).filterMap fun
+        | .static_ none .self_ (.materialKeyword keyword) => some keyword
+        | _ => none
+
 /-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
 def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
   match s.obj? id, s.cardDefOf? id with
@@ -1230,6 +1246,7 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       | .front => c.front
       | .back => c.back.getD c.front
     let face := s.propertyStaticFace o face id
+    let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let effects := (s.activeEffects.filterMap fun effect =>
       match effect.target with
       | .matchingControlledCard _ _ =>

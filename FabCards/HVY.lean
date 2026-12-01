@@ -574,8 +574,36 @@ def HVY_042_Y : CardDef :=
 def HVY_043_B : CardDef :=
   { bonebreakerBellow HVY_043_B_meta 1 with status := .full }
 
+/-- Cintari Sellsword attacks after its controller has attacked with a weapon this turn (CR 8.6.29). -/
+def HVY_134 : CardDef :=
+  { WTR.draftCard HVY_134_meta [
+      .activated .action true { actionPoints := 1, resources := 1 } []
+        (some .attackedWithWeaponThisTurn) true { body := .prim .allyAttack } ] with status := .full }
+
+/-- The next Warrior attack receives power and gains Go Again only with an attack-action defender. -/
+def engagedSwiftblade (base : CardDef) (power : Nat) : CardDef :=
+  let attack : ModScope := .nextAttack { supertypes := [.class_ .warrior] }
+  let again := ContinuousMod.conditionalKeyword (.defendedByMatching .attackAction) .goAgain
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant attack (.addPower (.const power)) .thisTurn, .grant attack again .thisTurn ] })
+
+/-- Runner Runner rewards an attack that already has Go Again at declaration. -/
+def HVY_156_R : CardDef :=
+  { WTR.draftCard HVY_156_R_meta [.triggered (.onAttackWithKeyword .goAgain) false none none {
+      body := .prim (.createToken .controller HVY_240.id 1) }] with status := .full }
+
+/-- Engaged Swiftblade, red. -/
+def HVY_127_R : CardDef := { engagedSwiftblade HVY_127_R_meta 3 with status := .full }
+
+/-- Engaged Swiftblade, yellow. -/
+def HVY_128_Y : CardDef := { engagedSwiftblade HVY_128_Y_meta 2 with status := .full }
+
+/-- Engaged Swiftblade, blue. -/
+def HVY_129_B : CardDef := { engagedSwiftblade HVY_129_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_156_R, HVY_127_R, HVY_128_Y, HVY_129_B,
   HVY_023_R, HVY_024_Y, HVY_025_B, HVY_026_R, HVY_027_Y, HVY_028_B, HVY_035_R, HVY_036_Y, HVY_037_B, HVY_041_R, HVY_042_Y, HVY_043_B,
   HVY_052, HVY_077_R, HVY_078_Y, HVY_079_B, HVY_080_R, HVY_081_Y, HVY_082_B,
   HVY_238_Y,
@@ -600,7 +628,7 @@ def overrides : List CardDef := [
   HVY_178_Y, HVY_179_B, HVY_182_R,
   HVY_239_R,
   HVY_044_B, HVY_089_B, HVY_101_R, HVY_121_R, HVY_122_Y, HVY_123_B,
-  HVY_133_B, HVY_135, HVY_155, HVY_175, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240,
+  HVY_133_B, HVY_134, HVY_135, HVY_155, HVY_175, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240,
   HVY_057_R, HVY_083_R, HVY_084_Y, HVY_085_B, HVY_086_R, HVY_087_Y,
   HVY_088_B, HVY_124_R, HVY_125_Y, HVY_126_B, HVY_130_R, HVY_131_Y,
   HVY_132_B, HVY_149_R, HVY_150_Y, HVY_151_B, HVY_169_R, HVY_170_Y,

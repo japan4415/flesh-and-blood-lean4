@@ -1,5 +1,6 @@
 module
 
+public import Fab.State.Zone
 public import Fab.State.Lki
 
 /-!
@@ -66,6 +67,21 @@ structure PendingWager where
   prize : WagerPrize
 deriving DecidableEq, Repr
 
+/-- Valid combat attack targets in Flesh and Blood (CR 7.1, 8.3.14). -/
+inductive AttackTarget where
+  /-- Opposing Hero. -/
+  | hero (p : PlayerId)
+  /-- Living Ally permanent with its own life total. -/
+  | ally (id : ObjId)
+  /-- Permanent with Spectra (destroying it and closing the chain). -/
+  | spectra (id : ObjId)
+deriving DecidableEq, Repr
+
+/-- The physical recipient, if the chosen target is a permanent. -/
+def AttackTarget.permanent? : AttackTarget → Option ObjId
+  | .hero _ => none
+  | .ally id | .spectra id => some id
+
 /-- A single Chain Link on an open Combat Chain (CR 3.5.4). -/
 structure ChainLink where
   /-- One-based link ordinal within this combat chain. -/
@@ -76,10 +92,14 @@ structure ChainLink where
   attacker : PlayerId
   /-- Defending hero's player. -/
   defender : PlayerId
+  /-- Explicit attack target; a missing choice represents the sole defending hero. -/
+  attackRecipient : Option AttackTarget := none
   /-- Attacking card or `attackProxy` `ObjId` currently on `Zone.combatChain`, if still present. -/
   attack : Option ObjId := none
   /-- Weapon or permanent attack source `ObjId` on `Zone.combatChain`, if this is a weapon attack (CR 1.4.3). -/
   attackSource : Option ObjId := none
+  /-- Arena zone occupied by the source before it entered the chain (CR 7.7.5). -/
+  attackSourceOrigin : Option Zone := none
   /-- Whether the attacking card was played from arsenal (CR 5.1, 7.2). -/
   playedFromArsenal : Bool := false
   /-- Whether the attack action card was played from banishment. -/
@@ -147,6 +167,12 @@ structure ChainLink where
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
   runeGated : Bool := false
 deriving DecidableEq, Repr
+
+/-- Whether the target on this link is its defending hero. -/
+def ChainLink.targetsHero (link : ChainLink) : Bool :=
+  match link.attackRecipient with
+  | none | some (.hero _) => true
+  | _ => false
 
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/
 def ChainLink.addDefender (link : ChainLink) (id : ObjId) (fromHand isAction : Bool) : ChainLink :=

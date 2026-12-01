@@ -6,6 +6,7 @@ public import Fab.Rules.Objects
 public import Fab.Rules.Interp
 public import Fab.Rules.Combat
 public import Fab.Rules.CombatKeywords
+public import Fab.Rules.Upf
 public import Fab.Rules.Advanced
 public import Fab.Rules.Actions.Draw
 public import Fab.Rules.Actions.Pitch
@@ -337,7 +338,7 @@ def canPitchForCost (s : GameState) (p : PlayerId) (cost : AssetCost)
 /-- Whether the defense reaction can defend this link from its original zone (CR 7.4.2d, 8.3.4). -/
 def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
     (fromHand : Bool) (isBlock : Bool := false) : Bool :=
-  link.defender == p && (isBlock || linkCanAddNonBlockDefense s link) &&
+  link.targetsHero && link.defender == p && (isBlock || linkCanAddNonBlockDefense s link) &&
     !(fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)
 
 /-- Whether a card play from this zone is prohibited by this attack's defense-reaction restrictions. -/
@@ -452,7 +453,8 @@ def livingCardChoices (s : GameState) (p : PlayerId) (opposingOnly : Bool) : Lis
     if s.lifeOf player > 0 && (!opposingOnly || player != p) then
       (s.zone (.player player .hero)).filter (fun target => (s.obj? target).any (fun obj => !obj.faceDown))
     else []
-  let permanents := (players.flatMap fun player => s.zone (.player player .permanent)).filter fun target =>
+  let arena := (players.flatMap fun player => s.zone (.player player .permanent)) ++ s.zone .combatChain
+  let permanents := arena.filter fun target =>
     (livingPermanent? s target).any (fun (controller, _) => !opposingOnly || controller != p)
   (heroes ++ permanents).eraseDups
 
@@ -586,6 +588,66 @@ def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
       | none => false
     | _ => false
 
+/-- Whether a face-up arena permanent can be attacked through Spectra (CR 8.3.14a). -/
+def attackableWithSpectra (s : GameState) (id : ObjId) : Bool :=
+  (s.locate id).any (fun | .player _ .permanent | .combatChain => true | _ => false) &&
+    (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (s.characteristics id).any (fun card => card.keywords.contains .spectra)
+
+/-- Recheck target identity, visibility and current controller (CR 1.4.5, 7.2.2c). -/
+def validAttackRecipient (s : GameState) (p : PlayerId) (target : AttackTarget) : Bool :=
+  (AttackTarget.defendingHero s target).any (canAttackTargetUpf s p) &&
+    match target with
+    | .hero hero => s.lifeOf hero > 0
+    | .ally id => (livingPermanent? s id).isSome
+    | .spectra id => attackableWithSpectra s id || (livingPermanent? s id).isSome
+
+/-- A proxy's source must still be available when a paid attack enters the chain (CR 1.4.3c, 7.2.2c). -/
+def canEnterAttackLayer (s : GameState) (attack : ObjId) (info : LayerInfo) : Bool :=
+  let sourceAvailable := match (s.obj? attack).map (·.kind) with
+    | some (.attackProxy source _) =>
+      (attackSourceEntryZone s info.controller source).isSome ||
+        ((s.zone .combatChain).contains source &&
+          (s.characteristics source).any (fun chars => chars.controller == info.controller))
+    | some _ => true
+    | none => false
+  sourceAvailable && info.attackRecipient.all (validAttackRecipient s info.controller)
+
+/-- A proxy cannot outlive its physical source on the same chain (CR 1.4.3c, 7.7.2c). -/
+def linkAttackExists (s : GameState) (link : ChainLink) : Bool :=
+  let stillLinked := (s.zone .combatChain).contains
+  link.attack.any stillLinked && link.attackSource.all stillLinked
+
+/-- Public candidates for the attack's target declaration (CR 1.4.5a). -/
+def attackRecipientChoices (s : GameState) (p : PlayerId) : List AttackTarget :=
+  let heroes := s.turnOrder.map AttackTarget.hero
+  let arena := (s.turnOrder.flatMap fun player => s.zone (.player player .permanent)) ++ s.zone .combatChain
+  let objects := arena.map fun id => if attackableWithSpectra s id then .spectra id else .ally id
+  let candidates := (heroes ++ objects).eraseDups.filter (validAttackRecipient s p)
+  let required := candidates.filter fun candidate =>
+    match candidate with
+    | .hero _ => false
+    | .ally id | .spectra id =>
+      (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
+        (s.objectFace? id).any fun face =>
+          face.abilities.any fun
+            | .static_ none .self_ .mustBeAttackTarget => true
+            | _ => false
+  if required.isEmpty then candidates else required
+
+/-- Add target selection before payment only when the attacker has a genuine choice. -/
+def attackRecipientFrames (s : GameState) (p : PlayerId) (layer : ObjId) (next : Frame)
+    (rest : List Frame) : List Frame :=
+  if isAttackLayer s layer then
+    let candidates := attackRecipientChoices s p
+    match candidates with
+    | [] => next :: rest
+    | [.hero hero] =>
+      if hero == evalPlayerRef s p .opposingHero then next :: rest
+      else .chooseAttackRecipient p layer candidates :: next :: rest
+    | _ => .chooseAttackRecipient p layer candidates :: next :: rest
+  else next :: rest
+
 /-- Strip a trailing `.combatStep .close _` frame when chaining a new attack during Resolution
 Step so the Combat Chain remains open for Link 2+ (CR 7.6). -/
 def dropPendingClose : List Frame → List Frame
@@ -667,6 +729,12 @@ def controlledPermanentCount (s : GameState) (p : PlayerId) (card : CardId) : Na
     (s.obj? obj).any (fun o => !o.faceDown && o.kind.cardId? == some card) &&
       (s.characteristics obj).any (fun chars => chars.controller == p)).length
 
+/-- Count the specified counters on matching visible permanents controlled by this player. -/
+def controlledMatchingCounterTotal (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (kind : CounterKind) : Nat :=
+  (permanentDestructionChoices s p filter).foldl (fun total id =>
+    total + ((s.obj? id).map (·.counterCount kind)).getD 0) 0
+
 /-- Resource adjustments from the announced card's own static abilities (CR 5.1.7). -/
 def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     (fromBanished : Bool := false) : Int :=
@@ -676,6 +744,16 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       total + delta * Int.ofNat (controlledPermanentCount s p permanent)
     | .static_ none .self_ (.modifyPlayCostPerRunechant delta) =>
       total + delta * Int.ofNat (controlledRunechants s p).length
+    | .static_ none .self_ (.modifyPlayCostPerCharge delta) =>
+      total + delta * Int.ofNat (s.chargedThisTurn.count p)
+    | .static_ none .self_ (.modifyPlayCostPerCounter filter kind delta) =>
+      total + delta * Int.ofNat (controlledMatchingCounterTotal s p filter kind)
+    | .static_ (some (.prevChainLinkNamed name)) .self_ (.modifyCost delta) =>
+      if (s.combat.bind CombatChain.activeLink?).any (fun prior => prior.attackLki.name == name) then
+        total + delta else total
+    | .static_ (some .attackingMarkedHero) .self_ (.modifyCost delta) =>
+      if (s.combat.bind CombatChain.activeLink?).any (fun link =>
+        link.targetsHero && isPlayerMarked s link.defender) then total + delta else total
     | .static_ none .self_ (.modifyPlayCostPerChainLink supertype delta) =>
       total + delta * Int.ofNat (s.controlledChainLinkCount p supertype)
     | .static_ (some .attackSourceSharpened) .self_ (.modifyCost delta) =>
@@ -1168,11 +1246,14 @@ def queueCardTriggers (s : GameState) (candidates : List (PendingTrigger × Bool
 /-- Queue pitch triggers without interrupting the payment that caused them (CR 6.6.6). -/
 def queuePitchTriggers (s : GameState) (p : PlayerId) (pitched : ObjId) : GameState :=
   let abilities := ((s.objectFace? pitched).map (·.abilities)).getD []
-  let triggers := collectCardTriggers s pitched p false abilities fun trigger cond =>
-    trigger == .onPitch && (cond.map (evalCondition s p pitched false)).getD true
-  { s with
-    pendingTriggers := s.pendingTriggers ++ triggers
-    nextTimestamp := s.nextTimestamp + triggers.length }
+  let triggers := matchingCardTriggers s pitched p false abilities fun trigger cond =>
+    trigger == .onPitch && cond.all (evalCondition s p pitched false)
+  let controllerTriggers := match s.objectFace? pitched with
+    | none => []
+    | some face => installedCardTriggers s p fun
+      | .onControlledPitch filter => cardFaceMatches filter face
+      | _ => false
+  queueCardTriggers s (triggers ++ controllerTriggers)
 
 /-- Classify the layer whose resolution contains the current effect (CR 5.3, 1.7.4i). -/
 def resolvingActionOrActivation (s : GameState) (rest : List Frame) : Bool :=
@@ -1346,10 +1427,41 @@ def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × B
       else []
   | _ => []
 
+/-- Observe actual Disease destruction once for each live printed name, across the whole turn. -/
+def firstDiseaseDestructionTriggers (before after : GameState) (events : List Event) :
+    List String × List (PendingTrigger × Bool) :=
+  let effects := after.delayedTriggers.filter fun delayed =>
+    delayed.watch == .firstDiseaseDestructionThisTurn after.turn
+  events.foldl (fun (names, queued) event =>
+    let disease := do
+      let .destroyed id := event | none
+      let object ← before.obj? id
+      let .token cardId := object.kind | none
+      let chars ← before.characteristics id
+      if !object.faceDown && chars.subtypes.contains .disease then
+        some (chars.name, chars.controller, cardId)
+      else none
+    match disease with
+    | none => (names, queued)
+    | some (name, owner, cardId) =>
+      if names.contains name then (names, queued) else
+        let added := if !after.turnOrder.contains owner || after.lifeOf owner ≤ 0 then [] else
+          effects.map fun delayed =>
+            ({ id := delayed.id, source := delayed.source, controller := delayed.controller,
+               sourceLki := delayed.sourceLki.getD (captureLki before delayed.source delayed.controller),
+               effect := .prim (.createToken (.seated owner) cardId 1) }, false)
+        (name :: names, queued ++ added)) (after.destroyedDiseaseNamesThisTurn, [])
+
 /-- Collect arena departures when the enclosing rule handles the other events separately. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
-  queueCardTriggers after (allyDeathTriggers before after ++ (events.flatMap fun event =>
+  let (names, copied) := firstDiseaseDestructionTriggers before after events
+  let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++ graveyardEntryTriggers after event))
+  { after with
+    destroyedDiseaseNamesThisTurn := names
+    triggeredThisTurn := queued.triggeredThisTurn
+    pendingTriggers := queued.pendingTriggers
+    nextTimestamp := queued.nextTimestamp }
 
 /-- Decide a banish-based Contract from public characteristics at the event (CR 8.5.39). -/
 def ContractBanishFilter.matches (before after : GameState) (owner : PlayerId)
@@ -1392,9 +1504,9 @@ def contractBanishTriggers (before after : GameState) : Event → List (PendingT
 def contractHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
   activeAttackContractTriggers s link.attacker fun trigger =>
     match trigger with
-    | .onCompleteHitContract .infected => s.isInfected link.defender
+    | .onCompleteHitContract .infected => link.targetsHero && s.isInfected link.defender
     | .onCompleteHitContract (.hasSupertype supertype) =>
-      (s.zone (.player link.defender .hero)).any fun hero =>
+      link.targetsHero && (s.zone (.player link.defender .hero)).any fun hero =>
         (s.characteristics hero).any (·.supertypes.contains supertype)
     | _ => false
 
@@ -1504,9 +1616,10 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .chooseOne effects chooser =>
     let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
     .chooseOne (effects.bindDefendingHero p) chooser
-  | .destroyPermanentChoice chooser filter optional yes no =>
-    let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
-    .destroyPermanentChoice chooser filter optional (yes.bindDefendingHero p) (no.bindDefendingHero p)
+  | .destroyPermanentChoice chooser filter optional yes no controller =>
+    let bind (ref : PlayerRef) := if ref == .defendingHero then PlayerRef.seated p else ref
+    .destroyPermanentChoice (bind chooser) filter optional (yes.bindDefendingHero p) (no.bindDefendingHero p)
+      (controller.map bind)
   | .may body done => .may (body.bindDefendingHero p) (done.bindDefendingHero p)
   | other => other
 
@@ -1546,11 +1659,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     auraActivityThisTurn := auraActivity
     tokensCreatedThisTurn := creations }
   let prior := before.getD s
+  let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
   let deaths := if events.isEmpty then []
     else (before.map (fun prior => allyDeathTriggers prior s)).getD []
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ (events.flatMap fun event =>
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id
     | .charged p id =>
@@ -1594,6 +1708,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   { s with
     combat := queued.combat
     discardedSixPowerThisTurn := history
+    destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := auraActivity
     tokensCreatedThisTurn := creations
     delayedTriggers := queued.delayedTriggers
@@ -1669,7 +1784,7 @@ def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger 
       let count := s.weaponHitsThisTurn.count source
       (matchingCardTriggers s source link.attacker false abilities
         (fun trigger cond =>
-          (trigger == .onHit || trigger == .onHitHero) &&
+          (trigger == .onHit || (trigger == .onHitHero && link.targetsHero)) &&
             (cond.map (evalCondition s link.attacker source false)).getD true)
         (fun ordinal => ordinal.all (· == count))).map fun (trigger, once) =>
           ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
@@ -1685,7 +1800,8 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
     let triggers := collectCardTriggers s source link.attacker false abilities
       (damageRecipient := some link.defender) fun trigger cond =>
         let matchesEvent := match trigger with
-          | .onHit | .onHitHero => link.hit
+          | .onHit => link.hit
+          | .onHitHero => link.hit && link.targetsHero
           | .onConsecutiveHitLink minimum => link.hit && minimum ≤ consecutiveChainHits s
           | .onCrush => crushTriggered link
           | _ => false
@@ -1703,6 +1819,31 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }
       | _ => { trigger with effect := trigger.effect.bindDefendingHero link.defender }
+
+/-- Collect all delayed observers of this hit and retain observers that can fire again (CR 6.6.3). -/
+def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
+    List DelayedTrigger × List DelayedTrigger :=
+  let source := link.attackSource.or link.attack
+  let matchesAttack (filter : CardFilter) := (source.bind s.objectFace?).any fun card =>
+    let face := match source.bind s.characteristics with
+      | none => card
+      | some chars => { card with
+          name := chars.name, supertypes := chars.supertypes, types := chars.types,
+          subtypes := chars.subtypes, keywords := chars.keywords, power := chars.power }
+    cardFaceMatches filter face
+  s.delayedTriggers.foldr (fun trigger (fired, pending) =>
+    let consumption := if !link.hit || !s.result.isNone then none else
+      match trigger.watch with
+      | .nextAttackActionHitThisTurn turn =>
+        if turn == s.turn && attackActionHitController? s link == some trigger.controller then some true else none
+      | .attackHitThisTurn turn watch =>
+        if turn == s.turn && (!watch.hitsHero || link.targetsHero) &&
+            (!watch.controllerOnly || trigger.controller == link.attacker) && matchesAttack watch.filter
+        then some watch.once else none
+      | _ => none
+    match consumption with
+    | none => (fired, trigger :: pending)
+    | some once => (trigger :: fired, if once then pending else trigger :: pending)) ([], [])
 
 /-- Record a resolved damage event on the current combat link and queue its hit triggers (CR 7.5). -/
 def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
@@ -1724,9 +1865,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let cc' := { cc with step := .damage }.updateActiveLink fun _ => damagedLink
       let weaponHit := if hit then hitWeapon? s damagedLink else none
       let cardHit := attackActionHitController? s damagedLink
-      let selected := s.delayedTriggers.partition fun trigger =>
-        s.result.isNone && cardHit == some trigger.controller &&
-          trigger.watch == .nextAttackActionHitThisTurn s.turn
+      let selected := delayedAttackHitTriggers s damagedLink
       let withDamage := { s with
         combat := some cc'
         weaponHitsThisTurn := weaponHit.toList ++ s.weaponHitsThisTurn
@@ -1735,16 +1874,18 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let delayedTriggers := selected.1.map fun trigger =>
         ({ id := trigger.id, source := trigger.source,
            sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller),
-           controller := trigger.controller, effect := trigger.effect : PendingTrigger }, false)
+           controller := trigger.controller,
+           effect := trigger.effect.bindDefendingHero damagedLink.defender : PendingTrigger }, false)
       let damageTriggers := if hit && withDamage.result.isNone then
         (attackDamageTriggers withDamage damagedLink).map (fun trigger => (trigger, false)) ++
           installedHitTriggers withDamage damagedLink ++ weaponHitTriggers withDamage damagedLink ++
           chainAttackActionHitTriggers withDamage damagedLink ++
           delayedTriggers ++
-          installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged)
+          (if damagedLink.targetsHero then
+            installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) else [])
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
-        !(hit && link.attacker != link.defender && p == link.defender) }
+        !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }
       let wagerTriggers := if s.result.isNone then link.pendingWagers.map fun wager =>
         let winner := if hit then wager.controller else wager.opposing
         ({ id := 0, source := wager.source, sourceLki := wager.sourceLki,
@@ -1797,6 +1938,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           pendingTriggers := queued.pendingTriggers
           nextTimestamp := queued.nextTimestamp
           triggeredThisTurn := queued.triggeredThisTurn
+          destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
           pending := if settled.result.isSome then [] else rest }
     (finished, events)
 
@@ -1853,8 +1995,13 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
     (fromArsenal : Bool) (granted : List Ability := []) : List PendingTrigger :=
   let onAttack (origin : ObjId) (trigger : Trigger) (condition : Option Condition) :=
-    (trigger == .onAttack || trigger == .onAttackHero) &&
-      condition.all (evalCondition s controller origin fromArsenal)
+    let link := s.combat.bind CombatChain.activeLink?
+    let qualifying := match trigger with
+      | .onAttack => true
+      | .onAttackHero => link.any ChainLink.targetsHero
+      | .onAttackWithKeyword keyword => link.any (fun attack => linkHasKeyword s attack keyword)
+      | _ => false
+    qualifying && condition.all (evalCondition s controller origin fromArsenal)
   let bindDefender (trigger : PendingTrigger) :=
     match s.combat.bind CombatChain.activeLink? with
     | some link => { trigger with effect := trigger.effect.bindDefendingHero link.defender }
@@ -1866,9 +2013,9 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
           (s.characteristics origin).any (fun chars => !chars.abilitiesLost) then
         ((s.objectFace? origin).map (·.abilities)).getD []
       else []
-    let fromWeapon := collectCardTriggers s origin controller false printed (onAttack origin)
+    let fromSource := collectCardTriggers s origin controller false printed (onAttack origin)
     let fromProxy := collectCardTriggers s source controller false granted (onAttack source)
-    (fromWeapon ++ fromProxy).zipIdx.map fun (trigger, index) =>
+    (fromSource ++ fromProxy).zipIdx.map fun (trigger, index) =>
       bindDefender { trigger with id := s.nextTimestamp + index }
   | _ =>
     let printed := ((s.objectFace? source).map (·.abilities)).getD []
@@ -1920,11 +2067,12 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
             | _ => false
         | _ => false
       if affected == info.controller && eligible && !effect.waitsForNextTurn then
+        let spent := effect.afterUse?.toList ++ rest
         match effect.op with
         | .addPower bonus =>
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
-            | _ => rest
+            | _ => spent
           ({ layer with attackPowerBonus := layer.attackPowerBonus + bonus }, remaining)
         | .addPowerIfFewerDefenders limit bonus =>
           ({ layer with attackPowerForFewerDefenders := (limit, bonus) ::
@@ -1942,7 +2090,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .grantAttackAbility ability =>
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
-            | _ => rest
+            | _ => spent
           ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
         | .addCostRes _ | .subCostRes _ =>
           match effect.target with
@@ -2279,6 +2427,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       modeIdx := modeIdx
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
+      attackRecipient := (s.layerMeta.get? layerId.n).bind (·.attackRecipient)
       attackTarget := (s.layerMeta.get? layerId.n).bind (·.attackTarget)
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       livingCardTarget := (s.layerMeta.get? layerId.n).bind (·.livingCardTarget)
@@ -2300,10 +2449,12 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
-  let remainingEffects := if isCard then remainingEffects.filter fun effect =>
+  let remainingEffects := if isCard then remainingEffects.filterMap fun effect =>
     match effect.target with
-    | .cardPlaysBy _ _ true => !card.any (fun played => effect.appliesCardPlayCost p played.front)
-    | _ => true
+    | .cardPlaysBy _ _ true =>
+      if card.any (fun played => effect.appliesCardPlayCost p played.front) then effect.afterUse?
+      else some effect
+    | _ => some effect
     else remainingEffects
   let dealsArcane := card.any (cardAnnouncedArcaneDamage · modeIdx)
   let remainingEffects := if dealsArcane then
@@ -2611,6 +2762,7 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
 def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition → Bool
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
+  | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
@@ -2618,7 +2770,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
   | some .drewCardThisTurn => s.drewCardThisTurn.contains p
   | some .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
   | some .activeDefenderInfected =>
-    (s.combat.bind CombatChain.activeLink?).any (fun link => s.isInfected link.defender)
+    (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
@@ -2641,6 +2793,28 @@ def activationPermanentSurcharge (s : GameState) (p : PlayerId) : List ExtraCost
     some (controlledRunechants s p).length
   | _ => none
 
+/-- Abilities an ally gains through a face-up source controlled by the same player. -/
+def printedAndGrantedActivations (s : GameState) (target : ObjId) : List Ability :=
+  let printed := ((s.objectFace? target).map (·.abilities)).getD []
+  let arena := (activationArenaZones s).flatMap s.zone
+  match s.objectFace? target, s.characteristics target with
+  | some face, some ally =>
+    if !arena.contains target || !ally.subtypes.contains .ally then printed else
+    let effective := { face with
+      types := ally.types, subtypes := ally.subtypes, supertypes := ally.supertypes
+      name := ally.name, keywords := ally.keywords, power := ally.power }
+    printed ++ (arena.eraseDups.flatMap fun source =>
+      if !(s.obj? source).any (fun object => !object.faceDown) ||
+          !(s.characteristics source).any (fun chars => chars.controller == ally.controller && !chars.abilitiesLost)
+      then []
+      else (((s.objectFace? source).map (·.abilities)).getD []).filterMap fun
+        | .static_ none .self_ (.grantAllyAttack filter cost) =>
+          if cardFaceMatches filter effective then
+            some (.activated .action true { actionPoints := 1, resources := cost } [] none false { body := .prim .allyAttack })
+          else none
+        | _ => none)
+  | _, _ => printed
+
 /-- Read the announced ability and its payable costs from the arena or its owner's hand
 (CR 1.7.4a, 1.7.4b, 5.2.2). -/
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
@@ -2651,8 +2825,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   if obj.owner.n ≥ s.playerCount || obj.faceDown then none else
   let terms ← (do
     let chars ← s.characteristics source
-    let face ← s.objectFace? source
-    let .activated speed once cost allCosts condition goAgain effect ← face.abilities[index]? | none
+    let .activated speed once cost allCosts condition goAgain effect ←
+      (printedAndGrantedActivations s source)[index]? | none
     let isTap (entry : ExtraCostSpec) : Bool :=
       entry.cost == .tapSource || entry.cost == .tapHero
     let extra := allCosts.filter (!isTap ·)
@@ -2666,9 +2840,12 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | [{ cost := .tapHero, optional := false, cond := none }] =>
         ((s.zone (.player p .hero)).head?).map some
       | _ => none
+    let allyAttack := effect.body == .prim .allyAttack
+    let canContinue := s.combat.any fun chain => chain.step == .resolution
     let timely := match speed with
       | .action =>
-        s.phase == .actionPhase && s.active == some p && s.combat.isNone &&
+        s.phase == .actionPhase && s.active == some p &&
+          (s.combat.isNone || (allyAttack && canContinue)) &&
           (s.zone .stack).isEmpty && s.canTakeAction p
       | .instant => true
       | .attackReaction =>
@@ -2693,7 +2870,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         !(extra.isEmpty || handCost || destroy || canRemove || arsenalCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
-        effect.body == .prim .weaponAttack then none else
+        effect.body == .prim .weaponAttack ||
+        (allyAttack && (fromHand || speed != .action || !chars.subtypes.contains .ally)) then none else
     let (body, declared, graveyard) ← match activationGraveyardTargetSpecs? effect with
       | some (first, second) => do
         let a ← target
@@ -2731,8 +2909,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
 def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × Option ObjId × Option ObjId) :=
   let sources := s.zone (.player p .hand) ++ (activationArenaZones s).flatMap s.zone
   let candidates := sources.flatMap fun source =>
-    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
-    abilities.zipIdx.flatMap fun (ability, index) =>
+    (printedAndGrantedActivations s source).zipIdx.flatMap fun (ability, index) =>
       match ability with
       | .activated _ _ _ extra _ _ effect =>
         if extra.any (fun entry => entry.cost == .turnArsenalFaceUp) then
@@ -2827,11 +3004,20 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
-  let isWeaponAttack := (paid.obj? layerId).any fun layer =>
+  let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
     | .attackProxy _ _ => true
     | _ => false
-  let finished := if isWeaponAttack then
+  let finished := if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
+      let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
+      let attack := finishPaidPlay { activated with activatedThisTurn := uses } p layerId false none
+        (dropPendingClose rest)
+      if info.goAgain then
+        let announced := attack.layerMeta.getD layerId.n { controller := p }
+        let metadata := { announced with attackKeywords := insertUnique .goAgain announced.attackKeywords }
+        { attack with layerMeta := attack.layerMeta.insert layerId.n metadata }
+      else attack
+    else if isAttackProxy then
       finishPaidPlay paid p layerId false none rest
     else
       let queued := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
@@ -2851,8 +3037,12 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     (target : Option ObjId) (rest : List Frame) (secondTarget : Option ObjId := none) :
     Option (GameState × List Event) := do
   let plan ← activationPlan? s p source index target secondTarget
+  let attacks := plan.body == .prim .allyAttack
+  let lki := captureLki s source p
+  let kind := if attacks then ObjectKind.attackProxy source (some lki)
+    else .layer source (some lki) index false
   let layer : Object :=
-    { kind := .layer source (some (captureLki s source p)) index false
+    { kind
       owner := p, controller := p, timestamp := ⟨s.nextTimestamp⟩ }
   let (stacked, layerId) ← addObject s .stack layer .top
   let info : LayerInfo := {
@@ -2868,7 +3058,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   some ({ stacked with
     layerMeta := stacked.layerMeta.insert layerId.n info
     playRollback := some s.snapshot
-    pending := pay :: rest },
+    pending := if attacks then attackRecipientFrames stacked p layerId pay rest else pay :: rest },
     plan.target.toList.flatMap (fun (spec, id) =>
       match spec.kind with
       | .weapon _ | .anyWeapon => [.targetedWeapon layerId id]
@@ -3082,7 +3272,7 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
         additionalCostPaid := true
         chargedForPlay := true
         chargedColor := (s.objectFace? id).bind (·.color) }
-      let players := if moved.chargedThisTurn.contains p then moved.chargedThisTurn else p :: moved.chargedThisTurn
+      let players := p :: moved.chargedThisTurn
       let paid := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
       some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest, events)
     | none => none
@@ -3097,6 +3287,20 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
       some (finishPaidPlay s p layerId fromArsenal modeIdx rest (revealedHandCost := true),
         [.revealed p id card])
     | none => none
+
+/-- Becoming an attack-target queues Spectra's triggered layer above the paid attack. -/
+def queueAttackTargetTrigger (s : GameState) (target : AttackTarget) (rest : List Frame) : GameState :=
+  let framed := { s with pending := rest }
+  match target with
+  | .spectra id =>
+    match s.characteristics id with
+    | some card =>
+      let trigger : PendingTrigger :=
+        { id := 0, controller := card.controller, source := id, sourceLki := captureLki s id card.controller
+          effect := .prim (.destroy (.declared id)) }
+      queueCardTriggers framed [(trigger, false)]
+    | none => framed
+  | _ => framed
 
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
@@ -3211,7 +3415,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                   playRollback := some snap
                   activeEffects := effects
                   layerMeta := layerMetaWithAttackTarget s1 p layerId target
-                  pending := nextFrame :: rest' },
+                  pending := if 0 < modes then nextFrame :: rest'
+                    else attackRecipientFrames s1 p layerId nextFrame rest' },
               [.moved id layerId srcZone .stack] ++ (target.map (.targetedAttack layerId)).toList)
     else
       none
@@ -3247,7 +3452,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         some ({ s1 with
                   layerMeta := layers
                   playRollback := some snap
-                  pending := .playPayCost p proxyId false none cost :: rest' },
+                  pending := attackRecipientFrames s1 p proxyId (.playPayCost p proxyId false none cost) rest' },
               [])
     else
       none
@@ -3283,12 +3488,20 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
     else
       none
+  | .chooseAttackRecipient p layer candidates :: rest, .player q, action =>
+    if p != q then none
+    else if action == .cancelPlay then some (rollbackPlay s rest, [])
+    else do
+      let target ← candidates.find? (fun candidate => candidate.selection == action)
+      let info := s.layerMeta.getD layer.n { controller := p }
+      let selected := { s with layerMeta := s.layerMeta.insert layer.n { info with attackRecipient := some target } }
+      return (queueAttackTargetTrigger selected target rest, [])
   | .chooseMode p layerId fromArsenal modeCount cost :: rest, .player q, .pickMode idx =>
     if p = q ∧ idx < modeCount ∧ canPickCardMode s layerId idx = true then
       let target := cardAttackTarget? s layerId (some idx)
       some ({ s with
                 layerMeta := layerMetaWithAttackTarget s p layerId target
-                pending := cardPlayTargetFrame s p layerId fromArsenal (some idx) cost :: rest },
+                pending := attackRecipientFrames s p layerId (cardPlayTargetFrame s p layerId fromArsenal (some idx) cost) rest },
             (target.map (.targetedAttack layerId)).toList)
     else
       none
@@ -3771,6 +3984,13 @@ def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (Pend
           ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
     | _, _ => []
 
+/-- Clear the invalid stack layer, then enter the normal Close Step (CR 7.7.2b). -/
+def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) : GameState × List Event :=
+  let cleared := if s.locate layer == some .stack then clearCombatStackLayer s layer else (s, [])
+  let queued := queueRuleEventTriggers cleared.1 cleared.2 (before := some s)
+  let chain := queued.combat.getD { step := .attack, links := [] }
+  ({ queued with combat := some chain, pending := .combatStep .close layer :: rest }, cleared.2)
+
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
@@ -3981,19 +4201,22 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some ({ s with pending := rest }, [])
   | .combatStep .attack layerId :: rest =>
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
-    let eff := cardLayerEffect s layerId info
-    let (s1, atkId, es) := enterAttackStep s layerId info.controller
-    let tp := s1.active.getD ⟨0⟩
-    let effFrames :=
-      if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
-    let attackTriggers := attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities
-    let triggerFrames := if attackTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
-    some ({ s1 with
-              pendingTriggers := s1.pendingTriggers ++ attackTriggers
-              nextTimestamp := s1.nextTimestamp + attackTriggers.length
-              pending := effFrames ++ [.gameStateProcess] ++ triggerFrames ++
-                [.priority tp 0, .combatStep .defend atkId] ++ rest },
-          es)
+    if !canEnterAttackLayer s layerId info then
+      some (closeWithInvalidAttack s layerId rest)
+    else
+      let eff := cardLayerEffect s layerId info
+      let (s1, atkId, es) := enterAttackStep s layerId info.controller
+      let tp := s1.active.getD ⟨0⟩
+      let effFrames :=
+        if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
+      let attackTriggers := attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities
+      let triggerFrames := if attackTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
+      some ({ s1 with
+                pendingTriggers := s1.pendingTriggers ++ attackTriggers
+                nextTimestamp := s1.nextTimestamp + attackTriggers.length
+                pending := effFrames ++ [.gameStateProcess] ++ triggerFrames ++
+                  [.priority tp 0, .combatStep .defend atkId] ++ rest },
+            es)
   | .combatStep .defend atkId :: rest =>
     match s.combat with
     | some cc =>
@@ -4002,7 +4225,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       | some link =>
         some ({ s with
                   combat := some cc'
-                  pending := .defendPick link.defender :: .combatStep .reaction atkId :: rest }, [])
+                  pending := if link.targetsHero then
+                    .defendPick link.defender :: .combatStep .reaction atkId :: rest
+                    else .combatStep .reaction atkId :: rest }, [])
       | none =>
         some ({ s with combat := some cc', pending := .combatStep .reaction atkId :: rest }, [])
     | none =>
@@ -4027,16 +4252,31 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     match s.combat.bind CombatChain.activeLink? with
     | some link =>
       let amount := linkDamageBeforePrevention s link
-      let preventable := linkDamagePreventable s link
-      match damagePreventionFrame? s link.defender .physical amount (some atkId) (preventable := preventable) with
-      | some prevention => some ({ s with pending := prevention :: rest }, [])
-      | none =>
-        let (settled, events) := applyDamageWithPrevention s link.defender .physical amount (preventable := preventable)
-        let dealt := events.reverse.findSome? fun
-          | .damageDealt _ .physical n => some n
-          | _ => none
-        let queued := queueArenaDepartures s settled events
-        some (finishCombatDamage queued atkId (dealt.getD 0) rest, events)
+      if !linkAttackExists s link then
+        some (closeWithInvalidAttack s atkId rest)
+      else if !link.attackRecipient.all (validAttackRecipient s link.attacker) then
+        some (finishCombatDamage s atkId 0 rest, [])
+      else
+        match link.attackRecipient.bind AttackTarget.permanent? with
+        | some target =>
+          let (damaged, events, _) := execPrim s link.attacker atkId []
+            (.dealDamageToLiving .physical (.declared target) (.const (Int.ofNat amount)))
+          let dealt := events.findSome? fun
+            | .damageDealtToLivingCard _ .physical n => some n
+            | _ => none
+          some (finishCombatDamage damaged atkId (dealt.getD 0) rest, events)
+        | none =>
+          let preventable := linkDamagePreventable s link
+          match damagePreventionFrame? s link.defender .physical amount (some atkId) (preventable := preventable) with
+          | some prevention => some ({ s with pending := prevention :: rest }, [])
+          | none =>
+            let (settled, events) := applyDamageWithPrevention s link.defender .physical amount
+              (preventable := preventable)
+            let dealt := events.reverse.findSome? fun
+              | .damageDealt _ .physical n => some n
+              | _ => none
+            let queued := queueArenaDepartures s settled events
+            some (finishCombatDamage queued atkId (dealt.getD 0) rest, events)
     | none => some (finishCombatDamage s atkId 0 rest, [])
   | .combatStep .resolution atkId :: rest =>
     let tp := s.active.getD ⟨0⟩
@@ -4124,14 +4364,15 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       boostBanishedThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
-        | .boostThisTurn turn | .nextAttackActionHitThisTurn turn
+        | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
-        | .contractCompletedThisTurn turn _ => turn != s.turn
+        | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | _ => true
       banishedSixPowerThisTurn := []
       discardedSixPowerThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []
+      destroyedDiseaseNamesThisTurn := []
       crowdResponsesThisTurn := []
       activatedThisTurn := []
       weaponHitsThisTurn := []

@@ -80,10 +80,14 @@ inductive DelayedTriggerWatch where
   | phase (phase : Phase)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/
   | combatClose
+  /-- Repeat for the first destruction of each different Disease name during this turn. -/
+  | firstDiseaseDestructionThisTurn (turn : Nat)
   /-- Trigger every time the controller pays a boost cost in the specified turn. -/
   | boostThisTurn (turn : Nat)
   /-- Trigger once on the controller's next attack action card hit during the specified turn. -/
   | nextAttackActionHitThisTurn (turn : Nat)
+  /-- Observe qualifying hits on this turn, using the printed repeat behavior. -/
+  | attackHitThisTurn (turn : Nat) (watch : DelayedAttackHit)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
   /-- The next matching card paid from banishment by this effect's controller. -/

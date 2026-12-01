@@ -360,6 +360,8 @@ inductive Condition where
   | defendedByAnyCard
   /-- The source attack is currently defended by at least one action card. -/
   | defendedByActionCard
+  /-- A live defender on this attack's link matches the specified characteristics. -/
+  | defendedByMatching (filter : CardFilter)
   /-- The defended attack action shares a name with another card played this turn. -/
   | defendedRepeatedAttackName
   /-- Source card was played from arsenal (Tome of Fyendal, Unmovable, Scour the Battlescape). -/
@@ -406,10 +408,16 @@ inductive Condition where
   | cardNamedPlayedThisTurn (name : String)
   /-- The controller has already played another object with this color strip this turn. -/
   | playedOtherColorThisTurn (color : ColorStrip)
+  /-- The controller successfully played a card of this color during the current turn. -/
+  | playedColorThisTurn (color : ColorStrip)
+  /-- The current effect's source has this effective supertype. -/
+  | sourceHasSupertype (supertype : Supertype)
   /-- A Transcend effect controlled by this player has resolved this turn (CR 8.5.48a). -/
   | transcendedThisTurn
   /-- The source is attacking a marked hero (CR 9.3). -/
   | attackingMarkedHero
+  /-- This attack's target is a hero with a nonempty soul (CR 8.6.9). -/
+  | attackingHeroWithSoul
   /-- The controller has an active Disease permanent. -/
   | controllerInfected
   /-- The defending hero on the active combat link has an active Disease permanent. -/
