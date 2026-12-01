@@ -133,7 +133,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     (hpermanent : (s.layerMeta.get? layerId.n).bind (·.permanentCost) = none)
     (hgrave : (s.layerMeta.get? layerId.n).bind (·.graveyardCost) = none)
     (husurp : usurpPaymentFrame? s p layerId = none)
-    (hfusion : s.fusionRequirementForPlay layerId = none)
+    (hselection : cardSelectionPayment? s p layerId fromArsenal modeIdx = none)
     (hpay : (s.poolOf p).canPay (attackRecipientPaymentCost s p layerId cost)) (hhand : cardPlayHandCost? s layerId = none)
     (hdiscard : cardPlayRandomDiscardCost s layerId = 0)
     (hbanish : (s.cardDefOf? layerId).bind randomBanishPlayCost? = none) :
@@ -171,7 +171,9 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
       some (s.setPool p pool') from hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     exact husurp
-  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hfusion, ↓reduceIte]
+  have hselectionPaid : cardSelectionPayment? (s.setPool p pool') p layerId fromArsenal modeIdx = none :=
+    hselection
+  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hselectionPaid, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
         .priority p 0 :: rest ∨

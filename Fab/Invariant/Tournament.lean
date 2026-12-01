@@ -1659,6 +1659,27 @@ private theorem applySelectionEntryCounter_ttr (s : GameState) (events : List Ev
       exact updateSingleObject_turn_tournament_result s id (fun obj => obj.addCounterVal kind 1)
 
 set_option maxHeartbeats 600000 in
+private theorem finishSoulBanishPayment_ttr (s : GameState) (p : PlayerId)
+    (payment : SoulBanishSelection) (selected : List ObjId) (rest : List Frame) :
+    let next := (finishSoulBanishPayment s p payment selected rest).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold finishSoulBanishPayment
+  split
+  · unfold rollbackPlay
+    cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+  · have hinv := banishManyObjs_ttr p false selected.reverse s
+    generalize banishManyObjs s p false selected.reverse = banished at hinv ⊢
+    rcases banished with ⟨paid, events⟩
+    dsimp only at hinv ⊢
+    split
+    · unfold rollbackPlay
+      cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+    · let recorded := recordBanishPayment paid p payment.layer events
+      let queued := queueRuleEventTriggers recorded events (before := some s)
+      obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events (before := some s)
+      obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr queued p payment.layer payment.fromArsenal payment.modeIndex rest
+      exact ⟨pt.trans (ht.trans hinv.1), ptn.trans (htn.trans hinv.2.1), pr.trans (hr.trans hinv.2.2)⟩
+
 private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected : List ObjId)
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
     let moved := (confirmShuffleCards s p selected drawSame search rest).1
@@ -1998,8 +2019,12 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
         · split at h
           · cases h
             exact ⟨rfl, rfl, rfl⟩
-          · cases h
-            exact confirmShuffleCards_ttr s _ _ _ _ _
+          · split at h
+            · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+              rw [← heq]
+              exact finishSoulBanishPayment_ttr s _ _ _ _
+            · cases h
+              exact confirmShuffleCards_ttr s _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick

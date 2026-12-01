@@ -246,6 +246,8 @@ structure BoardSnapshot where
   completedContractsThisTurn : List PlayerId := []
   /-- Players who had a card enter their banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players who have had a card put into their hero's Soul this turn. -/
+  cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Players who have paid to play a card from banishment on this turn. -/
   playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
@@ -382,6 +384,8 @@ structure GameState where
   completedContractsThisTurn : List PlayerId := []
   /-- Players who had a card enter their banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players who have had a card put into their hero's Soul this turn. -/
+  cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Players who have paid to play a card from banishment on this turn. -/
   playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
@@ -894,6 +898,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     chargedThisTurn := s.chargedThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+    cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
     drewCardThisTurn := s.drewCardThisTurn
@@ -955,6 +960,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     chargedThisTurn := snap.chargedThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
+    cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
     playedFromBanishmentThisTurn := snap.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn
     drewCardThisTurn := snap.drewCardThisTurn

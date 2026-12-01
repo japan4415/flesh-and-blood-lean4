@@ -372,6 +372,8 @@ inductive Condition where
   | completedContractThisTurn
   /-- A card entered the controller's banished zone at any point on this turn. -/
   | cardEnteredBanishedThisTurn
+  /-- A card has been put into the controller's hero's Soul during the current turn. -/
+  | cardEnteredSoulThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
   /-- The controller created this token in the current turn. -/

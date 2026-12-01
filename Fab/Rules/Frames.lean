@@ -302,6 +302,17 @@ def randomBanishPlayCost? (card : CardDef) : Option (Nat × Bool) :=
     some (count, fromHand)
   | _ => none
 
+/-- The mandatory number of Soul cards chosen to pay for playing this card. -/
+def soulBanishPlayCost? (card : CardDef) : Option Nat :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .banishCardsFromSoul count, optional := false, cond := none }], .. } =>
+    some count
+  | _ => none
+
+/-- A card with a mandatory Soul cost can be announced only when it can be paid. -/
+def hasSoulBanishPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  (soulBanishPlayCost? card).all fun count => decide (count ≤ (s.zone (.player p .soul)).length)
+
 /-- The player's zone from which a random additional cost selects cards. -/
 def randomBanishCostZone (p : PlayerId) (fromHand : Bool) : Zone :=
   .player p (if fromHand then .hand else .graveyard)
@@ -594,6 +605,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c ||
+          !hasSoulBanishPlayCost s p c ||
           !attackReactionCanTarget s c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
@@ -3707,6 +3719,22 @@ def fusionPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArse
         shuffleAfter := false, searchesDeck := false, fusion := some fuse }
     some (.chooseShuffleCards p requirement.talents.eraseDups.length candidates [] false (some selection))
 
+/-- A required card selection after assets are paid, with an empty inner option if it cannot be paid. -/
+def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArsenal : Bool)
+    (modeIndex : Option Nat) : Option (Option Frame) :=
+  if let some requirement := s.fusionRequirementForPlay layer then
+    some (fusionPaymentFrame? s p layer fromArsenal modeIndex requirement)
+  else if let some count := (s.cardDefOf? layer).bind soulBanishPlayCost? then
+    let candidates := s.zone (.player p .soul)
+    if count ≤ candidates.length then
+      let selection : DeckSearchChoice :=
+        { destination := .player p .banished, reveal := false, mayFail := false,
+          shuffleAfter := false, searchesDeck := false,
+          soulBanish := some ⟨layer, fromArsenal, modeIndex, count⟩ }
+      some (some (.chooseShuffleCards p count candidates [] false (some selection)))
+    else some none
+  else none
+
 /-- Reveal the selected cards and finish the paid layer without moving those cards (CR 8.3.17a). -/
 def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection)
     (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
@@ -3717,6 +3745,26 @@ def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection
   let events := selected.reverse.filterMap fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
   (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
+
+/-- Record the public face of each card actually banished to pay this layer's cost. -/
+def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event) : GameState :=
+  let faces := events.filterMap fun
+    | .banished _ id false _ => s.objectFace? id
+    | _ => none
+  let info := s.layerMeta.getD layerId.n { controller := p }
+  let recorded := { info with effectCostBanished := faces, additionalCostPaid := true }
+  { s with layerMeta := s.layerMeta.insert layerId.n recorded }
+
+/-- Pay the selected Soul cards before announcing the play and queuing its triggers. -/
+def finishSoulBanishPayment (s : GameState) (p : PlayerId) (payment : SoulBanishSelection)
+    (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
+  if !selected.all (s.zone (.player p .soul)).contains then (rollbackPlay s rest, []) else
+    let (paid, events) := banishManyObjs s p false selected.reverse
+    let count := events.countP fun | .banished _ _ _ _ => true | _ => false
+    if count != payment.count then (rollbackPlay s rest, []) else
+      let recorded := recordBanishPayment paid p payment.layer events
+      let queued := queueRuleEventTriggers recorded events (before := some s)
+      (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, events)
 
 mutual
 
@@ -4469,7 +4517,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         if shuffleSelectionCanConfirm selected search then
           match search.bind (·.fusion) with
           | some fusion => some (finishFusionPayment s p fusion selected rest)
-          | none => some (confirmShuffleCards s p selected drawSame search rest)
+          | none =>
+            match search.bind (·.soulBanish) with
+            | some payment => some (finishSoulBanishPayment s p payment selected rest)
+            | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>
@@ -4717,15 +4768,6 @@ def finishCombatClose (s : GameState) (rest : List Frame) : GameState × List Ev
   let flush := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
   ({ settled with pending := flush ++ (.priority player 0 :: rest) }, events)
 
-/-- Record the public face of each card actually banished to pay this layer's cost. -/
-def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event) : GameState :=
-  let faces := events.filterMap fun
-    | .banished _ id false _ => s.objectFace? id
-    | _ => none
-  let info := s.layerMeta.getD layerId.n { controller := p }
-  let recorded := { info with effectCostBanished := faces, additionalCostPaid := true }
-  { s with layerMeta := s.layerMeta.insert layerId.n recorded }
-
 /-- Collect printed and granted abilities of the live cards on the resolving link (CR 7.6.2). -/
 def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
   let participants := (link.attack.toList ++ link.attackSource.toList ++ link.defending).eraseDups
@@ -4835,8 +4877,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               [.moved selected id graveyard banished, .banished p id false])
           | none => some (rollbackPlay s rest, [])
         else some (rollbackPlay s rest, [])
-      else if let some requirement := s.fusionRequirementForPlay layerId then
-        match fusionPaymentFrame? s1 p layerId fromArsenal modeIdx requirement with
+      else if let some selection := cardSelectionPayment? s1 p layerId fromArsenal modeIdx then
+        match selection with
         | some frame => some ({ s1 with pending := frame :: rest }, [])
         | none => some (rollbackPlay s rest, [])
       else
@@ -5128,6 +5170,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       chargedThisTurn := []
       completedContractsThisTurn := []
       cardsEnteredBanishedThisTurn := []
+      cardsEnteredSoulThisTurn := []
       playedFromBanishmentThisTurn := []
       instantsEnteredGraveyardThisTurn := []
       drewCardThisTurn := []
