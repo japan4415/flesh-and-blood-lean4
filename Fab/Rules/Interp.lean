@@ -5657,6 +5657,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .hero player, .loseAllAbilities =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .objects (s.zone (.player affected .hero)), .loseAllAbilities, false)
+      | .hero player, .cantPlayFromBanished =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .cantPlayFromBanished, false)
       | .firstAttackNextTurn player, .addPower delta =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .nextAttackBy affected, .addPower (evalNumExpr s ctrl env delta (some src)), true)

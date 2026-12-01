@@ -929,6 +929,8 @@ inductive ContinuousMod where
   | addDefense (delta : NumExpr)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
+  /-- Change the power of matching cards while they defend this attack. -/
+  | modifyMatchingDefendersPower (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
@@ -999,6 +1001,8 @@ inductive ContinuousMod where
   | cantGainAttackActionPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/
   | cantGainOwnOrReactionPower
+  /-- The affected player cannot play cards from their banished zone. -/
+  | cantPlayFromBanished
   /-- The affected player cannot play attack action cards with this much base power or less. -/
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- Limit how many actions the affected player may play or activate. -/

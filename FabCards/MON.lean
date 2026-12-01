@@ -457,6 +457,45 @@ def MON_201_Y : CardDef := { howlFromBeyond MON_201_Y_meta 2 with status := .ful
 /-- Howl from Beyond, blue. -/
 def MON_202_B : CardDef := { howlFromBeyond MON_202_B_meta 1 with status := .full }
 
+/-- The hitting Herald moves to Soul and resolves the accompanying effects in order. -/
+def heraldHit (effects : List Effect) : Ability :=
+  .triggered .onHit false none none { body := .seqL (.prim (.moveCard .self_ .soul .top false) :: effects) }
+
+/-- Herald of Erudition. -/
+def MON_004_Y : CardDef := { WTR.draftCard MON_004_Y_meta [
+    heraldHit [.prim (.draw .controller (.const 2))]] with status := .full }
+
+/-- Herald of Judgment restricts the defending hero immediately through their next turn. -/
+def MON_007_Y : CardDef := { WTR.draftCard MON_007_Y_meta [
+    heraldHit [.grant (.hero .defendingHero) .cantPlayFromBanished .untilEndOfNextTurn]] with status := .full }
+
+/-- Herald of Triumph weakens the attack action cards defending its link. -/
+def heraldOfTriumph (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.modifyMatchingDefendersPower .attackAction (-1)), heraldHit []]
+
+/-- Herald of Triumph, red. -/
+def MON_008_R : CardDef := { heraldOfTriumph MON_008_R_meta with status := .full }
+
+/-- Herald of Triumph, yellow. -/
+def MON_009_Y : CardDef := { heraldOfTriumph MON_009_Y_meta with status := .full }
+
+/-- Herald of Triumph, blue. -/
+def MON_010_B : CardDef := { heraldOfTriumph MON_010_B_meta with status := .full }
+
+/-- Herald of Rebirth moves itself and offers a Phantasm card from its controller's graveyard. -/
+def heraldOfRebirth (base : CardDef) : CardDef :=
+  WTR.draftCard base [heraldHit [.prim (.putGraveyardCardOnDeck .controller { keywords := [.phantasm] })]]
+
+/-- Herald of Rebirth, red. -/
+def MON_020_R : CardDef := { heraldOfRebirth MON_020_R_meta with status := .full }
+
+/-- Herald of Rebirth, yellow. -/
+def MON_021_Y : CardDef := { heraldOfRebirth MON_021_Y_meta with status := .full }
+
+/-- Herald of Rebirth, blue. -/
+def MON_022_B : CardDef := { heraldOfRebirth MON_022_B_meta with status := .full }
+
 /-- The hitting Herald moves to Soul, then deals arcane damage to the selected hero. -/
 def heraldOfRavages (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
@@ -825,6 +864,7 @@ def MON_259_B : CardDef := { riseAbove MON_259_B_meta with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_004_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,

@@ -305,14 +305,15 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantTrigger _ cond body =>
     (match cond with | none => true | some c => c.wfBool numSlots) &&
     body.wfBool numSlots env hasX
-  | .modifyMatchingDefendersDefense _ _ | .nextPlayedCardBasePower _ => true
+  | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _
+  | .nextPlayedCardBasePower _ => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities => true
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ => true
-  | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal
+  | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerDefenderWithPower _ _ => true

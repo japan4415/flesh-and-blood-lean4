@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,343 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,335 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -17,18 +17,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_001` | MON001 | Prism, Sculptor of Arc Light | `todo` |
 | `MON_002` | MON002 | Prism | `todo` |
 | `MON_003` | MON003 | Luminaris | `todo` |
-| `MON_004_Y` | MON004 | Herald of Erudition | `todo` |
 | `MON_006_Y` | MON006 | Genesis | `todo` |
-| `MON_007_Y` | MON007 | Herald of Judgment | `todo` |
-| `MON_008_R` | MON008 | Herald of Triumph | `todo` |
-| `MON_009_Y` | MON009 | Herald of Triumph | `todo` |
-| `MON_010_B` | MON010 | Herald of Triumph | `todo` |
 | `MON_011_Y` | MON011 | Parable of Humility | `todo` |
 | `MON_012_Y` | MON012 | Merciful Retribution | `todo` |
 | `MON_013_Y` | MON013 | Ode to Wrath | `todo` |
-| `MON_020_R` | MON020 | Herald of Rebirth | `todo` |
-| `MON_021_Y` | MON021 | Herald of Rebirth | `todo` |
-| `MON_022_B` | MON022 | Herald of Rebirth | `todo` |
 | `MON_029` | MON029 | Ser Boltyn, Breaker of Dawn | `todo` |
 | `MON_030` | MON030 | Boltyn | `todo` |
 | `MON_031` | MON031 | Raydn, Duskbane | `todo` |

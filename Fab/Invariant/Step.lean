@@ -169,7 +169,7 @@ theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {
     · exact Or.inl (Or.inl hh)
     · exact Or.inl (Or.inr ha)
     · simp only [canPlayFromBanished, Bool.and_eq_true, List.contains_iff_mem] at hb
-      exact Or.inr hb.1.1
+      exact Or.inr hb.1.1.1
   · cases h
 
 /-- Helper: `canPitchCard` implies `id` is in `p`'s hand. -/
