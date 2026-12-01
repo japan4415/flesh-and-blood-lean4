@@ -540,9 +540,15 @@ def MON_117_Y : CardDef := { secondSwing MON_117_Y_meta 3 with status := .full }
 /-- Second Swing, blue. -/
 def MON_118_B : CardDef := { secondSwing MON_118_B_meta 2 with status := .full }
 
+/-- Time Skippers pays three resources and sacrifices itself for two action points. -/
+def MON_240 : CardDef :=
+  { WTR.draftCard MON_240_meta [.activated .action false { actionPoints := 1, resources := 3 }
+    [{ cost := .destroySelf }] none false { body := .prim (.gainAP .controller (.const 2)) }] with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_240,
   MON_116_R, MON_117_Y, MON_118_B,
   MON_042_R, MON_043_Y, MON_044_B,
   MON_045_R, MON_046_Y, MON_047_B,

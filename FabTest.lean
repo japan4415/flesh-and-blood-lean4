@@ -226,6 +226,9 @@ public import FabTest.ResolvingResourceOfferSimulations
 public import FabTest.StandardEffectFamiliesSimulations
 public import FabTest.TemporaryDefensiveAuraSimulations
 public import FabTest.TriggeredLivingTargetSimulations
+public import FabTest.MysticChakraSimulations
+public import FabTest.OmensTokenEffectSimulations
+public import FabTest.PrintedActivationTriggerSimulations
 public import FabTest.ArcaneSpellThresholdSimulations
 public import FabTest.AssassinPackEquipmentSimulations
 public import FabTest.DrawTimingEquipmentSimulations
