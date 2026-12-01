@@ -275,21 +275,36 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     });
   }
 
-  function zone(key, expanded, fold = false) {
+  function zone(key, expanded, fold = false, weaponSlot) {
     const board = current.board;
     const area = board.zones[key];
     if (!area) return null;
     const name = key.split(".").at(-1);
-    const hasCards = Boolean(area.cards.length) && name !== "deck";
+    const entries = weaponSlot === "left" ? area.cards.slice(0, 1)
+      : weaponSlot === "right" ? area.cards.slice(1) : area.cards;
+    const count = weaponSlot ? entries.length : area.count;
+    const table = standalone && board.phase !== "setup";
+    const hasCards = Boolean(entries.length) && name !== "deck";
     const section = node(fold && hasCards ? "details" : "div", "", "duel-zone");
     section.dataset.zone = key;
-    section.toggleAttribute("data-empty", area.count === 0);
+    if (weaponSlot) section.dataset.weaponSlot = weaponSlot;
+    section.toggleAttribute("data-empty", count === 0);
     const label = node(section.tagName === "DETAILS" ? "summary" : "div", "", "duel-zone-label");
-    label.append(node("span", standalone && name === "inventory" ? "登録カード" : zones[name]));
-    if (fold || name === "hand" || name === "inventory" || area.count > 1 || (area.count && !hasCards)) {
-      label.append(node("span", String(area.count), "duel-count"));
+    const title = table && name === "arsenal" ? "格納庫"
+      : standalone && name === "inventory" ? "登録カード" : zones[name];
+    label.append(node("span", title));
+    if (fold || name === "hand" || name === "inventory" || count > 1 || (count && !hasCards)) {
+      label.append(node("span", String(count), "duel-count"));
     }
     section.append(label);
+    if (table && fold && hasCards) {
+      const topCard = entries[0].card;
+      const visible = topCard && topCard !== "?";
+      const top = node("span", "", visible ? "card-media duel-pile-top" : "card-media duel-pile-top duel-back");
+      if (visible) top.append(...cardMedia(cardInfo(topCard)).childNodes);
+      top.setAttribute("aria-hidden", "true");
+      label.append(top);
+    }
     if (section.tagName === "DETAILS") {
       section.open = expanded.has(key) ||
         area.cards.some(({ id }) => id !== "-" && board.actions.some((move) => move.object === id));
@@ -301,17 +316,17 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       section.append(backs);
       return section;
     }
-    if (standalone && board.phase !== "setup" && name === "deck" && area.count) {
+    if (table && name === "deck" && count) {
       const back = node("div", "", "duel-deck-back");
       back.setAttribute("aria-hidden", "true");
       section.append(back);
     }
     if (!hasCards) return section;
     const cards = node("ul", "", "duel-cards");
-    for (const [index, { id, card }] of area.cards.entries()) {
+    for (const [index, { id, card }] of entries.entries()) {
       const entry = node("li");
       if (standalone && key === "self.hand") {
-        entry.style.setProperty("--hand-angle", `${Math.max(-3, Math.min(3, index - (area.cards.length - 1) / 2)) * 2}deg`);
+        entry.style.setProperty("--hand-angle", `${Math.max(-3, Math.min(3, index - (entries.length - 1) / 2)) * 2}deg`);
       }
       const visible = card && card !== "?";
       const media = visible ? cardMedia(cardInfo(card), !standalone && name !== "hand" && name !== "hero")
@@ -420,18 +435,27 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     const opponentHand = !own && zone("opponent.hand", expanded);
     if (opponentHand) header.append(opponentHand);
     const field = node("div", "", "duel-player-field");
+    section.append(header, field);
+    if (standalone && board.phase !== "setup") {
+      field.classList.add("duel-playmat");
+      const at = (key, fold, slot) => zone(`${who}.${key}`, expanded, fold, slot);
+      const weapons = at("weapon", false, "left");
+      const otherWeapon = at("weapon", false, "right");
+      const soul = board.zones[`${who}.soul`]?.count ? at("soul", true) : null;
+      field.append(...[
+        at("permanent"), at("head"), at("arms"), at("chest"), at("legs"),
+        weapons, at("hero"), otherWeapon, at("arsenal"), soul,
+        at("graveyard", true), at("pitch", true), at("deck", true), at("banished", true),
+      ].filter(Boolean));
+      return section;
+    }
     const gear = node("div", "", "duel-gear");
     const center = node("div", "", "duel-battlefield");
     const storage = node("div", "", "duel-piles");
-    const table = standalone && board.phase !== "setup";
-    gear.append(...equipment.filter((key) => !table || key !== "weapon")
-      .map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
-    const middle = table ? ["hero", "weapon", "arsenal", "permanent"] : battlefield;
-    center.append(...middle.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
+    gear.append(...equipment.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
+    center.append(...battlefield.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
     storage.append(...piles.map((key) => zone(`${who}.${key}`, expanded, true)).filter(Boolean));
     field.append(gear, center, storage);
-    section.append(header);
-    section.append(field);
     return section;
   }
 
