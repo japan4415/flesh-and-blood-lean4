@@ -284,6 +284,8 @@ inductive NumExpr where
   | controlledCardsNamed (name : String)
   /-- Count matching cards in a zone and add a printed constant to that count. -/
   | zoneCountPlus (player : PlayerRef) (zone : ZoneRef) (filter : CardFilter) (base : Int)
+  /-- Count matching cards across all graveyards and add a printed constant. -/
+  | allGraveyardsCountPlus (filter : CardFilter) (base : Int)
   /-- Half of bound variable `v`, rounded down (Scabskin Leathers, Barkbone Strapping). -/
   | halfRoundDown (v : VarId)
   /-- Constant minus a lexically bound value. -/
@@ -364,6 +366,8 @@ inductive Condition where
   | createdTokenThisTurn (card : CardId)
   /-- The controller successfully played a card of this supertype in the current turn. -/
   | playedSupertypeThisTurn (supertype : Supertype)
+  /-- The controller played a different non-attack action card of this supertype this turn. -/
+  | playedOtherNonAttackActionThisTurn (supertype : Supertype)
   /-- An instant card was put into the controller's graveyard this turn. -/
   | instantEnteredGraveyardThisTurn
   /-- The controller has drawn a card this turn. -/

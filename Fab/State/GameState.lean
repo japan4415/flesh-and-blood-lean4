@@ -280,6 +280,8 @@ structure BoardSnapshot where
   tokensCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
+  /-- Paid non-attack action card layers by controller and effective supertype. -/
+  nonAttackActionSupertypesThisTurn : List (PlayerId × Supertype × ObjId) := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
   /-- Players whose Transcend effect succeeded this turn. -/
@@ -410,6 +412,8 @@ structure GameState where
   tokensCreatedThisTurn : List (PlayerId × CardId) := []
   /-- Public supertypes of cards when their announced play completed this turn. -/
   supertypesPlayedThisTurn : List (PlayerId × Supertype) := []
+  /-- Paid non-attack action card layers by controller and effective supertype. -/
+  nonAttackActionSupertypesThisTurn : List (PlayerId × Supertype × ObjId) := []
   /-- Paid card layers by controller and color for other-card conditions. -/
   cardColorsPlayedThisTurn : List (PlayerId × ColorStrip × ObjId) := []
   /-- Players whose Transcend effect succeeded this turn. -/
@@ -843,6 +847,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     auraActivityThisTurn := s.auraActivityThisTurn
     tokensCreatedThisTurn := s.tokensCreatedThisTurn
     supertypesPlayedThisTurn := s.supertypesPlayedThisTurn
+    nonAttackActionSupertypesThisTurn := s.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
@@ -901,6 +906,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     auraActivityThisTurn := snap.auraActivityThisTurn
     tokensCreatedThisTurn := snap.tokensCreatedThisTurn
     supertypesPlayedThisTurn := snap.supertypesPlayedThisTurn
+    nonAttackActionSupertypesThisTurn := snap.nonAttackActionSupertypesThisTurn
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn

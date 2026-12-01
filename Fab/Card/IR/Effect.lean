@@ -503,6 +503,8 @@ inductive Prim where
   | dealDamage (kind : DamageKind) (p : PlayerRef) (n : NumExpr)
   /-- Deal arcane damage to two declared heroes simultaneously. Targets may repeat. -/
   | dealArcaneDamageToPair (first second : PlayerRef) (amount : Nat)
+  /-- Deal arcane damage to all living opponents simultaneously. -/
+  | dealArcaneDamageToOpponents (amount : Nat)
   /-- Player `p` gains `n` life `{h}` (CR 8.5). -/
   | gainLife (p : PlayerRef) (n : NumExpr)
   /-- Player `p` loses `n` life `{h}`. -/
@@ -557,6 +559,8 @@ inductive Prim where
   | markHero (player : PlayerRef)
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
+  /-- Each living hero with an empty arsenal puts their top deck card there face down. -/
+  | loadEmptyArsenals
   /-- Put a card from player `p`'s arsenal on the bottom of its owner's deck (Disable). -/
   | putArsenalOnDeckBottom (p : PlayerRef)
   /-- Put an arsenal card on the bottom of the deck, then put the new top card face up
@@ -1035,6 +1039,7 @@ mutual
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
+  | .prim (.dealArcaneDamageToOpponents _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second

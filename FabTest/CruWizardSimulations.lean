@@ -1,13 +1,16 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.CRU
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.CRU
 
 /-! # Crucible of War Wizard rule simulations -/
 
 namespace FabTest.CruWizardSimulations
 
 open Fab FabTest.CruSimulationFixtures
+open FabCards.CRU
 
 private def wizardAction : CardFilter :=
   { supertypes := [.class_ .wizard], types := [.action], excludeSubtypes := [.attack] }
@@ -24,11 +27,6 @@ private def spell (name : String) (kind : CardType) (cost : Nat) (body : Effect)
     front := { name, types := [kind], supertypes := [.class_ .wizard]
                cost := some { resources := cost, actionPoints := if kind == .action then 1 else 0 }
                keywords := if goAgain then [.goAgain] else [], playEffect := some { body } } }
-
-private def wizardPlays (state : GameState) : Nat :=
-  state.cardNamesPlayedThisTurn.countP fun (actor, name) =>
-    actor == payer && state.cards.cards.any (fun card =>
-      card.front.name == name && cardFaceMatches wizardAction card.front)
 
 -- CRU160 uses a paid, once-per-turn action with a hero target, independent
 -- of the weapon-attack path (CR 5.2, 8.5.3).
@@ -113,15 +111,14 @@ private def arcaneEquipmentScenario : Option Bool := do
 #guard arcaneEquipmentScenario == some true
 
 -- CRU162 gives one filtered timing permission. Its arcane clause checks
--- the resolved play history, including other Wizard actions on the same turn
+-- paid plays of other Wizard actions on the same turn
 -- (CR 5.1, 6.7, 8.5.3).
 private def chainArcaneScenario (previousWizard : Bool) : Option Bool := do
   let next := spell "Test next Wizard non-attack" .action 0 .nop
   let setup := spell "Test preceding Wizard action" .action 0 .nop true
   let regular := spell "Test unrelated action" .action 0 .nop true
   let unrelated := { regular with front := { regular.front with supertypes := [.generic] } }
-  let chain := spell "Test permission and arcane spell" .action 1
-    (.grant (.player .controller) (.nextCardAsInstant wizardAction) .thisTurn)
+  let chain := CRU_162_Y
   let initial := (wizardBoard [next, setup, unrelated, chain]).setPool payer
     { actionPoints := 2, resources := 6 }
   let prior := if previousWizard then setup else unrelated
@@ -131,12 +128,10 @@ private def chainArcaneScenario (previousWizard : Bool) : Option Bool := do
   let (withWizard, nextId) ← placeInHand withOrdinary payer next
   let (ready, finalId) ← placeInHand withWizard payer next
   let earlier ← runActions ready (⟨.player payer, .playCard priorId⟩ :: passBoth)
-  let paid ← runActions earlier (⟨.player payer, .playCard chainId⟩ :: passBoth)
-  let damage := if wizardPlays paid > 1 then
-    (applyDamageWithPrevention paid opponent .arcane 3 (some (payer, chainId))).1 else paid
+  let damage ← runActions earlier (⟨.player payer, .playCard chainId⟩ :: passBoth)
   let bypass ← runActions damage (⟨.player payer, .playCard ordinaryId⟩ :: passBoth)
   let permitted ← runActions bypass (⟨.player payer, .playCard nextId true⟩ :: passBoth)
-  return paid.activeEffects.length == 1 && damage.lifeOf opponent == (if previousWizard then 27 else 30) &&
+  return damage.activeEffects.length == 1 && damage.lifeOf opponent == (if previousWizard then 27 else 30) &&
     !(canPlayCard damage payer ordinaryId true) && canPlayCard bypass payer nextId true &&
     !(canPlayCard permitted payer finalId true) && permitted.activeEffects.isEmpty &&
     (permitted.poolOf payer).actionPoints == 1 && (permitted.poolOf payer).resources == 5
@@ -147,8 +142,7 @@ private def chainArcaneScenario (previousWizard : Bool) : Option Bool := do
 private def arcaneAgainstTwoOpponents : Option Bool := do
   let third : PlayerId := ⟨2⟩
   let preceding := spell "Test earlier Wizard card" .action 0 .nop true
-  let pulse := spell "Test damage to opposing heroes" .action 1
-    (.prim (.dealArcaneDamageToPair (.seated opponent) (.seated third) 3))
+  let pulse := CRU_162_Y
   let initial := wizardBoard [preceding, pulse]
   let config : GameConfig := { format := .upf, mode := .upf 3, ruleSet := .coreOnly }
   let initial := { initial with config, turnOrder := [payer, opponent, third] }
@@ -156,11 +150,10 @@ private def arcaneAgainstTwoOpponents : Option Bool := do
   let (ready, id) ← placeInHand withPrior payer pulse
   let passes : List Action := [⟨.player payer, .pass⟩, ⟨.player opponent, .pass⟩, ⟨.player third, .pass⟩]
   let prior ← runActions ready (⟨.player payer, .playCard priorId⟩ :: passes)
-  if wizardPlays prior != 1 then none else
-    let shielded := (execPrim prior opponent id [] (.preventDamageOnce .controller (.const 2))).1
-    let resolved ← runActions shielded (⟨.player payer, .playCard id⟩ :: passes)
-    return resolved.lifeOf payer == 30 && resolved.lifeOf opponent == 29 &&
-      resolved.lifeOf third == 27
+  let shielded := (execPrim prior opponent id [] (.preventDamageOnce .controller (.const 2))).1
+  let resolved ← runActions shielded (⟨.player payer, .playCard id⟩ :: passes)
+  return resolved.lifeOf payer == 30 && resolved.lifeOf opponent == 29 &&
+    resolved.lifeOf third == 27
 
 #guard arcaneAgainstTwoOpponents == some true
 
@@ -172,17 +165,13 @@ private def optAndReturnScenario (previousWizard : Bool) : Option Bool := do
     id := ⟨"simulation-before-opt-nonwizard"⟩
     front := { other.front with name := "Test earlier generic action", supertypes := [.generic] } }
   let earlier := if previousWizard then other else nonWizard
-  let initial := wizardBoard [earlier]
+  let scry := CRU_163_B
+  let initial := wizardBoard [earlier, scry]
   let (withDeck, bottom) ← placeCard initial payer .deck earlier
   let (withTop, top) ← placeCard withDeck payer .deck earlier
   let (hand, starter) ← placeInHand withTop payer earlier
   let prior ← runActions hand (⟨.player payer, .playCard starter⟩ :: passBoth)
-  let opt := Effect.prim (.opt .controller 2)
-  let spellBody := if wizardPlays prior > 0 then
-    .seqL [opt, .prim (.moveCard .self_ .hand .top false)] else opt
-  let scry := spell "Test spell that may return" .action 0 spellBody
-  let prepared := { prior with cards := ⟨scry :: prior.cards.cards⟩ }
-  let (ready, id) ← placeInHand prepared payer scry
+  let (ready, id) ← placeInHand prior payer scry
   let selecting ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
   let resolved ← runActions selecting [⟨.player payer, .optPick false⟩, ⟨.player payer, .optPick true⟩]
   let contains (zone : ZoneKind) := (resolved.zone (.player payer zone)).any fun id =>
@@ -264,9 +253,7 @@ private def permitInstantTiming (state : GameState) (source : ObjId) (card : Car
 -- CRU165–CRU167 can be played at instant speed on the other player's turn.
 -- Opt size changes by strip, and the boost is spent only on a qualifying card
 -- (CR 5.1, 6.4, 8.5.22).
-private def foresightScenario (count : Nat) : Option Bool := do
-  let setup := spell "Test arcane setup" .action 0
-    (.seqL [nextArcaneBonus, .prim (.opt .controller count)])
+private def foresightScenario (setup : CardDef) (count : Nat) : Option Bool := do
   let ordinary := spell "Test ordinary instant" .instant 0 .nop
   let strike := spell "Test arcane instant" .instant 0
     (.prim (.dealDamage .arcane .opposingHero (.const 2)))
@@ -278,8 +265,8 @@ private def foresightScenario (count : Nat) : Option Bool := do
   let stocked ← (List.range 4).foldlM (fun state _ =>
     (placeCard state payer .deck ordinary).map Prod.fst) withAttacks
   let otherTurn := { stocked.setPool payer { resources := 6 } with active := some opponent }
-  let enabled := permitInstantTiming otherTurn id setup
-  let choosing ← runActions enabled (⟨.player payer, .playCard id true⟩ :: passBoth)
+  let play : Action := ⟨.player payer, .playCard id true⟩
+  let choosing ← runActions otherTurn (play :: passBoth)
   let choice : Action := ⟨.player payer, .optPick false⟩
   let checked := (List.range count).map (fun _ => choice)
   let resolved ← runActions choosing checked
@@ -290,16 +277,17 @@ private def foresightScenario (count : Nat) : Option Bool := do
   let next ← afterOtherPass damaged second
   let noCarry ← afterOtherPass (ordinaryResolved.expireEffects .thisTurn) first
   let deck := Zone.player payer .deck
-  return !canPlayCard stocked payer id true && !canPlayCard enabled payer id &&
+  return (legalActions otherTurn).contains play && !canPlayCard stocked payer id true &&
+    canPlayCard stocked payer id && !canPlayCard otherTurn payer id &&
     (stocked.zone deck).drop count ++ (stocked.zone deck).take count == resolved.zone deck &&
     !(legalActions resolved).contains choice &&
     ordinaryResolved.activeEffects.length == 1 && damaged.lifeOf opponent == 27 &&
     next.lifeOf opponent == 25 && noCarry.lifeOf opponent == 28 &&
     (next.poolOf payer).actionPoints == 0 && (next.poolOf payer).resources == 6
 
-#guard foresightScenario 3 == some true
-#guard foresightScenario 2 == some true
-#guard foresightScenario 1 == some true
+#guard foresightScenario CRU_165_R 3 == some true
+#guard foresightScenario CRU_166_Y 2 == some true
+#guard foresightScenario CRU_167_B 1 == some true
 
 -- CRU168–CRU170 settle the selected hero's arcane damage, including
 -- prevention, before asking for the Opt choice (CR 6.4, 8.5.3, 8.5.22).
@@ -350,33 +338,36 @@ private def subsequentDamageScenario (damage : Nat) : Option Bool := do
 
 -- CRU174–CRU176 allow instant timing after another Wizard non-attack action
 -- has actually been played this turn (CR 5.1, 8.5.3).
-private def actionTimingScenario (damage : Nat) (priorWizard : Bool) : Option Bool := do
-  let card := arcaneSpell "Test conditionally instant damage" 1 damage
-  let base := spell "Test other action" .action 0 .nop
-  let earlier := { base with front := { base.front with
-    supertypes := if priorWizard then [.class_ .wizard] else [.generic] } }
+private def actionTimingScenario (card : CardDef) (damage : Nat)
+    (earlier : CardDef) (qualifies : Bool) : Option Bool := do
   let initial := wizardBoard [card, earlier]
   let (withCard, id) ← placeInHand initial payer card
   let (ready, otherId) ← placeInHand withCard payer earlier
   let ordinary ← castAtHero ready id opponent
   let offTurn := { ready.setPool payer { resources := 6 } with active := some opponent }
   let permitted := permitInstantTiming offTurn otherId earlier
-  let previously ← runActions permitted (⟨.player payer, .playCard otherId true⟩ :: passBoth)
-  let eligible := if wizardPlays previously > 0 then permitInstantTiming previously id card
-    else previously
-  let checked := !canPlayCard offTurn payer id true && !canPlayCard previously payer id true &&
-    canPlayCard eligible payer id true == priorWizard &&
+  let previously ← runActions permitted
+    (⟨.player payer, .playCard otherId (earlier.front.hasType .action)⟩ :: passBoth)
+  let checked := !canPlayCard offTurn payer id true &&
+    canPlayCard previously payer id true == qualifies &&
+    !canPlayCard { previously with nonAttackActionSupertypesThisTurn := [] } payer id true &&
     ordinary.lifeOf opponent == 30 - Int.ofNat damage && (ordinary.poolOf payer).actionPoints == 0
-  if !priorWizard then return checked
+  if !qualifies then return checked
   else
-    let offered ← runActions eligible [⟨.player opponent, .pass⟩]
+    let offered ← runActions previously [⟨.player opponent, .pass⟩]
     let cast ← castAtHero offered id opponent true
     return checked && cast.lifeOf opponent == 30 - Int.ofNat damage &&
       (cast.poolOf payer).actionPoints == 0 && (cast.poolOf payer).resources == 5
 
-#guard actionTimingScenario 3 true == some true
-#guard actionTimingScenario 2 true == some true
-#guard actionTimingScenario 1 true == some true
-#guard actionTimingScenario 3 false == some true
+private def priorWizardAction := spell "Test other Wizard action" .action 0 .nop
+private def priorWizardInstant := spell "Test other Wizard instant" .instant 0 .nop
+private def priorGenericAction :=
+  { priorWizardAction with front := { priorWizardAction.front with supertypes := [.generic] } }
+
+#guard actionTimingScenario CRU_174_R 3 priorWizardAction true == some true
+#guard actionTimingScenario CRU_175_Y 2 priorWizardAction true == some true
+#guard actionTimingScenario CRU_176_B 1 priorWizardAction true == some true
+#guard actionTimingScenario CRU_174_R 3 priorGenericAction false == some true
+#guard actionTimingScenario CRU_174_R 3 priorWizardInstant false == some true
 
 end FabTest.CruWizardSimulations

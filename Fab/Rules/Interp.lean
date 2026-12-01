@@ -140,6 +140,9 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .zoneCountPlus pref zone filter base =>
     base + Int.ofNat (countMatchingInZone s (evalPlayerRef s ctrl pref) zone filter)
+  | .allGraveyardsCountPlus filter base =>
+    base + Int.ofNat ((allPlayers s.playerCount).foldl (fun total player =>
+      total + countMatchingInZone s player .graveyard filter) 0)
   | .heroesWithLifeLossThisTurn => s.heroesWithLifeLossThisTurn.length
   | .lifeGainedThisTurn pref =>
     let player := evalPlayerRef s ctrl pref
@@ -268,6 +271,12 @@ def linkDefendedByMatching (s : GameState) (link : ChainLink) (filter : CardFilt
         name := live.name, types := live.types, subtypes := live.subtypes,
         supertypes := live.supertypes, keywords := live.keywords, power := live.power }
     | _, _ => false
+
+/-- Check public play history for a different paid non-attack action card of this supertype. -/
+def hasPlayedOtherNonAttackAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (supertype : Supertype) : Bool :=
+  s.nonAttackActionSupertypesThisTurn.any fun (player, tag, layer) =>
+    player == ctrl && tag == supertype && layer != src
 
 /-- Evaluate an IR condition in the current game state. -/
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
@@ -480,6 +489,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
   | .createdTokenThisTurn card => s.tokensCreatedThisTurn.contains (ctrl, card)
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
+  | .playedOtherNonAttackActionThisTurn supertype =>
+    hasPlayedOtherNonAttackAction s ctrl src supertype
   | .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains ctrl
   | .drewCardThisTurn => s.drewCardThisTurn.contains ctrl
 
@@ -1016,6 +1027,47 @@ theorem moveManyObjs_ttr (dst : Zone) (pos : Pos) (fd : Bool) :
         | some _ => exact moveObj_ttr_core hm
     have h2 := moveManyObjs_ttr dst pos fd rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+
+/-- Return the deck card a living hero with an empty arsenal can load. -/
+def topCardForArsenal (s : GameState) (player : PlayerId) : List ObjId :=
+  if s.lifeOf player > 0 && (s.zone (.player player .arsenal)).isEmpty then
+    (s.zone (.player player .deck)).take 1
+  else []
+
+/-- Load every eligible arsenal before publishing any movement events. -/
+def loadEmptyArsenals (s : GameState) : List PlayerId → GameState × List Event
+  | [] => (s, [])
+  | player :: rest =>
+    let moved := moveManyObjs s (topCardForArsenal s player) (.player player .arsenal) .top true
+    let settled := loadEmptyArsenals moved.1 rest
+    (settled.1, moved.2 ++ settled.2)
+
+private theorem loadEmptyArsenals_inv (players : List PlayerId) {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) :
+    (loadEmptyArsenals s players).1.WF ∧ (loadEmptyArsenals s players).1.OwnerOk ∧
+    (loadEmptyArsenals s players).1.physIds.Perm s.physIds ∧
+    (loadEmptyArsenals s players).1.config = s.config ∧
+    (loadEmptyArsenals s players).1.playRollback = s.playRollback := by
+  induction players generalizing s with
+  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons player rest ih =>
+    obtain ⟨wf, owner, phys, config, rollback⟩ :=
+      moveManyObjs_inv (.player player .arsenal) .top true (topCardForArsenal s player) hwf hok
+    obtain ⟨wf', owner', phys', config', rollback'⟩ := ih wf owner
+    exact ⟨wf', owner', phys'.trans phys, config'.trans config, rollback'.trans rollback⟩
+
+private theorem loadEmptyArsenals_ttr (players : List PlayerId) (s : GameState) :
+    (loadEmptyArsenals s players).1.turn = s.turn ∧
+    (loadEmptyArsenals s players).1.tournament = s.tournament ∧
+    (loadEmptyArsenals s players).1.result = s.result := by
+  induction players generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons player rest ih =>
+    let top := topCardForArsenal s player
+    let zone := Zone.player player .arsenal
+    obtain ⟨turn, tournament, result⟩ := moveManyObjs_ttr zone .top true top s
+    obtain ⟨turn', tournament', result'⟩ := ih (moveManyObjs s top zone .top true).1
+    exact ⟨turn'.trans turn, tournament'.trans tournament, result'.trans result⟩
 
 /-- Discard a list of cards from `p`'s hand via `discardOne` (CR 3.0, 3.10). -/
 def discardManyObjs (s : GameState) (p : PlayerId) : List ObjId → GameState × List Event
@@ -2771,6 +2823,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         [.chooseArcaneDamageOrder (s.active.getD ctrl) ctrl src remaining]
       else nextArcaneBatchFrame s batch
     (s, [], frames)
+  | .dealArcaneDamageToOpponents amount =>
+    let damage := modifiedDamageAmount s src .arcane amount
+    let remaining := (rotateTurnOrderFrom s.turnOrder ctrl).filterMap fun player =>
+      if player != ctrl && s.lifeOf player > 0 then some (player, damage) else none
+    let batch : ArcaneDamageBatch := { controller := ctrl, source := src, remaining }
+    let canReplace := remaining.countP fun (player, power) =>
+      hasArcaneReplacement s player power (some ctrl)
+    let frames :=
+      if amount == 0 then []
+      else if remaining.length > 1 && (!(ampReplacements s ctrl).isEmpty || canReplace > 1) then
+        [.chooseArcaneDamageOrder (s.active.getD ctrl) ctrl src remaining]
+      else nextArcaneBatchFrame s batch
+    (s, [], frames)
   | .gainAP pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -3192,6 +3257,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [])
     else
       (s, [], [.chooseHandToDeck target dpos])
+  | .loadEmptyArsenals =>
+    let loaded := loadEmptyArsenals s (allPlayers s.playerCount)
+    (loaded.1, loaded.2, [])
   | .cycleArsenal pref subtype keyword =>
     let player := evalPlayerRef s ctrl pref
     let arsenal := Zone.player player .arsenal
@@ -3865,7 +3933,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact applyDamageWithPrevention_inv hwf hok (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
-  | dealArcaneDamageToPair _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ =>
+    exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | dealDamageToLiving kind ref n =>
     unfold execPrim
     dsimp only
@@ -4069,6 +4138,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.OwnerOk.congr hi.2.1 rfl rfl, hi.2.2.1, hi.2.2.2⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | loadEmptyArsenals => exact loadEmptyArsenals_inv (allPlayers s.playerCount) hwf hok
   | cycleArsenal pref subtype _ =>
     unfold execPrim
     dsimp only
@@ -4539,7 +4609,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact applyDamageWithPrevention_ttr s (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
-  | amp _ _ | dealArcaneDamageToPair _ _ _ => exact ⟨rfl, rfl, id⟩
+  | amp _ _ | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ => exact ⟨rfl, rfl, id⟩
   | dealDamageToLiving _ _ _ =>
     unfold execPrim
     dsimp only
@@ -4708,6 +4778,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+  | loadEmptyArsenals =>
+    obtain ⟨turn, tournament, result⟩ := loadEmptyArsenals_ttr (allPlayers s.playerCount) s
+    exact ⟨turn, tournament, fun h => result ▸ h⟩
   | cycleArsenal pref subtype _ =>
     unfold execPrim
     dsimp only

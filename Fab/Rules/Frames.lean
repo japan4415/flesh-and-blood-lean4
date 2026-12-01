@@ -571,7 +571,11 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         else true
       let arsenalRequired := s.activeEffects.any fun effect =>
         effect.target == .player p && effect.op == .onlyPlayFromArsenal && !effect.waitsForNextTurn
-      let hasTimingPermission := s.activeEffects.any (·.appliesNextInstant p c.front)
+      let printedTiming := c.front.instantTiming.any fun
+        | .offTurn => s.active.any (· != p)
+        | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
+      let hasTimingPermission := printedTiming ||
+        s.activeEffects.any (·.appliesNextInstant p c.front)
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c ||
@@ -2540,9 +2544,14 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let face := if isCard then current.characteristics layerId else none
   let playedAura := face.any (·.subtypes.contains .aura)
   let tags := (face.map (·.supertypes)).getD []
+  let nonAttackTags :=
+    if face.any (fun chars => chars.types.contains .action && !chars.subtypes.contains .attack) then
+      tags.map (fun tag => (p, tag, layerId))
+    else []
   let s := { current with
     auraActivityThisTurn := if playedAura then insertUnique p current.auraActivityThisTurn else current.auraActivityThisTurn
-    supertypesPlayedThisTurn := tags.foldl (fun seen tag => insertUnique (p, tag) seen) current.supertypesPlayedThisTurn }
+    supertypesPlayedThisTurn := tags.foldl (fun seen tag => insertUnique (p, tag) seen) current.supertypesPlayedThisTurn
+    nonAttackActionSupertypesThisTurn := nonAttackTags ++ current.nonAttackActionSupertypesThisTurn }
   let card := s.cardDefOf? layerId
   let isAttack := card.any (fun c => c.front.hasSubtype .attack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
@@ -3858,8 +3867,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       none
   | .chooseArcaneDamageOrder p controller source damages :: rest, .player q, .pickHeroTarget hero =>
     if p = q ∧ hero ∈ damages.map Prod.fst then
-      let remaining := damages.filter (fun damage => damage.1 == hero) ++
-        damages.filter (fun damage => damage.1 != hero)
+      let start := damages.findIdx (fun damage => damage.1 == hero)
+      let remaining := damages.drop start ++ damages.take start
       let batch : ArcaneDamageBatch := { controller, source, remaining }
       some ({ s with pending := nextArcaneBatchFrame s batch ++ rest }, [])
     else none
@@ -4728,6 +4737,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       auraActivityThisTurn := []
       tokensCreatedThisTurn := []
       supertypesPlayedThisTurn := []
+      nonAttackActionSupertypesThisTurn := []
       cardColorsPlayedThisTurn := []
       transcendedThisTurn := []
       arcaneDamageThisTurn := []

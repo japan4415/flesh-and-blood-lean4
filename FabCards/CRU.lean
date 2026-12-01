@@ -243,6 +243,36 @@ def targetedArcaneAction (base : CardDef) (amount : Int) (after : Effect) : Card
   let damage := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const amount))
   WTR.draftCard base [] (some { targets := [{ kind := .hero }], body := .seqL [damage, after] })
 
+/-- Chain Lightning grants instant timing and deals conditional arcane damage to opponents. -/
+def CRU_162_Y : CardDef :=
+  { WTR.draftCard CRU_162_Y_meta [] (some { body := .seqL [
+      .grant (.player .controller) (.nextCardAsInstant ARC.wizardNonAttackAction) .thisTurn,
+      .ifThen (.playedOtherNonAttackActionThisTurn (.class_ .wizard))
+        (.prim (.dealArcaneDamageToOpponents 3)) .nop ] }) with status := .full }
+
+/-- Gaze the Ages opts first, then returns to hand if another Wizard action was played. -/
+def CRU_163_B : CardDef :=
+  { WTR.draftCard CRU_163_B_meta [] (some { body := .seqL [
+      .prim (.opt .controller 2),
+      .ifThen (.playedOtherNonAttackActionThisTurn (.class_ .wizard))
+        (.prim (.moveCard .self_ .hand .top false)) .nop ] }) with status := .full }
+
+/-- Cindering Foresight trades the color's Opt count for information at either speed. -/
+def cinderingForesight (base : CardDef) (count : Nat) : CardDef :=
+  let card := WTR.draftCard base [] (some { body := .seqL [
+    .grant (.player .controller) (.addToNextArcaneCard (.const 1)) .thisTurn,
+    .prim (.opt .controller count) ] })
+  { card with front := { card.front with instantTiming := some .offTurn } }
+
+/-- Cindering Foresight, red. -/
+def CRU_165_R : CardDef := { cinderingForesight CRU_165_R_meta 3 with status := .full }
+
+/-- Cindering Foresight, yellow. -/
+def CRU_166_Y : CardDef := { cinderingForesight CRU_166_Y_meta 2 with status := .full }
+
+/-- Cindering Foresight, blue. -/
+def CRU_167_B : CardDef := { cinderingForesight CRU_167_B_meta 1 with status := .full }
+
 /-- Foreboding Bolt, red. -/
 def CRU_168_R : CardDef :=
   { targetedArcaneAction CRU_168_R_meta 3 (.prim (.opt .controller 1)) with status := .full }
@@ -268,6 +298,42 @@ def CRU_172_Y : CardDef := { rousingAether CRU_172_Y_meta 3 with status := .full
 
 /-- Rousing Aether, blue. -/
 def CRU_173_B : CardDef := { rousingAether CRU_173_B_meta 2 with status := .full }
+
+/-- Snapback can be played at instant timing after another Wizard non-attack action. -/
+def snapback (base : CardDef) (amount : Int) : CardDef :=
+  let card := targetedArcaneAction base amount .nop
+  { card with front := { card.front with
+    instantTiming := some (.afterOtherNonAttackAction (.class_ .wizard)) } }
+
+/-- Snapback, red. -/
+def CRU_174_R : CardDef := { snapback CRU_174_R_meta 3 with status := .full }
+
+/-- Snapback, yellow. -/
+def CRU_175_Y : CardDef := { snapback CRU_175_Y_meta 2 with status := .full }
+
+/-- Snapback, blue. -/
+def CRU_176_B : CardDef := { snapback CRU_176_B_meta 1 with status := .full }
+
+/-- Gorganian Tome draws one card plus one for each copy across all graveyards. -/
+def CRU_181 : CardDef :=
+  let count : NumExpr := .allGraveyardsCountPlus { nameIn := [CRU_181_meta.front.name] } 1
+  { WTR.draftCard CRU_181_meta [] (some { body := .prim (.draw .controller count) })
+    with status := .full }
+
+/-- Promise of Plenty loads empty arsenals on hit and gains Go Again if played from arsenal. -/
+def promiseOfPlenty (card : CardDef) : CardDef :=
+  WTR.draftCard card [
+    .triggered .onHit false none none { body := .prim .loadEmptyArsenals },
+    .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain) ]
+
+/-- Promise of Plenty, red. -/
+def CRU_183_R : CardDef := { promiseOfPlenty CRU_183_R_meta with status := .full }
+
+/-- Promise of Plenty, yellow. -/
+def CRU_184_Y : CardDef := { promiseOfPlenty CRU_184_Y_meta with status := .full }
+
+/-- Promise of Plenty, blue. -/
+def CRU_185_B : CardDef := { promiseOfPlenty CRU_185_B_meta with status := .full }
 
 /-- A Copper can be destroyed for one draw at action speed. -/
 def CRU_197 : CardDef :=
@@ -539,6 +605,8 @@ def overrides : List CardDef :=
   CRU_085_R, CRU_086_Y, CRU_087_B,
   CRU_106_R, CRU_107_Y, CRU_108_B, CRU_109_R, CRU_110_Y, CRU_111_B,
   CRU_112_R, CRU_113_Y, CRU_114_B,
+  CRU_162_Y, CRU_163_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
+  CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B,
 
   CRU_083_Y,
   CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,

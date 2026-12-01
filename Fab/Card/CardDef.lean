@@ -62,6 +62,14 @@ inductive PlayRequirement where
   | pitchedMatchingThisTurn (filter : CardFilter)
 deriving DecidableEq, Repr
 
+/-- Printed conditions that grant an action card instant timing (CR 8.1.1d). -/
+inductive InstantTiming where
+  /-- The announcing player is not the turn player. -/
+  | offTurn
+  /-- The announcing player already played another matching non-attack action card this turn. -/
+  | afterOtherNonAttackAction (supertype : Supertype)
+deriving DecidableEq, Repr
+
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
 card) (CR 2.0-2.16). -/
 structure CardFace where
@@ -105,6 +113,8 @@ structure CardFace where
   playEffect : Option EffectDef := none
   /-- A requirement checked when announcing this card, independently of pitch or defense. -/
   playRequirement : Option PlayRequirement := none
+  /-- Printed permission to play this action card at instant timing (CR 8.1.1d). -/
+  instantTiming : Option InstantTiming := none
 deriving DecidableEq, Repr
 
 /-- Names available to rules that name a card (CR 2.6, 9.2.2b). -/

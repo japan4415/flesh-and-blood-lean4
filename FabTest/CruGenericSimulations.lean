@@ -157,28 +157,18 @@ private def sharedHitScenario (hits : Bool) (choices : List HitChoice) : Option 
 -- CRU181 draws for matching names across every graveyard, and the legal
 -- card pool is limited to one copy by name (CR 3.8, 8.3.15).
 private def linkedBookScenario (previous : Nat) : Option Bool := do
-  let name := "Test named legendary book"
-  let old : CardDef :=
-    { id := ⟨"simulation-other-book-printing"⟩
-      front := { name, types := [.action], supertypes := [.generic], keywords := [.legendary, .goAgain] } }
+  let book := FabCards.CRU.CRU_181
+  let old := { book with id := ⟨"simulation-other-book-printing"⟩ }
   let unrelated := attackFixture "Test unrelated graveyard card" 1 0
-  let initial := table [old, unrelated]
+  let initial := table [book, old, unrelated]
   let cards ← (List.range previous).foldlM (fun state i =>
     (placeCard state (if i % 2 == 0 then payer else opponent) .graveyard old).map Prod.fst) initial
   let (withOther, _) ← placeCard cards opponent .graveyard unrelated
   let deck ← (List.range 4).foldlM (fun state _ =>
     (placeCard state payer .deck unrelated).map Prod.fst) withOther
-  let named := (allPlayers deck.playerCount).flatMap (fun p => deck.zone (.player p .graveyard))
-  let counted := named.countP (fun id => (deck.objectFace? id).any (·.name == name))
-  let book : CardDef :=
-    { id := ⟨"simulation-resolving-book"⟩
-      front := { name, types := [.action], supertypes := [.generic]
-                 keywords := [.legendary, .goAgain], cost := some { actionPoints := 1 }
-                 playEffect := some { body := .prim (.draw .controller (.const (counted + 1))) } } }
-  let prepared := { deck with cards := ⟨book :: deck.cards.cards⟩ }
-  let (ready, id) ← placeInHand prepared payer book
+  let (ready, id) ← placeInHand deck payer book
   let resolved ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
-  return counted == previous && (resolved.zone (.player payer .hand)).length == previous + 1 &&
+  return (resolved.zone (.player payer .hand)).length == previous + 1 &&
     (resolved.zone (.player payer .deck)).length == 3 - previous &&
     (resolved.poolOf payer).actionPoints == 1 && book.front.pitch.isNone &&
     decide (LegendaryLimitOk ready.cards [book.id, unrelated.id]) &&
@@ -243,20 +233,9 @@ private def restrictPowerScenario : Option Bool := do
 
 -- CRU183–CRU185 load each eligible hero's top card face down on hit.
 -- Playing the attack from arsenal grants Go Again even on a miss (CR 3.3, 7.5, 8.3.5).
-private def loadTopIntoEmptyArsenals (state : GameState) (hit : Bool) : GameState :=
-  if !hit then state else
-    (allPlayers state.playerCount).foldl (fun board player =>
-      let arsenal := Zone.player player .arsenal
-      if !(board.zone arsenal).isEmpty then board else
-        match (board.zone (.player player .deck)).head? with
-        | none => board
-        | some top => ((moveObj board top arsenal .top true).map Prod.fst).getD board) state
-
-private def sharedArsenalScenario (power : Int) (fromArsenal hits occupied : Bool) : Option Bool := do
-  let base := attackFixture "Test arsenal-loading attack" power 0
-  let body := Effect.ifThen .playedFromArsenal
-    (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop
-  let attack := { base with front := { base.front with playEffect := some { body } } }
+private def sharedArsenalScenario (attack : CardDef) (fromArsenal hits occupied : Bool)
+    (emptyDeck : Bool := false) : Option Bool := do
+  let power ← attack.front.power
   let card (name : String) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [.action] } }
   let mine := card "Test attacker's top card"
@@ -273,26 +252,31 @@ private def sharedArsenalScenario (power : Int) (fromArsenal hits occupied : Boo
     (execPrim defending opponent id [] (.preventDamageOnce .controller (.const power))).1
   let damaged ← dealCombatDamage shielded
   let link ← damaged.combat.bind CombatChain.activeLink?
-  let resolved := loadTopIntoEmptyArsenals damaged link.hit
+  let prepared ← if emptyDeck then
+    (moveObj damaged topMine (.player payer .graveyard)).map Prod.fst else some damaged
+  let resolved ← if hits then do
+    let [trigger] := prepared.pendingTriggers | none
+    runActions prepared ([⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+    else some prepared
   let done ← runActions resolved passBoth
   let knows (player : PlayerId) (card : CardDef) :=
     (done.zone (.player player .arsenal)).any fun id =>
       (done.obj? id).any (·.faceDown) && (done.cardDefOf? id).any (·.id == card.id)
-  let (withoutDeck, _) ← moveObj damaged topMine (.player payer .graveyard)
-  let empty := loadTopIntoEmptyArsenals withoutDeck true
-  return link.hit == hits && link.playedFromArsenal == fromArsenal &&
+  return damaged.pendingTriggers.length == (if hits then 1 else 0) &&
+    link.hit == hits && link.playedFromArsenal == fromArsenal &&
     linkHasKeyword done link .goAgain == fromArsenal &&
     (done.poolOf payer).actionPoints == (if fromArsenal then 1 else 0) &&
-    knows payer mine == hits && knows opponent other == (hits && !occupied) &&
-    (done.zone (.player payer .deck)).contains topMine == !hits &&
+    knows payer mine == (hits && !emptyDeck) && knows opponent other == (hits && !occupied) &&
+    (done.zone (.player payer .deck)).contains topMine == (!hits && !emptyDeck) &&
     (done.zone (.player opponent .deck)).contains topOther == (!hits || occupied) &&
-    (done.zone (.player opponent .arsenal)).length == (if hits || occupied then 1 else 0) &&
-    (empty.zone (.player payer .arsenal)).isEmpty
+    (done.zone (.player opponent .arsenal)).length == (if hits || occupied then 1 else 0)
 
-#guard sharedArsenalScenario 3 true true false == some true
-#guard sharedArsenalScenario 2 false true true == some true
-#guard sharedArsenalScenario 1 true true true == some true
-#guard sharedArsenalScenario 3 true false false == some true
+#guard sharedArsenalScenario FabCards.CRU.CRU_183_R true true false == some true
+#guard sharedArsenalScenario FabCards.CRU.CRU_184_Y false true true == some true
+#guard sharedArsenalScenario FabCards.CRU.CRU_185_B true true true == some true
+#guard sharedArsenalScenario FabCards.CRU.CRU_183_R true false false == some true
+#guard sharedArsenalScenario FabCards.CRU.CRU_185_B false true false true == some true
 
 private def treasure (name : String) (abilities : List Ability := []) : CardDef :=
   { id := ⟨name⟩, front := { name, types := [.token], subtypes := [.item], abilities } }

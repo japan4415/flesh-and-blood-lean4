@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,414 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,402 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -66,23 +66,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_155_Y` | CRU155 | Sutcliffe's Research Notes | `todo` |
 | `CRU_156_B` | CRU156 | Sutcliffe's Research Notes | `todo` |
 | `CRU_161` | CRU161 | Metacarpus Node | `todo` |
-| `CRU_162_Y` | CRU162 | Chain Lightning | `todo` |
-| `CRU_163_B` | CRU163 | Gaze the Ages | `todo` |
 | `CRU_164_B` | CRU164 | Aetherize | `todo` |
-| `CRU_165_R` | CRU165 | Cindering Foresight | `todo` |
-| `CRU_166_Y` | CRU166 | Cindering Foresight | `todo` |
-| `CRU_167_B` | CRU167 | Cindering Foresight | `todo` |
-| `CRU_174_R` | CRU174 | Snapback | `todo` |
-| `CRU_175_Y` | CRU175 | Snapback | `todo` |
-| `CRU_176_B` | CRU176 | Snapback | `todo` |
 | `CRU_177` | CRU177 | Talishar, the Lost Prince | `todo` |
 | `CRU_179` | CRU179 | Gambler's Gloves | `todo` |
 | `CRU_180_R` | CRU180 | Coax a Commotion | `todo` |
-| `CRU_181` | CRU181 | Gorganian Tome | `todo` |
 | `CRU_182_B` | CRU182 | Snag | `todo` |
-| `CRU_183_R` | CRU183 | Promise of Plenty | `todo` |
-| `CRU_184_Y` | CRU184 | Promise of Plenty | `todo` |
-| `CRU_185_B` | CRU185 | Promise of Plenty | `todo` |
 | `CRU_188_Y` | CRU188 | Cash In | `todo` |
 
 ## MON

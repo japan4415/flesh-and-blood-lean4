@@ -36,6 +36,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
   | .chainHits | .chainBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
+  | .allGraveyardsCountPlus _ _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
   | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p | .nonAttackCardsPlayedThisTurn p
@@ -132,6 +133,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
+  | .dealArcaneDamageToOpponents _ => true
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .amp p _ => p.wfBool numSlots
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -173,6 +175,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .searchDeck p _ _ _ _ _ _ price =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ => p.wfBool numSlots
+  | .loadEmptyArsenals => true
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtOwnDeckTop => true
   | .discardInspectedCard _ _ _ => false
