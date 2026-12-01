@@ -144,6 +144,8 @@ structure ChainLink where
   grantedAbilities : List Ability := []
   /-- Defending card and equipment `ObjId`s on `Zone.combatChain` defending this link. -/
   defending : List ObjId := []
+  /-- A restriction on hand defense at the start of the declaration, before any card becomes defending. -/
+  handDefenseForbiddenAtDeclaration : Bool := false
   /-- Number of cards that have defended from hand on this link, for Reprise (CR 8.3.8). -/
   defendedFromHandCount : Nat := 0
   /-- Cards still defending on this link that came from hand, for Dominate (CR 8.3.4). -/

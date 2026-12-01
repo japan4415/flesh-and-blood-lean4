@@ -223,6 +223,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
     let s := duel.game
     let p : PlayerId := ⟨seat.toNat⟩
     let q : PlayerId := ⟨1 - p.n⟩
+    let observed := view p s
     let assets := s.poolOf p
     let actions := legalActionsFor p s
     let playerField (id : Option PlayerId) := (id.map (toString ∘ (·.n))).getD "-"
@@ -236,7 +237,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       playerField s.active, playerField acting, toString (s.lifeOf p), toString (s.lifeOf q),
       toString assets.resources, toString assets.actionPoints, toString assets.chi, resultName p s.result]
     let combat := (s.combat.bind CombatChain.activeLink?).map fun link =>
-      String.intercalate "\t" ["c", toString (linkAttackPower s link), toString (linkTotalDefense s link)]
+      String.intercalate "\t" ["c", toString (observed.attackPower.getD 0), toString (linkTotalDefense s link)]
     let dice := match s.pending with
       | .chooseDieRerollStart _ batch rolled _ :: _ | .chooseDieReroll _ batch rolled _ _ :: _ =>
         ["d\t" ++ toString batch.controller.n ++ "\t" ++ String.intercalate " " (rolled.map toString)]
@@ -250,7 +251,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       namedZones.map fun (name, kind) => (side ++ "." ++ name, Zone.player who kind)) ++
       [("chain", .combatChain), ("stack", .stack)]
     let zones := named.map fun (name, zone) => (name, zone, viewZone p s zone)
-    let known := (view p s).selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
+    let known := observed.selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
       (visibleObjects s zone visible).filterMap fun entry => do
         let (id, obj) ← entry
         let card ← obj.kind.cardId?

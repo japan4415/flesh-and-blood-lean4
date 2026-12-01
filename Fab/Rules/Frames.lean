@@ -344,7 +344,8 @@ def canPitchForCost (s : GameState) (p : PlayerId) (cost : AssetCost)
 def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
     (fromHand : Bool) (isBlock : Bool := false) : Bool :=
   link.targetsHero && link.defender == p && (isBlock || linkCanAddNonBlockDefense s link) &&
-    !(fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)
+    !(fromHand && (activeAttackForbidsHandDefense s ||
+      (linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)))
 
 /-- Whether a card play from this zone is prohibited by this attack's defense-reaction restrictions. -/
 def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) (origin : ZoneKind) : Bool :=
@@ -4981,8 +4982,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let cc' := { cc with step := .defend }
       match cc'.activeLink? with
       | some link =>
+        let forbidden := activeAttackForbidsHandDefense s
         some ({ s with
-                  combat := some cc'
+                  combat := some (cc'.updateActiveLink fun current =>
+                    { current with handDefenseForbiddenAtDeclaration := forbidden })
                   pending := if link.targetsHero then
                     .defendPick link.defender :: .combatStep .reaction atkId :: rest
                     else .combatStep .reaction atkId :: rest }, [])

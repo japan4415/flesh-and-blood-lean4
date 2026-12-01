@@ -313,6 +313,32 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
   clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower +
     attackOrdinalPower s link + attackOriginPower s link + piercingPower s link + linkConditionalPowerBonuses s link + linkGrantedInfectedPower s link)
 
+/-- The public effective power of the current attack, when there is an active link. -/
+def activeAttackPower? (s : GameState) : Option Nat :=
+  (s.combat.bind CombatChain.activeLink?).map (linkAttackPower s)
+
+/-- Power thresholds imposed by the attacking card's current controller's hero. -/
+def handDefensePowerLimit? (s : GameState) (link : ChainLink) : Option Nat := do
+  let attack ← link.attack
+  if link.attackSource.isSome || !(s.zone .combatChain).contains attack then none
+  else
+    let chars ← s.characteristics attack
+    if !(chars.types.contains .action && chars.subtypes.contains .attack) then none else
+    let limits := (s.zone (.player chars.controller .hero)).flatMap fun hero =>
+      if (s.obj? hero).any (fun obj => !obj.faceDown) &&
+          (s.characteristics hero).any (fun live => live.controller == chars.controller && !live.abilitiesLost) then
+        ((s.objectFace? hero).map (·.abilities)).getD [] |>.filterMap fun
+          | .static_ none .self_ (.forbidHandDefenseAtPowerAtMost maximum) => some maximum
+          | _ => none
+      else []
+    limits.max?
+
+/-- Check the live restriction on defending the active attack from hand. -/
+def activeAttackForbidsHandDefense (s : GameState) : Bool :=
+  (s.combat.bind CombatChain.activeLink?).any fun link =>
+    (handDefensePowerLimit? s link).any fun maximum =>
+      (activeAttackPower? s).any (· ≤ maximum)
+
 /-- Effective defense of the indicated card while it defends this particular attack. -/
 def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
   let base := (objEffectiveDefense s id).getD 0
@@ -456,6 +482,7 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
         | _ => false
       if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction ||
           !linkAllowsDefender s link id ||
+          (fromHand && link.handDefenseForbiddenAtDeclaration) ||
           (needsDraw && !s.drewCardThisTurn.contains link.attacker) ||
           ((s.characteristics id).any (·.types.contains .equipment) && linkForbidsEquipment s link) then
         false

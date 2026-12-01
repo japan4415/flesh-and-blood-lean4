@@ -292,6 +292,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts
+  | .forbidHandDefenseAtPowerAtMost _
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
   | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount => decide (0 < amount)

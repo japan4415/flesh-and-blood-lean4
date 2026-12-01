@@ -227,6 +227,14 @@ def CRU_067_Y : CardDef :=
 def CRU_068_B : CardDef :=
   { hittingGoAgain CRU_068_B_meta with status := .full }
 
+/-- Benji restricts hand defense and strengthens the next attack after the first attack action hits. -/
+def CRU_047 : CardDef :=
+  { WTR.draftCard CRU_047_meta [
+      .static_ none .self_ (.forbidHandDefenseAtPowerAtMost 2),
+      .triggered .onAttackActionHit false (some 1) none {
+        body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
 /-- Zephyr Needle attacks once per turn and schedules its destruction when a stronger card defends. -/
 def CRU_051 : CardDef :=
   let card := WTR.draftCard CRU_051_meta [
@@ -991,7 +999,7 @@ def overrides : List CardDef :=
    CRU_077, CRU_079, CRU_081, CRU_177,
    CRU_099, CRU_102, CRU_103_B, CRU_104_Y, CRU_105_R, CRU_140,
    CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,
-   CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
+   CRU_047, CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
    CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,
   CRU_189_R, CRU_190_Y, CRU_191_B,
   CRU_141,

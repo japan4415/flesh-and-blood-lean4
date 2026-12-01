@@ -93,6 +93,8 @@ structure PlayerView where
   result : Option GameResult
   /-- Combat chain state. -/
   combat : Option CombatChain
+  /-- Current effective attack power displayed to both players. -/
+  attackPower : Option Nat
   /-- Weapons that have hit during the current turn, including closed chains. -/
   weaponHitsThisTurn : List ObjId
   /-- Public arcane damage events from the current turn. -/
@@ -147,6 +149,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     phase := s.phase
     result := s.result
     combat := s.combat
+    attackPower := activeAttackPower? s
     weaponHitsThisTurn := s.weaponHitsThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
@@ -194,8 +197,8 @@ def Zone.isSecretTo (p : PlayerId) : Zone → Bool
 
 /-- Equivalence relation capturing hidden-information indistinguishability for observer `p`
 (**I10**): `s1` and `s2` agree on all public metadata, object table, all zones not secret to `p`,
-and the length of `p`'s own deck, while allowing completely arbitrary deck orders (e.g. Pitch
-return order) and arbitrary contents/orders in opponent hidden zones. -/
+and the length of `p`'s own deck, while allowing changes to hidden zone contents and order
+that preserve the public state, including displayed attack power. -/
 structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- Same configuration. -/
   config : s1.config = s2.config
@@ -221,6 +224,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   result : s1.result = s2.result
   /-- Same combat chain. -/
   combat : s1.combat = s2.combat
+  /-- Same displayed attack power, including live power from outside the chain record. -/
+  attackPower : activeAttackPower? s1 = activeAttackPower? s2
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
@@ -641,6 +646,17 @@ private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameSt
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars]
 
+private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) :
+    activeAttackForbidsHandDefense s1 = activeAttackForbidsHandDefense s2 := by
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  have hhero (player : PlayerId) := h.visibleZones (.player player .hero) rfl
+  have hlimit (link : ChainLink) : handDefensePowerLimit? s1 link = handDefensePowerLimit? s2 link := by
+    simp only [handDefensePowerLimit?, h.visibleZones .combatChain rfl, hobj, hface, hchars, hhero]
+  simp only [activeAttackForbidsHandDefense, h.combat, hlimit, h.attackPower]
+
 private theorem HiddenEquiv.controlledRunechants_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (controller : PlayerId) :
     controlledRunechants s1 controller = controlledRunechants s2 controller := by
@@ -729,7 +745,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn,
     GameState.tookDamage, h.heroDamageThisTurn,
-    canLinkTakeDefenseReaction, h.linkCanAddNonBlockDefense_eq, h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
+    canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
+    h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, GameState.obj?, h.objects] <;> rfl
@@ -1017,9 +1034,8 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
       funext (h.canDefendWith_eq link), hslots, hequip, hpreview, hcapacity]
 
 /-- **I10 (Hidden Information Non-Interference — Core Theorem)**:
-If two game states `s1` and `s2` satisfy `HiddenEquiv p s1 s2` (differing arbitrarily in ANY
-player's Deck order/contents or any opponent `q ≠ p`'s hidden Hand / Arsenal / Banished /
-Inventory), then player `p` has the **exact same list of legal actions** in `s1` and `s2`
+If two game states `s1` and `s2` satisfy `HiddenEquiv p s1 s2`, including agreement on public
+attack power, then player `p` has the **exact same list of legal actions** in `s1` and `s2`
 (CR 3.0, 4.4.3c). -/
 theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -1263,17 +1279,20 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
   · rfl
 
 /-- **I10 Corollary (Pitch Deck-Bottom Order Secrecy)** (CR 4.4.3c):
-Reordering a deck that the observer is not currently searching leaves both their view
-and legal actions unchanged. -/
+Reordering a deck that the observer is not searching preserves their view and legal actions
+when the publicly displayed attack power agrees. -/
 theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List ObjId}
-    (hperm : l.Perm (s.zone (.player q .deck))) (hhidden : deckSearchVisible p s (.player q .deck) = false) :
+    (hperm : l.Perm (s.zone (.player q .deck))) (hhidden : deckSearchVisible p s (.player q .deck) = false)
+    (hpower : activeAttackPower? (s.reorder (.player q .deck) l) = activeAttackPower? s) :
     view p (s.reorder (.player q .deck) l) = view p s ∧
     legalActionsFor p (s.reorder (.player q .deck) l) = legalActionsFor p s := by
   have hlen : l.length = (s.zone (.player q .deck)).length := hperm.length_eq
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
-      result := rfl, combat := rfl, weaponAttackersThisTurn := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl, sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
+      result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
+      sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
@@ -1320,6 +1339,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   constructor
   · unfold view
     dsimp only
+    rw [hpower]
     congr 1
     apply List.map_congr_left
     intro z _
@@ -1342,15 +1362,18 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   · exact hiddenEquiv_legalActionsFor_eq heq
 
 /-- **I10 Corollary (Opponent Hand Secrecy)**:
-Replacing opponent `q ≠ p`'s hand with any list `l` (same length preserves `view p s` as well)
-never affects `legalActionsFor p s`. -/
-theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p) (l : List ObjId) :
+Replacing an opponent's hidden hand preserves the observer's legal actions if the publicly
+displayed attack power agrees. Public hand size can affect an attack's power. -/
+theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p) (l : List ObjId)
+    (hpower : activeAttackPower? (s.setZone (.player q .hand) l) = activeAttackPower? s) :
     legalActionsFor p (s.setZone (.player q .hand) l) = legalActionsFor p s := by
   apply hiddenEquiv_legalActionsFor_eq
   exact
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
-      result := rfl, combat := rfl, weaponAttackersThisTurn := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl, sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
+      result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
+      sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,

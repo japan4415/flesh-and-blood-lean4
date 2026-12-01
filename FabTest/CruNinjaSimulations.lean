@@ -27,23 +27,9 @@ private def resolveOnlyTrigger (state : GameState) : Option GameState := do
     runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
       ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
 
-private def handDefenseAgainstSmallAttacks (state : GameState) (hero : PlayerId)
-    (link : ChainLink) (card : ObjId) : Bool :=
-  canDefendWith state link link.defender card &&
-    !(link.attackSource.isNone && linkAttackPower state link <= 2 &&
-      (link.attack.bind state.characteristics).any (fun chars =>
-        chars.controller == hero && chars.types.contains .action && chars.subtypes.contains .attack) &&
-      (state.zone (.player link.defender .hand)).contains card)
-
--- CRU047 motivates live-power defense eligibility and the first attack-action hit each turn
--- (CR 6.6.5, 7.3, 7.5).
+-- The first attack-action hit strengthens the next attack, including a weapon attack.
 private def firstAttackActionHitScenario : Option Bool := do
-  let hero : CardDef :=
-    { id := ⟨"simulation-small-attacks-hero"⟩
-      front := { name := "Test hero", types := [.hero], subtypes := [.young]
-                 intellect := some 4, life := some 17
-                 abilities := [.triggered .onAttackActionHit false (some 1) none
-                   { body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn }] } }
+  let hero := FabCards.CRU.CRU_047
   let strike : CardDef :=
     { id := ⟨"simulation-small-attack"⟩
       front := { name := "Test attack", types := [.action], subtypes := [.attack]
@@ -69,9 +55,9 @@ private def firstAttackActionHitScenario : Option Bool := do
   let (ready, strikeId) ← placeInHand withHandBlock payer strike
   let defending ← beginAttack ready (.playCard strikeId)
   let link ← defending.combat.bind CombatChain.activeLink?
-  let strongerLink := { link with powerBonus := 1 }
   let defendingWeapon ← beginAttack ready (.attackWeapon weaponId)
-  let weaponLink ← defendingWeapon.combat.bind CombatChain.activeLink?
+  let block : Action := ⟨.player opponent, .defendCard blockId⟩
+  let equip : Action := ⟨.player opponent, .defendCard armorId⟩
   let finish := ⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth)
   let weaponHit ← runActions defendingWeapon finish
   let hit ← runActions defending finish
@@ -87,11 +73,9 @@ private def firstAttackActionHitScenario : Option Bool := do
   let secondHit ← runActions secondAttack finish
   let blockedDamage := finishCombatDamage defending (link.attack.getD strikeId) 0 []
   let (cleanup, _) ← (advance 64 { secondHit with pending := [.endTurnCleanup payer] } []).toOption
-  return !handDefenseAgainstSmallAttacks defending payer link blockId &&
-    handDefenseAgainstSmallAttacks defending payer link armorId &&
-    handDefenseAgainstSmallAttacks defending payer strongerLink blockId &&
-    handDefenseAgainstSmallAttacks defending opponent link blockId &&
-    handDefenseAgainstSmallAttacks defendingWeapon payer weaponLink blockId &&
+  return linkAttackPower defending link == 2 && link.handDefenseForbiddenAtDeclaration &&
+    !(legalFrameActions defending).contains block && (runActions defending [block]).isNone &&
+    (runActions defending [equip]).isSome && (runActions defendingWeapon [block]).isSome &&
     blockedDamage.pendingTriggers.isEmpty && weaponHit.pendingTriggers.isEmpty &&
     hit.attackActionHitsThisTurn == [payer] && hit.pendingTriggers.length == 1 &&
     trigger.source == heroId && linkAttackPower nextWeapon nextWeaponLink == 3 &&
@@ -99,6 +83,84 @@ private def firstAttackActionHitScenario : Option Bool := do
     secondHit.attackActionHitsThisTurn == [payer, payer] && cleanup.attackActionHitsThisTurn.isEmpty
 
 #guard firstAttackActionHitScenario == some true
+
+private def benjiDefenseScenario (initialPower : Int) (piercing : Bool) : Option Bool := do
+  let hero := FabCards.CRU.CRU_047
+  let strike : CardDef :=
+    { id := ⟨"benji-defense-attack"⟩
+      front := {
+        name := "Test piercing attack", types := [.action], subtypes := [.attack]
+        power := some initialPower, keywords := if piercing then [.piercing 1] else []
+        cost := some { actionPoints := 1 } } }
+  let blocker : CardDef :=
+    { id := ⟨"benji-defense-hand"⟩, front := { name := "Test hand block", types := [.action], defense := some 1 } }
+  let armor : CardDef :=
+    { id := ⟨"benji-defense-equipment"⟩,
+      front := { name := "Test armor", types := [.equipment], subtypes := [.head], defense := some 1 } }
+  let reaction : CardDef :=
+    { id := ⟨"benji-defense-reaction"⟩,
+      front := {
+        name := "Test defense reaction", types := [.defenseReaction], defense := some 4
+        cost := some {} } }
+  let (ready, _) ← placeCard (combatBoard [hero, strike, blocker, armor, reaction]) payer .hero hero
+  let (ready, armorId) ← placeCard ready opponent .head armor
+  let (ready, blockId) ← placeInHand ready opponent blocker
+  let (ready, handReaction) ← placeInHand ready opponent reaction
+  let (ready, arsenalReaction) ← placeCard ready opponent .arsenal reaction
+  let (ready, strikeId) ← placeInHand ready payer strike
+  let defending ← beginAttack ready (.playCard strikeId)
+  let armored ← runActions defending [⟨.player opponent, .defendCard armorId⟩]
+  let reacting ← runActions armored
+    (⟨.player opponent, .defendDone⟩ :: (passBoth ++ [⟨.player payer, .pass⟩]))
+  let canBlock := decide (2 < initialPower)
+  let canReact := decide (2 < initialPower + if piercing then 1 else 0)
+  return (runActions defending [⟨.player opponent, .defendCard blockId⟩]).isSome == canBlock &&
+    (runActions armored [⟨.player opponent, .defendCard blockId⟩]).isSome == canBlock &&
+    (runActions reacting [⟨.player opponent, .playCard handReaction⟩]).isSome == canReact &&
+    (runActions reacting [⟨.player opponent, .playCard arsenalReaction⟩]).isSome
+
+#guard benjiDefenseScenario 2 false == some true
+#guard benjiDefenseScenario 2 true == some true
+#guard benjiDefenseScenario 3 false == some true
+
+private def benjiReactionRecheck : Option Bool := do
+  let hero := FabCards.CRU.CRU_047
+  let strike : CardDef :=
+    { id := ⟨"benji-recheck-attack"⟩
+      front := {
+        name := "Test attack", types := [.action], subtypes := [.attack], power := some 2
+        cost := some { actionPoints := 1 } } }
+  let block : CardDef :=
+    { id := ⟨"benji-recheck-block"⟩
+      front := { name := "Test defense reaction", types := [.defenseReaction], defense := some 3
+                 cost := some {} } }
+  let changePower (name : String) (kind : CardType) (amount : Int) : CardDef :=
+    { id := ⟨name⟩
+      front := {
+        name, types := [kind], cost := some {}
+        playEffect := some { body := .grant (.obj .currentAttack) (.addPower (.const amount)) .thisChainLink } } }
+  let boost := changePower "Test attack reaction" .attackReaction 1
+  let reduction := changePower "Test attack reduction" .instant (-1)
+  let (ready, _) ← placeCard (combatBoard [hero, strike, block, boost, reduction]) payer .hero hero
+  let (ready, attackId) ← placeInHand ready payer strike
+  let (ready, reactionId) ← placeInHand ready opponent block
+  let (ready, boostId) ← placeInHand ready payer boost
+  let (ready, reductionId) ← placeInHand ready payer reduction
+  let defending ← beginAttack ready (.playCard attackId)
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let boosted ← runActions reacting
+    ([⟨.player payer, .playCard boostId⟩] ++ passBoth ++ [⟨.player payer, .pass⟩])
+  let announced ← runActions boosted [⟨.player opponent, .playCard reactionId⟩]
+  let reduced ← runActions announced
+    ([⟨.player opponent, .pass⟩, ⟨.player payer, .playCard reductionId⟩] ++ passBoth)
+  let resolved ← runActions reduced passBoth
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return activeAttackPower? boosted == some 3 && activeAttackPower? reduced == some 2 &&
+    announced.zone .stack != [] && link.defending.isEmpty &&
+    (resolved.zone (.player opponent .graveyard)).any
+      (fun id => (resolved.cardDefOf? id).any (·.id == block.id))
+
+#guard benjiReactionRecheck == some true
 
 -- A single defender must exceed the weapon attack's live power when the state trigger fires.
 private def delayedWeaponBreakScenario (firstDefense secondDefense : Int)
