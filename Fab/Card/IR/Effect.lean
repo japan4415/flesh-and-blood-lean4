@@ -722,6 +722,8 @@ inductive Prim where
   | charge (p : PlayerRef)
   /-- Banish up to `n` cards from player `p`'s Soul (MON: Boltyn / Light) (CR 3.9). -/
   | banishFromSoul (p : PlayerRef) (n : Nat)
+  /-- Banish the entire soul and lose one life for each card that moved. -/
+  | banishSoulAndLoseLife (p : PlayerRef)
   /-- Choose a card in this player's Soul and banish it face up. -/
   | banishChosenSoulCard (owner : PlayerRef) (mayDecline : Bool)
   /-- Choose a card from any graveyard during resolution and banish it face up. -/
@@ -1232,6 +1234,8 @@ structure EffectDef where
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
   handCardInsteadOfResources : Bool := false
+  /-- May banish one or more hand cards instead of paying this card's base resource cost (CR 5.4.4b). -/
+  banishHandInsteadOfResources : Bool := false
   /-- Choose one set of controlled permanents to destroy in place of the base resource cost (CR 5.4.4b). -/
   permanentsInsteadOfResources : List (CardFilter × Nat) := []
   /-- After paying X, shuffle X matching target cards from the controller's graveyard,

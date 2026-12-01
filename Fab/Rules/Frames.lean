@@ -302,16 +302,19 @@ def randomBanishPlayCost? (card : CardDef) : Option (Nat × Bool) :=
     some (count, fromHand)
   | _ => none
 
-/-- The mandatory number of Soul cards chosen to pay for playing this card. -/
-def soulBanishPlayCost? (card : CardDef) : Option Nat :=
+/-- The source and size of a mandatory unfiltered banishment cost. -/
+def selectedBanishPlayCost? (card : CardDef) : Option (Bool × Nat) :=
   match card.front.playEffect with
   | some { extraCosts := [{ cost := .banishCardsFromSoul count, optional := false, cond := none }], .. } =>
-    some count
+    some (true, count)
+  | some { extraCosts := [{ cost := .banishFromGraveyard filter count, optional := false, cond := none }], .. } =>
+    if filter == CardFilter.any then some (false, count) else none
   | _ => none
 
-/-- A card with a mandatory Soul cost can be announced only when it can be paid. -/
-def hasSoulBanishPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
-  (soulBanishPlayCost? card).all fun count => decide (count ≤ (s.zone (.player p .soul)).length)
+/-- A card with a mandatory banishment cost can be announced only when it can be paid. -/
+def hasSelectedBanishPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  (selectedBanishPlayCost? card).all fun (fromSoul, count) =>
+    decide (count ≤ (if fromSoul then s.zone (.player p .soul) else s.zone (.player p .graveyard)).length)
 
 /-- The player's zone from which a random additional cost selects cards. -/
 def randomBanishCostZone (p : PlayerId) (fromHand : Bool) : Zone :=
@@ -339,7 +342,8 @@ def canPitchPaymentCard (s : GameState) (p : PlayerId) (layerId id : ObjId) : Bo
       (s.optionalRevealForPlay layerId).all (fun filter =>
         (s.zone (.player p .hand)).any fun remaining =>
           remaining != id && (s.objectFace? remaining).any (cardFaceMatches filter)) &&
-      (!s.topDeckAdditionalCostForPlay layerId || (s.zone (.player p .hand)).any (· != id)) &&
+      (!(s.topDeckAdditionalCostForPlay layerId || s.handBanishAlternativeForPlay layerId) ||
+        (s.zone (.player p .hand)).any (· != id)) &&
       (s.optionalDiscardForPlay layerId).all (fun filter => hasMatchingCardInHand s p filter (some id)) &&
       (s.optionalBanishForPlay layerId).all (fun filter => hasMatchingCardInHand s p filter (some id)))
 
@@ -611,7 +615,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c ||
-          !hasSoulBanishPlayCost s p c ||
+          !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
@@ -1050,12 +1054,16 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
         (fromBanished := info.fromBanished)).getD cost
     permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost
       { alternate with actionPoints := cost.actionPoints } permanentAlternatives
-  else if playEffect.any (·.handCardInsteadOfResources) && !(s.zone (.player p .hand)).isEmpty then
+  else if playEffect.any (fun effect => effect.handCardInsteadOfResources || effect.banishHandInsteadOfResources) &&
+      !(s.zone (.player p .hand)).isEmpty then
     let alternate := (card.map fun definition =>
       modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
         (fromBanished := info.fromBanished)).getD cost
-    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost
-      (.handCardInsteadOfResources { alternate with actionPoints := cost.actionPoints })
+    let adjusted := { alternate with actionPoints := cost.actionPoints }
+    let choice := if playEffect.any (·.banishHandInsteadOfResources) then
+      OptionalPlayCost.banishHandInsteadOfResources adjusted
+      else .handCardInsteadOfResources adjusted
+    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost choice
   else match playEffect with
   | some { extraCosts := [{ cost := .chargeHandCard, optional := true, cond := none }], .. } =>
     if (s.zone (.player p .hand)).isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
@@ -1962,6 +1970,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
     .discardChosen chooser eligible classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
+  | .prim (.banishSoulAndLoseLife .defendingHero) => .prim (.banishSoulAndLoseLife (.seated p))
   | .prim (.loseLifeForActionPlays .defendingHero amount) =>
     .prim (.loseLifeForActionPlays (.seated p) amount)
   | .prim (.dealDamage kind .defendingHero amount) => .prim (.dealDamage kind (.seated p) amount)
@@ -2496,8 +2505,14 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
   match s.objectFace? source with
   | none => []
   | some face =>
-    collectCardTriggers s source controller fromArsenal face.abilities fun trigger cond =>
+    let triggers := collectCardTriggers s source controller fromArsenal face.abilities fun trigger cond =>
       trigger == .onPlay && (cond.map (evalCondition s controller source fromArsenal)).getD true
+    triggers.map fun trigger =>
+      match trigger.effect with
+      | .prim (.gainResource recipient (.banishedForPlayCount filter)) =>
+        let count := (s.effectCostBanishedForCard source).countP (cardFaceMatches filter)
+        { trigger with effect := .prim (.gainResource recipient (.const (Int.ofNat count))) }
+      | _ => trigger
 
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
@@ -3812,20 +3827,26 @@ def fusionPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArse
         shuffleAfter := false, searchesDeck := false, fusion := some fuse }
     some (.chooseShuffleCards p requirement.talents.eraseDups.length candidates [] false (some selection))
 
+/-- Open a required banishment selection after paying the asset portion of the cost. -/
+def banishPaymentFrame? (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : Option Frame :=
+  let candidates := s.zone (.player p payment.source)
+  if payment.minimum ≤ candidates.length then
+    let selection : DeckSearchChoice :=
+      { destination := .player p .banished, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, banishPayment := some payment }
+    some (.chooseShuffleCards p payment.maximum candidates [] false (some selection))
+  else none
+
 /-- A required card selection after assets are paid, with an empty inner option if it cannot be paid. -/
 def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArsenal : Bool)
     (modeIndex : Option Nat) : Option (Option Frame) :=
   if let some requirement := s.fusionRequirementForPlay layer then
     some (fusionPaymentFrame? s p layer fromArsenal modeIndex requirement)
-  else if let some count := (s.cardDefOf? layer).bind soulBanishPlayCost? then
-    let candidates := s.zone (.player p .soul)
-    if count ≤ candidates.length then
-      let selection : DeckSearchChoice :=
-        { destination := .player p .banished, reveal := false, mayFail := false,
-          shuffleAfter := false, searchesDeck := false,
-          soulBanish := some ⟨layer, fromArsenal, modeIndex, count⟩ }
-      some (some (.chooseShuffleCards p count candidates [] false (some selection)))
-    else some none
+  else if s.handBanishAlternativeForPlay layer then
+    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand⟩)
+  else if let some (fromSoul, count) := (s.cardDefOf? layer).bind selectedBanishPlayCost? then
+    let source := if fromSoul then ZoneKind.soul else .graveyard
+    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, count, count, source⟩)
   else none
 
 /-- Reveal the selected cards and finish the paid layer without moving those cards (CR 8.3.17a). -/
@@ -3848,13 +3869,13 @@ def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events
   let recorded := { info with effectCostBanished := faces, additionalCostPaid := true }
   { s with layerMeta := s.layerMeta.insert layerId.n recorded }
 
-/-- Pay the selected Soul cards before announcing the play and queuing its triggers. -/
-def finishSoulBanishPayment (s : GameState) (p : PlayerId) (payment : SoulBanishSelection)
+/-- Banish the selected cards before announcing the play and queuing its triggers. -/
+def finishBanishPlayPayment (s : GameState) (p : PlayerId) (payment : BanishPlaySelection)
     (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
-  if !selected.all (s.zone (.player p .soul)).contains then (rollbackPlay s rest, []) else
+  if !selected.all (s.zone (.player p payment.source)).contains then (rollbackPlay s rest, []) else
     let (paid, events) := banishManyObjs s p false selected.reverse
     let count := events.countP fun | .banished _ _ _ _ => true | _ => false
-    if count != payment.count then (rollbackPlay s rest, []) else
+    if count != selected.length || !payment.accepts count then (rollbackPlay s rest, []) else
       let recorded := recordBanishPayment paid p payment.layer events
       let queued := queueRuleEventTriggers recorded events (before := some s)
       (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, events)
@@ -4475,7 +4496,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           | _, _ => { cost with resources := cost.resources + n }
         | .boost _ | .charge | .revealFromHand _ | .fusion _ | .discardFromHand _ | .banishFromHand _
         | .putHandCardOnDeckTop => cost
-        | .handCardInsteadOfResources adjusted | .runeGate adjusted
+        | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
         | .permanentsInsteadOfResources adjusted _ _ _ => if accept then adjusted else cost
       let declared := match extra with
         | .resources _ => { info with payAdditionalResources := accept }
@@ -4487,6 +4508,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .putHandCardOnDeckTop => { info with payTopDeckAdditionalCost := accept }
         | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
+        | .banishHandInsteadOfResources _ => { info with payHandBanishInsteadOfResources := accept }
         | .permanentsInsteadOfResources _ filter count _ =>
           { info with permanentResourceAlternative := if accept then some (filter, count) else none }
         | .runeGate _ =>
@@ -4640,8 +4662,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           match search.bind (·.fusion) with
           | some fusion => some (finishFusionPayment s p fusion selected rest)
           | none =>
-            match search.bind (·.soulBanish) with
-            | some payment => some (finishSoulBanishPayment s p payment selected rest)
+            match search.bind (·.banishPayment) with
+            | some payment => some (finishBanishPlayPayment s p payment selected rest)
             | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none

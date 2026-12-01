@@ -32,7 +32,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .const _ | .heroesWithLifeLossThisTurn
   | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount => true
   | .xValue => hasX
-  | .sourceCounterCount _ | .sourceArcaneDamage => true
+  | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ => true
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponAttackHitsThisTurn | .chainBoostCount | .turnBoostCount
@@ -219,7 +219,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim â†’ Boo
   | .preventAllDamageOnce p | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .closeCombatChain => true
   | .charge p => p.wfBool numSlots
-  | .banishFromSoul p _ => p.wfBool numSlots
+  | .banishFromSoul p _ | .banishSoulAndLoseLife p => p.wfBool numSlots
   | .banishChosenSoulCard p _ => p.wfBool numSlots
   | .banishChosenGraveyardCard | .prepareBanishedAttackAgainstTalent _ _ _ => true
   | .banishGraveyardActionsForArcane _ owner => owner.isNone

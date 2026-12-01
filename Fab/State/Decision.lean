@@ -249,17 +249,25 @@ structure SelectionContinuation where
   otherwise : Effect
 deriving DecidableEq, Repr
 
-/-- Play awaiting a mandatory payment of chosen Soul cards. -/
-structure SoulBanishSelection where
+/-- Play awaiting a mandatory payment of chosen cards from a specified zone. -/
+structure BanishPlaySelection where
   /-- The paid-for card layer. -/
   layer : ObjId
   /-- Whether the card was played from arsenal. -/
   fromArsenal : Bool
   /-- The declared mode of the played card. -/
   modeIndex : Option Nat
-  /-- Number of distinct Soul cards required for payment. -/
-  count : Nat
+  /-- Minimum number of distinct cards required for payment. -/
+  minimum : Nat
+  /-- Maximum number of distinct cards allowed as payment. -/
+  maximum : Nat
+  /-- Zone from which to banish the selected cards. -/
+  source : ZoneKind
 deriving DecidableEq, Repr
+
+/-- Whether the chosen number of cards satisfies the declared banishment payment. -/
+def BanishPlaySelection.accepts (payment : BanishPlaySelection) (count : Nat) : Bool :=
+  decide (payment.minimum ≤ count ∧ count ≤ payment.maximum)
 
 /-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
 structure DeckSearchChoice where
@@ -313,8 +321,8 @@ structure DeckSearchChoice where
   sameNameDeck : Option (PlayerId × List (List ObjId)) := none
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
-  /-- Finish playing a card by banishing an exact number of chosen Soul cards. -/
-  soulBanish : Option SoulBanishSelection := none
+  /-- Finish playing a card by banishing selected cards as a cost. -/
+  banishPayment : Option BanishPlaySelection := none
 deriving DecidableEq, Repr
 
 /-- These selections reorder cards in their present deck. -/
@@ -329,8 +337,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
   search.all fun choice =>
     if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
-    else if let some payment := choice.soulBanish then
-      selected.length == payment.count
+    else if let some payment := choice.banishPayment then
+      payment.accepts selected.length
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with
@@ -396,6 +404,8 @@ inductive OptionalPlayCost where
   | fusion (requirement : FusionRequirement)
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
+  /-- Replace base resources with banishment from hand while retaining other assets. -/
+  | banishHandInsteadOfResources (adjustedCost : AssetCost)
   /-- Offer one alternative destruction payment, retaining the later available alternatives. -/
   | permanentsInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter) (count : Nat)
       (remaining : List (CardFilter × Nat))

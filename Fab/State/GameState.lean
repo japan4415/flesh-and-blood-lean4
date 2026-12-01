@@ -117,6 +117,8 @@ structure LayerInfo where
   payAdditionalResources : Bool := false
   /-- The controller declared the hand-to-deck alternative to base resource payment (CR 5.1.3c). -/
   payHandCardInsteadOfResources : Bool := false
+  /-- The controller chose to banish hand cards in place of the base resource cost. -/
+  payHandBanishInsteadOfResources : Bool := false
   /-- Whether the card's additional cost requires a hand card on top of the deck. -/
   payTopDeckAdditionalCost : Bool := false
   /-- The chosen destruction payment replacing this card's base resource cost. -/
@@ -1198,6 +1200,10 @@ def optionalRevealForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
 def topDeckAdditionalCostForPlay (s : GameState) (id : ObjId) : Bool :=
   (s.layerMeta.get? id.n).any (·.payTopDeckAdditionalCost)
 
+/-- Whether the current payment must leave at least one hand card available for banishment. -/
+def handBanishAlternativeForPlay (s : GameState) (id : ObjId) : Bool :=
+  (s.layerMeta.get? id.n).any (·.payHandBanishInsteadOfResources)
+
 /-- Current publicly declared filter for an optional discard cost. -/
 def optionalDiscardForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalDiscardCost)
@@ -1375,7 +1381,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
 /-- Materialize a face's self-scoped static modifiers using the supplied condition evaluator (CR 6.2.3). -/
 def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFace)
     (effects : List ContinuousEffect) (isAttacking : Unit → Bool)
-    (applies : DerivedChars → Condition → Bool) : List ContinuousEffect :=
+    (applies : DerivedChars → Condition → Bool) (banishedForPlay : List CardFace) : List ContinuousEffect :=
   let modifiers := face.abilities.filterMap fun
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
@@ -1522,6 +1528,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.banishedForPlayCount filter)) =>
+      some (condition, EffectOp.addPower (Int.ofNat (banishedForPlay.countP (cardFaceMatches filter))))
     | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>
@@ -1553,6 +1561,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
   let isAttacking (_ : Unit) : Bool :=
     (s.zone .combatChain).contains id && (s.combat.any fun chain => chain.links.any (·.attack == some id))
   materializeConditionalSelfStatics id obj face effects isAttacking (s.conditionalSelfStaticApplies id obj)
+    (s.effectCostBanishedForCard id)
 
 /-- Apply keywords granted by tokens underneath this object (CR 3.0.14, 8.4.5). -/
 def materialKeywords (s : GameState) (object : Object) : List KeywordInst :=

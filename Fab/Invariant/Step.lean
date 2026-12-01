@@ -647,10 +647,10 @@ private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok 
   exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
     p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
 
-private theorem finishSoulBanishPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (p : PlayerId) (payment : SoulBanishSelection) (selected : List ObjId)
-    (rest : List Frame) : StepPreserves s (finishSoulBanishPayment s p payment selected rest).1 := by
-  unfold finishSoulBanishPayment
+private theorem finishBanishPlayPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (p : PlayerId) (payment : BanishPlaySelection) (selected : List ObjId)
+    (rest : List Frame) : StepPreserves s (finishBanishPlayPayment s p payment selected rest).1 := by
+  unfold finishBanishPlayPayment
   split
   · exact rollbackPlay_preserves hwf hok hrb rest
   · have hinv := banishManyObjs_inv p false selected.reverse hwf hok
@@ -1164,7 +1164,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
           · split at h
             · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
               rw [← heq]
-              exact finishSoulBanishPayment_preserves hwf hok hrb _ _ _ _
+              exact finishBanishPlayPayment_preserves hwf hok hrb _ _ _ _
             · cases h
               exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h

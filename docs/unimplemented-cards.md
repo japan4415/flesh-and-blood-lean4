@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,247 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,245 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -50,8 +50,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_183_R` | MON183 | Seeds of Agony | `todo` |
 | `MON_184_Y` | MON184 | Seeds of Agony | `todo` |
 | `MON_185_B` | MON185 | Seeds of Agony | `todo` |
-| `MON_198_B` | MON198 | Soul Harvest | `todo` |
-| `MON_199_R` | MON199 | Soul Reaping | `todo` |
 | `MON_229` | MON229 | Dread Scythe | `todo` |
 | `MON_231_R` | MON231 | Sonata Arcanix | `todo` |
 | `MON_245_R` | MON245 | Exude Confidence | `todo` |

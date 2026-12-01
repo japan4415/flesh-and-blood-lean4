@@ -1307,6 +1307,23 @@ def MON_192_R : CardDef := { WTR.draftCard MON_192_R_meta [
   .activated .action false { resources := 2 } [] (some .sourceInBanished) false {
     body := .prim (.moveCard .self_ .hand .top false) } ] with status := .full }
 
+/-- Soul Harvest counts the Blood Debt cards banished for its own play. -/
+def MON_198_B : CardDef :=
+  let debt := { CardFilter.any with keywords := [.bloodDebt] }
+  { WTR.draftCard MON_198_B_meta [
+      .static_ (some (.banishedForPlayMatches debt)) .self_ (.addPower (.banishedForPlayCount debt)),
+      .triggered .onHitHero false none none { body := .prim (.banishSoulAndLoseLife .defendingHero) } ]
+      (some { body := .nop, extraCosts := [{ cost := .banishFromGraveyard .any 6 }] }) with status := .full }
+
+/-- Soul Reaping rewards Blood Debt among its alternative payment and checks the defending hero's soul. -/
+def MON_199_R : CardDef :=
+  let debt := { CardFilter.any with keywords := [.bloodDebt] }
+  { WTR.draftCard MON_199_R_meta [
+      .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain),
+      .triggered .onPlay false none (some (.banishedForPlayMatches .any)) {
+        body := .prim (.gainResource .controller (.banishedForPlayCount debt)) } ]
+      (some { body := .nop, banishHandInsteadOfResources := true }) with status := .full }
+
 /-- Spew Shadow grants permission to one chosen attack and power against a Light hero. -/
 def spewShadow (base : CardDef) (limit : Nat) : CardDef :=
   let filter := { CardFilter.attackAction with maxCost := some limit }
@@ -1346,7 +1363,7 @@ def overrides : List CardDef :=
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
   MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B, MON_186, MON_188,
-  MON_195_R, MON_196_Y, MON_197_B,
+  MON_195_R, MON_196_Y, MON_197_B, MON_198_B, MON_199_R,
   MON_158_B, MON_189_B, MON_190_B, MON_192_R, MON_212_R, MON_213_Y, MON_214_B, MON_218_B, MON_219,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,

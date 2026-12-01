@@ -404,26 +404,10 @@ private def howlScenario (bonus : Int) (fromBanished : Bool) : Option Bool := do
   howlScenario bonus fromBanished == some true
 
 
-private def specializedAttack (name specialization : String) : CardDef :=
-  { id := ⟨name⟩
-    front := { name, types := [.action], subtypes := [.attack], power := some 6, defense := some 3,
-               cost := some { actionPoints := 1, resources := 6 }, supertypes := [.talent .shadow],
-               keywords := [.legendary, .specialization specialization] } }
-
-private def banishes (cards : List ObjId) : List Effect :=
-  cards.map fun id => .prim (.banish (.declared id) false)
-
-private def countDebtBanishes (before : GameState) (events : List Event) : Nat :=
-  events.countP fun
-    | .moved old _ (.player owner _) (.player dest .banished) =>
-      owner == payer && dest == payer &&
-        (before.characteristics old).any (·.keywords.contains .bloodDebt)
-    | _ => false
-
 -- MON198 requires exactly six chosen cards in the payer's graveyard. The
 -- bonus comes from those six and life loss follows a successful hit.
 private def harvestScenario (debtCount soulCount : Nat) (canPay hit : Bool) : Option Bool := do
-  let attack := specializedAttack "Test graveyard-funded specialization" "Levia"
+  let attack := FabCards.MON.MON_198_B
   let debt := offering "Test harvest debt" [] true
   let ordinary := offering "Test harvest ordinary" [] false
   let wallFace := { ordinary.front with defense := some 13 }
@@ -439,35 +423,34 @@ private def harvestScenario (debtCount soulCount : Nat) (canPay hit : Bool) : Op
   let (ready, selection) ← (List.range (if canPay then 6 else 5)).foldlM (fun (board, ids) idx => do
     let (placed, card) ← placeCard board payer .graveyard (if idx < debtCount then debt else ordinary)
     return (placed, card :: ids)) (withSoul, [])
-  let valid (ids : List ObjId) : Bool :=
-    ids.length == 6 && ids == ids.eraseDups && ids.all (ready.zone (.player payer .graveyard)).contains
-  if !valid selection then return !canPay else
-    let (announced, _) ← applyFrame ready (play id)
-    let [layer] ← some (announced.zone .stack) | none
-    let frames := Frame.run payer layer false [] (banishes selection) :: announced.pending
-    let (paid, events) ← (advance 64 { announced with pending := frames } []).toOption
-    let bonus := countDebtBanishes announced events
-    let attacking ← runActions paid passBoth
-    let link ← attacking.combat.bind CombatChain.activeLink?
-    let source ← link.attack
-    let boosted :=
-      applyChainLinkMod attacking payer source [] (.obj .currentAttack) (.addPower (.const bonus)) .thisChainLink
-    let defending ← runActions boosted passBoth
-    let guarded ← if hit then some defending else runActions defending [⟨.player opponent, .defendCard block⟩]
-    let damaged ← runActions guarded (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
-    let resolvedLink ← damaged.combat.bind CombatChain.activeLink?
-    let reward : List Effect := [.prim (.banishFromSoul (.seated opponent) souls.length),
-      .prim (.loseLife (.seated opponent) (.const souls.length))]
-    let settled ← if resolvedLink.hit then runEffect damaged payer source reward else some damaged
-    let remaining := if hit then 0 else soulCount
-    let invalidDuplicate := selection.head?.any fun first => !(valid (first :: selection.dropLast))
-    return bonus == debtCount && !(valid (outside :: selection.drop 1)) && invalidDuplicate &&
-      (paid.zone (.player payer .graveyard)).isEmpty &&
-      (paid.zone (.player payer .banished)).length == 7 &&
-      (paid.poolOf payer).resources == 1 && resolvedLink.hit == hit &&
-      (settled.zone (.player opponent .soul)).length == remaining &&
-      (settled.zone (.player opponent .banished)).length == soulCount - remaining &&
-      settled.lifeOf opponent == (if hit then 14 - debtCount - soulCount else 20)
+  if !canPay then return !(legalActions ready).contains (play id)
+  let (withUnchosen, unchosen) ← placeCard ready payer .graveyard debt
+  let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
+  let prompt ← runActions withUnchosen [play id]
+  let first :: _ := selection | none
+  let one ← runActions prompt [pick (some first)]
+  let five ← runActions one ((selection.drop 1).dropLast.map (pick ∘ some))
+  let last ← selection.getLast?
+  let six ← runActions five [pick (some last)]
+  let paid ← runActions six [pick none]
+  let defending ← runActions paid (passBoth ++ passBoth)
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let guarded ← if hit then some defending else runActions defending [⟨.player opponent, .defendCard block⟩]
+  let damaged ← runActions guarded (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  let resolvedLink ← damaged.combat.bind CombatChain.activeLink?
+  let settled ← if hit then resolveSingleTrigger damaged else some damaged
+  let remaining := if hit then 0 else soulCount
+  return !(legalActions prompt).contains (pick (some outside)) &&
+    !(legalActions one).contains (pick (some first)) &&
+    !(legalActions five).contains (pick none) &&
+    !(legalActions six).contains (pick (some unchosen)) &&
+    paid.zone (.player payer .graveyard) == [unchosen] &&
+    (paid.zone (.player payer .banished)).length == 7 &&
+    (paid.poolOf payer).resources == 1 && linkAttackPower defending link == 6 + debtCount &&
+    resolvedLink.hit == hit && (damaged.zone (.player opponent .soul)).length == souls.length &&
+    (settled.zone (.player opponent .soul)).length == remaining &&
+    (settled.zone (.player opponent .banished)).length == soulCount - remaining &&
+    settled.lifeOf opponent == (if hit then 14 - debtCount - soulCount else 20)
 
 #guard harvestScenario 4 2 false true == some true
 #guard [0, 3, 6].all fun debt => [0, 2].all fun soul => [true, false].all fun hit =>
@@ -475,46 +458,56 @@ private def harvestScenario (debtCount soulCount : Nat) (canPay hit : Bool) : Op
 
 -- MON199 accepts an alternative payment from hand. Only the chosen cards
 -- with Blood Debt produce resources. Go Again reads the defending hero's soul.
-private def reapingScenario (alternative opposingSoul ownSoul : Bool) : Option Bool := do
-  let attack := specializedAttack "Test alternate-payment specialization" "Chane"
+private def reapingScenario (selectedCount : Nat) (opposingSoul ownSoul taxed : Bool) : Option Bool := do
+  let attack := FabCards.MON.MON_199_R
+  let alternative := selectedCount > 0
   let debt := offering "Test hand-reaping debt" [] true
   let ordinary := offering "Test hand-reaping ordinary" [] false
-  let initial := (table [attack, debt, ordinary]).setPool payer
-    { actionPoints := 1, resources := if alternative then 0 else 6 }
+  let funding := { ordinary with
+    id := ⟨"simulation-reaping-pitch"⟩, front := { ordinary.front with pitch := some 1 } }
+  let initial := (table [attack, debt, ordinary, funding]).setPool payer
+    { actionPoints := 1, resources := if alternative then 0 else if taxed then 7 else 6 }
   let (withAttack, id) ← placeInHand initial payer attack
   let (withDebt, first) ← placeInHand withAttack payer debt
   let (withOrdinary, second) ← placeInHand withDebt payer ordinary
-  let (withOther, _) ← placeInHand withOrdinary payer debt
+  let (withOther, third) ← placeInHand withOrdinary payer debt
   let withOwnSoul ← if ownSoul then (placeCard withOther payer .soul debt).map Prod.fst else some withOther
   let ready ← if opposingSoul then (placeCard withOwnSoul opponent .soul ordinary).map Prod.fst else some withOwnSoul
-  let (announced, _) ← applyFrame ready (play id)
-  let .playPayCost player layer arsenal mode cost :: rest := announced.pending | none
-  let selected := if alternative then [first, second] else []
-  let hand := announced.zone (.player payer .hand)
-  if selected != selected.eraseDups || !(selected.all hand.contains) then none else
-    let frames := if alternative then
-        Frame.run payer layer false [] (banishes selected) ::
-          .playPayCost player layer arsenal mode { cost with resources := 0 } :: rest
-      else announced.pending
-    let (paid, events) ← (advance 64 { announced with pending := frames } []).toOption
-    let reward := countDebtBanishes announced events
-    let funded ← runEffect paid payer layer [.prim (.gainResource .controller (.const reward))]
-    let attacking ← runActions funded passBoth
-    let link ← attacking.combat.bind CombatChain.activeLink?
-    let source ← link.attack
-    let canContinue := (attacking.zone (.player link.defender .soul)).length > 0
-    let boosted := if canContinue then
-        applyChainLinkMod attacking payer source [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
-      else attacking
-    let defending ← runActions boosted passBoth
-    let damaged ← runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
-    let resolved ← runActions damaged passBoth
-    return (funded.zone (.player payer .banished)).length == selected.length &&
-      reward == (if alternative then 1 else 0) && (funded.poolOf payer).resources == reward &&
-      canContinue == opposingSoul && damaged.lifeOf opponent == 14 &&
-      (resolved.poolOf payer).actionPoints == (if opposingSoul then 1 else 0)
+  let tax : ContinuousEffect :=
+    { id := ready.nextTimestamp, source := id, controller := opponent
+      target := .nextActionBy payer, op := .addCostRes 1, duration := .thisTurn
+      timestamp := ⟨ready.nextTimestamp⟩ }
+  let (ready, pitch) ← if taxed then
+    placeInHand { ready with activeEffects := [tax], nextTimestamp := ready.nextTimestamp + 1 } payer
+      funding
+    else some (ready, second)
+  let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
+  let chosen ← runActions ready [play id, ⟨.player payer, .pickMay alternative⟩]
+  let choice ← if taxed && alternative then runActions chosen [⟨.player payer, .pitchCard pitch⟩] else some chosen
+  let selected := [first, second, third].take selectedCount
+  let paid ← if alternative then runActions choice (selected.map (pick ∘ some) ++ [pick none]) else some choice
+  let funded ← if alternative then resolveSingleTrigger paid else some paid
+  let defending ← runActions funded (passBoth ++ passBoth)
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let canContinue := linkHasKeyword defending link .goAgain
+  let changed ← if opposingSoul then do
+      let targetSoul ← (defending.zone (.player opponent .soul)).head?
+      (moveObj defending targetSoul (.player opponent .banished)).map Prod.fst
+    else (placeCard defending opponent .soul ordinary).map Prod.fst
+  let damaged ← runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  let resolved ← runActions damaged passBoth
+  let reward : Nat := if selectedCount == 3 then 2 else if alternative then 1 else 0
+  return !(legalActions choice).contains (pick none) &&
+    (paid.zone (.player payer .banished)).length == selectedCount &&
+    (paid.poolOf payer).resources == 0 && (paid.poolOf payer).actionPoints == 0 &&
+    (funded.poolOf payer).resources == reward && canContinue == opposingSoul &&
+    linkHasKeyword changed link .goAgain == !opposingSoul &&
+    damaged.lifeOf opponent == 14 &&
+    (resolved.poolOf payer).actionPoints == (if opposingSoul then 1 else 0)
 
-#guard [true, false].all fun alternative => [true, false].all fun them => [true, false].all fun us =>
-  reapingScenario alternative them us == some true
+#guard [0, 1, 2, 3].all fun selected => [true, false].all fun them => [true, false].all fun us =>
+  reapingScenario selected them us false == some true
+#guard reapingScenario 3 true false true == some true
+#guard reapingScenario 0 false false true == some true
 
 end FabTest.MonSharedShadowSimulations

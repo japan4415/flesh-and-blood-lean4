@@ -200,6 +200,8 @@ def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
           linkDefendedByMatching s link filter
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.grantKeyword .goAgain) =>
           (s.combat.bind (·.prevLinkOf? attack)).any (fun previous => previous.attackLki.name == name)
+        | .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain) =>
+          link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty
         | _ => false
 
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/
