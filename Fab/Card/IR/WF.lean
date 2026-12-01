@@ -309,7 +309,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities => true
-  | .cantGainGoAgain | .cantGainAttackActionPower | .prohibitAttackActionBasePowerLE _
+  | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
+  | .prohibitAttackActionBasePowerLE _
   | .limitActions _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true

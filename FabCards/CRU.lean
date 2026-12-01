@@ -999,6 +999,12 @@ def CRU_097 : CardDef :=
         body := .prim (.copyHeroUntilNextTurn (.slot 0)) }]
     with status := .full }
 
+/-- Snag suppresses attack action power gained from the card itself or Attack Reaction cards. -/
+def CRU_182_B : CardDef :=
+  { WTR.draftCard CRU_182_B_meta [] (some {
+      body := .grant (.allMatchingCards .attackAction) .cantGainOwnOrReactionPower .thisTurn })
+    with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -1019,7 +1025,7 @@ def overrides : List CardDef :=
   CRU_112_R, CRU_113_Y, CRU_114_B,
   CRU_032_R, CRU_033_Y, CRU_034_B, CRU_035_R, CRU_036_Y, CRU_037_B,
   CRU_162_Y, CRU_163_B, CRU_164_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
-  CRU_179, CRU_180_R, CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B, CRU_188_Y,
+   CRU_179, CRU_180_R, CRU_181, CRU_182_B, CRU_183_R, CRU_184_Y, CRU_185_B, CRU_188_Y,
 
   CRU_083_Y,
   CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,

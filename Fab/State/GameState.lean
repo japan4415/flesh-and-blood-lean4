@@ -153,12 +153,16 @@ structure LayerInfo where
   goAgain : Bool := false
   /-- Power granted to an attack before it enters the combat chain. -/
   attackPowerBonus : Int := 0
+  /-- Positive contributions from the attack itself or Attack Reaction cards. -/
+  attackOwnOrReactionPowerGains : Nat := 0
   /-- Power bonuses and their exclusive limits on non-equipment defenders. -/
-  attackPowerForFewerDefenders : List (Nat × Int) := []
+  attackPowerForFewerDefenders : List (Nat × Int × Bool) := []
   /-- Keywords granted to an attack before it enters the combat chain. -/
   attackKeywords : List KeywordInst := []
   /-- Triggered abilities granted to an attack before it enters the combat chain. -/
   attackAbilities : List Ability := []
+  /-- Conditional power modifiers and whether they come from a restricted source. -/
+  attackPowerAbilities : List (Ability × Bool) := []
   /-- Optional explicit effect body for triggered/activated ability layers (CR 6.6). -/
   triggerEffect : Option Effect := none
   /-- A paid activation whose attack reaction layer is cleared when combat closes. -/

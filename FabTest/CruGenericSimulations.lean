@@ -2,8 +2,10 @@ module
 
 import FabTest.CruSimulationFixtures
 import FabCards.ThroughCru
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 meta import FabCards.ThroughCru
+meta import FabCards.MON
 
 /-! # Crucible of War Generic rule simulations -/
 
@@ -177,58 +179,112 @@ private def linkedBookScenario (previous : Nat) : Option Bool := do
 #guard linkedBookScenario 1 == some true
 #guard linkedBookScenario 2 == some true
 
--- CRU182 removes positive additive power from own and attack-reaction sources,
--- including earlier additions, while preserving other sources and the base
--- (CR 6.3.2, 6.3.3).
-private def additivePowerWithRestriction (state : GameState) (id : ObjId)
-    (attackReactionSources : List ObjId) (turn : Nat) : Option Int :=
-  let attackAction := (state.characteristics id).any fun chars =>
-    chars.types.contains .action && chars.subtypes.contains .attack
-  let filtered := if state.turn != turn || !attackAction then state.activeEffects else
-    state.activeEffects.filter fun effect =>
-      !(effect.target == .obj id && (effect.source == id ||
-        attackReactionSources.contains effect.source) && (match effect.op with
-        | .addPower delta => delta > 0
-        | _ => false))
-  ({ state with activeEffects := filtered }.characteristics id).bind (·.power)
+-- Snag removes Adrenaline Rush and Pummel bonuses, including bonuses already on the link,
+-- while keeping Come to Fight and Pummel's on-hit effect.
+private def snagCombatScenario : Option Bool := do
+  let snag := CRU_182_B
+  let attack := FabCards.MON.MON_263_R
+  let setup := FabCards.ARC.ARC_203_R
+  let first := FabCards.WTR.WTR_206_R
+  let second := FabCards.WTR.WTR_208_B
+  let initial := ((table [snag, attack, setup, first, second]).setLife payer 24).setPool payer
+    { actionPoints := 1, resources := 10 }
+  let (initial, prepare) ← placeInHand initial payer setup
+  let (initial, attackId) ← placeInHand initial payer attack
+  let (initial, firstId) ← placeInHand initial payer first
+  let (initial, secondId) ← placeInHand initial payer second
+  let (initial, snagId) ← placeInHand initial opponent snag
+  let play (id : ObjId) : Action := ⟨.player payer, .playCard id⟩
+  let pummel (state : GameState) (id : ObjId) :=
+    runActions state (play id :: ⟨.player payer, .pickMode 1⟩ :: passBoth)
+  let power (state : GameState) := (state.combat.bind CombatChain.activeLink?).map (linkAttackPower state)
+  let fueled ← runActions initial (play prepare :: passBoth)
+  let announced ← runActions fueled [play attackId]
+  let [trigger] ← some announced.pendingTriggers | none
+  let defending ← runActions announced ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth ++ passBoth ++ passBoth)
+  let reaction ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let boosted ← pummel reaction firstId
+  let waiting ← runActions boosted [⟨.player payer, .pass⟩, ⟨.player opponent, .playCard snagId⟩]
+  let restricted ← runActions waiting [⟨.player opponent, .pass⟩, ⟨.player payer, .pass⟩]
+  let later ← pummel restricted secondId
+  let hit ← runActions later passBoth
+  return snag.status == .full && power reaction == some 10 && power boosted == some 14 &&
+    power waiting == some 14 && power restricted == some 7 && power later == some 7 &&
+    hit.lifeOf opponent == 23 && hit.pendingTriggers.length == 2
 
-private def restrictPowerScenario : Option Bool := do
-  let attacker := attackFixture "Test attack with power changes" 4 0
-  let instant : CardDef :=
-    { id := ⟨"simulation-power-restriction-instant"⟩
-      front := { name := "Test power restriction", types := [.instant] } }
-  let weapon : CardDef :=
-    { id := ⟨"simulation-restriction-exempt-weapon"⟩
-      front := { name := "Test weapon", types := [.weapon], power := some 3 } }
-  let reaction : CardDef :=
-    { id := ⟨"simulation-attack-reaction-source"⟩
-      front := { name := "Test attack reaction", types := [.attackReaction] } }
-  let (holding, id) ← placeInHand (table [attacker, instant, reaction, weapon]) payer attacker
-  let (withWeapon, weaponId) ← placeCard holding payer .weapon weapon
-  let (withReaction, fromReaction) ← placeCard withWeapon payer .graveyard reaction
-  let (ready, instantId) ← placeInHand withReaction payer instant
-  let defending ← startAttack ready id
-  let link ← defending.combat.bind CombatChain.activeLink?
-  let source ← link.attack
-  let mod (id : Nat) (target origin : ObjId) (op : EffectOp) : ContinuousEffect :=
-    { id, source := origin, controller := payer, target := .obj target, op, timestamp := ⟨id⟩ }
-  let affects := [mod 1 source source (.addPower 3),
-    mod 2 source fromReaction (.addPower 4), mod 3 source ⟨999⟩ (.addPower 2),
-    mod 4 source fromReaction (.subPower 1), mod 5 source source (.setBasePower 6),
-    mod 6 weaponId fromReaction (.addPower 1)]
-  let powered := { defending with activeEffects := affects }
-  let window ← runActions powered (⟨.player opponent, .defendDone⟩ :: passBoth)
-  let resolved ← runActions window (⟨.player payer, .playCard instantId⟩ :: passBoth)
-  let later := { resolved with
-    activeEffects := resolved.activeEffects ++ [mod 7 source fromReaction (.addPower 5)] }
-  let before := (powered.characteristics source).bind (·.power)
-  let active (board : GameState) (id : ObjId) :=
-    additivePowerWithRestriction board id [fromReaction] resolved.turn
-  return before == some 14 && active resolved source == some 7 && active later source == some 7 &&
-    active resolved weaponId == some 4 &&
-    active { later with turn := later.turn + 1 } source == some 19
+-- Base changes, reductions and power counters survive the restriction, including outside combat.
+private def snagStagesScenario : Option Bool := do
+  let attack := attackFixture "Test staged Snag attack" 4 0
+  let (initial, card) ← placeInHand (table [attack, CRU_182_B]) payer attack
+  let (initial, snag) ← placeInHand initial payer CRU_182_B
+  let initial := updateSingleObject initial card (·.addCounterVal .plusOnePower 1)
+  let mod (id : Nat) (source : ObjId) (op : EffectOp) (reaction : Bool := false) : ContinuousEffect :=
+    { id, source, controller := payer, target := .obj card, op, timestamp := ⟨id⟩
+      attackReactionSource := reaction, duration := .permanent }
+  let effects := [mod 10 card (.setBasePower 6), mod 11 card (.mulPower 2), mod 12 card (.addPower 3),
+    mod 13 ⟨999⟩ (.addPower 4) true, mod 14 ⟨998⟩ (.addPower 2), mod 15 ⟨999⟩ (.addPower (-1)) true]
+  let ready := { initial with activeEffects := effects, nextTimestamp := 20 }
+  let restricted ← runActions ready (⟨.player payer, .playCard snag⟩ :: passBoth)
+  let (expired, _) ← microStep { restricted with pending := [.endTurnFinish] }
+  let power (state : GameState) := (state.characteristics card).bind (·.power)
+  return power ready == some 21 && power restricted == some 8 && power expired == some 21
 
-#guard restrictPowerScenario == some true
+-- An Attack Reaction can still modify a weapon attack on the same turn.
+private def snagWeaponScenario : Option Bool := do
+  let weapon := FabCards.WTR.WTR_078
+  let razor := FabCards.WTR.WTR_209_R
+  let (initial, weaponId) ← placeCard (table [weapon, razor, CRU_182_B]) payer .weapon weapon
+  let (initial, razorId) ← placeInHand initial payer razor
+  let (initial, snagId) ← placeInHand initial payer CRU_182_B
+  let restricted ← runActions initial (⟨.player payer, .playCard snagId⟩ :: passBoth)
+  let defending ← runActions restricted (⟨.player payer, .attackWeapon weaponId⟩ :: (passBoth ++ passBoth))
+  let reaction ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let resolved ← runActions reaction ([⟨.player payer, .playCard razorId⟩,
+    ⟨.player payer, .pickMode 0⟩] ++ passBoth)
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return link.attackSource == some weaponId && linkAttackPower resolved link == 4
+
+-- Head Shot's own bonus follows it from arsenal to the stack and then to the combat chain.
+private def snagArsenalScenario : Option Bool := do
+  let arrow := FabCards.ARC.ARC_057_R
+  let (initial, bowId) ← placeCard (table [CRU_121, CRU_182_B, arrow]) payer .weapon CRU_121
+  let (initial, arrowId) ← placeInHand initial payer arrow
+  let (initial, snagId) ← placeInHand initial payer CRU_182_B
+  let loaded ← runActions initial (⟨.player payer, .activateAbility bowId 0 none⟩ :: passBoth ++
+    [⟨.player payer, .pickShuffleCard (some arrowId)⟩, ⟨.player payer, .pickShuffleCard none⟩])
+  let [trigger] ← some loaded.pendingTriggers | none
+  let arrowInArsenal ← (loaded.zone (.player payer .arsenal)).head?
+  let buffed ← runActions loaded ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+  let ordinary ← startAttack buffed arrowInArsenal
+  let restricted ← runActions buffed (⟨.player payer, .playCard snagId⟩ :: passBoth)
+  let muted ← startAttack restricted arrowInArsenal
+  let ordinaryLink ← ordinary.combat.bind CombatChain.activeLink?
+  let mutedLink ← muted.combat.bind CombatChain.activeLink?
+  return linkAttackPower ordinary ordinaryLink == 6 && linkAttackPower muted mutedLink == 4
+
+-- An equipment ability used at Attack Reaction timing still grants power.
+private def snagEquipmentScenario : Option Bool := do
+  let attack := FabCards.WTR.WTR_086_R
+  let equipment := FabCards.WTR.WTR_080
+  let (initial, equipmentId) ← placeCard (table [CRU_182_B, attack, equipment]) payer .arms equipment
+  let (initial, attackId) ← placeInHand initial payer attack
+  let (initial, snagId) ← placeInHand initial payer CRU_182_B
+  let restricted ← runActions initial (⟨.player payer, .playCard snagId⟩ :: passBoth)
+  let defending ← startAttack restricted attackId
+  let reaction ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let link ← reaction.combat.bind CombatChain.activeLink?
+  let target ← link.attack
+  let boosted ← runActions reaction (⟨.player payer, .activateAbility equipmentId 0 (some target)⟩ :: passBoth)
+  let boostedLink ← boosted.combat.bind CombatChain.activeLink?
+  return linkAttackPower boosted boostedLink == linkAttackPower reaction link + 1
+
+#guard snagCombatScenario == some true
+#guard snagStagesScenario == some true
+#guard snagWeaponScenario == some true
+#guard snagArsenalScenario == some true
+#guard snagEquipmentScenario == some true
 
 -- CRU183–CRU185 load each eligible hero's top card face down on hit.
 -- Playing the attack from arsenal grants Go Again even on a miss (CR 3.3, 7.5, 8.3.5).

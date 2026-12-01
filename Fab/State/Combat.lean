@@ -128,8 +128,10 @@ structure ChainLink where
   chargedColor : Option ColorStrip := none
   /-- Temporary power `{p}` modifier granted to this chain link (Attack Reactions, Combo buffs). -/
   powerBonus : Int := 0
+  /-- Portion of the sum consisting of gains from the attack itself or Attack Reaction cards. -/
+  ownOrReactionPowerGains : Nat := 0
   /-- Power bonuses and their exclusive limits on non-equipment defenders. -/
-  powerForFewerDefenders : List (Nat × Int) := []
+  powerForFewerDefenders : List (Nat × Int × Bool) := []
   /-- Temporary defense `{d}` modifier granted to this chain link. -/
   defenseBonus : Int := 0
   /-- Factor applied to this link's damage to the defending hero before prevention. -/
@@ -142,6 +144,8 @@ structure ChainLink where
   grantedKeywords : List KeywordInst := []
   /-- Triggered abilities granted to this attack for this chain link. -/
   grantedAbilities : List Ability := []
+  /-- Conditional power modifiers and whether their original sources are restricted by Snag. -/
+  grantedPowerAbilities : List (Ability × Bool) := []
   /-- Defending card and equipment `ObjId`s on `Zone.combatChain` defending this link. -/
   defending : List ObjId := []
   /-- A restriction on hand defense at the start of the declaration, before any card becomes defending. -/

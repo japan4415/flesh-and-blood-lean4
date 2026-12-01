@@ -997,6 +997,8 @@ inductive ContinuousMod where
   | cantGainGoAgain
   /-- The affected player's attack action cards cannot gain power. -/
   | cantGainAttackActionPower
+  /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/
+  | cantGainOwnOrReactionPower
   /-- The affected player cannot play attack action cards with this much base power or less. -/
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- Limit how many actions the affected player may play or activate. -/

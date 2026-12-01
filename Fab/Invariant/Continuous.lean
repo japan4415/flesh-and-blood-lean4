@@ -41,7 +41,7 @@ theorem stage7_setBase_precedes_stage8_add (o : Object) (face : CardFace) (oid :
     (evalCharacteristics [eAdd, eSet] o face oid).power = some (v + delta) := by
   simp [evalCharacteristics, evalCharacteristicsWithSteps, EffectStage.all, applyStage,
     SubStage.all, applyBucket, applyBucketLoop, pickNextInBucket, pickEarliest, isIndependent,
-    dependsOn, ContinuousEffect.appliesTo, EffectTarget.matches,
+    dependsOn, ContinuousEffect.appliesTo, ContinuousEffect.applyAt, EffectTarget.matches,
     EffectOp.stage, EffectOp.subStage, applyEffectOp, applyCounters, DerivedChars.ofBase, hcnt]
 
 /-- **L5** (Sub-stage `restrict` precedes `add` regardless of timestamps) (CR 1.0.1a, 6.3.3):
@@ -59,7 +59,7 @@ theorem stage8_restrict_blocks_add (o : Object) (face : CardFace) (oid : ObjId)
     (evalCharacteristics [eAdd, eLock] o face oid).power = some baseP := by
   simp [evalCharacteristics, evalCharacteristicsWithSteps, EffectStage.all, applyStage,
     SubStage.all, applyBucket, applyBucketLoop, pickNextInBucket, pickEarliest, isIndependent,
-    dependsOn, ContinuousEffect.appliesTo, EffectTarget.matches,
+    dependsOn, ContinuousEffect.appliesTo, ContinuousEffect.applyAt, EffectTarget.matches,
     EffectOp.stage, EffectOp.subStage, applyEffectOp, applyCounters, DerivedChars.ofBase, hp]
 
 /-- **L5** (Dependency overrides Timestamp within the same `(stage, subStage)` bucket) (CR 6.3.3):

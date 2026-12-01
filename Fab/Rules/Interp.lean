@@ -571,7 +571,8 @@ def finishCreatedCard (s : GameState) (owner : PlayerId) (source id : ObjId)
   | .banished permission power =>
     let first := s.nextTimestamp
     let base (target : EffectTarget) (op : EffectOp) : ContinuousEffect :=
-      { id := first, source, controller := owner, target, op, timestamp := ⟨first⟩ }
+      { id := first, source, attackReactionSource := attackReactionEffectSource s source
+        controller := owner, target, op, timestamp := ⟨first⟩ }
     let play := base (.obj id) (.allowBanishedPlay none)
     let grants := match permission with
       | .none => []
@@ -2540,6 +2541,28 @@ def attackPowerGainForbidden (s : GameState) (link : ChainLink) : Bool :=
       link.attackLki.types.contains .action && link.attackLki.subtypes.contains .attack &&
         s.hasActionPhaseEffect link.attacker .cantGainAttackActionPower
 
+/-- Whether an attack action's own and Attack Reaction power gains are restricted. -/
+def attackOwnOrReactionPowerForbidden (s : GameState) (link : ChainLink) : Bool :=
+  link.attackSource.isNone &&
+    match link.attack.bind s.characteristics with
+    | some chars => chars.ownOrReactionPowerForbidden
+    | none =>
+      link.attackLki.types.contains .action && link.attackLki.subtypes.contains .attack &&
+        s.activeEffects.any (·.op == .cantGainOwnOrReactionPower)
+
+/-- Record an attack layer's adjustment together with the portion restricted by source. -/
+def LayerInfo.addAttackPower (info : LayerInfo) (amount : Int) (ownOrReaction : Bool) : LayerInfo :=
+  { info with
+    attackPowerBonus := info.attackPowerBonus + amount
+    attackOwnOrReactionPowerGains := info.attackOwnOrReactionPowerGains +
+      (if ownOrReaction then amount.toNat else 0) }
+
+/-- The static power bonuses evaluated against the combat link. -/
+def Ability.isConditionalAttackPower : Ability → Bool
+  | .static_ none .self_ (.addPowerWithKeyword _ _) => true
+  | .static_ (some _) .self_ (.addPower (.const _)) => true
+  | _ => false
+
 /-- Read the announced layer's unmodified cost, including any chosen X (CR 2.2.4, 5.1.3). -/
 def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :=
   let x := s.declaredCardX layer
@@ -2599,9 +2622,9 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
             | _ => spent
-          ({ layer with attackPowerBonus := layer.attackPowerBonus + powerDelta bonus }, remaining)
+          (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), remaining)
         | .addPowerIfFewerDefenders limit bonus =>
-          ({ layer with attackPowerForFewerDefenders := (limit, bonus) ::
+          ({ layer with attackPowerForFewerDefenders := (limit, bonus, effect.isOwnOrReaction layerId) ::
               layer.attackPowerForFewerDefenders }, rest)
         | .grantKeyword keyword =>
           let remaining := match effect.target with
@@ -2611,7 +2634,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
-          else ({ layer with attackPowerBonus := layer.attackPowerBonus + powerDelta bonus }, rest)
+          else (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), rest)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)) =>
           if info.fusedTalents.isEmpty || (keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller) then
             (layer, rest)
@@ -2620,7 +2643,10 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
             | _ => spent
-          ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
+          if ability.isConditionalAttackPower then
+            ({ layer with attackPowerAbilities := (ability, effect.isOwnOrReaction layerId) ::
+                layer.attackPowerAbilities }, remaining)
+          else ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
         | .addCostRes _ | .subCostRes _ =>
           match effect.target with
           | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ =>
@@ -2643,10 +2669,12 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     attack := some current
     attackLki := captureLki s current link.attacker
     powerBonus := info.attackPowerBonus
+    ownOrReactionPowerGains := info.attackOwnOrReactionPowerGains
     powerForFewerDefenders := info.attackPowerForFewerDefenders
     defenseBonus := link.defenseBonus
     grantedKeywords := info.attackKeywords
     grantedAbilities := info.attackAbilities
+    grantedPowerAbilities := info.attackPowerAbilities
     defending := link.defending
     defendedFromHandCount := link.defendedFromHandCount
     defendingFromHand := link.defendingFromHand
@@ -3219,9 +3247,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let destroyed := events.contains (.destroyed rune)
     let info := paid.layerMeta.getD src.n { controller := ctrl }
     let bonus := if destroyed && !cardPowerGainForbidden paid src then 2 else 0
-    let updated := { info with
-      usurpProcessed := true
-      attackPowerBonus := info.attackPowerBonus + bonus }
+    let updated := { info.addAttackPower bonus true with usurpProcessed := true }
     let after := { paid with layerMeta := paid.layerMeta.insert src.n updated }
     (after, events ++ (if destroyed then [.usurped ctrl src rune] else []), [])
   | .resolveFragment defender =>
@@ -5508,7 +5534,7 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | true, true, _, .addPower d =>
       let delta := permittedPowerDelta (cardPowerGainForbidden s target)
         (evalNumExpr s ctrl env d (some src))
-      some (target, { info with attackPowerBonus := info.attackPowerBonus + delta })
+      some (target, info.addAttackPower delta (src == target || attackReactionEffectSource s src))
     | true, true, _, .grantKeyword kw =>
       if kw == .goAgain && !layerCanGainGoAgain s target info.controller then some (target, info)
       else some (target, { info with attackKeywords := insertUnique kw info.attackKeywords })
@@ -5578,7 +5604,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       if !targetSlotOk then link else match mod with
       | .addPower d =>
         let delta := permittedPowerDelta (attackPowerGainForbidden s link) (evalNumExpr s ctrl env d (some src))
-        { link with powerBonus := link.powerBonus + delta }
+        let restricted := link.attack == some src || attackReactionEffectSource s src
+        { link with
+          powerBonus := link.powerBonus + delta
+          ownOrReactionPowerGains := link.ownOrReactionPowerGains + (if restricted then delta.toNat else 0) }
       | .addDefense d => { link with defenseBonus := link.defenseBonus + evalNumExpr s ctrl env d (some src) }
       | .grantKeyword kw =>
         if scope.isSelf && !targetsAttack then link
@@ -5597,8 +5626,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else link
       | .conditionalPower .activeDefenderInfected amount =>
         if targetsAttack then
-          { link with grantedAbilities := link.grantedAbilities ++
-              [.static_ (some .activeDefenderInfected) .self_ (.addPower (.const amount))] }
+          { link with grantedPowerAbilities := link.grantedPowerAbilities ++
+              [(.static_ (some .activeDefenderInfected) .self_ (.addPower (.const amount)),
+                link.attack == some src || attackReactionEffectSource s src)] }
         else link
       | .doubleDamageToHero =>
         if targetsAttack then { link with damageMultiplier := link.damageMultiplier * 2 } else link
@@ -5646,6 +5676,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       let effect : ContinuousEffect :=
         { id := s.nextTimestamp, source := src, controller := ctrl
           target := target, op := op
+          attackReactionSource := attackReactionEffectSource s src
           duration := dur, endAfterTurnOf := some (affected, s.turn), waitsForNextTurn := waits
           timestamp := ⟨s.nextTimestamp⟩ }
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
@@ -5655,6 +5686,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let op? : Option EffectOp :=
       match mod with
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
+      | .cantGainOwnOrReactionPower => some .cantGainOwnOrReactionPower
       | .addPowerWithKeyword keyword amount =>
         match scope with
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
@@ -5754,8 +5786,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allAttacks filter, .subCostRes _ => .allAttacks filter
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
-          if s.locate src == some (.player ctrl .arsenal) &&
-              (s.obj? src).any (fun card => !card.faceDown) then .playTrackedCard src else .obj src
+          if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&
+              (s.obj? src).any (fun card => !card.faceDown)) then .playTrackedCard src else .obj src
         | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _
         | .self_, .addDefense _ | .obj .self_, .addDefense _
         | .self_, .grantAttackAbility _ | .obj .self_, .grantAttackAbility _ =>
@@ -5803,6 +5835,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       let eff : ContinuousEffect :=
         { id := s.nextTimestamp
           source := src
+          attackReactionSource := attackReactionEffectSource s src
           controller := ctrl
           target := target
           op := op

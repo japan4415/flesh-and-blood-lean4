@@ -116,6 +116,8 @@ structure DerivedChars where
   powerLocked : Bool := false
   /-- Restrictions prevent gains while still allowing reductions and base power changes. -/
   powerGainForbidden : Bool := false
+  /-- Whether the attack's own effects and Attack Reaction cards cannot increase its power. -/
+  ownOrReactionPowerForbidden : Bool := false
   /-- Whether printed/granted abilities were stripped by a Stage 6 effect (CR 6.3.2f). -/
   abilitiesLost : Bool := false
 deriving DecidableEq, Repr
@@ -184,6 +186,8 @@ inductive EffectOp where
   | cantGainGoAgain
   /-- Prevent power increases on attack action cards controlled by the affected player. -/
   | cantGainAttackActionPower
+  /-- Stage 8: forbid gains from the affected object's own effects or Attack Reaction cards. -/
+  | cantGainOwnOrReactionPower
   /-- Restrict the affected player from playing attack actions up to a base power limit. -/
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- The affected player can pay for this many more actions. -/
@@ -270,7 +274,8 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .scaleBasePower _ _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
-  | .lockPower | .cantGainAttackActionPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
+  | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
+  | .mulPower _ | .divPower _ | .addPower _ | .subPower _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
   | .addIntellect _ | .addPowerIfFewerDefenders _ _ => .stage8ModNumeric
 
@@ -280,6 +285,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .discountPlayAttackingInfectedHero _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainAttackActionPower
+  | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
@@ -348,6 +354,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
     { c with baseCost := newCost, cost := newCost }
   | .lockPower => { c with powerLocked := true }
   | .cantGainAttackActionPower => { c with powerGainForbidden := true }
+  | .cantGainOwnOrReactionPower => { c with ownOrReactionPowerForbidden := true }
   | .mulPower factor =>
     if c.powerLocked then c
     else { c with power := c.power.map fun power =>
@@ -457,6 +464,8 @@ structure ContinuousEffect where
   id : Nat
   /-- Source object that generated this effect. -/
   source : ObjId
+  /-- Whether the source was an Attack Reaction card when this effect was generated. -/
+  attackReactionSource : Bool := false
   /-- Controller of the effect. -/
   controller : PlayerId
   /-- Which object(s) this effect applies to. -/
@@ -483,7 +492,8 @@ def ContinuousEffect.afterUse? (effect : ContinuousEffect) : Option ContinuousEf
 /-- Preserve an effect on its card when played or moved onto the combat chain
 (CR 3.0.9, 3.0.9b). -/
 def ContinuousEffect.followPlayedCard (e : ContinuousEffect) (previous current : ObjId) : ContinuousEffect :=
-  if e.target == .playTrackedCard previous then { e with target := .playTrackedCard current }
+  if e.target == .playTrackedCard previous then
+    { e with target := .playTrackedCard current, source := if e.source == previous then current else e.source }
   else e
 
 /-- Existing arsenal bonuses use the same tracking as other effects that follow a played card. -/
@@ -503,6 +513,20 @@ def ContinuousEffect.appliesTo (e : ContinuousEffect) (c : DerivedChars) (oid : 
     c.controller == player && c.types.contains .action && c.subtypes.contains .attack
   | _, _ => e.target.matches c oid
 
+/-- Whether this effect comes from the object itself or from an Attack Reaction card. -/
+def ContinuousEffect.isOwnOrReaction (e : ContinuousEffect) (oid : ObjId) : Bool :=
+  e.source == oid || e.attackReactionSource
+
+/-- Apply the effect using its source when the object has a source-specific power restriction. -/
+def ContinuousEffect.applyAt (e : ContinuousEffect) (c : DerivedChars) (oid : ObjId) : DerivedChars :=
+  match e.op with
+  | .addPower _ | .mulPower _ | .divPower _ =>
+    if c.ownOrReactionPowerForbidden && e.isOwnOrReaction oid then
+      { applyEffectOp { c with powerGainForbidden := true } e.op with
+        powerGainForbidden := c.powerGainForbidden }
+    else applyEffectOp c e.op
+  | _ => applyEffectOp c e.op
+
 /-- Strictly earlier timestamp comparison (breaking ties by `id`) (CR 6.3.3). -/
 def ContinuousEffect.earlierThan (a b : ContinuousEffect) : Bool :=
   a.timestamp.n < b.timestamp.n || (a.timestamp.n == b.timestamp.n && a.id < b.id)
@@ -515,7 +539,7 @@ def dependsOn (c : DerivedChars) (oid : ObjId) (a b : ContinuousEffect) : Bool :
   if a.id == b.id then false
   else if !a.appliesTo c oid then false
   else
-    let cAfterA := applyEffectOp c a.op
+    let cAfterA := a.applyAt c oid
     b.appliesTo cAfterA oid != b.appliesTo c oid
 
 /-- Whether `e` is independent of all other effects in `rem` at `(c, oid)` (CR 6.3.3). -/
@@ -619,7 +643,7 @@ def applyBucketLoop (oid : ObjId) :
     match pickNextInBucket c oid rem with
     | none => (c, 0)
     | some e =>
-      let c1 := if e.appliesTo c oid then applyEffectOp c e.op else c
+      let c1 := if e.appliesTo c oid then e.applyAt c oid else c
       let rem' := removeEffectById e.id rem
       let (cFinal, n) := applyBucketLoop oid fuel c1 rem'
       (cFinal, n + 1)
@@ -644,7 +668,7 @@ theorem applyBucketLoop_steps_le (oid : ObjId) :
     | some e =>
       dsimp only
       have ih := applyBucketLoop_steps_le oid fuel
-        (if e.appliesTo c oid then applyEffectOp c e.op else c)
+        (if e.appliesTo c oid then e.applyAt c oid else c)
         (removeEffectById e.id rem)
       omega
 
@@ -687,7 +711,7 @@ theorem applyBucketLoop_exhausts (oid : ObjId) :
           simp only [List.length_cons] at this
           omega
         have ih := applyBucketLoop_exhausts oid fuel
-          (if e.appliesTo c oid then applyEffectOp c e.op else c)
+          (if e.appliesTo c oid then e.applyAt c oid else c)
           (removeEffectById e.id (x :: xs))
           (by simp only [List.length_cons] at hle; omega)
         rw [ih, hlen]

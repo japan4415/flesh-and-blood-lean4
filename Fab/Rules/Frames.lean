@@ -2873,9 +2873,11 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       pitchedForPlay := ((s.layerMeta.get? layerId.n).map (·.pitchedForPlay)).getD []
       effectCostBanished := ((s.layerMeta.get? layerId.n).map (·.effectCostBanished)).getD []
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
+      attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
       attackKeywords := if isAttack && hasBoostGoAgain then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList
+      attackPowerAbilities := ((s.layerMeta.get? layerId.n).map (·.attackPowerAbilities)).getD []
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
   let remainingEffects := if isCard then remainingEffects.filterMap fun effect =>
@@ -3806,7 +3808,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       loaded.zipIdx.map fun (id, index) =>
         let timestamp := entered.nextTimestamp + permissions.length + index
         { id := timestamp, source, controller := p, target := .playTrackedCard id
-          op := .addPower amount, timestamp := ⟨timestamp⟩ }
+          op := .addPower amount, attackReactionSource := attackReactionEffectSource entered source
+          timestamp := ⟨timestamp⟩ }
   let continuation := search.bind (·.banishContinuation)
   let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
     let face := entered.objectFace? id

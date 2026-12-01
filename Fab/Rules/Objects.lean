@@ -33,6 +33,16 @@ def captureLki (s : GameState) (id : ObjId) (fallbackOwner : PlayerId) : LkiSnap
           minusDefenseCounters := o.minusDefenseCounters,
           plusPowerCounters := o.plusPowerCounters, extraCounters := o.extraCounters }
 
+/-- Whether the source is an Attack Reaction card, including its last-known types if it left play. -/
+def attackReactionEffectSource (s : GameState) (id : ObjId) : Bool :=
+  match s.obj? id with
+  | some obj => obj.kind.isCard && (s.characteristics id).any (·.types.contains .attackReaction)
+  | none => (s.zone .stack).any fun layer =>
+    match (s.obj? layer).map Object.kind with
+    | some (ObjectKind.layer source (some lki) _ _) =>
+      source == id && lki.cardId.isSome && lki.types.contains .attackReaction
+    | _ => false
+
 /-- Untap a single object if it is controlled by player `p` (CR 4.4.3d). -/
 def untapIfControlled (p : PlayerId) (o : Object) : Object :=
   if o.controller == p then { o with tapped := false } else o
