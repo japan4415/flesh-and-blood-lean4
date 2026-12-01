@@ -361,6 +361,17 @@ private theorem payActivationSource_preserves {s paid : GameState}
       exact hNext.trans (payActivationSourceCosts_preserves hWf hOwner hNext.rollbackOk hs)
     · cases ht
 
+set_option maxHeartbeats 600000 in
+private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
+    (discarded : Option CardFace := none) (revealedHandCost : Bool := false) (discardEvents : List Event := [])
+    (boostPaid : Option Bool := none) (boostBanished : List CardFace := []) :
+    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded boostPaid boostBanished
+      (revealedHandCost := revealedHandCost) (discardEvents := discardEvents)) := by
+  unfold finishPaidPlay
+  exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+    GameState.RollbackOk.of_none rfl, List.Perm.refl s.physIds, rfl⟩
+
 set_option maxHeartbeats 800000 in
 private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {fromArsenal : Bool} {modeIdx : Option Nat} {rest : List Frame} {es : List Event}
@@ -370,10 +381,13 @@ private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {l
   have heq : (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1 = s' := congrArg Prod.fst h
   subst s'
   let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
-  have hb := payDeclaredBoosts_inv p count hwf hok
-  exact ⟨GameState.WF.congr hb.1 rfl rfl rfl rfl,
-    GameState.OwnerOk.congr hb.2.1 rfl rfl, GameState.RollbackOk.of_none rfl,
-    hb.2.2.1, hb.2.2.2.1⟩
+  let paid := payDeclaredBoosts p count s
+  obtain ⟨wf, owner, ids, config, _⟩ := payDeclaredBoosts_inv p count hwf hok
+  change StepPreserves s (finishPaidPlay paid.state p layerId fromArsenal modeIdx rest none paid.paid paid.faces)
+  have finished := finishPaidPlay_preserves_board (s := paid.state) wf owner p layerId fromArsenal modeIdx rest
+    (boostPaid := paid.paid) (boostBanished := paid.faces)
+  exact ⟨finished.wf, finished.ownerOk, finished.rollbackOk, finished.physIds.trans ids,
+    finished.config.trans config⟩
 
 set_option maxHeartbeats 1000000 in
 private theorem destroySelectedCostPermanents_preserves {s s' : GameState}
@@ -404,16 +418,6 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
       queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk (spent ++ cures)
         (before := some s)
     exact paid.trans queued
-
-set_option maxHeartbeats 600000 in
-private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
-    (discarded : Option CardFace := none) (revealedHandCost : Bool := false) :
-    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
-      (revealedHandCost := revealedHandCost)) := by
-  unfold finishPaidPlay
-  exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
-    GameState.RollbackOk.of_none rfl, List.Perm.refl s.physIds, rfl⟩
 
 set_option maxHeartbeats 1200000 in
 private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
@@ -667,7 +671,8 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     have queued := queueRuleEventTriggers_preserves recordedOk.wf recordedOk.ownerOk recordedOk.rollbackOk
       discarded.2 (before := some s)
     exact moved.trans (recordedOk.trans (queued.trans
-      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id))))
+      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id)
+        (discardEvents := discarded.2))))
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with
@@ -1589,7 +1594,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
     have hQueued := queueRuleEventTriggers_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk events
     exact hPaid.trans (hQueued.trans
-      (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest _))
+      (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest _
+        (discardEvents := events)))
   · -- payRandomBanish
     rename_i p layerId fromArsenal modeIdx count fromHand rest _
     let ids := (s.zone (randomBanishCostZone p fromHand)).take count

@@ -1399,6 +1399,20 @@ def discardEventTriggers (s : GameState) (p : PlayerId) (discarded : ObjId) :
       | _ => false
     own ++ installed
 
+/-- Collect abilities that trigger on discards for the announced card's actual payment. -/
+def cardPaymentDiscardTriggers (s : GameState) (payer : PlayerId) (card : CardFace)
+    (events : List Event) : List (PendingTrigger × Bool) :=
+  events.flatMap fun
+    | .discarded player id =>
+      if player != payer then [] else
+        let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+        matchingCardTriggers s id player false abilities fun trigger condition =>
+          match trigger with
+          | .onSelfDiscardToPayFor filter =>
+            cardFaceMatches filter card && condition.all (evalCondition s player id false)
+          | _ => false
+    | _ => []
+
 /-- Queue abilities in event order, consuming a once-per-turn use as soon as it triggers (CR 6.6.5e). -/
 def queueCardTriggers (s : GameState) (candidates : List (PendingTrigger × Bool)) : GameState :=
   let collected := candidates.foldl (fun (used, pending) (trigger, once) =>
@@ -1645,7 +1659,9 @@ def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × B
       let abilities := ((s.objectFace? source).map (·.abilities)).getD []
       if (s.characteristics source).any (fun chars => !chars.abilitiesLost) then
         matchingCardTriggers s source owner false abilities fun trigger condition =>
-          trigger == .onEnterGraveyard && condition.all (evalCondition s owner source false)
+          (trigger == .onEnterGraveyard ||
+            (fromZone != .combatChain && trigger == .onEnterGraveyardOutsideCombat)) &&
+          condition.all (evalCondition s owner source false)
       else []
   | _ => []
 
@@ -2725,7 +2741,7 @@ def bindNextPlayedCardCharacteristics (s : GameState) (p : PlayerId) (layer : Ob
 def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
     (boostPaid : Option Bool := none) (boostBanished : List CardFace := [])
-    (revealedHandCost : Bool := false) : GameState :=
+    (revealedHandCost : Bool := false) (discardEvents : List Event := []) : GameState :=
   let isCard := (announced.obj? layerId).any (·.kind.isCard)
   let activeEffects := if isCard then bindNextPlayedCardCharacteristics announced p layerId
     else announced.activeEffects
@@ -2861,8 +2877,14 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let instant := (s.obj? layerId).any (·.kind.isCard) &&
     (s.characteristics layerId).any (·.types.contains .instant)
   let reactionTriggers := if reaction then firstReactionCardPlayTriggers s p else []
+  let costTriggers := if discardEvents.isEmpty then [] else
+    (s.objectFace? layerId).toList.flatMap fun printed =>
+      let paid := face.elim printed fun live =>
+        { printed with types := live.types, subtypes := live.subtypes, supertypes := live.supertypes }
+      cardPaymentDiscardTriggers s p paid discardEvents
   let queued := queueCardTriggers s
-    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane ++ delayed ++ reactionTriggers)
+    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane ++ delayed ++
+      reactionTriggers ++ costTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
@@ -3827,7 +3849,8 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     let (discarded, events) := discardManyObjs s p [id]
     let recorded := recordBeatChestPayment s discarded p layerId events
     let paid := queueRuleEventTriggers recorded events (before := some s)
-    some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFace? id), events)
+    some (finishPaidPlay paid p layerId fromArsenal modeIdx rest (s.objectFace? id)
+      (discardEvents := events), events)
   | .reveal filter =>
     match revealCostCard? s id filter with
     | some card =>
@@ -4682,7 +4705,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let discarded := events.reverse.findSome? fun
       | .discarded _ id => paid.objectFace? id
       | _ => none
-    some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest discarded, events)
+    some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest discarded
+      (discardEvents := events), events)
   | .payRandomBanish p layerId fromArsenal modeIdx count fromHand :: rest =>
     let source := randomBanishCostZone p fromHand
     let (paid, events) := banishManyObjs s p false ((s.zone source).take count)

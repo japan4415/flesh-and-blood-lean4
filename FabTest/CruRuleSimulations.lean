@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.CRU
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.CRU
 
 /-!
 # Crucible of War rule simulations
@@ -13,6 +15,7 @@ Lean interpreter. Collector numbers identify the source of each scenario.
 namespace FabTest.CruRuleSimulations
 
 open Fab FabTest.CruSimulationFixtures
+open FabCards.CRU
 
 private def payment : CardDef :=
   { id := ⟨"simulation-payment"⟩
@@ -202,29 +205,16 @@ private def drawThenRandomDiscard : Option Bool := do
 
 #guard drawThenRandomDiscard == some true
 
--- CRU007 motivates a repeat effect whose natural limit can be defeat on an empty deck
--- (CR 4.5.1, 4.5.3a, 8.5.27b).
-private def repeatDeckSearch (source : ObjId) : Nat → GameState → Option GameState
-  | 0, state => if state.result.isSome then some state else none
-  | remaining + 1, state => do
-    let (banished, events, _) :=
-      execPrim state payer source [] (.banishTopDeck .controller 1 false)
-    let (paid, _, _) := execPrim banished payer source [] (.loseLife .controller (.const 1))
-    if paid.result.isSome then return paid
-    let matchId := events.findSome? fun
-      | .banished _ id false _ =>
-        if (paid.characteristics id).any (·.power.any (fun p => decide (6 ≤ p))) then
-          some id
-        else none
-      | _ => none
-    match matchId with
-    | some id => (moveRuleObj paid id (.player payer .hand) .top false).map Prod.fst
-    | none => repeatDeckSearch source remaining paid
+private def resolveBruteTrigger (state : GameState) (target : Option PlayerId := none) : Option GameState := do
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id target⟩] ++ passBoth)
 
+-- Beast Within responds to a real graveyard move and loses life until a match or defeat.
 private def graveyardSearch (life : Int) (deckCards : List CardDef) (origin : Zone) :
     Option GameState := do
   let start : GameState :=
-    { config := GameConfig.ccDuel, cards := ⟨payment :: deckCards⟩
+    { config := GameConfig.ccDuel, cards := ⟨CRU_007_Y :: deckCards⟩
       turnOrder := [payer, opponent], active := some payer, phase := .actionPhase }
   let deck := Zone.player payer .deck
   let ready := (start.setLife payer life).setLife opponent 20
@@ -234,17 +224,13 @@ private def graveyardSearch (life : Int) (deckCards : List CardDef) (origin : Zo
         timestamp := ⟨0⟩ }
     (addObject state deck obj .bottom).map Prod.fst) ready
   let (prepared, source) ← addObject withDeck origin
-    { kind := .card ⟨withDeck.nextId⟩ payment.id, owner := payer, controller := payer
+    { kind := .card ⟨withDeck.nextId⟩ CRU_007_Y.id, owner := payer, controller := payer
       timestamp := ⟨0⟩ } .top
-  let graveyard := Zone.player payer .graveyard
-  let (moved, destination) ← moveRuleObj prepared source graveyard .top false
-  let events := ruleMoveEvents prepared source destination origin graveyard
-  if events.any (fun
-      | .moved _ id src dst =>
-        id == destination && src != .combatChain && src != dst && dst == graveyard
-      | _ => false) then
-    repeatDeckSearch destination (moved.lifeOf payer).toNat moved
-  else return moved
+  let move := Effect.prim (.moveCard .self_ .graveyard .top false)
+  let starting := { prepared with
+    pending := [.run payer source false [] [move], .flushTriggers, .priority payer 0] }
+  let (moved, _) ← (advance 64 starting []).toOption
+  if moved.pendingTriggers.isEmpty then some moved else resolveBruteTrigger moved
 
 private def repeatDeckSearchScenario : Option Bool := do
   let low : CardDef := { id := ⟨"simulation-search-low"⟩, front := attack 5 }
@@ -256,13 +242,15 @@ private def repeatDeckSearchScenario : Option Bool := do
   let deck := Zone.player payer .deck
   let banished := Zone.player payer .banished
   let found ← graveyardSearch 5 deckCards hand
-  let empty ← graveyardSearch 3 [] hand
+  let fromDeck ← graveyardSearch 5 [threshold, later] deck
+  let empty ← graveyardSearch 80 [] hand
   let lethal ← graveyardSearch 1 [threshold, later] hand
   let fromCombat ← graveyardSearch 5 deckCards .combatChain
   let ids (state : GameState) (zone : Zone) :=
     (state.zone zone).filterMap (fun id => (state.cardDefOf? id).map (·.id))
   return found.lifeOf payer == 2 && ids found hand == [threshold.id] &&
     ids found banished == [blank.id, low.id] && ids found deck == [later.id] &&
+    fromDeck.lifeOf payer == 4 && ids fromDeck hand == [threshold.id] &&
     empty.lifeOf payer == 0 && empty.result == some (.won [opponent]) &&
     lethal.lifeOf payer == 0 && lethal.result == some (.won [opponent]) &&
     ids lethal banished == [threshold.id] && (lethal.zone hand).isEmpty &&
@@ -271,62 +259,68 @@ private def repeatDeckSearchScenario : Option Bool := do
 
 #guard repeatDeckSearchScenario == some true
 
--- CRU008 motivates two distinct discard conditions: turn history at attack time and the
--- reason for a specific discard at payment time (CR 5.1.9, 6.6, 8.5.5, 8.5.10).
-private def intimidateOpponent (state : GameState) (source : ObjId) : GameState :=
-  (execPrim state payer source [] (.intimidate .opposingHero)).1
-
-private def attackAfterDiscard (state : GameState) (source : ObjId) (link : ChainLink)
-    (history : List DiscardObservation) : GameState × ChainLink :=
-  if hasQualifyingDiscard state.turn payer history then
-    (intimidateOpponent state source, { link with powerBonus := link.powerBonus + 2 })
-  else (state, link)
-
-private def discardForAttack (state : GameState) (source : ObjId) (events : List Event)
-    (paidFor : Option CardFace) : GameState :=
-  let discarded := events.contains (.discarded payer source)
-  let bruteAttack := paidFor.any fun face =>
-    face.hasType .action && face.hasSubtype .attack && face.supertypes.contains (.class_ .brute)
-  if discarded && bruteAttack then intimidateOpponent state source else state
-
-private def attackAndPaymentDiscardScenario : Option Bool := do
-  let actor : CardDef := { id := ⟨"simulation-discard-trigger"⟩, front := attack 6 }
+private def bruteBoard (cards : List CardDef) : GameState :=
   let state : GameState :=
-    { config := GameConfig.ccDuel, cards := ⟨[actor, payment]⟩, turn := 3
-      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase }
-  let ready := (state.setLife payer 20).setLife opponent 20
-  let (holding, source) ← placeInHand ready payer actor
-  let (prepared, defendingCard) ← placeInHand holding opponent payment
-  let (discarded, moved, events) ← discardOne prepared payer source
-  let history := observeDiscards discarded events
-  let (withAttack, attackId) ← addObject discarded .combatChain
-    { kind := .card ⟨discarded.nextId⟩ actor.id, owner := payer, controller := payer
-      timestamp := ⟨0⟩ } .top
-  let link : ChainLink :=
-    { linkId := ⟨1⟩, attacker := payer, defender := opponent, attack := some attackId
-      attackLki := captureLki withAttack attackId payer }
-  let (attacking, modified) := attackAfterDiscard withAttack attackId link history
-  let (followingTurn, followingLink) :=
-    attackAfterDiscard { withAttack with turn := 4 } attackId link history
-  let brute : CardFace := { attack 6 with supertypes := [.class_ .brute] }
-  let fromCost := discardForAttack discarded moved events (some brute)
-  let noCost := discardForAttack discarded moved events none
-  let otherClass := discardForAttack discarded moved events (some (attack 6))
-  let nonAttack := discardForAttack discarded moved events (some { brute with subtypes := [] })
-  let otherCard := discardForAttack discarded defendingCard events (some brute)
+    { config := GameConfig.ccDuel, cards := ⟨cards⟩, turn := 3
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
+      pending := [.priority payer 0] }
+  ((state.setLife payer 20).setLife opponent 20).setPool payer { actionPoints := 1, resources := 8 }
+
+private def opponentIntimidated (state : GameState) : Bool :=
   let hand := Zone.player opponent .hand
   let banished := Zone.player opponent .banished
-  let intimidated (result : GameState) :=
-    (result.zone hand).isEmpty && (result.zone banished).length == 1 &&
-    ((result.zone banished).head?.bind result.obj?).any (·.faceDown) &&
-    result.delayedTriggers.length == 1
-  return linkAttackPower attacking modified == 8 && intimidated attacking &&
-    linkAttackPower followingTurn followingLink == 6 &&
-    followingTurn.zone hand == [defendingCard] &&
-    intimidated fromCost && [noCost, otherClass, nonAttack, otherCard].all
-      (fun unchanged => unchanged.zone hand == [defendingCard])
+  (state.zone hand).isEmpty && (state.zone banished).length == 1 &&
+    ((state.zone banished).head?.bind state.obj?).any (·.faceDown) && state.delayedTriggers.length == 1
 
-#guard attackAndPaymentDiscardScenario == some true
+-- The discard trigger depends on the cost paid and the type of the card being played.
+private def paidMassacreDiscard (bruteAttack isAttack random : Bool) : Option Bool := do
+  let extra := if random then ExtraCost.discardRandom 1 else .discardChoice .any 1
+  let costCard : CardDef := if bruteAttack && isAttack && random then CRU_010_R else
+    { id := ⟨"simulation-discard-payment-attack"⟩
+      front := { attack 4 with
+        subtypes := if isAttack then [.attack] else []
+        supertypes := [if bruteAttack then .class_ .brute else .class_ .guardian]
+        cost := some { actionPoints := 1 }, playEffect := some { extraCosts := [{ cost := extra }] } } }
+  let (holding, discardId) ← placeInHand (bruteBoard [CRU_008_R, costCard, payment]) payer CRU_008_R
+  let (withAttack, attackId) ← placeInHand holding payer costCard
+  let (ready, defender) ← placeInHand withAttack opponent payment
+  let announced ← runActions ready [⟨.player payer, .playCard attackId⟩]
+  let paid ← if random then some announced else runActions announced [⟨.player payer, .pickHandCostCard discardId⟩]
+  let expected := bruteAttack && isAttack
+  let resolved ← if expected then resolveBruteTrigger paid (some opponent) else some paid
+  return (paid.zone (.player payer .hand)).isEmpty &&
+    paid.pendingTriggers.length == (if expected then 1 else 0) &&
+    if expected then opponentIntimidated resolved else resolved.zone (.player opponent .hand) == [defender]
+
+#guard paidMassacreDiscard true true true == some true
+#guard paidMassacreDiscard true true false == some true
+#guard paidMassacreDiscard false true true == some true
+#guard paidMassacreDiscard true false true == some true
+
+-- An ordinary discard affects turn history and leaves the separate cost trigger dormant.
+private def massacreAttacksAfterDiscard (highPower : Bool) : Option Bool := do
+  let setup : CardDef := {
+    id := ⟨"simulation-discard-effect"⟩
+    front := {
+      name := "Test discard effect", types := [.action], keywords := [.goAgain]
+      cost := some { actionPoints := 1 }
+      playEffect := some { body := .prim (.discardChoice .controller .any (.const 1)) } } }
+  let low : CardDef := { id := ⟨"simulation-discard-five-power"⟩, front := attack 5 }
+  let (withAction, setupId) ← placeInHand (bruteBoard [setup, CRU_008_R, low, payment]) payer setup
+  let (holding, discardId) ← placeInHand withAction payer (if highPower then CRU_008_R else low)
+  let (withAttack, attackId) ← placeInHand holding payer CRU_008_R
+  let (ready, _) ← placeInHand withAttack opponent payment
+  let discarding ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
+  let discarded ← runActions discarding [⟨.player payer, .pickDiscardCard discardId⟩]
+  let attacking ← runActions discarded (⟨.player payer, .playCard attackId⟩ :: passBoth)
+  let resolved ← if highPower then resolveBruteTrigger attacking (some opponent) else some attacking
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return discarded.pendingTriggers.isEmpty &&
+    linkAttackPower resolved link == (if highPower then 8 else 6) &&
+    opponentIntimidated resolved == highPower
+
+#guard massacreAttacksAfterDiscard true == some true
+#guard massacreAttacksAfterDiscard false == some true
 
 -- CRU009 motivates selecting up to half a die result's worth of public items.
 private def itemLimit (state : GameState) (roll : Fin 6) : Nat :=

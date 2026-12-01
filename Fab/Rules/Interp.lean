@@ -1286,6 +1286,72 @@ theorem banishManyObjs_ttr (p : PlayerId) (fd : Bool) :
     have h2 := banishManyObjs_ttr p fd rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
+/-- Resolve the repeat instruction using remaining life as a bound, even when the deck is empty. -/
+def banishUntilPower (player : PlayerId) (minimum : Int) : Nat → GameState →
+    GameState × List Event × Option ObjId
+  | 0, s => (s, [], none)
+  | remaining + 1, s =>
+    let (banished, events) := banishManyObjs s player false ((s.zone (.player player .deck)).take 1)
+    let paid := banished.loseLife player 1
+    if paid.lifeOf player ≤ 0 then (paid, events, none) else
+      let matchCard := events.findSome? fun
+        | .banished _ id false _ =>
+          if (paid.characteristics id).any (fun chars => chars.power.any (fun power => decide (minimum ≤ power)))
+          then some id else none
+        | _ => none
+      match matchCard with
+      | some id => (paid, events, some id)
+      | none =>
+        let (settled, rest, card) := banishUntilPower player minimum remaining paid
+        (settled, events ++ rest, card)
+
+/-- Repeating a banish and life loss preserves the board and rollback invariants. -/
+theorem banishUntilPower_inv (player : PlayerId) (minimum : Int) :
+    ∀ (fuel : Nat) {s : GameState}, s.WF → s.OwnerOk →
+      let after := (banishUntilPower player minimum fuel s).1
+      after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧
+        after.config = s.config ∧ after.playRollback = s.playRollback := by
+  intro fuel
+  induction fuel with
+  | zero => intro s hwf hok; exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | succ fuel ih =>
+    intro s hwf hok
+    let cards := (s.zone (.player player .deck)).take 1
+    let banished := (banishManyObjs s player false cards).1
+    let paid := banished.loseLife player 1
+    obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv player false cards hwf hok
+    have paidWf : paid.WF := GameState.WF.congr hw rfl rfl rfl rfl
+    have paidOwner : paid.OwnerOk := GameState.OwnerOk.congr ho rfl rfl
+    dsimp only [banishUntilPower]
+    split
+    · exact ⟨paidWf, paidOwner, hp, hc, hr⟩
+    · split
+      · exact ⟨paidWf, paidOwner, hp, hc, hr⟩
+      · obtain ⟨hw', ho', hp', hc', hr'⟩ := ih paidWf paidOwner
+        exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
+
+/-- Repeating a banish and life loss preserves the turn, tournament state, and outcome. -/
+theorem banishUntilPower_ttr (player : PlayerId) (minimum : Int) :
+    ∀ (fuel : Nat) (s : GameState),
+      let after := (banishUntilPower player minimum fuel s).1
+      after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  intro fuel
+  induction fuel with
+  | zero => intro s; exact ⟨rfl, rfl, rfl⟩
+  | succ fuel ih =>
+    intro s
+    let cards := (s.zone (.player player .deck)).take 1
+    let paid := (banishManyObjs s player false cards).1.loseLife player 1
+    have h : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
+      banishManyObjs_ttr player false cards s
+    dsimp only [banishUntilPower]
+    split
+    · exact h
+    · split
+      · exact h
+      · have next := ih paid
+        exact ⟨next.1.trans h.1, next.2.1.trans h.2.1, next.2.2.trans h.2.2⟩
+
 /-- Legal face-up action target in the specified player's banished zone. -/
 def matchesBanishedAction (s : GameState) (p : PlayerId) (filter : CardFilter) (id : ObjId) : Bool :=
   (s.zone (.player p .banished)).contains id &&
@@ -3098,6 +3164,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let follow := banished.toList.map fun id =>
       Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id))]
     (after, events, follow)
+  | .banishUntilPowerOrDefeat minimum =>
+    let (paid, events, found) := banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s
+    let follow := found.toList.map fun card =>
+      Frame.run ctrl src false env [.prim (.moveCard (.declared card) .hand .top false)]
+    (checkHeroDefeat paid, events, follow)
   | .flickDagger dagger target =>
     let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
     (next, events, frames)
@@ -4675,6 +4746,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
   | banishCardToPlay ref =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
+  | banishUntilPowerOrDefeat minimum =>
+    let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
+    obtain ⟨hw, ho, hp, hc, hr⟩ := banishUntilPower_inv ctrl minimum (s.lifeOf ctrl).toNat hwf hok
+    have metadata := checkHeroDefeat_config_rollback paid
+    exact ⟨checkHeroDefeat_wf hw, checkHeroDefeat_ownerOk ho,
+      by
+        change (checkHeroDefeat paid).physIds.Perm s.physIds
+        rw [checkHeroDefeat_physIds]
+        exact hp,
+      metadata.1.trans hc, metadata.2.trans hr⟩
   | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower =>
     exact banishManyObjs_inv ctrl false _ hwf hok
   | banishTopDeck _ _ fd =>
@@ -5272,6 +5353,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishCardToPlay ref =>
     have h := banishManyObjs_ttr ctrl false (evalObjRef src ref).toList s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishUntilPowerOrDefeat minimum =>
+    let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
+    have settled := banishUntilPower_ttr ctrl minimum (s.lifeOf ctrl).toNat s
+    have defeat := checkHeroDefeat_ttr_core paid
+    exact ⟨defeat.1.trans settled.1, defeat.2.1.trans settled.2.1,
+      fun hn => settled.2.2 ▸ defeat.2.2 hn⟩
   | banishAllDefendingCards =>
     have h := banishManyObjs_ttr ctrl false (currentDefendingCards s) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

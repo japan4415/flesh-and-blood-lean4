@@ -951,8 +951,9 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
 
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
-    (revealedHandCost : Bool := false) :
-    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded (revealedHandCost := revealedHandCost)
+    (revealedHandCost : Bool := false) (discardEvents : List Event := []) :
+    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
+      (revealedHandCost := revealedHandCost) (discardEvents := discardEvents)
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
   ⟨rfl, rfl, rfl⟩
 
@@ -1245,7 +1246,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       | .discarded _ id => paidState.objectFace? id
       | _ => none
     let queued := queueRuleEventTriggers paidState events
-    have finished : finishPaidPlay queued p layerId fromArsenal modeIdx rest discarded = s' :=
+    have finished : finishPaidPlay queued p layerId fromArsenal modeIdx rest discarded
+          (discardEvents := events) = s' :=
       congrArg Prod.fst (Option.some.inj h)
     rw [← finished]
     exact timeLimitBounded_of_eq hb hinv.1 hinv.2.1 (fun hr => hinv.2.2 ▸ hr)
@@ -1612,6 +1614,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     let recorded := recordBeatChestPayment s discarded.1 p layerId discarded.2
     let queued := queueRuleEventTriggers recorded discarded.2 (before := some s)
     have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFace? id)
+      (discardEvents := discarded.2)
     have hq := queueRuleEventTriggers_fields recorded discarded.2 (before := some s)
     have hturn : recorded.turn = s.turn := ht
     have htournament : recorded.tournament = s.tournament := htn

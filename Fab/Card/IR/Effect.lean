@@ -147,6 +147,8 @@ inductive Trigger where
   | onPitch
   /-- The source itself was discarded (CR 3.10). -/
   | onSelfDiscard
+  /-- This card was discarded as part of paying for a card matching the filter. -/
+  | onSelfDiscardToPayFor (filter : CardFilter)
   /-- The source's controller pitched a matching public card (CR 1.14.3, 6.6.5). -/
   | onControlledPitch (filter : CardFilter)
   /-- The hero won a clash by revealing this particular card (CR 8.5.45a). -/
@@ -157,6 +159,8 @@ inductive Trigger where
   | onBanishedForBoost
   /-- The source card becomes a new object in its owner's graveyard (CR 6.6). -/
   | onEnterGraveyard
+  /-- This card entered the graveyard from a zone other than the combat chain. -/
+  | onEnterGraveyardOutsideCombat
   /-- Whenever controller discards a card matching `f` (Rhinar, Romping Club). -/
   | onDiscard (f : CardFilter) (duringActionPhase : Bool)
   /-- At the start of controller's turn (Fyendal's Spring Tunic). -/
@@ -781,6 +785,8 @@ inductive Prim where
   | permitBanishedAction (card : ObjRef)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
   | banishCardToPlay (card : ObjRef)
+  /-- Repeatedly banish the deck's top card and lose one life until a card meets the power threshold. -/
+  | banishUntilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/

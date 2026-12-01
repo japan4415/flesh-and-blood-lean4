@@ -566,6 +566,23 @@ def CRU_004 : CardDef :=
         [] none false { body := .prim .weaponAttack },
       .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword .goAgain) ] with status := .full }
 
+/-- Beast Within repeats its deck banish and life loss when it enters the graveyard outside combat. -/
+def CRU_007_Y : CardDef :=
+  { WTR.draftCard CRU_007_Y_meta [
+      .triggered .onEnterGraveyardOutsideCombat false none none {
+        body := .prim (.banishUntilPowerOrDefeat 6) }] with status := .full }
+
+/-- Massacre intimidates on a Brute attack payment and rewards earlier high-power discards when attacking. -/
+def CRU_008_R : CardDef :=
+  let intimidate := Effect.prim (.intimidate (.ownerOfSlot 0))
+  let bruteAttack := { CardFilter.attackAction with supertypes := [.class_ .brute] }
+  { WTR.draftCard CRU_008_R_meta [
+      .triggered .onAttack false none (some .discardedSixPowerThisTurn) {
+        targets := [{ kind := .hero }]
+        body := .seqL [.grant .self_ (.addPower (.const 2)) .thisChainLink, intimidate] },
+      .triggered (.onSelfDiscardToPayFor bruteAttack) false none none {
+        targets := [{ kind := .hero }], body := intimidate }] with status := .full }
+
 /-- Mandate a random discard and give the attack Go Again against at most one non-equipment card. -/
 def barragingBigHorn (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ (some (.defendedByFewerNonEquip 2)) .self_ (.grantKeyword .goAgain)]
@@ -910,6 +927,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_007_Y, CRU_008_R,
    CRU_143_R, CRU_161,
    CRU_026_R, CRU_028_B, CRU_118,
    CRU_077, CRU_079, CRU_081, CRU_177,
