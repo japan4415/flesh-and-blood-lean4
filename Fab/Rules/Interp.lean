@@ -90,6 +90,10 @@ def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardF
       | some face => cardFaceMatches f face
       | none => false).length
 
+/-- Check for a live keyword on a face-up object. -/
+def faceUpObjectHasKeyword (s : GameState) (keyword : KeywordInst) (id : ObjId) : Bool :=
+  (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.keywords.contains keyword)
+
 /-- Evaluate a `NumExpr` in the current state and lexical environment. -/
 def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
@@ -144,6 +148,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .zoneCountPlus pref zone filter base =>
     base + Int.ofNat (countMatchingInZone s (evalPlayerRef s ctrl pref) zone filter)
+  | .subtractBanishedWithKeyword base keyword =>
+    base - Int.ofNat ((s.zone (.player ctrl .banished)).countP (faceUpObjectHasKeyword s keyword))
   | .allGraveyardsCountPlus filter base =>
     base + Int.ofNat ((allPlayers s.playerCount).foldl (fun total player =>
       total + countMatchingInZone s player .graveyard filter) 0)
@@ -456,6 +462,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .tookDamageThisTurn => s.tookDamage ctrl
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
   | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
+  | .previousAttackNamedThisTurn name => s.attackNamesThisTurn[1]? == some name
   | .weaponAttacksThisTurn minimum subtype =>
     minimum ≤ s.weaponAttacksThisTurn.countP (fun (player, subtypes) =>
       player == ctrl && subtype.all subtypes.contains)
@@ -2672,6 +2679,8 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     combat := some (chain.updateActiveLink fun _ => replacement)
     activeEffects := defenseEffects
     attacksThisTurn := link.attacker :: s.attacksThisTurn
+    attackNamesThisTurn := ((s.characteristics current).map (·.name)).getD replacement.attackLki.name ::
+      s.attackNamesThisTurn
     attackCardAttackersThisTurn := insertUnique link.attacker s.attackCardAttackersThisTurn }
 
 /-- The current attack stops existing when its proxy is cleared (CR 1.4.3, 7.0.4a). -/
@@ -5820,7 +5829,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           .player (evalPlayerRef s ctrl player)
         | .hero player, .addIntellect _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))
-        | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _ =>
+        | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _
+        | .allMatching player filter, .grantKeyword _ =>
           .matchingControlledCard (evalPlayerRef s ctrl player) filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
         | .allMatchingCards filter, _ => .matchingAllCards filter
@@ -5834,6 +5844,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
         | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _ =>
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
+        | .triggerAttackSource, _ => .objects []
         | .arenaObjectsOfType player kind, _ =>
           let affected := evalPlayerRef s ctrl player
           let arena := (allZones s.playerCount).filter Zone.isArena

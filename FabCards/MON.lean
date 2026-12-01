@@ -1078,6 +1078,79 @@ def MON_282_Y : CardDef := { rallyTheRearguard MON_282_Y_meta with status := .fu
 /-- Rally the Rearguard, blue. -/
 def MON_283_B : CardDef := { rallyTheRearguard MON_283_B_meta with status := .full }
 
+/-- Raydn, Duskbane attacks for zero resources and gains power after a charge. -/
+def MON_031 : CardDef := { WTR.draftCard MON_031_meta [
+  WTR.weaponAttackAbility 0,
+  .static_ (some .chargedThisTurn) .self_ (.addPower (.const 3)) ] with status := .full }
+
+/-- Each Hatchet grows if its counterpart made the immediately preceding attack. -/
+def monarchHatchet (base : CardDef) (other : String) : CardDef :=
+  WTR.draftCard base [
+    WTR.weaponAttackAbility 1,
+    .triggered .onAttack false none (some (.previousAttackNamedThisTurn other))
+      { body := .grant .self_ (.addPower (.const 1)) .thisTurn } ]
+
+/-- Hatchet of Body. -/
+def MON_105 : CardDef :=
+  { monarchHatchet MON_105_meta "Hatchet of Mind" with status := .full }
+
+/-- Hatchet of Mind. -/
+def MON_106 : CardDef :=
+  { monarchHatchet MON_106_meta "Hatchet of Body" with status := .full }
+
+/-- Valiant Dynamo can remove a defense counter after two or more weapon attacks. -/
+def MON_107 : CardDef := { WTR.draftCard MON_107_meta [
+  .triggered .onStartOfEndPhase false none (some (.weaponAttacksThisTurn 2)) {
+    body := .ifThen (.sourceCounterLt .minusOneDefense 1) .nop
+      (.may (.prim (.removeCounter .self_ .minusOneDefense (.const 1))) .nop) } ] with status := .full }
+
+/-- Gallantry Gold boosts the controller's weapon attacks this turn. -/
+def MON_108 : CardDef := { WTR.draftCard MON_108_meta [
+  .activated .action false { resources := 1 } [{ cost := .destroySelf }] none true {
+    body := .grant (.allAttacks .weaponAttack) (.addPower (.const 1)) .thisTurn } ] with status := .full }
+
+/-- Spill Blood grants power and Dominate to axes controlled this turn. -/
+def MON_109_R : CardDef :=
+  let axes := ModScope.allMatching .controller { types := [.weapon], subtypes := [.axe] }
+  { WTR.draftCard MON_109_R_meta [] (some { body := .seqL [
+    .grant axes (.addPower (.const 2)) .thisTurn,
+    .grant axes (.grantKeyword .dominate) .thisTurn ] }) with status := .full }
+
+/-- Plow Through buffs the next weapon attack and can leave a separate power bonus on its weapon. -/
+def plowThrough (base : CardDef) (power : Int) : CardDef :=
+  let next := ModScope.nextAttack .weaponAttack
+  let reward := Effect.grant .triggerAttackSource (.addPower (.const 1)) .thisTurn
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant next (.addPower (.const power)) .thisTurn,
+    .grant next (.grantTrigger (.onDefendedBy .attackAction) none reward) .thisTurn ] })
+
+/-- Plow Through, red. -/
+def MON_113_R : CardDef := { plowThrough MON_113_R_meta 3 with status := .full }
+
+/-- Plow Through, yellow. -/
+def MON_114_Y : CardDef := { plowThrough MON_114_Y_meta 2 with status := .full }
+
+/-- Plow Through, blue. -/
+def MON_115_B : CardDef := { plowThrough MON_115_B_meta 1 with status := .full }
+
+/-- Hexagore deals generic damage to its controller based on face-up Blood Debt cards. -/
+def MON_121 : CardDef := { WTR.draftCard MON_121_meta [
+  WTR.weaponAttackAbility 2,
+  .triggered .onAttack false none none {
+    body := .prim (.dealDamage .generic .controller (.subtractBanishedWithKeyword 6 .bloodDebt)) } ]
+  with status := .full }
+
+/-- Deep Rooted Evil can be played from banishment after a qualifying card entered that zone. -/
+def MON_123_Y : CardDef := { WTR.draftCard MON_123_Y_meta [
+  .static_ (some .banishedSixPowerThisTurn) .self_ .playableFromBanished ] with status := .full }
+
+/-- Galaxxi Black rewards previous banished-zone play and deals arcane damage on a hero hit. -/
+def MON_155 : CardDef := { WTR.draftCard MON_155_meta [
+  WTR.weaponAttackAbility 1,
+  .static_ (some .playedFromBanishmentThisTurn) .self_ (.addPower (.const 2)),
+  .triggered .onHitHero false none none { body := .prim (.dealDamage .arcane .defendingHero (.const 1)) } ]
+  with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -1092,6 +1165,8 @@ def overrides : List CardDef :=
   MON_303_R, MON_304_Y, MON_305_B,
   MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_230, MON_238, MON_239,
   MON_246_R, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
+  MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
+  MON_121, MON_123_Y, MON_155,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,

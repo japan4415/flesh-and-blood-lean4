@@ -38,6 +38,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .chainHits | .attackHitsOnChain | .weaponAttackHitsThisTurn | .chainBoostCount | .turnBoostCount
   | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .allGraveyardsCountPlus _ _ => true
+  | .subtractBanishedWithKeyword _ _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
   | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p | .nonAttackCardsPlayedThisTurn p
@@ -56,7 +57,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 
 /-- Check whether a `ModScope` stays within `numSlots` target slots and bound variables `env`. -/
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
-  | .self_ => true
+  | .self_ | .triggerAttackSource => true
   | .obj ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)

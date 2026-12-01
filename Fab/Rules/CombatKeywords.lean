@@ -222,8 +222,7 @@ theorem applyBoost_pools (s : GameState) (p : PlayerId) (grantActiveLink : Bool)
 
 /-- Whether object `id` is a **face-up** card with **Blood Debt** (CR 8.3.12). -/
 def isFaceUpBloodDebt (s : GameState) (id : ObjId) : Bool :=
-  (s.obj? id).any (fun o => !o.faceDown) &&
-    (s.characteristics id).any (fun c => c.keywords.contains .bloodDebt)
+  faceUpObjectHasKeyword s .bloodDebt id
 
 /-- Number of face-up Blood Debt cards in player `p`'s Banished zone (CR 8.3.12). -/
 def bloodDebtCount (s : GameState) (p : PlayerId) : Nat :=

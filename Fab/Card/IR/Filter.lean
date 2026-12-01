@@ -296,6 +296,8 @@ inductive NumExpr where
   | controlledCardsNamed (name : String)
   /-- Count matching cards in a zone and add a printed constant to that count. -/
   | zoneCountPlus (player : PlayerRef) (zone : ZoneRef) (filter : CardFilter) (base : Int)
+  /-- Subtract the number of face-up banished cards with this keyword from the base value. -/
+  | subtractBanishedWithKeyword (base : Int) (keyword : KeywordInst)
   /-- Count matching cards across all graveyards and add a printed constant. -/
   | allGraveyardsCountPlus (filter : CardFilter) (base : Int)
   /-- Half of bound variable `v`, rounded down (Scabskin Leathers, Barkbone Strapping). -/
@@ -452,6 +454,8 @@ inductive Condition where
   | attackedWithWeaponThisTurn
   /-- Count at least this many weapon attacks made by the controller, optionally by subtype. -/
   | weaponAttacksThisTurn (minimum : Nat) (subtype : Option Subtype := none)
+  /-- The attack immediately before the current one this turn had this name. -/
+  | previousAttackNamedThisTurn (name : String)
   /-- The controller has attacked with an attack action card this turn. -/
   | attackedWithActionCardThisTurn
   /-- At least one weapon attacked this turn, regardless of controller. -/

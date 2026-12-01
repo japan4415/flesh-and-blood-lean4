@@ -689,10 +689,8 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
       simp only [GameState.pitchPowerExceedsBase, h.characteristics_eq,
         h.visibleZones (.player link.attacker .pitch) rfl]
     simp only [linkPitchConditionalKeyword, h.activeAttackPrintedAbilities_eq, hpower]
-  rw [hmods, hboost, hpitch]
-  cases link.attack with
-  | none => rfl
-  | some aid => simp [h.characteristics_eq aid]
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  rw [hmods, hboost, hpitch, hchars]
 
 private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) :
@@ -750,7 +748,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, hb, hobj, hface,
-      h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn]
+      h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
+      h.banishedSixPowerThisTurn]
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
   have hdom (link : ChainLink) : linkHasKeyword s1 link .dominate = linkHasKeyword s2 link .dominate :=

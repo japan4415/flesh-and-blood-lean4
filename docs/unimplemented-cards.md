@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,291 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,279 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -23,7 +23,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_013_Y` | MON013 | Ode to Wrath | `todo` |
 | `MON_029` | MON029 | Ser Boltyn, Breaker of Dawn | `todo` |
 | `MON_030` | MON030 | Boltyn | `todo` |
-| `MON_031` | MON031 | Raydn, Duskbane | `todo` |
 | `MON_033_Y` | MON033 | Beacon of Victory | `todo` |
 | `MON_034_Y` | MON034 | Lumina Ascension | `todo` |
 | `MON_035_Y` | MON035 | V of the Vanguard | `todo` |
@@ -46,19 +45,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_089` | MON089 | Phantasmal Footsteps | `todo` |
 | `MON_090` | MON090 | Dream Weavers | `todo` |
 | `MON_091_R` | MON091 | Phantasmaclasm | `todo` |
-| `MON_105` | MON105 | Hatchet of Body | `todo` |
-| `MON_106` | MON106 | Hatchet of Mind | `todo` |
-| `MON_107` | MON107 | Valiant Dynamo | `todo` |
-| `MON_108` | MON108 | Gallantry Gold | `todo` |
-| `MON_109_R` | MON109 | Spill Blood | `todo` |
-| `MON_113_R` | MON113 | Plow Through | `todo` |
-| `MON_114_Y` | MON114 | Plow Through | `todo` |
-| `MON_115_B` | MON115 | Plow Through | `todo` |
 | `MON_119` | MON119 | Levia, Shadowborn Abomination | `todo` |
 | `MON_120` | MON120 | Levia | `todo` |
-| `MON_121` | MON121 | Hexagore, the Death Hydra | `todo` |
 | `MON_122` | MON122 | Hooves of the Shadowbeast | `todo` |
-| `MON_123_Y` | MON123 | Deep Rooted Evil | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
 | `MON_125_R` | MON125 | Shadow of Blasmophet | `todo` |
 | `MON_138_R` | MON138 | Deadwood Rumbler | `todo` |
@@ -66,7 +55,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_140_B` | MON140 | Deadwood Rumbler | `todo` |
 | `MON_153` | MON153 | Chane, Bound by Shadow | `todo` |
 | `MON_154` | MON154 | Chane | `todo` |
-| `MON_155` | MON155 | Galaxxi Black | `todo` |
 | `MON_156_B` | MON156 | Shadow of Ursur | `todo` |
 | `MON_157_Y` | MON157 | Dimenxxional Crossroads | `todo` |
 | `MON_158_B` | MON158 | Invert Existence | `todo` |

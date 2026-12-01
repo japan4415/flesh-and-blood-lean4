@@ -258,8 +258,10 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
     let live := link.attack.bind s.characteristics
     let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
       (link.attackLki.keywords.contains kw)
+    let inheritedKeyword := kw != .goAgain &&
+      (link.attackSource.bind s.characteristics).any (fun chars => chars.keywords.contains kw)
     link.grantedKeywords.contains kw ||
-    objectKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
+    objectKeyword || inheritedKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
         attackSourceGrantsGoAgain s link ||
@@ -1380,6 +1382,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let s3 := { attackState with
     combat := some combat
     attacksThisTurn := attacker :: s2.attacksThisTurn
+    attackNamesThisTurn := ((attackState.characteristics (srcWeapon?.getD atkId)).map DerivedChars.name).getD lki.name ::
+      s2.attackNamesThisTurn
     attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
       else s2.attackRecipientsThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
