@@ -273,7 +273,7 @@ def controlsHyperDriver : Condition := .controlledPermanentCountGe { nameIn := [
 /-- Restore a steam counter when this card is banished as Boost payment. -/
 def boostBanishedLoadDriver (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onBanishedForBoost false none none {
-    body := .prim (.addCounterToControlledPermanent { nameIn := ["Hyper Driver"] } .steam 1) }]
+    body := .prim (.addCounterToControlledPermanent { nameIn := ["Hyper Driver"] } .steam 1 true) }]
 
 /-- Crankshaft, red. -/
 def DYN_101_R : CardDef := { boostBanishedLoadDriver DYN_101_R_meta with status := .full }

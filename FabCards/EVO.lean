@@ -334,12 +334,43 @@ def EVO_116_B : CardDef :=
 def EVO_141_B : CardDef :=
   { itemDestructionAttack EVO_141_B_meta (.addPower (.const 2)) with status := .full }
 
+/-- Gas Up can recover one face-up Hyper Driver after scheduling a paid-Boost reward. -/
+def gasUp (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some { body := .seqL [
+    .grant (.nextAttackWithCost .boost) (.addPower (.const amount)) .thisTurn,
+    .prim (.putBanishedPermanent .controller { nameIn := ["Hyper Driver"], subtypes := [.item] }) ] })
+
+/-- Re-Charge! can add steam to a Hyper Driver in the arena or on the stack. -/
+def reCharge (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some { body := .seqL [
+    .prim (.addCounterToControlledPermanent { nameIn := ["Hyper Driver"], subtypes := [.item] } .steam 1 true),
+    .grant (.nextAttackWithCost .boost) (.addPower (.const amount)) .thisTurn ] })
+
+/-- Gas Up, red. -/
+def EVO_222_R : CardDef := { gasUp EVO_222_R_meta 4 with status := .full }
+
+/-- Gas Up, yellow. -/
+def EVO_223_Y : CardDef := { gasUp EVO_223_Y_meta 3 with status := .full }
+
+/-- Gas Up, blue. -/
+def EVO_224_B : CardDef := { gasUp EVO_224_B_meta 2 with status := .full }
+
+/-- Re-Charge!, red. -/
+def EVO_228_R : CardDef := { reCharge EVO_228_R_meta 4 with status := .full }
+
+/-- Re-Charge!, yellow. -/
+def EVO_229_Y : CardDef := { reCharge EVO_229_Y_meta 3 with status := .full }
+
+/-- Re-Charge!, blue. -/
+def EVO_230_B : CardDef := { reCharge EVO_230_B_meta 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
   EVO_105_R, EVO_106_Y, EVO_107_B, EVO_111_R, EVO_112_Y, EVO_113_B, EVO_114_R, EVO_115_Y, EVO_116_B, EVO_141_B,
   EVO_065_Y, EVO_225_R, EVO_226_Y, EVO_227_B,
   EVO_142_R,
   EVO_231_R, EVO_232_Y, EVO_233_B,
+  EVO_222_R, EVO_223_Y, EVO_224_B, EVO_228_R, EVO_229_Y, EVO_230_B,
   EVO_147_R, EVO_148_Y, EVO_149_B, EVO_177_R, EVO_178_Y, EVO_179_B, EVO_183_R, EVO_184_Y, EVO_185_B,
   EVO_154_R, EVO_192_R, EVO_193_Y, EVO_194_B, EVO_195_R, EVO_196_Y,
   EVO_197_B, EVO_204_R, EVO_205_Y, EVO_206_B, EVO_207_R, EVO_208_Y,

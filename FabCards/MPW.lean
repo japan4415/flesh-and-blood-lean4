@@ -350,8 +350,25 @@ def MPW_071_B : CardDef := { WTR.draftCard MPW_071_B_meta [.triggered .onStartOf
       .prim (.sharpenControlled { types := [.weapon], subtypes := [.sword] }) ] }]
   with status := .full }
 
+/-- Olde Leather responds to attacks aimed at its controller's hero. -/
+def oldeLeather (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.attacksReceivedThisTurn 2)) .self_ (.addDefense (.const 2))]
+
+/-- Olde Leather Helm. -/
+def MPW_140 : CardDef := { oldeLeather MPW_140_meta with status := .full }
+
+/-- Olde Leather Plate. -/
+def MPW_141 : CardDef := { oldeLeather MPW_141_meta with status := .full }
+
+/-- Olde Leather Gloves. -/
+def MPW_142 : CardDef := { oldeLeather MPW_142_meta with status := .full }
+
+/-- Olde Leather Boots. -/
+def MPW_143 : CardDef := { oldeLeather MPW_143_meta with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_140, MPW_141, MPW_142, MPW_143,
   MPW_071_B,
   MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,

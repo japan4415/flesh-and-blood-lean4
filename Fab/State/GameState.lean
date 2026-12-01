@@ -153,8 +153,8 @@ structure LayerInfo where
   triggerLivingTarget : Option (ObjId × Bool) := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/
   triggerOpposingHero : Option PlayerId := none
-  /-- An announced living-card target, rechecked when the card resolves. -/
-  livingCardTarget : Option ObjId := none
+  /-- A public object target, rechecked when the card resolves. -/
+  playObjectTarget : Option ObjId := none
   /-- Was Rune Gate declared to play this layer from banishment (CR 8.3.27a). -/
   runeGated : Bool := false
   /-- The waived base cost when another banished play permission also exists. -/
@@ -274,12 +274,16 @@ structure BoardSnapshot where
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
+  /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
+  heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
   lifeLostThisTurn : List PlayerId := []
   /-- Saved turn attack history, including attacks that did not hit. -/
   attacksThisTurn : List PlayerId := []
+  /-- The attacked hero for every actual hero-targeted attack during this turn. -/
+  attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
   weaponAttackersThisTurn : List PlayerId := []
   /-- Controllers whose attack action cards have entered the combat chain this turn. -/
@@ -398,12 +402,16 @@ structure GameState where
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
+  /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
+  heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
   lifeLostThisTurn : List PlayerId := []
   /-- Players who attacked this turn, with one entry per attack. -/
   attacksThisTurn : List PlayerId := []
+  /-- The attacked hero for every actual hero-targeted attack during this turn. -/
+  attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
   weaponAttackersThisTurn : List PlayerId := []
   /-- Controllers whose attack action cards have entered the combat chain this turn. -/
@@ -445,6 +453,15 @@ def GameState.hasDealtArcaneDamage (s : GameState) (player : PlayerId) (opposing
   s.arcaneDamageThisTurn.any fun damage =>
     damage.controller == player && damage.amount > 0 &&
       (!opposingHeroOnly || (damage.permanentTarget.isNone && damage.target != player))
+
+/-- Check who was actually dealt damage, independently of other life loss. -/
+def GameState.tookDamage (s : GameState) (hero : PlayerId) : Bool :=
+  s.heroDamageThisTurn.any (·.2 == hero)
+
+/-- Check whether the hero associated with this attack received damage from the attacker this turn. -/
+def GameState.attackControllerDamagedDefendingHero (s : GameState) (attack : ObjId) : Bool :=
+  s.combat.any fun chain => chain.links.any fun link =>
+    link.attack == some attack && s.heroDamageThisTurn.contains (some link.attacker, link.defender)
 
 /-- List of every valid zone in an `n`-player game (CR 3.0). -/
 def allZones (n : Nat) : List Zone :=
@@ -564,6 +581,16 @@ def setPool (s : GameState) (p : PlayerId) (pool : AssetPool) : GameState :=
 def lifeOf (s : GameState) (p : PlayerId) : Int :=
   s.heroLife.getD p.n 0
 
+/-- Check names and control in the arena without using recursively derived numeric properties. -/
+def controlsNamedArenaObject (s : GameState) (player : PlayerId) (names : List String) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).any fun id =>
+    match s.obj? id, s.printedObjectFace? id with
+    | some object, some face =>
+      let live := evalCharacteristics s.activeEffects object face id
+      !object.faceDown && live.controller == player &&
+        (if live.name == face.name then face.names.any names.contains else names.contains live.name)
+    | _, _ => false
+
 /-- Evaluate an intrinsic property definition using public board state (CR 5.4.5). -/
 def propertyStaticValue (s : GameState) (controller : PlayerId) : PropertyValue → Int
   | .boostCountPlus base => Int.ofNat (base + s.boostsOnChain.count controller)
@@ -579,6 +606,8 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) : PropertyValue 
         let live := evalCharacteristics s.activeEffects object face id
         !object.faceDown && live.controller == controller && live.name == name
       | _, _ => false)
+  | .ifControlsNamedArenaObject names present absent =>
+    if s.controlsNamedArenaObject controller names then present else absent
   | .opposingHigherLife =>
     Int.ofNat ((allPlayers s.playerCount).countP fun player =>
       player != controller && decide (0 < s.lifeOf player ∧ s.lifeOf controller < s.lifeOf player))
@@ -802,9 +831,11 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
+    heroDamageThisTurn := s.heroDamageThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
+    attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     unopenedBoosters := s.unopenedBoosters
@@ -857,9 +888,11 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
+    heroDamageThisTurn := snap.heroDamageThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
+    attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     unopenedBoosters := snap.unopenedBoosters
@@ -1145,6 +1178,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
       some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
+    | .static_ (some condition@(.attacksReceivedThisTurn _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
     | .static_ (some .itemDestroyedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.itemDestroyedThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .itemDestroyedThisTurn) .self_ (.addPower (.const amount)) =>
@@ -1164,6 +1199,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.nonAttackActionPlayedThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .dealtDamageToDefendingHeroThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.dealtDamageToDefendingHeroThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.dealtArcaneDamageThisTurn _)) .self_ (.addPower (.const amount)) =>
@@ -1252,6 +1289,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .intimidatedOpponentThisTurn =>
             s.intimidatedOpponentsThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .attacksReceivedThisTurn minimum =>
+            ((activationArenaZones s).flatMap s.zone).contains id &&
+              decide (minimum ≤ s.attackRecipientsThisTurn.count base.controller)
           | .itemDestroyedThisTurn =>
             s.itemsDestroyedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
@@ -1267,6 +1307,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .nonAttackActionPlayedThisTurn =>
             s.nonAttackActionsThisTurn.contains base.controller &&
               s.combat.any fun chain => chain.links.any (·.attack == some id)
+          | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero id
           | .dealtArcaneDamageThisTurn opposingHeroOnly =>
             ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
               s.hasDealtArcaneDamage base.controller opposingHeroOnly

@@ -104,8 +104,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
+  | .banishAllDefendingCards | .banishTopForAttackPower => true
+  | .banishAttackAndDefendingCards link => link.isNone
   | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
-  | .createTokenForChosenOpponent _ => true
+  | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash opposing _ => opposing.wfBool numSlots
@@ -115,7 +117,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .crowdRespond (.heroesWith _) _ => true
   | .equipSelfFromGraveyard => true
   | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount
-  | .discountCardPlaysOnLink _ amount _ => decide (0 < amount)
+  | .taxNextDefendingHeroPlay _ amount | .discountCardPlaysOnLink _ amount _ => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
   | .untapSelected .. => false
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
@@ -155,7 +157,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .permitBanishedAction target => target.wfBool numSlots env
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env
-  | .galvanize _ | .addCounterToControlledPermanent _ _ _ => true
+  | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ => true
   | .finishGalvanize _ _ => false
   | .banish o _ => o.wfBool numSlots env
   | .moveCard o _ _ _ => o.wfBool numSlots env
@@ -177,11 +179,12 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealAndDiscardHand p _ _
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
+  | .revealTopToHandIf p _ | .banishTopForInstantIf p _
   | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _
   | .lookDeckToBanish p _ _ _ _ => p.wfBool numSlots
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
-  | .putHandPermanent p _ _ => p.wfBool numSlots
+  | .putHandPermanent p _ _ | .putBanishedPermanent p _ => p.wfBool numSlots
   | .shuffleZone p _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ => p.wfBool numSlots
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots

@@ -80,9 +80,18 @@ def MPG_019_B : CardDef :=
   { WTR.draftCard MPG_019_B_meta [
       .static_ none .self_ (.modifyPlayCostPerPermanent WTR.WTR_075.id (-1)) ] with status := .full }
 
+/-- Gauntlet of Boulderhold pays three resources and itself for the next Guardian attack action. -/
+def MPG_007 : CardDef :=
+  let guardian : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .guardian] }
+  { WTR.draftCard MPG_007_meta [
+      .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .destroySelf }] none true {
+        body := .grant (.nextCardPlayed guardian) (.addPower (.const 2)) .thisTurn } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_007,
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B,
   MPG_012,

@@ -145,7 +145,7 @@ structure CardFilter where
   keywords : List KeywordInst := []
   /-- When non-empty, card name must appear in this list (e.g., Lord of Wind, Nimblism). -/
   nameIn : List String := []
-  /-- Match a substring of at least one printed or alternate card name. -/
+  /-- Match a case-insensitive phrase of whole words in a printed or alternate card name (CR 2.7.5). -/
   nameContains : Option String := none
   /-- Minimum printed or effective resource cost (inclusive). -/
   minCost : Option Nat := none
@@ -200,6 +200,10 @@ inductive TargetKind where
   | defendingCard
   /-- A card defending an attack from this ability's source, even on an earlier link (CR 7.0.5). -/
   | cardDefendingSource (source : Option ObjId := none)
+  /-- A card on the combat chain or stack, including a defending card (CR 1.8.5a). -/
+  | combatCard
+  /-- A card defending an attack that matches the filter on any open link (CR 7.0.5). -/
+  | cardDefendingAttack (attack : CardFilter)
   /-- Another attack on a combat-chain link or in the queue. -/
   | otherAttackOnChainOrQueue (source : Option ObjId := none)
   /-- A card in a specific player's zone (e.g., graveyard for Lord of Wind / Remembrance). -/
@@ -244,6 +248,8 @@ inductive PropertyValue where
   | distinctPitchCostsTimes (factor : Nat)
   /-- The number of public permanents of this name controlled by this card's controller. -/
   | controlledPermanentNames (name : String)
+  /-- Choose the base property according to control of a matching arena object (CR 5.4.5). -/
+  | ifControlsNamedArenaObject (names : List String) (present absent : Int)
   /-- The number of opposing living heroes with more life than this card's controller. -/
   | opposingHigherLife
 deriving DecidableEq, Repr
@@ -382,6 +388,8 @@ inductive Condition where
   | fusedForPlay
   /-- Last card discarded to pay for the source matches `f` (Bloodrush Bellow, Savage Feast). -/
   | lastDiscardedMatches (f : CardFilter)
+  /-- Check the card successfully banished by the enclosing choice (CR 8.5.1). -/
+  | chosenBanishMatches (filter : CardFilter)
   /-- Player `p` has at least `n` cards matching `f` in zone `z` (Anothos, Kodachi, Blessing). -/
   | zoneCountGe (p : PlayerRef) (z : ZoneRef) (f : CardFilter) (n : Nat)
   /-- Player `p`'s zone `z` is empty (Last Ditch Effort, Nature's Path Pilgrimage). -/
@@ -406,6 +414,10 @@ inductive Condition where
   | opposingTurn
   /-- A weapon controlled by controller has hit this turn (Braveforge Bracers). -/
   | weaponHitThisTurn
+  /-- The source's controller was actually dealt damage this turn (CR 8.5.3). -/
+  | tookDamageThisTurn
+  /-- The source attack's controller dealt damage to its defending hero this turn (CR 7.2.3b). -/
+  | dealtDamageToDefendingHeroThisTurn
   /-- The controller has attacked with a weapon this turn. -/
   | attackedWithWeaponThisTurn
   /-- The controller has attacked with an attack action card this turn. -/
@@ -464,6 +476,8 @@ inductive Condition where
   | discardedSixPowerThisTurn
   /-- The controller controlled an item when a rule actually destroyed it this turn. -/
   | itemDestroyedThisTurn
+  /-- The controller's hero has been the target of at least this many actual attacks this turn. -/
+  | attacksReceivedThisTurn (minimum : Nat)
   /-- The controller pitched a card matching the filter during this turn (CR 1.14.3). -/
   | pitchedMatchingThisTurn (filter : CardFilter)
   /-- A matching card was actually pitched to pay the source layer (CR 5.1.7). -/
@@ -472,6 +486,8 @@ inductive Condition where
   | beatenChestThisTurn
   /-- Source card was played from the banished zone (MON: Shadow / Chane). -/
   | playedFromBanished
+  /-- The source card occupied a defending position on this combat chain (CR 7.0.5). -/
+  | defendedOnThisChain
   /-- The attack was played outside hand and arsenal or put directly on the chain (CR 7.1.1). -/
   | attackEnteredOutsideHandOrArsenal
   /-- Conjunction of two conditions. -/

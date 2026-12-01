@@ -1415,6 +1415,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             rw [ht] at h
             cases hp : damagePreventionFrame? s link.defender .physical
                 (linkDamageBeforePrevention s link) (some atkId)
+                (origin := some (link.attacker, atkId))
                 (preventable := linkDamagePreventable s link) with
             | some prevention =>
               rw [hp] at h
@@ -1423,9 +1424,11 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             | none =>
               rw [hp] at h
               have httr := applyDamageWithPrevention_ttr s link.defender .physical
-                (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link)
+                (linkDamageBeforePrevention s link) (origin := some (link.attacker, atkId))
+                  (preventable := linkDamagePreventable s link)
               cases hd : applyDamageWithPrevention s link.defender .physical
-                  (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link) with
+                  (linkDamageBeforePrevention s link) (origin := some (link.attacker, atkId))
+                  (preventable := linkDamagePreventable s link) with
               | mk settled events =>
                 rw [hd] at h httr
                 let queued := queueArenaDepartures s settled events
@@ -1819,12 +1822,12 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       unfold rollbackPlay
       cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
     · cases h
-  · -- choosePlayLivingCard pickObjectTarget
+  · -- choosePlayObject pickObjectTarget
     split at h
     · cases h
       exact ⟨rfl, rfl, rfl⟩
     · cases h
-  · -- choosePlayLivingCard cancelPlay
+  · -- choosePlayObject cancelPlay
     split at h
     · cases h
       unfold rollbackPlay

@@ -59,6 +59,8 @@ inductive Event where
   | targetedWeapon (layer target : ObjId)
   /-- The given activated layer declared a defending card as a target (CR 5.2.2b). -/
   | targetedDefendingCard (layer target : ObjId)
+  /-- The layer declared a target card on the combat chain or stack. -/
+  | targetedCombatCard (layer target : ObjId)
   /-- The given triggered layer declared an equipment as a target (CR 6.6.6a). -/
   | targetedEquipment (layer target : ObjId)
   /-- The given triggered layer declared a graveyard card as a target (CR 6.6.6a). -/

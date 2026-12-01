@@ -2,6 +2,7 @@ module
 
 public import FabCards.IAR.Meta
 public import FabCards.WTR
+public import FabCards.HNT
 public import FabCards.ARC
 public import FabCards.MON
 public import FabCards.ELE
@@ -953,8 +954,97 @@ def IAR_261_R : CardDef :=
     .triggered .onHitHero false none (some earth) { body := .prim (.moveCard .self_ .deck .bottom false) } ]
     with status := .full }
 
+/-- Devouring Doomwake banishes itself and the defenders on the link where it hit. -/
+def IAR_006_R : CardDef := { WTR.draftCard IAR_006_R_meta [
+    .triggered .onHit false none none { body := .prim (.banishAttackAndDefendingCards none) } ]
+  with status := .full }
+
+/-- Ingest the Unknown gains the base power of the card actually banished from the top. -/
+def IAR_007_Y : CardDef := { WTR.draftCard IAR_007_Y_meta [
+    .triggered .onAttack false none none { body := .prim .banishTopForAttackPower } ]
+  with status := .full }
+
+/-- Reach of the Abyss banishes defenders across the chain when it closes after defending. -/
+def IAR_160 : CardDef := { WTR.draftCard IAR_160_meta [
+    .triggered .onChainClose false none (some .defendedOnThisChain) { body := .prim .banishAllDefendingCards } ]
+  with status := .full }
+
+/-- Banish one chosen hand card and apply its Runeblade and Shadow rewards independently. -/
+def shadowRunebladeBanish (optional : Bool) (shadowAward : Effect) : Effect :=
+  let branching := Effect.seqL [
+    .ifThen (.chosenBanishMatches { supertypes := [.class_ .runeblade] })
+      (.prim (.createToken .controller ARC.runechantToken.id 1)) .nop,
+    .ifThen (.chosenBanishMatches { supertypes := [.talent .shadow] }) shadowAward .nop ]
+  .banishChosen .controller .hand optional .any branching .nop
+
+/-- Become the Shadow Lord rewards both traits of its required banishment. -/
+def IAR_113_B : CardDef :=
+  { WTR.draftCard IAR_113_B_meta [] (some { body := shadowRunebladeBanish false createGate })
+    with status := .full }
+
+/-- Choose whether to banish a card from hand for the Runeblade and Shadow rewards. -/
+def embraceUrsur (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onAttack false none none {
+    body := shadowRunebladeBanish true (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) }]
+
+/-- Embrace Ursur, red. -/
+def IAR_129_R : CardDef := { embraceUrsur IAR_129_R_meta with status := .full }
+
+/-- Embrace Ursur, yellow. -/
+def IAR_130_Y : CardDef := { embraceUrsur IAR_130_Y_meta with status := .full }
+
+/-- Embrace Ursur, blue. -/
+def IAR_131_B : CardDef := { embraceUrsur IAR_131_B_meta with status := .full }
+
+/-- The attack has Go Again once its controller has damaged its defending hero. -/
+def bloodfrenzyGloomblade (base : CardDef) : CardDef :=
+  gloomblade base [.static_ (some .dealtDamageToDefendingHeroThisTurn) .self_ (.grantKeyword .goAgain)]
+
+/-- Bloodfrenzy Gloomblade, red. -/
+def IAR_123_R : CardDef := { bloodfrenzyGloomblade IAR_123_R_meta with status := .full }
+
+/-- Bloodfrenzy Gloomblade, yellow. -/
+def IAR_124_Y : CardDef := { bloodfrenzyGloomblade IAR_124_Y_meta with status := .full }
+
+/-- Bloodfrenzy Gloomblade, blue. -/
+def IAR_125_B : CardDef := { bloodfrenzyGloomblade IAR_125_B_meta with status := .full }
+
+/-- Deadly Spinneret can be discarded to equip a Chelicera in every available weapon zone. -/
+def IAR_243_R : CardDef := { WTR.draftCard IAR_243_R_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      body := .prim (.equipWeaponTokens HNT.HNT_053.id 2) } ]
+  with status := .full }
+
+/-- The catalog names sharing the Blasmophet moniker (CR 2.7.3b). -/
+def blasmophetNames : List String :=
+  ["Blasmophet, the Soul Harvester", "Blasmophet, the Insatiable Hunger", "Blasmophet, Levia Consumed"]
+
+/-- The attack requires a Blasmophet. Its hand activation can be paid independently of that requirement. -/
+def consumingAttack (base : CardDef) (bonus : ContinuousMod) : CardDef :=
+  let imported := WTR.draftCard base [.activated .instant false { resources := 1 }
+    [{ cost := .banishSelfFromHand }] none false {
+      body := .grant (.nextAttack .any) bonus .thisTurn }]
+  { imported with front := { imported.front with
+      playRequirement := some (.controlsNamedArenaObject blasmophetNames) } }
+
+/-- Consuming Lash can instead be banished from hand to give the next attack Go Again. -/
+def IAR_009_Y : CardDef := { consumingAttack IAR_009_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Consuming Strength can instead be banished from hand to strengthen the next attack. -/
+def IAR_010_Y : CardDef := { consumingAttack IAR_010_Y_meta (.addPower (.const 2)) with status := .full }
+
+/-- Blasmophet's Boon defines its base power in every zone according to its controller's arena. -/
+def IAR_035_B : CardDef := { WTR.draftCard IAR_035_B_meta [
+    .static_ none .self_ (.definePower (.ifControlsNamedArenaObject blasmophetNames 6 0)) ]
+  with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_009_Y, IAR_010_Y, IAR_035_B,
+  IAR_243_R,
+  IAR_123_R, IAR_124_Y, IAR_125_B,
+  IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
+  IAR_006_R, IAR_007_Y, IAR_160,
   IAR_261_R,
   IAR_064_R, IAR_065_R, IAR_089_R, IAR_112_R, IAR_166_R,
     IAR_117_R, IAR_118_Y, IAR_119_B,

@@ -1153,6 +1153,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let s3 := { attackState with
     combat := some combat
     attacksThisTurn := attacker :: s2.attacksThisTurn
+    attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
+      else s2.attackRecipientsThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
     attackCardAttackersThisTurn := if srcWeapon?.isNone && lki.types.contains .action &&
@@ -1164,6 +1166,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         newLink.playedFromArsenal
       | .static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain) =>
         newLink.playedFromBanished
+      | .static_ (some .dealtDamageToDefendingHeroThisTurn) .self_ (.grantKeyword .goAgain) =>
+        s3.attackControllerDamagedDefendingHero atkId
       | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword .goAgain) =>
         s3.cardsEnteredBanishedThisTurn.contains attacker
       | .static_ (some .nonAttackActionPlayedThisTurn) .self_ (.grantKeyword .goAgain) =>

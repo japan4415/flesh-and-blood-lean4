@@ -473,9 +473,28 @@ def PEN_211_R : CardDef := { laden PEN_211_R_meta .ice ELE.ELE_111.id true with 
 /-- Laden with Lightning. -/
 def PEN_212_R : CardDef := { laden PEN_212_R_meta .lightning ELE.ELE_110.id with status := .full }
 
+/-- Robe of Resourcefulness grants the resources when it actually leaves the arena. -/
+def PEN_108 : CardDef := { WTR.draftCard PEN_108_meta [
+    .triggered .onLeaveArena false none none { body := .prim (.gainResource .controller (.const 2)) } ]
+  with status := .full }
+
+/-- Tempest Dancers allow the next non-attack action to use instant timing after departure. -/
+def PEN_106 : CardDef :=
+  let actions : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard PEN_106_meta [.triggered .onLeaveArena false none none {
+      body := .grant (.player .controller) (.nextCardAsInstant actions) .thisTurn }] with status := .full }
+
+/-- Teklo Trebuchet boosts the next attack that pays Boost during this chain. -/
+def PEN_066_B : CardDef := { WTR.draftCard PEN_066_B_meta [
+    .triggered .onAttack false none none {
+      body := .grant (.nextAttackWithCost .boost) (.addPower (.const 2)) .thisCombatChain } ]
+  with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_066_B, PEN_106,
+  PEN_108,
   PEN_201_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
   PEN_128_R,
   PEN_007_Y, PEN_009_R, PEN_010_Y, PEN_011_B,

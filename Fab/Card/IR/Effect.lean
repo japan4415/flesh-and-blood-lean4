@@ -463,6 +463,8 @@ inductive Prim where
   | taxOpposingPaymentsThisTurn (amount : Nat)
   /-- Add to the resources all living players pay to play cards this turn. -/
   | taxCardPlaysThisTurn (amount : Nat)
+  /-- Increase the resource cost of the defending hero's next eligible card this turn (CR 5.1.7). -/
+  | taxNextDefendingHeroPlay (filter : CardFilter) (amount : Nat)
   /-- Reduce resource costs of matching card plays on the active chain link (CR 5.1.7, 7.0.3d). -/
   | discountCardPlaysOnLink (filter : CardFilter) (amount : Nat) (scope : LinkCardPlayScope)
   /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
@@ -521,6 +523,8 @@ inductive Prim where
   | openBoosters (name : Option String := none)
   /-- Create `n` copies of token `tokenId` under player `p`'s control (CR 8.5.2). -/
   | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat)
+  /-- Create and equip up to the indicated number of one-handed weapon tokens (CR 8.5.41d). -/
+  | equipWeaponTokens (token : CardId) (limit : Nat := 1)
   /-- Create an independent delayed ability that copies each first Disease destruction this turn. -/
   | copyFirstDestroyedDiseasesThisTurn
   /-- Choose up to this many matching tokens to transform into independent permanents (CR 8.5.36c). -/
@@ -603,12 +607,18 @@ inductive Prim where
   | banishHandThenDraw (p : PlayerRef) (filter : CardFilter) (drawCount : Nat)
   /-- Reveal the top two cards and put them into hand when they satisfy the two filters in either order. -/
   | revealTopPairToHand (p : PlayerRef) (first second : CardFilter)
+  /-- Reveal the top card and put it into hand if it matches the specified characteristics. -/
+  | revealTopToHandIf (p : PlayerRef) (filter : CardFilter)
+  /-- Banish the top card, granting instant-speed play to the actual banished card if it matches. -/
+  | banishTopForInstantIf (p : PlayerRef) (filter : CardFilter)
   /-- Put the chosen deck cards on the bottom in the given order. -/
   | putChosenDeckCardsOnBottom (p : PlayerRef) (cards : List ObjId)
   /-- If the arsenal is empty, optionally put a card from hand into it face down. -/
   | reload (p : PlayerRef)
   /-- Optionally put one matching card from hand into the arena with an additional entry counter. -/
   | putHandPermanent (p : PlayerRef) (f : CardFilter) (entryCounter : Option CounterKind := none)
+  /-- A player may move one matching face-up card from their banished zone into the arena. -/
+  | putBanishedPermanent (p : PlayerRef) (filter : CardFilter)
   /-- If the arsenal is empty, optionally put one matching hand card into it face up
   and apply the requested draw and power bonus if the move succeeds. -/
   | putHandArsenal (p : PlayerRef) (f : CardFilter) (drawAfter : Bool)
@@ -625,6 +635,7 @@ inductive Prim where
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Choose one matching permanent you control and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
+      (includeStack : Bool := false)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
@@ -668,6 +679,12 @@ inductive Prim where
   | awardWager (attack : ObjId) (winner : PlayerId) (prize : WagerPrize)
   /-- Banish the defender's deck cards equal to the actual damage fixed when the hit trigger queued. -/
   | banishTopDeckForAttackDamage
+  /-- Banish the source attack and all defending cards on its hit link. -/
+  | banishAttackAndDefendingCards (link : Option LinkId := none)
+  /-- Banish every card still defending on the combat chain. -/
+  | banishAllDefendingCards
+  /-- Banish the controller's top card and give the source attack its banished card's base power. -/
+  | banishTopForAttackPower
   /-- Create the named token for each living hero, optionally skipping the controller. -/
   | createTokenForEachHero (token : CardId) (includeController : Bool := true)
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
