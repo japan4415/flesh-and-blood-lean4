@@ -5829,9 +5829,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           .player (evalPlayerRef s ctrl player)
         | .hero player, .addIntellect _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))
-        | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _
-        | .allMatching player filter, .grantKeyword _ =>
+        | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _ =>
           .matchingControlledCard (evalPlayerRef s ctrl player) filter
+        | .allMatching player filter, .grantKeyword _ =>
+          let controller := evalPlayerRef s ctrl player
+          if filter.types.contains .weapon then .matchingControlledCard controller filter
+          else .matchingCard controller filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
         | .allMatchingCards filter, _ => .matchingAllCards filter
         | .paidAttack id, _ => .obj id
