@@ -56,34 +56,23 @@ private def finishDamage (state : GameState) : Option GameState :=
 
 -- CRU140 prevents life gain only for the unique leader while the weapon
 -- is installed, evaluating current life separately for each event (CR 2.5, 8.5.7).
-private def gainUnderBlade (state : GameState) (source : ObjId) (player : PlayerId)
-    (amount : Nat) : GameState :=
-  let installed := (state.locate source).any (·.isArena)
-  let uniqueLeader := (allPlayers state.playerCount).all fun p =>
-    p == player || state.lifeOf p < state.lifeOf player
-  if installed && uniqueLeader then state else
-    (execPrim state payer source [] (.gainLife (.seated player) (.const amount))).1
-
 private def healingSwordScenario : Option Bool := do
-  let sword : CardDef :=
-    { id := ⟨"simulation-leader-life-sword"⟩
-      front := { name := "Test sword", types := [.weapon], subtypes := [.sword, .twoHanded]
-                 power := some 3, abilities := [.activated .action true
-                   { actionPoints := 1, resources := 1 } [] none false
-                   { body := .prim .weaponAttack }] } }
+  let sword := FabCards.CRU.CRU_140
+  let gain (state : GameState) (source : ObjId) (player : PlayerId) (amount : Int) :=
+    (execPrim state payer source [] (.gainLife (.seated player) (.const amount))).1
   let initial := (board [sword]).setLife opponent 29
   let (ready, swordId) ← placeCard initial payer .weapon sword
-  let blocked := gainUnderBlade ready swordId payer 2
-  let caughtUp := gainUnderBlade ready swordId opponent 1
-  let overtaken := gainUnderBlade caughtUp swordId opponent 2
-  let leaderBlocked := gainUnderBlade overtaken swordId opponent 1
+  let blocked := gain ready swordId payer 2
+  let caughtUp := gain ready swordId opponent 1
+  let overtaken := gain caughtUp swordId opponent 2
+  let leaderBlocked := gain overtaken swordId opponent 1
   let attacked ← runActions leaderBlocked
     (⟨.player payer, .attackWeapon swordId⟩ :: (passBoth ++ passBoth))
   let damaged ← finishDamage attacked
   let link ← damaged.combat.bind CombatChain.activeLink?
-  let following := gainUnderBlade damaged swordId payer 1
+  let following := gain damaged swordId payer 1
   let destroyed := (destroyManyObjs following [swordId]).1
-  let enabled := gainUnderBlade destroyed swordId payer 1
+  let enabled := gain destroyed swordId payer 1
   return blocked.lifeOf payer == 30 && caughtUp.lifeOf opponent == 30 &&
     overtaken.lifeOf opponent == 32 && leaderBlocked.lifeOf opponent == 32 &&
     link.damageDealt == 3 && (damaged.poolOf payer).resources == 3 &&

@@ -82,6 +82,14 @@ theorem zone_move {s : GameState} {src dst : Zone} (hne : src ≠ dst)
 
 end GameState
 
+/-- Fixed and turn-dependent counters attached as a card enters an arena zone. -/
+def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : List (CounterKind × Nat) :=
+  ((s.objectFace? id).map fun face =>
+    face.entryCounters ++ face.abilities.filterMap fun
+      | .static_ none .self_ (.entersWithTurnBoostCounters kind) =>
+        some (kind, s.boostsThisTurn.count controller)
+      | _ => none).getD []
+
 /-- Move `id` to `dst` at `pos` (with optional `faceDown` state on boundary crossing).
 Returns the updated state and resulting `ObjId`. Preserves `ObjId` and transient state when both
 source and normalized destination are Arena zones (CR 3.0.9). -/
@@ -93,7 +101,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
     if src = dst ∨ ¬ dst.Valid s.playerCount then none
     else if Zone.crosses src dst then
       let id' : ObjId := ⟨s.nextId⟩
-      let entry := if dst.isArena then ((s.objectFace? id).map (·.entryCounters)).getD [] else []
+      let entry := if dst.isArena then arenaEntryCounters s id o.owner else []
       let aim := o.counterCount .aim
       -- A face-up layer keeps its counters when it becomes an arena object (CR 3.0.9).
       let inherited : List (CounterKind × Nat) :=

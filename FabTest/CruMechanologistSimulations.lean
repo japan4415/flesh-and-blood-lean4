@@ -112,14 +112,7 @@ private def resolveBoostLoot (state : GameState) (returned : CardId) :
   if (picked.cardDefOf? top).any (·.id == returned) then some (picked, top) else none
 
 private def boostLootScenario : Option Bool := do
-  let loot := Effect.onBoostThisTurn
-    (.seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .top)])
-  let head : CardDef :=
-    { id := ⟨"simulation-boost-watching-head"⟩
-      front := { name := "Test boost equipment", types := [.equipment], subtypes := [.head]
-                 keywords := [.arcaneBarrier 2]
-                 abilities := [.activated .action false { actionPoints := 1 }
-                   [{ cost := .destroySelf }] none true { body := loot }] } }
+  let head := FabCards.CRU.CRU_102
   let attack := boostingAttack "simulation-loot-boost-attack"
   let matching := deckCard "Test card to banish first" (.class_ .mechanologist)
   let held := deckCard "Test original hand card" .generic
@@ -217,55 +210,50 @@ private def compulsoryEquipmentScenario (firstEquipmentUsed : Bool) : Option Boo
 #guard compulsoryEquipmentScenario true == some true
 #guard compulsoryEquipmentScenario false == some true
 
--- CRU104 turns each steam counter into one point of mandatory prevention,
--- then destroys the item when empty (CR 6.4, 8.5.3).
-private def removeEmptyPrevention (state : GameState) (source : ObjId) : GameState :=
-  if steam state source == 0 then (destroyManyObjs state [source]).1 else state
+private def resolveSteamTrigger (state : GameState) (controller : PlayerId := payer) :
+    Option GameState := do
+  if state.pendingTriggers.isEmpty then return state
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player payer, .pickTriggerStart controller⟩,
+    ⟨.player controller, .pickTrigger trigger.id⟩] ++ passBoth)
 
-private def steamDamage (state : GameState) (source : ObjId) (target : PlayerId)
-    (kind : DamageKind) (amount : Nat) (steamFirst : Bool := false) : GameState :=
-  let counters := steam state source
-  if target != payer || counters == 0 then (applyDamageWithPrevention state target kind amount).1
-  else
-    let shieldId := state.nextTimestamp
-    let shielded := (execPrim state payer source []
-      (.preventNextDamage .controller (.const counters) .thisTurn)).1
-    let ordered := if steamFirst then [shieldId] else []
-    let result := applyReplacementPipeline ordered (activeDamageReplacements shielded target)
-      { event := .damage target kind amount }
-    let spent := counters - (result.shieldRemainders.lookup shieldId).getD counters
-    let settled := (settleDamage shielded target kind result).1
-    let outcome := { settled with
-      activeReplacements := settled.activeReplacements.filter (·.id != shieldId) }
-    let updated := updateSingleObject outcome source (·.removeCounterVal .steam spent)
-    removeEmptyPrevention updated source
+private def dealToDome (state : GameState) (source : ObjId) (target : PlayerId)
+    (kind : DamageKind) (amount : Nat) (choose : Option Nat := none) : Option GameState := do
+  let damage := Effect.prim (.dealDamage kind (.seated target) (.const amount))
+  let (offered, _) ← (advance 64 { state with
+    pending := [.run payer source false [] [damage], .flushTriggers, .priority payer 0] } []).toOption
+  let settled ← match choose with
+    | none => some offered
+    | some id => runActions offered [⟨.player target, .pickReplacement (some id)⟩]
+  resolveSteamTrigger settled
 
+-- Absorption Dome enters with the whole-turn Boost count and spends only counters it can remove.
 private def steamPreventionScenario (boosts : Nat) : Option Bool := do
-  let shield : CardDef :=
-    { id := ⟨"simulation-steam-prevention-item"⟩
-      front := { name := "Test steam shields", types := [.action], subtypes := [.item]
-                 cost := some { actionPoints := 1 } } }
+  let shield := FabCards.CRU.CRU_104_Y
   let payment := deckCard "Test shield boost payment" (.class_ .mechanologist)
   let prepared ← (List.replicate boosts payment).foldlM (fun state card =>
     (placeCard state payer .deck card).map Prod.fst) (boostBoard [shield, payment])
   let boosted := (List.range boosts).foldl (fun state _ => (applyBoost state payer false).1) prepared
-  let (ready, id) ← placeInHand boosted payer shield
+  let (ready, id) ← placeInHand (closeCombatChainStep boosted).1 payer shield
   let placed ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
   let arena := Zone.player payer .permanent
   let source ← (placed.zone arena).head?
-  let charged := updateSingleObject placed source (·.addCounterVal .steam
-    (placed.boostsThisTurn.count payer))
-  let installed := removeEmptyPrevention charged source
-  let afterOther := steamDamage installed source opponent .arcane 2
+  let installed ← resolveSteamTrigger placed
+  let afterOther ← dealToDome installed source opponent .arcane 2
   let afterLifeLoss := (execPrim afterOther payer source [] (.loseLife .controller (.const 1))).1
-  let physical := steamDamage afterLifeLoss source payer .physical 1
-  let arcane := steamDamage physical source payer .arcane 4
-  let after := steamDamage arcane source payer .generic 2
-  let withOtherShield := (execPrim installed payer source []
-    (.preventDamageOnce .controller (.const 1))).1
-  let otherFirst := steamDamage withOtherShield source payer .physical 1
-  let steamFirst := steamDamage withOtherShield source payer .physical 1 true
-  return steam installed source == boosts && steam afterLifeLoss source == boosts &&
+  let physical ← dealToDome afterLifeLoss source payer .physical 1
+  let arcane ← dealToDome physical source payer .arcane 4
+  let after ← dealToDome arcane source payer .generic 2
+  let (otherFirst, steamFirst) ← if boosts == 0 then some (installed, installed) else do
+    let withOtherShield := (execPrim installed payer source []
+      (.preventDamageOnce .controller (.const 1))).1
+    let effects := activeDamageReplacements withOtherShield payer
+    let fixed ← effects.find? (·.action == .fixedPrevent 1)
+    let dome ← effects.find? (·.action == .counterPrevent .steam boosts)
+    let otherFirst ← dealToDome withOtherShield source payer .physical 1 (some fixed.id)
+    let steamFirst ← dealToDome withOtherShield source payer .physical 1 (some dome.id)
+    some (otherFirst, steamFirst)
+  return steam placed source == boosts && steam afterLifeLoss source == boosts &&
     (installed.zone arena).isEmpty == (boosts == 0) &&
     afterOther.lifeOf opponent == 28 && afterLifeLoss.lifeOf payer == 29 &&
     steam physical source == boosts - 1 &&
@@ -280,26 +268,39 @@ private def steamPreventionScenario (boosts : Nat) : Option Bool := do
 #guard steamPreventionScenario 1 == some true
 #guard steamPreventionScenario 3 == some true
 
--- CRU105 couples a once-per-turn paid counter cost to the chosen controlled
--- Mechanologist pistol; the bonus survives between attacks (CR 5.2, 6.2).
-private def isOwnedMechPistol (state : GameState) (id : ObjId) : Bool :=
-  (state.zone (.player payer .weapon)).contains id && (state.characteristics id).any fun chars =>
-    chars.controller == payer && chars.types.contains .weapon && chars.subtypes.contains .pistol &&
-      chars.supertypes.contains (.class_ .mechanologist)
+private def combatDomeScenario : Option Bool := do
+  let dome := FabCards.CRU.CRU_104_Y
+  let attack : CardDef :=
+    { id := ⟨"dome-combat-attack"⟩
+      front := { name := "Test attack", types := [.action], subtypes := [.attack],
+                 cost := some { actionPoints := 1 }, power := some 3 } }
+  let (installed, source) ← placeCard (boostBoard [dome, attack]) opponent .permanent dome
+  let charged := updateSingleObject installed source (·.addCounterVal .steam 1)
+  let (ready, attackId) ← placeInHand charged payer attack
+  let defending ← runActions ready (⟨.player payer, .playCard attackId⟩ :: passBoth ++ passBoth)
+  let damaged ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let settled ← resolveSteamTrigger damaged opponent
+  return damaged.pendingTriggers.map (·.source) == [source] &&
+    link.damageDealt == 2 && settled.lifeOf opponent == 28 &&
+    (settled.zone (.player opponent .permanent)).isEmpty
 
-private def payPistolActivation (state : GameState) (source target : ObjId) : Option GameState :=
-  if isOwnedMechPistol state target then
-    runActions state [⟨.player payer, .activateAbility source 1 none⟩]
-  else none
+#guard combatDomeScenario == some true
 
+private def startingEmptyDomeScenario : Option Bool := do
+  let dome := FabCards.CRU.CRU_104_Y
+  let (installed, source) ← placeCard (boostBoard [dome]) payer .permanent dome
+  let (ordering, _) ← (advance 64 { installed with turn := 1, pending := [.startPhaseWork payer] } []).toOption
+  let [trigger] ← some ordering.pendingTriggers | none
+  let settled ← runActions ordering [⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩]
+  return trigger.source == source && (settled.zone (.player payer .permanent)).isEmpty
+
+#guard startingEmptyDomeScenario == some true
+
+-- Plasma Purifier consumes its activation cost and reuses its persistent, targeted power effect.
 private def pistolBuffScenario : Option Bool := do
-  let purifier : CardDef :=
-    { id := ⟨"simulation-steam-weapon-buff"⟩
-      front := { name := "Test steam item", types := [.action], subtypes := [.item]
-                 cost := some { actionPoints := 1, resources := 2 }
-                 abilities := [loadSteam 1,
-                   .activated .action true { actionPoints := 1 }
-                     [{ cost := .removeCounters .steam 1 }] none true { body := .nop }] } }
+  let purifier := FabCards.CRU.CRU_105_R
   let arm (name : String) (subtype : Subtype) (kind : Supertype) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.weapon], subtypes := [subtype], supertypes := [kind]
@@ -318,29 +319,28 @@ private def pistolBuffScenario : Option Bool := do
   let entered ← runActions ready (⟨.player payer, .playCard itemId⟩ :: passBoth)
   let source ← (entered.zone (.player payer .permanent)).head?
   let load : Action := ⟨.player payer, .activateAbility source 0 none⟩
-  let spend : Action := ⟨.player payer, .activateAbility source 1 none⟩
+  let spend (target : ObjId) : Action := ⟨.player payer, .activateAbility source 1 (some target)⟩
   let withPoint := entered.setPool payer { actionPoints := 1, resources := 2 }
   let charged ← runActions withPoint (load :: passBoth)
   let stillOne ← runActions charged (load :: passBoth)
-  let paying ← payPistolActivation charged source pistolId
+  let paying ← runActions charged [spend pistolId]
   let spent ← runActions paying passBoth
-  let buffed := applyChainLinkMod spent payer source [] (.paidAttack pistolId)
-    (.addPower (.const 1)) .thisTurn
-  let reloaded ← runActions buffed (load :: passBoth)
+  let reloaded ← runActions spent (load :: passBoth)
   let shot (state : GameState) : Option GameState := do
     let declared ← runActions state [⟨.player payer, .attackWeapon pistolId⟩]
     finishPaidAttack declared
-  let first ← shot buffed
+  let first ← shot spent
   let second ← shot first
   let power (s : GameState) := (s.combat.bind CombatChain.activeLink?).map (linkAttackPower s)
-  return !((legalActions withPoint).contains spend) && steam charged source == 1 &&
+  return !((legalActions withPoint).contains (spend pistolId)) && steam charged source == 1 &&
     steam stillOne source == 1 && (stillOne.poolOf payer).resources == 0 &&
     steam paying source == 0 && (paying.poolOf payer).actionPoints == 0 &&
     (spent.poolOf payer).actionPoints == 1 && steam reloaded source == 1 &&
-    !((legalActions reloaded).contains spend) && isOwnedMechPistol charged pistolId &&
-    [rifleId, genericId, enemyId].all (fun id => (payPistolActivation charged source id).isNone) &&
+    !((legalActions reloaded).contains (spend pistolId)) &&
+    ((legalActions charged).contains (spend pistolId)) &&
+    [rifleId, genericId, enemyId].all (fun id => (runActions charged [spend id]).isNone) &&
     power first == some 3 && power second == some 3 &&
-    objEffectivePower (buffed.expireEffects .thisTurn) pistolId == some 2
+    objEffectivePower (spent.expireEffects .thisTurn) pistolId == some 2
 
 #guard pistolBuffScenario == some true
 

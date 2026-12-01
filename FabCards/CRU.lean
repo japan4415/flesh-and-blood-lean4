@@ -684,6 +684,42 @@ def CRU_114_B : CardDef :=
   { WTR.draftCard CRU_114_B_meta [.static_ none .self_ (.addPower .chainBoostCount)]
     with status := .full }
 
+/-- Data Doll puts the exact eligible card banished from its deck into the arena. -/
+def CRU_099 : CardDef :=
+  let filter : CardFilter := { supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 }
+  { WTR.draftCard CRU_099_meta [.triggered (.onDeckCardBanished filter) false none none {
+      body := .prim (.installBanishedEventCard) }] with status := .full }
+
+/-- Viziertronic Model i draws and returns a hand card each time its controller boosts this turn. -/
+def CRU_102 : CardDef :=
+  let loot := Effect.seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .top)]
+  { WTR.draftCard CRU_102_meta [.activated .action false { actionPoints := 1 }
+      [{ cost := .destroySelf }] none true { body := .onBoostThisTurn loot }] with status := .full }
+
+/-- Absorption Dome enters charged by Boost and spends steam on each incoming damage event. -/
+def CRU_104_Y : CardDef :=
+  { WTR.draftCard CRU_104_Y_meta [
+      .static_ none .self_ (.entersWithTurnBoostCounters .steam),
+      .static_ none .self_ (.removeCountersToPreventDamage .steam),
+      .triggered (.onCountersEmptied .steam) false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
+/-- Plasma Purifier loads steam and spends it to strengthen a controlled Mechanologist pistol. -/
+def CRU_105_R : CardDef :=
+  let load := Effect.ifThen (.sourceCounterLt .steam 1) (.prim (.addCounter .self_ .steam (.const 1))) .nop
+  let pistol : CardFilter := { supertypes := [.class_ .mechanologist], subtypes := [.pistol] }
+  { WTR.draftCard CRU_105_R_meta [
+      .activated .action false { actionPoints := 1, resources := 1 } [] none true { body := load },
+      .activated .action true { actionPoints := 1 } [{ cost := .removeCounters .steam 1 }] none true {
+        targets := [{ kind := .weapon .controller, filter := pistol }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Reaping Blade prevents each current unique life leader from gaining life. -/
+def CRU_140 : CardDef :=
+  { WTR.draftCard CRU_140_meta [WTR.weaponAttackAbility 1,
+      .static_ none .self_ .preventLifeGainOfLeader] with status := .full }
+
 /-- Opt for the turn's paid Boost costs, then install an eligible item from the top of the deck. -/
 def teklovossensWorkshop (base : CardDef) : CardDef :=
   let item : CardFilter := {
@@ -802,6 +838,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_099, CRU_102, CRU_104_Y, CRU_105_R, CRU_140,
    CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,
    CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
    CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,

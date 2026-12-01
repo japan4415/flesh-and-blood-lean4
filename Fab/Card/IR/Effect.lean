@@ -137,6 +137,8 @@ inductive Trigger where
   | onBanish
   /-- This card was banished from a hand or deck and arrived face up (CR 6.6.5, 8.5.1). -/
   | onBanishedFromHandOrDeck
+  /-- A face-up card matching the filter moved from the controller's deck to their banished zone. -/
+  | onDeckCardBanished (filter : CardFilter)
   /-- This source's own effect banishes a face-up card matching any supplied filter. -/
   | onThisBanishesCard (filters : List CardFilter)
   /-- When this is pitched, as on Heart of Fyendal (CR 1.14.3). -/
@@ -642,6 +644,8 @@ inductive Prim where
   | putHandPermanent (p : PlayerRef) (f : CardFilter) (entryCounter : Option CounterKind := none)
   /-- A player may move one matching face-up card from their banished zone into the arena. -/
   | putBanishedPermanent (p : PlayerRef) (filter : CardFilter)
+  /-- Put the specific card referenced by a deck-to-banish trigger into the arena. -/
+  | installBanishedEventCard (card : Option ObjId := none)
   /-- If the arsenal is empty, optionally put one matching hand card into it face up
   and apply the requested draw and power bonus if the move succeeds. -/
   | putHandArsenal (p : PlayerRef) (f : CardFilter) (drawAfter : Bool)
@@ -935,6 +939,10 @@ inductive ContinuousMod where
   | destroySelfToPreventDamage (amount : Nat)
   /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
   | preventDamagePerEvent (amount : Nat)
+  /-- Remove counters from the source to reduce damage dealt to its controller. -/
+  | removeCountersToPreventDamage (kind : CounterKind)
+  /-- Enter the arena with one of these counters for each Boost paid this turn. -/
+  | entersWithTurnBoostCounters (kind : CounterKind)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
@@ -959,6 +967,8 @@ inductive ContinuousMod where
   | cantDrawCards
   /-- The affected hero's life gain is zero during the designated action phase. -/
   | cantGainLife
+  /-- Heroes with strictly more life than every other hero cannot gain life. -/
+  | preventLifeGainOfLeader
   /-- Affected weapon may attack an additional time this turn (Dorinthea). -/
   | additionalWeaponAttack
   /-- Damage dealt by affected attack to a hero is doubled (Pounding Gale). -/

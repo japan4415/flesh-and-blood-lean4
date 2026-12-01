@@ -1246,11 +1246,8 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     {result : ReplacementState} {batch : ArcaneDamageBatch} {rest : List Frame}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
     StepPreserves s (finishArcaneBatch s p result batch rest).1 := by
-  let board := damagePreventionBoard s result
-  have hboard : StepPreserves s board := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   let prevention := settleDamagePrevention s result
-  obtain ⟨hw, ho, hp, hc, hr⟩ :=
-    destroyManyObjs_inv result.destroyedSources hboard.wf hboard.ownerOk
+  obtain ⟨hw, ho, hp, hc, hr⟩ := settleDamagePrevention_inv hwf hok result
   have hprevention : StepPreserves s prevention.1 :=
     ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
   let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)

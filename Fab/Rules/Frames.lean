@@ -1438,6 +1438,25 @@ def banishedCardTriggers (s : GameState) (events : List Event) (event : Event) :
     (trigger == .onBanish || (fromHandOrDeck && trigger == .onBanishedFromHandOrDeck)) &&
       condition.all (evalCondition s owner id false)
 
+/-- Installed abilities triggered by a face-up card moving from deck to banishment. -/
+def deckBanishTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
+  | .moved _ id (.player owner .deck) (.player destination .banished) =>
+    if owner != destination || !(s.obj? id).any (fun obj => !obj.faceDown) then [] else
+      match s.objectFace? id, s.characteristics id with
+      | some face, some chars =>
+        let effective := { face with
+          types := chars.types, subtypes := chars.subtypes, supertypes := chars.supertypes,
+          cost := chars.baseCost }
+        (installedCardTriggers s owner fun
+          | .onDeckCardBanished filter => cardFaceMatches filter effective
+          | _ => false).map fun (trigger, once) =>
+            match trigger.effect with
+            | .prim (.installBanishedEventCard none) =>
+              ({ trigger with effect := .prim (.installBanishedEventCard (some id)) }, once)
+            | _ => (trigger, once)
+      | _, _ => []
+  | _ => []
+
 /-- Use the departing object's public abilities immediately before it left (CR 6.6.5). -/
 def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger × Bool)
   | .moved source _ origin destination =>
@@ -1630,11 +1649,38 @@ def itemDestructionControllers (before : GameState) (events : List Event)
       | _, _ => players
     | _ => players) seen
 
-/-- Collect arena departures when the enclosing rule handles the other events separately. -/
+/-- Collect a counter state trigger when its source becomes functional without its counters. -/
+def initialEmptyCounterTriggers (s : GameState) (id : ObjId) (fromArsenal : Bool := false) :
+    List (PendingTrigger × Bool) :=
+  match s.obj? id, s.characteristics id, s.objectFace? id with
+  | some object, some chars, some face =>
+    if object.faceDown || chars.abilitiesLost then [] else
+      matchingCardTriggers s id chars.controller fromArsenal face.abilities fun trigger cond =>
+        match trigger with
+        | .onCountersEmptied kind => object.counterCount kind == 0 &&
+            cond.all (evalCondition s chars.controller id fromArsenal)
+        | _ => false
+  | _, _, _ => []
+
+/-- Collect the installed ability after the last counter of this kind has been removed. -/
+def emptiedCounterTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
+  | .countersEmptied source kind =>
+    match s.characteristics source with
+    | some chars =>
+      if chars.abilitiesLost then [] else
+        let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+        matchingCardTriggers s source chars.controller false abilities fun trigger cond =>
+          trigger == .onCountersEmptied kind &&
+            cond.all (evalCondition s chars.controller source false)
+    | none => []
+  | _ => []
+
+/-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   let (names, copied) := firstDiseaseDestructionTriggers before after events
   let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
-    leavingArenaTriggers before event ++ destructionEventTriggers before event ++ graveyardEntryTriggers after event))
+    leavingArenaTriggers before event ++ destructionEventTriggers before event ++
+      graveyardEntryTriggers after event ++ emptiedCounterTriggers after event))
   { after with
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
     destroyedDiseaseNamesThisTurn := names
@@ -1944,13 +1990,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then installedCardTriggers s p (· == .onControllerDamaged)
       else []
-    | .moved _ id (.player _ .deck) (.player _ .permanent) =>
-      match s.characteristics id with
+    | .moved _ id (.player _ origin) (.player _ .permanent) =>
+      match if origin.isArena then none else s.characteristics id with
       | some chars =>
         if chars.abilitiesLost || !(s.obj? id).any (fun obj => !obj.faceDown) then [] else
           let abilities := ((s.objectFace? id).map (·.abilities)).getD []
-          matchingCardTriggers s id chars.controller false abilities fun trigger condition =>
-            trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false)
+          initialEmptyCounterTriggers s id ++
+            matchingCardTriggers s id chars.controller false abilities (fun trigger condition =>
+              trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false))
       | none => []
     | .moved _ id _ (.player owner .arsenal) =>
       if (s.obj? id).any (fun card => !card.faceDown) &&
@@ -1960,18 +2007,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
           trigger == .onArsenalFaceUp &&
             (cond.map (evalCondition s owner id false)).getD true
       else []
-    | .countersEmptied source kind =>
-      match s.characteristics source with
-      | some chars =>
-        if chars.abilitiesLost then [] else
-          let abilities := ((s.objectFace? source).map (·.abilities)).getD []
-          matchingCardTriggers s source chars.controller false abilities fun trigger cond =>
-            trigger == .onCountersEmptied kind &&
-              (cond.map (evalCondition s chars.controller source false)).getD true
-      | none => []
+    | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event)).getD [] ++
-      standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++
+      standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++ deckBanishTriggers s event ++
       (source.map (fun origin => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   let queued := queueCombatStateTriggers queued
@@ -2440,7 +2479,9 @@ def permanentEntryTriggers (s : GameState) (fromArsenal : Bool) (events : List E
     List PendingTrigger :=
   events.flatMap fun
     | .moved layer source .stack (.player controller .permanent) =>
-      permanentTriggers s source controller fromArsenal .onEnterArena (s.additionalCostPaidForCard layer)
+      permanentTriggers s source controller fromArsenal .onEnterArena (s.additionalCostPaidForCard layer) ++
+        ((initialEmptyCounterTriggers s source fromArsenal).filterMap fun (pending, once) =>
+          if once then none else some pending)
     | _ => []
 
 /-- Put pending triggers ahead of the next priority window after a layer resolves (CR 6.6.6). -/
@@ -2796,7 +2837,8 @@ def paySingleBoost (s : GameState) (p : PlayerId) : BoostOutcome :=
       some (pending, false)
     else none
   let installed := if paid.isSome then installedCardTriggers boosted p (· == .onBoost) else []
-  let banishment := events.flatMap (banishedCardTriggers boosted events)
+  let banishment := events.flatMap fun event =>
+    banishedCardTriggers boosted events event ++ deckBanishTriggers boosted event
   let queued := queueCardTriggers boosted (delayed ++ installed ++ banishedTriggers ++ banishment)
   { state := queued, paid, faces := boostBanished, events }
 
@@ -4454,8 +4496,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let opponents := (allPlayers starting.playerCount).filter (· != tp)
     let others := opponents.flatMap fun player =>
       installedCardTriggers starting player (· == .onOpponentStartOfTurn)
+    let initialCounters := if starting.turn == 1 then
+        ((installedArenaZones starting).flatMap starting.zone).flatMap (fun id => initialEmptyCounterTriggers starting id)
+      else []
     let queued := queueCardTriggers starting
-      (installedCardTriggers starting tp (· == .onStartOfTurn) ++
+      (initialCounters ++ installedCardTriggers starting tp (· == .onStartOfTurn) ++
         graveyardStartOfTurnTriggers starting tp ++ others)
     let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
     some ({ queued with pending := triggers ++ rest }, [])

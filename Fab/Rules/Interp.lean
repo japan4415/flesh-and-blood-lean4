@@ -1447,9 +1447,73 @@ def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameStat
     delayedTriggers := s.delayedTriggers ++ delayed
     nextTimestamp := s.nextTimestamp + delayed.length }
 
+/-- Commit each removal and record any resulting zero-counter transition. -/
+def removeDamageCounters (s : GameState) : List (ObjId × CounterKind × Nat) → GameState × List Event
+  | [] => (s, [])
+  | (source, kind, amount) :: rest =>
+    let changed := updateSingleObject s source (·.removeCounterVal kind amount)
+    let (settled, events) := removeDamageCounters changed rest
+    (settled, counterRemovalEvents s source kind amount ++ events)
+
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
-  destroyManyObjs (damagePreventionBoard s result) result.destroyedSources
+  let (paid, spent) := removeDamageCounters (damagePreventionBoard s result) result.counterRemovals
+  let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
+  (settled, spent ++ destroyed)
+
+private theorem removeDamageCounters_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (removals : List (ObjId × CounterKind × Nat)) :
+    let paid := (removeDamageCounters s removals).1
+    paid.WF ∧ paid.OwnerOk ∧ paid.physIds = s.physIds ∧ paid.config = s.config ∧
+      paid.playRollback = s.playRollback := by
+  induction removals generalizing s with
+  | nil => exact ⟨hwf, hok, rfl, rfl, rfl⟩
+  | cons removal rest ih =>
+    obtain ⟨source, kind, amount⟩ := removal
+    let pay (object : Object) := object.removeCounterVal kind amount
+    have hphys := updateSingleObject_physIds s source (f := pay) (Object.removeCounterVal_kind · kind amount)
+    obtain ⟨hc, hr⟩ := updateSingleObject_meta s source pay
+    obtain ⟨hw, ho, hp, hc', hr'⟩ := ih (updateSingleObject_wf hwf source pay)
+      (updateSingleObject_ownerOk hok source (f := pay) (Object.removeCounterVal_owner · kind amount))
+    exact ⟨hw, ho, hp.trans hphys, hc'.trans hc, hr'.trans hr⟩
+
+private theorem removeDamageCounters_ttr (s : GameState) (removals : List (ObjId × CounterKind × Nat)) :
+    let paid := (removeDamageCounters s removals).1
+    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
+  induction removals generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons removal rest ih =>
+    obtain ⟨source, kind, amount⟩ := removal
+    let pay (object : Object) := object.removeCounterVal kind amount
+    let updated := updateSingleObject s source pay
+    have unchanged : updated.turn = s.turn ∧ updated.tournament = s.tournament ∧ updated.result = s.result := by
+      unfold updated updateSingleObject
+      split <;> exact ⟨rfl, rfl, rfl⟩
+    obtain ⟨ht, htn, hr⟩ := ih updated
+    exact ⟨ht.trans unchanged.1, htn.trans unchanged.2.1, hr.trans unchanged.2.2⟩
+
+/-- Settling prevention costs preserves the structural and rollback invariants. -/
+theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (result : ReplacementState) :
+    let settled := (settleDamagePrevention s result).1
+    settled.WF ∧ settled.OwnerOk ∧ settled.physIds.Perm s.physIds ∧ settled.config = s.config ∧
+      settled.playRollback = s.playRollback := by
+  let board := damagePreventionBoard s result
+  obtain ⟨hw, ho, hp, hc, hr⟩ := removeDamageCounters_inv
+    (GameState.WF.congr (s2 := board) hwf rfl rfl rfl rfl)
+    (GameState.OwnerOk.congr (s2 := board) hok rfl rfl) result.counterRemovals
+  obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv result.destroyedSources hw ho
+  exact ⟨hw', ho', hp ▸ hp', hc'.trans hc, hr'.trans hr⟩
+
+/-- Settling prevention costs preserves turn, tournament, and game result. -/
+theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
+    let settled := (settleDamagePrevention s result).1
+    settled.turn = s.turn ∧ settled.tournament = s.tournament ∧ settled.result = s.result := by
+  let board := damagePreventionBoard s result
+  let paid := (removeDamageCounters board result.counterRemovals).1
+  obtain ⟨ht, htn, hr⟩ := removeDamageCounters_ttr board result.counterRemovals
+  obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr result.destroyedSources paid
+  exact ⟨ht'.trans ht, htn'.trans htn, hr'.trans hr⟩
 
 /-- Commit damage after replacement choices, consuming shields and destroying prevention sources
 before updating life (CR 6.4, 6.5). -/
@@ -1469,13 +1533,10 @@ private theorem settleHeroDamage_inv {s : GameState} (hwf : s.WF) (hok : s.Owner
     (settleHeroDamage s p kind damage).1.physIds.Perm s.physIds ∧
     (settleHeroDamage s p kind damage).1.config = s.config ∧
     (settleHeroDamage s p kind damage).1.playRollback = s.playRollback := by
-  let board := damagePreventionBoard s damage
-  let settled := (destroyManyObjs board damage.destroyedSources).1
-  have hb := destroyManyObjs_inv damage.destroyedSources
-    (GameState.WF.congr (s := s) (s2 := board) hwf rfl rfl rfl rfl)
-    (GameState.OwnerOk.congr (s := s) (s2 := board) hok rfl rfl)
+  let settled := (settleDamagePrevention s damage).1
+  have hb := settleDamagePrevention_inv hwf hok damage
   obtain ⟨hw, ho, hp, hc, hr⟩ := hb
-  unfold settleHeroDamage settleDamagePrevention
+  unfold settleHeroDamage
   dsimp only
   split
   · exact ⟨hw, ho, hp, hc, hr⟩
@@ -1490,10 +1551,9 @@ private theorem settleHeroDamage_ttr (s : GameState) (p : PlayerId) (kind : Dama
     (settleHeroDamage s p kind damage).1.turn = s.turn ∧
     (settleHeroDamage s p kind damage).1.tournament = s.tournament ∧
     ((settleHeroDamage s p kind damage).1.result = none → s.result = none) := by
-  let board := damagePreventionBoard s damage
-  let settled := (destroyManyObjs board damage.destroyedSources).1
-  have hb := destroyManyObjs_ttr damage.destroyedSources board
-  unfold settleHeroDamage settleDamagePrevention
+  let settled := (settleDamagePrevention s damage).1
+  have hb := settleDamagePrevention_ttr s damage
+  unfold settleHeroDamage
   dsimp only
   split
   · exact ⟨hb.1, hb.2.1, fun hr => hb.2.2 ▸ hr⟩
@@ -1593,6 +1653,9 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               some (source, .wardPrevent (amount + 1))
             | .static_ none .self_ (.preventDamagePerEvent (amount + 1)) =>
               some (source, .fixedPrevent (amount + 1))
+            | .static_ none .self_ (.removeCountersToPreventDamage counter) =>
+              let amount := ((s.obj? source).map (·.counterCount counter)).getD 0
+              if amount == 0 then none else some (source, .counterPrevent counter amount)
             | _ => none
       | none => []
   let firstId := s.activeReplacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
@@ -1735,7 +1798,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       effect.eligible .prevention { damage with availResources := offeredEnergy }
     let canRequireOrder := candidates.any fun effect =>
       match effect.action with
-      | .fixedPrevent _ | .fixedPreventAll | .wardPrevent _ | .shieldPrevent _ (some _) => true
+      | .fixedPrevent _ | .fixedPreventAll | .wardPrevent _ | .counterPrevent _ _
+      | .shieldPrevent _ (some _) => true
       | _ => false
     let optionalPrevention := candidates.any fun effect =>
       match effect.action with
@@ -2780,6 +2844,22 @@ private theorem flickDagger_ttr (s : GameState) (controller : PlayerId) (dagger 
         · exact applyDamageWithPrevention_ttr s target .physical 1
             (some (controller, id)) (daggerFlick := true)
 
+/-- Life-gain restrictions are evaluated with the life totals at the time of the gain. -/
+def lifeGainForbidden (s : GameState) (target : PlayerId) : Bool :=
+  s.hasActionPhaseEffect target .cantGainLife ||
+    ((allPlayers s.playerCount).all (fun hero => hero == target || s.lifeOf hero < s.lifeOf target) &&
+      ((activationArenaZones s).flatMap s.zone).any fun source =>
+        (s.obj? source).any (fun obj => !obj.faceDown) &&
+        (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
+        (s.objectFace? source).any (fun face =>
+          face.abilities.contains (.static_ none .self_ .preventLifeGainOfLeader)))
+
+/-- The exact face-up object from the triggering banish, if it still exists in that zone. -/
+def banishedEventCard (s : GameState) (controller : PlayerId) (card : Option ObjId) : List ObjId :=
+  card.toList.filter fun id =>
+    (s.zone (.player controller .banished)).contains id &&
+      (s.obj? id).any (fun obj => !obj.faceDown)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -2800,7 +2880,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .gainLife pref n =>
     let target := evalPlayerRef s ctrl pref
-    let amt := if s.hasActionPhaseEffect target .cantGainLife then 0
+    let amt := if lifeGainForbidden s target then 0
       else clampNonNeg (evalNumExpr s ctrl env n (some src))
     let events := if amt = 0 then [] else [.lifeGained target amt]
     let history := if amt = 0 then s.lifeGainsThisTurn else (target, amt) :: s.lifeGainsThisTurn
@@ -3786,6 +3866,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := .player player .permanent, reveal := false, mayFail := true,
         shuffleAfter := false, searchesDeck := false }
     (s, [], if matching.isEmpty then [] else [.chooseShuffleCards player 1 matching [] false (some choice)])
+  | .installBanishedEventCard card =>
+    let (moved, events) := moveManyObjs s (banishedEventCard s ctrl card) (.player ctrl .permanent) .top false
+    (moved, events, [])
   | .shuffleZone pref ref =>
     (s, [], ((zoneOfRef (evalPlayerRef s ctrl pref) ref).map Frame.chanceShuffle).toList)
   | .shuffleZoneIntoDeck pref srcRef f maxCount drawSame =>
@@ -4480,6 +4563,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.physIds_reorder valid perm, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | installBanishedEventCard card =>
+    exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
   | shuffleZone _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount drawSame =>
     unfold execPrim; dsimp only
@@ -5079,6 +5164,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ | reorderDeckPrefix _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨rfl, rfl, id⟩
+  | installBanishedEventCard card =>
+    have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | shuffleZone _ _ => exact ⟨rfl, rfl, id⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount _ =>
     unfold execPrim; dsimp only

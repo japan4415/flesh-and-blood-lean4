@@ -4,6 +4,7 @@ public import Fab.Core.Property
 public import Fab.Core.Ids
 public import Fab.State.Zone
 public import Fab.Core.Keyword
+public import Fab.Card.IR.Filter
 
 /-!
 # 4-Stage Replacement Effects & Arcane Prevention (CR 6.4-6.5, 8.3)
@@ -74,6 +75,8 @@ inductive ReplacementAction where
   | fixedPrevent (amt : Nat)
   /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
   | fixedPreventAll
+  /-- Remove up to the incoming damage amount of one kind of counter from the source. -/
+  | counterPrevent (kind : CounterKind) (available : Nat)
   /-- Stage D: replace an event's outcome tag (CR 6.4.10e). -/
   | replaceOutcome (newTag : Nat)
 deriving DecidableEq, Repr
@@ -120,6 +123,8 @@ structure ReplacementState where
   usedIds : List Nat := []
   /-- Remaining amounts of damage shields used in this event (CR 6.4.10a). -/
   shieldRemainders : List (Nat × Nat) := []
+  /-- Counters that paid for prevention, committed before damage is dealt. -/
+  counterRemovals : List (ObjId × CounterKind × Nat) := []
   /-- Sources destroyed as part of Ward / Spellvoid prevention (CR 8.3.11, 8.3.21). -/
   destroyedSources : List ObjId := []
   /-- Sources marked to be destroyed at end of chain/turn by Quell (CR 8.3.19). -/
@@ -170,6 +175,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
   | .fixedPrevent _, .damage target _ dmg _ | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
+  | .counterPrevent _ available, .damage target _ dmg _ =>
+    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < min available dmg)
   | .replaceOutcome _, .damage _ _ _ _ => true
   | .replaceOutcome _, .clashOutcome _ _ => true
   | _, _ => false
@@ -214,6 +221,11 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
     { stUsed with event := .damage target kind (remaining dmg amt) tag }
   | .fixedPreventAll, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg dmg) tag }
+  | .counterPrevent counter available, .damage target kind dmg tag =>
+    let amount := min available dmg
+    { stUsed with
+      event := .damage target kind (remaining dmg amount) tag
+      counterRemovals := st.counterRemovals ++ [(e.source, counter, amount)] }
   | .replaceOutcome newTag, .damage target kind dmg _ =>
     { stUsed with event := .damage target kind dmg newTag }
   | .replaceOutcome newTag, .clashOutcome w _ =>

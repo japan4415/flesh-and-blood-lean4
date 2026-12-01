@@ -1,5 +1,8 @@
 module
 
+import FabCards.CRU
+meta import FabCards.CRU
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 
@@ -115,28 +118,21 @@ private def heroCopyScenario (lostLife : Nat) : Option Bool := do
 #guard heroCopyScenario 5 == some true
 #guard heroCopyScenario 16 == some true
 
--- CRU099 responds to the zone-change event and its destination object,
--- independently of the particular effect that put the card there (CR 3.3, 6.6).
-private def installBanishedItems (state : GameState) (events : List Event) :
-    Option GameState :=
-  events.foldlM (fun board event =>
-    match event with
-    | .moved _ id (.player owner .deck) (.player destination .banished) =>
-      let eligible := owner == payer && destination == payer &&
-        (board.obj? id).any (fun obj => !obj.faceDown) &&
-        (board.characteristics id).any (fun chars =>
-          chars.subtypes.contains .item &&
-          chars.supertypes.contains (.class_ .mechanologist) &&
-          chars.cost.any (fun cost => cost.resources <= 2))
-      if eligible then (moveObj board id (.player payer .permanent)).map Prod.fst else some board
-    | _ => some board) state
+private def resolveDollTrigger (state : GameState) : Option GameState := do
+  if state.pendingTriggers.isEmpty then return state
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
 
+private def resolveDeckMove (state : GameState) (event : Event) : Option GameState := do
+  let observed := queueRuleEventTriggers state [event]
+  let (ordering, _) ← (advance 64 { observed with pending := [.flushTriggers, .priority payer 0] } []).toOption
+  resolveDollTrigger ordering
+
+-- Data Doll triggers for the newly banished public object and works on repeated banishments.
 private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceUp : Bool) :
     Option Bool := do
-  let hero : CardDef :=
-    { id := ⟨"simulation-banish-observer-hero"⟩
-      front := { name := "Test hero", types := [.hero], subtypes := [.young]
-                 life := some 20, intellect := some 3 } }
+  let hero := FabCards.CRU.CRU_099
   let candidate : CardDef :=
     { id := ⟨"simulation-banish-item-candidate"⟩
       front := { name := "Test candidate", types := [.action]
@@ -155,7 +151,7 @@ private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceU
   let banishedZone := Zone.player payer .banished
   let arena := Zone.player payer .permanent
   let (banished, firstId) ← moveObj ready candidateId banishedZone .top (!faceUp)
-  let direct ← installBanishedItems banished [.moved candidateId firstId (.player payer origin) banishedZone]
+  let direct ← resolveDeckMove banished (.moved candidateId firstId (.player payer origin) banishedZone)
   let found := fromDeck && faceUp && mechanologist && item && cost <= 2
   let installedCorrectly (state : GameState) :=
     (state.zone arena).length == (if found then 1 else 0) &&
@@ -166,11 +162,11 @@ private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceU
   if !fromDeck || !faceUp then return installedCorrectly direct
   else
     let choosing ← runActions ready [⟨.player payer, .playCard attackId⟩]
-    let (paid, events) ← (step 64 choosing ⟨.player payer, .pickMay true⟩).toOption
-    let boosted ← installBanishedItems paid events
+    let (paid, _) ← (step 64 choosing ⟨.player payer, .pickMay true⟩).toOption
+    let boosted ← resolveDollTrigger paid
     let (withSecond, secondId) ← placeCard boosted payer .deck candidate
     let (nextBanished, nextId) ← moveObj withSecond secondId banishedZone
-    let again ← installBanishedItems nextBanished [.moved secondId nextId (.player payer .deck) banishedZone]
+    let again ← resolveDeckMove nextBanished (.moved secondId nextId (.player payer .deck) banishedZone)
     return installedCorrectly direct && installedCorrectly boosted &&
       again.intellectOf payer == 3 && endPhaseDrawFrames installed payer == [.draw payer 3] &&
       (again.zone arena).length == (if found then 2 else 0)

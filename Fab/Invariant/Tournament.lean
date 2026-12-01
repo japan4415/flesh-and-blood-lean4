@@ -861,14 +861,13 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
     (result : ReplacementState) (batch : ArcaneDamageBatch) (rest : List Frame) :
     let next := (finishArcaneBatch s p result batch rest).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
-  let board := damagePreventionBoard s result
   let prevention := settleDamagePrevention s result
   let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)
-  have destroyed := destroyManyObjs_ttr result.destroyedSources board
+  have costs := settleDamagePrevention_ttr s result
   have queued := queueRuleEventTriggers_fields prevention.1 prevention.2 (before := some s)
   have beforeDamage : prepared.turn = s.turn ∧ prepared.tournament = s.tournament ∧
       prepared.result = s.result :=
-    ⟨queued.1.trans destroyed.1, queued.2.1.trans destroyed.2.1, queued.2.2.trans destroyed.2.2⟩
+    ⟨queued.1.trans costs.1, queued.2.1.trans costs.2.1, queued.2.2.trans costs.2.2⟩
   dsimp only [prepared, prevention] at beforeDamage
   unfold finishArcaneBatch
   generalize hprevention : settleDamagePrevention s result = outcome at beforeDamage ⊢
