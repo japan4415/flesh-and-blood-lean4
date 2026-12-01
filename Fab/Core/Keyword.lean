@@ -163,6 +163,8 @@ inductive KeywordInst where
   | arcaneShelter (amount : Nat)
   /-- Spellvoid whose amount is printed as a variable. -/
   | spellvoidVariable
+  /-- Spellvoid with a value equal to the controller's chain links (CR 7.0.3c, 8.3.11). -/
+  | spellvoidControlledChainLinks
 deriving DecidableEq, Repr, Hashable
 
 end Fab

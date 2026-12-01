@@ -1735,6 +1735,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .discardChosen chooser eligible classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
   | .prim (.dealDamage kind .defendingHero amount) => .prim (.dealDamage kind (.seated p) amount)
+  | .dealArcaneThen .defendingHero amount reward => .dealArcaneThen (.seated p) amount reward
   | .prim (.putRandomHandCardsOnBottom .defendingHero count sampled) =>
     .prim (.putRandomHandCardsOnBottom (.seated p) count sampled)
   | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
@@ -1751,6 +1752,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.transferPermanent previous next filter draw chosen) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
+  | .prim (.stealPermanentForActionPhase .defendingHero filter chosen) =>
+    .prim (.stealPermanentForActionPhase (.seated p) filter chosen)
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
     .prim (.lookAtPrivateEquipmentOrArsenal (.seated p))
   | .prim (.inspectAndBanishFromHand .defendingHero permission) =>
@@ -2990,6 +2993,8 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
   | some .tookDamageThisTurn => s.tookDamage p
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
+  | some (.attackedWithNamedCardThisTurn name) => s.attackNamesThisTurn.contains (p, name)
+  | some (.hitsThisChainAtLeast minimum) => decide (minimum ≤ s.hitsByOnChain p)
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
@@ -3001,6 +3006,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
   | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)
+  | some (.playedSupertypeThisTurn tag) => s.supertypesPlayedThisTurn.contains (p, tag)
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
@@ -3057,6 +3063,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let chars ← s.characteristics source
     let .activated speed once cost allCosts condition goAgain effect ←
       (printedAndGrantedActivations s source)[index]? | none
+    let limit := effect.activationLimit.or (if once then some 1 else none)
     let isTap (entry : ExtraCostSpec) : Bool :=
       entry.cost == .tapSource || entry.cost == .tapHero
     let extra := allCosts.filter (!isTap ·)
@@ -3086,6 +3093,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let handDestination := if banishOther then some ActivationHandDestination.banishedFaceDown
       else if bottomHand then some .deckBottom else none
     let sourceAttacks := s.combat.any (fun chain => chain.links.any (·.attack == some source))
+    let requirementMet := if condition == some .sourceAttacking then sourceAttacks
+      else activationConditionMet s p condition
     let canReserveHand := handDestination.isNone || (!(s.zone (.player p .hand)).isEmpty &&
       (!bottomHand || (origin == .combatChain && sourceAttacks)))
     let destroy := bottomHand || extra == [{ cost := .destroySelf }]
@@ -3107,8 +3116,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         if n + 1 ≤ (permanentDestructionChoices s p filter).length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
     if !timely || !canReserveHand || chars.abilitiesLost || (!fromHand && chars.controller != p) ||
-        !activationConditionMet s p condition ||
-        (once && s.activatedThisTurn.contains (source, index)) ||
+        !requirementMet ||
+        limit.any (fun maximum => decide (maximum ≤ s.activatedThisTurn.count (source, index))) ||
         !tap.all (canPayTapCost s p) ||
         !(extra.isEmpty || handCost || banishOther || destroy || canRemove || arsenalCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome) ||
@@ -3140,9 +3149,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           let (body, declared) ← activationResolution? s p effect (if turnArsenalFaceUp then none else target)
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
+    some (speed, limit.isSome, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination))
-  let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
+  let (speed, tracksTurnLimit, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
@@ -3156,7 +3165,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, tracksTurnLimit,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
         tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents
@@ -3292,7 +3301,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let (paidSource, sourceEvents) ← payActivationSource handPaid payment
   let (paid, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
   let info := paid.layerMeta.getD layerId.n { controller := p }
-  let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
+  let uses := if payment.tracksTurnLimit then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
@@ -3772,7 +3781,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           let origin ← s.locate wid
           some {
             source := wid, index, origin, owner := weapon.owner, destroySource := false
-            oncePerTurn := false, removeCounters := count.map (·.2), isAction := true
+            tracksTurnLimit := false, removeCounters := count.map (·.2), isAction := true
             tapTarget := tap.map (fun _ => (p, wid)) }
         let layers := payment.elim s1.layerMeta fun cost =>
           s1.layerMeta.insert proxyId.n { controller := p, activationPayment := some cost }
@@ -4732,10 +4741,12 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       transcendedThisTurn := []
       arcaneDamageThisTurn := []
       heroDamageThisTurn := []
+      livingCardDamageDealersThisTurn := []
       lifeGainsThisTurn := []
       lifeLostThisTurn := []
       sharpenedThisTurn := []
       attacksThisTurn := []
+      attackNamesThisTurn := []
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []

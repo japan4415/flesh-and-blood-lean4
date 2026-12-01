@@ -15,6 +15,13 @@ open Fab FabCards.DYN.Meta
 /-- Steelbraid Buckler uses the standard off-hand defense and Temper rules. -/
 def DYN_027 : CardDef := { DYN_027_meta with status := .full }
 
+/-- Tearing Shuko strengthens the next Crouching Tiger its controller plays (CR 5.2.2, 6.2.3). -/
+def DYN_046 : CardDef :=
+  let tiger := { CardFilter.attackAction with nameIn := ["Crouching Tiger"] }
+  { WTR.draftCard DYN_046_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .grant (.nextCardPlayed tiger) (.addPower (.const 2)) .thisTurn } ] with status := .full }
+
 /-- Felling Swing increases one future axe attack. -/
 def fellingSwing (base : CardDef) (power : Nat) : CardDef :=
   let axe := { CardFilter.weaponAttack with subtypes := [.axe] }
@@ -565,6 +572,7 @@ def DYN_187_B : CardDef := { runicReaping DYN_187_B_meta 1 with status := .full 
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_046,
   DYN_176_R, DYN_177_Y, DYN_178_B, DYN_182_R, DYN_183_Y, DYN_184_B, DYN_185_R, DYN_186_Y, DYN_187_B,
   DYN_122_B, DYN_155_Y,
   DYN_214,

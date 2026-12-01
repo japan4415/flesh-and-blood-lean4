@@ -10,9 +10,11 @@ const zones = {
 const actionLabels = {
   first: "先攻", equip: "装備する", deck: "デッキに入れる", ready: "デッキを確定",
   fill: "30枚まで自動で入れる", pass: "パス", play: "プレイ", instant: "インスタントでプレイ",
+  "play-left": "左面をプレイ", "play-right": "右面をプレイ", meld: "両面をプレイ",
   attack: "攻撃", ability: "能力", defend: "防御", defendDone: "防御を確定", pitch: "ピッチ",
   cancel: "プレイを取り消す", mode: "モード", heroTarget: "ヒーローを対象にする",
   weaponTarget: "武器を対象にする", objectTarget: "対象にする",
+  returnToHand: "持ち主の手札に戻す", takeItem: "このフェイズ中は自分がコントロールする",
   yes: "実行する", no: "見送る", resources: "追加リソース",
   handToDeck: "デッキに戻す", discard: "捨てる", select: "選ぶ", confirm: "選択を確定",
   handCost: "コストに使う", graveCost: "コストで追放する", top: "山札の上へ", bottom: "山札の下へ",

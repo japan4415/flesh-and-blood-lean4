@@ -261,6 +261,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   nonAttackActionsThisTurn : s1.nonAttackActionsThisTurn = s2.nonAttackActionsThisTurn
   /-- Publicly played card names from this turn are the same. -/
   cardNamesPlayedThisTurn : s1.cardNamesPlayedThisTurn = s2.cardNamesPlayedThisTurn
+  /-- Supertypes of publicly played cards agree. -/
+  supertypesPlayedThisTurn : s1.supertypesPlayedThisTurn = s2.supertypesPlayedThisTurn
+  /-- The names and controllers of attacks that became attacking agree. -/
+  attackNamesThisTurn : s1.attackNamesThisTurn = s2.attackNamesThisTurn
   /-- Same public history of paid attack action cards. -/
   attackActionCardsPlayedThisTurn : s1.attackActionCardsPlayedThisTurn = s2.attackActionCardsPlayedThisTurn
   /-- Same public weapon hit history. -/
@@ -868,6 +872,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, h.combat, infected]
       | tookDamageThisTurn =>
         simp only [activationConditionMet, GameState.tookDamage, h.heroDamageThisTurn]
+      | hitsThisChainAtLeast _ =>
+        have hits : s1.hitsByOnChain p = s2.hitsByOnChain p := by
+          simp only [GameState.hitsByOnChain, h.combat]
+        simp [activationConditionMet, hits]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | zoneCountGe player zone filter count =>
@@ -879,6 +887,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         | simp only [activationConditionMet, hasWeaponHitThisTurn, h.weaponAttackersThisTurn,
             h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
             h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn, h.cardNamesPlayedThisTurn,
+            h.supertypesPlayedThisTurn, h.attackNamesThisTurn,
             h.drewCardThisTurn,
             h.instantsEnteredGraveyardThisTurn,
             GameState.hasSharpenedSword, h.sharpenedThisTurn, GameState.defenseReactionPlayedOnLink, h.combat]
@@ -1255,6 +1264,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       cardsEnteredBanishedThisTurn := rfl, drewCardThisTurn := rfl, instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
+      supertypesPlayedThisTurn := rfl, attackNamesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
         have hne : z ≠ .player q .deck := by
@@ -1330,6 +1340,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       cardsEnteredBanishedThisTurn := rfl, drewCardThisTurn := rfl, instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
+      supertypesPlayedThisTurn := rfl, attackNamesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
         have hnez : z ≠ .player q .hand := by

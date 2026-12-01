@@ -340,6 +340,8 @@ inductive Condition where
   | missedDefendingHeroOnChain
   /-- This source is an attacking or defending card on the open combat chain (CR 7.0.4, 7.0.5). -/
   | sourceAttackingOrDefending
+  /-- This source is an attacking card on the open combat chain (CR 7.2.2). -/
+  | sourceAttacking
   /-- The source is still attacking with at least this many live defending cards (CR 7.0.5). -/
   | sourceDefendedByAtLeast (minimum : Nat)
   /-- At least one card from hand is still defending this source's link (CR 7.0.5). -/
@@ -420,12 +422,20 @@ inductive Condition where
   | weaponHitThisTurn
   /-- The source's controller was actually dealt damage this turn (CR 8.5.3). -/
   | tookDamageThisTurn
+  /-- The controller's hero was dealt positive arcane damage this turn. -/
+  | tookArcaneDamageThisTurn
+  /-- The controller dealt positive damage to a hero or living card this turn. -/
+  | dealtAnyDamageThisTurn
   /-- The source attack's controller dealt damage to its defending hero this turn (CR 7.2.3b). -/
   | dealtDamageToDefendingHeroThisTurn
   /-- The controller has attacked with a weapon this turn. -/
   | attackedWithWeaponThisTurn
   /-- The controller has attacked with an attack action card this turn. -/
   | attackedWithActionCardThisTurn
+  /-- The controller attacked with an object of this name during the current turn. -/
+  | attackedWithNamedCardThisTurn (name : String)
+  /-- The controller has hit the required number of times on the open combat chain. -/
+  | hitsThisChainAtLeast (minimum : Nat)
   /-- At least one weapon attacked this turn, regardless of controller. -/
   | anyWeaponAttackedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/

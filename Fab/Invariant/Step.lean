@@ -454,7 +454,7 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     | .attackProxy _ _ => true
     | _ => false
   let info := paid.layerMeta.getD layerId.n { controller := p }
-  let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
+  let uses := if payment.tracksTurnLimit then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
   let base := { activated with activatedThisTurn := uses }

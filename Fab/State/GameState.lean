@@ -49,8 +49,8 @@ structure ActivationPayment where
   owner : PlayerId
   /-- Whether paying for the ability requires destroying its source. -/
   destroySource : Bool
-  /-- Whether a successful payment counts toward a once-per-turn limit. -/
-  oncePerTurn : Bool
+  /-- Whether a successful payment counts toward the activation's turn limit. -/
+  tracksTurnLimit : Bool
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
   /-- Whether the announced ability is an Action (CR 8.1.1). -/
@@ -288,12 +288,16 @@ structure BoardSnapshot where
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who actually dealt damage to living cards other than heroes this turn. -/
+  livingCardDamageDealersThisTurn : List PlayerId := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
   lifeLostThisTurn : List PlayerId := []
   /-- Saved turn attack history, including attacks that did not hit. -/
   attacksThisTurn : List PlayerId := []
+  /-- Attack names and their controllers when the attacks entered the chain this turn. -/
+  attackNamesThisTurn : List (PlayerId × String) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -418,12 +422,16 @@ structure GameState where
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
+  /-- Players who actually dealt damage to living cards other than heroes this turn. -/
+  livingCardDamageDealersThisTurn : List PlayerId := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
   lifeLostThisTurn : List PlayerId := []
   /-- Players who attacked this turn, with one entry per attack. -/
   attacksThisTurn : List PlayerId := []
+  /-- Attack names and their controllers when the attacks entered the chain this turn. -/
+  attackNamesThisTurn : List (PlayerId × String) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -847,9 +855,11 @@ def snapshot (s : GameState) : BoardSnapshot :=
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
+    livingCardDamageDealersThisTurn := s.livingCardDamageDealersThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
+    attackNamesThisTurn := s.attackNamesThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
@@ -905,9 +915,11 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     heroDamageThisTurn := snap.heroDamageThisTurn
+    livingCardDamageDealersThisTurn := snap.livingCardDamageDealersThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
+    attackNamesThisTurn := snap.attackNamesThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
@@ -1029,6 +1041,12 @@ def liveChainLinkChars (s : GameState) (link : ChainLink) : Option DerivedChars 
 /-- Read the link's supertype from the attack or its final available snapshot (CR 7.0.3c). -/
 def linkHasSupertype (s : GameState) (link : ChainLink) (supertype : Supertype) : Bool :=
   ((s.liveChainLinkChars link).map (·.supertypes) |>.getD link.attackLki.supertypes).contains supertype
+
+/-- Count the controller's attack and independent dagger hits on the open combat chain. -/
+def hitsByOnChain (s : GameState) (controller : PlayerId) : Nat :=
+  ((s.combat.map (·.links)).getD []).foldl (fun total link =>
+    total + link.flickedDaggerHitters.count controller +
+      (if link.attacker == controller && link.hit then 1 else 0)) 0
 
 /-- Count controlled links of a particular supertype on the open chain (CR 7.0.3c). -/
 def controlledChainLinkCount (s : GameState) (controller : PlayerId) (supertype : Supertype) : Nat :=

@@ -513,9 +513,31 @@ def PEN_096 : CardDef :=
   { WTR.draftCard PEN_096_meta
       [.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.addDefense (.const 1))] with status := .full }
 
+/-- Read this equipment's variable Spellvoid when preparing arcane damage (CR 8.3.11). -/
+def PEN_030 : CardDef := { PEN_030_meta with
+  front := { PEN_030_meta.front with keywords := [.arcaneBarrier 1, .spellvoidControlledChainLinks] }
+  status := .full }
+
+/-- Double Cross Strap provides a resource after two hits by its controller (CR 5.2.2, 7.5.4). -/
+def PEN_031 : CardDef := { WTR.draftCard PEN_031_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.hitsThisChainAtLeast 2)) false {
+      body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
+
+/-- Sigil of Voltaris targets independently on entry and departure (CR 6.6.5, 6.6.6a). -/
+def PEN_237_B : CardDef :=
+  let damage : EffectDef := {
+    targets := [{ kind := .hero }]
+    body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) }
+  { WTR.draftCard PEN_237_B_meta [
+      .triggered .onEnterArena false none none damage,
+      .triggered .onLeaveArena false none none damage,
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_030, PEN_031, PEN_237_B,
   PEN_018, PEN_096,
   PEN_066_B, PEN_106,
   PEN_108,

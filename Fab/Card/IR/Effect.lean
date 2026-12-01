@@ -566,6 +566,10 @@ inductive Prim where
   | returnDefendingCardToHand (f : CardFilter)
   /-- Return the defending card picked during resolution. -/
   | returnChosenDefendingCard (id : ObjId)
+  /-- Choose an installed permanent you control and return it to its owner's hand (CR 8.5.30). -/
+  | returnControlledPermanentToHand (filter : CardFilter)
+  /-- Take control of a matching permanent until the action phase ends (CR 6.3.2b). -/
+  | stealPermanentForActionPhase (previous : PlayerRef) (filter : CardFilter) (chosen : Option ObjId := none)
   /-- Search `p`'s deck for up to `maxCount` cards matching `f`, move to `dst`, optionally reveal,
   and normally shuffle; optionally allow playing the banished card for `playableDuration`. -/
   | searchDeck (p : PlayerRef) (f : CardFilter) (maxCount : Option Nat) (dst : ZoneRef)
@@ -782,6 +786,8 @@ inductive Effect where
   continuation unless the effect supplies a fallback value. -/
   | bindRevealTopPitch (p : PlayerRef) (bindVar : VarId) (cont : Effect)
       (fallbackPitch : Option Nat := none)
+  /-- Deal arcane damage, then resolve the reward only if that damage was dealt (CR 8.5.3). -/
+  | dealArcaneThen (target : PlayerRef) (amount : NumExpr) (reward : Effect)
   /-- Trigger this body each time the controller boosts later in the same turn (CR 6.6.3, 8.3.9). -/
   | onBoostThisTurn (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
@@ -796,7 +802,7 @@ inductive Effect where
   | discardTopOfHand (p : PlayerRef) (f : CardFilter) (ifMatches otherwise : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
-  /-- Choose and banish a card from a player's hand or arsenal, then branch on its face. -/
+  /-- Banish a chosen card from hand or arsenal, or a matching card from graveyard, then branch on its face. -/
   | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
       (ifMatches otherwise : Effect)
   /-- The chooser selects a matching permanent controlled by the specified player (CR 1.8.6, 8.5.4). -/
@@ -1036,6 +1042,7 @@ mutual
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
+  | .dealArcaneThen _ _ _ => true
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
@@ -1088,6 +1095,8 @@ structure EffectDef where
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
   handCardInsteadOfResources : Bool := false
+  /-- Override the default usage limit of an activated ability when the printed limit is greater than one. -/
+  activationLimit : Option Nat := none
   /-- After paying X, shuffle X matching target cards from the controller's graveyard,
   then resolve the attached effect. The targets are declared when the trigger is stacked. -/
   onPayX : Option (CardFilter × Effect) := none

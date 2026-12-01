@@ -35,12 +35,33 @@ test("resolves API card identifiers and keeps the main deck ahead of sideboard c
     { identifier: "snatch-red", total: 2, sideboardTotal: 1 },
     { identifier: "pummel-yellow", total: 2 },
   ] }), "WTR_039 WTR_167_R WTR_207_Y WTR_207_Y WTR_167_R");
+  assert.equal(importer.fromApi({ cards: [
+    { identifier: "aurora", total: 1 },
+    { identifier: "burn-up-shock-red", total: 2 },
+  ] }), "AUR_001 ROS_012_R ROS_012_R");
 });
 
-test("reports ambiguous or unimplemented cards and invalid URLs", () => {
+test("reports ambiguous or unknown cards and invalid URLs", () => {
   assert.equal(fabraryDeckId("Hero: Bravo\n2x Snatch"), undefined);
   assert.throws(() => importer.fromText("Hero: Bravo\n2x Snatch"), /色または収録番号/);
-  assert.throws(() => importer.fromText("Hero: Bravo\n2x Bittering Thorns (red)"), /未対応/);
+  assert.throws(() => importer.fromText("Hero: Bravo\n2x Unknown Card"), /未対応/);
   assert.throws(() => fabraryDeckId(share.replace("fabrary.net", "fabrary.net.invalid")), /共有URL/);
   assert.equal(fabraryDeckId(`${share}?matchupId=example`), "01M8K0MGYM9H8P30T31X8DFMYT");
+});
+
+test("imports the registered Aurora and Ira pools with their original printing numbers", () => {
+  function loadPool(name) {
+    const location = new URL(`../data/decks/${name}-silver-age.txt`, import.meta.url);
+    return importer.fromText(readFileSync(location, "utf8")).split(" ");
+  }
+  const aurora = loadPool("aurora");
+  const ira = loadPool("ira");
+  assert.equal(aurora[0], "AUR_001");
+  assert.equal(ira[0], "IRA_001");
+  assert.equal(aurora.length, 54);
+  assert.equal(ira.length, 56);
+  assert.equal(aurora.filter((id) => id === "ROS_012_R").length, 2);
+  assert.equal(ira.filter((id) => id === "ASR_022_B").length, 2);
+  assert.equal(ira.filter((id) => id === "IRA_007_R").length, 2);
+  assert.ok(!aurora.includes("OMN_203") && !ira.includes("DYN_065"));
 });

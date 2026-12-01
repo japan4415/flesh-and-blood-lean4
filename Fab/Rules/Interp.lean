@@ -387,6 +387,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.zone .combatChain).contains src &&
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
+  | .sourceAttacking => s.combat.any (fun chain => chain.links.any (·.attack == some src))
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
   | .sourceDefendedByHandCard =>
     s.combat.any fun chain => chain.links.any fun link =>
@@ -437,6 +438,14 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     discarded.any (cardFaceMatches filter)
   | .weaponHitThisTurn => hasWeaponHitThisTurn s ctrl
   | .tookDamageThisTurn => s.tookDamage ctrl
+  | .tookArcaneDamageThisTurn =>
+    s.arcaneDamageThisTurn.any fun damage =>
+      damage.target == ctrl && damage.permanentTarget.isNone && damage.amount > 0
+  | .dealtAnyDamageThisTurn =>
+    s.heroDamageThisTurn.any (fun (origin, _) => origin == some ctrl) ||
+      s.livingCardDamageDealersThisTurn.contains ctrl
+  | .attackedWithNamedCardThisTurn name => s.attackNamesThisTurn.contains (ctrl, name)
+  | .hitsThisChainAtLeast minimum => decide (minimum ≤ s.hitsByOnChain ctrl)
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
   | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
   | .attackedWithActionCardThisTurn => s.attackCardAttackersThisTurn.contains ctrl
@@ -1452,7 +1461,9 @@ def recordFlickHit (s : GameState) (controller victim : PlayerId) (dagger : ObjI
   let hit := decide (0 < amount)
   { s with
     combat := if hit then s.combat.map (fun chain => chain.updateActiveLink fun link =>
-      { link with flickedDaggerHits := dagger :: link.flickedDaggerHits }) else s.combat
+      { link with
+        flickedDaggerHits := dagger :: link.flickedDaggerHits
+        flickedDaggerHitters := controller :: link.flickedDaggerHitters }) else s.combat
     weaponHitsThisTurn := if hit then dagger :: s.weaponHitsThisTurn else s.weaponHitsThisTurn
     markedPlayers := if hit && controller != victim then s.markedPlayers.filter (· != victim)
       else s.markedPlayers }
@@ -1617,8 +1628,12 @@ def arcaneBarrierEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat 
 /-- Spellvoid offers destruction of its source instead of a resource payment (CR 8.3.11). -/
 def spellvoidEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0) :
     List ReplacementEffect :=
+  let controlled := ((s.combat.map (·.links)).getD []).countP fun link =>
+    ((s.liveChainLinkChars link).map (·.controller)).getD link.attackLki.controller == p
   arenaKeywordPrevention s p firstAvailableId fun
     | .spellvoid (n + 1) => some (.spellvoidPrevent (n + 1))
+    | .spellvoidControlledChainLinks =>
+      if controlled > 0 then some (.spellvoidPrevent controlled) else none
     | _ => none
 
 /-- Collect the affected hero's printed Quell effects for any damage kind (CR 8.3.19). -/
@@ -2409,7 +2424,8 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     reactionCardPlayers := link.reactionCardPlayers
     instantCardPlayers := link.instantCardPlayers
     pendingWagers := link.pendingWagers
-    flickedDaggerHits := link.flickedDaggerHits }
+    flickedDaggerHits := link.flickedDaggerHits
+    flickedDaggerHitters := link.flickedDaggerHitters }
   let defenseEffects := effects.map fun effect =>
     if effect.target == .attackDefenders oldAttack then { effect with target := .attackDefenders current }
     else effect
@@ -2417,6 +2433,7 @@ def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainL
     combat := some (chain.updateActiveLink fun _ => replacement)
     activeEffects := defenseEffects
     attacksThisTurn := link.attacker :: s.attacksThisTurn
+    attackNamesThisTurn := insertUnique (link.attacker, replacement.attackLki.name) s.attackNamesThisTurn
     attackCardAttackersThisTurn := insertUnique link.attacker s.attackCardAttackersThisTurn }
 
 /-- The current attack stops existing when its proxy is cleared (CR 1.4.3, 7.0.4a). -/
@@ -2749,6 +2766,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           else s.arcaneDamageThisTurn
         let settled := { hit with
           arcaneDamageThisTurn := history
+          livingCardDamageDealersThisTurn := if amount > 0 then insertUnique ctrl s.livingCardDamageDealersThisTurn
+            else s.livingCardDamageDealersThisTurn
           activeReplacements := keepDamageReplacements hit.activeReplacements damage }
         (settled, [.damageDealtToLivingCard id kind amount], [])
   | .amp player amount =>
@@ -3395,6 +3414,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if choices.isEmpty then (s, [], [])
     else (s, [], [.chooseModal ctrl src false env
       (.nop :: choices.map (fun id => .prim (.returnChosenDefendingCard id)))])
+  | .returnControlledPermanentToHand filter =>
+    let choices := (permanentDestructionChoices s ctrl filter).map fun id =>
+      Effect.prim (.moveCard (.declared id) .hand .top false)
+    (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env choices])
+  | .stealPermanentForActionPhase previous filter chosen =>
+    let giving := evalPlayerRef s ctrl previous
+    let candidates := transferCandidates s giving ctrl filter
+    match chosen with
+    | none =>
+      let modes := candidates.map fun id =>
+        Effect.prim (.stealPermanentForActionPhase (.seated giving) filter (some id))
+      (s, [], if modes.isEmpty then [] else [.chooseModal ctrl src false env modes])
+    | some id =>
+      if candidates.contains id then
+        let control : ContinuousEffect :=
+          { id := s.nextTimestamp, source := src, controller := ctrl, target := .obj id, op := .setController ctrl,
+            duration := .thisActionPhase, timestamp := ⟨s.nextTimestamp⟩ }
+        ({ s with activeEffects := control :: s.activeEffects, nextTimestamp := s.nextTimestamp + 1 },
+          [.changedControl id giving ctrl], [])
+      else (s, [], [])
   | .returnChosenDefendingCard id =>
     match s.combat.bind CombatChain.activeLink? with
     | none => (s, [], [])
@@ -4226,6 +4265,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | returnDefendingCardToHand f =>
     unfold execPrim; dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | returnControlledPermanentToHand _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | stealPermanentForActionPhase previous filter chosen =>
+    cases chosen with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      unfold execPrim; dsimp only
+      split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | returnChosenDefendingCard id =>
     unfold execPrim; dsimp only
     cases s.combat.bind CombatChain.activeLink? with
@@ -4842,6 +4889,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | returnDefendingCardToHand f =>
     unfold execPrim; dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
+  | returnControlledPermanentToHand _ => exact ⟨rfl, rfl, id⟩
+  | stealPermanentForActionPhase previous filter chosen =>
+    cases chosen with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some target =>
+      unfold execPrim; dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
   | returnChosenDefendingCard did =>
     unfold execPrim; dsimp only
     cases s.combat.bind CombatChain.activeLink? with
@@ -5424,6 +5478,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ banished with
         pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [cont] ::
           .run ctrl src fromArsenal env more :: rest }, events)
+  | .dealArcaneThen target amount reward :: more =>
+    let previous := s.arcaneDamageFrom src
+    let damage := Effect.prim (.dealDamage .arcane target amount)
+    let follow := Effect.ifThen (.sourceDealtArcaneAtLeast (previous + 1)) reward .nop
+    ({ s with pending := .run ctrl src fromArsenal env (damage :: follow :: more) :: rest }, [])
   | .onCombatClose body :: more =>
     let registered := registerDelayedEffect s ctrl src .combatClose body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -5459,9 +5518,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ s with pending := extra ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
   | .banishChosen pref zone optional classify ifMatches otherwise :: more =>
     let player := evalPlayerRef s ctrl pref
-    let candidates := if zone == .hand || zone == .arsenal then
-        ((zoneOfRef player zone).map s.zone).getD []
-      else []
+    let candidates := match zone with
+      | .hand | .arsenal => ((zoneOfRef player zone).map s.zone).getD []
+      | .graveyard => (s.zone (.player player .graveyard)).filter fun id =>
+        (s.objectFace? id).any (cardFaceMatches classify)
+      | _ => []
     let follow := if candidates.isEmpty then [] else
       let choice : DeckSearchChoice :=
         { destination := .player player .banished, reveal := false, mayFail := optional,
@@ -5524,6 +5585,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
+    | dealArcaneThen _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
@@ -5564,6 +5626,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
+    | dealArcaneThen _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
@@ -5605,6 +5668,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
+    | dealArcaneThen _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
@@ -5649,6 +5713,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
+    | dealArcaneThen _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _

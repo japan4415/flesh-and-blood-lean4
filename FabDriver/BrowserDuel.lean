@@ -72,7 +72,16 @@ def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (
   let game ← GameState.initialDraft draft (a, first) (b, second) MatchState.swissBo1.gameConfig.ruleSet
   chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
 
-private def actionPreview : ActionKind → String × Option ObjId × String
+private def modePreview (s : GameState) (index : Nat) : String × Option ObjId × String :=
+  match s.pending.head? with
+  | some (.chooseModal _ _ _ _ modes _) =>
+    match modes[index]? with
+    | some (.prim (.moveCard (.declared id) .hand .top false)) => ("returnToHand", some id, "")
+    | some (.prim (.stealPermanentForActionPhase _ _ (some id))) => ("takeItem", some id, "")
+    | _ => ("mode", none, toString (index + 1))
+  | _ => ("mode", none, toString (index + 1))
+
+private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
   | .loadoutToDeck id => ("deck", some id, "")
@@ -80,7 +89,9 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .pass => ("pass", none, "")
   | .playCard id instant mode =>
     let title := match mode with
-      | .left => if instant then "instant" else "play"
+      | .left =>
+        if (s.cardDefOf? id).any (·.splitRight.isSome) then "play-left"
+        else if instant then "instant" else "play"
       | .right => "play-right"
       | .both => "meld"
     (title, some id, "")
@@ -92,7 +103,7 @@ private def actionPreview : ActionKind → String × Option ObjId × String
   | .defendDone => ("defendDone", none, "")
   | .pitchCard id => ("pitch", some id, "")
   | .cancelPlay => ("cancel", none, "")
-  | .pickMode idx => ("mode", none, toString (idx + 1))
+  | .pickMode idx => modePreview s idx
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")
   | .pickObjectTarget id => ("objectTarget", some id, "")
@@ -210,7 +221,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
         let card ← obj.kind.cardId?
         return (id, card))
     let moves := actions.zipIdx.map fun (action, index) =>
-      let (kind, obj, info) := actionPreview action.kind
+      let (kind, obj, info) := actionPreview s action.kind
       let id := (obj.map (toString ∘ (·.n))).getD "-"
       let card := ((obj.bind fun id => known.lookup id).map (·.val)).getD "-"
       String.intercalate "\t" ["a", toString index, kind, id, card, info]

@@ -382,7 +382,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | dealArcaneThen _ _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
     | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _ =>
@@ -782,7 +782,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     | .attackProxy _ _ => true
     | _ => false
   let info := paid.layerMeta.getD layerId.n { controller := p }
-  let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
+  let uses := if payment.tracksTurnLimit then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
   let base := { activated with activatedThisTurn := uses }

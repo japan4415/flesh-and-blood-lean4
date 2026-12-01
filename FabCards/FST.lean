@@ -3,12 +3,32 @@ module
 public import FabCards.FST.Meta
 public import FabCards.WTR
 public import FabCards.TCC
+public import FabCards.ELE
 
 @[expose] public section
 
 namespace FabCards.FST
 
 open Fab FabCards.FST.Meta
+
+/-- Aurora can create an Embodiment of Lightning after playing a Lightning card (CR 5.2.2). -/
+def AUR_001 : CardDef := { WTR.draftCard AUR_001_meta [
+    .activated .instant true { resources := 2 } [] (some (.playedSupertypeThisTurn (.talent .lightning)))
+      false { body := .prim (.createToken .controller ELE.ELE_110.id 1) } ] with status := .full }
+
+/-- Star Fall's attacks gain power and Go Again from the controller's Lightning plays (CR 1.4.3a). -/
+def AUR_002 : CardDef :=
+  let lightning := some (Condition.playedSupertypeThisTurn (.talent .lightning))
+  { WTR.draftCard AUR_002_meta [
+      .activated .action true { actionPoints := 1, resources := 1 } [] none false {
+        body := .prim .weaponAttack },
+      .static_ lightning .self_ (.addPower (.const 1)),
+      .static_ lightning .self_ (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Static Shock's Lightning Flow ability deals damage to the hero it hit (CR 7.5.4). -/
+def AUR_012_R : CardDef := { WTR.draftCard AUR_012_R_meta [
+    .triggered .onHitHero false none (some (.playedSupertypeThisTurn (.talent .lightning))) {
+      body := .prim (.dealDamage .arcane .defendingHero (.const 1)) } ] with status := .full }
 
 /-- Fry, red, uses printed Go Again. -/
 def AUR_008_R : CardDef := { AUR_008_R_meta with status := .full }
@@ -79,6 +99,7 @@ def TER_025_B : CardDef := { seedsOfStrength TER_025_B_meta 1 with status := .fu
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  AUR_001, AUR_002, AUR_012_R,
   TER_008_R, TER_014_Y, TER_011_R, TER_015_Y, TER_012_R, TER_016_Y, TER_018_Y, TER_025_B,AUR_008_R, AUR_014_R, AUR_016_Y, AUR_021_Y, AUR_023_Y, TER_020_Y, TER_026_B, TER_027_B]
 
 /-- Logical cards first printed in the two 1st Strike decks. -/

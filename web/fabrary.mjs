@@ -87,9 +87,9 @@ export function createFabraryImporter(catalog) {
         rows.push({ name: hero[1], total: 1 });
         continue;
       }
-      const heading = /^(?:(?:starting )?(?:main |side)?deck(?: cards)?|(?:arena|inventory|sideboard|equipment|weapons?|tokens?|maybeboard|hero|heroes)(?: cards)?)(?: \(\d+\))?:?$/i.exec(line);
+      const heading = /^(?:(?:starting )?(?:main |side)?deck(?: cards)?|(?:arena|inventory|sideboard|equipment|weapons?|tokens?|extras?|maybe(?:board)?|hero|heroes)(?: cards)?)(?: \(\d+\))?:?$/i.exec(line);
       if (heading) {
-        section = /^(tokens?|maybeboard)/i.test(line) ? "ignore"
+        section = /^(tokens?|extras?|maybe(?:board)?)/i.test(line) ? "ignore"
           : /^(inventory|sideboard|side ?deck)/i.test(line) ? "sideboard" : "main";
         continue;
       }

@@ -37,7 +37,7 @@ private def readyMentor (state : GameState) (mentor : CardDef) (count : Nat) (re
   let chosen ← runActions offered [⟨.player payer, .pickMay reveal⟩]
   let pay : ActivationPayment :=
     { source := id, index := 0, origin := .player payer .arsenal, owner := payer
-      destroySource := false, oncePerTurn := false
+      destroySource := false, tracksTurnLimit := false
       turnArsenalFaceUp := some (payer, id) }
   let (turned, events) ← if reveal then payActivationSource chosen pay
     else some (chosen, [])
