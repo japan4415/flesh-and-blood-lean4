@@ -184,49 +184,50 @@ private def optAndReturnScenario (previousWizard : Bool) : Option Bool := do
 
 -- CRU164 permits a cheap instant card on the stack and removes that exact
 -- object before any of its resolution instructions (CR 5.1, 5.3, 8.5).
-private def negateCheapInstant (state : GameState) (target : ObjId) : Option GameState := do
-  let chars ← state.characteristics target
-  let obj ← state.obj? target
-  if !(state.zone .stack).contains target || !chars.types.contains .instant ||
-      !chars.cost.any (fun cost => cost.resources <= 1) then none
-  else
-    let (moved, _) ← moveObj state target (.player obj.owner .graveyard)
-    return { moved with layerMeta := moved.layerMeta.erase target.n }
-
-private def negateScenario (cost : Nat) : Option Bool := do
-  let target := spell "Test instant target" .instant cost (.prim (.gainLife .controller (.const 3)))
-  let cancel := spell "Test instant counter" .instant 1 .nop
+private def negateScenario (cost : Nat) (usesX : Bool := false) : Option Bool := do
+  let base := spell "Test instant target" .instant (if usesX then 0 else cost)
+    (.prim (.gainLife .controller (.const 3)))
+  let target := { base with front := { base.front with xCostFactor := if usesX then 1 else 0 } }
+  let cancel := CRU_164_B
   let initial := (wizardBoard [target, cancel]).setPool opponent { resources := 2 }
   let current := { initial with pending := [.priority opponent 0] }
   let (withCounter, cancelId) ← placeInHand current payer cancel
   let (ready, targetId) ← placeInHand withCounter opponent target
-  let announced ← runActions ready [⟨.player opponent, .playCard targetId⟩, ⟨.player opponent, .pass⟩]
+  let declaration : List Action := if usesX then
+    [⟨.player opponent, .pickVariableResources (some cost)⟩] else []
+  let announced ← runActions ready
+    (⟨.player opponent, .playCard targetId⟩ :: declaration ++ [⟨.player opponent, .pass⟩])
   let layer ← (announced.zone .stack).head?
   let uncanceled ← runActions announced [⟨.player payer, .pass⟩]
+  let cast : Action := ⟨.player payer, .playCard cancelId⟩
   if cost > 1 then
-    return (negateCheapInstant announced layer).isNone && uncanceled.lifeOf opponent == 33
+    return !(legalActions announced).contains cast && (runActions announced [cast]).isNone &&
+      uncanceled.lifeOf opponent == 33
   else
-    let response ← runActions announced (⟨.player payer, .playCard cancelId⟩ :: passBoth)
-    let countered ← negateCheapInstant response layer
-    let finished ← runActions countered passBoth
-    return (negateCheapInstant ready targetId).isNone &&
+    let choose ← runActions announced [cast]
+    let pick : Action := ⟨.player payer, .pickObjectTarget layer⟩
+    let finished ← runActions choose (pick :: passBoth)
+    return !canPlayCard ready payer cancelId && (legalActions choose).contains pick &&
       (uncanceled.lifeOf opponent == 33) && finished.lifeOf opponent == 30 &&
       (finished.zone .stack).isEmpty && (finished.poolOf payer).resources == 5 &&
+      (finished.layerMeta.get? layer.n).isNone &&
       ((finished.zone (.player opponent .graveyard)).any fun id =>
         (finished.cardDefOf? id).any (·.id == target.id))
 
 #guard negateScenario 0 == some true
 #guard negateScenario 1 == some true
 #guard negateScenario 2 == some true
+#guard negateScenario 1 true == some true
+#guard negateScenario 2 true == some true
 
 private def negateNonInstantScenario : Option Bool := do
   let target := spell "Test action played at instant timing" .action 0 .nop
-  let (ready, id) ← placeInHand (wizardBoard [target]) payer target
+  let (withCounter, counterId) ← placeInHand (wizardBoard [target, CRU_164_B]) payer CRU_164_B
+  let (ready, id) ← placeInHand withCounter payer target
   let allowed := applyChainLinkMod ready payer id [] (.player .controller)
     (.nextCardAsInstant wizardAction) .thisTurn
   let announced ← runActions allowed [⟨.player payer, .playCard id true⟩]
-  let layer ← (announced.zone .stack).head?
-  return (negateCheapInstant announced layer).isNone
+  return !canPlayCard announced payer counterId
 
 #guard negateNonInstantScenario == some true
 

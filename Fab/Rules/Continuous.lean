@@ -114,6 +114,8 @@ structure DerivedChars where
   life : Option Int := none
   /-- Whether power modifications are locked by a Stage 8 restriction (CR 1.0.1a, 6.3.3). -/
   powerLocked : Bool := false
+  /-- Restrictions prevent gains while still allowing reductions and base power changes. -/
+  powerGainForbidden : Bool := false
   /-- Whether printed/granted abilities were stripped by a Stage 6 effect (CR 6.3.2f). -/
   abilitiesLost : Bool := false
 deriving DecidableEq, Repr
@@ -176,6 +178,10 @@ inductive EffectOp where
   | cantGainLife
   /-- Player restriction removes and prohibits Go Again during the affected action phase. -/
   | cantGainGoAgain
+  /-- Prevent power increases on attack action cards controlled by the affected player. -/
+  | cantGainAttackActionPower
+  /-- Restrict the affected player from playing attack actions up to a base power limit. -/
+  | prohibitAttackActionBasePowerLE (limit : Int)
   /-- The affected player can pay for this many more actions. -/
   | limitActions (remaining : Nat)
   /-- Restrict the player to card plays originating in arsenal. -/
@@ -251,10 +257,11 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
+  | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
-  | .lockPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
+  | .lockPower | .cantGainAttackActionPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
   | .addIntellect _ | .addPowerIfFewerDefenders _ _ => .stage8ModNumeric
 
@@ -263,7 +270,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
   | .discountPlayAttackingInfectedHero _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
-  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal
+  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainAttackActionPower
+  | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
@@ -309,7 +317,8 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
+  | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
@@ -321,15 +330,20 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
       | none => some { resources := v }
     { c with baseCost := newCost, cost := newCost }
   | .lockPower => { c with powerLocked := true }
+  | .cantGainAttackActionPower => { c with powerGainForbidden := true }
   | .mulPower factor =>
     if c.powerLocked then c
-    else { c with power := c.power.map (· * Int.ofNat factor) }
+    else { c with power := c.power.map fun power =>
+      let result := power * Int.ofNat factor
+      if c.powerGainForbidden then min power result else result }
   | .divPower divisor =>
     if c.powerLocked || divisor == 0 then c
-    else { c with power := c.power.map (· / Int.ofNat divisor) }
+    else { c with power := c.power.map fun power =>
+      let result := power / Int.ofNat divisor
+      if c.powerGainForbidden then min power result else result }
   | .addPower d =>
     if c.powerLocked then c
-    else { c with power := c.power.map (· + d) }
+    else { c with power := c.power.map (· + (if c.powerGainForbidden then min 0 d else d)) }
   | .addPowerIfFewerDefenders _ _ => c
   | .subPower d =>
     if c.powerLocked then c
@@ -455,9 +469,16 @@ abbrev EffectTarget.arsenalCard := EffectTarget.playTrackedCard
 /-- Track an existing arsenal bonus as the object is played. -/
 abbrev ContinuousEffect.followArsenalCard := ContinuousEffect.followPlayedCard
 
+/-- Suppress a positive adjustment while leaving reductions intact. -/
+def permittedPowerDelta (gainForbidden : Bool) (amount : Int) : Int :=
+  if gainForbidden then min 0 amount else amount
+
 /-- Whether `e` currently applies to `(c, oid)`. -/
 def ContinuousEffect.appliesTo (e : ContinuousEffect) (c : DerivedChars) (oid : ObjId) : Bool :=
-  e.target.matches c oid
+  match e.op, e.target with
+  | .cantGainAttackActionPower, .player player =>
+    c.controller == player && c.types.contains .action && c.subtypes.contains .attack
+  | _, _ => e.target.matches c oid
 
 /-- Strictly earlier timestamp comparison (breaking ties by `id`) (CR 6.3.3). -/
 def ContinuousEffect.earlierThan (a b : ContinuousEffect) : Bool :=
@@ -661,7 +682,7 @@ def applyStage (oid : ObjId) (effs : List ContinuousEffect) (st : EffectStage)
 def applyCounters (o : Object) (c : DerivedChars) : DerivedChars :=
   { c with
     power :=
-      if c.powerLocked then c.power
+      if c.powerLocked || c.powerGainForbidden then c.power
       else c.power.map (· + Int.ofNat o.plusPowerCounters)
     defense := c.defense.map (· - Int.ofNat o.minusDefenseCounters) }
 

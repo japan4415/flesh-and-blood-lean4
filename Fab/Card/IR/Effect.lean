@@ -922,6 +922,10 @@ inductive ContinuousMod where
   | loseAllAbilities
   /-- Affected objects lose and cannot gain Go Again (Spinal Crush). -/
   | cantGainGoAgain
+  /-- The affected player's attack action cards cannot gain power. -/
+  | cantGainAttackActionPower
+  /-- The affected player cannot play attack action cards with this much base power or less. -/
+  | prohibitAttackActionBasePowerLE (limit : Int)
   /-- Limit how many actions the affected player may play or activate. -/
   | limitActions (count : Nat)
   /-- The affected player may only play cards from their arsenal. -/

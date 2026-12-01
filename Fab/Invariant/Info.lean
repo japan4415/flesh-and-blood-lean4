@@ -236,6 +236,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   effectCostBanishedForCard : s1.effectCostBanishedForCard = s2.effectCostBanishedForCard
   /-- Same public declaration of which stack cards were played from arsenal. -/
   stackPlayFromArsenal : s1.stackPlayFromArsenal = s2.stackPlayFromArsenal
+  /-- Same publicly declared values of X for layers being played. -/
+  declaredCardX : s1.declaredCardX = s2.declaredCardX
   /-- Same public history of stack cards or attacks played from banished. -/
   playedCardFromBanished : s1.playedCardFromBanished = s2.playedCardFromBanished
   /-- Same color for each publicly charged additional cost. -/
@@ -533,7 +535,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.materialKeywords, h.cards]
   unfold GameState.characteristics
   rw [hmaterial, ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase, h.propertyStaticFace_eq,
-    h.visibleZones .stack rfl, h.arenaContents_eq, h.combat]
+    h.visibleZones .stack rfl, h.arenaContents_eq, h.combat, h.phase, h.active]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -686,10 +688,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
     unfold cardPlayLivingChoices
     simp only [h.livingCardChoices_eq]
-  have hmatching : matchesPublicCombatCard s1 = matchesPublicCombatCard s2 := by
-    funext filter identifier
+  have hmatching (filter : CardFilter) (identifier : ObjId) (announced : Bool) :
+      matchesPublicCombatCard s1 filter identifier announced =
+        matchesPublicCombatCard s2 filter identifier announced := by
     simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face identifier).2,
-      h.characteristics_eq identifier]
+      h.characteristics_eq identifier, announcedFace, h.declaredCardX]
   have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by
     funext kind
     cases kind <;> simp only [combatCardTargetCandidates, h.combat, hs,
@@ -707,12 +710,15 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     unfold hasPermanentPlayCost permanentDestructionChoices
     simp only [h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hpower : s1.prohibitsAttackActionPower p = s2.prohibitsAttackActionPower p := by
+    funext base
+    simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
-  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn,
+  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
     canLinkTakeDefenseReaction, h.linkCanAddNonBlockDefense_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
@@ -1240,6 +1246,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       effectCostBanishedForCard := rfl,
+      declaredCardX := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal GameState.reorder
@@ -1316,6 +1323,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       effectCostBanishedForCard := rfl,
+      declaredCardX := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal

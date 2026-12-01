@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,402 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,395 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -20,12 +20,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_026_R` | CRU026 | Mangle | `todo` |
 | `CRU_027_Y` | CRU027 | Righteous Cleansing | `todo` |
 | `CRU_028_B` | CRU028 | Stamp Authority | `todo` |
-| `CRU_032_R` | CRU032 | Crush the Weak | `todo` |
-| `CRU_033_Y` | CRU033 | Crush the Weak | `todo` |
-| `CRU_034_B` | CRU034 | Crush the Weak | `todo` |
-| `CRU_035_R` | CRU035 | Chokeslam | `todo` |
-| `CRU_036_Y` | CRU036 | Chokeslam | `todo` |
-| `CRU_037_B` | CRU037 | Chokeslam | `todo` |
 | `CRU_047` | CRU047 | Benji, the Piercing Wind | `todo` |
 | `CRU_051` | CRU051 | Zephyr Needle | `todo` |
 | `CRU_053` | CRU053 | Breeze Rider Boots | `todo` |
@@ -66,7 +60,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_155_Y` | CRU155 | Sutcliffe's Research Notes | `todo` |
 | `CRU_156_B` | CRU156 | Sutcliffe's Research Notes | `todo` |
 | `CRU_161` | CRU161 | Metacarpus Node | `todo` |
-| `CRU_164_B` | CRU164 | Aetherize | `todo` |
 | `CRU_177` | CRU177 | Talishar, the Lost Prince | `todo` |
 | `CRU_179` | CRU179 | Gambler's Gloves | `todo` |
 | `CRU_180_R` | CRU180 | Coax a Commotion | `todo` |

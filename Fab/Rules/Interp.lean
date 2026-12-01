@@ -2353,9 +2353,26 @@ def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
   | some (.layer _ _ _ triggered) => triggered
   | _ => !(s.characteristics id).any (fun c => c.types.contains .action)
 
+/-- Whether a current action-phase effect restricts attack action power gains. -/
+def actionPhaseRestrictsPower (s : GameState) : Bool :=
+  s.active.any (fun player => s.hasActionPhaseEffect player .cantGainAttackActionPower)
+
+/-- Whether this attack action card is restricted from gaining power. -/
+def cardPowerGainForbidden (s : GameState) (card : ObjId) : Bool :=
+  actionPhaseRestrictsPower s && (s.characteristics card).any (·.powerGainForbidden)
+
+/-- Whether the attack can receive only non-positive power adjustments. -/
+def attackPowerGainForbidden (s : GameState) (link : ChainLink) : Bool :=
+  actionPhaseRestrictsPower s &&
+    match link.attack.bind s.characteristics with
+    | some chars => chars.powerGainForbidden
+    | none =>
+      link.attackLki.types.contains .action && link.attackLki.subtypes.contains .attack &&
+        s.hasActionPhaseEffect link.attacker .cantGainAttackActionPower
+
 /-- Read the announced layer's unmodified cost, including any chosen X (CR 2.2.4, 5.1.3). -/
 def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :=
-  let x := ((s.layerMeta.get? layer.n).bind (·.variableResources)).getD 0
+  let x := s.declaredCardX layer
   { face with cost := face.cost.map fun cost =>
       { cost with resources := cost.resources + face.xCostFactor * x } }
 
@@ -2381,6 +2398,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
   | none => (info, s.activeEffects)
   | some (face, isProxy) =>
     let isWeapon := isProxy && face.hasType .weapon
+    let powerDelta := permittedPowerDelta (cardPowerGainForbidden s layerId)
     s.activeEffects.foldr (fun effect (layer, rest) =>
       let affected := match effect.target with
         | .nextAttackBy player => player
@@ -2407,7 +2425,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
             | _ => spent
-          ({ layer with attackPowerBonus := layer.attackPowerBonus + bonus }, remaining)
+          ({ layer with attackPowerBonus := layer.attackPowerBonus + powerDelta bonus }, remaining)
         | .addPowerIfFewerDefenders limit bonus =>
           ({ layer with attackPowerForFewerDefenders := (limit, bonus) ::
               layer.attackPowerForFewerDefenders }, rest)
@@ -2416,7 +2434,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
-          else ({ layer with attackPowerBonus := layer.attackPowerBonus + bonus }, rest)
+          else ({ layer with attackPowerBonus := layer.attackPowerBonus + powerDelta bonus }, rest)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)) =>
           if info.fusedTalents.isEmpty || (keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller) then
             (layer, rest)
@@ -2959,9 +2977,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let (paid, events) := destroyManyObjs s chosen
     let destroyed := events.contains (.destroyed rune)
     let info := paid.layerMeta.getD src.n { controller := ctrl }
+    let bonus := if destroyed && !cardPowerGainForbidden paid src then 2 else 0
     let updated := { info with
       usurpProcessed := true
-      attackPowerBonus := info.attackPowerBonus + (if destroyed then 2 else 0) }
+      attackPowerBonus := info.attackPowerBonus + bonus }
     let after := { paid with layerMeta := paid.layerMeta.insert src.n updated }
     (after, events ++ (if destroyed then [.usurped ctrl src rune] else []), [])
   | .resolveFragment defender =>
@@ -3241,7 +3260,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | some dstZ =>
           let pos : Pos := match dpos with | .bottom => .bottom | _ => .top
           match moveRuleObj s oid dstZ pos fd with
-          | some (s1, oid') => (s1, ruleMoveEvents s oid oid' srcZ dstZ, [])
+          | some (s1, oid') =>
+            let layerMeta := if srcZ == .stack && dstZ != .stack && oid != src then
+              s1.layerMeta.erase oid.n else s1.layerMeta
+            ({ s1 with layerMeta }, ruleMoveEvents s oid oid' srcZ dstZ, [])
           | none => (s, [], [])
       | _, _ => (s, [], [])
   | .markHero player =>
@@ -4118,8 +4140,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           split
           · rename_i s1 oid' hm
             have hmeta := moveObj_config_rollback hm
-            exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                   moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+            have phys := moveObj_physIds hwf hm
+            exact ⟨GameState.WF.congr (moveObj_wf hwf hm) rfl rfl rfl rfl,
+                   GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hm) rfl rfl,
+                   phys, hmeta.1, hmeta.2⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | markHero player =>
@@ -5069,7 +5093,9 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let bindsAttack := dur == .thisChainLink || (dur == .thisTurn && !scope.isSelf)
     match isAttack, bindsAttack, dur, mod with
     | true, true, _, .addPower d =>
-      some (target, { info with attackPowerBonus := info.attackPowerBonus + evalNumExpr s ctrl env d (some src) })
+      let delta := permittedPowerDelta (cardPowerGainForbidden s target)
+        (evalNumExpr s ctrl env d (some src))
+      some (target, { info with attackPowerBonus := info.attackPowerBonus + delta })
     | true, true, _, .grantKeyword kw =>
       if kw == .goAgain && !layerCanGainGoAgain s target info.controller then some (target, info)
       else some (target, { info with attackKeywords := insertUnique kw info.attackKeywords })
@@ -5106,6 +5132,9 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   | .hero player, .cantDrawCards => some (player, .cantDrawCards)
   | .hero player, .cantGainLife => some (player, .cantGainLife)
   | .playerActionsAndAttacks player, .cantGainGoAgain => some (player, .cantGainGoAgain)
+  | .playerActionsAndAttacks player, .cantGainAttackActionPower => some (player, .cantGainAttackActionPower)
+  | .playerActionsAndAttacks player, .prohibitAttackActionBasePowerLE limit =>
+    some (player, .prohibitAttackActionBasePowerLE limit)
   | .playerActionsAndAttacks player, .limitActions count => some (player, .limitActions count)
   | _, _ => none
 
@@ -5134,7 +5163,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .obj (.slot _) | .paidAttack _ => targetSlotOk
         | _ => false
       if !targetSlotOk then link else match mod with
-      | .addPower d => { link with powerBonus := link.powerBonus + evalNumExpr s ctrl env d (some src) }
+      | .addPower d =>
+        let delta := permittedPowerDelta (attackPowerGainForbidden s link) (evalNumExpr s ctrl env d (some src))
+        { link with powerBonus := link.powerBonus + delta }
       | .addDefense d => { link with defenseBonus := link.defenseBonus + evalNumExpr s ctrl env d (some src) }
       | .grantKeyword kw =>
         if scope.isSelf && !targetsAttack then link

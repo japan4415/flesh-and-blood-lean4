@@ -963,9 +963,21 @@ def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :
 def canTakeAction (s : GameState) (p : PlayerId) : Bool :=
   !s.hasActionPhaseEffect p (.limitActions 0)
 
+/-- Whether an active restriction prohibits a play at the declared attack action's base power. -/
+def prohibitsAttackActionPower (s : GameState) (p : PlayerId) (basePower : Int) : Bool :=
+  s.phase == .actionPhase && s.active == some p && s.activeEffects.any fun effect =>
+    effect.duration == .thisActionPhase && effect.target == .player p &&
+      match effect.op with
+      | .prohibitAttackActionBasePowerLE limit => decide (basePower ≤ limit)
+      | _ => false
+
 /-- The declared play origin of a card on the public stack (CR 5.1). -/
 def stackPlayFromArsenal (s : GameState) (id : ObjId) : Bool :=
   (s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromArsenal)
+
+/-- The publicly declared value of X on a card being played (CR 5.1.3). -/
+def declaredCardX (s : GameState) (id : ObjId) : Nat :=
+  ((s.layerMeta.get? id.n).bind (·.variableResources)).getD 0
 
 /-- Recover the cards pitched for this specific card, including after it joins its combat link. -/
 def pitchedForCard (s : GameState) (id : ObjId) : List CardFace :=
@@ -1405,6 +1417,10 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
         let link ← s.combat.bind CombatChain.activeLink?
         if link.attack == some attack && link.defending.contains id && o.kind.isCard then
           some { effect with target := .obj id } else none
+      | .player player =>
+        if effect.op == .cantGainAttackActionPower &&
+          !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
+        then none else some effect
       | _ => some effect) ++ s.arenaDefenseEffects id
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id
     if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then

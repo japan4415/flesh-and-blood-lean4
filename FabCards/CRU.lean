@@ -45,6 +45,35 @@ def CRU_030_Y : CardDef :=
 def CRU_031_B : CardDef :=
   { guardianAura CRU_031_B_meta 8 false with status := .full }
 
+/-- Apply a restriction to the damaged hero's next action phase on a Crush. -/
+def crushActionPhaseRestriction (card : CardDef) (restriction : ContinuousMod) : CardDef :=
+  WTR.draftCard card [.triggered .onCrush false none none
+    { body := .grant (.playerActionsAndAttacks .defendingHero) restriction .nextActionPhase }]
+
+/-- Crush the Weak, red. -/
+def CRU_032_R : CardDef :=
+  { crushActionPhaseRestriction CRU_032_R_meta (.prohibitAttackActionBasePowerLE 3) with status := .full }
+
+/-- Crush the Weak, yellow. -/
+def CRU_033_Y : CardDef :=
+  { crushActionPhaseRestriction CRU_033_Y_meta (.prohibitAttackActionBasePowerLE 3) with status := .full }
+
+/-- Crush the Weak, blue. -/
+def CRU_034_B : CardDef :=
+  { crushActionPhaseRestriction CRU_034_B_meta (.prohibitAttackActionBasePowerLE 3) with status := .full }
+
+/-- Chokeslam, red. -/
+def CRU_035_R : CardDef :=
+  { crushActionPhaseRestriction CRU_035_R_meta .cantGainAttackActionPower with status := .full }
+
+/-- Chokeslam, yellow. -/
+def CRU_036_Y : CardDef :=
+  { crushActionPhaseRestriction CRU_036_Y_meta .cantGainAttackActionPower with status := .full }
+
+/-- Chokeslam, blue. -/
+def CRU_037_B : CardDef :=
+  { crushActionPhaseRestriction CRU_037_B_meta .cantGainAttackActionPower with status := .full }
+
 /-- Emerging Dominance, red. -/
 def CRU_038_R : CardDef :=
   { guardianAura CRU_038_R_meta 3 true with status := .full }
@@ -256,6 +285,12 @@ def CRU_163_B : CardDef :=
       .prim (.opt .controller 2),
       .ifThen (.playedOtherNonAttackActionThisTurn (.class_ .wizard))
         (.prim (.moveCard .self_ .hand .top false)) .nop ] }) with status := .full }
+
+/-- Aetherize removes a cheap instant card from the stack before it can resolve. -/
+def CRU_164_B : CardDef :=
+  { WTR.draftCard CRU_164_B_meta [] (some {
+      targets := [{ kind := .stackCard, filter := { types := [.instant], maxCost := some 1 } }]
+      body := .prim (.moveCard (.slot 0) .graveyard .top false) }) with status := .full }
 
 /-- Cindering Foresight trades the color's Opt count for information at either speed. -/
 def cinderingForesight (base : CardDef) (count : Nat) : CardDef :=
@@ -605,7 +640,8 @@ def overrides : List CardDef :=
   CRU_085_R, CRU_086_Y, CRU_087_B,
   CRU_106_R, CRU_107_Y, CRU_108_B, CRU_109_R, CRU_110_Y, CRU_111_B,
   CRU_112_R, CRU_113_Y, CRU_114_B,
-  CRU_162_Y, CRU_163_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
+  CRU_032_R, CRU_033_Y, CRU_034_B, CRU_035_R, CRU_036_Y, CRU_037_B,
+  CRU_162_Y, CRU_163_B, CRU_164_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
   CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B,
 
   CRU_083_Y,

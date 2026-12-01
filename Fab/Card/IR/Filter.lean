@@ -204,6 +204,8 @@ inductive TargetKind where
   | cardDefendingSource (source : Option ObjId := none)
   /-- A card on the combat chain or stack, including a defending card (CR 1.8.5a). -/
   | combatCard
+  /-- A physical or created card on the stack (CR 1.8.5a, 8.5.25). -/
+  | stackCard
   /-- A card defending an attack that matches the filter on any open link (CR 7.0.5). -/
   | cardDefendingAttack (attack : CardFilter)
   /-- Another attack on a combat-chain link or in the queue. -/

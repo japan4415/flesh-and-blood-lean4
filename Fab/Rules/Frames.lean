@@ -477,28 +477,31 @@ def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
   else some (livingCardChoices s p opposingOnly)
 
 /-- Match the public properties of a card declared as a combat target (CR 1.8.5a). -/
-def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId) : Bool :=
+def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
+    (announced : Bool := false) : Bool :=
   (s.obj? id).any (fun obj => !obj.faceDown && obj.kind.isCard) &&
     match s.objectFace? id, s.characteristics id with
     | some face, some live =>
-      cardFaceMatches filter { face with
+      let effective := { face with
         name := live.name, types := live.types
         subtypes := live.subtypes, supertypes := live.supertypes, color := live.color
         keywords := live.keywords, cost := live.baseCost, power := live.power, defense := live.defense }
+      cardFaceMatches filter (if announced then announcedFace s id effective else effective)
     | _, _ => false
 
 /-- Public combat card candidates for the supplied target specification. -/
 def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List ObjId)
   | .combatCard => some (s.zone .stack ++ s.zone .combatChain)
+  | .stackCard => some (s.zone .stack)
   | .cardDefendingAttack filter => some ((s.combat.map (·.links)).getD [] |>.flatMap fun link =>
-    if (link.attackSource.or link.attack).any (matchesPublicCombatCard s filter) then
+    if (link.attackSource.or link.attack).any (fun id => matchesPublicCombatCard s filter id) then
       link.defending.filter (s.zone .combatChain).contains
     else [])
   | _ => none
 
 /-- Recognize a public combat-card target independently of the available candidates. -/
 def isCombatCardTarget : TargetKind → Bool
-  | .combatCard | .cardDefendingAttack _ => true
+  | .combatCard | .stackCard | .cardDefendingAttack _ => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -507,7 +510,7 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
   let [spec] := cardPlayTargets card modeIdx | none
   if spec.minCount != 1 || spec.maxCount != some 1 then none
   else if let some candidates := combatCardTargetCandidates s spec.kind then
-    some (candidates.filter (matchesPublicCombatCard s spec.filter) |>.eraseDups)
+    some (candidates.filter (fun id => matchesPublicCombatCard s spec.filter id (spec.kind == .stackCard)) |>.eraseDups)
   else
     cardPlayLivingChoices s p card modeIdx
 
@@ -576,11 +579,15 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
       let hasTimingPermission := printedTiming ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
+      let basePower := if registered.splitRight.isSome then c.front.power
+        else (s.characteristics id).bind (·.basePower)
+      let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
+        basePower.any (s.prohibitsAttackActionPower p)
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c ||
           !attackReactionCanTarget s c ||
-          !arrowAllowed || (arsenalRequired && !fromArsenal) ||
+          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
@@ -1086,6 +1093,8 @@ mutual
 /-- Substitute the exact public card chosen for the layer's modifier. -/
 def bindCombatCardTarget (target : ObjId) : Effect → Effect
   | .grant (.obj (.slot 0)) modifier duration => .grant (.obj (.declared target)) modifier duration
+  | .prim (.moveCard (.slot 0) zone position faceDown) =>
+    .prim (.moveCard (.declared target) zone position faceDown)
   | .seq body => .seq (bindCombatCardTargetList target body)
   | .ifThen condition result otherwise =>
     .ifThen condition (bindCombatCardTarget target result) (bindCombatCardTarget target otherwise)
