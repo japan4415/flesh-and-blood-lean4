@@ -2852,6 +2852,14 @@ def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p 
       effect.controller == p && !filter.isWeaponAttack && cardFaceMatches filter face
     | _, _ => false
 
+/-- Match the source of a paid action against a prepared grant of Go Again. -/
+def ContinuousEffect.appliesMatchingActionGoAgain (effect : ContinuousEffect) (p : PlayerId)
+    (supertypes : List Supertype) : Bool :=
+  !effect.waitsForNextTurn &&
+    match effect.target, effect.op with
+    | .player player, .nextMatchingActionGoAgain matching => player == p && matching.any supertypes.contains
+    | _, _ => false
+
 /-- A reaction card triggers each link observer only for that player's first paid card (CR 5.1.10). -/
 def firstReactionCardPlayTriggers (s : GameState) (player : PlayerId) : List (PendingTrigger × Bool) :=
   match s.combat.bind CombatChain.activeLink? with
@@ -2921,11 +2929,20 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     supertypesPlayedThisTurn := tags.foldl (fun seen tag => insertUnique (p, tag) seen) current.supertypesPlayedThisTurn
     nonAttackActionSupertypesThisTurn := nonAttackTags ++ current.nonAttackActionSupertypesThisTurn }
   let card := s.cardDefOf? layerId
-  let isAttack := card.any (fun c => c.front.hasSubtype .attack)
+  let proxySource := (s.obj? layerId).bind fun obj =>
+    match obj.kind with
+    | .attackProxy source _ => some source
+    | _ => none
+  let isAction := proxySource.isSome || card.any (fun c => c.front.hasType .action)
+  let isAttack := proxySource.isSome || card.any (fun c => c.front.hasSubtype .attack)
   let hasBoostGoAgain := boostPaid.getD false && layerCanGainGoAgain s layerId p
   let nonAttack := card.any (fun c => c.front.hasType .action && !c.front.hasSubtype .attack)
+  let actionTags := (proxySource.bind s.characteristics).map (·.supertypes) |>.getD tags
+  let matchesAction (effect : ContinuousEffect) : Bool :=
+    isAction && effect.appliesMatchingActionGoAgain p actionTags
   let consumesGoAgain (effect : ContinuousEffect) : Bool :=
-    nonAttack && card.any (fun c => effect.appliesNextNonAttackGoAgain p (announcedFace s layerId c.front))
+    matchesAction effect ||
+      (nonAttack && card.any (fun c => effect.appliesNextNonAttackGoAgain p (announcedFace s layerId c.front)))
   let grantedGoAgain := s.activeEffects.any consumesGoAgain
   let hasGoAgain :=
     (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain || grantedGoAgain) &&
@@ -2968,7 +2985,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       effectCostBanished := ((s.layerMeta.get? layerId.n).map (·.effectCostBanished)).getD []
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
-      attackKeywords := if isAttack && hasBoostGoAgain then [.goAgain] else []
+      attackKeywords := if isAttack &&
+          (hasBoostGoAgain || (grantedGoAgain && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList
       attackPowerAbilities := ((s.layerMeta.get? layerId.n).map (·.attackPowerAbilities)).getD []
@@ -2998,8 +3016,6 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let remainingEffects := if grantedGoAgain then
     remainingEffects.filter (fun effect => !consumesGoAgain effect)
     else remainingEffects
-  let isAction := card.any (fun c => c.front.hasType .action) ||
-    (s.obj? layerId).any (fun obj => match obj.kind with | .attackProxy _ _ => true | _ => false)
   let remainingEffects := if isAction then effectsAfterPayingAction remainingEffects p
     else remainingEffects
   let activation := paidWeaponActivation? s layerId
@@ -3323,7 +3339,7 @@ def activationGraveyardResolution (s : GameState) (p : PlayerId)
 
 /-- Bind the attack or weapon referenced in a supported activated modifier. -/
 def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Option Effect
-  | .grant (.obj (.slot 0)) modifier@(.grantTrigger .onHitHero _ _) .thisTurn =>
+  | .grant (.obj (.slot 0)) modifier@(.grantTrigger .onHitHero _ _ _) .thisTurn =>
     match spec.kind with
     | .weapon _ | .anyWeapon => some (.grant (.obj (.declared id)) modifier .thisTurn)
     | _ => none
@@ -3349,8 +3365,8 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
   | .grant (.obj (.slot 0)) mod duration =>
     let supported : Bool := match mod with
       | .addPower _ | .grantKeyword _ => duration == .thisTurn || duration == .thisChainLink
-      | .grantTrigger .onHit _ _ => spec.kind == .attackAction && duration == .thisCombatChain
-      | .grantTrigger .onHitHero _ _ => spec.kind == .attackAction && duration == .thisChainLink
+      | .grantTrigger .onHit _ _ _ => spec.kind == .attackAction && duration == .thisCombatChain
+      | .grantTrigger .onHitHero _ _ _ => spec.kind == .attackAction && duration == .thisChainLink
       | _ => false
     if supported then some (.grant (.paidAttack id) mod duration) else none
   | .prim (.substituteAttack (.slot 0) none) =>
@@ -3740,12 +3756,17 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     else
       let queued := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+      let tags := (s.characteristics payment.source).map (·.supertypes) |>.getD []
+      let consumesGoAgain (effect : ContinuousEffect) : Bool :=
+        payment.isAction && effect.appliesMatchingActionGoAgain p tags
+      let fromNextAction := queued.activeEffects.any consumesGoAgain && layerCanGainGoAgain queued layerId p
+      let remaining := queued.activeEffects.filter (fun effect => !consumesGoAgain effect)
       { queued with
         combat := combatAfterPayment queued p payment.isAttackReaction
         activatedThisTurn := uses
-        activeEffects := if payment.isAction then effectsAfterPayingAction queued.activeEffects p
-          else queued.activeEffects
-        layerMeta := queued.layerMeta.insert layerId.n { info with activationPayment := none }
+        activeEffects := if payment.isAction then effectsAfterPayingAction remaining p else remaining
+        layerMeta := queued.layerMeta.insert layerId.n {
+          info with activationPayment := none, goAgain := info.goAgain || fromNextAction }
         playRollback := none
         pending := flush ++ (.priority p 0 :: rest) }
   return (finished, handEvents ++ sourceEvents ++ destroyedEvents)

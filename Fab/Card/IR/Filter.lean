@@ -436,6 +436,8 @@ inductive Condition where
   | lessLifeThanOpponent
   /-- An opposing hero of this talent has strictly less life than the controller. -/
   | moreLifeThanOpponentWithTalent (talent : Talent)
+  /-- An opposing, surviving hero with this talent has more life than the controller. -/
+  | lessLifeThanOpponentWithTalent (talent : Talent)
   /-- The source is in its controller's banished zone. -/
   | sourceInBanished
   /-- The source has at least the given effective defense. -/

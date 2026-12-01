@@ -256,7 +256,10 @@ def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : Ke
 
 /-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
 def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
+  if kw == .phantasm && link.attack.any (fun id => s.activeEffects.any (fun effect =>
+      effect.target == .playTrackedCard id && effect.op == .suppressPhantasm && !effect.waitsForNextTurn))
+      then false
+  else if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
     let live := link.attack.bind s.characteristics
     let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
       (link.attackLki.keywords.contains kw)
@@ -321,6 +324,11 @@ def linkPowerAgainstHeroTalent (s : GameState) (link : ChainLink) : Int :=
       | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>
         if link.attack == some id && s.heroHasTalent link.defender talent then
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction id)) amount
+        else total
+      | .player player, .addPowerAgainstHeroTalent talent amount =>
+        if player == link.attacker && !effect.waitsForNextTurn && s.heroHasTalent link.defender talent then
+          let ownOrReaction := link.attack.any effect.isOwnOrReaction
+          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
       | _, _ => total) 0
 

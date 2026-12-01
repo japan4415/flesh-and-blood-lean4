@@ -176,6 +176,8 @@ inductive EffectOp where
   | allowBanishedPlayAsInstant (resourceDiscount : Nat)
   /-- Stage 6: remove keyword `kw` (CR 6.3.2f). -/
   | loseKeyword (kw : KeywordInst)
+  /-- Stage 6 restriction removing Phantasm and overriding any additions. -/
+  | suppressPhantasm
   /-- A pending power bonus that becomes a fixed number when its attack is played (CR 6.2.2b). -/
   | nextPlayedCardPowerFromBase
   /-- The tracked attack gains this power while attacking a hero of the specified talent. -/
@@ -210,6 +212,8 @@ inductive EffectOp where
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat)
   /-- A one-card grant of Go Again for a non-attack action. -/
   | nextNonAttackActionGoAgain
+  /-- Grant Go Again to the next action with a matching source. -/
+  | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- Permit the affected player to defend with attack action cards in their arsenal. -/
   | allowAttackActionDefendFromArsenal
   /-- Cards with this name cannot be pitched, played, or defend while the source is in the arena. -/
@@ -278,7 +282,8 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
+  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .nextMatchingActionGoAgain _ | .suppressPhantasm => .stage6Ability
   | .setBasePower _ | .scaleBasePower _ _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
@@ -301,8 +306,9 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _
-  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .add
-  | .loseKeyword _ | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
+  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .nextMatchingActionGoAgain _ => .add
+  | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
 
 /-- Helper: append an element to a list only if not already present. -/
 def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
@@ -345,8 +351,10 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
+  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .nextMatchingActionGoAgain _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
+  | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
   | .setBasePower v => { c with basePower := some v, power := some v }
   | .scaleBasePower numerator denominator =>

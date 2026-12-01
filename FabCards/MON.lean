@@ -1226,15 +1226,42 @@ def MON_186 : CardDef := { WTR.draftCard MON_186_meta [
 
 /-- Chane creates the token as a cost before the ability can resolve. -/
 def chane (base : CardDef) : CardDef :=
-  let matching : CardFilter := { types := [.action], anySupertypes := [.class_ .runeblade, .talent .shadow] }
   WTR.draftCard base [.activated .action true {} [{ cost := .createToken MON_186.id }] none true {
-    body := .grant (.nextCardPlayed matching) (.grantKeyword .goAgain) .thisTurn }]
+    body := .grant (.player .controller) (.nextMatchingActionGoAgain [.class_ .runeblade, .talent .shadow]) .thisTurn }]
 
 /-- Chane, Bound by Shadow. -/
 def MON_153 : CardDef := { chane MON_153_meta with status := .full }
 
 /-- Chane, young. -/
 def MON_154 : CardDef := { chane MON_154_meta with status := .full }
+
+/-- Seeds of Agony grants an aimed arcane trigger to the next attack action within its base-cost limit. -/
+def seedsOfAgony (base : CardDef) (limit : Nat) : CardDef :=
+  let attack := { CardFilter.attackAction with maxCost := some limit }
+  let damage := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))
+  WTR.draftCard base [.static_ none .self_ .playableFromBanished] (some {
+    body := .grant (.nextCardPlayed attack) (.grantTrigger .onAttack none damage [{ kind := .hero }]) .thisTurn })
+
+/-- Seeds of Agony, red. -/
+def MON_183_R : CardDef := { seedsOfAgony MON_183_R_meta 2 with status := .full }
+
+/-- Seeds of Agony, yellow. -/
+def MON_184_Y : CardDef := { seedsOfAgony MON_184_Y_meta 1 with status := .full }
+
+/-- Seeds of Agony, blue. -/
+def MON_185_B : CardDef := { seedsOfAgony MON_185_B_meta 0 with status := .full }
+
+/-- Ray of Hope strengthens attacks into Shadow heroes and can move itself to soul. -/
+def MON_087_Y : CardDef := { WTR.draftCard MON_087_Y_meta [] (some { body := .seqL [
+  .grant (.player .controller) (.addPowerAgainstHeroTalent .shadow 1) .thisTurn,
+  .ifThen (.lessLifeThanOpponentWithTalent .shadow)
+    (.prim (.moveCard .self_ .soul .bottom false)) .nop ] }) with status := .full }
+
+/-- Destroy Dream Weavers to suppress Phantasm on the next Illusionist attack action played. -/
+def MON_090 : CardDef := { WTR.draftCard MON_090_meta [
+  .activated .action false {} [{ cost := .destroySelf }] none true {
+    body := .grant (.nextCardPlayed { CardFilter.attackAction with supertypes := [.class_ .illusionist] })
+      .suppressPhantasm .thisTurn } ] with status := .full }
 
 /-- Shadow of Ursur can pay a Blood Debt card from hand for Go Again. -/
 def MON_156_B : CardDef := { WTR.draftCard MON_156_B_meta [
@@ -1362,7 +1389,8 @@ def overrides : List CardDef :=
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
-  MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B, MON_186, MON_188,
+  MON_087_Y, MON_090, MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B,
+  MON_183_R, MON_184_Y, MON_185_B, MON_186, MON_188,
   MON_195_R, MON_196_Y, MON_197_B, MON_198_B, MON_199_R,
   MON_158_B, MON_189_B, MON_190_B, MON_192_R, MON_212_R, MON_213_Y, MON_214_B, MON_218_B, MON_219,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,

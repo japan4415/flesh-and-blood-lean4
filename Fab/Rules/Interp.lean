@@ -366,6 +366,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .moreLifeThanOpponentWithTalent talent =>
     s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&
       0 < s.lifeOf player && s.lifeOf player < s.lifeOf ctrl
+  | .lessLifeThanOpponentWithTalent talent =>
+    s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&
+      0 < s.lifeOf player && s.lifeOf ctrl < s.lifeOf player
   | .sourceInBanished => (s.zone (.player ctrl .banished)).contains src
   | .sourceDefenseAtLeast minimum =>
     (s.characteristics src).any fun chars =>
@@ -2627,6 +2630,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
             | _ => rest
           if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, remaining)
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining)
+        | .suppressPhantasm =>
+          (layer, { effect with target := .playTrackedCard layerId } :: rest)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
           else (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), rest)
@@ -5725,10 +5730,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         if targetsAttack then { link with preventionForbidden := true } else link
       | .suppressHitTriggers =>
         { link with hitTriggersSuppressed := true }
-      | .grantTrigger trigger cond body =>
+      | .grantTrigger trigger cond body targets =>
         if targetsAttack then
           { link with grantedAbilities := link.grantedAbilities ++
-              [.triggered trigger false none cond { body := body }] }
+              [.triggered trigger false none cond { body := body, targets }] }
         else link
       | _ => link
     { s with combat := some cc' }
@@ -5806,6 +5811,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter)
       | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
+      | .nextMatchingActionGoAgain supertypes => some (.nextMatchingActionGoAgain supertypes)
+      | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
       | .nextPlayedCardBasePower power =>
         match scope with
@@ -5817,6 +5824,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
+      | .suppressPhantasm => some .suppressPhantasm
       | .nonBlockDefenseLimit maximum =>
         match scope with
         | .nextCardPlayed _ | .nextAttack _ =>
@@ -5830,16 +5838,17 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
             some (.grantAttackAbility (.static_ none .self_ (.forbidDefenseReactionsFrom origin)))
           else none
         | _ => none
-      | .grantTrigger trigger cond body =>
+      | .grantTrigger trigger cond body targets =>
+        let ability := Ability.triggered trigger false none cond { body := body, targets }
         match scope with
         | .self_ | .obj .self_ =>
           if dur == .thisCombatChain && trigger == .onChainClose then
-            some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
+            some (.grantAttackAbility ability)
           else none
         | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .allMatching _ _ | .obj (.declared _) =>
-          some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
+          some (.grantAttackAbility ability)
         | .obj (.slot 0) =>
-          weaponTarget.map (fun _ => .grantAttackAbility (.triggered trigger false none cond { body := body }))
+          weaponTarget.map (fun _ => .grantAttackAbility ability)
         | _ => none
       | .conditionalPower .fusedForPlay amount =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const amount))))
@@ -5861,6 +5870,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .addPower _
         | .nextCardPlayed filter, .addCostRes _
         | .nextCardPlayed filter, .subCostRes _
+        | .nextCardPlayed filter, .suppressPhantasm
         | .nextCardPlayed filter, .grantKeyword _
         | .nextCardPlayed filter, .grantAttackAbility _
         | .nextCardPlayed filter, .nextPlayedCardSupertype _
@@ -5902,6 +5912,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
+        | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,245 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,240 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -40,16 +40,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_084_R` | MON084 | Blinding Beam | `todo` |
 | `MON_085_Y` | MON085 | Blinding Beam | `todo` |
 | `MON_086_B` | MON086 | Blinding Beam | `todo` |
-| `MON_087_Y` | MON087 | Ray of Hope | `todo` |
 | `MON_088` | MON088 | Iris of Reality | `todo` |
 | `MON_089` | MON089 | Phantasmal Footsteps | `todo` |
-| `MON_090` | MON090 | Dream Weavers | `todo` |
 | `MON_091_R` | MON091 | Phantasmaclasm | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
 | `MON_157_Y` | MON157 | Dimenxxional Crossroads | `todo` |
-| `MON_183_R` | MON183 | Seeds of Agony | `todo` |
-| `MON_184_Y` | MON184 | Seeds of Agony | `todo` |
-| `MON_185_B` | MON185 | Seeds of Agony | `todo` |
 | `MON_229` | MON229 | Dread Scythe | `todo` |
 | `MON_231_R` | MON231 | Sonata Arcanix | `todo` |
 | `MON_245_R` | MON245 | Exude Confidence | `todo` |

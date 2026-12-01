@@ -256,4 +256,37 @@ private def divinityScenario (recipient : PlayerId) (duringTurn : Bool) : Option
 #guard divinityScenario payer false == some true
 #guard divinityScenario opponent true == some true
 
+private def rayScenario (shadow higherLife weapon duringCombat : Bool) : Option Bool := do
+  let ray := MON_087_Y
+  let rival : CardDef :=
+    { id := ⟨"ray-of-hope-defender"⟩
+      front := { name := "Test Ray of Hope defender", types := [.hero], intellect := some 4, life := some 20
+                 supertypes := if shadow then [.talent .shadow] else [.talent .light] } }
+  let attack := lightAttack 3 0
+  let blade := MON_155
+  let (withHero, _) ← placeCard (table [ray, rival, attack, blade]) opponent .hero rival
+  let (withAttack, attackId) ← placeCard withHero payer (if weapon then .weapon else .hand)
+    (if weapon then blade else attack)
+  let (ready, rayId) ← placeInHand (withAttack.setLife opponent (if higherLife then 21 else 20)) payer ray
+  let start (s : GameState) := runActions s
+    (⟨.player payer, if weapon then .attackWeapon attackId else .playCard attackId⟩ :: (passBoth ++ passBoth))
+  let resolved ← if duringCombat then do
+      let defending ← start ready
+      runActions defending ([⟨.player opponent, .defendDone⟩, play payer rayId] ++ passBoth)
+    else do
+      let prepared ← runActions ready (play payer rayId :: passBoth)
+      start prepared
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  let basePower := if weapon then 1 else 3
+  let containsRay (zone : ZoneKind) := (resolved.zone (.player payer zone)).any fun id =>
+    (resolved.cardDefOf? id).any (·.id == ray.id)
+  return containsRay .soul == (shadow && higherLife) &&
+    containsRay .graveyard == !(shadow && higherLife) &&
+    linkAttackPower resolved link == basePower + (if shadow then 1 else 0) &&
+    linkAttackPower (resolved.expireEffects .thisTurn) link == basePower
+
+#guard [true, false].all fun shadow => [true, false].all fun lead =>
+  [true, false].all fun weapon => [true, false].all fun during =>
+    rayScenario shadow lead weapon during == some true
+
 end FabTest.MonLightSimulations
