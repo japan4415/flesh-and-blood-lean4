@@ -69,9 +69,11 @@ def CardAllowedForHero (db : CardDB) (heroDef : CardDef) (cid : CardId) : Prop :
   ∃ c, db.find? cid = some c ∧
     c.isHero = false ∧ c.front.hasType .placeholder = false ∧ c.front.hasType .event = false ∧
     c.front.keywords.contains .incarnate = false ∧ c.front.keywords.contains .ephemeral = false ∧
-    (c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
-    c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
-    (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)
+    ((heroDef.front.abilities.contains (.static_ none .self_ .allowAnyHeroSpecialization) = true ∧
+        c.specializations.isEmpty = false) ∨
+      ((c.isUniversal = true ∨ c.front.deckSupertypesMatch hero = true) ∧
+        c.splitRight.all (·.deckSupertypesMatch hero) = true ∧
+        (∀ spec ∈ c.specializations, heroDef.front.matchesHeroName spec = true)))
 
 /-- Decidability of `∃ a, o = some a ∧ P a` when `P` is decidable. -/
 def decidableExistsSome {α : Type} {P : α → Prop} [DecidablePred P] (o : Option α) :

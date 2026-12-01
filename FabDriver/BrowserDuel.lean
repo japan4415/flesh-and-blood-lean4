@@ -147,7 +147,15 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | _ => "triggerStart"
     (action, none, toString p.n)
   | .pickTrigger trigger hero equipment =>
-    ("trigger", equipment, toString trigger ++ " " ++ ((hero.map (toString ∘ (·.n))).getD "-"))
+    let copyTarget := hero.bind fun player =>
+      if s.pendingTriggers.any (fun pending => pending.id == trigger && pending.effect.needsHeroObjectDeclaration) then do
+        let target ← s.heroTargetObject? player
+        let face ← s.objectFace? target
+        return (player, face.name)
+      else none
+    match copyTarget with
+    | some (player, name) => ("copyHeroTarget", none, toString player.n ++ " " ++ name)
+    | none => ("trigger", equipment, toString trigger ++ " " ++ ((hero.map (toString ∘ (·.n))).getD "-"))
   | .pickTriggerGraveyardCard id => ("graveTarget", some id, "")
   | .pickReplacement choice =>
     match s.pending, choice with
@@ -166,10 +174,15 @@ private def visibleObjects (s : GameState) (zone : Zone) : VisibleZone → List 
     | some (.faceUp o) => some (obj, o)
     | _ => none
 
-private def shownCard (known : List (ObjId × CardId)) (obj : Object) : Option CardId :=
+private def visibleCardId (s : GameState) (id : ObjId) (obj : Object) : Option CardId :=
+  let copied := (s.copiedObjectFace? id).bind fun face =>
+    s.cards.cards.find? fun card => card.front == face || card.back == some face
+  (copied.map (·.id)).or (obj.kind.cardId?)
+
+private def shownCard (known : List (ObjId × CardId)) (id : ObjId) (obj : Object) : Option CardId :=
   match obj.kind with
   | .layer source .. | .attackProxy source _ => known.lookup source
-  | kind => kind.cardId?
+  | _ => known.lookup id
 
 private def zoneRow (s : GameState) (known : List (ObjId × CardId))
     (zone : Zone) (name : String) (visible : VisibleZone) : String :=
@@ -178,7 +191,7 @@ private def zoneRow (s : GameState) (known : List (ObjId × CardId))
     | .entries entries =>
       let labels := (visibleObjects s zone visible).map fun entry =>
         (entry.map fun (id, obj) => toString id.n ++ ":" ++
-          ((shownCard known obj).map (·.val)).getD "?").getD "-"
+          ((shownCard known id obj).map (·.val)).getD "?").getD "-"
       [toString entries.length, String.intercalate " " labels]
   String.intercalate "\t" (["z", name] ++ data)
 
@@ -254,7 +267,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
     let known := observed.selectionChoices ++ (zones.flatMap fun (_, zone, visible) =>
       (visibleObjects s zone visible).filterMap fun entry => do
         let (id, obj) ← entry
-        let card ← obj.kind.cardId?
+        let card ← visibleCardId s id obj
         return (id, card))
     let moves := actions.zipIdx.map fun (action, index) =>
       let (kind, obj, info) := actionPreview s action.kind

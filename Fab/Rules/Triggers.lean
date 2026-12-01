@@ -63,6 +63,11 @@ def Effect.bindOpposingHeroDamage (effect : Effect) (hero : PlayerId) : Option E
     some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount)])
   | _ => none
 
+/-- Whether this triggered effect must bind the exact public hero object. -/
+def Effect.needsHeroObjectDeclaration : Effect → Bool
+  | .prim (.copyHeroUntilNextTurn (.slot 0)) => true
+  | _ => false
+
 /-- The hero declarations available when stacking a pending trigger. -/
 def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
     List (Option PlayerId) :=

@@ -557,7 +557,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
     match s.baseCardDefOf? id with
     | none => false
     | some registered =>
-      let c := { registered with front := registered.declaredSplitFace mode }
+      let c := { registered with front := s.withOwnedHeroClasses id (registered.declaredSplitFace mode) }
       let meetsRequirement := c.front.playRequirement.all fun
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
         | .needsChainLinks supertype count => decide (count ≤ s.controlledChainLinkCount p supertype)
@@ -1282,7 +1282,10 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
       if equipmentControlledBy s p id counter then some (none, some id) else none
   | none, some opposingOnly => (livingCardChoices s t.controller opposingOnly).map fun id => (none, some id)
-  | none, none => (t.heroChoices s.turnOrder).map fun p => (p, none)
+  | none, none =>
+    if t.effect.needsHeroObjectDeclaration then
+      (s.turnOrder.filter (fun player => (s.heroTargetObject? player).isSome)).map (fun player => (some player, none))
+    else (t.heroChoices s.turnOrder).map fun p => (p, none)
 
 /-- Match a declaration against a trigger and its target choices (CR 6.6.6a). -/
 def PendingTrigger.matchesDeclaration (t : PendingTrigger) (s : GameState) (id : Nat) (p : PlayerId)
@@ -1344,7 +1347,7 @@ def equipmentTriggerCounter? (effect : EffectDef) : Option (Option CounterKind) 
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerRestriction? effect).isSome || (attackTriggerSpec? effect).isSome ||
     (effect.targets == [{ kind := .hero }] &&
-      (effect.body.bindHeroTarget ⟨0⟩).isSome) ||
+      (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
       (effect.body.bindOpposingHeroDamage ⟨0⟩).isSome) ||
     (damageRecipient.isSome && (equipmentTriggerCounter? effect).isSome)
@@ -3852,13 +3855,16 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   let remTrigs := s1.pendingTriggers.filter (fun t => t.id != trig.id)
   let living := trig.livingTargetOpposingOnly.bind fun onlyOpposing =>
     equipment.map (·, onlyOpposing)
+  let declared := if trig.effect.needsHeroObjectDeclaration then
+    (hero.bind s.heroTargetObject?).map (fun target => Effect.prim (.copyHeroUntilNextTurn (.declared target)))
+  else some (trig.declaredEffect hero equipment)
   let info : LayerInfo :=
     { controller := p
       fromArsenal := trig.fromArsenal
       heroTarget := hero
       triggerEffect := some (match living with
         | some (target, _) => (bindLivingCardTarget target (activationHeroTarget? s target) trig.effect).getD .nop
-        | none => trig.declaredEffect hero equipment)
+        | none => declared.getD .nop)
       triggerLivingTarget := living
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
@@ -4071,7 +4077,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let snap := s.snapshot
       let discount := banishedPlayDiscount s p id
       let original := s.baseCardDefOf? id
-      let selected := original.map fun c => { c with front := c.declaredSplitFace mode }
+      let selected := original.map fun c => { c with front := s.withOwnedHeroClasses id (c.declaredSplitFace mode) }
       let baseCost := original.bind fun card =>
         if card.splitRight.isSome then some (meldEffectiveCost card mode) else none
       let printedCost := match selected with
@@ -4787,17 +4793,14 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       (initialCounters ++ installedCardTriggers starting tp (· == .onStartOfTurn) ++
         graveyardStartOfTurnTriggers starting tp ++ others)
     let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
-    some ({ queued with pending := triggers ++ rest }, [])
+    let defeat := if s.lifeOf tp > 0 && starting.lifeOf tp == 0 then [.gameStateProcess] else []
+    some ({ queued with pending := defeat ++ triggers ++ rest }, [])
   | .actionPhaseStart tp :: rest =>
     let s1 := { s.startActionPhaseEffects tp with phase := .actionPhase }
-    let triggers := (controlledPermanentTriggers s1 tp .onStartOfActionPhase).zipIdx.map
-      fun (trigger, index) => { trigger with id := s1.nextTimestamp + index }
-    let s2 := s1.setPool tp ((s.poolOf tp).addActionPoints 1)
-    let flush := if triggers.isEmpty then [] else [.flushTriggers]
-    some ({ s2 with
-              pendingTriggers := s2.pendingTriggers ++ triggers
-              nextTimestamp := s2.nextTimestamp + triggers.length
-              pending := flush ++ (.priority tp 0 :: rest) }, [])
+    let queued := queueCardTriggers s1 (installedCardTriggers s1 tp (· == .onStartOfActionPhase))
+    let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+    some ({ queued.setPool tp ((s.poolOf tp).addActionPoints 1) with
+      pending := flush ++ (.priority tp 0 :: rest) }, [])
   | .playPayCost p layerId fromArsenal modeIdx cost :: rest =>
     let payable := attackRecipientPaymentCost s p layerId cost
     match spendAssetCost s p payable with
@@ -5083,7 +5086,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
   | .gameStateProcess :: rest =>
     let s1 := processGameStateWithDeaths s
     let flush := if s.pendingTriggers.length < s1.pendingTriggers.length then [.flushTriggers] else []
-    some ({ s1 with pending := flush ++ rest }, [])
+    some ({ s1 with pending := if s1.result.isSome then [] else flush ++ rest }, [])
   | .run ctrl src fromArsenal env todo :: rest =>
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
     some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)

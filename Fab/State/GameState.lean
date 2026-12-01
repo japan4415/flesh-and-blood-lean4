@@ -588,8 +588,8 @@ def baseCardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
   let card ← obj.kind.cardId?
   s.cards.find? card
 
-/-- The current rules-visible definition of a physical card or token (CR 9.2.2, 9.2.3). -/
-def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
+/-- Select the declared face of a split card before applying class grants (CR 9.2.2, 9.2.3). -/
+def declaredCardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
   let obj ← s.obj? id
   let card ← s.baseCardDefOf? id
   if card.splitRight.isNone then return card
@@ -598,10 +598,49 @@ def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef := do
 /-- Look up the printed face before evaluating property-static abilities. -/
 def printedObjectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let obj ← s.obj? id
-  let card ← s.cardDefOf? id
+  let card ← s.declaredCardDefOf? id
   match obj.faceState with
   | .front => some card.front
   | .back => card.back
+
+/-- The latest direct copy of an object's face at Stage 1 (CR 6.3.2a). -/
+def copiedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
+  let copies := s.activeEffects.filterMap fun effect =>
+    match effect.target, effect.op with
+    | .obj target, .copyFace face => if target == id then some (effect, face) else none
+    | _, _ => none
+  (copies.foldl (fun best next =>
+    if best.all (fun (effect, _) => effect.earlierThan next.1) then some next else best) none).map Prod.snd
+
+/-- A face after copying, before non-copying effects modify its properties or abilities. -/
+def copiableObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
+  (s.copiedObjectFace? id).orElse (fun _ => s.printedObjectFace? id)
+
+/-- Effects and classes granted to this card by live hero abilities, including outside the arena. -/
+def ownedCardHeroClassGrants (s : GameState) (object : Object) : List (ContinuousEffect × List Supertype) :=
+  if !object.kind.isCard then [] else
+  s.activeEffects.filterMap fun effect =>
+    if effect.op != .grantOwnedCardHeroClass then none else
+    let hero := effect.source
+    match s.obj? hero, s.copiableObjectFace? hero with
+    | some source, some face =>
+      if source.faceDown || !(s.zone (.player source.owner .hero)).contains hero then none else
+      let live := evalCharacteristics s.activeEffects source face hero
+      if live.abilitiesLost || live.controller != object.owner || !live.types.contains .hero then none
+      else some (effect, live.supertypes.filter fun
+        | .class_ _ => true
+        | _ => false)
+    | _, _ => none
+
+/-- Add the live hero's granted classes to a face before a rule filters it. -/
+def withOwnedHeroClasses (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
+  let classes := ((s.obj? id).toList.flatMap s.ownedCardHeroClassGrants).flatMap Prod.snd
+  { face with supertypes := classes.foldl (fun kinds kind => insertUnique kind kinds) face.supertypes }
+
+/-- The rules-visible definition of a card or token, including class grants and the declared split. -/
+def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
+  (s.declaredCardDefOf? id).map fun card =>
+    { card with front := s.withOwnedHeroClasses id card.front, back := card.back.map (s.withOwnedHeroClasses id) }
 
 /-- Current turn-scoped asset pool of player `p` (CR 1.14.2). -/
 def poolOf (s : GameState) (p : PlayerId) : AssetPool :=
@@ -614,6 +653,17 @@ def setPool (s : GameState) (p : PlayerId) (pool : AssetPool) : GameState :=
 /-- Current hero life total of player `p` (CR 2.5). -/
 def lifeOf (s : GameState) (p : PlayerId) : Int :=
   s.heroLife.getD p.n 0
+
+/-- Whether this face-up object can currently be selected as the player's hero. -/
+def isHeroTarget (s : GameState) (player : PlayerId) (id : ObjId) : Bool :=
+  s.turnOrder.contains player && decide (0 < s.lifeOf player) &&
+    (s.zone (.player player .hero)).contains id &&
+    (s.obj? id).any (fun obj => !obj.faceDown) &&
+    (s.copiableObjectFace? id).any (·.hasType .hero)
+
+/-- Find the player's eligible hero object when declaring a hero target. -/
+def heroTargetObject? (s : GameState) (player : PlayerId) : Option ObjId :=
+  (s.zone (.player player .hero)).find? (s.isHeroTarget player)
 
 /-- Check names and control in the arena without using recursively derived numeric properties. -/
 def controlsNamedArenaObject (s : GameState) (player : PlayerId) (names : List String) : Bool :=
@@ -662,8 +712,8 @@ def propertyStaticFace (s : GameState) (object : Object) (face : CardFace) (id :
 /-- Look up the current rules-visible face, including intrinsic power and defense. -/
 def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
-  let face ← s.printedObjectFace? id
-  return s.propertyStaticFace object face id
+  let face ← s.copiableObjectFace? id
+  return s.withOwnedHeroClasses id (s.propertyStaticFace object face id)
 
 /-- Whether the player pitched a matching public face during this turn. -/
 def pitchedMatchingThisTurn (s : GameState) (player : PlayerId) (filter : CardFilter) : Bool :=
@@ -1420,28 +1470,35 @@ def materialKeywords (s : GameState) (object : Object) : List KeywordInst :=
 
 /-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
 def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
-  match s.obj? id, s.cardDefOf? id with
+  match s.obj? id, s.declaredCardDefOf? id with
   | some o, some c =>
     let face := match o.faceState with
       | .front => c.front
       | .back => c.back.getD c.front
+    let copied := s.copiedObjectFace? id
+    let face := copied.getD face
     let face := s.propertyStaticFace o face id
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
+    let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
+      { effect with target := .obj id, op := .addSupertypes supertypes }
     let effects := (s.activeEffects.filterMap fun effect =>
-      match effect.target with
-      | .matchingControlledCard _ _ =>
+      match effect.target, effect.op with
+      | _, .grantOwnedCardHeroClass => none
+      | .obj target, .copyFace _ =>
+        if target == id && copied.isSome then none else some effect
+      | .matchingControlledCard _ _, _ =>
         if !o.faceDown && o.kind.isCard &&
           ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
           some effect else none
-      | .attackDefenders attack => do
+      | .attackDefenders attack, _ => do
         let link ← s.combat.bind CombatChain.activeLink?
         if link.attack == some attack && link.defending.contains id && o.kind.isCard then
           some { effect with target := .obj id } else none
-      | .player player =>
+      | .player player, _ =>
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
-      | _ => some effect) ++ s.arenaDefenseEffects id
+      | _, _ => some effect) ++ classes ++ s.arenaDefenseEffects id
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id
     if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
@@ -1471,10 +1528,24 @@ def expireEffects (s : GameState) (dur : Duration) : GameState :=
 def isScheduledEffectTurn (s : GameState) (e : ContinuousEffect) : Bool :=
   e.endAfterTurnOf.any fun (p, createdTurn) => s.active == some p && decide (createdTurn < s.turn)
 
+/-- Preserve accumulated life changes when a hero's copyable base life changes (CR 2.5.3). -/
+def lifeAfterHeroCopy (s changed : GameState) (player : PlayerId) (hero : ObjId) : Int :=
+  let oldBase := (s.copiableObjectFace? hero).bind (·.life)
+  let newBase := (changed.copiableObjectFace? hero).bind (·.life)
+  max 0 (s.lifeOf player + newBase.getD 0 - oldBase.getD 0)
+
 /-- Start effects waiting for this player's next turn, before start-of-turn triggers (CR 4.2.2). -/
 def startTurnEffects (s : GameState) : GameState :=
-  { s with activeEffects := s.activeEffects.map fun e =>
-      if e.waitsForNextTurn && s.isScheduledEffectTurn e then { e with waitsForNextTurn := false } else e }
+  let expires := fun (e : ContinuousEffect) => e.duration == .untilStartOfNextTurn && s.active == some e.controller
+  let activeEffects := s.activeEffects.filterMap fun e =>
+    if expires e then none else
+    some (if e.waitsForNextTurn && s.isScheduledEffectTurn e then { e with waitsForNextTurn := false } else e)
+  let changed := { s with activeEffects }
+  let life := if s.activeEffects.any expires then
+    (s.active.bind fun p => (s.heroTargetObject? p).map (fun id =>
+      s.heroLife.insert p.n (s.lifeAfterHeroCopy changed p id))).getD s.heroLife
+    else s.heroLife
+  { changed with heroLife := life }
 
 /-- Expire effects that finish with this turn, after the end-phase refill (CR 4.4.4). -/
 def finishTurnEffects (s : GameState) : GameState :=

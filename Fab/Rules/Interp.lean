@@ -3001,6 +3001,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let s1 := checkHeroDefeat (s.loseLife target amt)
     (s1, [], [])
+  | .copyHeroUntilNextTurn target =>
+    let face := (evalObjRef src target).bind fun hero =>
+      if s.turnOrder.any (fun player => s.isHeroTarget player hero) then s.copiableObjectFace? hero
+      else none
+    match face with
+    | some copied =>
+      if !s.isHeroTarget ctrl src then (s, [], []) else
+      let copy : ContinuousEffect :=
+        { id := s.nextTimestamp, source := src, controller := ctrl, target := .obj src
+          op := .copyFace copied, duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      let grant := { copy with id := s.nextTimestamp + 1, op := .grantOwnedCardHeroClass }
+      let changed := { s with
+        activeEffects := s.activeEffects ++ [copy, grant], nextTimestamp := s.nextTimestamp + 2 }
+      let life := s.lifeAfterHeroCopy changed ctrl src
+      (changed.setLife ctrl life, [], if life == 0 then [.gameStateProcess] else [])
+    | none => (s, [], [])
   | .adjustExtremeHeroLife highest delta token =>
     let frames := (uniqueLifeExtreme? s highest).toList.map fun player =>
       let change := if delta < 0 then Prim.loseLife .controller (.const (-delta))
@@ -4194,6 +4210,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | copyHeroUntilNextTurn _ =>
+    unfold execPrim
+    dsimp only
+    split
+    · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero
@@ -4934,6 +4957,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
+  | copyHeroUntilNextTurn _ =>
+    unfold execPrim
+    dsimp only
+    split
+    · split <;> exact ⟨rfl, rfl, id⟩
+    · exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero

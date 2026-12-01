@@ -12,6 +12,7 @@ const actionLabels = {
   fill: "30枚まで自動で入れる", pass: "パス", play: "プレイ", instant: "インスタントでプレイ",
   attack: "攻撃", ability: "能力", defend: "防御", defendDone: "防御を確定", pitch: "ピッチ",
   cancel: "プレイを取り消す", mode: "モード", heroTarget: "ヒーローを対象にする",
+  copyHeroTarget: "コピー先",
   weaponTarget: "武器を対象にする", objectTarget: "対象にする",
   yes: "実行する", no: "見送る", resources: "追加リソース",
   handToDeck: "デッキに戻す", discard: "捨てる", select: "選ぶ", confirm: "選択を確定",
@@ -139,6 +140,10 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     const label = standalone && move.action === "fill" ? "40枚まで自動で入れる" : actionLabels[move.action];
     let detail = move.detail === "-" ? "" : move.detail;
     if (["first", "heroTarget", "triggerStart", "rerollStart"].includes(move.action)) detail = person(detail);
+    if (move.action === "copyHeroTarget") {
+      const [seat, ...name] = detail.split(" ");
+      detail = [person(seat), name.join(" ")].join(" · ");
+    }
     if (withCard && move.card !== "-") detail = [cardInfo(move.card).name, detail].filter(Boolean).join(" · ");
     const result = button([label, detail].filter(Boolean).join(" · "), move.action, () => {
       if (move.action === "concede") {

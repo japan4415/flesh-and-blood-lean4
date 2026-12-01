@@ -99,6 +99,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealDeckTopForKeyword _ _ | .revealDeckTopForNextAttack _ _ => true
   | .resolveFragment _ | .resolveDecay => false
   | .weaponAttack | .allyAttack => true
+  | .copyHeroUntilNextTurn target => target.wfBool numSlots env
   | .sharpen target => target.wfBool numSlots env
   | .sharpenControlled _ => true
   | .destroySelfAtEndPhase => true
@@ -293,6 +294,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts
   | .forbidHandDefenseAtPowerAtMost _
+  | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
   | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount => decide (0 < amount)

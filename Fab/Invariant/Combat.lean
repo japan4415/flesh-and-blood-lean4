@@ -257,12 +257,13 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   let active := (t.combat.map (defendedThresholdTriggers deaths)).getD []
   let thresholds := active.map (fun candidate => (candidate.1.source, candidate.1.abilityIdx))
   let flush := if s.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
+  let pending := if t.result.isSome then [] else flush ++ rest
   let ready : GameState := { t with
     combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp
-    pending := flush ++ rest }
+    pending := pending }
   change gspStep ready = none
   have hcd : (checkHeroDefeat ready).result = (checkHeroDefeat t).result := by
     have hlp : livingPlayers ready = livingPlayers t := rfl
@@ -322,7 +323,7 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
                 (moveRuleObj t id (.player o.owner .graveyard) .top false).isNone := by
               have hargs : ruleMoveParameters ready id (.player o.owner .graveyard) .top false =
                   ruleMoveParameters t id (.player o.owner .graveyard) .top false :=
-                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds (flush ++ rest)
+                ruleMoveParameters_queueBookkeeping t t.combat mirage thresholds pending
                   queued.pendingTriggers queued.triggeredThisTurn queued.nextTimestamp id
                   (.player o.owner .graveyard)
               unfold moveRuleObj

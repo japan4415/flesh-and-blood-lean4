@@ -331,11 +331,11 @@ private theorem HiddenEquiv.baseCardDef_eq {p : PlayerId} {s1 s2 : GameState}
     s1.baseCardDefOf? id = s2.baseCardDefOf? id := by
   simp only [GameState.baseCardDefOf?, GameState.obj?, h.objects, h.cards]
 
-private theorem HiddenEquiv.ruleCardDef_eq {p : PlayerId} {s1 s2 : GameState}
+private theorem HiddenEquiv.declaredCardDef_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
-    s1.cardDefOf? id = s2.cardDefOf? id := by
+    s1.declaredCardDefOf? id = s2.declaredCardDefOf? id := by
   have ho : s1.obj? id = s2.obj? id := by simp only [GameState.obj?, h.objects]
-  unfold GameState.cardDefOf?
+  unfold GameState.declaredCardDefOf?
   rw [ho, h.baseCardDef_eq id]
 
 private theorem HiddenEquiv.printedObjectFace_eq {p : PlayerId} {s1 s2 : GameState}
@@ -343,7 +343,40 @@ private theorem HiddenEquiv.printedObjectFace_eq {p : PlayerId} {s1 s2 : GameSta
     s1.printedObjectFace? id = s2.printedObjectFace? id := by
   have ho : s1.obj? id = s2.obj? id := by simp only [GameState.obj?, h.objects]
   unfold GameState.printedObjectFace?
-  rw [ho, h.ruleCardDef_eq id]
+  rw [ho, h.declaredCardDef_eq id]
+
+private theorem HiddenEquiv.copiableObjectFace_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.copiableObjectFace? = s2.copiableObjectFace? := by
+  funext id
+  simp only [GameState.copiableObjectFace?, GameState.copiedObjectFace?, h.activeEffects,
+    h.printedObjectFace_eq]
+
+private theorem HiddenEquiv.ownedCardHeroClassGrants_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.ownedCardHeroClassGrants = s2.ownedCardHeroClassGrants := by
+  funext object
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
+  have hhero (player : PlayerId) := h.visibleZones (.player player .hero) rfl
+  simp only [GameState.ownedCardHeroClassGrants, h.activeEffects, hobj, h.copiableObjectFace_eq, hhero]
+
+private theorem HiddenEquiv.withOwnedHeroClasses_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.withOwnedHeroClasses = s2.withOwnedHeroClasses := by
+  funext id face
+  simp only [GameState.withOwnedHeroClasses, GameState.obj?, h.objects, h.ownedCardHeroClassGrants_eq]
+
+private theorem HiddenEquiv.ruleCardDef_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) :
+    s1.cardDefOf? id = s2.cardDefOf? id := by
+  simp only [GameState.cardDefOf?, h.declaredCardDef_eq id, h.withOwnedHeroClasses_eq]
+
+private theorem HiddenEquiv.heroTargetObject_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.heroTargetObject? = s2.heroTargetObject? := by
+  funext player
+  have hhero := h.visibleZones (.player player .hero) rfl
+  have heligible : s1.isHeroTarget player = s2.isHeroTarget player := by
+    funext id
+    simp only [GameState.isHeroTarget, GameState.lifeOf, GameState.obj?, hhero, h.turnOrder,
+      h.heroLife, h.objects, h.copiableObjectFace_eq] <;> rfl
+  simp only [GameState.heroTargetObject?, hhero, heligible]
 
 private theorem activationArenaZone_visible {s : GameState} {p : PlayerId} {z : Zone}
     (hz : z ∈ activationArenaZones s) : z.isSecretTo p = false := by
@@ -407,7 +440,7 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
   constructor
   · exact h.ruleCardDef_eq id
   · unfold GameState.objectFace?
-    rw [ho, h.printedObjectFace_eq id, h.propertyStaticFace_eq]
+    rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `loadoutEquipDest? s p id`. -/
 theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
@@ -539,9 +572,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hmaterial : s1.materialKeywords = s2.materialKeywords := by
     funext object
     simp only [GameState.materialKeywords, h.cards]
+  have hcopied : s1.copiedObjectFace? id = s2.copiedObjectFace? id := by
+    simp only [GameState.copiedObjectFace?, h.activeEffects]
   unfold GameState.characteristics
-  rw [hmaterial, ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase, h.propertyStaticFace_eq,
-    h.visibleZones .stack rfl, h.arenaContents_eq, h.combat, h.phase, h.active]
+  rw [hmaterial, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
+    hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
+    h.arenaContents_eq, h.combat, h.phase, h.active]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -609,7 +645,7 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
   split
   · rw [h.arenaContents_eq, htarget]
   · rw [h.livingCardChoices_eq]
-  · rw [h.turnOrder]
+  · rw [h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by
@@ -739,7 +775,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
   unfold canPlayCard
   simp only [hbanished]
-  rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
+  rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
@@ -1339,7 +1375,9 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   constructor
   · unfold view
     dsimp only
-    rw [hpower]
+    have hdef : (s.reorder (.player q .deck) l).cardDefOf? = s.cardDefOf? :=
+      funext heq.ruleCardDef_eq
+    rw [hpower, hdef, heq.pending]
     congr 1
     apply List.map_congr_left
     intro z _

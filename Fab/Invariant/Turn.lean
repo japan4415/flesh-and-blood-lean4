@@ -47,13 +47,17 @@ theorem actionPhaseStart_adds_ap {s s' : GameState} {tp : PlayerId} {rest : List
   unfold microStep at hm
   rw [hp] at hm
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
-  obtain ⟨rfl, -⟩ := hm
-  refine ⟨?_, ?_, rfl⟩
-  · change ((s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf tp).actionPoints = _
-    rw [GameState.poolOf_setPool_self]
+  have hpool (p : PlayerId) : s'.poolOf p = (s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf p := by
+    rw [← hm.1]
+    simp only [GameState.poolOf, GameState.setPool, queueCardTriggers, GameState.startActionPhaseEffects]
+  have hphase : s'.phase = .actionPhase := by
+    rw [← hm.1]
+    rfl
+  refine ⟨?_, ?_, hphase⟩
+  · rw [hpool, GameState.poolOf_setPool_self]
     rfl
   · intro q hq
-    change (s.setPool tp ((s.poolOf tp).addActionPoints 1)).poolOf q = s.poolOf q
+    rw [hpool]
     exact GameState.poolOf_setPool_ne s hq _
 
 /-- **I8** (End Phase asset clearing): `endTurnCleanup` clears EVERY player's Action Points,

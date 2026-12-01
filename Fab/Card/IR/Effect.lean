@@ -479,6 +479,8 @@ inductive Prim where
   | weaponAttack
   /-- Activate this Ally's attack ability to create an attack proxy (CR 7.2.2b). -/
   | allyAttack
+  /-- Copy the chosen hero and grant owned cards the resulting hero's class until the next turn. -/
+  | copyHeroUntilNextTurn (target : ObjRef)
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
@@ -1037,6 +1039,8 @@ inductive ContinuousMod where
   | forbidEquipmentDefenseOnAttack
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
+  /-- Meta-static permission to include cards with any hero's Specialization. -/
+  | allowAnyHeroSpecialization
   /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
   | requireEquipmentDefenseForBoosts
   /-- Only attack or only non-attack action cards can defend this link. -/

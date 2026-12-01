@@ -156,12 +156,16 @@ inductive EffectOp where
   | setSubtypes (sts : List Subtype)
   /-- Stage 5: add supertype `st` (CR 6.3.2e). -/
   | addSupertype (st : Supertype)
+  /-- Stage 5: add several supertypes granted by the same effect (CR 6.3.2e). -/
+  | addSupertypes (supertypes : List Supertype)
   /-- Pending supertype modification for the affected player's next card play. -/
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- Stage 6: grant keyword `kw` (CR 6.3.2f). -/
   | grantKeyword (kw : KeywordInst)
   /-- Stage 6: grant an ability to the next matching attack (CR 6.3.2f). -/
   | grantAttackAbility (ability : Ability)
+  /-- Stage 6: grant a hero the ability to add its classes to its controller's owned cards. -/
+  | grantOwnedCardHeroClass
   /-- Stage 6: allow one extra activation of the affected weapon's attack ability (CR 5.2.3c). -/
   | allowWeaponAttack
   /-- Allow the designated card to be played from banished, optionally on a specific attack's link. -/
@@ -259,8 +263,8 @@ def EffectOp.stage : EffectOp → EffectStage
   | .setController _ => .stage2Controller
   | .setName _ | .setColor _ => .stage3NameColorText
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
-  | .addSupertype _ | .nextPlayedCardSupertype _ => .stage5Supertype
-  | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
+  | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
+  | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
@@ -281,7 +285,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
   | .scaleBasePower _ _ | .mulPower _ | .divPower _ => .mulDiv
-  | .addType _ | .addSubtype _ | .addSupertype _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
+  | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .addPower _ | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .add
@@ -319,10 +323,11 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .addSubtype st => { c with subtypes := insertUnique st c.subtypes }
   | .setSubtypes sts => { c with subtypes := sts }
   | .addSupertype st => { c with supertypes := insertUnique st c.supertypes }
+  | .addSupertypes supertypes => { c with supertypes := supertypes.foldl (fun kinds kind => insertUnique kind kinds) c.supertypes }
   | .nextPlayedCardSupertype _ => c
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
-  | .grantAttackAbility _ | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
+  | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
