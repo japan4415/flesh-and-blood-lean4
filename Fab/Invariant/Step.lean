@@ -275,71 +275,88 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
     StepPreserves s paid := by
   unfold payActivationSourceCosts at h
   split at h
-  · rename_i p id _
+  · rename_i token _
+    obtain ⟨controller, _, h⟩ := Option.bind_eq_some_iff.mp h
+    dsimp only at h
     split at h
-    · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
-      cases h
-      let expose := fun obj : Object => { obj with faceDown := false }
-      have hw := updateSingleObject_wf hwf id expose
-      have ho := updateSingleObject_ownerOk hok id (f := expose) (fun _ => rfl)
-      have hp := updateSingleObject_physIds s id (f := expose) (fun _ => rfl)
-      have hm := updateSingleObject_meta s id expose
-      have hperm : (updateSingleObject s id expose).physIds.Perm s.physIds := by rw [hp]
-      exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
     · cases h
+    · cases h
+      let count := tokenCreationCount s controller token 1 (some controller)
+      let costEvents := List.replicate ((createTokens s controller token count).nextId - s.nextId)
+        (Event.tokenCreated controller controller token)
+      have hc := createTokens_meta controller token count s
+      have hp := createTokens_physIds controller token count hwf
+      have created : StepPreserves s (createTokens s controller token count) :=
+        ⟨createTokens_wf controller token count hwf, createTokens_ownerOk controller token count hwf hok,
+          GameState.RollbackOk.preserve hrb hc.1 hc.2 hp, hp, hc.1⟩
+      exact created.trans (queueRuleEventTriggers_preserves created.wf created.ownerOk created.rollbackOk costEvents
+        (before := some s))
   · split at h
-    · rename_i p _
-      let movedFromHand := payHandSource s p payment.source payment.banishHandSource
-      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
-        (before := some s),
-        movedFromHand.2)) = some (paid, events) at h
+    · rename_i p id _
       split at h
+      · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
+        cases h
+        let expose := fun obj : Object => { obj with faceDown := false }
+        have hw := updateSingleObject_wf hwf id expose
+        have ho := updateSingleObject_ownerOk hok id (f := expose) (fun _ => rfl)
+        have hp := updateSingleObject_physIds s id (f := expose) (fun _ => rfl)
+        have hm := updateSingleObject_meta s id expose
+        have hperm : (updateSingleObject s id expose).physIds.Perm s.physIds := by rw [hp]
+        exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
       · cases h
-      · cases h
-        have invariant : movedFromHand.1.WF ∧ movedFromHand.1.OwnerOk ∧ movedFromHand.1.physIds.Perm s.physIds ∧
-            movedFromHand.1.config = s.config ∧ movedFromHand.1.playRollback = s.playRollback := by
-          let selected := (s.zone (.player p .hand)).filter (· == payment.source)
-          dsimp only [movedFromHand, payHandSource]
-          split
-          · exact banishManyObjs_inv p false selected hwf hok
-          · exact discardManyObjs_inv p selected hwf hok
-        obtain ⟨hw, ho, hp, hc, hr⟩ := invariant
-        have moved : StepPreserves s movedFromHand.1 :=
-          ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2
-          (before := some s))
     · split at h
+      · rename_i p _
+        let movedFromHand := payHandSource s p payment.source payment.banishHandSource
+        change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
+          (before := some s),
+          movedFromHand.2)) = some (paid, events) at h
+        split at h
+        · cases h
+        · cases h
+          have invariant : movedFromHand.1.WF ∧ movedFromHand.1.OwnerOk ∧ movedFromHand.1.physIds.Perm s.physIds ∧
+              movedFromHand.1.config = s.config ∧ movedFromHand.1.playRollback = s.playRollback := by
+            let selected := (s.zone (.player p .hand)).filter (· == payment.source)
+            dsimp only [movedFromHand, payHandSource]
+            split
+            · exact banishManyObjs_inv p false selected hwf hok
+            · exact discardManyObjs_inv p selected hwf hok
+          obtain ⟨hw, ho, hp, hc, hr⟩ := invariant
+          have moved : StepPreserves s movedFromHand.1 :=
+            ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+          exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2
+            (before := some s))
       · split at h
         · split at h
-          · cases h
-            exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+          · split at h
+            · cases h
+              exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+            · rename_i kind n _
+              cases h
+              let add := fun obj : Object => obj.addCounterVal kind n
+              have hw := updateSingleObject_wf hwf payment.source add
+              have ho := updateSingleObject_ownerOk hok payment.source (Object.addCounterVal_owner · kind n)
+              have hp := updateSingleObject_physIds s payment.source (Object.addCounterVal_kind · kind n)
+              have hm := updateSingleObject_meta s payment.source add
+              have hperm : (updateSingleObject s payment.source add).physIds.Perm s.physIds := by rw [hp]
+              exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
           · rename_i kind n _
-            cases h
-            let add := fun obj : Object => obj.addCounterVal kind n
-            have hw := updateSingleObject_wf hwf payment.source add
-            have ho := updateSingleObject_ownerOk hok payment.source (Object.addCounterVal_owner · kind n)
-            have hp := updateSingleObject_physIds s payment.source (Object.addCounterVal_kind · kind n)
-            have hm := updateSingleObject_meta s payment.source add
-            have hperm : (updateSingleObject s payment.source add).physIds.Perm s.physIds := by rw [hp]
-            exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
-        · rename_i kind n _
-          split at h
-          · cases h
-            let f := fun o : Object => o.removeCounterVal kind n
-            have hw := updateSingleObject_wf hwf payment.source f
-            have ho := updateSingleObject_ownerOk hok payment.source (Object.removeCounterVal_owner · kind n)
-            have hp := updateSingleObject_physIds s payment.source (Object.removeCounterVal_kind · kind n)
-            have hm := updateSingleObject_meta s payment.source f
-            have hperm : (updateSingleObject s payment.source f).physIds.Perm s.physIds := by rw [hp]
-            have updated : StepPreserves s (updateSingleObject s payment.source f) :=
-              ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
-            exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
-              updated.rollbackOk (counterRemovalEvents s payment.source kind n))
-          · cases h
-      · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-        cases h
-        have hp := moveObj_preserves hwf hok hrb hm
-        exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+            split at h
+            · cases h
+              let f := fun o : Object => o.removeCounterVal kind n
+              have hw := updateSingleObject_wf hwf payment.source f
+              have ho := updateSingleObject_ownerOk hok payment.source (Object.removeCounterVal_owner · kind n)
+              have hp := updateSingleObject_physIds s payment.source (Object.removeCounterVal_kind · kind n)
+              have hm := updateSingleObject_meta s payment.source f
+              have hperm : (updateSingleObject s payment.source f).physIds.Perm s.physIds := by rw [hp]
+              have updated : StepPreserves s (updateSingleObject s payment.source f) :=
+                ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
+              exact updated.trans (queueRuleEventTriggers_preserves updated.wf updated.ownerOk
+                updated.rollbackOk (counterRemovalEvents s payment.source kind n))
+            · cases h
+        · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+          cases h
+          have hp := moveObj_preserves hwf hok hrb hm
+          exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
 
 set_option maxHeartbeats 1000000 in
 private theorem payActivationSource_preserves {s paid : GameState}
@@ -717,6 +734,24 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     exact moved.trans (recordedOk.trans (queued.trans
       (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id)
         (discardEvents := discarded.2))))
+  | banish _ =>
+    unfold paySelectedHandCardCost at h
+    dsimp only at h
+    split at h
+    · cases h
+      exact rollbackPlay_preserves hwf hok hrb rest
+    · cases h
+      obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv p false [id] hwf hok
+      let moved := banishManyObjs s p false [id]
+      have hMoved : StepPreserves s moved.1 :=
+        ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+      let recorded := recordBanishPayment moved.1 p layerId moved.2
+      have hRecorded : StepPreserves moved.1 recorded :=
+        sameBoard_preserves hMoved.wf hMoved.ownerOk hMoved.rollbackOk rfl rfl rfl rfl rfl
+      have queued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
+        moved.2 (before := some s)
+      exact hMoved.trans (hRecorded.trans (queued.trans
+        (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with
@@ -2953,6 +2988,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           unfold paySelectedHandCardCost
           cases cost with
           | reserveForActivation _ => rfl
+          | banish _ => dsimp only; split <;> rfl
           | putOnDeck position =>
             dsimp only
             have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem

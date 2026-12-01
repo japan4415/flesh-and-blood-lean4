@@ -636,57 +636,70 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
   unfold payActivationSourceCosts at h
   split at h
-  · split at h
-    · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
-      cases h
-      unfold updateSingleObject
-      split <;> exact ⟨rfl, rfl, rfl⟩
+  · rename_i token _
+    obtain ⟨controller, _, h⟩ := Option.bind_eq_some_iff.mp h
+    dsimp only at h
+    split at h
     · cases h
+    · cases h
+      let count := tokenCreationCount s controller token 1 (some controller)
+      let costEvents := List.replicate ((createTokens s controller token count).nextId - s.nextId)
+        (Event.tokenCreated controller controller token)
+      have created := createTokens_ttr controller token count s
+      have queued := queueRuleEventTriggers_fields (createTokens s controller token count) costEvents (before := some s)
+      exact ⟨queued.1.trans created.1, queued.2.1.trans created.2.1, queued.2.2.trans created.2.2⟩
   · split at h
-    · rename_i p _
-      let movedFromHand := payHandSource s p payment.source payment.banishHandSource
-      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
-        (before := some s),
-        movedFromHand.2)) = some (paid, events) at h
-      split at h
-      · cases h
-      · cases h
-        have hpaid : movedFromHand.1.turn = s.turn ∧ movedFromHand.1.tournament = s.tournament ∧
-            movedFromHand.1.result = s.result := by
-          let selected := (s.zone (.player p .hand)).filter (· == payment.source)
-          dsimp only [movedFromHand]
-          unfold payHandSource
-          split
-          · exact banishManyObjs_ttr p false selected s
-          · exact discardManyObjs_ttr p selected s
-        have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2 (before := some s)
-        exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
     · split at h
+      · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
+        cases h
+        unfold updateSingleObject
+        split <;> exact ⟨rfl, rfl, rfl⟩
+      · cases h
+    · split at h
+      · rename_i p _
+        let movedFromHand := payHandSource s p payment.source payment.banishHandSource
+        change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
+          (before := some s),
+          movedFromHand.2)) = some (paid, events) at h
+        split at h
+        · cases h
+        · cases h
+          have hpaid : movedFromHand.1.turn = s.turn ∧ movedFromHand.1.tournament = s.tournament ∧
+              movedFromHand.1.result = s.result := by
+            let selected := (s.zone (.player p .hand)).filter (· == payment.source)
+            dsimp only [movedFromHand]
+            unfold payHandSource
+            split
+            · exact banishManyObjs_ttr p false selected s
+            · exact discardManyObjs_ttr p selected s
+          have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2 (before := some s)
+          exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
       · split at h
         · split at h
-          · cases h
-            exact ⟨rfl, rfl, rfl⟩
+          · split at h
+            · cases h
+              exact ⟨rfl, rfl, rfl⟩
+            · rename_i kind n _
+              cases h
+              exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
           · rename_i kind n _
-            cases h
-            exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
-        · rename_i kind n _
-          split at h
-          · cases h
-            let remove := fun obj : Object => obj.removeCounterVal kind n
-            let paid := updateSingleObject s payment.source remove
-            have counted := updateSingleObject_turn_tournament_result s payment.source remove
-            have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s payment.source kind n)
-            exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
-              queued.2.2.trans counted.2.2⟩
-          · cases h
-      · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-        cases h
-        have fields := moveObj_turn_tournament_result hm
-        let graveyard := Zone.player payment.owner .graveyard
-        let destroyed := if moved.locate spent == some graveyard then [Event.destroyed payment.source] else []
-        let events := ruleMoveEvents s payment.source spent payment.origin graveyard ++ destroyed
-        have queued := queueArenaDepartures_fields s moved events
-        exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
+            split at h
+            · cases h
+              let remove := fun obj : Object => obj.removeCounterVal kind n
+              let paid := updateSingleObject s payment.source remove
+              have counted := updateSingleObject_turn_tournament_result s payment.source remove
+              have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s payment.source kind n)
+              exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
+                queued.2.2.trans counted.2.2⟩
+            · cases h
+        · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+          cases h
+          have fields := moveObj_turn_tournament_result hm
+          let graveyard := Zone.player payment.owner .graveyard
+          let destroyed := if moved.locate spent == some graveyard then [Event.destroyed payment.source] else []
+          let events := ruleMoveEvents s payment.source spent payment.origin graveyard ++ destroyed
+          have queued := queueArenaDepartures_fields s moved events
+          exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
 
 private theorem payActivationSource_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}
@@ -1637,6 +1650,21 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     have hresult : recorded.result = s.result := hr
     exact ⟨paid.1.trans (hq.1.trans hturn), paid.2.1.trans (hq.2.1.trans htournament),
       paid.2.2.trans (hq.2.2.trans hresult)⟩
+  | banish _ =>
+    unfold paySelectedHandCardCost at h
+    dsimp only at h
+    split at h
+    · cases h
+      exact rollbackPlay_ttr s rest
+    · cases h
+      let moved := banishManyObjs s p false [id]
+      let recorded := recordBanishPayment moved.1 p layerId moved.2
+      let queued := queueRuleEventTriggers recorded moved.2 (before := some s)
+      have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+      have hq := queueRuleEventTriggers_fields recorded moved.2 (before := some s)
+      obtain ⟨ht, htn, hr⟩ := banishManyObjs_ttr p false [id] s
+      exact ⟨paid.1.trans (hq.1.trans ht), paid.2.1.trans (hq.2.1.trans htn),
+        paid.2.2.trans (hq.2.2.trans hr)⟩
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with
