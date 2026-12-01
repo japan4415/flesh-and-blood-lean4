@@ -25,12 +25,61 @@ const actionLabels = {
 };
 
 const phases = { startPhase: "開始フェーズ", actionPhase: "アクション", endPhase: "終了フェーズ" };
+const combatSteps = {
+  layer: "レイヤー・ステップ", attack: "攻撃ステップ", defend: "防御ステップ",
+  reaction: "リアクション・ステップ", damage: "ダメージ・ステップ",
+  resolution: "解決ステップ", close: "クローズ・ステップ",
+};
+const decisionLabels = {
+  first: "先攻の選択", loadout: "装備とデッキの準備", priority: "優先権",
+  respond: "解決前の対応", reaction: "リアクション", defend: "防御の宣言",
+  pitch: "コストの支払い", preventionPitch: "ダメージ軽減のコスト支払い",
+  effectPitch: "効果のコスト支払い", effectPayment: "リソースを支払うか選択",
+  mode: "モードの選択", may: "効果を使うか選択", attackTarget: "攻撃対象の選択",
+  target: "対象の選択", optionalCost: "追加・代替コストの選択",
+  variableCost: "支払うリソースの選択", graveCost: "墓地からのコスト支払い",
+  handCost: "手札からのコスト支払い", permanentCost: "場からのコスト支払い",
+  handToDeck: "手札を山札に戻す", handToTop: "手札を山札の上に戻す",
+  handToBottom: "手札を山札の下に戻す", discard: "捨てるカードの選択",
+  selection: "カードの選択・確認", opt: "オプト", arsenal: "格納庫に置くカードの選択",
+  pitchOrder: "ピッチのカードを山札の下に戻す", triggerStart: "誘発効果の開始プレイヤー選択",
+  triggerOrder: "誘発効果の順番を選択", triggerTarget: "誘発効果の対象を選択",
+  prevention: "ダメージ軽減効果の選択", replacement: "置換効果の選択",
+  damageOrder: "ダメージ処理の順番を選択", other: "操作を選択",
+};
+const decisionInstructions = {
+  priority: "カードや能力を使うか、優先権を渡してください。",
+  respond: "対応するカードや能力を使うか、パスしてください。",
+  reaction: "リアクションやインスタントを使うか、パスしてください。",
+  defend: "手札や装備から防御に使うカードを選び、防御を確定してください。",
+  pitch: "手札からピッチするカードを選んでください。",
+  attackTarget: "攻撃するヒーローやパーマネントを選んでください。",
+  target: "効果の対象を選んでください。",
+  graveCost: "コストに使う墓地のカードを選んでください。",
+  handCost: "コストに使う手札を選んでください。",
+  permanentCost: "コストに使う場のカードを選んでください。",
+  discard: "手札から捨てるカードを選んでください。",
+  opt: "見たカードを山札の上か下に置いてください。",
+  arsenal: "手札から格納庫に置くカードを選ぶか、スキップしてください。",
+  pitchOrder: "ピッチから、次に山札の下へ戻すカードを選んでください。",
+  triggerTarget: "墓地から誘発効果の対象を選んでください。",
+};
+const compatibleDecisions = {
+  first: "first", equip: "loadout", deck: "loadout", ready: "loadout",
+  defendDone: "defend", pitch: "pitch", mode: "mode", heroTarget: "target",
+  objectTarget: "target", weaponTarget: "target", resources: "variableCost",
+  discard: "discard", handCost: "handCost", select: "selection", confirm: "selection", top: "opt",
+  bottom: "opt", arsenal: "arsenal", skipArsenal: "arsenal", pitchReturn: "pitchOrder",
+  triggerStart: "triggerStart", trigger: "triggerOrder", graveTarget: "triggerTarget",
+  replacement: "replacement",
+};
 const results = { win: "勝利", loss: "敗北", draw: "引き分け" };
 const equipment = ["head", "chest", "arms", "legs", "weapon"];
 const battlefield = ["hero", "permanent", "arsenal"];
 const piles = ["deck", "graveyard", "pitch", "banished", "soul"];
 const primaryActions = ["ready", "pass", "defendDone", "confirm", "skipArsenal"];
 const tablePriorityActions = new Set(["pass", "defendDone"]);
+const tableActionLabels = { fill: "40枚まで自動で入れる", arsenal: "格納庫に置く", skipArsenal: "格納庫に置かない" };
 const directCardActions = new Set(["play", "instant", "play-left", "play-right", "meld", "attack", "defend",
   "pitch", "arsenal", "pitchReturn", "objectTarget", "weaponTarget", "graveTarget"]);
 
@@ -56,8 +105,14 @@ export function decodeDuel(data) {
         return { id, card };
       }) : [] };
     } else if (type === "c") {
-      const [attack, defense] = fields;
-      board.combat = { attack, defense };
+      const [attack, defense, step] = fields;
+      board.combat = { attack, defense, step };
+    } else if (type === "q") {
+      const [name, object, card, amount] = fields;
+      if (Object.hasOwn(decisionLabels, name)) {
+        board.decision = { name, object: object === "-" ? undefined : object,
+          card: card === "-" ? undefined : card, amount: /^[0-9]+$/.test(amount) ? Number(amount) : undefined };
+      }
     } else if (type === "a") {
       const [index, action, object, card, detail = ""] = fields;
       if (Object.hasOwn(actionLabels, action) && Number.isSafeInteger(Number(index))) {
@@ -78,6 +133,7 @@ function node(tag, label, className) {
 export function createDuelBoard(submit, { standalone = false } = {}) {
   const panel = document.querySelector("#duel");
   const status = document.querySelector("#duel-status");
+  const phaseStatus = standalone && document.querySelector("#duel-phase");
   const seats = document.querySelector("#duel-seats");
   const notice = document.querySelector("#duel-feedback");
   const controls = document.querySelector("#duel-controls");
@@ -116,7 +172,8 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
   }
 
   function showPreview(id = selectedCard?.card ?? (standalone
-    ? (current?.board?.zones?.stack?.cards[0] ?? current?.board?.zones?.chain?.cards[0])?.card
+    ? current?.board?.decision?.card ??
+      (current?.board?.zones?.stack?.cards[0] ?? current?.board?.zones?.chain?.cards[0])?.card
     : undefined)) {
     if (id === previewedId) return;
     previewedId = id;
@@ -134,10 +191,54 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
 
   const side = () => current.side;
   const person = (id) => id === side() ? "自分" : "相手";
+  const actionName = (action) => standalone && Object.hasOwn(tableActionLabels, action)
+    ? tableActionLabels[action] : actionLabels[action];
+
+  function tableDecision(board) {
+    if (board.actions.some(({ action }) => action === "acceptDraw")) return { name: "drawOffer" };
+    if (board.decision) return board.decision;
+    if (board.phase === "setup" && board.acting !== side()) return { name: "loadout" };
+    const fallback = board.actions.find(({ action }) => Object.hasOwn(compatibleDecisions, action));
+    if (fallback) return { name: compatibleDecisions[fallback.action] };
+    const stack = board.zones.stack?.cards[0];
+    if (stack && board.actions.some(({ action }) => action === "pass")) {
+      return { name: "respond", object: stack.id, card: stack.card === "?" ? undefined : stack.card };
+    }
+    return { name: board.actions.some(({ action }) => action === "pass") ? "priority" : "other" };
+  }
+
+  function tablePrompt(board, decision) {
+    const { name, card, amount } = decision;
+    if (name === "drawOffer") return "自分が操作 · 相手の引き分け提案に回答してください。";
+    if (board.acting === "-") return "次の処理を待っています。";
+    const own = board.acting === side();
+    const subject = card ? `《${cardInfo(card).name}》` : "";
+    const cost = amount > 0 ? `あと ${amount} リソース` : "";
+    const pitch = ["pitch", "preventionPitch", "effectPitch"].includes(name);
+    const count = amount > 0 && ["permanentCost", "discard", "triggerTarget"].includes(name)
+      ? `残り ${amount} 枚` : "";
+    const detail = pitch ? cost
+      : name === "effectPayment" && amount !== undefined ? `${amount} リソース`
+      : name === "prevention" && amount !== undefined ? `${amount} ダメージ` : count;
+    let instruction = "";
+    if (own) {
+      if (name === "first") instruction = "先攻のプレイヤーを選んでください。";
+      else if (name === "loadout") instruction = "装備と40枚の開始デッキを確定してください。";
+      else if (pitch) instruction = decisionInstructions.pitch;
+      else instruction = Object.hasOwn(decisionInstructions, name) ? decisionInstructions[name] : "";
+    }
+    const action = [subject, decisionLabels[name]].filter(Boolean).join(" ");
+    return [own ? "自分が操作" : "相手の操作待ち", action, own ? detail : "", instruction].filter(Boolean).join(" · ");
+  }
 
   function actionButton(move, withCard = false) {
-    const label = standalone && move.action === "fill" ? "40枚まで自動で入れる" : actionLabels[move.action];
+    let label = actionName(move.action);
     let detail = move.detail === "-" ? "" : move.detail;
+    if (standalone && current.board.decision?.name === "effectPayment") {
+      if (move.action === "yes") label = "リソースを支払う";
+      if (move.action === "no") label = "支払わない";
+    }
+    if (standalone && move.action === "replacement" && !detail) label = "効果を適用しない";
     if (["first", "heroTarget", "triggerStart"].includes(move.action)) detail = person(detail);
     if (withCard && move.card !== "-") detail = [cardInfo(move.card).name, detail].filter(Boolean).join(" · ");
     const result = button([label, detail].filter(Boolean).join(" · "), move.action, () => {
@@ -168,9 +269,6 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         }
         return control;
       }));
-      if (!priorityMoves.length && board.acting !== "-" && confirming === undefined) {
-        priority.append(node("span", board.acting === side() ? "選択待ち" : "相手が操作中", "duel-priority-label"));
-      }
     }
     if (confirming !== undefined) {
       const back = button("戻る", "back", () => {
@@ -334,6 +432,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       media.setAttribute("aria-hidden", "true");
       const available = id === "-" ? [] : board.actions.filter((move) => move.object === id);
       const selectable = available.length > 0 && board.phase !== "setup";
+      const source = table && id !== "-" && board.decision?.object === id;
       const direct = standalone && selectable && available.length === 1 && directCardActions.has(available[0].action)
         ? available[0] : undefined;
       const cardName = visible ? cardInfo(card).name : card === "?" ? "効果" : "裏向き";
@@ -346,11 +445,15 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         : node("div");
       face.className = "duel-card";
       if (selectable) face.dataset.playable = "";
+      if (source) {
+        face.dataset.decisionSource = "";
+        section.dataset.decisionSource = "";
+      }
       if (selectable && !direct) face.setAttribute("aria-pressed", String(selectedCard?.id === id));
       face.append(media);
       if (visible) face.append(node("span", cardName, "duel-card-name"));
       if (!visible && !selectable) face.append(node("span", cardName, "duel-visually-hidden"));
-      if (face.tagName === "BUTTON") face.title = direct ? `${cardName} · ${actionLabels[direct.action]}` : cardName;
+      if (face.tagName === "BUTTON") face.title = direct ? `${cardName} · ${actionName(direct.action)}` : cardName;
       if (direct) face.setAttribute("aria-label", face.title);
       else if (selectable) face.setAttribute("aria-label", `${cardName}の操作を選ぶ`);
       if (visible && board.phase !== "setup") {
@@ -463,7 +566,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     const board = current.board;
     const arena = node("section", "", "duel-arena");
     const header = node("div", "", "duel-arena-header");
-    if (board.combat) {
+    if (board.combat && board.combat.attack !== "-") {
       const { attack, defense } = board.combat;
       const total = node("div", "", "duel-combat-total");
       for (const [label, value] of [["攻撃", attack], ["防御", defense]]) {
@@ -517,6 +620,19 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
   function updateStatus() {
     if (!current) return;
     const board = current.board;
+    const decision = standalone && board ? tableDecision(board) : undefined;
+    if (phaseStatus) {
+      const turn = board ? `第${board.turn}ターン${board.active === "-" ? "" : `（${person(board.active)}）`}` : "";
+      const step = combatSteps[board?.combat?.step];
+      const phase = board?.phase === "setup" ? "対戦準備" : board
+        ? [turn, board.phase === "actionPhase" ? "アクションフェイズ" : phases[board.phase], step]
+          .filter(Boolean).join(" · ")
+        : "";
+      if (phaseStatus.textContent !== phase) phaseStatus.textContent = phase;
+      const playing = board && !paused && !pending && !Object.hasOwn(results, board.result);
+      const actor = decision?.name === "drawOffer" ? side() : board?.acting;
+      status.parentElement.dataset.promptActor = playing && actor !== "-" ? (actor === side() ? "self" : "opponent") : "";
+    }
     let summary;
     if (current.status === "final") summary = `${current.rounds}ラウンド完了 · 自分の最終順位 ${current.rank}位`;
     else if (standalone && board && Object.hasOwn(results, board.result)) summary = results[board.result];
@@ -530,10 +646,11 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     else if (!board) {
       summary = current.selected ? `${cardInfo(current.selected).name}を選択済み · 相手の準備を待っています。`
         : `${current.rounds}ラウンドで使うヒーローを選んでください。`;
+    } else if (standalone) {
+      summary = tablePrompt(board, decision);
     } else if (board.phase === "setup") {
       summary = board.acting !== side() ? "相手の準備を待っています。"
         : board.actions.some(({ action }) => action === "first") ? "先攻を選んでください。"
-        : standalone ? "装備を選び、40枚のデッキを確定してください。"
         : "装備を選び、30枚以上のデッキを確定してください。";
     } else {
       const turn = board.active === "-" ? `ターン ${board.turn}` : `${person(board.active)}のターン ${board.turn}`;

@@ -28,7 +28,10 @@
             <h1 id="duel-title">Silver Age</h1>
             <p id="duel-seats"></p>
           </div>
-          <p id="duel-status" role="status" tabindex="-1"></p>
+          <div class="duel-prompt" role="status">
+            <p id="duel-phase"></p>
+            <p id="duel-status" tabindex="-1" aria-describedby="duel-phase"></p>
+          </div>
           <a class="silver-connection" href="#silver-room">ルーム情報</a>
         </header>
         <div class="duel-layout">
@@ -41,7 +44,7 @@
                 <div id="duel-preview-image"></div>
               </div>
               <p id="duel-feedback" role="status"></p>
-              <div id="duel-controls" aria-label="対戦操作" role="group"></div>
+              <div id="duel-controls" aria-label="対戦操作" aria-describedby="duel-status" role="group"></div>
             </aside>
           </div>
         </div>

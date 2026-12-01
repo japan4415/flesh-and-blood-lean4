@@ -188,11 +188,20 @@ private def browserDuel : Option Bool := do
   let duel ← complete duel ⟨1⟩
   let firstView := (FabDriver.browserDuelView duel 0).splitOn "\n"
   let secondView := (FabDriver.browserDuelView duel 1).splitOn "\n"
+  let some privateSource := (duel.game.zone (.player ⟨0⟩ .hand)).head? | none
+  let sourceCard ← duel.game.cardDefOf? privateSource
+  let prompt := { duel with game := { duel.game with
+    pending := [.chooseMay ⟨0⟩ privateSource false [] .nop .nop] } }
+  let promptRow (seat : UInt32) :=
+    ((FabDriver.browserDuelView prompt seat).splitOn "\n")[1]?
   let hidden (rows : List String) :=
     rows.contains "z\topponent.hand\t4\t" && rows.contains "z\tself.deck\t26\t"
   let finished ← move duel ⟨1⟩ .concede
   return done.phase == .complete && duel.game.phase == .actionPhase &&
     hidden firstView && hidden secondView &&
+    firstView.contains "q\tpriority\t-\t-\t-" && secondView.contains "q\tpriority\t-\t-\t-" &&
+    promptRow 0 == some s!"q\tmay\t{privateSource.n}\t{sourceCard.id.val}\t-" &&
+    promptRow 1 == some "q\tmay\t-\t-\t-" &&
     (FabDriver.browserDuelMove duel 0 0xffffffff).isNone &&
     finished.game.result == some (.won [⟨0⟩])
 
