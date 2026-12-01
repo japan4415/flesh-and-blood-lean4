@@ -164,9 +164,9 @@ def MST_050 : CardDef :=
     with status := .full }
 
 /-- The controller has pitched at least one blue card this turn. -/
-def pitchedBlue : Condition := .zoneCountGe .controller .pitch { color := some .blue } 1
+def pitchedBlue : Condition := .pitchedMatchingThisTurn { color := some .blue }
 
-/-- On attack, a blue card in pitch enables a Tiger. -/
+/-- On attack, an earlier blue pitch enables a Tiger. -/
 def tigerAfterBluePitch (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none (some pitchedBlue) { body := DYN.createTiger 1 .hand }]
 
@@ -382,8 +382,72 @@ def MST_024 : CardDef :=
       targets := [{ kind := .attackAction }]
       body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }) with status := .full }
 
+/-- Second Tenet of Chi: Moon draws at link resolution after its controller transcended. -/
+def MST_081_B : CardDef :=
+  { WTR.draftCard MST_081_B_meta [.triggered .onChainLinkResolves false none (some .transcendedThisTurn) {
+      body := .prim (.draw .controller (.const 1)) }] with status := .full }
+
+/-- Strengthen an Assassin or Mystic attack and reward the earlier pitch of a blue card. -/
+def pitchReaction (base : CardDef) (power : Nat) (reward : CardId) : CardDef :=
+  let filter : CardFilter := { CardFilter.attackAction with anySupertypes := [.class_ .assassin, .talent .mystic] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackAction, filter }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink,
+      .ifThen pitchedBlue (.prim (.createCard .controller reward (.const 1) .hand)) .nop ] })
+
+/-- Haze Shelter uses exactly one Ward value according to the controller's pitch history. -/
+def hazeShelter (base : CardDef) (power : Nat) : CardDef :=
+  let card := WTR.draftCard base [
+    .static_ (some pitchedBlue) .self_ (.grantKeyword (.ward power)),
+    .static_ (some (.not_ pitchedBlue)) .self_ (.grantKeyword (.ward 1)) ]
+  { card with front := { card.front with keywords := card.front.keywords.filter (· != .wardVariable) } }
+
+/-- Waning Vengeance creates a Spectral Shield on departure if a blue card was pitched. -/
+def waningVengeance (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onLeaveArena false none (some pitchedBlue) {
+    body := .prim (.createToken .controller MON.MON_104.id 1) }]
+
+/-- Hiss, red. -/
+def MST_014_R : CardDef := { pitchReaction MST_014_R_meta 3 MST_024.id with status := .full }
+
+/-- Hiss, yellow. -/
+def MST_015_Y : CardDef := { pitchReaction MST_015_Y_meta 2 MST_024.id with status := .full }
+
+/-- Hiss, blue. -/
+def MST_016_B : CardDef := { pitchReaction MST_016_B_meta 1 MST_024.id with status := .full }
+
+/-- Venomous Bite, red. -/
+def MST_020_R : CardDef := { pitchReaction MST_020_R_meta 3 MST_023.id with status := .full }
+
+/-- Venomous Bite, yellow. -/
+def MST_021_Y : CardDef := { pitchReaction MST_021_Y_meta 2 MST_023.id with status := .full }
+
+/-- Venomous Bite, blue. -/
+def MST_022_B : CardDef := { pitchReaction MST_022_B_meta 1 MST_023.id with status := .full }
+
+/-- Haze Shelter, red. -/
+def MST_037_R : CardDef := { hazeShelter MST_037_R_meta 4 with status := .full }
+
+/-- Haze Shelter, yellow. -/
+def MST_038_Y : CardDef := { hazeShelter MST_038_Y_meta 3 with status := .full }
+
+/-- Haze Shelter, blue. -/
+def MST_039_B : CardDef := { hazeShelter MST_039_B_meta 2 with status := .full }
+
+/-- Waning Vengeance, red. -/
+def MST_040_R : CardDef := { waningVengeance MST_040_R_meta with status := .full }
+
+/-- Waning Vengeance, yellow. -/
+def MST_041_Y : CardDef := { waningVengeance MST_041_Y_meta with status := .full }
+
+/-- Waning Vengeance, blue. -/
+def MST_042_B : CardDef := { waningVengeance MST_042_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_014_R, MST_015_Y, MST_016_B, MST_020_R, MST_021_Y, MST_022_B, MST_037_R, MST_038_Y, MST_039_B, MST_040_R, MST_041_Y, MST_042_B,
+  MST_081_B,
   MST_023, MST_024,
   MST_011_R, MST_012_Y, MST_013_B, MST_034_R, MST_035_Y, MST_036_B,
   MST_054_R, MST_055_Y, MST_056_B,

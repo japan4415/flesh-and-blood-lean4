@@ -29,6 +29,14 @@ def draftCard (base : CardDef) (abilities : List Ability := [])
 def draftVanilla (base : CardDef) : CardDef :=
   { base with status := .drafted }
 
+/-- Condition that the hero currently controls a token with any supplied name. -/
+def controlsNamedToken (names : List String) : Condition :=
+  .controlledPermanentCountGe { types := [.token], nameIn := names } 1
+
+/-- A defense bonus that lasts as long as the controller has the indicated tokens. -/
+def tokenDefense (condition : Condition) (amount : Int) : Ability :=
+  .static_ (some condition) .self_ (.addDefense (.const amount))
+
 /-- Helper: standard weapon attack activated ability (`Once per Turn Action - {r}: Attack`). -/
 def weaponAttackAbility (resCost : Nat) : Ability :=
   .activated .action true { actionPoints := 1, resources := resCost } [] none false

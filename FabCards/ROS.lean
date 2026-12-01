@@ -404,8 +404,14 @@ def ROS_114 : CardDef :=
     { filter := { types := [.action], excludeSubtypes := [.attack] } }] (.seqL [
     .prim (.discardChoice .attackingHero .any (.const 1)), .prim (.draw .controller (.const 1)) ]) with status := .full }
 
+/-- Will of Arcana amps the next arcane damage effect when it is pitched. -/
+def ROS_000_B : CardDef :=
+  { WTR.draftCard ROS_000_B_meta [.triggered .onPitch false none none {
+      body := .prim (.amp .controller 1) }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_000_B,
   ROS_114,
   ROS_064_R, ROS_065_Y, ROS_066_B,
   ROS_207_R, ROS_208_Y, ROS_209_B,

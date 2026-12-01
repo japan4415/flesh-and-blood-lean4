@@ -93,6 +93,10 @@ inductive Trigger where
   | onDefend
   /-- When the combat chain closes (CR 7.7). -/
   | onChainClose
+  /-- When this object's chain link resolves (CR 7.6.2). -/
+  | onChainLinkResolves
+  /-- When this object moves away from the combat chain (CR 7.7.5). -/
+  | onLeaveCombatChain
   /-- When this enters the arena (CR 3.0.5). -/
   | onEnterArena
   /-- When this card moves into its owner’s arsenal face up. -/
@@ -117,6 +121,10 @@ inductive Trigger where
   | onThisBanishesCard (filters : List CardFilter)
   /-- When this is pitched, as on Heart of Fyendal (CR 1.14.3). -/
   | onPitch
+  /-- The source itself was discarded (CR 3.10). -/
+  | onSelfDiscard
+  /-- The hero won a clash by revealing this particular card (CR 8.5.45a). -/
+  | onWinClashRevealing
   /-- Whenever the controller pays the additional cost of Boost (CR 8.3.9). -/
   | onBoost
   /-- The source card is banished to pay another card's Boost cost (CR 8.3.9). -/
@@ -347,6 +355,8 @@ inductive ClashAward where
   | winnerToken (token : CardId)
   /-- The other hero discards a card of their choice. -/
   | loserDiscards
+  /-- If the initiating hero wins, their source gains this defense until the turn ends. -/
+  | sourceDefenseOnWin (defense : Nat)
 deriving DecidableEq, Repr
 
 /-- Instructions for turning selected cards in a banished zone face down. -/
@@ -634,6 +644,8 @@ inductive Prim where
   | privateCardMove (mode : PrivateCardMove)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
   | revealDeckTopForDefense (filter : CardFilter) (amount : Nat)
+  /-- Reveal one card and move it to the bottom unless it matches `keep`. -/
+  | revealDeckTopOrBottom (p : PlayerRef) (keep : CardFilter)
   /-- Reveal a top card, leave a match on top, and put other revealed cards on the bottom. -/
   | revealDeckTopForNextAttack (filter : CardFilter) (keywordOnMatch : Option KeywordInst := none)
   /-- Finish payment of the selected Runechant as an additional play cost (CR 8.3.49). -/

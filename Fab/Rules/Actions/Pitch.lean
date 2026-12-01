@@ -47,7 +47,9 @@ def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) :
             let r := if isChi then 0 else v
             let c := if isChi then v else 0
             let pool' := ((s1.poolOf p).addResources r).addChi c
-            let s2 := s1.setPool p pool'
+            let pitchedFace := (s.objectFace? id).getD face
+            let s2 := { s1.setPool p pool' with
+              pitchedCardFacesThisTurn := (p, pitchedFace) :: s1.pitchedCardFacesThisTurn }
             some (s2, id', [.moved id id' (.player p .hand) (.player p .pitch),
                             .pitched p id' r c])
   else
@@ -152,11 +154,17 @@ theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
       obtain ⟨rfl, rfl, rfl⟩ := h
       have hpool1 : ∀ q, s1.poolOf q = s.poolOf q := fun q => by
         simp [GameState.poolOf, hs.pools]
+      let isChi := face.pitchAsset == .chi
+      let pool := ((s1.poolOf p).addResources (if isChi then 0 else v)).addChi (if isChi then v else 0)
       constructor
-      · rw [GameState.poolOf_setPool_self, hpool1 p]
-        cases face.pitchAsset <;>
-          simp [AssetPool.totalEnergy, AssetPool.addResources, AssetPool.addChi] <;> omega
+      · change ((s1.setPool p pool).poolOf p).totalEnergy = (s.poolOf p).totalEnergy + v
+        rw [GameState.poolOf_setPool_self]
+        dsimp only [pool, isChi]
+        rw [hpool1 p]
+        by_cases chi : face.pitchAsset == .chi <;>
+          simp [chi, AssetPool.totalEnergy, AssetPool.addResources, AssetPool.addChi] <;> omega
       · intro q hqp
+        change (s1.setPool p pool).poolOf q = s.poolOf q
         rw [GameState.poolOf_setPool_ne _ hqp, hpool1 q]
   · cases h
 

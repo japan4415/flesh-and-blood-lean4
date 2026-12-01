@@ -200,4 +200,34 @@ private def noRepeatOnLaterLink : Option Bool := do
 
 #guard noRepeatOnLaterLink == some true
 
+private def painful (pay : Bool) (banish : Bool) : Option Bool := do
+  let card := MPA.MPA_023_R
+  let (s, played) ← placeInHand (board [card]) payer card
+  let (s, bottom) ← placeInHand s payer instant
+  let (s, other) ← placeInHand s opponent attack
+  let announced ← runActions s (⟨.player payer, .playCard played⟩ :: passBoth)
+  let offered ← resolveOne announced
+  let declared ← runActions offered [⟨.player payer, .pickMay pay⟩]
+  let (settled, credited) ← if pay then do
+    let defender ← runActions declared [⟨.player payer, .handToDeckPick bottom⟩]
+    let answer ← runActions defender [⟨.player opponent, .pickMode (if banish then 0 else 1)⟩]
+    if banish then do
+      let selected ← runActions answer [⟨.player opponent, .pickShuffleCard (some other)⟩]
+      let (resolved, events) ← (step 64 selected ⟨.player opponent, .pickShuffleCard none⟩).toOption
+      let credited := events.any fun
+        | .banished owner _ false (some player) => owner == opponent && player == payer
+        | _ => false
+      pure (resolved, credited)
+    else some (answer, false)
+    else some (declared, false)
+  let link ← settled.combat.bind CombatChain.activeLink?
+  return linkAttackPower settled link == (if pay && !banish then 7 else 3) &&
+    (settled.zone (.player payer .deck)).length == (if pay then 1 else 0) &&
+    (settled.zone (.player opponent .banished)).length == (if banish then 1 else 0) &&
+    credited == banish
+
+#guard painful false false == some true
+#guard painful true false == some true
+#guard painful true true == some true
+
 end FabTest.AssassinResolvingChoiceSimulations

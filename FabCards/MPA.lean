@@ -641,9 +641,33 @@ def MPA_091_Y : CardDef := { repeatReconnaissance MPA_091_Y_meta with status := 
 /-- Repeat Reconnaissance, blue. -/
 def MPA_092_B : CardDef := { repeatReconnaissance MPA_092_B_meta with status := .full }
 
+/-- The defender may accept banishment to avoid the bonus after the attacker puts a card away. -/
+def MPA_023_R : CardDef :=
+  let bonus := Effect.ifThen .sourceAttackingOrDefending
+    (.grant .self_ (.addPower (.const 4)) .thisChainLink) .nop
+  let banish := Effect.banishChosen .defendingHero .hand false .any .nop .nop
+  let decision := Effect.ifThen (.zoneEmpty .defendingHero .hand) bonus
+    (.chooseOneL [banish, bonus] .defendingHero)
+  let payment := Effect.seqL [.prim (.putHandOnDeck .controller .bottom), decision]
+  let effect := Effect.ifThen (.zoneEmpty .controller .hand) .nop (.may payment .nop)
+  { WTR.draftCard MPA_023_R_meta [.triggered .onAttack false none none { body := effect }] with status := .full }
+
+/-- Leaving the chain can change attacks on the link that remains open. -/
+def departingAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.triggered .onLeaveCombatChain false none none {
+    body := .ifThen .hasActiveCombatLink (.grant (.allAttacks .any) modifier .thisChainLink) .nop }]
+
+/-- Continued Coercion grants Go Again to attacks on its link when it leaves. -/
+def MPA_019_Y : CardDef :=
+  { departingAttack MPA_019_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Flip the Script grants power to attacks on its link when it leaves. -/
+def MPA_021_B : CardDef :=
+  { departingAttack MPA_021_B_meta (.addPower (.const 1)) with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
-  MPA_028_R,
+  MPA_019_Y, MPA_021_B, MPA_023_R, MPA_028_R,
   MPA_090_R, MPA_091_Y, MPA_092_B,
   MPA_065_B, MPA_115_R, MPA_116_Y, MPA_117_B,
   AMO_006, MPA_006, MPA_007, MPA_009, MPA_010, MPA_012,

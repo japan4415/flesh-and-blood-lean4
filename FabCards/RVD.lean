@@ -52,8 +52,20 @@ def DVR_019_Y : CardDef :=
   { WTR.draftCard DVR_019_Y_meta [] (some {
       body := .grant (.nextAttack sword) (.grantKeyword .goAgain) .thisTurn }) with status := .full }
 
+/-- Bone Vizier. -/
+def RVD_003 : CardDef :=
+  { WTR.draftCard RVD_003_meta [.triggered .onDestroy false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { minPower := some 6 }) }] with status := .full }
+
+/-- Pack Call, yellow. -/
+def RVD_015_Y : CardDef :=
+  { WTR.draftCard RVD_015_Y_meta [.triggered .onDefend false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { minPower := some 6 }) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_025_B, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]
+def overrides : List CardDef := [
+  RVD_003, RVD_015_Y,
+  RVD_002, RVD_004, RVD_018_Y, RVD_025_B, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]
 
 /-- Logical cards first printed in the two Classic Battles decks. -/
 def rvdCards : List CardDef :=

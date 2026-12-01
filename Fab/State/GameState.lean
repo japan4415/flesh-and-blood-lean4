@@ -103,6 +103,8 @@ structure LayerInfo where
   additionalCostPaid : Bool := false
   /-- An optional reveal cost the player chose while announcing this layer. -/
   optionalRevealCost : Option CardFilter := none
+  /-- Matching hand card reserved to pay a declared optional discard. -/
+  optionalDiscardCost : Option CardFilter := none
   /-- Multi-talent Fusion accepted before selecting the relevant hand cards. -/
   fusionRequirement : Option FusionRequirement := none
   /-- Talents on the hand cards actually revealed as the Fusion cost. -/
@@ -226,6 +228,10 @@ structure BoardSnapshot where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
+  pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
+  /-- Heroes who completed a Beat Chest additional cost during this turn. -/
+  beatenChestThisTurn : List PlayerId := []
   /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
@@ -340,6 +346,10 @@ structure GameState where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
+  pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
+  /-- Heroes who completed a Beat Chest additional cost during this turn. -/
+  beatenChestThisTurn : List PlayerId := []
   /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
@@ -570,6 +580,10 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let face ← s.printedObjectFace? id
   return s.propertyStaticFace object face id
 
+/-- Whether the player pitched a matching public face during this turn. -/
+def pitchedMatchingThisTurn (s : GameState) (player : PlayerId) (filter : CardFilter) : Bool :=
+  s.pitchedCardFacesThisTurn.any fun (pitcher, face) => pitcher == player && cardFaceMatches filter face
+
 /-- Whether an opponent has strictly more life than this player. -/
 def lessLifeThanOpponent (s : GameState) (p : PlayerId) : Bool :=
   (allPlayers s.playerCount).any fun opponent => opponent != p && s.lifeOf p < s.lifeOf opponent
@@ -748,6 +762,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
+    pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
+    beatenChestThisTurn := s.beatenChestThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     activatedThisTurn := s.activatedThisTurn
     weaponHitsThisTurn := s.weaponHitsThisTurn
@@ -798,6 +814,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
+    pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
+    beatenChestThisTurn := snap.beatenChestThisTurn
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     activatedThisTurn := snap.activatedThisTurn
     weaponHitsThisTurn := snap.weaponHitsThisTurn
@@ -940,6 +958,10 @@ def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Su
 def optionalRevealForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalRevealCost)
 
+/-- Current publicly declared filter for an optional discard cost. -/
+def optionalDiscardForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
+  (s.layerMeta.get? id.n).bind (·.optionalDiscardCost)
+
 /-- The multi-talent reveal requested by an announced play. -/
 def fusionRequirementForPlay (s : GameState) (id : ObjId) : Option FusionRequirement :=
   (s.layerMeta.get? id.n).bind (·.fusionRequirement)
@@ -1024,12 +1046,21 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.precedingAttackHit, EffectOp.addPower amount)
     | .static_ (some (condition@(.controlledPermanentCountGe _ _))) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
+    | .static_ (some condition@(.and_ (.controlledPermanentCountGe _ _) (.controlledPermanentCountGe _ _)))
+        .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
     | .static_ (some (condition@(.zoneCountGe .controller .pitch filter _))) .self_ (.grantKeyword keyword) =>
       if filter == { color := filter.color } then some (condition, EffectOp.grantKeyword keyword) else none
     | .static_ (some (condition@(.zoneCountGe .controller .pitch _ _))) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .drewCardThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.drewCardThisTurn, EffectOp.addPower amount)
     | .static_ (some .drewCardThisTurn) .self_ (.grantKeyword keyword) =>
@@ -1074,6 +1105,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.discardedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.discardedSixPowerThisTurn, EffectOp.addPower amount)
+    | .static_ (some condition@(.pitchedMatchingThisTurn _)) .self_ (.grantKeyword keyword)
+    | .static_ (some condition@(.not_ (.pitchedMatchingThisTurn _))) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.lastDiscardedMatches _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.banishedForPlayMatches _ _)) .self_ (.addPower (.const amount)) =>
@@ -1121,7 +1155,11 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
           | .controlledPermanentCountGe filter count =>
             decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
-              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+              ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
+          | .and_ (.controlledPermanentCountGe left a) (.controlledPermanentCountGe right b) =>
+            ((activationArenaZones s).flatMap s.zone).contains id &&
+              decide (a ≤ s.visibleControlledPermanentCount base.controller left) &&
+              decide (b ≤ s.visibleControlledPermanentCount base.controller right)
           | .zoneCountGe .controller .pitch filter count =>
             let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
               (s.objectFace? id).any (cardFaceMatches filter)
@@ -1165,6 +1203,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .discardedSixPowerThisTurn =>
             base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
+          | .pitchedMatchingThisTurn filter =>
+            ((activationArenaZones s).flatMap s.zone).contains id && s.pitchedMatchingThisTurn base.controller filter
+          | .not_ (.pitchedMatchingThisTurn filter) =>
+            ((activationArenaZones s).flatMap s.zone).contains id && !s.pitchedMatchingThisTurn base.controller filter
           | .lastDiscardedMatches filter =>
             (s.discardedCardForPlay id).any (cardFaceMatches filter)
           | .nonAttackActionPlayedThisTurn =>

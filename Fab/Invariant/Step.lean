@@ -581,10 +581,13 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     let discarded := discardManyObjs s p [id]
     have moved : StepPreserves s discarded.1 :=
       ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-    have queued := queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk
+    let recorded := recordBeatChestPayment s discarded.1 p layerId discarded.2
+    have recordedOk : StepPreserves discarded.1 recorded :=
+      sameBoard_preserves moved.wf moved.ownerOk moved.rollbackOk rfl rfl rfl rfl rfl
+    have queued := queueRuleEventTriggers_preserves recordedOk.wf recordedOk.ownerOk recordedOk.rollbackOk
       discarded.2 (before := some s)
-    exact moved.trans (queued.trans
-      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id)))
+    exact moved.trans (recordedOk.trans (queued.trans
+      (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest (s.objectFace? id))))
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with
@@ -1495,7 +1498,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
             let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal) false
+              l.addDefender id' (!info.fromArsenal && !info.fromBanished) false
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects

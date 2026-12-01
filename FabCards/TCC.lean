@@ -117,8 +117,24 @@ def TCC_063_Y : CardDef := { crowdControl TCC_063_Y_meta with status := .full }
 /-- Crowd Control, blue. -/
 def TCC_076_B : CardDef := { crowdControl TCC_076_B_meta with status := .full }
 
+/-- Firewall, red. -/
+def TCC_019_R : CardDef :=
+  { WTR.draftCard TCC_019_R_meta [.triggered .onDefend false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { subtypes := [.evo] }) }] with status := .full }
+
+/-- Firewall, yellow. -/
+def TCC_022_Y : CardDef :=
+  { WTR.draftCard TCC_022_Y_meta [.triggered .onDefend false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { subtypes := [.evo] }) }] with status := .full }
+
+/-- Firewall, blue. -/
+def TCC_026_B : CardDef :=
+  { WTR.draftCard TCC_026_B_meta [.triggered .onDefend false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { subtypes := [.evo] }) }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
   TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,

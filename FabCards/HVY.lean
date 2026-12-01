@@ -454,8 +454,133 @@ def HVY_205 : CardDef := { higherLifeDefense HVY_205_meta with status := .full }
 /-- Bloodied Oval. -/
 def HVY_206 : CardDef := { higherLifeDefense HVY_206_meta with status := .full }
 
+/-- Pack Call, red. -/
+def HVY_020_R : CardDef :=
+  { WTR.draftCard HVY_020_R_meta [.triggered .onDefend false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { minPower := some 6 }) }] with status := .full }
+
+/-- Pack Call, blue. -/
+def HVY_022_B : CardDef :=
+  { WTR.draftCard HVY_022_B_meta [.triggered .onDefend false none none {
+      body := .prim (.revealDeckTopOrBottom .controller { minPower := some 6 }) }] with status := .full }
+
+/-- Raw Meat gains one defense for each token type its controller has. -/
+def HVY_011 : CardDef :=
+  { WTR.draftCard HVY_011_meta [
+    WTR.tokenDefense (WTR.controlsNamedToken ["Agility"]) 1,
+    WTR.tokenDefense (WTR.controlsNamedToken ["Might"]) 1 ] with status := .full }
+
+/-- Stand Ground gains one defense for each token type its controller has. -/
+def HVY_056 : CardDef :=
+  { WTR.draftCard HVY_056_meta [
+    WTR.tokenDefense (WTR.controlsNamedToken ["Might"]) 1,
+    WTR.tokenDefense (WTR.controlsNamedToken ["Vigor"]) 1 ] with status := .full }
+
+/-- Beckon Applause gains one defense for each token type its controller has. -/
+def HVY_100 : CardDef :=
+  { WTR.draftCard HVY_100_meta [
+    WTR.tokenDefense (WTR.controlsNamedToken ["Agility"]) 1,
+    WTR.tokenDefense (WTR.controlsNamedToken ["Vigor"]) 1 ] with status := .full }
+
+/-- Starting Stake creates Gold if its controller has none when it resolves. -/
+def HVY_238_Y : CardDef :=
+  let gold : CardFilter := { types := [.token], nameIn := ["Gold"] }
+  { WTR.draftCard HVY_238_Y_meta [] (some {
+      body := .ifThen (.controlledPermanentCountGe gold 1) .nop
+        (.prim (.createToken .controller DYN.DYN_243.id 1)) }) with status := .full }
+
+/-- Stonewall Impasse gains defense when its controller wins the clash it starts. -/
+def HVY_052 : CardDef :=
+  { defendAndClash HVY_052_meta (.sourceDefenseOnWin 1) with status := .full }
+
+/-- Reward a win by this exact card, without moving the card from the deck. -/
+def winClashToken (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onWinClashRevealing false none none {
+      body := .prim (.createToken .controller token 1) }]
+
+/-- Thunk, red. -/
+def HVY_077_R : CardDef := { winClashToken HVY_077_R_meta TCC.TCC_105.id with status := .full }
+
+/-- Thunk, yellow. -/
+def HVY_078_Y : CardDef := { winClashToken HVY_078_Y_meta TCC.TCC_105.id with status := .full }
+
+/-- Thunk, blue. -/
+def HVY_079_B : CardDef := { winClashToken HVY_079_B_meta TCC.TCC_105.id with status := .full }
+
+/-- Wallop, red. -/
+def HVY_080_R : CardDef := { winClashToken HVY_080_R_meta TCC.TCC_107.id with status := .full }
+
+/-- Wallop, yellow. -/
+def HVY_081_Y : CardDef := { winClashToken HVY_081_Y_meta TCC.TCC_107.id with status := .full }
+
+/-- Wallop, blue. -/
+def HVY_082_B : CardDef := { winClashToken HVY_082_B_meta TCC.TCC_107.id with status := .full }
+
+/-- Attack actions check the player's accumulated Beat Chest history when they attack. -/
+def beatChestAttack (base : CardDef) (trigger : Trigger) (body : Effect) : CardDef :=
+  WTR.draftCard base [.triggered trigger false none (some .beatenChestThisTurn) { body }]
+
+/-- Strengthen the next Brute attack using the higher value after a successful Beat Chest. -/
+def bonebreakerBellow (base : CardDef) (power : Nat) : CardDef :=
+  let scope : ModScope := .nextAttack { supertypes := [.class_ .brute] }
+  let bonus (amount : Nat) : Effect := .grant scope (.addPower (.const amount)) .thisTurn
+  WTR.draftCard base [] (some { body := .ifThen .beatenChestThisTurn (bonus (power + 2)) (bonus power) })
+
+/-- Rawhide Rumble, red. -/
+def HVY_023_R : CardDef :=
+  { beatChestAttack HVY_023_R_meta .onAttackHero (.prim (.intimidate .defendingHero)) with status := .full }
+
+/-- Rawhide Rumble, yellow. -/
+def HVY_024_Y : CardDef :=
+  { beatChestAttack HVY_024_Y_meta .onAttackHero (.prim (.intimidate .defendingHero)) with status := .full }
+
+/-- Rawhide Rumble, blue. -/
+def HVY_025_B : CardDef :=
+  { beatChestAttack HVY_025_B_meta .onAttackHero (.prim (.intimidate .defendingHero)) with status := .full }
+
+/-- Assault and Battery, red. -/
+def HVY_026_R : CardDef :=
+  { beatChestAttack HVY_026_R_meta .onAttack (.prim (.createToken .controller HVY_240.id 1)) with status := .full }
+
+/-- Assault and Battery, yellow. -/
+def HVY_027_Y : CardDef :=
+  { beatChestAttack HVY_027_Y_meta .onAttack (.prim (.createToken .controller HVY_240.id 1)) with status := .full }
+
+/-- Assault and Battery, blue. -/
+def HVY_028_B : CardDef :=
+  { beatChestAttack HVY_028_B_meta .onAttack (.prim (.createToken .controller HVY_240.id 1)) with status := .full }
+
+/-- Pound Town, red. -/
+def HVY_035_R : CardDef :=
+  { beatChestAttack HVY_035_R_meta .onAttack (.prim (.createToken .controller TCC.TCC_105.id 1)) with status := .full }
+
+/-- Pound Town, yellow. -/
+def HVY_036_Y : CardDef :=
+  { beatChestAttack HVY_036_Y_meta .onAttack (.prim (.createToken .controller TCC.TCC_105.id 1)) with status := .full }
+
+/-- Pound Town, blue. -/
+def HVY_037_B : CardDef :=
+  { beatChestAttack HVY_037_B_meta .onAttack (.prim (.createToken .controller TCC.TCC_105.id 1)) with status := .full }
+
+/-- Bonebreaker Bellow, red. -/
+def HVY_041_R : CardDef :=
+  { bonebreakerBellow HVY_041_R_meta 3 with status := .full }
+
+/-- Bonebreaker Bellow, yellow. -/
+def HVY_042_Y : CardDef :=
+  { bonebreakerBellow HVY_042_Y_meta 2 with status := .full }
+
+/-- Bonebreaker Bellow, blue. -/
+def HVY_043_B : CardDef :=
+  { bonebreakerBellow HVY_043_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_023_R, HVY_024_Y, HVY_025_B, HVY_026_R, HVY_027_Y, HVY_028_B, HVY_035_R, HVY_036_Y, HVY_037_B, HVY_041_R, HVY_042_Y, HVY_043_B,
+  HVY_052, HVY_077_R, HVY_078_Y, HVY_079_B, HVY_080_R, HVY_081_Y, HVY_082_B,
+  HVY_238_Y,
+  HVY_011, HVY_056, HVY_100,
+  HVY_020_R, HVY_022_B,
   HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,
   HVY_008, HVY_054,
   HVY_211_Y,

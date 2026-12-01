@@ -85,6 +85,8 @@ inductive Event where
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
   /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/
   | clashed (first second : PlayerId) (winner : Option PlayerId)
+  /-- The public card whose reveal earned this hero a unique clash win (CR 8.5.45a). -/
+  | clashWonWith (winner opponent : PlayerId) (card : ObjId)
   /-- The Fragment triggered layer resolved, with the original defending hero (CR 8.3.43a). -/
   | fragmented (attack : ObjId) (attacker defender : PlayerId)
   /-- A player removed a steam counter using the token's Crank as it entered (CR 8.3.29a). -/

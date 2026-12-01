@@ -473,9 +473,86 @@ def SUP_235_B : CardDef :=
   { WTR.defendTogether SUP_235_B_meta [{ fromHand := true }] (.seqL [
     .grant .self_ (.addDefense (.const 1)) .thisChainLink, .prim (.opt .controller 1) ]) with status := .full }
 
+/-- Tough Leather Boots gain defense while their controller has both token types. -/
+def SUP_003 : CardDef :=
+  let required := Condition.and_ (WTR.controlsNamedToken ["Toughness"]) (WTR.controlsNamedToken ["Vigor"])
+  { WTR.draftCard SUP_003_meta [WTR.tokenDefense required 2] with status := .full }
+
+/-- Plate of Tough Love gains defense while its controller has both token types. -/
+def SUP_011 : CardDef :=
+  let required := Condition.and_ (WTR.controlsNamedToken ["Confidence"]) (WTR.controlsNamedToken ["Toughness"])
+  { WTR.draftCard SUP_011_meta [WTR.tokenDefense required 2] with status := .full }
+
+/-- Laughing Knee-Slappers gain defense while their controller has both token types. -/
+def SUP_065 : CardDef :=
+  let required := Condition.and_ (WTR.controlsNamedToken ["Might"]) (WTR.controlsNamedToken ["Vigor"])
+  { WTR.draftCard SUP_065_meta [WTR.tokenDefense required 2] with status := .full }
+
+/-- Strong Stomach for Adversity gains defense while its controller has both token types. -/
+def SUP_073 : CardDef :=
+  let required := Condition.and_ (WTR.controlsNamedToken ["Confidence"]) (WTR.controlsNamedToken ["Might"])
+  { WTR.draftCard SUP_073_meta [WTR.tokenDefense required 2] with status := .full }
+
+/-- A token of either type powers the attack, which creates both types on a hero hit. -/
+def tokenPairAttack (base : CardDef) (names : List String) (first second : CardId) : CardDef :=
+  let bonus := Ability.static_ (some (WTR.controlsNamedToken names)) .self_ (.addPower (.const 1))
+  let reward := Ability.triggered .onHitHero false none none {
+    body := Effect.seqL [
+      .prim (.createToken .controller first 1),
+      .prim (.createToken .controller second 1) ] }
+  WTR.draftCard base [bonus, reward]
+
+/-- Old Leather and Vim. -/
+def SUP_008_R : CardDef :=
+  { tokenPairAttack SUP_008_R_meta ["Toughness", "Vigor"] SUP_241.id TCC.TCC_107.id with status := .full }
+
+/-- Uplifting Performance. -/
+def SUP_016_B : CardDef :=
+  { tokenPairAttack SUP_016_B_meta ["Confidence", "Toughness"] SUP_239.id SUP_241.id with status := .full }
+
+/-- Offensive Behavior. -/
+def SUP_070_B : CardDef :=
+  { tokenPairAttack SUP_070_B_meta ["Might", "Vigor"] TCC.TCC_105.id TCC.TCC_107.id with status := .full }
+
+/-- Spew Obscenities. -/
+def SUP_078_Y : CardDef :=
+  { tokenPairAttack SUP_078_Y_meta ["Confidence", "Might"] SUP_239.id TCC.TCC_105.id with status := .full }
+
+/-- Goon Beatdown gains power and a hero-hit reward while its controller has three auras. -/
+def SUP_105_B : CardDef :=
+  let condition := Condition.controlledPermanentCountGe { subtypes := [.aura] } 3
+  { WTR.draftCard SUP_105_B_meta [
+    .static_ (some condition) .self_ (.addPower (.const 3)),
+    .triggered .onHitHero false none (some condition) {
+      body := .prim (.crowdRespond (.player .controller) .boo) } ] with status := .full }
+
+/-- Resolve a printed reward for the hero who won by revealing this card. -/
+def winClashReward (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onWinClashRevealing false none none { body := reward }]
+
+/-- Rapturous Applause, red. -/
+def SUP_043_R : CardDef := { winClashReward SUP_043_R_meta (.prim (.crowdRespond (.player .controller) .cheer)) with status := .full }
+
+/-- Rapturous Applause, yellow. -/
+def SUP_044_Y : CardDef := { winClashReward SUP_044_Y_meta (.prim (.crowdRespond (.player .controller) .cheer)) with status := .full }
+
+/-- Rapturous Applause, blue. -/
+def SUP_045_B : CardDef := { winClashReward SUP_045_B_meta (.prim (.crowdRespond (.player .controller) .cheer)) with status := .full }
+
+/-- Unexpected Backhand, red. -/
+def SUP_161_R : CardDef := { winClashReward SUP_161_R_meta (.prim (.dealDamage .physical .defendingHero (.const 1))) with status := .full }
+
+/-- Unexpected Backhand, yellow. -/
+def SUP_162_Y : CardDef := { winClashReward SUP_162_Y_meta (.prim (.dealDamage .physical .defendingHero (.const 1))) with status := .full }
+
+/-- Unexpected Backhand, blue. -/
+def SUP_163_B : CardDef := { winClashReward SUP_163_B_meta (.prim (.dealDamage .physical .defendingHero (.const 1))) with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_043_R, SUP_044_Y, SUP_045_B, SUP_161_R, SUP_162_Y, SUP_163_B,
+  SUP_003, SUP_011, SUP_065, SUP_073, SUP_008_R, SUP_016_B, SUP_070_B, SUP_078_Y, SUP_105_B,
   SUP_131_B, SUP_233_R, SUP_234_Y, SUP_235_B,
   SUP_004_Y, SUP_022_R, SUP_084_B,
   SUP_023_Y,

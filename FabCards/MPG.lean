@@ -55,9 +55,15 @@ def MPG_006 : CardDef :=
   { WTR.draftCard MPG_006_meta [.activated .action false { actionPoints := 1, resources := 0 }
     [{ cost := .destroySelf }] none false { body := .prim (.createToken .controller WTR.WTR_075.id 2) }] with status := .full }
 
+/-- Tremor of Resistance gets two additional defense while its controller has a Seismic Surge. -/
+def MPG_012 : CardDef :=
+  { WTR.draftCard MPG_012_meta [
+      WTR.tokenDefense (WTR.controlsNamedToken ["Seismic Surge"]) 2 ] with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_012,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 

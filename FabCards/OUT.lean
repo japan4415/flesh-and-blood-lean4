@@ -423,8 +423,79 @@ def OUT_034_Y : CardDef :=
 def OUT_035_B : CardDef :=
   { prowl OUT_035_B_meta with status := .full }
 
-/-- Card definitions with native behavior in the simulation database. -/
+/-- Sneak Attack gets a bonus if its link has a paid attack reaction. -/
+def OUT_020_B : CardDef :=
+  { WTR.draftCard OUT_020_B_meta [
+    .static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const 4)) ] with status := .full }
+
+/-- Strengthen the declared attack with stealth and give it the specified Disease on a hero hit. -/
+def spikeWithDisease (base : CardDef) (disease : CardId) : CardDef :=
+  let stealth := { CardFilter.attackAction with keywords := [.stealth] }
+  let target := ModScope.obj (.slot 0)
+  let reward := Effect.prim (.createToken .defendingHero disease 1)
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack, filter := stealth }]
+    body := Effect.seqL [
+      .grant target (.addPower (.const 3)) .thisChainLink,
+      .grant target (.grantTrigger .onHitHero none reward) .thisChainLink ] })
+
+/-- Spike with Bloodrot. -/
+def OUT_021_R : CardDef := { spikeWithDisease OUT_021_R_meta OUT_234.id with status := .full }
+
+/-- Spike with Frailty. -/
+def OUT_022_R : CardDef := { spikeWithDisease OUT_022_R_meta OUT_235.id with status := .full }
+
+/-- Spike with Inertia. -/
+def OUT_023_R : CardDef := { spikeWithDisease OUT_023_R_meta OUT_236.id with status := .full }
+
+/-- The attacker chooses one of the three Diseases to create for the hero they hit. -/
+def chooseDiseaseForDefender : Effect :=
+  Effect.chooseOneL ([OUT_235.id, OUT_236.id, OUT_234.id].map fun disease =>
+    Effect.prim (.createToken .defendingHero disease 1))
+
+/-- Toxic Tips lets the next attack action give its victim a Disease chosen on resolution. -/
+def OUT_158 : CardDef :=
+  { WTR.draftCard OUT_158_meta [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .destroySelf }] none true {
+      body := .grant (.nextCardPlayed .attackAction)
+        (.grantTrigger .onHitHero none chooseDiseaseForDefender) .thisTurn }
+    ] with status := .full }
+
+/-- Give the attack its printed triggered ability and prohibit announcing it from hand. -/
+def attackOutsideHand (base : CardDef) (trigger : Trigger) (body : Effect) : CardDef :=
+  let card := WTR.draftCard base [.triggered trigger false none none { body }]
+  { card with front := { card.front with playRequirement := some .outsideHand } }
+
+/-- Death Touch, red. -/
+def OUT_162_R : CardDef :=
+  { attackOutsideHand OUT_162_R_meta .onHitHero chooseDiseaseForDefender with status := .full }
+
+/-- Death Touch, yellow. -/
+def OUT_163_Y : CardDef :=
+  { attackOutsideHand OUT_163_Y_meta .onHitHero chooseDiseaseForDefender with status := .full }
+
+/-- Death Touch, blue. -/
+def OUT_164_B : CardDef :=
+  { attackOutsideHand OUT_164_B_meta .onHitHero chooseDiseaseForDefender with status := .full }
+
+/-- Virulent Touch checks whether a hand card still defends it at resolution. -/
+def virulentTouch (base : CardDef) : CardDef :=
+  let reward := Effect.prim (.createToken .defendingHero OUT_234.id 1)
+  attackOutsideHand base .onChainLinkResolves (.ifThen .sourceDefendedByHandCard reward .nop)
+
+/-- Virulent Touch, red. -/
+def OUT_168_R : CardDef := { virulentTouch OUT_168_R_meta with status := .full }
+
+/-- Virulent Touch, yellow. -/
+def OUT_169_Y : CardDef := { virulentTouch OUT_169_Y_meta with status := .full }
+
+/-- Virulent Touch, blue. -/
+def OUT_170_B : CardDef := { virulentTouch OUT_170_B_meta with status := .full }
+
+/-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,
+  OUT_162_R, OUT_163_Y, OUT_164_B, OUT_168_R, OUT_169_Y, OUT_170_B,
   OUT_033_R, OUT_034_Y, OUT_035_B,
   OUT_207_R, OUT_208_Y, OUT_209_B, OUT_210_R, OUT_211_Y, OUT_212_B,
   OUT_030_R, OUT_031_Y, OUT_032_B, OUT_121_R, OUT_122_Y, OUT_123_B,
