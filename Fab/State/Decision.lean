@@ -247,6 +247,18 @@ structure SelectionContinuation where
   otherwise : Effect
 deriving DecidableEq, Repr
 
+/-- Play awaiting a mandatory payment of chosen Soul cards. -/
+structure SoulBanishSelection where
+  /-- The paid-for card layer. -/
+  layer : ObjId
+  /-- Whether the card was played from arsenal. -/
+  fromArsenal : Bool
+  /-- The declared mode of the played card. -/
+  modeIndex : Option Nat
+  /-- Number of distinct Soul cards required for payment. -/
+  count : Nat
+deriving DecidableEq, Repr
+
 /-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
@@ -295,6 +307,8 @@ structure DeckSearchChoice where
   sameNameDeck : Option (PlayerId × List (List ObjId)) := none
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
+  /-- Finish playing a card by banishing an exact number of chosen Soul cards. -/
+  soulBanish : Option SoulBanishSelection := none
 deriving DecidableEq, Repr
 
 /-- These selections reorder cards in their present deck. -/
@@ -309,6 +323,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
   search.all fun choice =>
     if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
+    else if let some payment := choice.soulBanish then
+      selected.length == payment.count
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with

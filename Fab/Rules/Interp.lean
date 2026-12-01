@@ -493,6 +493,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .hitWithWeaponThisChain subtype => s.combat.any (fun chain => chain.hitWithWeapon ctrl subtype)
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
+  | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
   | .createdTokenThisTurn card => s.tokensCreatedThisTurn.contains (ctrl, card)
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
@@ -3582,6 +3583,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [])
     else
       (s, [], [.chooseHandToDeck target dpos])
+  | .putSelfIntoSoul includeHand =>
+    let cards := if includeHand then src :: s.zone (.player ctrl .hand) else [src]
+    let (moved, events) := moveManyObjs s cards (.player ctrl .soul) .bottom false
+    (moved, events, [])
   | .putHandOnTop pref count =>
     let player := evalPlayerRef s ctrl pref
     let hand := s.zone (.player player .hand)
@@ -4540,6 +4545,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.OwnerOk.congr hi.2.1 rfl rfl, hi.2.2.1, hi.2.2.2⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | putSelfIntoSoul _ => exact moveManyObjs_inv _ _ _ _ hwf hok
   | loadEmptyArsenals => exact loadEmptyArsenals_inv (allPlayers s.playerCount) hwf hok
   | cycleArsenal pref subtype _ =>
     unfold execPrim
@@ -5224,6 +5230,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+  | putSelfIntoSoul includeHand =>
+    let cards := if includeHand then src :: s.zone (.player ctrl .hand) else [src]
+    obtain ⟨turn, tournament, result⟩ := moveManyObjs_ttr (.player ctrl .soul) .bottom false cards s
+    exact ⟨turn, tournament, fun h => result ▸ h⟩
   | loadEmptyArsenals =>
     obtain ⟨turn, tournament, result⟩ := loadEmptyArsenals_ttr (allPlayers s.playerCount) s
     exact ⟨turn, tournament, fun h => result ▸ h⟩

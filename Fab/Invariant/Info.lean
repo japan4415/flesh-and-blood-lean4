@@ -252,6 +252,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   discardedCardForPlay : s1.discardedCardForPlay = s2.discardedCardForPlay
   /-- Same entry history for cards in each player's banished zone this turn. -/
   cardsEnteredBanishedThisTurn : s1.cardsEnteredBanishedThisTurn = s2.cardsEnteredBanishedThisTurn
+  /-- Public Soul entries this turn agree. -/
+  cardsEnteredSoulThisTurn : s1.cardsEnteredSoulThisTurn = s2.cardsEnteredSoulThisTurn
   /-- Both states agree on which players have played cards from banishment this turn. -/
   playedFromBanishmentThisTurn : s1.playedFromBanishmentThisTurn = s2.playedFromBanishmentThisTurn
   /-- The turn's public draw history agrees. -/
@@ -788,7 +790,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     GameState.tookDamage, h.heroDamageThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq, h.characteristics_eq,
+    hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq,
+    hasSoulBanishPlayCost, h.visibleZones (.player p .soul) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, GameState.obj?, h.objects] <;> rfl
 
@@ -1358,7 +1361,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         funext id
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
-      cardsEnteredBanishedThisTurn := rfl, drewCardThisTurn := rfl, instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
@@ -1441,7 +1445,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         funext id
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
-      cardsEnteredBanishedThisTurn := rfl, drewCardThisTurn := rfl, instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,

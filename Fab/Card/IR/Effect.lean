@@ -259,6 +259,8 @@ inductive ExtraCost where
   | singleFusion (talent : Talent)
   /-- Banish `n` cards matching `f` from controller's graveyard (Nimble Strike, Regurgitating Slog). -/
   | banishFromGraveyard (f : CardFilter) (n : Nat)
+  /-- Banish `n` chosen cards from the payer's Soul. -/
+  | banishCardsFromSoul (n : Nat)
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/
   | removeCounters (k : CounterKind) (n : Nat)
   /-- Put `n` counters of the specified kind on the activation source (CR 5.2.2b). -/
@@ -585,6 +587,8 @@ inductive Prim where
   | markHero (player : PlayerRef)
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
+  /-- Put the source card into its controller's Soul, optionally with their entire hand. -/
+  | putSelfIntoSoul (includeHand : Bool := false)
   /-- Put this many cards from hand on top of the deck in a chosen order. -/
   | putHandOnTop (p : PlayerRef) (count : NumExpr)
   /-- Each living hero with an empty arsenal puts their top deck card there face down. -/

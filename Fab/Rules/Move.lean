@@ -98,6 +98,11 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
   match s.locate id, s.obj? id with
   | some src, some o =>
     let dst := Zone.normalize o.owner dst
+    let soulThisTurn := match dst with
+      | .player player .soul =>
+        if o.kind.isCard then insertUnique player s.cardsEnteredSoulThisTurn
+        else s.cardsEnteredSoulThisTurn
+      | _ => s.cardsEnteredSoulThisTurn
     if src = dst ∨ ¬ dst.Valid s.playerCount then none
     else if Zone.crosses src dst then
       let id' : ObjId := ⟨s.nextId⟩
@@ -131,10 +136,11 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
                 nextId := s.nextId + 1,
                 nextTimestamp := s.nextTimestamp + 1,
                 cardsEnteredBanishedThisTurn := banishedThisTurn
+                cardsEnteredSoulThisTurn := soulThisTurn
                 instantsEnteredGraveyardThisTurn := instantsThisTurn }, id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
-      some (s1, id)
+      some ({ s1 with cardsEnteredSoulThisTurn := soulThisTurn }, id)
   | _, _ => none
 
 /-- Whether the card replaces moving into its controller's graveyard with the bottom of the
@@ -225,6 +231,7 @@ def SameMeta (s s' : GameState) : Prop :=
       pools := s.pools
       heroLife := s.heroLife
       cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+      cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
       instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } = s
 
 namespace SameMeta
@@ -241,6 +248,7 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
          objects := s.objects, zones := s.zones, nextId := s.nextId,
          nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife,
          cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+         cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
          instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } :
       GameState)) h2
   simp only at this

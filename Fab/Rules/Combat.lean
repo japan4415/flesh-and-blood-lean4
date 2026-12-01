@@ -1294,6 +1294,10 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     | none => (s1, layerId, [])
   let attackState := { s2 with
     activeEffects := s2.activeEffects.map (·.followPlayedCard layerId atkId)
+    delayedTriggers := s2.delayedTriggers.map fun trigger =>
+      if trigger.watch == .combatClose && trigger.source == layerId then
+        { trigger with source := atkId }
+      else trigger
     cardColorsPlayedThisTurn := s2.cardColorsPlayedThisTurn.map fun (player, color, played) =>
       (player, color, if played == layerId then atkId else played) }
   let lki := captureLki attackState atkId attacker

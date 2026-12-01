@@ -614,6 +614,29 @@ private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok 
   exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
     p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
 
+private theorem finishSoulBanishPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (p : PlayerId) (payment : SoulBanishSelection) (selected : List ObjId)
+    (rest : List Frame) : StepPreserves s (finishSoulBanishPayment s p payment selected rest).1 := by
+  unfold finishSoulBanishPayment
+  split
+  · exact rollbackPlay_preserves hwf hok hrb rest
+  · have hinv := banishManyObjs_inv p false selected.reverse hwf hok
+    generalize banishManyObjs s p false selected.reverse = banished at hinv ⊢
+    rcases banished with ⟨paid, events⟩
+    dsimp only at hinv ⊢
+    split
+    · exact rollbackPlay_preserves hwf hok hrb rest
+    · obtain ⟨hwf1, hok1, hperm, hcfg, hr⟩ := hinv
+      have hPaid : StepPreserves s paid :=
+        ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hcfg hr hperm, hperm, hcfg⟩
+      let recorded := recordBanishPayment paid p payment.layer events
+      have hRecorded : StepPreserves paid recorded :=
+        sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
+      have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
+        events (before := some s)
+      exact hPaid.trans (hRecorded.trans (hQueued.trans (finishPaidPlay_preserves_board hQueued.wf
+        hQueued.ownerOk p payment.layer payment.fromArsenal payment.modeIndex rest)))
+
 set_option maxHeartbeats 1000000 in
 private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
@@ -1083,8 +1106,12 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
         · split at h
           · cases h
             exact finishFusionPayment_preserves hwf hok hrb _ _ _ _
-          · cases h
-            exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
+          · split at h
+            · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+              rw [← heq]
+              exact finishSoulBanishPayment_preserves hwf hok hrb _ _ _ _
+            · cases h
+              exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
@@ -3033,7 +3060,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       cases choice with
       | none =>
         simp only [hchoice, ↓reduceIte]
-        split <;> rfl
+        split <;> first | rfl | split <;> rfl
       | some id => simp [hchoice]
     | chooseOpt p _ others _ _ =>
       cases actor with

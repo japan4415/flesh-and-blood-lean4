@@ -496,6 +496,39 @@ def MON_021_Y : CardDef := { heraldOfRebirth MON_021_Y_meta with status := .full
 /-- Herald of Rebirth, blue. -/
 def MON_022_B : CardDef := { heraldOfRebirth MON_022_B_meta with status := .full }
 
+/-- Celestial Cataclysm requires a choice of three Soul cards before play is complete. -/
+def MON_062_Y : CardDef := { WTR.draftCard MON_062_Y_meta [] (some {
+    body := .nop, extraCosts := [{ cost := .banishCardsFromSoul 3 }] }) with status := .full }
+
+/-- Soul Shield moves from the combat chain to its controller's Soul during the Close Step. -/
+def MON_063_Y : CardDef := { WTR.draftCard MON_063_Y_meta [
+    .triggered .onChainClose false none none { body := .prim (.putSelfIntoSoul false) }]
+    with status := .full }
+
+/-- Soul Food puts itself and the cards currently in hand into Soul. -/
+def MON_064_Y : CardDef := { WTR.draftCard MON_064_Y_meta []
+    (some { body := .prim (.putSelfIntoSoul true) }) with status := .full }
+
+/-- Tome of Divinity checks this turn's Soul entries when it resolves. -/
+def MON_065_Y : CardDef := { WTR.draftCard MON_065_Y_meta [] (some {
+    body := .ifThen .cardEnteredSoulThisTurn (.prim (.draw .controller (.const 3)))
+      (.prim (.draw .controller (.const 2))) }) with status := .full }
+
+/-- Invigorating Light checks the empty Soul at play time and moves at the Close Step. -/
+def invigoratingLight (base : CardDef) : CardDef :=
+  let empty := Condition.zoneEmpty .controller .soul
+  WTR.draftCard base [.triggered .onPlay false none (some empty) {
+    body := .onCombatClose (.prim (.putSelfIntoSoul false)) }]
+
+/-- Invigorating Light, red. -/
+def MON_066_R : CardDef := { invigoratingLight MON_066_R_meta with status := .full }
+
+/-- Invigorating Light, yellow. -/
+def MON_067_Y : CardDef := { invigoratingLight MON_067_Y_meta with status := .full }
+
+/-- Invigorating Light, blue. -/
+def MON_068_B : CardDef := { invigoratingLight MON_068_B_meta with status := .full }
+
 /-- The hitting Herald moves to Soul, then deals arcane damage to the selected hero. -/
 def heraldOfRavages (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
@@ -865,6 +898,7 @@ def MON_259_B : CardDef := { riseAbove MON_259_B_meta with status := .full }
 def overrides : List CardDef :=
   [
   MON_004_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
+  MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y, MON_068_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,

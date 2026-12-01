@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,335 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,328 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -32,13 +32,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_059_B` | MON059 | Courageous Steelhand | `todo` |
 | `MON_060` | MON060 | Vestige of Sol | `todo` |
 | `MON_061` | MON061 | Halo of Illumination | `todo` |
-| `MON_062_Y` | MON062 | Celestial Cataclysm | `todo` |
-| `MON_063_Y` | MON063 | Soul Shield | `todo` |
-| `MON_064_Y` | MON064 | Soul Food | `todo` |
-| `MON_065_Y` | MON065 | Tome of Divinity | `todo` |
-| `MON_066_R` | MON066 | Invigorating Light | `todo` |
-| `MON_067_Y` | MON067 | Invigorating Light | `todo` |
-| `MON_068_B` | MON068 | Invigorating Light | `todo` |
 | `MON_069_R` | MON069 | Glisten | `todo` |
 | `MON_070_Y` | MON070 | Glisten | `todo` |
 | `MON_071_B` | MON071 | Glisten | `todo` |
