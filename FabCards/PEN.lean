@@ -5,6 +5,7 @@ public import FabCards.WTR
 public import FabCards.SUP
 public import FabCards.MON
 public import FabCards.ELE
+public import FabCards.FST
 public import FabCards.DYN
 public import FabCards.ARC
 public import FabCards.MST
@@ -409,9 +410,75 @@ def PEN_048_R : CardDef :=
       targets := [WTR.targetWeaponAttack]
       body := .grant (.obj (.slot 0)) (.addPower (.const 5)) .thisChainLink }) with status := .full }
 
+/-- Lay Down the Challenge checks actual hand sizes after the declared hero is intimidated. -/
+def PEN_007_Y : CardDef := { WTR.draftCard PEN_007_Y_meta [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .prim (.intimidate (.ownerOfSlot 0)),
+      .ifThen (.handCountLess .controller (.ownerOfSlot 0)) (.prim (.draw .controller (.const 1))) .nop ] })
+  with status := .full }
+
+/-- An actual Intimidate of another hero enables this attack's Go Again (CR 8.5.10a). -/
+def aggressivePounce (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword .goAgain)]
+
+/-- Aggressive Pounce, red. -/
+def PEN_009_R : CardDef := { aggressivePounce PEN_009_R_meta with status := .full }
+
+/-- Aggressive Pounce, yellow. -/
+def PEN_010_Y : CardDef := { aggressivePounce PEN_010_Y_meta with status := .full }
+
+/-- Aggressive Pounce, blue. -/
+def PEN_011_B : CardDef := { aggressivePounce PEN_011_B_meta with status := .full }
+
+/-- Mind Meets Might replaces each high-power card actually discarded from the hit hero's hand. -/
+def PEN_128_R : CardDef := { WTR.draftCard PEN_128_R_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.revealAndDiscardHand .defendingHero { minPower := some 6 } true) } ]
+  with status := .full }
+
+/-- Seeds of Strength, red. -/
+def PEN_201_R : CardDef := { FabCards.FST.seedsOfStrength PEN_201_R_meta 3 with status := .full }
+
+/-- Create the indicated token if a matching talent actually contributed to this play. -/
+def talentPitchReward (talent : Talent) (recipient : PlayerRef) (token : CardId) : Effect :=
+  .ifThen (.pitchedForCurrentPlay { supertypes := [.talent talent] })
+    (.prim (.createToken recipient token 1)) .nop
+
+/-- Frosthaven Sheath gives Frostbite to the attacking hero after a paid Ice pitch. -/
+def PEN_207_R : CardDef := { WTR.draftCard PEN_207_R_meta [] (some {
+    body := talentPitchReward .ice .attackingHero ELE.ELE_111.id }) with status := .full }
+
+/-- Leaven Sheath produces Embodiment of Earth after a paid Earth pitch. -/
+def PEN_208_R : CardDef := { WTR.draftCard PEN_208_R_meta [] (some {
+    body := talentPitchReward .earth .controller ELE.ELE_109.id }) with status := .full }
+
+/-- Stormwind Sheath produces Embodiment of Lightning after a paid Lightning pitch. -/
+def PEN_209_R : CardDef := { WTR.draftCard PEN_209_R_meta [] (some {
+    body := talentPitchReward .lightning .controller ELE.ELE_110.id }) with status := .full }
+
+/-- Laden cards strengthen the next attack and pay out their independent Bond. -/
+def laden (base : CardDef) (talent : Talent) (token : CardId) (targetHero : Bool := false) : CardDef :=
+  let recipient : PlayerRef := if targetHero then .ownerOfSlot 0 else .controller
+  WTR.draftCard base [] (some {
+    targets := if targetHero then [{ kind := .hero }] else []
+    body := .seqL [
+      .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
+      talentPitchReward talent recipient token ] })
+
+/-- Laden with Earth. -/
+def PEN_210_R : CardDef := { laden PEN_210_R_meta .earth ELE.ELE_109.id with status := .full }
+/-- Laden with Frost. -/
+def PEN_211_R : CardDef := { laden PEN_211_R_meta .ice ELE.ELE_111.id true with status := .full }
+/-- Laden with Lightning. -/
+def PEN_212_R : CardDef := { laden PEN_212_R_meta .lightning ELE.ELE_110.id with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_201_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
+  PEN_128_R,
+  PEN_007_Y, PEN_009_R, PEN_010_Y, PEN_011_B,
   PEN_048_R,
   PEN_306_R,PEN_307_Y,PEN_308_B,
   PEN_004, PEN_012_R, PEN_013_Y, PEN_014_B, PEN_107, PEN_123, PEN_124, PEN_125, PEN_126,

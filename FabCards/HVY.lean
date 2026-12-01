@@ -601,8 +601,15 @@ def HVY_128_Y : CardDef := { engagedSwiftblade HVY_128_Y_meta 2 with status := .
 /-- Engaged Swiftblade, blue. -/
 def HVY_129_B : CardDef := { engagedSwiftblade HVY_129_B_meta 1 with status := .full }
 
+/-- Show No Mercy intimidates the defending hero and gains power while their hand is empty. -/
+def HVY_013_R : CardDef := { WTR.draftCard HVY_013_R_meta [
+    .triggered .onAttackHero false none none { body := .prim (.intimidate .defendingHero) },
+    .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const 3)) ]
+  with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_013_R,
   HVY_156_R, HVY_127_R, HVY_128_Y, HVY_129_B,
   HVY_023_R, HVY_024_Y, HVY_025_B, HVY_026_R, HVY_027_Y, HVY_028_B, HVY_035_R, HVY_036_Y, HVY_037_B, HVY_041_R, HVY_042_Y, HVY_043_B,
   HVY_052, HVY_077_R, HVY_078_Y, HVY_079_B, HVY_080_R, HVY_081_Y, HVY_082_B,

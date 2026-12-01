@@ -65,6 +65,15 @@ def comboFilter : CardFilter := { keywords := [.combo] }
 /-- Helper: target spec for 1 weapon attack on the combat chain. -/
 def targetWeaponAttack : TargetSpec := { kind := .weaponAttack }
 
+/-- Modify the declared weapon attack and strengthen the following qualifying attack (CR 7.4.2, 7.5). -/
+def weaponAttackFollowup (card : CardDef) (target next : CardFilter) (modifier : ContinuousMod)
+    (power : Int) : CardDef :=
+  draftCard card [] (some {
+    targets := [{ kind := .weaponAttack, filter := target }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) modifier .thisChainLink,
+      .grant (.nextAttack next) (.addPower (.const power)) .thisTurn ] })
+
 /-! ## Generic Gem (WTR000) -/
 
 /-- Heart of Fyendal. -/

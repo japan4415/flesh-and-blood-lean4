@@ -121,6 +121,8 @@ structure LayerInfo where
   discardedForPlay : Option CardFace := none
   /-- Face of the card actually banished to pay for this layer's Boost (CR 8.3.9). -/
   boostBanishedForPlay : List CardFace := []
+  /-- Public card faces actually pitched to pay for this layer. -/
+  pitchedForPlay : List CardFace := []
   /-- Faces of cards actually banished to pay this layer's effect-cost (CR 5.1.8). -/
   effectCostBanished : List CardFace := []
   /-- Whether this layer has Go Again on resolution (CR 5.3.4, 8.3.5). -/
@@ -230,6 +232,8 @@ structure BoardSnapshot where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
+  intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
   pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who completed a Beat Chest additional cost during this turn. -/
@@ -350,6 +354,8 @@ structure GameState where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
+  intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
   pitchedCardFacesThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who completed a Beat Chest additional cost during this turn. -/
@@ -768,6 +774,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
+    intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
     destroyedDiseaseNamesThisTurn := s.destroyedDiseaseNamesThisTurn
@@ -821,6 +828,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
+    intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn
     destroyedDiseaseNamesThisTurn := snap.destroyedDiseaseNamesThisTurn
@@ -891,6 +899,12 @@ def canTakeAction (s : GameState) (p : PlayerId) : Bool :=
 /-- The declared play origin of a card on the public stack (CR 5.1). -/
 def stackPlayFromArsenal (s : GameState) (id : ObjId) : Bool :=
   (s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromArsenal)
+
+/-- Recover the cards pitched for this specific card, including after it joins its combat link. -/
+def pitchedForCard (s : GameState) (id : ObjId) : List CardFace :=
+  let paying := (s.layerMeta.get? id.n).map (·.pitchedForPlay)
+  let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (·.pitchedForPlay)
+  (paying.or onChain).getD []
 
 /-- Whether this exact card was announced from banished, on the stack or its chain link. -/
 def playedCardFromBanished (s : GameState) (id : ObjId) : Bool :=
@@ -1109,6 +1123,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.crowdResponseThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
+      some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.discardedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
@@ -1207,6 +1223,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
               chain.links.any (fun link => link.attack == some id && decide (minimum ≤ link.linkId.n))
           | .crowdResponseThisTurn response =>
             s.crowdResponsesThisTurn.contains (base.controller, response) &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .intimidatedOpponentThisTurn =>
+            s.intimidatedOpponentsThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .discardedSixPowerThisTurn =>
             base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&

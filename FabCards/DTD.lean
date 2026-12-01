@@ -350,8 +350,23 @@ def DTD_179_Y : CardDef := { vileInquisition DTD_179_Y_meta .yellow with status 
 /-- Vile Inquisition, blue. -/
 def DTD_180_B : CardDef := { vileInquisition DTD_180_B_meta .blue with status := .full }
 
+/-- Scowling Flesh Bag can intimidate a declared hero when it defends (CR 8.5.10b). -/
+def DTD_200 : CardDef := { WTR.draftCard DTD_200_meta [
+    .triggered .onDefend false none none {
+      targets := [{ kind := .hero }], body := .prim (.intimidate (.ownerOfSlot 0)) } ]
+  with status := .full }
+
+/-- Bequest the Vast Beyond uses Runechants still controlled when the qualifying card is paid for. -/
+def DTD_212_R : CardDef :=
+  let filter : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  { WTR.draftCard DTD_212_R_meta [] (some {
+      body := .grant (.nextCardPlayed filter) (.modifyPlayCostPerRunechant (-1)) .thisTurn })
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_212_R,
+  DTD_200,
   DTD_175_R, DTD_176_Y, DTD_177_B, DTD_178_R, DTD_179_Y, DTD_180_B,
   DTD_112_R, DTD_113_Y, DTD_114_B,
   DTD_118_R, DTD_119_Y, DTD_120_B,

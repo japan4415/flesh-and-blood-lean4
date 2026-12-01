@@ -460,9 +460,20 @@ def CRU_084_R : CardDef :=
       .grant (.nextAttack weapon) (.grantKeyword .goAgain) .thisTurn,
       .onAttackHitThisTurn { filter := weapon, once := false } cop ] }) with status := .full }
 
+/-- Bloodsheath Skeleta discounts the next attack and non-attack action independently. -/
+def CRU_141 : CardDef :=
+  let discount := ContinuousMod.modifyPlayCostPerRunechant (-1)
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard CRU_141_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .seqL [
+        .grant (.nextCardPlayed .attackAction) discount .thisTurn,
+        .grant (.nextCardPlayed nonAttack) discount .thisTurn ] }]
+    with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  CRU_141,
   CRU_084_R,
   CRU_101,
   CRU_112_R, CRU_113_Y, CRU_114_B,

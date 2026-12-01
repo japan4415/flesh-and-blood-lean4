@@ -343,8 +343,16 @@ def MPW_107_Y : CardDef := { engageSteel MPW_107_Y_meta 2 with status := .full }
 /-- Engage Steel, blue. -/
 def MPW_108_B : CardDef := { engageSteel MPW_108_B_meta 1 with status := .full }
 
+/-- Visit the Dawnsmith sacrifices itself at start of turn and sharpens each controlled sword. -/
+def MPW_071_B : CardDef := { WTR.draftCard MPW_071_B_meta [.triggered .onStartOfTurn false none none {
+    body := .seqL [
+      .prim (.destroy .self_),
+      .prim (.sharpenControlled { types := [.weapon], subtypes := [.sword] }) ] }]
+  with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_071_B,
   MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_139,

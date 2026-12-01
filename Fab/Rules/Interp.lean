@@ -253,6 +253,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | some z => (s.zone z).isEmpty
     | none => false
   | .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains ctrl
+  | .pitchedForCurrentPlay filter => (s.pitchedForCard src).any (cardFaceMatches filter)
+  | .intimidatedOpponentThisTurn => s.intimidatedOpponentsThisTurn.contains ctrl
+  | .handCountLess first second =>
+    decide ((s.zone (.player (evalPlayerRef s ctrl first) .hand)).length <
+      (s.zone (.player (evalPlayerRef s ctrl second) .hand)).length)
   | .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.contains ctrl
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
@@ -1585,11 +1590,13 @@ def hasArcaneReplacement (s : GameState) (target : PlayerId) (amount : Nat)
 
 /-- Banish the first card in a hand and schedule its return at the beginning of the end phase. -/
 def intimidateHandFront (s : GameState) (ctrl target : PlayerId) : GameState × List Event × List Frame :=
+  let history := if ctrl == target then s.intimidatedOpponentsThisTurn
+    else insertUnique ctrl s.intimidatedOpponentsThisTurn
   match s.zone (.player target .hand) with
-  | [] => (s, [], [])
+  | [] => ({ s with intimidatedOpponentsThisTurn := history }, [], [])
   | cid :: _ =>
     match banishOne s cid true with
-    | none => (s, [], [])
+    | none => ({ s with intimidatedOpponentsThisTurn := history }, [], [])
     | some (s1, banId, es) =>
       let dt : DelayedTrigger :=
         { id := s1.nextTimestamp
@@ -1599,6 +1606,7 @@ def intimidateHandFront (s : GameState) (ctrl target : PlayerId) : GameState × 
           effect := .prim (.moveCard .self_ .hand .top false) }
       ({ s1 with
           delayedTriggers := s1.delayedTriggers ++ [dt]
+          intimidatedOpponentsThisTurn := history
           nextTimestamp := s1.nextTimestamp + 1 }, es, [])
 
 /-- Intimidate preserves physical cards, ownership, board well-formedness, and rollback metadata. -/
@@ -1610,11 +1618,13 @@ theorem intimidateHandFront_inv {s : GameState} (ctrl target : PlayerId) (hwf : 
     (intimidateHandFront s ctrl target).1.playRollback = s.playRollback := by
   unfold intimidateHandFront
   cases s.zone (.player target .hand) with
-  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | nil => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
   | cons cid _ =>
     dsimp only
     cases hb : banishOne s cid true with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | none => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
     | some res =>
       obtain ⟨s1, banId, es1⟩ := res
       dsimp only
@@ -2618,6 +2628,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if s.turnOrder.contains winner && s.lifeOf winner > 0 then
       (s, [.wagerWon winner attack], [.run ctrl src false [] [wagerPrizeEffect winner prize]])
     else (s, [], [])
+  | .sharpenControlled filter =>
+    let effects := (permanentDestructionChoices s ctrl filter).map fun id =>
+      Effect.prim (.sharpen (.declared id))
+    (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
   | .sharpen target =>
     match sharpenTarget s src target with
     | none => (s, [], [])
@@ -2801,6 +2815,65 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (optDeckOrder (s.zone deck) 0 id true), [], [])
     else (s, [], [])
+  | .lookAtOwnDeckTop =>
+    let deck := Zone.player ctrl .deck
+    (s, [], acknowledgePrivateCards ctrl ((s.zone deck).take 1))
+  | .lookAtPrivateEquipmentOrArsenal pref =>
+    let owner := evalPlayerRef s ctrl pref
+    let zones : List ZoneKind := [.arsenal, .head, .chest, .arms, .legs]
+    let candidates := (zones.flatMap fun zone => s.zone (.player owner zone)).filter
+      (fun id => (s.obj? id).any (·.faceDown))
+    let options : DeckSearchChoice := {
+      destination := .player ctrl .deck, reveal := false, mayFail := true,
+      shuffleAfter := false, searchesDeck := false, viewedCards := some [], inspectSelected := true }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some options)])
+  | .inspectAndBanishFromHand pref throughNextTurn =>
+    let owner := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player owner .hand)
+    let options : DeckSearchChoice := {
+      destination := .player owner .banished, reveal := false, mayFail := false,
+      shuffleAfter := false, searchesDeck := false,
+      playableDuration := if throughNextTurn then some .untilEndOfNextTurn else none,
+      banishingPlayer := some ctrl }
+    (s, [], if hand.isEmpty then [] else [.chooseShuffleCards ctrl 1 hand [] false (some options)])
+  | .inspectAndDiscardFromHand pref filter drawForChooser =>
+    let owner := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player owner .hand)
+    let eligible := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+    let choice : DeckSearchChoice := {
+      destination := .player owner .graveyard, reveal := false, mayFail := false,
+      shuffleAfter := false, searchesDeck := false, viewedCards := some hand,
+      discardSelection := some (owner, drawForChooser) }
+    let next := if eligible.isEmpty then acknowledgePrivateCards ctrl hand
+      else [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
+    (s, [], next)
+  | .discardInspectedCard owner card drawForChooser =>
+    let candidates := ((s.zone (.player owner .hand)).filter (· == card)).take 1
+    let (next, events) := discardManyObjs s owner candidates
+    let discarded := events.any fun
+      | .discarded _ _ => true
+      | _ => false
+    (next, events, if drawForChooser && discarded then [.draw ctrl 1] else [])
+  | .revealHand pref =>
+    let owner := evalPlayerRef s ctrl pref
+    let revealed := (s.zone (.player owner .hand)).filterMap fun id =>
+      (s.cardDefOf? id).map (fun card => Event.revealed owner id card.id)
+    (s, revealed, [])
+  | .revealAndDiscardHand pref filter redraw =>
+    let owner := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player owner .hand)
+    let revealed := hand.filterMap fun id =>
+      (s.cardDefOf? id).map (fun card => Event.revealed owner id card.id)
+    let candidates := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+    let (next, events) := discardManyObjs s owner candidates
+    let count := events.countP fun
+      | .discarded _ _ => true
+      | _ => false
+    let reward : List Frame :=
+      if count == 0 then []
+      else if redraw then [.draw owner count]
+      else [.run ctrl src false env [.prim (.loseLife (.seated owner) (.const (Int.ofNat count)))]]
+    (next, revealed ++ events, reward)
   | .lookDeckToArsenal pref count filter =>
     let player := evalPlayerRef s ctrl pref
     let arsenal := Zone.player player .arsenal
@@ -3332,6 +3405,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | awardWager _ _ _ =>
     unfold execPrim; dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | sharpenControlled _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | sharpen target =>
     unfold execPrim; dsimp only
     cases sharpenTarget s src target with
@@ -3382,6 +3456,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
+  | discardInspectedCard owner _ _ =>
+    exact discardManyObjs_inv owner _ hwf hok
+  | revealAndDiscardHand pref _ _ =>
+    exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | discardHandPrefix _ =>
     exact discardManyObjs_inv ctrl _ hwf hok
   | discardChoice pref f n =>
@@ -3455,6 +3533,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ =>
@@ -3900,6 +3980,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | awardWager _ _ _ =>
     unfold execPrim; dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
+  | sharpenControlled _ => exact ⟨rfl, rfl, id⟩
   | sharpen target =>
     unfold execPrim; dsimp only
     cases sharpenTarget s src target with
@@ -3929,6 +4010,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         ((s.zone (.player (evalPlayerRef s ctrl pref) .hand)).take
           (clampNonNeg (evalNumExpr s ctrl env n (some src)))) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | discardInspectedCard owner card _ =>
+    have h := discardManyObjs_ttr owner (((s.zone (.player owner .hand)).filter (· == card)).take 1) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | revealAndDiscardHand pref filter _ =>
+    let player := evalPlayerRef s ctrl pref
+    have h := discardManyObjs_ttr player
+      ((s.zone (.player player .hand)).filter fun id => (s.objectFace? id).any (cardFaceMatches filter)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardHandPrefix cnt =>
     have h := discardManyObjs_ttr ctrl ((s.zone (.player ctrl .hand)).take cnt) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -4006,6 +4095,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
+  | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _ =>
@@ -4259,6 +4350,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .modifyCost d =>
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
+      | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
@@ -4286,7 +4378,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           if dur == .thisCombatChain && trigger == .onChainClose then
             some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
           else none
-        | .nextAttack _ | .paidAttack _ | .allAttacks _ | .obj (.declared _) =>
+        | .nextAttack _ | .nextCardPlayed _ | .paidAttack _ | .allAttacks _ | .obj (.declared _) =>
           some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
         | .obj (.slot 0) =>
           weaponTarget.map (fun _ => .grantAttackAbility (.triggered trigger false none cond { body := body }))
@@ -4307,6 +4399,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     match op? with
     | some op =>
       let target : EffectTarget := match scope, op with
+        | .nextCardPlayed filter, .addCostPerRunechant _ => .cardPlaysBy ctrl filter true
         | .nextCardPlayed filter, .addPower _
         | .nextCardPlayed filter, .addCostRes _
         | .nextCardPlayed filter, .subCostRes _

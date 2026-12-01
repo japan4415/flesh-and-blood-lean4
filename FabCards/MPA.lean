@@ -670,8 +670,15 @@ def MPA_032_B : CardDef :=
   { WTR.draftCard MPA_032_B_meta [] (some {
     body := .prim .copyFirstDestroyedDiseasesThisTurn }) with status := .full }
 
+/-- Remember the Mists inspects the hit hero's hand and gives them a timed banished play permission. -/
+def MPA_026_B : CardDef := { WTR.draftCard MPA_026_B_meta [
+    .triggered .onHitHero false none none { body := .prim (.inspectAndBanishFromHand .defendingHero) },
+    .static_ (some .playedFromBanished) .self_ (.addPower (.const 2)) ]
+  with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  MPA_026_B,
   MPA_032_B,
   MPA_019_Y, MPA_021_B, MPA_023_R, MPA_028_R,
   MPA_090_R, MPA_091_Y, MPA_092_B,

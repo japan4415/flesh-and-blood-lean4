@@ -496,8 +496,77 @@ def DYN_216_R : CardDef :=
 def DYN_214 : CardDef :=
   { WTR.draftCard DYN_214_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller MON.MON_104.id 1) }] with status := .full }
 
+/-- Surgical Extraction credits each qualifying banish and chooses from the attacked hero's hand privately. -/
+def DYN_122_B : CardDef := { WTR.draftCard DYN_122_B_meta [
+    .triggered (.onCompleteBanishContract (.matching { color := some .blue })) false none none {
+      body := .prim (.createToken .controller FabCards.EVR.EVR_195.id 1) },
+    .triggered .onHitHero false none none { body := .seqL [
+      .prim (.banishTopDeck .defendingHero 1 false),
+      .prim (.inspectAndBanishFromHand .defendingHero false) ] } ]
+  with status := .full }
+
+/-- Dead Eye powers the next arrow and grants a private discard trigger while it has Aim. -/
+def DYN_155_Y : CardDef :=
+  let arrow : ModScope := .nextAttack { subtypes := [.arrow] }
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  let discard := Effect.prim (.inspectAndDiscardFromHand .defendingHero .any)
+  { WTR.draftCard DYN_155_Y_meta [] (some { body := .seqL [
+      .grant arrow (.addPower (.const 3)) .thisTurn,
+      .grant arrow (.grantTrigger .onHitHero (some aimed) discard) .thisTurn ] })
+    with status := .full }
+
+/-- Resources paid with these cards are treated as pitched attack and non-attack actions independently. -/
+def pitchedAttackAction : Condition := .pitchedForCurrentPlay .attackAction
+
+/-- Check payment by a non-attack action card on this layer. -/
+def pitchedNonAttackAction : Condition :=
+  .pitchedForCurrentPlay { types := [.action], excludeSubtypes := [.attack] }
+
+/-- Deathly Duet can earn both the attack bonus and the Runechants from one payment. -/
+def deathlyDuet (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none { body := .seqL [
+    .ifThen pitchedAttackAction (.grant .self_ (.addPower (.const 2)) .thisChainLink) .nop,
+    .ifThen pitchedNonAttackAction (.prim (.createToken .controller ARC.runechantToken.id 2)) .nop ] }]
+
+/-- Deathly Duet, red. -/
+def DYN_176_R : CardDef := { deathlyDuet DYN_176_R_meta with status := .full }
+/-- Deathly Duet, yellow. -/
+def DYN_177_Y : CardDef := { deathlyDuet DYN_177_Y_meta with status := .full }
+/-- Deathly Duet, blue. -/
+def DYN_178_B : CardDef := { deathlyDuet DYN_178_B_meta with status := .full }
+
+/-- A qualifying actual non-attack pitch enables the declared arcane target. -/
+def aetherSlash (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none (some pitchedNonAttackAction) {
+    targets := [{ kind := .livingCard }]
+    body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const 1)) }]
+
+/-- Aether Slash, red. -/
+def DYN_182_R : CardDef := { aetherSlash DYN_182_R_meta with status := .full }
+/-- Aether Slash, yellow. -/
+def DYN_183_Y : CardDef := { aetherSlash DYN_183_Y_meta with status := .full }
+/-- Aether Slash, blue. -/
+def DYN_184_B : CardDef := { aetherSlash DYN_184_B_meta with status := .full }
+
+/-- Runic Reaping grants the next Runeblade attack a hit trigger and an independent paid pitch bonus. -/
+def runicReaping (base : CardDef) (runes : Nat) : CardDef :=
+  let scope : ModScope := .nextCardPlayed { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  let reward := Effect.prim (.createToken .controller ARC.runechantToken.id runes)
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant scope (.grantTrigger .onHit none reward) .thisTurn,
+    .ifThen pitchedAttackAction (.grant scope (.addPower (.const 1)) .thisTurn) .nop ] })
+
+/-- Runic Reaping, red. -/
+def DYN_185_R : CardDef := { runicReaping DYN_185_R_meta 3 with status := .full }
+/-- Runic Reaping, yellow. -/
+def DYN_186_Y : CardDef := { runicReaping DYN_186_Y_meta 2 with status := .full }
+/-- Runic Reaping, blue. -/
+def DYN_187_B : CardDef := { runicReaping DYN_187_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_176_R, DYN_177_Y, DYN_178_B, DYN_182_R, DYN_183_Y, DYN_184_B, DYN_185_R, DYN_186_Y, DYN_187_B,
+  DYN_122_B, DYN_155_Y,
   DYN_214,
   DYN_216_R,
   DYN_033_R, DYN_034_Y, DYN_035_B,

@@ -444,8 +444,55 @@ def MST_041_Y : CardDef := { waningVengeance MST_041_Y_meta with status := .full
 /-- Waning Vengeance, blue. -/
 def MST_042_B : CardDef := { waningVengeance MST_042_B_meta with status := .full }
 
+/-- On a hero hit, choose a face-down card to privately inspect without revealing it. -/
+def factFinding (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) }]
+
+/-- Fact-Finding Mission, red. -/
+def MST_206_R : CardDef := { factFinding MST_206_R_meta with status := .full }
+
+/-- Fact-Finding Mission, yellow. -/
+def MST_207_Y : CardDef := { factFinding MST_207_Y_meta with status := .full }
+
+/-- Fact-Finding Mission, blue. -/
+def MST_208_B : CardDef := { factFinding MST_208_B_meta with status := .full }
+
+/-- Beckoning Mistblade has Go Again and rewards its next blue attack after a hit. -/
+def MST_003 : CardDef :=
+  let blue : ModScope := .nextAttack { color := some .blue }
+  { WTR.draftCard MST_003_meta [
+      WTR.weaponAttackAbility 2,
+      .static_ none .self_ (.grantKeyword .goAgain),
+      .triggered .onHit false none none { body := .seqL [
+        .grant blue (.addPower (.const 1)) .thisTurn,
+        .grant blue (.grantKeyword .goAgain) .thisTurn ] } ] with status := .full }
+
+/-- The Weakest Link privately selects a card with no base defense and draws after it is discarded. -/
+def MST_192_R : CardDef := { WTR.draftCard MST_192_R_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.inspectAndDiscardFromHand .defendingHero { missingBaseDefense := true } true) } ]
+  with status := .full }
+
+/-- A real Chi pitch used to pay the current card enables its conditional card draw. -/
+def drawUsingChi (base : CardDef) (withChi withoutChi : Nat) : CardDef :=
+  let draw (count : Nat) := Effect.prim (.draw .controller (.const (Int.ofNat count)))
+  let condition := Condition.pitchedForCurrentPlay { subtypes := [.chi] }
+  let fallback := if withoutChi == 0 then Effect.nop else draw withoutChi
+  WTR.draftCard base [] (some { body := .ifThen condition (draw withChi) fallback })
+
+/-- Unravel Aggression draws a card after a qualifying Chi pitch. -/
+def MST_078_B : CardDef := { drawUsingChi MST_078_B_meta 1 0 with status := .full }
+
+/-- Orihon of Mystic Tenets draws three cards with Chi and two otherwise. -/
+def MST_080_B : CardDef := { drawUsingChi MST_080_B_meta 3 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_078_B, MST_080_B,
+  MST_192_R,
+  MST_003,
+  MST_206_R, MST_207_Y, MST_208_B,
   MST_014_R, MST_015_Y, MST_016_B, MST_020_R, MST_021_Y, MST_022_B, MST_037_R, MST_038_Y, MST_039_B, MST_040_R, MST_041_Y, MST_042_B,
   MST_081_B,
   MST_023, MST_024,

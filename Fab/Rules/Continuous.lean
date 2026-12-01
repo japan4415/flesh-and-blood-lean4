@@ -222,6 +222,8 @@ inductive EffectOp where
   | addCostRes (delta : Nat)
   /-- Stage 8 (sub): reduce resource cost `{r}` by `delta` (CR 5.1.5, 6.3.2h). -/
   | subCostRes (delta : Nat)
+  /-- A scoped play-cost adjustment per Runechant controlled when paying. -/
+  | addCostPerRunechant (amount : Int)
   /-- Stage 8 (add): modify hero intellect `{i}` by `delta` (CR 2.4, 6.3.2h). -/
   | addIntellect (delta : Int)
   /-- Stage 6 (add): permit the weapon's second attack of the turn. -/
@@ -248,7 +250,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
-  | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _
+  | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
   | .addIntellect _ | .addPowerIfFewerDefenders _ _ => .stage8ModNumeric
 
 /-- Which sub-stage within its stage an `EffectOp` belongs to (CR 6.3.3). -/
@@ -261,7 +263,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
   | .mulPower _ | .divPower _ => .mulDiv
   | .addType _ | .addSubtype _ | .addSupertype _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .addPower _ | .addDefense _ | .addCostRes _ | .addIntellect _
+  | .addPower _ | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .add
   | .loseKeyword _ | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
 
@@ -330,6 +332,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .subDefense d => { c with defense := c.defense.map (· - Int.ofNat d) }
   | .addCostRes d => { c with cost := c.cost.map fun ac => { ac with resources := ac.resources + d } }
   | .subCostRes d => { c with cost := c.cost.map fun ac => { ac with resources := ac.resources - d } }
+  | .addCostPerRunechant _ => c
   | .addIntellect d => { c with intellect := c.intellect.map (· + d) }
 
 /-- Target selector for a continuous effect, evaluated against live `DerivedChars` (CR 6.2-6.3). -/

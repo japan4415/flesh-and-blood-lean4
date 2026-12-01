@@ -132,8 +132,20 @@ def TCC_026_B : CardDef :=
   { WTR.draftCard TCC_026_B_meta [.triggered .onDefend false none none {
       body := .prim (.revealDeckTopOrBottom .controller { subtypes := [.evo] }) }] with status := .full }
 
+/-- Liquid-Cooled Mayhem counts the actual equipped Evo objects when paying (CR 5.1.7). -/
+def liquidCooledMayhem (base : CardDef) : CardDef :=
+  let evo : CardFilter := { types := [.equipment], subtypes := [.evo] }
+  WTR.draftCard base [.static_ none .self_ (.modifyPlayCostPerEquipped evo (-1))]
+
+/-- Liquid-Cooled Mayhem, red. -/
+def TCC_012_R : CardDef := { liquidCooledMayhem TCC_012_R_meta with status := .full }
+
+/-- Liquid-Cooled Mayhem, blue. -/
+def TCC_023_B : CardDef := { liquidCooledMayhem TCC_023_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,

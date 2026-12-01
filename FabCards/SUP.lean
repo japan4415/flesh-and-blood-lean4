@@ -568,9 +568,26 @@ def SUP_141_R : CardDef := { bashClass SUP_141_R_meta .guardian with status := .
 /-- Bash Brute gains power from Brute defenders and can destroy their hero's aura token. -/
 def SUP_184_R : CardDef := { bashClass SUP_184_R_meta .brute with status := .full }
 
+/-- Tear Down the Idols pressures a defending Revered hero at attack and at hit. -/
+def SUP_086_R : CardDef :=
+  let revered := Condition.activeDefenderSupertype (.talent .revered)
+  { WTR.draftCard SUP_086_R_meta [
+      .triggered .onAttackHero false none (some revered) { body := .prim (.intimidate .defendingHero) },
+      .triggered .onHitHero false none (some revered) {
+        body := .prim (.discardChoice .defendingHero .any (.const 1)) } ]
+    with status := .full }
+
+/-- Sadistic Scowl powers the next attack and intimidates the declared hero. -/
+def SUP_095_R : CardDef := { WTR.draftCard SUP_095_R_meta [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .grant (.nextAttack .any) (.addPower (.const 5)) .thisTurn,
+      .prim (.intimidate (.ownerOfSlot 0)) ] }) with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_086_R, SUP_095_R,
   SUP_141_R, SUP_184_R,
   SUP_220_R,
   SUP_043_R, SUP_044_Y, SUP_045_B, SUP_161_R, SUP_162_Y, SUP_163_B,

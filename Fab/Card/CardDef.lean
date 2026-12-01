@@ -120,6 +120,8 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.excludeTypes.all (fun t => !face.types.contains t) &&
   f.keywords.all (face.keywords.contains ·) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
+  f.nameContains.all (fun part => face.names.any (fun name => (name.splitOn part).length > 1)) &&
+  (!f.missingBaseDefense || face.defense.isNone) &&
   (match f.minCost with
     | none => true
     | some lo =>

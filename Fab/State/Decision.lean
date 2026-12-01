@@ -267,6 +267,10 @@ structure DeckSearchChoice where
   resourceDiscount : Nat := 0
   /-- Cards viewed privately by the chooser independently of the selection's legal candidates. -/
   viewedCards : Option (List ObjId) := none
+  /-- Reveal the selected cards privately to the chooser after selecting them, without moving them. -/
+  inspectSelected : Bool := false
+  /-- The hand's owner and whether its actual discard draws a card for the chooser. -/
+  discardSelection : Option (PlayerId × Bool) := none
   /-- Whether this selection grants the chooser temporary visibility of their deck. -/
   searchesDeck : Bool := true
   /-- Fixed number of cards to draw if the selected cards actually move. -/
@@ -287,7 +291,7 @@ deriving DecidableEq, Repr
 
 /-- These selections reorder cards in their present deck. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.putOnTopAfterShuffle || match choice.bottomSelection with
+  choice.inspectSelected || choice.discardSelection.isSome || choice.putOnTopAfterShuffle || match choice.bottomSelection with
     | some (.order _) => true
     | _ => false
 
@@ -547,6 +551,13 @@ def Frame.isWork : Frame → Bool
   | .arcaneDamage _ _ _ _ _ => true
   | .payEffectResources _ => true
   | _ => false
+
+/-- Acknowledge a private observation before the next game event, leaving the cards in place (CR 8.5.11). -/
+def acknowledgePrivateCards (player : PlayerId) (ids : List ObjId) : List Frame :=
+  let view : DeckSearchChoice := {
+    destination := .player player .deck, reveal := false, mayFail := true,
+    shuffleAfter := false, searchesDeck := false, viewedCards := some ids }
+  if ids.isEmpty then [] else [.chooseShuffleCards player 0 [] [] false (some view)]
 
 end Fab
 

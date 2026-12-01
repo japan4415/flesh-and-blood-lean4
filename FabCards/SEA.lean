@@ -346,8 +346,56 @@ def SEA_049_B : CardDef :=
   { WTR.draftCard SEA_049_B_meta [] (some {
       body := .grant (.nextCardCosts cards 2) (.modifyCost (-3)) .thisTurn }) with status := .full }
 
+/-- A defending card lets its controller privately inspect the top of their deck (CR 8.5.11). -/
+def inspectDeckWhenDefending (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none { body := .prim .lookAtOwnDeckTop }]
+
+/-- Helmsman's Peak. -/
+def SEA_180 : CardDef := { inspectDeckWhenDefending SEA_180_meta with status := .full }
+
+/-- On the Horizon, red. -/
+def SEA_241_R : CardDef := { inspectDeckWhenDefending SEA_241_R_meta with status := .full }
+
+/-- On the Horizon, yellow. -/
+def SEA_242_Y : CardDef := { inspectDeckWhenDefending SEA_242_Y_meta with status := .full }
+
+/-- On the Horizon, blue. -/
+def SEA_243_B : CardDef := { inspectDeckWhenDefending SEA_243_B_meta with status := .full }
+
+/-- A qualifying Pirate ally attack gets its modifier and an independent Gold reward on hero hit. -/
+def pirateAllyFollowup (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  let pirate : ModScope := .nextAttack { supertypes := [.class_ .pirate], subtypes := [.ally] }
+  let reward := Effect.prim (.createToken .controller DYN.DYN_243.id 1)
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant pirate modifier .thisTurn, .grant pirate (.grantTrigger .onHitHero none reward) .thisTurn ] })
+
+/-- Avast Ye! -/
+def SEA_056_B : CardDef := { pirateAllyFollowup SEA_056_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Heave Ho! -/
+def SEA_057_B : CardDef := { pirateAllyFollowup SEA_057_B_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Yo Ho Ho! -/
+def SEA_058_B : CardDef := { pirateAllyFollowup SEA_058_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Swiftstrike Bracers consumes its source after the hero has played a Nimblism. -/
+def SEA_183 : CardDef := { WTR.draftCard SEA_183_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      (some (.cardNamedPlayedThisTurn "Nimblism")) true {
+        body := .grant (.nextAttack .any) (.addPower (.const 2)) .thisTurn } ]
+    with status := .full }
+
+/-- Quick Clicks gives the hero's next attack Go Again after a Nimblism. -/
+def SEA_186 : CardDef := { WTR.draftCard SEA_186_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      (some (.cardNamedPlayedThisTurn "Nimblism")) true {
+        body := .grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn } ]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_056_B, SEA_057_B, SEA_058_B, SEA_183, SEA_186,
+  SEA_180, SEA_241_R, SEA_242_Y, SEA_243_B,
   SEA_049_B,
   SEA_134_Y, SEA_135_Y,
   SEA_000_Y, SEA_215_Y,

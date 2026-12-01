@@ -131,6 +131,8 @@ inductive Trigger where
   | onCountersEmptied (kind : CounterKind)
   /-- When this is banished (CR 3.3). -/
   | onBanish
+  /-- This card was banished from a hand or deck and arrived face up (CR 6.6.5, 8.5.1). -/
+  | onBanishedFromHandOrDeck
   /-- This source's own effect banishes a face-up card matching any supplied filter. -/
   | onThisBanishesCard (filters : List CardFilter)
   /-- When this is pitched, as on Heart of Fyendal (CR 1.14.3). -/
@@ -269,6 +271,8 @@ inductive AttackCostKind where
   | fusion
   /-- Successfully charged a card to play the attack. -/
   | charge
+  /-- Successfully paid a Boost banishment. -/
+  | boost
 deriving DecidableEq, Repr
 
 /-- Scope to which a continuous modification applies (CR 6.2-6.3). -/
@@ -559,6 +563,20 @@ inductive Prim where
   | lookDeckToArsenal (p : PlayerRef) (count : Nat) (f : CardFilter)
   /-- Privately look at up to `count` cards, place one on top and order the others on the bottom. -/
   | lookDeckToTopAndBottom (p : PlayerRef) (count : Nat)
+  /-- Privately look at the top card of the controller's deck, leaving it there (CR 8.5.11). -/
+  | lookAtOwnDeckTop
+  /-- Optionally select one face-down arsenal or equipment card to look at privately. -/
+  | lookAtPrivateEquipmentOrArsenal (owner : PlayerRef)
+  /-- Look at this hero's hand and banish a card the hero may play through their next turn. -/
+  | inspectAndBanishFromHand (owner : PlayerRef) (playThroughNextTurn : Bool := true)
+  /-- Privately inspect the given hand and choose a matching card for its owner to discard. -/
+  | inspectAndDiscardFromHand (owner : PlayerRef) (filter : CardFilter) (drawForChooser : Bool := false)
+  /-- Discard a previously selected object still in the indicated owner's hand. -/
+  | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
+  /-- Publicly reveal the indicated player's entire hand (CR 8.5.17). -/
+  | revealHand (owner : PlayerRef)
+  /-- Reveal that hand, discard matching cards, and redraw or lose life per actual discard. -/
+  | revealAndDiscardHand (owner : PlayerRef) (filter : CardFilter) (redraw : Bool)
   /-- Privately look at the top card and optionally banish a match to play as an instant this turn.
   With `discountFromDamage`, this requires the source to have dealt positive arcane damage
   and reduces the selected card's resource cost by that amount. -/
@@ -629,6 +647,8 @@ inductive Prim where
   | amp (p : PlayerRef) (amount : Nat)
   /-- Sharpen the indicated arena card and schedule removal of its power counters (CR 8.5.58). -/
   | sharpen (target : ObjRef)
+  /-- Sharpen all face-up permanents that match the filter and are controlled by the player. -/
+  | sharpenControlled (filter : CardFilter)
   /-- Create a wager attached to the specified attack before its damage is dealt. -/
   | wager (attack : ObjRef) (prize : WagerPrize)
   /-- Resolve a wager trigger and apply its prize to the determined winner. -/
@@ -808,6 +828,10 @@ inductive ContinuousMod where
   | modifyCost (delta : Int)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/
   | modifyPlayCostPerPermanent (card : CardId) (delta : Int)
+  /-- Adjust the resource cost per matching controlled permanent (CR 5.1.7). -/
+  | modifyPlayCostPerMatchingPermanent (filter : CardFilter) (delta : Int)
+  /-- Adjust the resource cost per matching equipped card (CR 5.1.7). -/
+  | modifyPlayCostPerEquipped (filter : CardFilter) (delta : Int)
   /-- Adjust this card's resource cost per controlled chain link of the indicated supertype (CR 5.1.7, 7.0.3c). -/
   | modifyPlayCostPerChainLink (supertype : Supertype) (delta : Int)
   /-- Adjust this card's resource cost for each controlled Runechant. -/
@@ -913,6 +937,12 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
     some (.destroyPermanentChoice chooser filter optional yes no (some (.seated hero)))
   | .unlessPayResources (.ownerOfSlot 0) amount otherwise =>
     some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero).getD otherwise))
+  | .ifThen (.zoneCountGe (.ownerOfSlot 0) zone filter count) yes no =>
+    some (.ifThen (.zoneCountGe (.seated hero) zone filter count)
+      ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
+  | .ifThen (.handCountLess first (.ownerOfSlot 0)) yes no =>
+    some (.ifThen (.handCountLess first (.seated hero))
+      ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
   | .ifThen condition body .nop =>
     (body.bindHeroTarget hero).map (fun bound => .ifThen condition bound .nop)
   | .ifThen condition .nop body =>
@@ -924,6 +954,7 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   | _ => none
 where
   bindPrimitive : Prim → Option Prim
+  | .revealHand (.ownerOfSlot 0) => some (.revealHand (.seated hero))
   | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
   | .markHero (.ownerOfSlot 0) => some (.markHero (.seated hero))
   | .gainLife (.ownerOfSlot 0) amount => some (.gainLife (.seated hero) amount)

@@ -466,8 +466,54 @@ def HNT_024_Y : CardDef := { stainsOfTheRedback HNT_024_Y_meta 2 with status := 
 /-- Stains of the Redback, blue. -/
 def HNT_025_B : CardDef := { stainsOfTheRedback HNT_025_B_meta 1 with status := .full }
 
+/-- Diced strengthens the current dagger attack and the next one independently. -/
+def diced (base : CardDef) (power : Int) : CardDef :=
+  let dagger : CardFilter := { CardFilter.weaponAttack with subtypes := [.dagger] }
+  WTR.weaponAttackFollowup base dagger dagger (.addPower (.const 1)) power
+
+/-- Diced, red. -/
+def HNT_119_R : CardDef := { diced HNT_119_R_meta 3 with status := .full }
+
+/-- Diced, yellow. -/
+def HNT_120_Y : CardDef := { diced HNT_120_Y_meta 2 with status := .full }
+
+/-- Diced, blue. -/
+def HNT_121_B : CardDef := { diced HNT_121_B_meta 1 with status := .full }
+
+/-- A full public hand reveal can mark its owner and independently strengthen the next dagger. -/
+def sameCloth (base : CardDef) (power : Int) : CardDef :=
+  let reaction : CardFilter := { types := [.attackReaction] }
+  let dagger : CardFilter := { CardFilter.weaponAttack with subtypes := [.dagger] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .opposingHero }]
+    body := .seqL [
+      .prim (.revealHand (.ownerOfSlot 0)),
+      .ifThen (.zoneCountGe (.ownerOfSlot 0) .hand reaction 1)
+        (.prim (.markHero (.ownerOfSlot 0))) .nop,
+      .grant (.nextAttack dagger) (.addPower (.const power)) .thisTurn ] })
+
+/-- Cut from the Same Cloth, red. -/
+def HNT_202_R : CardDef := { sameCloth HNT_202_R_meta 4 with status := .full }
+
+/-- Cut from the Same Cloth, yellow. -/
+def HNT_203_Y : CardDef := { sameCloth HNT_203_Y_meta 3 with status := .full }
+
+/-- Cut from the Same Cloth, blue. -/
+def HNT_204_B : CardDef := { sameCloth HNT_204_B_meta 2 with status := .full }
+
+/-- Sound the Alarm reveals the defending hero's hand and may seek a defense reaction. -/
+def HNT_226_R : CardDef :=
+  let counter := Effect.prim (.searchDeckToTop .controller { types := [.defenseReaction] })
+  { WTR.draftCard HNT_226_R_meta [.triggered .onAttackHero false none none {
+      body := .seqL [.prim (.revealHand .defendingHero),
+        .ifThen (.zoneCountGe .defendingHero .hand { types := [.attackReaction] } 1)
+          (.may counter .nop) .nop] }]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_202_R, HNT_203_Y, HNT_204_B, HNT_226_R,
+  HNT_119_R, HNT_120_Y, HNT_121_B,
   HNT_023_R, HNT_024_Y, HNT_025_B,
   HNT_071_R,
   HNT_158_R, HNT_159_R, HNT_160_R, HNT_246_Y,

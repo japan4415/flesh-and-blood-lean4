@@ -1,6 +1,7 @@
 module
 
 public import FabCards.EVO.Meta
+public import FabCards.TCC
 public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.DTD
@@ -266,8 +267,27 @@ def EVO_142_R : CardDef :=
   { EVO_142_R_meta with front := { EVO_142_R_meta.front with
       keywords := .boost :: EVO_142_R_meta.front.keywords }, status := .full }
 
+/-- Liquid-Cooled Mayhem, yellow. -/
+def EVO_065_Y : CardDef := { TCC.liquidCooledMayhem EVO_065_Y_meta with status := .full }
+
+/-- Quickfire discounts for all printings of Hyper Driver and rewards the next paid Boost attack. -/
+def quickfire (base : CardDef) (power : Int) : CardDef :=
+  let drivers : CardFilter := { nameIn := ["Hyper Driver"], subtypes := [.item] }
+  WTR.draftCard base [.static_ none .self_ (.modifyPlayCostPerMatchingPermanent drivers (-1))] (some {
+    body := .grant (.nextAttackWithCost .boost) (.addPower (.const power)) .thisTurn })
+
+/-- Quickfire, red. -/
+def EVO_225_R : CardDef := { quickfire EVO_225_R_meta 4 with status := .full }
+
+/-- Quickfire, yellow. -/
+def EVO_226_Y : CardDef := { quickfire EVO_226_Y_meta 3 with status := .full }
+
+/-- Quickfire, blue. -/
+def EVO_227_B : CardDef := { quickfire EVO_227_B_meta 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_065_Y, EVO_225_R, EVO_226_Y, EVO_227_B,
   EVO_142_R,
   EVO_231_R, EVO_232_Y, EVO_233_B,
   EVO_147_R, EVO_148_Y, EVO_149_B, EVO_177_R, EVO_178_Y, EVO_179_B, EVO_183_R, EVO_184_Y, EVO_185_B,

@@ -145,6 +145,8 @@ structure CardFilter where
   keywords : List KeywordInst := []
   /-- When non-empty, card name must appear in this list (e.g., Lord of Wind, Nimblism). -/
   nameIn : List String := []
+  /-- Match a substring of at least one printed or alternate card name. -/
+  nameContains : Option String := none
   /-- Minimum printed or effective resource cost (inclusive). -/
   minCost : Option Nat := none
   /-- Maximum printed or effective resource cost (inclusive). -/
@@ -153,6 +155,8 @@ structure CardFilter where
   minPower : Option Int := none
   /-- Maximum printed or effective power `{p}` (inclusive). -/
   maxPower : Option Int := none
+  /-- Match a card with no base defense, which is distinct from base defense zero. -/
+  missingBaseDefense : Bool := false
   /-- Optional color strip filter. -/
   color : Option ColorStrip := none
   /-- Optional flag requiring a weapon attack (attack-proxy or weapon). -/
@@ -378,6 +382,10 @@ inductive Condition where
   | zoneCountGe (p : PlayerRef) (z : ZoneRef) (f : CardFilter) (n : Nat)
   /-- Player `p`'s zone `z` is empty (Last Ditch Effort, Nature's Path Pilgrimage). -/
   | zoneEmpty (p : PlayerRef) (z : ZoneRef)
+  /-- The first hero has fewer cards in hand than the second hero. -/
+  | handCountLess (first second : PlayerRef)
+  /-- The controller has intimidated another hero this turn (CR 8.5.10a). -/
+  | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
   /-- The source has at least the given effective defense. -/
@@ -452,6 +460,8 @@ inductive Condition where
   | discardedSixPowerThisTurn
   /-- The controller pitched a card matching the filter during this turn (CR 1.14.3). -/
   | pitchedMatchingThisTurn (filter : CardFilter)
+  /-- A matching card was actually pitched to pay the source layer (CR 5.1.7). -/
+  | pitchedForCurrentPlay (filter : CardFilter)
   /-- This hero successfully paid a Beat Chest cost this turn (CR 8.3.33). -/
   | beatenChestThisTurn
   /-- Source card was played from the banished zone (MON: Shadow / Chane). -/
