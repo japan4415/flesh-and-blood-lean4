@@ -112,6 +112,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     | none => 0
   | .attackHitsOnChain =>
     ((s.combat.map (·.links)).getD []).countP (·.hit)
+  | .weaponAttackHitsThisTurn => s.weaponAttackHitsThisTurn.count ctrl
   | .defendingCardsOnChain =>
     let defenders := ((s.combat.map (·.links)).getD []).flatMap (·.defending)
     (defenders.eraseDups.filter (s.zone .combatChain).contains).length
@@ -451,6 +452,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .tookDamageThisTurn => s.tookDamage ctrl
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
   | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
+  | .weaponAttacksThisTurn minimum subtype =>
+    minimum ≤ s.weaponAttacksThisTurn.countP (fun (player, subtypes) =>
+      player == ctrl && subtype.all subtypes.contains)
   | .attackedWithActionCardThisTurn => s.attackCardAttackersThisTurn.contains ctrl
   | .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink src ctrl defending
@@ -5498,7 +5502,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardCosts filter _, .subCostRes _ => .cardPlaysBy ctrl filter true
         | .nextDefend filter, .addDefense _ => .nextDefend filter
         | .allAttacks filter, .addPower _
-        | .allAttacks filter, .grantAttackAbility _ => .allAttacks filter
+        | .allAttacks filter, .grantAttackAbility _
+        | .allAttacks filter, .addCostRes _
+        | .allAttacks filter, .subCostRes _ => .allAttacks filter
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some (.player ctrl .arsenal) &&

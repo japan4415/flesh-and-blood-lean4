@@ -69,6 +69,8 @@ structure ActivationPayment where
   cureController : Option PlayerId := none
   /-- Destination of an additional card reserved from the payer's hand. -/
   handDestination : Option ActivationHandDestination := none
+  /-- Counters put on the source to pay for its activation. -/
+  addCounters : Option (CounterKind × Nat) := none
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -270,6 +272,10 @@ structure BoardSnapshot where
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Saved weapon hit history, one entry for each successful hit. -/
   weaponHitsThisTurn : List ObjId := []
+  /-- Saved weapon attacks and their subtypes at the attack event. -/
+  weaponAttacksThisTurn : List (PlayerId × List Subtype) := []
+  /-- Saved controllers of successful weapon attack links. -/
+  weaponAttackHitsThisTurn : List PlayerId := []
   /-- Saved attack action hit history, one entry for its controller per hit. -/
   attackActionHitsThisTurn : List PlayerId := []
   /-- Controller for each non-attack action card paid for during the turn. -/
@@ -402,6 +408,10 @@ structure GameState where
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Weapon objects that have hit this turn, one entry per hit (CR 7.5.3). -/
   weaponHitsThisTurn : List ObjId := []
+  /-- Controller and subtypes of each actual weapon attack this turn (CR 7.2.3). -/
+  weaponAttacksThisTurn : List (PlayerId × List Subtype) := []
+  /-- Controller of each actual weapon attack that hit this turn (CR 7.5.3). -/
+  weaponAttackHitsThisTurn : List PlayerId := []
   /-- Controllers of attack action cards that hit this turn (CR 6.6.5d, 7.5.3). -/
   attackActionHitsThisTurn : List PlayerId := []
   /-- Controller for each non-attack action card paid for during the turn. -/
@@ -844,6 +854,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     activatedThisTurn := s.activatedThisTurn
     weaponHitsThisTurn := s.weaponHitsThisTurn
+    weaponAttacksThisTurn := s.weaponAttacksThisTurn
+    weaponAttackHitsThisTurn := s.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
     nonAttackActionsThisTurn := s.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := s.attackActionCardsPlayedThisTurn
@@ -903,6 +915,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     activatedThisTurn := snap.activatedThisTurn
     weaponHitsThisTurn := snap.weaponHitsThisTurn
+    weaponAttacksThisTurn := snap.weaponAttacksThisTurn
+    weaponAttackHitsThisTurn := snap.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
     nonAttackActionsThisTurn := snap.nonAttackActionsThisTurn
     attackActionCardsPlayedThisTurn := snap.attackActionCardsPlayedThisTurn

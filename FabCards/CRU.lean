@@ -602,6 +602,32 @@ def CRU_082_Y : CardDef :=
     targets := [{ kind := .anyWeapon, filter := { subtypes := [.sword] } }]
     body := .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn }) with status := .full }
 
+/-- Kassai discounts the second sword attack and pays out Copper for weapon hits. -/
+def CRU_077 : CardDef :=
+  let swords := ModScope.allAttacks { CardFilter.weaponAttack with subtypes := [.sword] }
+  let beforeSecond := Condition.and_ (.weaponAttacksThisTurn 1 (some .sword))
+    (.not_ (.weaponAttacksThisTurn 2 (some .sword)))
+  { WTR.draftCard CRU_077_meta [
+      .static_ (some beforeSecond) swords (.modifyCost (-1)),
+      .triggered .onStartOfEndPhase false none (some (.weaponAttacksThisTurn 2)) {
+        body := .prim (.createTokenAmount .controller CRU_197.id .weaponAttackHitsThisTurn) }]
+    with status := .full }
+
+/-- Cintari Saber gains power when a group of defenders includes an attack action. -/
+def CRU_079 : CardDef :=
+  { WTR.draftCard CRU_079_meta [WTR.weaponAttackAbility 1,
+      .triggered (.onDefendedBy .attackAction) false none none {
+        body := .grant .self_ (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Destroy Courage of Bladehold to discount sword attacks for the rest of the turn. -/
+def CRU_081 : CardDef :=
+  let swords := ModScope.allAttacks { CardFilter.weaponAttack with subtypes := [.sword] }
+  { WTR.draftCard CRU_081_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .grant swords (.modifyCost (-1)) .thisTurn }]
+    with status := .full }
+
 /-- Strengthen the target weapon attack, then reward a hand defense on that link. -/
 def outForBlood (base : CardDef) (power : Int) : CardDef :=
   let next := Effect.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn
@@ -719,6 +745,16 @@ def CRU_105_R : CardDef :=
 def CRU_140 : CardDef :=
   { WTR.draftCard CRU_140_meta [WTR.weaponAttackAbility 1,
       .static_ none .self_ .preventLifeGainOfLeader] with status := .full }
+
+/-- Talishar rusts when its attack is paid for and breaks at its controller's end phase. -/
+def CRU_177 : CardDef :=
+  let rust := CounterKind.named "rust"
+  { WTR.draftCard CRU_177_meta [
+      .activated .action true { actionPoints := 1, resources := 2 } [{ cost := .addCounters rust 1 }] none false
+        { body := .prim .weaponAttack },
+      .triggered .onStartOfEndPhase false none (some (.not_ (.sourceCounterLt rust 3))) {
+        body := .prim (.destroy .self_) }]
+    with status := .full }
 
 /-- Opt for the turn's paid Boost costs, then install an eligible item from the top of the deck. -/
 def teklovossensWorkshop (base : CardDef) : CardDef :=
@@ -838,6 +874,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_077, CRU_079, CRU_081, CRU_177,
    CRU_099, CRU_102, CRU_104_Y, CRU_105_R, CRU_140,
    CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,
    CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,

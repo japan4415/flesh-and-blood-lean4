@@ -274,6 +274,8 @@ inductive NumExpr where
   | chainHits
   /-- Count attack links that hit on the open combat chain. -/
   | attackHitsOnChain
+  /-- Count the controller's weapon attacks that actually hit this turn. -/
+  | weaponAttackHitsThisTurn
   /-- Paid Boost costs by the controller on this combat chain. -/
   | chainBoostCount
   /-- The number of Boost costs paid by the controller during this turn. -/
@@ -434,6 +436,8 @@ inductive Condition where
   | dealtDamageToDefendingHeroThisTurn
   /-- The controller has attacked with a weapon this turn. -/
   | attackedWithWeaponThisTurn
+  /-- Count at least this many weapon attacks made by the controller, optionally by subtype. -/
+  | weaponAttacksThisTurn (minimum : Nat) (subtype : Option Subtype := none)
   /-- The controller has attacked with an attack action card this turn. -/
   | attackedWithActionCardThisTurn
   /-- At least one weapon attacked this turn, regardless of controller. -/

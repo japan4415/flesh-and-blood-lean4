@@ -494,6 +494,13 @@ def weaponAttackCounterCost? (c : CardDef) : Option (Nat × CounterKind × Nat) 
     c.front.abilities[index]? | none
   return (index, kind, n)
 
+/-- Counters placed on the source as a mandatory weapon attack cost (CR 5.2.2b). -/
+def weaponAttackAddCounterCost? (c : CardDef) : Option (Nat × CounterKind × Nat) := do
+  let (index, _, _) ← weaponAttackSpec? c
+  let .activated _ _ _ [{ cost := .addCounters kind n, optional := false, cond := none }] _ _ _ ←
+    c.front.abilities[index]? | none
+  return (index, kind, n)
+
 /-- Identify a printed attack ability with a mandatory tap of its source (CR 8.5.55). -/
 def weaponAttackTapCost? (c : CardDef) : Option Nat :=
   c.front.abilities.zipIdx.findSome? fun (ability, index) =>
@@ -1189,6 +1196,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       grantedAbilities := attackInfo.attackAbilities }
   let combat := { (s2.combat.getD { step := .attack }) with
     step := .attack, links := newLink :: prevLinks }
+  let weaponAttack := (srcWeapon?.bind attackState.characteristics).filter (·.types.contains .weapon)
+  let weaponHistory := weaponAttack.map (fun weapon => (attacker, weapon.subtypes))
   let s3 := { attackState with
     combat := some combat
     attacksThisTurn := attacker :: s2.attacksThisTurn
@@ -1196,6 +1205,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       else s2.attackRecipientsThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
+    weaponAttacksThisTurn := weaponHistory.toList ++ s2.weaponAttacksThisTurn
     attackCardAttackersThisTurn := if srcWeapon?.isNone && lki.types.contains .action &&
         lki.subtypes.contains .attack then
       insertUnique attacker s2.attackCardAttackersThisTurn else s2.attackCardAttackersThisTurn

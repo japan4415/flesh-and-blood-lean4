@@ -191,6 +191,8 @@ inductive Trigger where
   | onDefendAttack (criterion : DefendCriterion)
   /-- This became defending simultaneously with other cards satisfying the requirements (CR 7.0.5e). -/
   | onDefendTogether (requirements : List DefendingCompanion)
+  /-- At least one card in the same defense event matches the filter (CR 7.0.5e). -/
+  | onDefendedBy (filter : CardFilter)
   /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
   | onDefendedThreshold (minimum : Nat)
   /-- A card defending this attack has more defense than the attack's power (CR 6.6.5c). -/
@@ -251,6 +253,8 @@ inductive ExtraCost where
   | banishFromGraveyard (f : CardFilter) (n : Nat)
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/
   | removeCounters (k : CounterKind) (n : Nat)
+  /-- Put `n` counters of the specified kind on the activation source (CR 5.2.2b). -/
+  | addCounters (kind : CounterKind) (n : Nat)
   /-- Pay `n` additional generic resources `{r}` (Staunch Response). -/
   | payResources (n : Nat)
   /-- Pay `{x}` generic resources, binding `NumExpr.xValue` (Lord of Wind). -/

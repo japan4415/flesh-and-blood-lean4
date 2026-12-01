@@ -662,8 +662,12 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
         exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
     · split at h
       · split at h
-        · cases h
-          exact ⟨rfl, rfl, rfl⟩
+        · split at h
+          · cases h
+            exact ⟨rfl, rfl, rfl⟩
+          · rename_i kind n _
+            cases h
+            exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
         · rename_i kind n _
           split at h
           · cases h

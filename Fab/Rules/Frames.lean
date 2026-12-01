@@ -750,15 +750,40 @@ def nextAttackSurcharge (s : GameState) (p : PlayerId) : Nat :=
       if player == p && !effect.waitsForNextTurn then total + amount else total
     | _, _ => total) 0
 
-/-- Apply the modifiers waiting for this weapon's next paid attack (CR 5.2.2b). -/
+/-- Read ongoing weapon attack cost modifiers from functional arena abilities (CR 5.2.2b). -/
+def installedWeaponAttackCostModifier (s : GameState) (p : PlayerId) (weapon : CardFace) : Int :=
+  ((activationArenaZones s).flatMap s.zone).foldl (fun total source =>
+    if (s.obj? source).any (fun object => !object.faceDown) &&
+        (s.characteristics source).any (fun chars => chars.controller == p && !chars.abilitiesLost) then
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      abilities.foldl (fun running ability =>
+        match ability with
+        | .static_ condition (.allAttacks filter) (.modifyCost amount) =>
+          if cardFaceMatches filter weapon && condition.all (evalCondition s p source false) then
+            running + amount else running
+        | _ => running) total
+    else total) 0
+
+/-- Apply the ongoing and next-attack modifiers before flooring the payment at zero (CR 5.2.2b). -/
 def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId) (base : Nat) : Nat :=
+  let face := do
+    let printed ← s.objectFace? weapon
+    let live ← s.characteristics weapon
+    return { printed with
+      name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+      keywords := live.keywords, power := live.power }
+  let staticModifier := (face.map (installedWeaponAttackCostModifier s p)).getD 0
   (s.activeEffects.foldl (fun total effect =>
-    if effect.controller == p && effect.target == .nextWeaponAttack weapon && !effect.waitsForNextTurn then
+    let applies := match effect.target with
+      | .nextWeaponAttack id => id == weapon
+      | .allAttacks filter => face.any (fun card => cardFaceMatches filter card)
+      | _ => false
+    if effect.controller == p && applies && !effect.waitsForNextTurn then
       match effect.op with
       | .addCostRes amount => total + Int.ofNat amount
       | .subCostRes amount => total - Int.ofNat amount
       | _ => total
-    else total) (Int.ofNat base)).toNat
+    else total) (Int.ofNat base + staticModifier)).toNat
 
 /-- Read payment surcharges from currently functional installed cards. -/
 def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
@@ -2174,6 +2199,8 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let withDamage := { s with
         combat := some cc'
         weaponHitsThisTurn := weaponHit.toList ++ s.weaponHitsThisTurn
+        weaponAttackHitsThisTurn := if weaponHit.isSome then
+          link.attacker :: s.weaponAttackHitsThisTurn else s.weaponAttackHitsThisTurn
         attackActionHitsThisTurn := cardHit.toList ++ s.attackActionHitsThisTurn
         delayedTriggers := selected.2 }
       let delayedTriggers := selected.1.map fun trigger =>
@@ -2466,12 +2493,30 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.banishNamedDeckTop (.seated attack.attacker) token name) }, once)
       | _, _ => (trigger, once)
 
+/-- Collect an attack's abilities for one group of newly defending cards (CR 7.0.5e). -/
+def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (PendingTrigger × Bool) := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return []
+  let some attack := link.attack | return []
+  if defending.isEmpty || !linkAttackExists s link then return []
+  let source := link.attackSource.getD attack
+  let printed := ((s.objectFace? source).map (·.abilities)).getD []
+  let collect := fun id abilities =>
+    if (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
+        (s.obj? id).any (fun obj => !obj.faceDown) then
+      matchingCardTriggers s id link.attacker link.playedFromArsenal abilities fun event condition =>
+        (match event with
+        | .onDefendedBy filter => linkDefendedByMatching s { link with defending } filter
+        | _ => false) && condition.all (evalCondition s link.attacker id link.playedFromArsenal)
+    else []
+  return if source == attack then collect source (printed ++ link.grantedAbilities)
+    else collect source printed ++ collect attack link.grantedAbilities
+
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
 def defenseReactionTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
     List (PendingTrigger × Bool) :=
   events.flatMap fun
     | .moved _ source .stack .combatChain =>
-      defendingCardTriggers s info.controller source info.fromArsenal
+      defendingCardTriggers s info.controller source info.fromArsenal ++ attackDefendedTriggers s [source]
     | _ => []
 
 /-- Collect an entering permanent's abilities using the new object in the arena (CR 3.0.5, 6.6.5). -/
@@ -3213,6 +3258,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
+    let addCounters := match extra with
+      | [{ cost := .addCounters kind n, optional := false, cond := none }] => some (kind, n)
+      | _ => none
     let turnArsenalFaceUp := extra == [{ cost := .turnArsenalFaceUp }]
     let arsenalCard := if turnArsenalFaceUp then target.filter (canTurnArsenalCardFaceUp s p) else none
     let canRemove := removeCounters.any fun (kind, n) => decide (n ≤ obj.counterCount kind)
@@ -3231,7 +3279,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         !activationConditionMet s p condition ||
         (once && s.activatedThisTurn.contains (source, index)) ||
         !tap.all (canPayTapCost s p) ||
-        !(extra.isEmpty || handCost || banishOther || destroy || canRemove || arsenalCard.isSome ||
+        !(extra.isEmpty || handCost || banishOther || destroy || canRemove || addCounters.isSome || arsenalCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
@@ -3262,9 +3310,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
     some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
-      tap, banishHand, destroyPermanents, cureController, handDestination))
+      tap, banishHand, destroyPermanents, cureController, handDestination, addCounters))
   let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
-    tap, banishHand, destroyPermanents, cureController, handDestination) := terms
+    tap, banishHand, destroyPermanents, cureController, handDestination, addCounters) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -3281,7 +3329,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
         tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents
-        cureController := cureController, handDestination }
+        cureController, handDestination, addCounters }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
   else none
 
@@ -3344,7 +3392,12 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
     | _ =>
       if !payment.destroySource then
         match payment.removeCounters with
-        | none => some (s, [])
+        | none =>
+          match payment.addCounters with
+          | none => some (s, [])
+          | some (kind, n) =>
+            let paid := updateSingleObject s payment.source (·.addCounterVal kind n)
+            some (paid, [])
         | some (kind, n) =>
           if (s.obj? payment.source).any (fun o => decide (n ≤ o.counterCount kind)) then
             let events := counterRemovalEvents s payment.source kind n
@@ -3894,13 +3947,15 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       | some (s1, proxyId) =>
         let payment := (s.cardDefOf? wid).bind fun card => do
           let count := weaponAttackCounterCost? card
+          let addCounters := weaponAttackAddCounterCost? card
           let tap := weaponAttackTapCost? card
-          let index ← (count.map (·.1)).or tap
+          let index ← (count.map (·.1)).or (addCounters.map (·.1)) |>.or tap
           let weapon ← s.obj? wid
           let origin ← s.locate wid
           some {
             source := wid, index, origin, owner := weapon.owner, destroySource := false
             oncePerTurn := false, removeCounters := count.map (·.2), isAction := true
+            addCounters := addCounters.map (·.2)
             tapTarget := tap.map (fun _ => (p, wid)) }
         let layers := payment.elim s1.layerMeta fun cost =>
           s1.layerMeta.insert proxyId.n { controller := p, activationPayment := some cost }
@@ -3939,7 +3994,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
       let queued := queueCombatStateTriggers
         (queueCardTriggers s (declared.flatMap (fun id =>
-          defendingCardTriggers s defender id (together := declared))))
+          defendingCardTriggers s defender id (together := declared)) ++ attackDefendedTriggers s declared))
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
     else
@@ -4855,6 +4910,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       crowdResponsesThisTurn := []
       activatedThisTurn := []
       weaponHitsThisTurn := []
+      weaponAttacksThisTurn := []
+      weaponAttackHitsThisTurn := []
       attackActionHitsThisTurn := []
       nonAttackActionsThisTurn := []
       attackActionCardsPlayedThisTurn := []

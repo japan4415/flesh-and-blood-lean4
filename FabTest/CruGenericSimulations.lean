@@ -10,6 +10,7 @@ meta import FabCards.ThroughCru
 namespace FabTest.CruGenericSimulations
 
 open Fab FabTest.CruSimulationFixtures
+open FabCards.CRU
 
 private def table (cards : List CardDef) : GameState :=
   let base : GameState :=
@@ -33,19 +34,12 @@ private def dealCombatDamage (state : GameState) : Option GameState :=
 -- the threshold only at the controller's end phase (CR 4.4, 5.2, 8.3.1).
 private def rustWeaponScenario (initial : Nat) : Option Bool := do
   let rust := CounterKind.named "rust"
-  let sword : CardDef :=
-    { id := ⟨"simulation-rusting-sword"⟩
-      front := { name := "Test rusting sword", types := [.weapon], subtypes := [.sword, .twoHanded]
-                 power := some 4, abilities := [
-                   .activated .action true { actionPoints := 1, resources := 2 } [] none false
-                     { body := .prim .weaponAttack },
-                   .triggered .onStartOfEndPhase false none (some (.not_ (.sourceCounterLt rust 3)))
-                     { body := .prim (.destroy .self_) }] } }
-  let (equipped, id) ← placeCard (table [sword]) payer .weapon sword
+  let sword := CRU_177
+  let pitch := CRU_137_B
+  let (equipped, id) ← placeCard (table [sword, pitch]) payer .weapon sword
   let ready := updateSingleObject equipped id (·.addCounterVal rust initial)
   let swing : Action := ⟨.player payer, .attackWeapon id⟩
-  let paid ← runActions ready [swing]
-  let rusted := updateSingleObject paid id (·.addCounterVal rust 1)
+  let rusted ← runActions ready [swing]
   let defending ← runActions rusted (passBoth ++ passBoth)
   let damaging ← dealCombatDamage defending
   let finished ← runActions damaging passBoth
@@ -61,7 +55,12 @@ private def rustWeaponScenario (initial : Nat) : Option Bool := do
     runActions own [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
     else some own
   let replenished := finished.setPool payer { actionPoints := 1, resources := 2 }
+  let withoutResources := ready.setPool payer { actionPoints := 1 }
+  let (withPitch, pitchId) ← placeInHand withoutResources payer pitch
+  let cancelled ← runActions withPitch [swing, ⟨.player payer, .cancelPlay⟩]
   return (rusted.obj? id).any (fun obj => obj.counterCount rust == initial + 1) &&
+    (cancelled.obj? id).any (fun obj => obj.counterCount rust == initial) &&
+    cancelled.activatedThisTurn.isEmpty && (cancelled.zone (.player payer .hand)).contains pitchId &&
     (closed.zone (.player payer .weapon)).contains id &&
     other.pendingTriggers.isEmpty && own.pendingTriggers.length == (if shouldBreak then 1 else 0) &&
     (resolved.zone (.player payer .weapon)).isEmpty == shouldBreak &&
