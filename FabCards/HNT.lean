@@ -510,8 +510,76 @@ def HNT_226_R : CardDef :=
           (.may counter .nop) .nop] }]
     with status := .full }
 
+/-- An Art of the Dragon attack resolves its effect only while the source is Draconic. -/
+def draconicAttackReward (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.sourceHasSupertype (.talent .draconic)) reward .nop }]
+
+/-- Art of the Dragon: Claw adds its destruction trigger to the attacking card. -/
+def HNT_074_R : CardDef :=
+  { draconicAttackReward HNT_074_R_meta
+      (.grant .self_ (.grantTrigger .onHitHero none (.prim (.destroyArsenal .defendingHero))) .thisChainLink)
+    with status := .full }
+
+/-- Dragon Power, red. -/
+def HNT_077_R : CardDef :=
+  { draconicAttackReward HNT_077_R_meta (.grant .self_ (.addPower (.const 3)) .thisChainLink)
+    with status := .full }
+
+/-- Dragon Power, yellow. -/
+def HNT_078_Y : CardDef :=
+  { draconicAttackReward HNT_078_Y_meta (.grant .self_ (.addPower (.const 3)) .thisChainLink)
+    with status := .full }
+
+/-- Dragon Power, blue. -/
+def HNT_079_B : CardDef :=
+  { draconicAttackReward HNT_079_B_meta (.grant .self_ (.addPower (.const 3)) .thisChainLink)
+    with status := .full }
+
+/-- Pledge Fealty creates the Fealty aura token. -/
+def HNT_164_R : CardDef := { WTR.draftCard HNT_164_R_meta [] (some {
+    body := .prim (.createToken .controller HNT_167.id 1) }) with status := .full }
+
+/-- Graphene Chelicera gives its attack Go Again when it attacks a marked hero. -/
+def HNT_053 : CardDef := { WTR.draftCard HNT_053_meta [
+    WTR.weaponAttackAbility 1,
+    .triggered .onAttackHero false none (some .attackingMarkedHero) {
+      body := .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink } ]
+  with status := .full }
+
+/-- Equip one Chelicera when the attack is declared against a marked hero. -/
+def whittleFromBone (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onAttackHero false none (some .attackingMarkedHero) {
+    body := .prim (.equipWeaponTokens HNT_053.id) }]
+
+/-- Equip one Chelicera and prepare the controller's next Stealth attack. -/
+def orbWeaverSpinneret (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some { body := .seqL [
+    .prim (.equipWeaponTokens HNT_053.id),
+    .grant (.nextAttack { keywords := [.stealth] }) (.addPower (.const amount)) .thisTurn ] })
+
+/-- Whittle from Bone, red. -/
+def HNT_020_R : CardDef := { whittleFromBone HNT_020_R_meta with status := .full }
+
+/-- Whittle from Bone, yellow. -/
+def HNT_021_Y : CardDef := { whittleFromBone HNT_021_Y_meta with status := .full }
+
+/-- Whittle from Bone, blue. -/
+def HNT_022_B : CardDef := { whittleFromBone HNT_022_B_meta with status := .full }
+
+/-- Orb-Weaver Spinneret, red. -/
+def HNT_026_R : CardDef := { orbWeaverSpinneret HNT_026_R_meta 3 with status := .full }
+
+/-- Orb-Weaver Spinneret, yellow. -/
+def HNT_027_Y : CardDef := { orbWeaverSpinneret HNT_027_Y_meta 2 with status := .full }
+
+/-- Orb-Weaver Spinneret, blue. -/
+def HNT_028_B : CardDef := { orbWeaverSpinneret HNT_028_B_meta 1 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_053, HNT_020_R, HNT_021_Y, HNT_022_B, HNT_026_R, HNT_027_Y, HNT_028_B,
+  HNT_074_R, HNT_077_R, HNT_078_Y, HNT_079_B, HNT_164_R,
   HNT_202_R, HNT_203_Y, HNT_204_B, HNT_226_R,
   HNT_119_R, HNT_120_Y, HNT_121_B,
   HNT_023_R, HNT_024_Y, HNT_025_B,

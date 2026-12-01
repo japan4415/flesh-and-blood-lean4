@@ -470,12 +470,74 @@ def CRU_141 : CardDef :=
         .grant (.nextCardPlayed nonAttack) discount .thisTurn ] }]
     with status := .full }
 
+/-- Strengthen the next attack with a paid Boost on the hit card’s chain. -/
+def nextBoostOnHit (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .grant (.nextAttackWithCost .boost) modifier .thisCombatChain }]
+
+/-- High Speed Impact, red. -/
+def CRU_106_R : CardDef :=
+  { nextBoostOnHit CRU_106_R_meta (.grantKeyword .dominate) with status := .full }
+
+/-- High Speed Impact, yellow. -/
+def CRU_107_Y : CardDef :=
+  { nextBoostOnHit CRU_107_Y_meta (.grantKeyword .dominate) with status := .full }
+
+/-- High Speed Impact, blue. -/
+def CRU_108_B : CardDef :=
+  { nextBoostOnHit CRU_108_B_meta (.grantKeyword .dominate) with status := .full }
+
+/-- Combustible Courier, red. -/
+def CRU_109_R : CardDef :=
+  { nextBoostOnHit CRU_109_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Combustible Courier, yellow. -/
+def CRU_110_Y : CardDef :=
+  { nextBoostOnHit CRU_110_Y_meta (.addPower (.const 3)) with status := .full }
+
+/-- Combustible Courier, blue. -/
+def CRU_111_B : CardDef :=
+  { nextBoostOnHit CRU_111_B_meta (.addPower (.const 3)) with status := .full }
+
+/-- Strengthen a specific defending attack action card, even if it belongs to another player. -/
+def reinforceTheLine (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .cardDefendingAttack .any, filter := .attackAction }]
+    body := .grant (.obj (.slot 0)) (.addDefense (.const amount)) .thisTurn })
+
+/-- Reinforce the Line, red. -/
+def CRU_189_R : CardDef := { reinforceTheLine CRU_189_R_meta 4 with status := .full }
+
+/-- Reinforce the Line, yellow. -/
+def CRU_190_Y : CardDef := { reinforceTheLine CRU_190_Y_meta 3 with status := .full }
+
+/-- Reinforce the Line, blue. -/
+def CRU_191_B : CardDef := { reinforceTheLine CRU_191_B_meta 2 with status := .full }
+
+/-- Prepare the next weapon attack and raise the defending hero's next defense-reaction cost. -/
+def dauntless (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some { body := .seqL [
+    .grant (.nextAttack .weaponAttack) (.addPower (.const amount)) .thisTurn,
+    .prim (.taxNextDefendingHeroPlay { types := [.defenseReaction] } 1) ] })
+
+/-- Dauntless, red. -/
+def CRU_085_R : CardDef := { dauntless CRU_085_R_meta 3 with status := .full }
+
+/-- Dauntless, yellow. -/
+def CRU_086_Y : CardDef := { dauntless CRU_086_Y_meta 2 with status := .full }
+
+/-- Dauntless, blue. -/
+def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  CRU_189_R, CRU_190_Y, CRU_191_B,
   CRU_141,
   CRU_084_R,
   CRU_101,
+  CRU_085_R, CRU_086_Y, CRU_087_B,
+  CRU_106_R, CRU_107_Y, CRU_108_B, CRU_109_R, CRU_110_Y, CRU_111_B,
   CRU_112_R, CRU_113_Y, CRU_114_B,
 
   CRU_083_Y,

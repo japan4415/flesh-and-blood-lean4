@@ -369,6 +369,74 @@ def DTD_227_R : CardDef := { WTR.draftCard DTD_227_R_meta [
       body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item], maxCost := some 2 } true) } ]
   with status := .full }
 
+/-- Require an attack action card with Herald in its name. -/
+def heraldCardTarget : TargetSpec :=
+  { kind := .combatCard, filter := { CardFilter.attackAction with nameContains := some "Herald" } }
+
+/-- Strengthen the chosen Herald card. -/
+def heraldCardModifier (card : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [heraldCardTarget]
+    body := .grant (.obj (.slot 0)) modifier .thisTurn })
+
+/-- Give the chosen Herald Go Again and strengthen the next Angel attack. -/
+def angelicDescent (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [heraldCardTarget]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisTurn,
+      .grant (.nextAttack { subtypes := [.angel] }) (.addPower (.const amount)) .thisTurn ] })
+
+/-- Give the chosen Herald additional power. -/
+def angelicWrath (card : CardDef) (amount : Int) : CardDef :=
+  heraldCardModifier card (.addPower (.const amount))
+
+/-- Weaken the card defending the selected Herald attack until the chain closes. -/
+def celestialReprimand (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .cardDefendingAttack { nameContains := some "Herald" } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const (-amount))) .thisCombatChain })
+
+/-- Give the chosen Herald additional defense. -/
+def celestialResolve (card : CardDef) (amount : Int) : CardDef :=
+  heraldCardModifier card (.addDefense (.const amount))
+
+/-- Angelic Descent, red. -/
+def DTD_032_R : CardDef := { angelicDescent DTD_032_R_meta 3 with status := .full }
+
+/-- Angelic Descent, yellow. -/
+def DTD_033_Y : CardDef := { angelicDescent DTD_033_Y_meta 2 with status := .full }
+
+/-- Angelic Descent, blue. -/
+def DTD_034_B : CardDef := { angelicDescent DTD_034_B_meta 1 with status := .full }
+
+/-- Angelic Wrath, red. -/
+def DTD_035_R : CardDef := { angelicWrath DTD_035_R_meta 4 with status := .full }
+
+/-- Angelic Wrath, yellow. -/
+def DTD_036_Y : CardDef := { angelicWrath DTD_036_Y_meta 3 with status := .full }
+
+/-- Angelic Wrath, blue. -/
+def DTD_037_B : CardDef := { angelicWrath DTD_037_B_meta 2 with status := .full }
+
+/-- Celestial Reprimand, red. -/
+def DTD_038_R : CardDef := { celestialReprimand DTD_038_R_meta 3 with status := .full }
+
+/-- Celestial Reprimand, yellow. -/
+def DTD_039_Y : CardDef := { celestialReprimand DTD_039_Y_meta 2 with status := .full }
+
+/-- Celestial Reprimand, blue. -/
+def DTD_040_B : CardDef := { celestialReprimand DTD_040_B_meta 1 with status := .full }
+
+/-- Celestial Resolve, red. -/
+def DTD_041_R : CardDef := { celestialResolve DTD_041_R_meta 5 with status := .full }
+
+/-- Celestial Resolve, yellow. -/
+def DTD_042_Y : CardDef := { celestialResolve DTD_042_Y_meta 4 with status := .full }
+
+/-- Celestial Resolve, blue. -/
+def DTD_043_B : CardDef := { celestialResolve DTD_043_B_meta 3 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
   DTD_227_R,
@@ -390,6 +458,7 @@ def overrides : List CardDef := [
   DTD_066_R, DTD_067_Y, DTD_068_B,
   DTD_152_R, DTD_153_Y, DTD_154_B, DTD_155_R, DTD_156_Y, DTD_157_B,
   DTD_158_R, DTD_159_Y, DTD_160_B,
+  DTD_032_R, DTD_033_Y, DTD_034_B, DTD_035_R, DTD_036_Y, DTD_037_B, DTD_038_R, DTD_039_Y, DTD_040_B, DTD_041_R, DTD_042_Y, DTD_043_B,
   DTD_091_R, DTD_092_Y, DTD_093_B, DTD_097_R, DTD_098_Y, DTD_099_B,
   DTD_115_R, DTD_116_Y, DTD_117_B, DTD_121_R, DTD_122_Y, DTD_123_B,
   DTD_207, DTD_211, DTD_213_R, DTD_222, DTD_223, DTD_224, DTD_225, DTD_232]

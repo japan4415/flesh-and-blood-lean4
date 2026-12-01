@@ -597,9 +597,28 @@ def SUP_085_Y : CardDef := { WTR.draftCard SUP_085_Y_meta [
     .static_ (some (.controlledPermanentCountGe { subtypes := [.aura] } 3)) .self_ (.addPower (.const 3)) ]
   with status := .full }
 
+/-- Wind Up the Crowd may be discarded from hand to create both printed aura tokens. -/
+def SUP_006_B : CardDef := { WTR.draftCard SUP_006_B_meta [
+    .activated .instant false {} [{ cost := .discardSelf }] none false {
+      body := .seqL [
+        .prim (.createToken .controller SUP_241.id 1),
+        .prim (.createToken .controller TCC.TCC_107.id 1) ] } ] with status := .full }
+
+/-- These helmets receive their printed crowd response when they actually defend. -/
+def crowdDefendingEquipment (base : CardDef) (response : CrowdResponse) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .prim (.crowdRespond (.player .controller) response) }]
+
+/-- Helm of the Adored. -/
+def SUP_017 : CardDef := { crowdDefendingEquipment SUP_017_meta .cheer with status := .full }
+
+/-- Horns of the Despised. -/
+def SUP_079 : CardDef := { crowdDefendingEquipment SUP_079_meta .boo with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_006_B, SUP_017, SUP_079,
   SUP_069_B, SUP_085_Y,
   SUP_086_R, SUP_095_R,
   SUP_141_R, SUP_184_R,

@@ -48,6 +48,8 @@ inductive PlayRequirement where
   | boostedAtLeast (count : Nat)
   /-- Require the player to control at least this many chain links of the given supertype. -/
   | needsChainLinks (supertype : Supertype) (count : Nat)
+  /-- Require the player to control an arena object with one of these names. -/
+  | controlsNamedArenaObject (names : List String)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
   /-- The player discarded a card with at least six power this turn (CR 3.10). -/
@@ -109,6 +111,20 @@ deriving DecidableEq, Repr
 def CardFace.names (face : CardFace) : List String :=
   if face.splitNames.isEmpty then [face.name] else face.splitNames
 
+/-- Normalize word separators while preserving apostrophes inside names (CR 2.7.5). -/
+def CardFace.nameWords (name : String) : List String :=
+  let separated := String.ofList (name.toLower.toList.map fun char =>
+    if char.isWhitespace || ",.?!:;-—()[]/".contains char then ' ' else char)
+  (separated.splitOn " ").filter (!·.isEmpty)
+
+/-- Match a case-insensitive sequence of whole words in one of the card's names (CR 2.7.5). -/
+def CardFace.containsNameWords (face : CardFace) (part : String) : Bool :=
+  let words := CardFace.nameWords part
+  let phrase := " " ++ String.intercalate " " words ++ " "
+  !words.isEmpty && face.names.any fun name =>
+    let complete := " " ++ String.intercalate " " (CardFace.nameWords name) ++ " "
+    (complete.splitOn phrase).length > 1
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
@@ -120,7 +136,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.excludeTypes.all (fun t => !face.types.contains t) &&
   f.keywords.all (face.keywords.contains ·) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
-  f.nameContains.all (fun part => face.names.any (fun name => (name.splitOn part).length > 1)) &&
+  f.nameContains.all face.containsNameWords &&
   (!f.missingBaseDefense || face.defense.isNone) &&
   (match f.minCost with
     | none => true

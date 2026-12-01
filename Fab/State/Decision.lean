@@ -523,8 +523,8 @@ inductive Frame where
   | chooseEffectPayment (payment : EffectResourcePayment)
   /-- Work: pay from the pool or ask the paying player to pitch. -/
   | payEffectResources (payment : EffectResourcePayment)
-  /-- Announce the required living-card target before paying for a play (CR 5.1.4a). -/
-  | choosePlayLivingCard (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+  /-- Announce the required public object target before paying for a play (CR 5.1.4a). -/
+  | choosePlayObject (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
       (modeIdx : Option Nat) (cost : AssetCost) (candidates : List ObjId)
 deriving DecidableEq, Repr
 

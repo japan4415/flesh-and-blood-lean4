@@ -59,9 +59,9 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p ∧ id ∈ candidates
   | .choosePlayWeapon p _ _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
-  | .choosePlayLivingCard p _ _ _ _ candidates :: _, .player q, .pickObjectTarget id =>
+  | .choosePlayObject p _ _ _ _ candidates :: _, .player q, .pickObjectTarget id =>
     q = p ∧ id ∈ candidates
-  | .choosePlayLivingCard p _ _ _ _ _ :: _, .player q, .cancelPlay =>
+  | .choosePlayObject p _ _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
   | .choosePitch p layerId _ _ _ :: _, .player q, .pitchCard id =>
     q = p ∧ canPitchPaymentCard s p layerId id = true

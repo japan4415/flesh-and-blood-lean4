@@ -719,9 +719,51 @@ def ELE_225 : CardDef := { WTR.draftCard ELE_225_meta [
         body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
   with status := .full }
 
+/-- Strengthen the exact attack action card whose printed cost permits Lightning Press. -/
+def lightningPress (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .combatCard, filter := { CardFilter.attackAction with maxCost := some 1 } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const amount)) .thisTurn })
+
+/-- Strengthen an Earth or Elemental action card already defending an attack. -/
+def summerwoodShelter (card : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .cardDefendingAttack .any, filter := {
+      types := [.action], anySupertypes := [.talent .earth, .talent .elemental] } }]
+    body := .grant (.obj (.slot 0)) (.addDefense (.const amount)) .thisTurn })
+
+/-- Summerwood Shelter, red. -/
+def ELE_125_R : CardDef := { summerwoodShelter ELE_125_R_meta 4 with status := .full }
+
+/-- Summerwood Shelter, yellow. -/
+def ELE_126_Y : CardDef := { summerwoodShelter ELE_126_Y_meta 3 with status := .full }
+
+/-- Summerwood Shelter, blue. -/
+def ELE_127_B : CardDef := { summerwoodShelter ELE_127_B_meta 2 with status := .full }
+
+/-- Lightning Press, red. -/
+def ELE_183_R : CardDef := { lightningPress ELE_183_R_meta 3 with status := .full }
+
+/-- Lightning Press, yellow. -/
+def ELE_184_Y : CardDef := { lightningPress ELE_184_Y_meta 2 with status := .full }
+
+/-- Lightning Press, blue. -/
+def ELE_185_B : CardDef := { lightningPress ELE_185_B_meta 1 with status := .full }
+
+/-- These equipment abilities become available after their controller takes positive damage. -/
+def preventAfterTakingDamage (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }]
+    (some .tookDamageThisTurn) false {
+      body := .prim (.preventNextDamage .controller (.const 1) .thisTurn none) }]
+
+/-- Runaways sacrifices itself to prevent the next point of damage after taking damage. -/
+def ELE_236 : CardDef := { preventAfterTakingDamage ELE_236_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_236,
+  ELE_125_R, ELE_126_Y, ELE_127_B, ELE_183_R, ELE_184_Y, ELE_185_B,
   ELE_166_R, ELE_167_Y, ELE_168_B, ELE_225,
   ELE_151_R,ELE_152_Y,ELE_153_B,ELE_163_R,ELE_164_Y,ELE_165_B,
   ELE_203,

@@ -351,6 +351,8 @@ inductive EffectTarget where
   | player (p : PlayerId)
   /-- Card plays paid by this player, including reactions and instants (CR 5.1.7). -/
   | cardPlaysBy (p : PlayerId) (filter : CardFilter := .any) (onePlay : Bool := false)
+  /-- Applies to the next eligible card played by the defending hero. -/
+  | nextDefendingHeroPlay (filter : CardFilter)
   /-- Applies to each object selected when the effect was generated (CR 6.2.2c). -/
   | objects (ids : List ObjId)
   /-- Applies to any object whose derived characteristics satisfy `reqType`/`reqSubtype`/
@@ -394,7 +396,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .obj tid => tid == id
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
-  | .player _ | .cardPlaysBy _ _ _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
+  | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attackDefenders _ | .nextAttackWithCost _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && !filter.isWeaponAttack &&

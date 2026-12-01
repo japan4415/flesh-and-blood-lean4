@@ -427,8 +427,32 @@ def ROS_177_Y : CardDef := { popTheBubble ROS_177_Y_meta 2 with status := .full 
 /-- Pop the Bubble, blue. -/
 def ROS_178_B : CardDef := { popTheBubble ROS_178_B_meta 1 with status := .full }
 
+/-- Sigil of the Arknight reveals the top card and takes it only if it is an attack action. -/
+def ROS_133_B : CardDef := { expiringSigil ROS_133_B_meta
+    (.prim (.revealTopToHandIf .controller .attackAction)) with status := .full }
+
+/-- Sigil of Temporal Manipulation permits the banished non-attack action at instant speed. -/
+def ROS_182_B : CardDef :=
+  let actions : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { expiringSigil ROS_182_B_meta (.prim (.banishTopForInstantIf .controller actions)) with status := .full }
+
+/-- Sigil of Fyendal restores one life when it leaves the arena. -/
+def ROS_230_B : CardDef := { expiringSigil ROS_230_B_meta
+    (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Hood of Second Thoughts activates after its controller takes damage. -/
+def ROS_212 : CardDef := { ELE.preventAfterTakingDamage ROS_212_meta with status := .full }
+
+/-- Bruised Leather activates after its controller takes damage. -/
+def ROS_213 : CardDef := { ELE.preventAfterTakingDamage ROS_213_meta with status := .full }
+
+/-- Four Finger Gloves activates after its controller takes damage. -/
+def ROS_214 : CardDef := { ELE.preventAfterTakingDamage ROS_214_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_212, ROS_213, ROS_214,
+  ROS_133_B, ROS_182_B, ROS_230_B,
   ROS_176_R, ROS_177_Y, ROS_178_B,
   ROS_000_B,
   ROS_114,

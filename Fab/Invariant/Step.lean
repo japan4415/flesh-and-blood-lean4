@@ -883,12 +883,12 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
       exact rollbackPlay_preserves hwf hok hrb _
     · cases h
-  · -- choosePlayLivingCard pickObjectTarget
+  · -- choosePlayObject pickObjectTarget
     split at h
     · cases h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
-  · -- choosePlayLivingCard cancelPlay
+  · -- choosePlayObject cancelPlay
     split at h
     · cases h
       exact rollbackPlay_preserves hwf hok hrb _
@@ -1755,6 +1755,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             rw [ht] at h
             cases hp : damagePreventionFrame? s link.defender .physical
                 (linkDamageBeforePrevention s link) (some atkId)
+                (origin := some (link.attacker, atkId))
                 (preventable := linkDamagePreventable s link) with
             | some prevention =>
               rw [hp] at h
@@ -1763,9 +1764,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             | none =>
               rw [hp] at h
               have hinv := applyDamageWithPrevention_inv hwf hok link.defender .physical
-                (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link)
+                (linkDamageBeforePrevention s link) (origin := some (link.attacker, atkId))
+                  (preventable := linkDamagePreventable s link)
               cases hdmg : applyDamageWithPrevention s link.defender .physical
-                  (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link) with
+                  (linkDamageBeforePrevention s link) (origin := some (link.attacker, atkId))
+                  (preventable := linkDamagePreventable s link) with
               | mk settled events =>
                 rw [hdmg] at h hinv
                 simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -2208,7 +2211,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | chooseArcaneDamageOrder p _ _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals grind
-    | choosePlayWeapon p _ _ _ _ candidates | choosePlayLivingCard p _ _ _ _ candidates =>
+    | choosePlayWeapon p _ _ _ _ candidates | choosePlayObject p _ _ _ _ candidates =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer] <;> first | exact eq_comm | grind
     | choosePitch p _ _ _ _ =>
       cases actor with
@@ -2806,7 +2809,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
     | choosePlayHero p _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
     | chooseArcaneDamageOrder p _ _ _ | choosePlayWeapon p _ _ _ _ _
-    | choosePlayLivingCard p _ _ _ _ _ =>
+    | choosePlayObject p _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
     | choosePitch p _ _ _ _ =>
       cases actor with
