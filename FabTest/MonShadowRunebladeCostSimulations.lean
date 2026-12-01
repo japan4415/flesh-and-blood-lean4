@@ -64,8 +64,9 @@ private def chaneScenario (hero : CardDef) (attack : Bool) : Option Bool := do
   let rival ← actionStart opponent
   let triggers ← actionStart payer
   let banished ← resolveSingleTrigger triggers
+  let granted := ContinuousEffect.appliesMatchingActionGoAgain
   return events.contains (.tokenCreated payer payer MON_186.id) &&
-    playing paid MON_186 .permanent && !paid.activeEffects.any (·.op == .grantKeyword .goAgain) &&
+    playing paid MON_186 .permanent && !paid.activeEffects.any (fun effect => granted effect payer tags) &&
     !(legalActions resolved).contains activate && (resolved.poolOf payer).actionPoints == 3 &&
     (noMatch.poolOf payer).actionPoints == 2 && (once.poolOf payer).actionPoints == 2 &&
     (twice.poolOf payer).actionPoints == 1 && rival.pendingTriggers.isEmpty &&
@@ -75,6 +76,75 @@ private def chaneScenario (hero : CardDef) (attack : Bool) : Option Bool := do
 
 #guard [MON_153, MON_154].all fun hero =>
   [true, false].all fun attack => chaneScenario hero attack == some true
+
+-- Paid weapon attacks and activated action abilities share the one grant.
+private def chaneActivationScenario (weapon matching : Bool) : Option Bool := do
+  let tags := if matching then [.class_ .runeblade] else []
+  let gear : CardDef :=
+    { id := ⟨"chane-action-equipment"⟩
+      front := { name := "Test Chane equipment", types := [.equipment], subtypes := [.chest], supertypes := tags
+                 abilities := [.activated .action false {} [{ cost := .destroySelf }] none false { body := .nop }] } }
+  let blade := { MON_155 with front := { MON_155.front with supertypes := tags } }
+  let setup := table [MON_153, MON_186, gear, blade]
+  let (withHero, hero) ← placeCard setup payer .hero MON_153
+  let (ready, source) ← placeCard withHero payer (if weapon then .weapon else .chest) (if weapon then blade else gear)
+  let armed ← runActions ready (⟨.player payer, .activateAbility hero 0⟩ :: passBoth)
+  let action : ActionKind := if weapon then .attackWeapon source else .activateAbility source 0
+  let paid ← runActions armed [⟨.player payer, action⟩]
+  let keepsGrant := paid.activeEffects.any (fun effect =>
+    effect.appliesMatchingActionGoAgain payer [.class_ .runeblade])
+  let granted ← if weapon then do
+      let attacking ← runActions paid (passBoth ++ passBoth)
+      let link ← attacking.combat.bind CombatChain.activeLink?
+      pure (linkHasKeyword attacking link .goAgain)
+    else do
+      let resolved ← runActions paid passBoth
+      pure ((resolved.poolOf payer).actionPoints == 3 && playing resolved gear .graveyard)
+  return (paid.poolOf payer).actionPoints == 2 && keepsGrant == !matching && granted == matching
+
+#guard [true, false].all fun weapon => [true, false].all fun matching =>
+  chaneActivationScenario weapon matching == some true
+
+-- Seeds triggers off the paid attack, with its own target chosen when that trigger is stacked.
+private def seedsScenario (seed : CardDef) (limit : Nat) (banished above twice : Bool) : Option Bool := do
+  let base := actionCard "Test Seeds attack" [] true
+  let cost := limit + if above then 1 else 0
+  let attack := { base with front := { base.front with cost := some { actionPoints := 1, resources := cost } } }
+  let (holding, first) ← placeCard (table [seed, attack]) payer (if banished then .banished else .hand) seed
+  let (withSecond, second) ← placeInHand holding payer seed
+  let (ready, attackId) ← placeInHand withSecond payer attack
+  let once ← runActions ready (play first :: passBoth)
+  let armed ← if twice then runActions once (play second :: passBoth) else some once
+  let paid ← runActions armed [play attackId]
+  let attacking ← runActions paid passBoth
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let source ← link.attack
+  if above then
+    return attacking.pendingTriggers.isEmpty &&
+      attacking.activeEffects.countP (fun effect =>
+        match effect.op with | .grantAttackAbility _ => true | _ => false) == (if twice then 2 else 1)
+  let firstTrigger :: others := attacking.pendingTriggers | none
+  let choosing ← runActions attacking [⟨.player payer, .pickTriggerStart payer⟩]
+  let target (trigger : PendingTrigger) (hero : PlayerId) : Action :=
+    ⟨.player payer, .pickTrigger trigger.id (some hero)⟩
+  let afterFirst ← runActions choosing [target firstTrigger opponent]
+  let stacked ← if twice then do
+      let [other] := others | none
+      runActions afterFirst [target other payer]
+    else some afterFirst
+  let settled ← runActions stacked (if twice then passBoth ++ passBoth else passBoth)
+  return (once.poolOf payer).actionPoints == 3 &&
+    paid.pendingTriggers.isEmpty && firstTrigger.source == source &&
+    others.length == (if twice then 1 else 0) && others.all (·.source == source) &&
+    (legalActions choosing).contains (target firstTrigger payer) &&
+    (legalActions choosing).contains (target firstTrigger opponent) &&
+    stacked.lifeOf opponent == 20 && settled.lifeOf opponent == 19 &&
+    settled.lifeOf payer == (if twice then 19 else 20) &&
+    settled.arcaneDamageFrom source == (if twice then 2 else 1)
+
+#guard [(MON_183_R, 2), (MON_184_Y, 1), (MON_185_B, 0)].all fun (seed, limit) =>
+  [true, false].all fun banished => [true, false].all fun above => [true, false].all fun twice =>
+    seedsScenario seed limit banished above twice == some true
 
 private def optionalBanishScenario (attack : CardDef) (accept shadow : Bool) : Option Bool := do
   let ursur := attack.id == MON_156_B.id

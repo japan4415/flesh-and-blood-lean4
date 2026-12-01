@@ -997,6 +997,8 @@ inductive ContinuousMod where
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
   | nextNonAttackActionGoAgain
+  /-- Grant Go Again to the next action whose source has one of the given supertypes. -/
+  | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- Assign the printed base power of the next played card matching the scope. -/
@@ -1025,8 +1027,12 @@ inductive ContinuousMod where
   | entersWithTurnBoostCounters (kind : CounterKind)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
+  /-- The affected card loses and cannot gain Phantasm. -/
+  | suppressPhantasm
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
-  | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect)
+  | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
+  /-- Change the power of attacks against a hero with the given talent. -/
+  | addPowerAgainstHeroTalent (talent : Talent) (amount : Int)
   /-- Grant a conditional power modifier (Barraging Beatdown). -/
   | conditionalPower (cond : Condition) (delta : Int)
   /-- Grant a keyword to the prepared attack if its play meets the condition. -/

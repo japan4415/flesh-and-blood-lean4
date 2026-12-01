@@ -687,6 +687,7 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
     (h : HiddenEquiv p s1 s2) (link : ChainLink) (kw : KeywordInst) (hgo : kw ≠ .goAgain) :
     linkHasKeyword s1 link kw = linkHasKeyword s2 link kw := by
   unfold linkHasKeyword linkHasKeywordBeforePowerComparison
+  rw [h.activeEffects]
   have hne : (kw == .goAgain) = false := by simp [hgo]
   simp only [hne, Bool.false_and, Bool.or_false]
   simp only [hgo, false_and, ↓reduceIte]

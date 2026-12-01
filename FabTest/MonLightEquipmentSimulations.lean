@@ -2,8 +2,10 @@ module
 
 import FabTest.CruSimulationFixtures
 import Fab.Rules.Advanced
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 meta import Fab.Rules.Advanced
+meta import FabCards.MON
 
 /-! # Monarch Light counters, damage modifiers, and equipment -/
 
@@ -323,11 +325,7 @@ private def illusionistAttack (name : String) (power : Int) : CardDef :=
 -- MON090 protects only the next matching attack. Keep the loss attached to
 -- that attack through its stack-to-chain move and use the normal Phantasm check.
 private def dreamScenario : Option Bool := do
-  let equipment : CardDef :=
-    { id := ⟨"simulation-phantasm-loss-equipment"⟩
-      front := { name := "Test phantasm equipment", types := [.equipment], subtypes := [.arms]
-                 keywords := [.spellvoid 1], defense := some 0
-                 abilities := [.activated .action false {} [{ cost := .destroySelf }] none true { body := .nop }] } }
+  let equipment := FabCards.MON.MON_090
   let attack := illusionistAttack "simulation-protected-strike" 5
   let plain := strike "simulation-unrelated-strike" 2 2
   let unrelated := { plain with front := { plain.front with keywords := [.goAgain, .phantasm] } }
@@ -350,11 +348,12 @@ private def dreamScenario : Option Bool := do
   let [layer] ← some (paid.zone .stack) | none
   let qualifying := (paid.objectFace? layer).any
     (cardFaceMatches { CardFilter.attackAction with supertypes := [.class_ .illusionist] })
-  let suppress : ContinuousEffect :=
+  let suppressed := (paid.characteristics layer).any (fun chars => !chars.keywords.contains .phantasm) &&
+    paid.activeEffects.any (fun effect => effect.target == .playTrackedCard layer && effect.op == .suppressPhantasm)
+  let gain : ContinuousEffect :=
     { id := paid.nextTimestamp, source, controller := payer, target := .arsenalCard layer
-      op := .loseKeyword .phantasm, duration := .thisChainLink, timestamp := ⟨paid.nextTimestamp⟩ }
-  let gain := { suppress with id := suppress.id + 1, op := .grantKeyword .phantasm }
-  let prepared := { paid with activeEffects := gain :: suppress :: paid.activeEffects }
+      op := .grantKeyword .phantasm, duration := .thisChainLink, timestamp := ⟨paid.nextTimestamp⟩ }
+  let prepared := { paid with activeEffects := gain :: paid.activeEffects, nextTimestamp := paid.nextTimestamp + 1 }
   let defending ← runActions prepared (passBoth ++ passBoth)
   let link ← activeLink defending
   let blocked ← runActions defending [⟨.player opponent, .defendCard blocker1⟩]
@@ -367,13 +366,32 @@ private def dreamScenario : Option Bool := do
   let nextBlock ← runActions next [⟨.player opponent, .defendCard blocker2⟩]
   let popped ← runActions nextBlock (⟨.player opponent, .defendDone⟩ :: passBoth)
   let voided := spellvoid ready source 1 .arcane 2 true
-  return qualifying && vanilla && cardIn one payer .graveyard equipment &&
+  return qualifying && suppressed && vanilla && cardIn one payer .graveyard equipment &&
     !linkHasKeyword defending link .phantasm && !phantasmTriggered blocked link &&
     damage.lifeOf opponent == 14 && (closed.characteristics spentAttack).any (·.keywords.contains .phantasm) &&
     linkHasKeyword next nextLink .phantasm && popped.combat.isNone && popped.lifeOf opponent == 14 &&
     voided.lifeOf payer == 19 && cardIn voided payer .graveyard equipment
 
 #guard dreamScenario == some true
+
+-- Phantasmify adds Illusionist to an otherwise generic attack at the same play event.
+private def dreamPhantasmifyScenario : Option Bool := do
+  let equipment := FabCards.MON.MON_090
+  let preparation := FabCards.MON.MON_095_R
+  let attack := strike "simulation-dream-phantasmify-attack" 4 0
+  let state := (table [equipment, preparation, attack]).setPool payer { resources := 4, actionPoints := 3 }
+  let (installed, source) ← placeCard state payer .arms equipment
+  let (holding, spell) ← placeInHand installed payer preparation
+  let (ready, attackId) ← placeInHand holding payer attack
+  let prepared ← runActions ready
+    ([⟨.player payer, .activateAbility source 0⟩] ++ passBoth ++ [play payer spell] ++ passBoth)
+  let defending ← beginAttack prepared attackId
+  let link ← activeLink defending
+  let id ← link.attack
+  return (defending.characteristics id).any (·.supertypes.contains (.class_ .illusionist)) &&
+    linkAttackPower defending link == 9 && !linkHasKeyword defending link .phantasm
+
+#guard dreamPhantasmifyScenario == some true
 
 -- MON091 changes the defender's hand before they can declare defense. An
 -- ensuing Phantasm destruction does not undo the already-resolved hand change.

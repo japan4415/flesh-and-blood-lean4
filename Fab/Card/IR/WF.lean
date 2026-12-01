@@ -296,6 +296,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
+  | .nextMatchingActionGoAgain _ | .addPowerAgainstHeroTalent _ _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts
@@ -307,10 +308,12 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
-  | .grantKeyword _ | .goAgainUnlessDefendedByEqualPower => true
-  | .grantTrigger _ cond body =>
-    (match cond with | none => true | some c => c.wfBool numSlots) &&
-    body.wfBool numSlots env hasX
+  | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower => true
+  | .grantTrigger _ cond body targets =>
+    let slots := if targets.isEmpty then numSlots else targets.length
+    targets.all (TargetSpec.wfBool slots) &&
+      (match cond with | none => true | some c => c.wfBool slots) &&
+      body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _ => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
