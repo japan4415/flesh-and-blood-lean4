@@ -33,6 +33,47 @@ def SUP_140_Y : CardDef :=
     body := .prim (.createToken .attackingHero TCC.TCC_107.id 1) }]
     with status := .full }
 
+/-- A live six-power card in the controller's current pitch zone. -/
+def sixPowerInPitch : Condition := .zoneCountGe .controller .pitch WTR.power6Filter 1
+
+/-- Tap to prepare the next attack while the pitch condition is true. -/
+def SUP_125 : CardDef := { WTR.draftCard SUP_125_meta [
+    .activated .action false { actionPoints := 1, resources := 1 } [{ cost := .tapSource }]
+      (some sixPowerInPitch) true { body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn } ]
+  with status := .full }
+
+/-- Destroy the equipment to create three Vigor tokens while its pitch condition is true. -/
+def SUP_126 : CardDef := { WTR.draftCard SUP_126_meta [
+    .activated .action false { actionPoints := 1, resources := 3 } [{ cost := .destroySelf }]
+      (some sixPowerInPitch) true { body := .prim (.createToken .controller TCC.TCC_107.id 3) } ]
+  with status := .full }
+
+/-- Buckwild reads the pitch condition until the attack resolves. -/
+def buckwild (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some sixPowerInPitch) .self_ (.grantKeyword .goAgain)]
+
+/-- Rough Up's power changes as the controller's pitch zone changes. -/
+def roughUp (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some sixPowerInPitch) .self_ (.addPower (.const 1))]
+
+/-- Buckwild, red. -/
+def SUP_143_R : CardDef := { buckwild SUP_143_R_meta with status := .full }
+
+/-- Buckwild, yellow. -/
+def SUP_144_Y : CardDef := { buckwild SUP_144_Y_meta with status := .full }
+
+/-- Buckwild, blue. -/
+def SUP_145_B : CardDef := { buckwild SUP_145_B_meta with status := .full }
+
+/-- Rough Up, red. -/
+def SUP_158_R : CardDef := { roughUp SUP_158_R_meta with status := .full }
+
+/-- Rough Up, yellow. -/
+def SUP_159_Y : CardDef := { roughUp SUP_159_Y_meta with status := .full }
+
+/-- Rough Up, blue. -/
+def SUP_160_B : CardDef := { roughUp SUP_160_B_meta with status := .full }
+
 /-- Create a Vigor if a six-power card is in the controller's pitch zone. -/
 def highPitchedHowl (base : CardDef) : CardDef :=
   let pitched := Condition.zoneCountGe .controller .pitch WTR.power6Filter 1
@@ -615,9 +656,20 @@ def SUP_017 : CardDef := { crowdDefendingEquipment SUP_017_meta .cheer with stat
 /-- Horns of the Despised. -/
 def SUP_079 : CardDef := { crowdDefendingEquipment SUP_079_meta .boo with status := .full }
 
+/-- Empowering Ruckus rewards a cheer this turn. -/
+def SUP_039_Y : CardDef :=
+  { WTR.draftCard SUP_039_Y_meta
+      [.static_ (some (.crowdResponseThisTurn .cheer)) .self_ (.addPower (.const 1))] with status := .full }
+
+/-- Low Blow rewards a boo this turn. -/
+def SUP_110_R : CardDef :=
+  { WTR.draftCard SUP_110_R_meta
+      [.static_ (some (.crowdResponseThisTurn .boo)) .self_ (.addPower (.const 3))] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_039_Y, SUP_110_R,
   SUP_006_B, SUP_017, SUP_079,
   SUP_069_B, SUP_085_Y,
   SUP_086_R, SUP_095_R,
@@ -650,6 +702,7 @@ def supCards : List CardDef :=
     SUP_074_R, SUP_171_R, SUP_175_R, SUP_195_R, SUP_196_Y, SUP_197_B,
     SUP_201_R, SUP_202_Y, SUP_203_B, SUP_204_R, SUP_205_Y, SUP_206_B,
     SUP_107_R, SUP_108_Y, SUP_109_B,
+    SUP_125, SUP_126, SUP_143_R, SUP_144_Y, SUP_145_B, SUP_158_R, SUP_159_Y, SUP_160_B,
     SUP_155_R, SUP_156_Y, SUP_157_B, SUP_212, SUP_213, SUP_118_R, SUP_140_Y, SUP_186_R, SUP_187_Y, SUP_188_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 

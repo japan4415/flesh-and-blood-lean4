@@ -364,8 +364,15 @@ def EVO_229_Y : CardDef := { reCharge EVO_229_Y_meta 3 with status := .full }
 /-- Re-Charge!, blue. -/
 def EVO_230_B : CardDef := { reCharge EVO_230_B_meta 2 with status := .full }
 
+/-- Big Shot counts paid Boost costs this turn. -/
+def EVO_153_R : CardDef :=
+  { WTR.draftCard EVO_153_R_meta
+      [.static_ (some (.boostedThisTurn 2)) .self_ (.addPower (.const 2))] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_153_R,
+
   EVO_105_R, EVO_106_Y, EVO_107_B, EVO_111_R, EVO_112_Y, EVO_113_B, EVO_114_R, EVO_115_Y, EVO_116_B, EVO_141_B,
   EVO_065_Y, EVO_225_R, EVO_226_Y, EVO_227_B,
   EVO_142_R,

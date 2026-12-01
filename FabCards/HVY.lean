@@ -607,8 +607,20 @@ def HVY_013_R : CardDef := { WTR.draftCard HVY_013_R_meta [
     .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const 3)) ]
   with status := .full }
 
+/-- Beast Mode, yellow. -/
+def HVY_018_Y : CardDef :=
+  { WTR.draftCard HVY_018_Y_meta
+      [.static_ (some (.intimidatedOpponentThisTurn)) .self_ (.addPower (.const 2))] with status := .full }
+
+/-- Beast Mode, blue. -/
+def HVY_019_B : CardDef :=
+  { WTR.draftCard HVY_019_B_meta
+      [.static_ (some (.intimidatedOpponentThisTurn)) .self_ (.addPower (.const 2))] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_018_Y, HVY_019_B,
+
   HVY_013_R,
   HVY_156_R, HVY_127_R, HVY_128_Y, HVY_129_B,
   HVY_023_R, HVY_024_Y, HVY_025_B, HVY_026_R, HVY_027_Y, HVY_028_B, HVY_035_R, HVY_036_Y, HVY_037_B, HVY_041_R, HVY_042_Y, HVY_043_B,

@@ -1,6 +1,8 @@
 module
 
+import FabCards.MON
 import FabTest.CruSimulationFixtures
+meta import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 
 /-! # Monarch generic action costs, history, and modal effects -/
@@ -67,8 +69,8 @@ private def seekScenario (power : Int) (accept : Bool) : Option Bool := do
 
 -- MON254–MON256 check any move to the payer's banished zone, including a
 -- low-power card now back in another zone. An opponent's move does not count.
-private def tremorScenario (power : Int) (own current : Bool) : Option Bool := do
-  let attack := strike "Test banishment-history attack" power 1
+private def tremorScenario (attack : CardDef) (own current : Bool) : Option Bool := do
+  let power ← attack.front.power
   let marker := strike "Test low-power banished card" 1 0
   let owner := if own then payer else opponent
   let (withAttack, source) ← placeInHand (table [attack, marker]) payer attack
@@ -76,12 +78,13 @@ private def tremorScenario (power : Int) (own current : Bool) : Option Bool := d
   let (banished, id, es) ← banishOne ready candidate false
   let (returned, _) ← moveRuleObj banished id (.player owner .deck)
   let historyTurn := returned.turn
-  let playing := if current then returned else { returned with turn := historyTurn + 2 }
+  let playing := if current then returned else
+    { returned with turn := historyTurn + 2, cardsEnteredBanishedThisTurn := [] }
   let paid ← runActions playing [play source]
   let qualifies := paid.turn == historyTurn && es.any fun
     | .moved _ _ _ (.player player .banished) => player == payer
     | _ => false
-  let defending ← armAttack paid (if qualifies then some (.addPower (.const 2)) else none)
+  let defending ← armAttack paid none
   let link ← defending.combat.bind CombatChain.activeLink?
   let hit ← damage defending
   return qualifies == (own && current) && (returned.zone (.player owner .banished)).isEmpty &&
@@ -89,17 +92,13 @@ private def tremorScenario (power : Int) (own current : Bool) : Option Bool := d
     hit.lifeOf opponent == 30 - power - (if own && current then 2 else 0) &&
     (paid.poolOf payer).resources == 4
 
-#guard [4, 3, 2].all fun power => [true, false].all fun own => [true, false].all fun current =>
-  tremorScenario power own current == some true
+#guard [FabCards.MON.MON_254_R, FabCards.MON.MON_255_Y, FabCards.MON.MON_256_B].all fun card =>
+  [true, false].all fun own => [true, false].all fun current => tremorScenario card own current == some true
 
 -- MON257–MON259 substitute a hand card on top of the deck for the resource
 -- payment. This does not waive reaction timing or the ordinary cost on decline.
-private def riseScenario (defense : Int) (alternate funded : Bool) : Option Bool := do
-  let reaction : CardDef :=
-    { id := ⟨"simulation-hand-paid-defense-reaction"⟩
-      front := { name := "Test alternate-payment reaction", types := [.defenseReaction],
-                 defense := some defense, cost := some { resources := 2 },
-                 playEffect := some { handCardInsteadOfResources := true } } }
+private def riseScenario (reaction : CardDef) (alternate funded : Bool) : Option Bool := do
+  let defense ← reaction.front.defense
   let marker := strike "Test alternate hand payment" 1 0
   let threat := strike "Test attack into reaction" 6 0
   let initial := (table [reaction, marker, threat] (if funded then 2 else 0) 0).setPool opponent { actionPoints := 1 }
@@ -126,8 +125,8 @@ private def riseScenario (defense : Int) (alternate funded : Bool) : Option Bool
     ((paid.locate source) == some (.player payer .hand)) == !applicable &&
     hit.lifeOf payer == 24 + (if applicable then defense else 0)
 
-#guard [4, 3, 2].all fun defense => [true, false].all fun alt => [true, false].all fun funded =>
-  riseScenario defense alt funded == some true
+#guard [FabCards.MON.MON_257_R, FabCards.MON.MON_258_Y, FabCards.MON.MON_259_B].all fun card =>
+  [true, false].all fun alt => [true, false].all fun funded => riseScenario card alt funded == some true
 
 -- MON260–MON262 choose one mode during announcement, skip an attack above
 -- the printed cost cap, and consume the selected reward on the next match.

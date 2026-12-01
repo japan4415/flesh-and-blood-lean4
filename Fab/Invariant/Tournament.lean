@@ -739,21 +739,30 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact destroySelectedCostPermanents_ttr (s' := destroyed) paid
 
-private theorem payActivationBottom_ttr {s s' : GameState} {p : PlayerId}
+private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
-    (h : payActivationBottom s p layerId payment = some (s', events)) :
+    (h : payActivationHand s p layerId payment = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
-  unfold payActivationBottom at h
-  split at h
-  · cases h
-    exact ⟨rfl, rfl, rfl⟩
-  · obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
+  cases hdestination : payment.handDestination with
+  | none =>
+    unfold payActivationHand at h
+    rw [hdestination] at h
     dsimp only at h
+    cases h
+    exact ⟨rfl, rfl, rfl⟩
+  | some destination =>
+    unfold payActivationHand at h
+    rw [hdestination] at h
+    dsimp only at h
+    obtain ⟨info, _, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
     · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-      exact moveObj_turn_tournament_result hm
+      have eq := congrArg Prod.fst (Option.some.inj h)
+      dsimp only at eq
+      subst s'
+      exact moveObj_turn_tournament_result (s' := moved) hm
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
@@ -777,7 +786,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     else paid.activatedThisTurn
   let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
   let base := { activated with activatedThisTurn := uses }
-  have hand := payActivationBottom_ttr hhand
+  have hand := payActivationHand_ttr hhand
   have fields : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
     ⟨ht'.trans (ht.trans hand.1), htn'.trans (htn.trans hand.2.1), hr'.trans (hr.trans hand.2.2)⟩
   have finished (state : GameState) (next : List Frame) :
@@ -1553,7 +1562,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   cases cost with
-  | bottomForActivation _ =>
+  | reserveForActivation _ =>
     unfold paySelectedHandCardCost at h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨rfl, rfl, rfl⟩

@@ -487,8 +487,15 @@ def MST_078_B : CardDef := { drawUsingChi MST_078_B_meta 1 0 with status := .ful
 /-- Orihon of Mystic Tenets draws three cards with Chi and two otherwise. -/
 def MST_080_B : CardDef := { drawUsingChi MST_080_B_meta 3 2 with status := .full }
 
+/-- Wash Away checks for another blue card played this turn. -/
+def MST_091_B : CardDef :=
+  { WTR.draftCard MST_091_B_meta
+      [.static_ (some (.playedOtherColorThisTurn .blue)) .self_ (.addDefense (.const 2))] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_091_B,
+
   MST_078_B, MST_080_B,
   MST_192_R,
   MST_003,

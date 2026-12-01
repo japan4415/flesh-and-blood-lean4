@@ -86,7 +86,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             if scope.isSelf && decide (defenders < limit) then total + delta else total
           | .static_ (some condition) .self_ (.addPower (.const delta)) =>
             match condition with
-            | .boostedThisTurn _ | .boostBanishedMatches _ | .boostBanishedMatchingThisTurn _
+            | .boostBanishedMatches _ | .boostBanishedMatchingThisTurn _
             | .defendedByAnyCard | .defendedByActionCard =>
               if evalCondition s chars.controller id attack.playedFromArsenal condition then total + delta else total
             | _ => total
@@ -491,6 +491,13 @@ def weaponAttackCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
     if link.attacker == p then link.attackSource else none
   (s.zone (.player p .weapon) ++ (linked.filter (s.zone .combatChain).contains)).eraseDups
 
+/-- Whether a printed weapon attack requires a paid play from banishment first. -/
+def weaponNeedsBanishedPlay (card : CardDef) : Bool :=
+  (weaponAttackSpec? card).any fun (index, _, _) =>
+    match card.front.abilities[index]? with
+    | some (.activated _ _ _ _ (some .playedFromBanishmentThisTurn) _ _) => true
+    | _ => false
+
 /-- Whether player `p` may activate a weapon attack with `weaponId` while holding priority
 (CR 1.4.3, 7.1, 7.6): must be `p`'s Action Phase, empty stack, combat chain either closed or in
 Resolution Step, with an available weapon activation and `1 ≤ AP`. -/
@@ -515,6 +522,7 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
     let canTap := (weaponAttackTapCost? c).all fun _ =>
       (s.obj? weaponId).any (fun weapon => !weapon.tapped)
     c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
+      (!weaponNeedsBanishedPlay c || s.playedFromBanishmentThisTurn.contains p) &&
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false
 

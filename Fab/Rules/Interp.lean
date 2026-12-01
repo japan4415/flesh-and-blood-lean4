@@ -106,7 +106,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .chainHits =>
     match s.combat with
-    | some cc => Int.ofNat (cc.links.filter (·.hit)).length
+    | some cc => Int.ofNat (cc.links.foldl (fun count link =>
+        count + link.flickedDaggerHits.length + (if link.hit then 1 else 0)) 0)
     | none => 0
   | .defendingCardsOnChain =>
     let defenders := ((s.combat.map (·.links)).getD []).flatMap (·.defending)
@@ -130,6 +131,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .soulCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .soul)).length
+  | .nonAttackCardsPlayedThisTurn p =>
+    Int.ofNat (s.nonAttackActionsThisTurn.count (evalPlayerRef s ctrl p))
   | .banishedCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .banished)).length
@@ -166,10 +169,27 @@ def matchingActiveAttack (s : GameState) (link : ChainLink) (spec : TargetSpec) 
       let face ← s.objectFace? source
       if face.hasType .weapon && cardFaceMatches spec.filter face then some attack else none
     | .anyAttack, source =>
-      let face ← s.objectFace? (source.getD attack)
-      if cardFaceMatches spec.filter face then some attack else none
+      let id := source.getD attack
+      let face ← s.objectFace? id
+      let chars ← s.characteristics id
+      let keywords := if chars.abilitiesLost then [] else chars.keywords ++ link.grantedKeywords
+      if cardFaceMatches spec.filter { face with keywords } then some attack else none
     | _, _ => none
 
+
+/-- Match the attacking card itself rather than an attack-proxy which represents it (CR 7.2.2b). -/
+def matchingActiveAttackingCard? (s : GameState) (filter : CardFilter) : Option ObjId := do
+  let link ← s.combat.bind CombatChain.activeLink?
+  let id ← link.attackingCard?
+  if !(s.zone .combatChain).contains id ||
+      !(s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome) then none else
+  let face ← s.objectFace? id
+  let chars ← s.characteristics id
+  let granted := if link.attack == some id then link.grantedKeywords else []
+  let keywords := if chars.abilitiesLost then [] else chars.keywords ++ granted
+  if cardFaceMatches filter { face with
+      name := chars.name, keywords, types := chars.types,
+      subtypes := chars.subtypes, supertypes := chars.supertypes } then some id else none
 
 /-- Report the transition to zero counters on a public arena object (CR 6.6.5c). -/
 def counterRemovalEvents (s : GameState) (source : ObjId) (kind : CounterKind) (amount : Nat) :
@@ -451,11 +471,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.layerMeta.get? src.n).any (·.runeGated) ||
       s.combat.any (fun chain => chain.links.any (fun link => link.attack == some src && link.runeGated))
   | .playedFromBanished => s.playedCardFromBanished src
+  | .playedFromBanishmentThisTurn => s.playedFromBanishmentThisTurn.contains ctrl
   | .defendedOnThisChain => s.combat.any fun chain => chain.links.any (·.defending.contains src)
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal src
-  | .hitWithWeaponThisChain subtype =>
-    s.combat.any fun chain => chain.links.any fun link =>
-      link.attacker == ctrl && link.hitWeaponSubtypes.contains subtype
+  | .hitWithWeaponThisChain subtype => s.combat.any (fun chain => chain.hitWithWeapon ctrl subtype)
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
@@ -1379,7 +1398,7 @@ def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameSta
 
 /-- Commit damage after replacement choices, consuming shields and destroying prevention sources
 before updating life (CR 6.4, 6.5). -/
-def settleDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result : ReplacementState) :
+def settleHeroDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result : ReplacementState) :
     GameState × List Event :=
   let (settled, events) := settleDamagePrevention s result
   let amount := remainingDamage result.event
@@ -1388,20 +1407,20 @@ def settleDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result
     events ++ [.damageDealt target kind amount])
 
 /-- Settling an event preserves structural and rollback invariants. -/
-theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : PlayerId)
+private theorem settleHeroDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : PlayerId)
     (kind : DamageKind) (damage : ReplacementState) :
-    (settleDamage s p kind damage).1.WF ∧
-    (settleDamage s p kind damage).1.OwnerOk ∧
-    (settleDamage s p kind damage).1.physIds.Perm s.physIds ∧
-    (settleDamage s p kind damage).1.config = s.config ∧
-    (settleDamage s p kind damage).1.playRollback = s.playRollback := by
+    (settleHeroDamage s p kind damage).1.WF ∧
+    (settleHeroDamage s p kind damage).1.OwnerOk ∧
+    (settleHeroDamage s p kind damage).1.physIds.Perm s.physIds ∧
+    (settleHeroDamage s p kind damage).1.config = s.config ∧
+    (settleHeroDamage s p kind damage).1.playRollback = s.playRollback := by
   let board := damagePreventionBoard s damage
   let settled := (destroyManyObjs board damage.destroyedSources).1
   have hb := destroyManyObjs_inv damage.destroyedSources
     (GameState.WF.congr (s := s) (s2 := board) hwf rfl rfl rfl rfl)
     (GameState.OwnerOk.congr (s := s) (s2 := board) hok rfl rfl)
   obtain ⟨hw, ho, hp, hc, hr⟩ := hb
-  unfold settleDamage settleDamagePrevention
+  unfold settleHeroDamage settleDamagePrevention
   dsimp only
   split
   · exact ⟨hw, ho, hp, hc, hr⟩
@@ -1412,20 +1431,92 @@ theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : Pla
       by rw [checkHeroDefeat_physIds]; exact hp, hfinal.1.trans hc, hfinal.2.trans hr⟩
 
 /-- Settling damage preserves turn and tournament state, and never reopens a finished game. -/
-theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
-    (settleDamage s p kind damage).1.turn = s.turn ∧
-    (settleDamage s p kind damage).1.tournament = s.tournament ∧
-    ((settleDamage s p kind damage).1.result = none → s.result = none) := by
+private theorem settleHeroDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
+    (settleHeroDamage s p kind damage).1.turn = s.turn ∧
+    (settleHeroDamage s p kind damage).1.tournament = s.tournament ∧
+    ((settleHeroDamage s p kind damage).1.result = none → s.result = none) := by
   let board := damagePreventionBoard s damage
   let settled := (destroyManyObjs board damage.destroyedSources).1
   have hb := destroyManyObjs_ttr damage.destroyedSources board
-  unfold settleDamage settleDamagePrevention
+  unfold settleHeroDamage settleDamagePrevention
   dsimp only
   split
   · exact ⟨hb.1, hb.2.1, fun hr => hb.2.2 ▸ hr⟩
   · have hc := checkHeroDefeat_ttr_core
       (applyResolvedDamage settled p kind (remainingDamage damage.event) damage.damageSource)
     exact ⟨hc.1.trans hb.1, hc.2.1.trans hb.2.1, fun hr => hb.2.2 ▸ hc.2.2 hr⟩
+
+/-- Record a flick hit on the weapon and link without marking the attacking card as having hit. -/
+def recordFlickHit (s : GameState) (controller victim : PlayerId) (dagger : ObjId)
+    (amount : Nat) : GameState :=
+  let hit := decide (0 < amount)
+  { s with
+    combat := if hit then s.combat.map (fun chain => chain.updateActiveLink fun link =>
+      { link with flickedDaggerHits := dagger :: link.flickedDaggerHits }) else s.combat
+    weaponHitsThisTurn := if hit then dagger :: s.weaponHitsThisTurn else s.weaponHitsThisTurn
+    markedPlayers := if hit && controller != victim then s.markedPlayers.filter (· != victim)
+      else s.markedPlayers }
+
+/-- Finish a flick after prevention has established the actual damage. -/
+def finishFlickDamage (s : GameState) (controller victim : PlayerId) (dagger : ObjId)
+    (amount : Nat) : GameState × List Event :=
+  let recorded := recordFlickHit s controller victim dagger amount
+  let result := destroyManyObjs recorded [dagger]
+  let hits := if amount = 0 then [] else
+    let attack := (recorded.combat.bind CombatChain.activeLink?).bind (·.attack)
+    .flickedDaggerHit controller victim dagger :: attack.toList.map (.heroHitOnLink controller victim)
+  (result.1, hits ++ result.2)
+
+/-- Commit actual damage, including the hit and destruction effects of a flicked dagger. -/
+def settleDamage (s : GameState) (target : PlayerId) (kind : DamageKind) (result : ReplacementState) :
+    GameState × List Event :=
+  let dealt := settleHeroDamage s target kind result
+  if !result.daggerFlick then dealt else
+    match result.damageSource with
+    | none => dealt
+    | some (controller, dagger) =>
+      let finished := finishFlickDamage dealt.1 controller target dagger (remainingDamage result.event)
+      (finished.1, dealt.2 ++ finished.2)
+
+/-- Settling damage and any mandatory dagger destruction preserves structural invariants. -/
+theorem settleDamage_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : PlayerId)
+    (kind : DamageKind) (damage : ReplacementState) :
+    (settleDamage s p kind damage).1.WF ∧
+    (settleDamage s p kind damage).1.OwnerOk ∧
+    (settleDamage s p kind damage).1.physIds.Perm s.physIds ∧
+    (settleDamage s p kind damage).1.config = s.config ∧
+    (settleDamage s p kind damage).1.playRollback = s.playRollback := by
+  let settled := (settleHeroDamage s p kind damage).1
+  obtain ⟨hw, ho, hp, hc, hr⟩ := settleHeroDamage_inv hwf hok p kind damage
+  unfold settleDamage
+  dsimp only
+  split
+  · exact ⟨hw, ho, hp, hc, hr⟩
+  · split
+    · exact ⟨hw, ho, hp, hc, hr⟩
+    · rename_i controller dagger _
+      let recorded := recordFlickHit settled controller p dagger (remainingDamage damage.event)
+      obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv [dagger] (s := recorded)
+        (GameState.WF.congr hw rfl rfl rfl rfl) (GameState.OwnerOk.congr ho rfl rfl)
+      exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
+
+/-- Damage and its attached flick effect preserve turn and tournament state. -/
+theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (damage : ReplacementState) :
+    (settleDamage s p kind damage).1.turn = s.turn ∧
+    (settleDamage s p kind damage).1.tournament = s.tournament ∧
+    ((settleDamage s p kind damage).1.result = none → s.result = none) := by
+  let settled := (settleHeroDamage s p kind damage).1
+  obtain ⟨ht, htn, hr⟩ := settleHeroDamage_ttr s p kind damage
+  unfold settleDamage
+  dsimp only
+  split
+  · exact ⟨ht, htn, hr⟩
+  · split
+    · exact ⟨ht, htn, hr⟩
+    · rename_i controller dagger _
+      let recorded := recordFlickHit settled controller p dagger (remainingDamage damage.event)
+      obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr [dagger] recorded
+      exact ⟨ht'.trans ht, htn'.trans htn, fun empty => hr (hr'.symm.trans empty)⟩
 
 /-- Mandatory printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical) :
@@ -1454,11 +1545,12 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
 /-- Apply damage through the four-stage pipeline when there are no prevention choices
 (CR 6.4, 6.5, 7.5). -/
 def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : DamageKind) (amt : Nat)
-    (origin : Option (PlayerId × ObjId) := none) (preventable : Bool := true) : GameState × List Event :=
+    (origin : Option (PlayerId × ObjId) := none) (preventable : Bool := true)
+    (daggerFlick : Bool := false) : GameState × List Event :=
   if amt = 0 then (s, [])
   else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind)
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
-      damageSource := origin, damagePreventable := preventable })
+      damageSource := origin, damagePreventable := preventable, daggerFlick })
 
 /-- Apply all prepared life changes of one simultaneous damage event (CR 4.5.3a). -/
 def applyArcaneBatchLosses (s : GameState) (batch : ArcaneDamageBatch) : GameState :=
@@ -1475,12 +1567,12 @@ def applyArcaneBatchLosses (s : GameState) (batch : ArcaneDamageBatch) : GameSta
 /-- Automatic damage preserves the structural and rollback invariants. -/
 theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (target : PlayerId) (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none)
-    (preventable : Bool := true) :
-    (applyDamageWithPrevention s target kind amt origin preventable).1.WF ∧
-    (applyDamageWithPrevention s target kind amt origin preventable).1.OwnerOk ∧
-    (applyDamageWithPrevention s target kind amt origin preventable).1.physIds.Perm s.physIds ∧
-    (applyDamageWithPrevention s target kind amt origin preventable).1.config = s.config ∧
-    (applyDamageWithPrevention s target kind amt origin preventable).1.playRollback = s.playRollback := by
+    (preventable : Bool := true) (daggerFlick : Bool := false) :
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.WF ∧
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.OwnerOk ∧
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.physIds.Perm s.physIds ∧
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.config = s.config ∧
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.playRollback = s.playRollback := by
   unfold applyDamageWithPrevention
   split
   · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -1489,10 +1581,10 @@ theorem applyDamageWithPrevention_inv {s : GameState} (hwf : s.WF) (hok : s.Owne
 /-- Automatic damage preserves turn and tournament state, and never reopens a finished game. -/
 theorem applyDamageWithPrevention_ttr (s : GameState) (target : PlayerId)
     (kind : DamageKind) (amt : Nat) (origin : Option (PlayerId × ObjId) := none)
-    (preventable : Bool := true) :
-    (applyDamageWithPrevention s target kind amt origin preventable).1.turn = s.turn ∧
-    (applyDamageWithPrevention s target kind amt origin preventable).1.tournament = s.tournament ∧
-    ((applyDamageWithPrevention s target kind amt origin preventable).1.result = none → s.result = none) := by
+    (preventable : Bool := true) (daggerFlick : Bool := false) :
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.turn = s.turn ∧
+    (applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.tournament = s.tournament ∧
+    ((applyDamageWithPrevention s target kind amt origin preventable daggerFlick).1.result = none → s.result = none) := by
   unfold applyDamageWithPrevention
   split
   · exact ⟨rfl, rfl, id⟩
@@ -1559,7 +1651,8 @@ def preventionResourceCost (effect : ReplacementEffect) : Nat :=
 with another eligible effect (CR 6.4.10, 6.5.1). -/
 def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (amount : Nat)
     (attack : Option ObjId := none) (origin : Option (PlayerId × ObjId) := none)
-    (batch : Option ArcaneDamageBatch := none) (preventable : Bool := true) : Option Frame :=
+    (batch : Option ArcaneDamageBatch := none) (preventable : Bool := true)
+    (daggerFlick : Bool := false) : Option Frame :=
   if amount = 0 then none
   else
     let replacements := activeDamageReplacements s p kind
@@ -1576,7 +1669,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     let resist := resistEffects s p source nextAfterQuell
     let effects := replacements ++ barriers ++ spellvoid ++ quell ++ resist
     let proposed : ReplacementState :=
-      { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable, batch }
+      { event := .damage p kind amount, damageSource := origin, damagePreventable := preventable, batch, daggerFlick }
     let damage := applyReplacementStage .standard [] effects
       (applyReplacementStage .selfOrIdentity [] effects proposed)
     let candidates := effects.filter fun effect =>
@@ -2200,6 +2293,409 @@ private theorem performTokenTransformation_inv {s s' : GameState} {player : Play
           (createTokens_physIds player result _ hw').trans (hp'.trans hp),
           created.1.trans (removed.1.trans fields.1), created.2.trans (removed.2.trans fields.2.1)⟩
 
+/-- Whether a layer is eligible to have Go Again under active player restrictions (CR 8.3.5). -/
+def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
+  if !s.hasActionPhaseEffect p .cantGainGoAgain then true else
+  match (s.obj? id).map Object.kind with
+  | some (.attackProxy _ _) => false
+  | some (.layer _ _ _ triggered) => triggered
+  | _ => !(s.characteristics id).any (fun c => c.types.contains .action)
+
+/-- Read the announced layer's unmodified cost, including any chosen X (CR 2.2.4, 5.1.3). -/
+def announcedFace (s : GameState) (layer : ObjId) (face : CardFace) : CardFace :=
+  let x := ((s.layerMeta.get? layer.n).bind (·.variableResources)).getD 0
+  { face with cost := face.cost.map fun cost =>
+      { cost with resources := cost.resources + face.xCostFactor * x } }
+
+/-- Read the face used to match a pending attack and whether the attack is a proxy (CR 1.4.3a). -/
+def attackLayerFace? (s : GameState) (layerId : ObjId) : Option (CardFace × Bool) :=
+  match (s.obj? layerId).map Object.kind with
+  | some (.attackProxy source _) => (s.objectFace? source).map fun face => (face, true)
+  | some (.card _ _) | some (.createdCard _) => do
+    let face ← s.objectFace? layerId
+    if face.hasType .action && face.hasSubtype .attack then
+      let announced := announcedFace s layerId face
+      let supertypes := ((s.characteristics layerId).map (·.supertypes)).getD announced.supertypes
+      some ({ announced with supertypes }, false)
+    else none
+  | _ => none
+
+/-- Apply matching attack modifiers after successful payment. Card-cost filters read
+the unmodified cost (CR 2.2.4b, 5.1.7, 5.2.2a). -/
+def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo)
+    (paidPlay : Bool := true) :
+    LayerInfo × List ContinuousEffect :=
+  match attackLayerFace? s layerId with
+  | none => (info, s.activeEffects)
+  | some (face, isProxy) =>
+    let isWeapon := isProxy && face.hasType .weapon
+    s.activeEffects.foldr (fun effect (layer, rest) =>
+      let affected := match effect.target with
+        | .nextAttackBy player => player
+        | _ => effect.controller
+      let eligible := match effect.target with
+        | .nextAttackCard filter =>
+          paidPlay && !isProxy && !filter.isWeaponAttack && cardFaceMatches filter face
+        | .nextAttack filter | .allAttacks filter =>
+          (!filter.isWeaponAttack || isWeapon) && cardFaceMatches filter face
+        | .nextAttackBy _ => true
+        | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
+        | .nextAttackWithCost .charge => info.chargedForPlay
+        | .nextAttackWithCost .boost => !info.boostBanishedForPlay.isEmpty
+        | .nextWeaponAttack weapon =>
+          isWeapon && (s.obj? layerId).any fun obj =>
+            match obj.kind with
+            | .attackProxy source _ => source == weapon
+            | _ => false
+        | _ => false
+      if affected == info.controller && eligible && !effect.waitsForNextTurn then
+        let spent := effect.afterUse?.toList ++ rest
+        match effect.op with
+        | .addPower bonus =>
+          let remaining := match effect.target with
+            | .allAttacks _ => effect :: rest
+            | _ => spent
+          ({ layer with attackPowerBonus := layer.attackPowerBonus + bonus }, remaining)
+        | .addPowerIfFewerDefenders limit bonus =>
+          ({ layer with attackPowerForFewerDefenders := (limit, bonus) ::
+              layer.attackPowerForFewerDefenders }, rest)
+        | .grantKeyword keyword =>
+          if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, rest)
+          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
+        | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
+          if info.fusedTalents.isEmpty then (layer, rest)
+          else ({ layer with attackPowerBonus := layer.attackPowerBonus + bonus }, rest)
+        | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)) =>
+          if info.fusedTalents.isEmpty || (keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller) then
+            (layer, rest)
+          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
+        | .grantAttackAbility ability =>
+          let remaining := match effect.target with
+            | .allAttacks _ => effect :: rest
+            | _ => spent
+          ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
+        | .addCostRes _ | .subCostRes _ =>
+          match effect.target with
+          | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ =>
+            (layer, if paidPlay then rest else effect :: rest)
+          | _ => (layer, effect :: rest)
+        | _ => (layer, effect :: rest)
+      else (layer, effect :: rest)) (info, [])
+
+/-- Install a replacement attack on the same link without an additional attack event (CR 7.0.4a).
+The original attack's effects stay with that object, while the link keeps its defenses and target. -/
+def installSubstituteAttack (s : GameState) (chain : CombatChain) (link : ChainLink)
+    (oldAttack current : ObjId) : GameState :=
+  let (info, effects) := consumeNextAttackEffects s current { controller := link.attacker } false
+  let replacement : ChainLink := {
+    linkId := link.linkId
+    turnAttackOrdinal := (s.attacksThisTurn.filter (· == link.attacker)).length + 1
+    attacker := link.attacker
+    defender := link.defender
+    attackRecipient := link.attackRecipient
+    attack := some current
+    attackLki := captureLki s current link.attacker
+    powerBonus := info.attackPowerBonus
+    powerForFewerDefenders := info.attackPowerForFewerDefenders
+    defenseBonus := link.defenseBonus
+    grantedKeywords := info.attackKeywords
+    grantedAbilities := info.attackAbilities
+    defending := link.defending
+    defendedFromHandCount := link.defendedFromHandCount
+    defendingFromHand := link.defendingFromHand
+    defendedActionCount := link.defendedActionCount
+    attackReactionUsed := link.attackReactionUsed
+    attackReactionCount := link.attackReactionCount
+    reactionCardPlayers := link.reactionCardPlayers
+    instantCardPlayers := link.instantCardPlayers
+    pendingWagers := link.pendingWagers
+    flickedDaggerHits := link.flickedDaggerHits }
+  let defenseEffects := effects.map fun effect =>
+    if effect.target == .attackDefenders oldAttack then { effect with target := .attackDefenders current }
+    else effect
+  { s with
+    combat := some (chain.updateActiveLink fun _ => replacement)
+    activeEffects := defenseEffects
+    attacksThisTurn := link.attacker :: s.attacksThisTurn
+    attackCardAttackersThisTurn := insertUnique link.attacker s.attackCardAttackersThisTurn }
+
+/-- The current attack stops existing when its proxy is cleared (CR 1.4.3, 7.0.4a). -/
+def clearSubstitutedProxy (s : GameState) (link : ChainLink) : GameState :=
+  match link.attackSource, link.attack with
+  | some _, some proxy => removeNonPhysObj s proxy
+  | _, _ => s
+
+/-- A card goes to its owner's deck if it can be there. Tokens cease to exist (CR 3.0.11, 3.0.12a). -/
+def clearSubstitutedCard (s : GameState) (id : ObjId) : GameState × List Event :=
+  match s.obj? id with
+  | none => (s, [])
+  | some card =>
+    if !card.kind.isCard then (removeNonPhysObj s id, [])
+    else
+      let fitsDeck := (s.cardDefOf? id).any CardDef.isDeckCard
+      let destination := Zone.player card.owner (if fitsDeck then .deck else .graveyard)
+      match moveRuleObj s id destination (if fitsDeck then .bottom else .top) false with
+      | some (next, moved) => (next, ruleMoveEvents s id moved .combatChain destination)
+      | none => (s, [])
+
+private theorem clearSubstitutedProxy_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (link : ChainLink) :
+    let state := clearSubstitutedProxy s link
+    state.WF ∧ state.OwnerOk ∧ state.physIds.Perm s.physIds ∧ state.config = s.config ∧
+      state.playRollback = s.playRollback := by
+  cases source : link.attackSource <;> cases attack : link.attack <;>
+    simp only [clearSubstitutedProxy, source, attack]
+  all_goals try exact ⟨hwf, hok, List.Perm.refl _, trivial, trivial⟩
+  rename_i origin proxy
+  have hm := removeNonPhysObj_meta s proxy
+  exact ⟨removeNonPhysObj_wf hwf proxy, removeNonPhysObj_ownerOk hok proxy,
+    removeNonPhysObj_physIds hwf proxy, hm.1, hm.2⟩
+
+private theorem clearSubstitutedCard_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (id : ObjId) :
+    let state := (clearSubstitutedCard s id).1
+    state.WF ∧ state.OwnerOk ∧ state.physIds.Perm s.physIds ∧ state.config = s.config ∧
+      state.playRollback = s.playRollback := by
+  unfold clearSubstitutedCard
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · dsimp only
+    split
+    · have hm := removeNonPhysObj_meta s id
+      exact ⟨removeNonPhysObj_wf hwf id, removeNonPhysObj_ownerOk hok id,
+        removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
+    · split
+      · rename_i moved current hm
+        have metadata := moveObj_config_rollback hm
+        exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm,
+          metadata.1, metadata.2⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+private theorem clearSubstitutedProxy_ttr (s : GameState) (link : ChainLink) :
+    let state := clearSubstitutedProxy s link
+    state.turn = s.turn ∧ state.tournament = s.tournament ∧ state.result = s.result := by
+  cases source : link.attackSource <;> cases attack : link.attack <;>
+    simp only [clearSubstitutedProxy, source, attack]
+  all_goals try exact ⟨trivial, trivial, trivial⟩
+  unfold removeNonPhysObj
+  split
+  · split <;> exact ⟨rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
+
+private theorem clearSubstitutedCard_ttr (s : GameState) (id : ObjId) :
+    let state := (clearSubstitutedCard s id).1
+    state.turn = s.turn ∧ state.tournament = s.tournament ∧ state.result = s.result := by
+  unfold clearSubstitutedCard
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · dsimp only
+    split
+    · unfold removeNonPhysObj
+      split
+      · split <;> exact ⟨rfl, rfl, rfl⟩
+      · exact ⟨rfl, rfl, rfl⟩
+    · split
+      · rename_i moved current hm
+        exact moveObj_ttr_core hm
+      · exact ⟨rfl, rfl, rfl⟩
+
+/-- Replace the previous attacking card and put the payment on its link as a single effect. -/
+def substituteAttackMoves (s : GameState) (p : PlayerId) (oldCard paidCard : ObjId) :
+    Option (GameState × List Event) := do
+  let chain ← s.combat
+  let link ← chain.activeLink?
+  let active ← link.attack
+  if link.attackingCard? != some oldCard || !(s.zone .combatChain).contains oldCard then none else
+  let proxyCleared := clearSubstitutedProxy s link
+  let cleared := clearSubstitutedCard proxyCleared oldCard
+  let (placed, current) ← moveRuleObj cleared.1 paidCard .combatChain .top false
+  let events := cleared.2 ++ ruleMoveEvents cleared.1 paidCard current (.player p .banished) .combatChain
+  some (installSubstituteAttack placed chain link active current, events)
+
+/-- Reveal the actual payment and apply the substitution only for an eligible attack action. -/
+def resolveAttackSubstitution (s : GameState) (p : PlayerId) (target payment : Option ObjId) :
+    GameState × List Event :=
+  match target, payment with
+  | some oldAttack, some paidCard =>
+    if !(s.zone (.player p .banished)).contains paidCard ||
+        !(s.obj? paidCard).any Object.faceDown then (s, []) else
+    match s.cardDefOf? paidCard with
+    | none => (s, [])
+    | some card =>
+      let faceUp := updateSingleObject s paidCard (fun object => { object with faceDown := false })
+      let reveal := Event.revealed p paidCard card.id
+      let eligible := (faceUp.characteristics paidCard).any fun chars =>
+        chars.types.contains .action && chars.subtypes.contains .attack &&
+          chars.baseCost.any (fun cost => decide (cost.resources ≤ 2))
+      if eligible then
+        match substituteAttackMoves faceUp p oldAttack paidCard with
+        | some (placed, events) => (placed, reveal :: events)
+        | none => (faceUp, [reveal])
+      else (faceUp, [reveal])
+  | _, _ => (s, [])
+
+set_option maxHeartbeats 1000000 in
+private theorem substituteAttackMoves_inv {s next : GameState} {p : PlayerId} {old paid : ObjId}
+    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : substituteAttackMoves s p old paid = some (next, events)) :
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
+      next.playRollback = s.playRollback := by
+  unfold substituteAttackMoves at h
+  obtain ⟨chain, _, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨link, _, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨active, _, h⟩ := Option.bind_eq_some_iff.mp h
+  dsimp only at h
+  split at h
+  · cases h
+  · obtain ⟨⟨placed, current⟩, hplace, h⟩ := Option.bind_eq_some_iff.mp h
+    have eq : installSubstituteAttack placed chain link active current = next :=
+      congrArg Prod.fst (Option.some.inj h)
+    subst next
+    obtain ⟨wp, op, pp, cp, rp⟩ := clearSubstitutedProxy_inv hwf hok link
+    obtain ⟨wc, oc, pc, cc, rc⟩ := clearSubstitutedCard_inv wp op old
+    have hm := moveObj_config_rollback hplace
+    exact ⟨GameState.WF.congr (moveObj_wf wc hplace) rfl rfl rfl rfl,
+      GameState.OwnerOk.congr (moveObj_ownerOk wc oc hplace) rfl rfl,
+      (moveObj_physIds wc hplace).trans (pc.trans pp), hm.1.trans (cc.trans cp), hm.2.trans (rc.trans rp)⟩
+
+/-- Revealing and moving the two cards keeps ownership, identity conservation and configuration. -/
+theorem resolveAttackSubstitution_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (p : PlayerId) (target payment : Option ObjId) :
+    let next := (resolveAttackSubstitution s p target payment).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
+      next.playRollback = s.playRollback := by
+  cases target <;> cases payment <;> dsimp only [resolveAttackSubstitution]
+  all_goals try exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  rename_i old paid
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · let uncover (object : Object) : Object := { object with faceDown := false }
+      let visible := updateSingleObject s paid uncover
+      have hwf' := updateSingleObject_wf hwf paid uncover
+      have hok' := updateSingleObject_ownerOk hok paid (f := uncover) (fun _ => rfl)
+      have hp := updateSingleObject_physIds s paid (f := uncover) (fun _ => rfl)
+      have hm := updateSingleObject_meta s paid uncover
+      have stays : visible.WF ∧ visible.OwnerOk ∧ visible.physIds.Perm s.physIds ∧
+          visible.config = s.config ∧ visible.playRollback = s.playRollback :=
+        ⟨hwf', hok', hp ▸ List.Perm.refl _, hm.1, hm.2⟩
+      split
+      · split
+        · rename_i placed events hs
+          have moved := substituteAttackMoves_inv hwf' hok' hs
+          exact ⟨moved.1, moved.2.1, hp ▸ moved.2.2.1,
+            moved.2.2.2.1.trans hm.1, moved.2.2.2.2.trans hm.2⟩
+        · exact stays
+      · exact stays
+
+private theorem substituteAttackMoves_ttr {s next : GameState} {p : PlayerId} {old paid : ObjId}
+    {events : List Event} (h : substituteAttackMoves s p old paid = some (next, events)) :
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold substituteAttackMoves at h
+  obtain ⟨chain, _, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨link, _, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨active, _, h⟩ := Option.bind_eq_some_iff.mp h
+  dsimp only at h
+  split at h
+  · cases h
+  · obtain ⟨⟨placed, current⟩, hplace, h⟩ := Option.bind_eq_some_iff.mp h
+    have eq : installSubstituteAttack placed chain link active current = next :=
+      congrArg Prod.fst (Option.some.inj h)
+    subst next
+    have proxy := clearSubstitutedProxy_ttr s link
+    have cleared := clearSubstitutedCard_ttr (clearSubstitutedProxy s link) old
+    have placed := moveObj_ttr_core hplace
+    exact ⟨placed.1.trans (cleared.1.trans proxy.1), placed.2.1.trans (cleared.2.1.trans proxy.2.1),
+      placed.2.2.trans (cleared.2.2.trans proxy.2.2)⟩
+
+private theorem resolveAttackSubstitution_ttr (s : GameState) (p : PlayerId)
+    (target payment : Option ObjId) :
+    let next := (resolveAttackSubstitution s p target payment).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  cases target <;> cases payment <;> dsimp only [resolveAttackSubstitution]
+  all_goals try exact ⟨rfl, rfl, rfl⟩
+  rename_i old paid
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · split
+    · exact ⟨rfl, rfl, rfl⟩
+    · let uncover (object : Object) : Object := { object with faceDown := false }
+      let visible := updateSingleObject s paid uncover
+      have stays : visible.turn = s.turn ∧ visible.tournament = s.tournament ∧ visible.result = s.result := by
+        unfold visible updateSingleObject
+        split <;> exact ⟨rfl, rfl, rfl⟩
+      split
+      · split
+        · rename_i placed events hs
+          obtain ⟨turn, tournament, result⟩ := substituteAttackMoves_ttr hs
+          exact ⟨turn.trans stays.1, tournament.trans stays.2.1, result.trans stays.2.2⟩
+        · exact stays
+      · exact stays
+
+/-- Check for a controlled public dagger that does not belong to the active chain link. -/
+def canFlickDagger (s : GameState) (controller : PlayerId) (dagger : ObjId) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).contains dagger &&
+    (s.obj? dagger).any (fun obj => !obj.faceDown) &&
+    (s.characteristics dagger).any (fun value =>
+      value.controller == controller && value.types.contains .weapon && value.subtypes.contains .dagger) &&
+    !(s.combat.bind CombatChain.activeLink?).any (fun link =>
+      link.attack == some dagger || link.attackSource == some dagger || link.defending.contains dagger)
+
+/-- Propose physical damage from the exact dagger and destroy it after the outcome. -/
+def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId) :
+    GameState × List Event × List Frame :=
+  match dagger with
+  | none => (s, [], [])
+  | some id =>
+    if !canFlickDagger s controller id then (s, [], [])
+    else if !s.turnOrder.contains target then
+      let destroyed := destroyManyObjs s [id]
+      (destroyed.1, destroyed.2, [])
+    else
+      let origin := some (controller, id)
+      match damagePreventionFrame? s target .physical 1 (origin := origin) (daggerFlick := true) with
+      | some frame => (s, [], [frame])
+      | none =>
+        let dealt := applyDamageWithPrevention s target .physical 1 origin (daggerFlick := true)
+        (dealt.1, dealt.2, [])
+
+private theorem flickDagger_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId) :
+    let next := (flickDagger s controller dagger target).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
+      next.playRollback = s.playRollback := by
+  cases dagger with
+  | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | some id =>
+    simp only [flickDagger]
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · split
+      · exact destroyManyObjs_inv [id] hwf hok
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · exact applyDamageWithPrevention_inv hwf hok target .physical 1
+            (some (controller, id)) (daggerFlick := true)
+
+private theorem flickDagger_ttr (s : GameState) (controller : PlayerId) (dagger : Option ObjId)
+    (target : PlayerId) :
+    let next := (flickDagger s controller dagger target).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+  cases dagger with
+  | none => exact ⟨rfl, rfl, id⟩
+  | some id =>
+    simp only [flickDagger]
+    split
+    · exact ⟨rfl, rfl, fun h => h⟩
+    · split
+      · obtain ⟨ht, htn, hr⟩ := destroyManyObjs_ttr [id] s
+        exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+      · split
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · exact applyDamageWithPrevention_ttr s target .physical 1
+            (some (controller, id)) (daggerFlick := true)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -2387,6 +2883,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         ({ s with activeEffects := s.activeEffects ++ [permission], nextTimestamp := s.nextTimestamp + 1 }, [], [])
       else (s, [], [])
     | none => (s, [], [])
+  | .flickDagger dagger target =>
+    let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
+    (next, events, frames)
+  | .substituteAttack attack payment =>
+    let (next, events) := resolveAttackSubstitution s ctrl (evalObjRef src attack) payment
+    (next, events, [])
   | .payUsurp rune =>
     let chosen := (usurpChoices s ctrl src).filter (· == rune)
     let (paid, events) := destroyManyObjs s chosen
@@ -3257,6 +3759,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     (execPrim s ctrl src env p).1.config = s.config ∧
     (execPrim s ctrl src env p).1.playRollback = s.playRollback := by
   cases p with
+  | flickDagger dagger target =>
+    exact flickDagger_inv hwf hok ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
+  | substituteAttack attack payment =>
+    exact resolveAttackSubstitution_inv hwf hok ctrl (evalObjRef src attack) payment
   | nameCardForChain name =>
     unfold execPrim; cases name <;> dsimp only
     · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -3955,6 +4461,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (execPrim s ctrl src env p).1.tournament = s.tournament ∧
     ((execPrim s ctrl src env p).1.result = none → s.result = none) := by
   cases p with
+  | flickDagger dagger target =>
+    exact flickDagger_ttr s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
+  | substituteAttack attack payment =>
+    obtain ⟨turn, tournament, result⟩ :=
+      resolveAttackSubstitution_ttr s ctrl (evalObjRef src attack) payment
+    exact ⟨turn, tournament, fun h => result.symm.trans h⟩
   | nameCardForChain name =>
     unfold execPrim; cases name <;> dsimp only
     · split <;> exact ⟨rfl, rfl, id⟩
@@ -4466,14 +4978,6 @@ def ModScope.isSelf : ModScope → Bool
   | .self_ | .obj .self_ => true
   | _ => false
 
-/-- Whether a layer is eligible to have Go Again under active player restrictions (CR 8.3.5). -/
-def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
-  if !s.hasActionPhaseEffect p .cantGainGoAgain then true else
-  match (s.obj? id).map Object.kind with
-  | some (.attackProxy _ _) => false
-  | some (.layer _ _ _ triggered) => triggered
-  | _ => !(s.characteristics id).any (fun c => c.types.contains .action)
-
 /-- Modify the source action or the paid attack bound to a trigger (CR 5.3.5, 8.3.5). -/
 def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) :
@@ -4855,6 +5359,16 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .prim p :: more =>
     let (s1, es, extra) := execPrim s ctrl src env p
+    let rest := match p with
+      | .substituteAttack _ _ =>
+        let activeAttack (state : GameState) :=
+          (state.combat.bind CombatChain.activeLink?).bind (·.attack)
+        match activeAttack s, activeAttack s1 with
+        | some old, some current => rest.map fun
+          | .combatStep step attack => .combatStep step (if attack == old then current else attack)
+          | frame => frame
+        | _, _ => rest
+      | _ => rest
     ({ s1 with pending := extra ++ [.run ctrl src fromArsenal env more] ++ rest }, es)
   | .seq es :: more =>
     ({ s with pending := .run ctrl src fromArsenal env (es.toList ++ more) :: rest }, [])

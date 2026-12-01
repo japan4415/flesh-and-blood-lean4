@@ -150,6 +150,8 @@ structure ChainLink where
   defendedActionCount : Nat := 0
   /-- Whether this link's attack hit during the Damage Step (CR 7.5.3). -/
   hit : Bool := false
+  /-- Daggers that hit a hero due to another effect while this link was active. -/
+  flickedDaggerHits : List ObjId := []
   /-- Amount of physical damage dealt by this link during the Damage Step (CR 7.5.2). -/
   damageDealt : Nat := 0
   /-- Subtypes of the weapon that dealt this link's damage, captured at the hit. -/
@@ -171,6 +173,13 @@ structure ChainLink where
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
   runeGated : Bool := false
 deriving DecidableEq, Repr
+
+/-- The attacking card is the attack-source when the active attack is a proxy (CR 7.2.2b). -/
+def ChainLink.attackingCard? (link : ChainLink) : Option ObjId :=
+  link.attack.bind fun id => link.attackSource.or (some id)
+
+/-- Whether the link has a hit from its attack or an independent dagger effect. -/
+def ChainLink.didHit (link : ChainLink) : Bool := link.hit || !link.flickedDaggerHits.isEmpty
 
 /-- Whether the target on this link is its defending hero. -/
 def ChainLink.targetsHero (link : ChainLink) : Bool :=
@@ -210,6 +219,12 @@ deriving DecidableEq, Repr
 /-- Active (most recent) chain link on a combat chain, if any. -/
 def CombatChain.activeLink? (cc : CombatChain) : Option ChainLink :=
   cc.links.head?
+
+/-- Whether a weapon of this subtype hit for the player on the open combat chain. -/
+def CombatChain.hitWithWeapon (chain : CombatChain) (player : PlayerId) (subtype : Subtype) : Bool :=
+  chain.links.any fun link =>
+    link.attacker == player && (link.hitWeaponSubtypes.contains subtype ||
+      (subtype == .dagger && !link.flickedDaggerHits.isEmpty))
 
 /-- Previous chain link on a combat chain, used for Combo checks (CR 8.3.6). -/
 def CombatChain.prevLink? (cc : CombatChain) : Option ChainLink :=

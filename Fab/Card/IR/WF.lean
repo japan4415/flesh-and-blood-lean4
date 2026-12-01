@@ -38,7 +38,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .chainHits | .chainBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
-  | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p
+  | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p | .nonAttackCardsPlayedThisTurn p
   | .zoneCountPlus p _ _ _ => p.wfBool numSlots
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
@@ -154,6 +154,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim â†’ Boo
   | .revealDeckTopForDefense _ amount => decide (0 < amount)
   | .revealDeckTopOrBottom p _ => p.wfBool numSlots
   | .payUsurp _ => false
+  | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
+  | .flickDagger dagger target => dagger.wfBool numSlots env && target.wfBool numSlots
   | .permitBanishedAction target => target.wfBool numSlots env
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env

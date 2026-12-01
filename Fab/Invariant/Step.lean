@@ -406,22 +406,34 @@ private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok
     GameState.RollbackOk.of_none rfl, List.Perm.refl s.physIds, rfl⟩
 
 set_option maxHeartbeats 1200000 in
-private theorem payActivationBottom_preserves {s s' : GameState} {p : PlayerId}
+private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
-    (h : payActivationBottom s p layerId payment = some (s', events)) :
+    (h : payActivationHand s p layerId payment = some (s', events)) :
     StepPreserves s s' := by
-  unfold payActivationBottom at h
-  split at h
-  · cases h
-    exact StepPreserves.refl hwf hok hrb
-  · obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
+  cases hdestination : payment.handDestination with
+  | none =>
+    unfold payActivationHand at h
+    rw [hdestination] at h
     dsimp only at h
+    cases h
+    exact StepPreserves.refl hwf hok hrb
+  | some destination =>
+    unfold payActivationHand at h
+    rw [hdestination] at h
+    dsimp only at h
+    obtain ⟨info, _, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
     · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-      exact moveObj_preserves hwf hok hrb hm
+      have eq := congrArg Prod.fst (Option.some.inj h)
+      dsimp only at eq
+      subst s'
+      have before := moveObj_preserves hwf hok hrb hm
+      exact ⟨GameState.WF.congr before.wf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr before.ownerOk rfl rfl,
+        before.rollbackOk, before.physIds, before.config⟩
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
@@ -434,7 +446,7 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
-  have hand := payActivationBottom_preserves hwf hok hrb hhand
+  have hand := payActivationHand_preserves hwf hok hrb hhand
   have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
   have hp := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
@@ -595,7 +607,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
     StepPreserves s s' := by
   cases cost with
-  | bottomForActivation _ =>
+  | reserveForActivation _ =>
     unfold paySelectedHandCardCost at h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -2869,7 +2881,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           have hmem := hcan.1
           unfold paySelectedHandCardCost
           cases cost with
-          | bottomForActivation _ => rfl
+          | reserveForActivation _ => rfl
           | putOnDeck position =>
             dsimp only
             have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem

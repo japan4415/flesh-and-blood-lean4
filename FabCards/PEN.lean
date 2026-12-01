@@ -490,11 +490,36 @@ def PEN_066_B : CardDef := { WTR.draftCard PEN_066_B_meta [
       body := .grant (.nextAttackWithCost .boost) (.addPower (.const 2)) .thisCombatChain } ]
   with status := .full }
 
+/-- Knife Through reads real dagger hits, including flicked daggers, on the open combat chain. -/
+def knifeThrough (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.hitWithWeaponThisChain .dagger)) .self_ (.grantKeyword .goAgain)]
+
+/-- Knife Through, red. -/
+def PEN_147_R : CardDef := { knifeThrough PEN_147_R_meta with status := .full }
+
+/-- Knife Through, yellow. -/
+def PEN_148_Y : CardDef := { knifeThrough PEN_148_Y_meta with status := .full }
+
+/-- Knife Through, blue. -/
+def PEN_149_B : CardDef := { knifeThrough PEN_149_B_meta with status := .full }
+
+/-- Volcanic Vice gains Spellvoid after its controller creates Seismic Surge. -/
+def PEN_018 : CardDef :=
+  { WTR.draftCard { PEN_018_meta with front := { PEN_018_meta.front with keywords := [] } }
+      [.static_ (some (.createdTokenThisTurn WTR.WTR_075.id)) .self_ (.grantKeyword (.spellvoid 3))] with status := .full }
+
+/-- Blackstone Greaves gain defense after their controller deals arcane damage. -/
+def PEN_096 : CardDef :=
+  { WTR.draftCard PEN_096_meta
+      [.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.addDefense (.const 1))] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_018, PEN_096,
   PEN_066_B, PEN_106,
   PEN_108,
+  PEN_147_R, PEN_148_Y, PEN_149_B,
   PEN_201_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
   PEN_128_R,
   PEN_007_Y, PEN_009_R, PEN_010_Y, PEN_011_B,

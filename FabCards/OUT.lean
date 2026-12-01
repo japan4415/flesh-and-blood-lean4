@@ -9,6 +9,25 @@ namespace FabCards.OUT
 
 open Fab FabCards.OUT.Meta
 
+/-- Reserve a hand card face down and substitute it for the active Stealth attack if eligible. -/
+def swapStealthAttack (hero : CardDef) : CardDef :=
+  WTR.draftCard hero [.activated .attackReaction true {} [{ cost := .banishHandCardFaceDown }]
+    none false {
+      targets := [{ kind := .activeAttackingCard, filter := { keywords := [.stealth] } }]
+      body := .prim (.substituteAttack (.slot 0)) }]
+
+/-- Adult Uzuri uses the same substitution ability as the young hero. -/
+def OUT_001 : CardDef := { swapStealthAttack OUT_001_meta with status := .full }
+
+/-- Young Uzuri's once-per-turn attack reaction. -/
+def OUT_002 : CardDef := { swapStealthAttack OUT_002_meta with status := .full }
+
+/-- Flick Knives targets a controlled dagger off this link and independently targets a hero. -/
+def OUT_139 : CardDef :=
+  { WTR.draftCard OUT_139_meta [.activated .attackReaction true {} [] none false {
+      targets := [{ kind := .weapon .controller, filter := { subtypes := [.dagger] } }, { kind := .hero }]
+      body := .prim (.flickDagger (.slot 0) (.ownerOfSlot 1)) }] with status := .full }
+
 /-- Prevent defense reactions from being played to this attack. -/
 def backStab (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ none .self_ .forbidDefenseReactionsOnAttack]
@@ -424,9 +443,17 @@ def OUT_035_B : CardDef :=
   { prowl OUT_035_B_meta with status := .full }
 
 /-- Sneak Attack gets a bonus if its link has a paid attack reaction. -/
-def OUT_020_B : CardDef :=
-  { WTR.draftCard OUT_020_B_meta [
-    .static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const 4)) ] with status := .full }
+def sneakAttack (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const 4))]
+
+/-- Sneak Attack, red. -/
+def OUT_018_R : CardDef := { sneakAttack OUT_018_R_meta with status := .full }
+
+/-- Sneak Attack, yellow. -/
+def OUT_019_Y : CardDef := { sneakAttack OUT_019_Y_meta with status := .full }
+
+/-- Sneak Attack, blue. -/
+def OUT_020_B : CardDef := { sneakAttack OUT_020_B_meta with status := .full }
 
 /-- Strengthen the declared attack with stealth and give it the specified Disease on a hero hit. -/
 def spikeWithDisease (base : CardDef) (disease : CardId) : CardDef :=
@@ -509,8 +536,9 @@ def OUT_076_B : CardDef := { descendentGustwave OUT_076_B_meta with status := .f
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_001, OUT_002, OUT_139,
   OUT_074_R, OUT_075_Y, OUT_076_B,
-  OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,
+  OUT_018_R, OUT_019_Y, OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,
   OUT_162_R, OUT_163_Y, OUT_164_B, OUT_168_R, OUT_169_Y, OUT_170_B,
   OUT_033_R, OUT_034_Y, OUT_035_B,
   OUT_207_R, OUT_208_Y, OUT_209_B, OUT_210_R, OUT_211_Y, OUT_212_B,
