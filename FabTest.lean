@@ -235,6 +235,15 @@ public import FabTest.MultipleBoostPaymentSimulations
 public import FabTest.PublicPaymentConditionSimulations
 public import FabTest.RandomBanishPaymentSimulations
 public import FabTest.SimultaneousDefenseSimulations
+public import FabTest.AssassinChainDefenderSimulations
+public import FabTest.AssassinPaymentTargetSimulations
+public import FabTest.CombinedActivationPaymentSimulations
+public import FabTest.CureActivationSimulations
+public import FabTest.IllusionistPreparationSimulations
+public import FabTest.ItemDestructionSimulations
+public import FabTest.NamedContractSimulations
+public import FabTest.OriginAndPayerSimulations
+public import FabTest.PermanentControlSimulations
 public import FabTest.CountedEquipmentAndRunesSimulations
 public import FabTest.HandObservationRewardSimulations
 public import FabTest.IntimidationFollowupSimulations

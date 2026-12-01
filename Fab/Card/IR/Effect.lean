@@ -51,6 +51,8 @@ inductive ContractBanishFilter where
   | noClassOrTalent
   /-- Require the owner to be infected when the card is banished. -/
   | infectedOwner
+  /-- Require the name chosen for the specific source of this Contract. -/
+  | chosenCardName
 deriving DecidableEq, Repr
 
 /-- The attacked hero that can fulfill a hit-based Contract (CR 8.4.7, 8.5.39). -/
@@ -99,6 +101,8 @@ inductive Trigger where
   | onHit
   /-- When this hits a hero specifically (CR 7.5). -/
   | onHitHero
+  /-- An opposing hero was hit on the link on which this source is the attacking card. -/
+  | onHeroHitOnSourceLink
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
   | onCrush
   /-- General damage threshold trigger: deals at least `minDmg` damage. -/
@@ -253,6 +257,8 @@ inductive ExtraCost where
   | banishSelfFromHand
   /-- Charge the player's soul with a chosen hand card (CR 8.5.29). -/
   | chargeHandCard
+  /-- Cure one Disease controlled by the opposing hero controlling the declared attack. -/
+  | cureOpposingDisease
 deriving DecidableEq, Repr
 
 /-- Specification of an additional cost on a card or activated ability (CR 5.1.5). -/
@@ -441,6 +447,10 @@ deriving DecidableEq, Repr
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
   | restrictNamedCard (name : Option String := none)
+  /-- Name a card and remember the declaration for this attack until the combat chain closes. -/
+  | nameCardForChain (name : Option String := none)
+  /-- Banish top cards through the first one that lacks the name chosen by this source. -/
+  | banishThroughFirstOtherName (p : PlayerRef)
   /-- Initiate a weapon attack using the source weapon (CR 1.4.3, 7.2). -/
   | weaponAttack
   /-- Activate this Ally's attack ability to create an attack proxy (CR 7.2.2b). -/
@@ -528,6 +538,9 @@ inductive Prim where
   | gainLifeForAttackDamage (p : PlayerRef)
   /-- Destroy object `o` (CR 8.5.5). -/
   | destroy (o : ObjRef)
+  /-- Choose and change control of a matching face-up aura, Ally, or item permanent (CR 8.5.35). -/
+  | transferPermanent (previous next : PlayerRef) (filter : CardFilter)
+      (drawIfUnchanged : Bool := false) (chosen : Option ObjId := none)
   /-- Banish object `o`, optionally face-down (CR 8.5.1). -/
   | banish (o : ObjRef) (faceDown : Bool)
   /-- Move object `o` to zone `dst` with deck position `pos` and facing `faceDown`. -/
@@ -666,6 +679,8 @@ inductive Prim where
       (waiting : List PlayerId) (awards : List (PlayerId × CardId))
   /-- Choose Disease cards during resolution and apply the printed follow-up. -/
   | cure (scope : CureScope) (award : CureAward)
+  /-- Destroy the ability's source when the next End Phase begins (CR 4.4.2, 6.6.3). -/
+  | destroySelfAtEndPhase
   /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
   | selectCure (award : CureAward) (selected : List ObjId)
   /-- Internal continuation that destroys the chosen Disease cards together. -/
@@ -820,6 +835,8 @@ inductive ContinuousMod where
   | addPower (delta : NumExpr)
   /-- Modify defense `{d}` by `delta`. -/
   | addDefense (delta : NumExpr)
+  /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
+  | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
@@ -836,6 +853,8 @@ inductive ContinuousMod where
   | modifyPlayCostPerChainLink (supertype : Supertype) (delta : Int)
   /-- Adjust this card's resource cost for each controlled Runechant. -/
   | modifyPlayCostPerRunechant (delta : Int)
+  /-- Discount matching attack action cards paid toward an infected hero. -/
+  | discountPlayAttackingInfectedHero (filter : CardFilter) (amount : Nat)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
   /-- The opponent must select this permanent when it is a legal attack-target. -/
@@ -852,6 +871,8 @@ inductive ContinuousMod where
   | nextNonAttackActionGoAgain
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
+  /-- Assign the printed base power of the next played card matching the scope. -/
+  | nextPlayedCardBasePower (power : Int)
   /-- Defense reactions cannot be played to this card's attack link. -/
   | forbidDefenseReactionsOnAttack
   /-- This card can only defend attacks controlled by a player who drew during this turn. -/

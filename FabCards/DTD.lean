@@ -363,8 +363,15 @@ def DTD_212_R : CardDef :=
       body := .grant (.nextCardPlayed filter) (.modifyPlayCostPerRunechant (-1)) .thisTurn })
     with status := .full }
 
+/-- Mischievous Meeps gains control of a qualifying item, or draws if the gain fails. -/
+def DTD_227_R : CardDef := { WTR.draftCard DTD_227_R_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item], maxCost := some 2 } true) } ]
+  with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_227_R,
   DTD_212_R,
   DTD_200,
   DTD_175_R, DTD_176_Y, DTD_177_B, DTD_178_R, DTD_179_Y, DTD_180_B,

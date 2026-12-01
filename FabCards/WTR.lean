@@ -1303,6 +1303,16 @@ def WTR_207_Y : CardDef := { pummelCard WTR_207_Y_meta 3 with status := .full }
 /-- Pummel Blue. -/
 def WTR_208_B : CardDef := { pummelCard WTR_208_B_meta 2 with status := .full }
 
+/-- Prepare a next attack action card with Illusionist and Phantasm, keeping its other supertypes. -/
+def illusionistAttackPreparation (base : CardDef) (power : ContinuousMod)
+    (destruction : Option Effect := none) : CardDef :=
+  let scope := ModScope.nextCardPlayed CardFilter.attackAction
+  let prepare (modifier : ContinuousMod) := Effect.grant scope modifier .thisTurn
+  let extra := destruction.toList.map (fun body => prepare (.grantTrigger .onDestroy none body))
+  draftCard base [] (some { body := .seqL ([
+    prepare (.nextPlayedCardSupertype (.class_ .illusionist)), prepare power,
+    prepare (.grantKeyword .phantasm) ] ++ extra) })
+
 /-- Shared 3-color helper for Razor Reflex (per-mode `ModeSpec` targets: dagger/sword vs cost ≤1 attack). -/
 def razorReflex (base : CardDef) (bonus : Int) : CardDef :=
   draftCard base []

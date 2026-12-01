@@ -92,4 +92,35 @@ private def remember : Option Bool := do
 
 #guard remember == some true
 
+private def rememberPlayedFrom (zone : ZoneKind) : Option Bool := do
+  let card := MPA.MPA_026_B
+  let (s, id) ← placeCard (board card) payer zone card
+  let s := if zone == .banished then
+    { s with activeEffects := [{
+      id := s.nextTimestamp, source := id, controller := payer, target := .obj id
+      op := .allowBanishedPlay none, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }] }
+  else s
+  let attacking ← runActions s (⟨.player payer, .playCard id⟩ :: passBoth)
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let source ← link.attack
+  let effective ← (attacking.characteristics source).bind (·.power)
+  let printed ← card.front.power
+  return link.playedFromHand == (zone == .hand) && link.playedFromArsenal == (zone == .arsenal) &&
+    link.playedFromBanished == (zone == .banished) &&
+    effective == printed + (if zone == .banished then 2 else 0)
+
+private def rememberPlacedDirectly : Option Bool := do
+  let card := MPA.MPA_026_B
+  let (s, id) ← placeInHand (board card) payer card
+  let (s, entered) ← moveObj s id .combatChain .top false
+  let attacking := { s with combat := some { step := .reaction, links := [{
+    linkId := ⟨1⟩, attacker := payer, defender := opponent, attack := some entered
+    attackLki := captureLki s entered payer }] } }
+  let printed ← card.front.power
+  let effective ← (attacking.characteristics entered).bind (·.power)
+  return entered != id && effective == printed + 2
+
+#guard [ZoneKind.hand, .arsenal, .banished].all fun zone => rememberPlayedFrom zone == some true
+#guard rememberPlacedDirectly == some true
+
 end FabTest.PrivateObservationSimulations

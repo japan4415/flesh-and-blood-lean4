@@ -155,6 +155,8 @@ deriving DecidableEq, Repr
 inductive HandCardCost where
   /-- Place the chosen card on the bottom of the deck. -/
   | putOnDeck (position : Pos)
+  /-- Reserve a card to put at the bottom of its owner's deck during activation payment. -/
+  | bottomForActivation (assets : AssetCost)
   /-- Put the chosen card into the hero's soul by charging. -/
   | charge
   /-- Discard a chosen matching card. -/

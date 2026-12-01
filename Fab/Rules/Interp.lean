@@ -215,6 +215,19 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
           supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power }
     | _, _, _ => false
 
+/-- The face-up permanents with a movable control zone that this hero may transfer. -/
+def transferablePermanents (s : GameState) (previous : PlayerId) (filter : CardFilter) : List ObjId :=
+  (permanentDestructionChoices s previous filter).filter fun id =>
+    (s.locate id).any fun zone =>
+      match zone with
+      | .player _ .permanent => true
+      | _ => false
+
+/-- List permanents eligible for transfer between two different heroes. -/
+def transferCandidates (s : GameState) (giving receiving : PlayerId) (filter : CardFilter) : List ObjId :=
+  if giving != receiving && (livingPlayers s).contains receiving then
+    transferablePermanents s giving filter else []
+
 /-- Recheck a declared choice and retrieve the permanent if still eligible. -/
 def chosenDestruction (s : GameState) (player : PlayerId) (filter : CardFilter) (id : ObjId) : List ObjId :=
   (permanentDestructionChoices s player filter).filter (· == id)
@@ -425,6 +438,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .boostedThisTurn n => decide (n ≤ s.boostsThisTurn.count ctrl)
   | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
+  | .itemDestroyedThisTurn => s.itemsDestroyedThisTurn.contains ctrl
   | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains ctrl
   | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn ctrl filter
   | .beatenChestThisTurn => s.beatenChestThisTurn.contains ctrl
@@ -433,6 +447,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.layerMeta.get? src.n).any (·.runeGated) ||
       s.combat.any (fun chain => chain.links.any (fun link => link.attack == some src && link.runeGated))
   | .playedFromBanished => s.playedCardFromBanished src
+  | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal src
   | .hitWithWeaponThisChain subtype =>
     s.combat.any fun chain => chain.links.any fun link =>
       link.attacker == ctrl && link.hitWeaponSubtypes.contains subtype
@@ -1994,6 +2009,21 @@ def revealedDeckTop (s : GameState) (player : PlayerId) : Option (ObjId × CardD
   let card ← s.cardDefOf? id
   some (id, card)
 
+/-- Look up the most recent public declaration for this exact source. -/
+def chosenChainCardName (s : GameState) (src : ObjId) : Option String :=
+  s.activeEffects.reverse.findSome? fun effect =>
+    match effect.target, effect.op with
+    | .obj id, .chosenCardName name => if id == src then some name else none
+    | _, _ => none
+
+/-- Include the first card that fails the name test, then stop (CR 8.5.1). -/
+def namedBanishPrefix (s : GameState) (player : PlayerId) (source : ObjId) : List ObjId :=
+  let deck := s.zone (.player player .deck)
+  let name := chosenChainCardName s source
+  let hasName (id : ObjId) := name.any fun named =>
+    (s.objectFace? id).any (fun face => face.names.contains named)
+  deck.take ((deck.takeWhile hasName).length + 1)
+
 /-- The revealed top card eligible for a named-card banishment (CR 8.5.1). -/
 def banishMatchingDeckTop (s : GameState) (player : PlayerId) (name : String) : List ObjId :=
   (revealedDeckTop s player).toList.filterMap fun (id, _) =>
@@ -2209,6 +2239,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let choices := names.map fun name => Effect.prim (.openBoosters (some name))
     if choices.isEmpty then (s, [], [])
     else (s, [], [.chooseModal ctrl src false env choices])
+  | .nameCardForChain none =>
+    let choices := (knownCardNames s).map fun name => Effect.prim (.nameCardForChain (some name))
+    if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
+  | .nameCardForChain (some name) =>
+    if !(knownCardNames s).contains name then (s, [], []) else
+    let effect : ContinuousEffect := {
+      id := s.nextTimestamp, source := src, controller := ctrl, target := .obj src,
+      op := .chosenCardName name, duration := .thisCombatChain, timestamp := ⟨s.nextTimestamp⟩ }
+    let record := if (s.zone .combatChain).contains src then
+        { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+      else s
+    (record, [.namedCard ctrl name], [])
+  | .banishThroughFirstOtherName pref =>
+    let player := evalPlayerRef s ctrl pref
+    let (after, events) := banishManyObjs s ctrl false (namedBanishPrefix s player src)
+    (after, events, [])
   | .restrictNamedCard none =>
     let choices := (knownCardNames s).map fun name => Effect.prim (.restrictNamedCard (some name))
     if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
@@ -2455,6 +2501,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .clash opposing award =>
     let (reveals, continuation) := clashResolution s ctrl (evalPlayerRef s ctrl opposing) src award
     (s, reveals, continuation)
+  | .destroySelfAtEndPhase =>
+    let delayed : DelayedTrigger := {
+      id := s.nextTimestamp, controller := ctrl, source := src
+      sourceLki := some (captureLki s src ctrl), watch := .phase .endPhase, effect := .prim (.destroy .self_) }
+    ({ s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .cure scope award =>
     (s, [], [cureSelectionFrame s ctrl src scope award []])
   | .selectCure award selected =>
@@ -2507,6 +2558,23 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match livingPermanent? s src with
     | none => (s, [], [])
     | some (_, life) => (updateSingleObject s src (·.addDecayCounter life), [], [])
+  | .transferPermanent previous next filter drawIfUnchanged chosen =>
+    let giving := evalPlayerRef s ctrl previous
+    let receiving := evalPlayerRef s ctrl next
+    let candidates := transferCandidates s giving receiving filter
+    let fallback := if drawIfUnchanged then [Frame.draw ctrl 1] else []
+    match chosen with
+    | none =>
+      let modes := candidates.map fun id =>
+        Effect.prim (.transferPermanent (.seated giving) (.seated receiving) filter drawIfUnchanged (some id))
+      (s, [], if modes.isEmpty then fallback else [.chooseModal ctrl src false env modes])
+    | some id =>
+      if !candidates.contains id then (s, [], fallback) else
+      match moveObj s id (.player receiving .permanent) with
+      | none => (s, [], fallback)
+      | some (moved, current) =>
+        let transferred := updateSingleObject moved current (fun object => { object with controller := receiving })
+        (transferred, [.changedControl current giving receiving], [])
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -3080,6 +3148,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     (execPrim s ctrl src env p).1.config = s.config ∧
     (execPrim s ctrl src env p).1.playRollback = s.playRollback := by
   cases p with
+  | nameCardForChain name =>
+    unfold execPrim; cases name <;> dsimp only
+    · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+          GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | banishThroughFirstOtherName pref =>
+    exact banishManyObjs_inv ctrl false (namedBanishPrefix s (evalPlayerRef s ctrl pref) src) hwf hok
   | restrictNamedCard name =>
     cases name <;> (unfold execPrim; dsimp only; split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -3094,6 +3171,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | destroySelfAtEndPhase =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
     dsimp only
@@ -3279,6 +3359,30 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       have preserved : (updateSingleObject s src age).physIds.Perm s.physIds := by rw [hp]
       exact ⟨updateSingleObject_wf hwf src age, updateSingleObject_ownerOk hok src (fun _ => rfl),
         preserved, unchanged.1, unchanged.2⟩
+  | transferPermanent previous next filter drawIfUnchanged chosen =>
+    unfold execPrim
+    dsimp only
+    cases chosen with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some target =>
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · cases hm : moveObj s target (.player (evalPlayerRef s ctrl next) .permanent) with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some outcome =>
+          obtain ⟨moved, current⟩ := outcome
+          dsimp only
+          let transfer := fun object : Object => { object with controller := evalPlayerRef s ctrl next }
+          have fields := moveObj_config_rollback hm
+          have unchanged := updateSingleObject_meta moved current transfer
+          refine ⟨updateSingleObject_wf (moveObj_wf hwf hm) current transfer,
+            updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) current (f := transfer) (fun _ => rfl),
+            ?_, unchanged.1.trans fields.1, unchanged.2.trans fields.2⟩
+          have preserved := moveObj_physIds hwf hm
+          change (updateSingleObject moved current transfer).physIds.Perm s.physIds
+          rw [updateSingleObject_physIds moved current (f := transfer) (fun _ => rfl)]
+          exact preserved
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -3718,6 +3822,15 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (execPrim s ctrl src env p).1.tournament = s.tournament ∧
     ((execPrim s ctrl src env p).1.result = none → s.result = none) := by
   cases p with
+  | nameCardForChain name =>
+    unfold execPrim; cases name <;> dsimp only
+    · split <;> exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · split <;> exact ⟨rfl, rfl, id⟩
+  | banishThroughFirstOtherName pref =>
+    have h := banishManyObjs_ttr ctrl false (namedBanishPrefix s (evalPlayerRef s ctrl pref) src) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | restrictNamedCard name =>
     cases name <;> (unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩)
   | gainAP _ _ =>
@@ -3726,7 +3839,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
-  | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
@@ -3869,6 +3982,23 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       dsimp only
       unfold updateSingleObject
       cases s.objects[src.n]? <;> exact ⟨rfl, rfl, id⟩
+  | transferPermanent previous next filter drawIfUnchanged chosen =>
+    unfold execPrim
+    dsimp only
+    cases chosen with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some target =>
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · cases hm : moveObj s target (.player (evalPlayerRef s ctrl next) .permanent) with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some outcome =>
+          obtain ⟨moved, current⟩ := outcome
+          dsimp only
+          have fields := moveObj_ttr_core hm
+          unfold updateSingleObject
+          split <;> exact ⟨fields.1, fields.2.1, fun unchanged => fields.2.2 ▸ unchanged⟩
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -4351,6 +4481,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .modifyCost d =>
         if 0 ≤ d then some (.addCostRes d.toNat) else some (.subCostRes (-d).toNat)
       | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
+      | .discountPlayAttackingInfectedHero filter amount => some (.discountPlayAttackingInfectedHero filter amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
@@ -4361,6 +4492,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
+      | .nextPlayedCardBasePower power =>
+        match scope with
+        | .nextCardPlayed _ => some (.setBasePower power)
+        | _ => none
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
       | .nonBlockDefenseLimit maximum =>
@@ -4404,7 +4539,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .addCostRes _
         | .nextCardPlayed filter, .subCostRes _
         | .nextCardPlayed filter, .grantKeyword _
-        | .nextCardPlayed filter, .grantAttackAbility _ => .nextAttackCard filter
+        | .nextCardPlayed filter, .grantAttackAbility _
+        | .nextCardPlayed filter, .nextPlayedCardSupertype _
+        | .nextCardPlayed filter, .setBasePower _ => .nextAttackCard filter
         | .nextAttackWithCost kind, .addPower _ => .nextAttackWithCost kind
         | .nextAttack filter, .addPower _
         | .nextAttack filter, .grantKeyword _
@@ -4430,6 +4567,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           | some (ObjectKind.attackProxy weapon _) => .obj weapon
           | _ => .objects []
         | .player player, .addCostRes _
+        | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
         | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _
@@ -4445,7 +4583,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           .matchingControlledCard (evalPlayerRef s ctrl player) filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
         | .paidAttack id, _ => .obj id
-        | .obj (.declared id), .grantAttackAbility _ => .obj id
+        | .obj (.declared id), .addPower _ =>
+          if s.locate id == some .stack then .playTrackedCard id else .obj id
+        | .obj (.declared id), .grantAttackAbility _ | .obj (.declared id), .addDefense _ => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
         | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _ =>

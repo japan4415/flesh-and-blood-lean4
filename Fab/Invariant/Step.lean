@@ -388,8 +388,12 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
     obtain ⟨⟨destroyed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     have paid := destroySelectedCostPermanents_preserves hwf hok hrb hpay
-    exact paid.trans (queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk spent
-      (before := some s))
+    let cures := if payment.cureController.isSome then curedEvents s destroyed selected else []
+    have queued : StepPreserves destroyed
+        (queueRuleEventTriggers destroyed (spent ++ cures) (before := some s)) :=
+      queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk (spent ++ cures)
+        (before := some s)
+    exact paid.trans queued
 
 set_option maxHeartbeats 600000 in
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -402,16 +406,36 @@ private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok
     GameState.RollbackOk.of_none rfl, List.Perm.refl s.physIds, rfl⟩
 
 set_option maxHeartbeats 1200000 in
+private theorem payActivationBottom_preserves {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payActivationBottom s p layerId payment = some (s', events)) :
+    StepPreserves s s' := by
+  unfold payActivationBottom at h
+  split at h
+  · cases h
+    exact StepPreserves.refl hwf hok hrb
+  · obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
+    dsimp only at h
+    split at h
+    · cases h
+    · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      exact moveObj_preserves hwf hok hrb hm
+
+set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (h : finishPaidActivation s p layerId payment rest = some (s', es)) : StepPreserves s s' := by
   unfold finishPaidActivation at h
+  obtain ⟨⟨handPaid, handEvents⟩, hhand, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
-  have first := payActivationSource_preserves hwf hok hrb hsource
+  have hand := payActivationBottom_preserves hwf hok hrb hhand
+  have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
   have hp := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
@@ -571,6 +595,10 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
     StepPreserves s s' := by
   cases cost with
+  | bottomForActivation _ =>
+    unfold paySelectedHandCardCost at h
+    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+    exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   | putOnDeck position =>
     unfold paySelectedHandCardCost at h
     cases hm : moveObj s id (.player p .deck) position false with
@@ -1439,8 +1467,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- playPayCost
-    split at h
-    · rename_i s1 hspend
+    rename_i p layerId _ _ cost _ _
+    dsimp only at h
+    generalize hspend : spendAssetCost s p (attackRecipientPaymentCost s p layerId cost) = outcome at h
+    cases outcome with
+    | some s1 =>
       obtain ⟨hp1, _⟩ := spendAssetCost_preserves hwf hok hrb hspend
       dsimp only at h
       split at h
@@ -1506,7 +1537,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                           exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
                         · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                           exact rollbackPlay_preserves hwf hok hrb _
-    · split at h
+    | none =>
+      dsimp only at h
+      split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -2833,6 +2866,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           have hmem := hcan.1
           unfold paySelectedHandCardCost
           cases cost with
+          | bottomForActivation _ => rfl
           | putOnDeck position =>
             dsimp only
             have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem

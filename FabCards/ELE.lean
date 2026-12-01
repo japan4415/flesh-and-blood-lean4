@@ -693,9 +693,36 @@ def ELE_164_Y : CardDef := { chillToTheBone ELE_164_Y_meta 2 with status := .ful
 /-- Chill to the Bone, blue. -/
 def ELE_165_B : CardDef := { chillToTheBone ELE_165_B_meta 1 with status := .full }
 
+/-- Polar Blast offers the declared opponent payment and independently rewards arsenal origin. -/
+def polarBlast (base : CardDef) (resources : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .opposingHero }]
+    body := .seqL [
+      .unlessPayResources (.ownerOfSlot 0) resources
+        (.grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn),
+      .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
+
+/-- Polar Blast, red. -/
+def ELE_166_R : CardDef := { polarBlast ELE_166_R_meta 3 with status := .full }
+
+/-- Polar Blast, yellow. -/
+def ELE_167_Y : CardDef := { polarBlast ELE_167_Y_meta 2 with status := .full }
+
+/-- Polar Blast, blue. -/
+def ELE_168_B : CardDef := { polarBlast ELE_168_B_meta 1 with status := .full }
+
+/-- Sutcliffe's Suede Hides spend one resource after the controller played a non-attack action. -/
+def ELE_225 : CardDef := { WTR.draftCard ELE_225_meta [
+    .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }]
+      (some .nonAttackActionPlayedThisTurn) false {
+        targets := [{ kind := .attackAction }]
+        body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
+  with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_166_R, ELE_167_Y, ELE_168_B, ELE_225,
   ELE_151_R,ELE_152_Y,ELE_153_B,ELE_163_R,ELE_164_Y,ELE_165_B,
   ELE_203,
   ELE_119_R, ELE_120_Y, ELE_121_B,
