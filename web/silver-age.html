@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="/silver-age.css">
     <script type="module" src="/draft.js"></script>
   </head>
-  <body>
+  <body class="silver-age-page">
     <header class="site-header">
       <div class="frame header-inner">
         <a href="/">パック開封</a>
@@ -29,6 +29,7 @@
             <p id="duel-seats"></p>
           </div>
           <p id="duel-status" role="status" tabindex="-1"></p>
+          <a class="silver-connection" href="#silver-room">ルーム情報</a>
         </header>
         <div class="duel-layout">
           <div id="duel-board"></div>
@@ -52,10 +53,11 @@
           <div id="duel-inspect-image"></div>
         </dialog>
       </section>
-      <section class="draft-panel" aria-label="ルーム操作">
+      <section id="silver-room" class="draft-panel" aria-label="ルーム操作">
         <div class="draft-summary">
           <h2>ルーム</h2>
           <p id="connection-count" role="status">0 / 1 接続</p>
+          <a class="silver-return" href="#duel">対戦画面に戻る</a>
         </div>
         <div class="draft-actions">
           <button id="enter" type="button">ルームを作成</button>

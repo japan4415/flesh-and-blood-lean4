@@ -91,6 +91,9 @@ export function createSilverAgePlay({ session, connected, lock, send }) {
         ? `${ownStatus()} · ${other && guestDeck?.id === other.id ? "相手のデッキを登録済み" : "相手のデッキを待っています"}`
         : ownStatus();
     if (ready.textContent !== status) ready.textContent = status;
+    const heroName = catalog?.[registeredHero]?.name;
+    const title = heroName ? `${heroName} | Silver Age` : "Silver Age | オンライン対戦";
+    if (document.title !== title) document.title = title;
     board.show(view, !other, waiting);
   }
 

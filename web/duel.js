@@ -30,6 +30,9 @@ const equipment = ["head", "chest", "arms", "legs", "weapon"];
 const battlefield = ["hero", "permanent", "arsenal"];
 const piles = ["deck", "graveyard", "pitch", "banished", "soul"];
 const primaryActions = ["ready", "pass", "defendDone", "confirm", "skipArsenal"];
+const tablePriorityActions = new Set(["pass", "defendDone"]);
+const directCardActions = new Set(["play", "instant", "play-left", "play-right", "meld", "attack", "defend",
+  "pitch", "arsenal", "pitchReturn", "objectTarget", "weaponTarget", "graveTarget"]);
 
 export function decodeDuel(data) {
   if (!data || !Number.isSafeInteger(data.seat) || data.seat < 1 || data.seat > 8 ||
@@ -92,6 +95,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
   let confirming;
   let selectedCard;
   let previewedId;
+  let loadoutPane = "equipment";
 
   function cardInfo(id) {
     return Object.hasOwn(catalog, id) ? catalog[id] : { name: id, number: id };
@@ -111,7 +115,9 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     submit(choice);
   }
 
-  function showPreview(id = selectedCard?.card) {
+  function showPreview(id = selectedCard?.card ?? (standalone
+    ? (current?.board?.zones?.stack?.cards[0] ?? current?.board?.zones?.chain?.cards[0])?.card
+    : undefined)) {
     if (id === previewedId) return;
     previewedId = id;
     const card = id && id !== "?" ? cardInfo(id) : undefined;
@@ -149,6 +155,23 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
 
   function renderControls() {
     const board = current.board;
+    const priority = grid.querySelector(".duel-priority");
+    const priorityMoves = priority && confirming === undefined
+      ? board.actions.filter(({ action }) => tablePriorityActions.has(action)) : [];
+    if (priority) {
+      priority.replaceChildren(...priorityMoves.map((move, index) => {
+        const control = actionButton(move);
+        control.dataset.primary = "";
+        if (index === 0) {
+          control.setAttribute("aria-keyshortcuts", "Space");
+          control.setAttribute("aria-label", control.textContent);
+        }
+        return control;
+      }));
+      if (!priorityMoves.length && board.acting !== "-" && confirming === undefined) {
+        priority.append(node("span", board.acting === side() ? "選択待ち" : "相手が操作中", "duel-priority-label"));
+      }
+    }
     if (confirming !== undefined) {
       const back = button("戻る", "back", () => {
         confirming = undefined;
@@ -165,7 +188,8 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         return value.cards.map(({ id }) => id);
       }));
       present.delete("-");
-      const general = board.actions.filter((move) => !present.has(move.object));
+      const general = board.actions.filter((move) => !present.has(move.object) &&
+        !(priority && tablePriorityActions.has(move.action)));
       const options = selectedCard ? board.actions.filter((move) => move.object === selectedCard.id) : [];
       const groups = [];
       if (selectedCard) {
@@ -178,7 +202,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         if (visible) actions.append(button("カード詳細", "inspect", () => openInspector(card)));
         selection.append(title, actions);
         groups.push(selection);
-      } else if (board.phase !== "setup" && general.length < board.actions.length) {
+      } else if (!standalone && board.phase !== "setup" && general.length < board.actions.length) {
         groups.push(node("p", "金色の枠が付いたカードを選んで操作します。", "duel-action-hint"));
       }
       const isMatchOption = (move) => move.action === "concede" || move.action === "offerDraw";
@@ -231,12 +255,25 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     if (keyboard) controls.querySelector(".duel-selection button:not(:disabled)")?.focus({ preventScroll: true });
   }
 
-  controls.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !selectedCard) return;
+  (standalone ? panel : controls).addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !selectedCard || inspect.open) return;
     const { opener } = selectedCard;
     selectCard(selectedCard.id, selectedCard.card, opener, false);
     opener.focus({ preventScroll: true });
   });
+
+  if (standalone) {
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== " " || event.repeat || event.defaultPrevented || event.altKey ||
+          event.ctrlKey || event.metaKey || event.shiftKey || panel.hidden || inspect.open ||
+          confirming !== undefined ||
+          event.target.closest?.("button, a, summary, input, textarea, select, [contenteditable]")) return;
+      const priority = grid.querySelector(".duel-priority button:not(:disabled)");
+      if (!priority) return;
+      event.preventDefault();
+      priority.click();
+    });
+  }
 
   function zone(key, expanded, fold = false) {
     const board = current.board;
@@ -264,30 +301,43 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       section.append(backs);
       return section;
     }
+    if (standalone && board.phase !== "setup" && name === "deck" && area.count) {
+      const back = node("div", "", "duel-deck-back");
+      back.setAttribute("aria-hidden", "true");
+      section.append(back);
+    }
     if (!hasCards) return section;
     const cards = node("ul", "", "duel-cards");
-    for (const { id, card } of area.cards) {
+    for (const [index, { id, card }] of area.cards.entries()) {
       const entry = node("li");
+      if (standalone && key === "self.hand") {
+        entry.style.setProperty("--hand-angle", `${Math.max(-3, Math.min(3, index - (area.cards.length - 1) / 2)) * 2}deg`);
+      }
       const visible = card && card !== "?";
-      const media = visible ? cardMedia(cardInfo(card), name !== "hand" && name !== "hero")
+      const media = visible ? cardMedia(cardInfo(card), !standalone && name !== "hand" && name !== "hero")
         : node("div", card === "?" ? "効果" : "", card === "?" ? "card-media" : "card-media duel-back");
       media.setAttribute("aria-hidden", "true");
       const available = id === "-" ? [] : board.actions.filter((move) => move.object === id);
       const selectable = available.length > 0 && board.phase !== "setup";
+      const direct = standalone && selectable && available.length === 1 && directCardActions.has(available[0].action)
+        ? available[0] : undefined;
       const cardName = visible ? cardInfo(card).name : card === "?" ? "効果" : "裏向き";
       const face = selectable || visible
         ? button("", selectable ? "selectCard" : "inspect", (event) => {
-            if (selectable) selectCard(id, card, face, event.detail === 0);
+            if (direct) send({ index: direct.index });
+            else if (selectable) selectCard(id, card, face, event.detail === 0);
             else openInspector(card);
           })
         : node("div");
       face.className = "duel-card";
-      if (selectable) face.setAttribute("aria-pressed", String(selectedCard?.id === id));
+      if (selectable) face.dataset.playable = "";
+      if (selectable && !direct) face.setAttribute("aria-pressed", String(selectedCard?.id === id));
       face.append(media);
       if (visible) face.append(node("span", cardName, "duel-card-name"));
       if (!visible && !selectable) face.append(node("span", cardName, "duel-visually-hidden"));
-      if (face.tagName === "BUTTON") face.title = cardName;
-      if (selectable) face.setAttribute("aria-label", `${cardName}の操作を選ぶ`);
+      if (face.tagName === "BUTTON") face.title = direct ? `${cardName} · ${actionLabels[direct.action]}` : cardName;
+      if (direct) face.setAttribute("aria-label", face.title);
+      else if (selectable) face.setAttribute("aria-label", `${cardName}の操作を選ぶ`);
       if (visible && board.phase !== "setup") {
         face.addEventListener("pointerenter", (event) => {
           if (event.pointerType === "mouse") showPreview(card);
@@ -297,12 +347,40 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         face.addEventListener("blur", () => showPreview());
       }
       entry.append(face);
+      if (standalone && selectable && visible) {
+        const detail = button("詳細", "inspect", () => openInspector(card));
+        detail.className = "duel-card-detail";
+        detail.setAttribute("aria-label", `${cardName}の詳細`);
+        entry.append(detail);
+      }
       if (available.length && board.phase === "setup") {
         const choices = node("div", "", "duel-card-actions draft-actions");
         choices.append(...available.map((move) => actionButton(move)));
         entry.append(choices);
       }
+      if (standalone && key === "self.inventory") {
+        const types = cardInfo(card).types ?? [];
+        const equipmentCard = types.includes("Equipment") || types.includes("Weapon");
+        entry.toggleAttribute("data-equip-card", equipmentCard || available.some((move) => move.action === "equip"));
+        entry.toggleAttribute("data-deck-card", !equipmentCard || available.some((move) => move.action === "deck"));
+      }
       cards.append(entry);
+    }
+    if (standalone && key === "self.inventory") {
+      const modes = node("div", "", "silver-loadout-tabs");
+      modes.setAttribute("role", "group");
+      modes.setAttribute("aria-label", "登録カードの表示");
+      for (const [pane, name] of [["equipment", "装備"], ["deck", "開始デッキ"]]) {
+        const tab = button(name, "loadoutTab", () => {
+          loadoutPane = pane;
+          for (const child of modes.children) child.setAttribute("aria-pressed", String(child === tab));
+          cards.dataset.cards = pane;
+        });
+        tab.setAttribute("aria-pressed", String(loadoutPane === pane));
+        modes.append(tab);
+      }
+      cards.dataset.cards = loadoutPane;
+      section.append(modes);
     }
     section.append(cards);
     return section;
@@ -345,8 +423,11 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     const gear = node("div", "", "duel-gear");
     const center = node("div", "", "duel-battlefield");
     const storage = node("div", "", "duel-piles");
-    gear.append(...equipment.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
-    center.append(...battlefield.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
+    const table = standalone && board.phase !== "setup";
+    gear.append(...equipment.filter((key) => !table || key !== "weapon")
+      .map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
+    const middle = table ? ["hero", "weapon", "arsenal", "permanent"] : battlefield;
+    center.append(...middle.map((key) => zone(`${who}.${key}`, expanded)).filter(Boolean));
     storage.append(...piles.map((key) => zone(`${who}.${key}`, expanded, true)).filter(Boolean));
     field.append(gear, center, storage);
     section.append(header);
@@ -372,6 +453,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     slots.append(...["chain", "stack"].map((key) => zone(key, expanded)).filter(Boolean));
     if (header.childElementCount) arena.append(header);
     arena.append(slots);
+    if (standalone && board.phase !== "setup") arena.append(node("div", "", "duel-priority"));
     return arena;
   }
 
@@ -440,6 +522,9 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
   return {
     show(data, stopped, waiting) {
       const opened = Boolean(data && !current);
+      const enteredTable = standalone && data?.board?.phase && data.board.phase !== "setup" &&
+        (!current?.board?.phase || current.board.phase === "setup");
+      if (opened) loadoutPane = "equipment";
       const changed = data?.seat !== current?.seat || data?.revision !== current?.revision ||
         data?.selected !== current?.selected || data?.round !== current?.round;
       const advanceFocus = changed && !inspect.open &&
@@ -458,7 +543,10 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       if (changed && data) draw();
       setDisabled();
       updateStatus();
-      if (opened) status.focus();
+      if (enteredTable) {
+        panel.scrollIntoView({ block: "start" });
+        status.focus({ preventScroll: true });
+      } else if (opened) status.focus();
       else if (advanceFocus && data) status.focus({ preventScroll: true });
     },
     setCatalog(data) {
