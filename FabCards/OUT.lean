@@ -405,8 +405,27 @@ def OUT_211_Y : CardDef :=
 def OUT_212_B : CardDef :=
   { powerAgainstActionDefense OUT_212_B_meta (-2) with status := .full }
 
+/-- The next Stealth attack card played on this chain gains one power. -/
+def prowl (base : CardDef) : CardDef :=
+  let qualifying : CardFilter := { types := [.action], subtypes := [.attack], keywords := [.stealth] }
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .grant (.nextCardPlayed qualifying) (.addPower (.const 1)) .thisCombatChain }]
+
+/-- Prowl, red. -/
+def OUT_033_R : CardDef :=
+  { prowl OUT_033_R_meta with status := .full }
+
+/-- Prowl, yellow. -/
+def OUT_034_Y : CardDef :=
+  { prowl OUT_034_Y_meta with status := .full }
+
+/-- Prowl, blue. -/
+def OUT_035_B : CardDef :=
+  { prowl OUT_035_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_033_R, OUT_034_Y, OUT_035_B,
   OUT_207_R, OUT_208_Y, OUT_209_B, OUT_210_R, OUT_211_Y, OUT_212_B,
   OUT_030_R, OUT_031_Y, OUT_032_B, OUT_121_R, OUT_122_Y, OUT_123_B,
   OUT_115_R, OUT_116_Y, OUT_117_B,

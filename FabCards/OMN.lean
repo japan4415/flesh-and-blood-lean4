@@ -416,9 +416,68 @@ def OMN_147_Y : CardDef :=
   { WTR.draftCard OMN_147_Y_meta [.triggered .onDefend false none none {
     body := .mayPayResources .controller 1 (.prim (.createToken .controller OMN_203.id 1)) }] with status := .full }
 
+/-- Pitching Voltaris queues creation of one Lightning Flow. -/
+def OMN_000_B : CardDef :=
+  { WTR.draftCard OMN_000_B_meta [.triggered .onPitch false none none {
+      body := .prim (.createToken .controller OMN_203.id 1) }] with status := .full }
+
+/-- Elliptical Conflux leaves an Embodiment of Lightning. -/
+def OMN_034_Y : CardDef :=
+  { wardDeparture OMN_034_Y_meta ELE.ELE_110.id with status := .full }
+
+/-- Nourishing Glow gains one life when it enters the arena. -/
+def OMN_038_B : CardDef :=
+  { WTR.draftCard OMN_038_B_meta [.triggered .onEnterArena false none none {
+      body := .prim (.gainLife .controller (.const 1)) }] with status := .full }
+
+/-- Pay two resources, tap Aurora and sacrifice a Lightning Flow to make an Embodiment. -/
+def auroraEmbodiment (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false { resources := 2 }
+    [{ cost := .tapSource }, { cost := .destroyPermanent lightningFlowFilter 1 }] none false {
+      body := .prim (.createToken .controller ELE.ELE_110.id 1) }]
+
+/-- Aurora, Legacy of Tempest. -/
+def OMN_047 : CardDef := { auroraEmbodiment OMN_047_meta with status := .full }
+
+/-- Aurora, Emissary of Lightning. -/
+def OMN_048 : CardDef := { auroraEmbodiment OMN_048_meta with status := .full }
+
+/-- Deal four arcane damage to the declared living target. Starfall also leaves a Lightning Flow. -/
+def lightningOverload (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .livingCard }]
+    body := .seqL [
+      .prim (.dealDamageToLiving .arcane (.slot 0) (.const 4)),
+      .ifThen .instantEnteredGraveyardThisTurn (.prim (.createToken .controller OMN_203.id 1)) .nop ] })
+
+/-- Lightning Overload, red. -/
+def OMN_115_R : CardDef := { lightningOverload OMN_115_R_meta with status := .full }
+
+/-- Lightning Overload, yellow. -/
+def OMN_116_Y : CardDef := { lightningOverload OMN_116_Y_meta with status := .full }
+
+/-- Lightning Overload, blue. -/
+def OMN_117_B : CardDef := { lightningOverload OMN_117_B_meta with status := .full }
+
+/-- Tap the Third Eye and sacrifice a Ponder to draw a card. -/
+def OMN_140 : CardDef :=
+  let ponder : CardFilter := { nameIn := ["Ponder"] }
+  { WTR.draftCard OMN_140_meta [.activated .instant false { resources := 1 }
+      [{ cost := .tapSource }, { cost := .destroyPermanent ponder 1 }] none false {
+        body := .prim (.draw .controller (.const 1)) }] with status := .full }
+
+/-- Sigil of Astral Flow expires at its controller's action phase and rewards any arena departure. -/
+def OMN_199_B : CardDef :=
+  { WTR.draftCard OMN_199_B_meta [
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) },
+      .triggered .onLeaveArena false none none { body := .prim (.createToken .controller OMN_203.id 1) } ]
+    with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+    OMN_000_B, OMN_034_Y, OMN_038_B, OMN_047, OMN_048,
+    OMN_115_R, OMN_116_Y, OMN_117_B, OMN_140, OMN_199_B,
   OMN_147_Y,
     OMN_137_R, OMN_138_Y, OMN_139_B, OMN_196_R, OMN_197_Y, OMN_198_B,
     OMN_103_R, OMN_104_Y, OMN_105_B,

@@ -244,8 +244,26 @@ def EVO_178_Y : CardDef := { DYN.boostBanishedLoadDriver EVO_178_Y_meta with sta
 /-- Big Bertha, blue. -/
 def EVO_179_B : CardDef := { DYN.boostBanishedLoadDriver EVO_179_B_meta with status := .full }
 
+/-- This Block gains two defense against an attack with Overpower. -/
+def tekloneticForceField (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered (.onDefendAttack (.attackKeyword .overpower)) false none none {
+    body := .grant .self_ (.addDefense (.const 2)) .thisChainLink }]
+
+/-- Teklonetic Force Field, red. -/
+def EVO_231_R : CardDef :=
+  { tekloneticForceField EVO_231_R_meta with status := .full }
+
+/-- Teklonetic Force Field, yellow. -/
+def EVO_232_Y : CardDef :=
+  { tekloneticForceField EVO_232_Y_meta with status := .full }
+
+/-- Teklonetic Force Field, blue. -/
+def EVO_233_B : CardDef :=
+  { tekloneticForceField EVO_233_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_231_R, EVO_232_Y, EVO_233_B,
   EVO_147_R, EVO_148_Y, EVO_149_B, EVO_177_R, EVO_178_Y, EVO_179_B, EVO_183_R, EVO_184_Y, EVO_185_B,
   EVO_154_R, EVO_192_R, EVO_193_Y, EVO_194_B, EVO_195_R, EVO_196_Y,
   EVO_197_B, EVO_204_R, EVO_205_Y, EVO_206_B, EVO_207_R, EVO_208_Y,

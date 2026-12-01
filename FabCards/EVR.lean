@@ -4,6 +4,7 @@ public import FabCards.EVR.Meta
 public import FabCards.MON.Meta
 public import FabCards.WTR
 public import FabCards.ELE.Meta
+public import FabCards.ARC
 
 @[expose] public section
 
@@ -269,9 +270,20 @@ def EVR_083_Y : CardDef :=
 def EVR_084_B : CardDef :=
   { rotaryRam EVR_084_B_meta 3 with status := .full }
 
+/-- Vexing Quillhand sacrifices itself to create two Runechants. -/
+def EVR_103 : CardDef :=
+  { WTR.draftCard EVR_103_meta [.activated .action false { actionPoints := 1, resources := 0 }
+    [{ cost := .destroySelf }] none true { body := .prim (.createToken .controller ARC.ARC_112.id 2) }] with status := .full }
+
+/-- Healing Potion sacrifices itself to gain two life. -/
+def EVR_183_B : CardDef :=
+  { WTR.draftCard EVR_183_B_meta [.activated .action false { actionPoints := 1, resources := 0 }
+    [{ cost := .destroySelf }] none true { body := .prim (.gainLife .controller (.const 2)) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_103, EVR_183_B,
   EVR_082_R, EVR_083_Y, EVR_084_B,
   EVR_147_R, EVR_148_Y, EVR_149_B,
   EVR_125_R, EVR_126_Y, EVR_127_B,

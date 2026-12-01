@@ -379,9 +379,31 @@ def SUP_075_B : CardDef :=
     body := .seqL [.prim (.destroy .self_), .prim (.createToken .controller SUP_239.id 1),
       .prim (.createToken .controller TCC.TCC_105.id 3)] }] with status := .full }
 
+/-- Create three copies of a token already controlled when the attack trigger resolves. -/
+def escalateToken (base token : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.controlledPermanentCountGe { nameIn := [token.front.name] } 1)
+      (.prim (.createToken .controller token.id 3)) .nop }]
+
+/-- Good Natured Brutality receives defense and a cheer when the hand is empty. -/
+def SUP_004_Y : CardDef :=
+  { WTR.draftCard SUP_004_Y_meta [.triggered .onDefend false none none {
+    body := .ifThen (.not_ (.zoneCountGe .controller .hand .any 1)) (.seqL [
+      .grant .self_ (.addDefense (.const 6)) .thisChainLink,
+      .prim (.crowdRespond (.player .controller) .cheer) ]) .nop }] with status := .full }
+
+/-- Escalate Order creates three Toughness tokens if its controller has one. -/
+def SUP_022_R : CardDef :=
+  { escalateToken SUP_022_R_meta SUP_241 with status := .full }
+
+/-- Escalate Violence creates three Might tokens if its controller has one. -/
+def SUP_084_B : CardDef :=
+  { escalateToken SUP_084_B_meta TCC.TCC_105 with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_004_Y, SUP_022_R, SUP_084_B,
   SUP_214, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,

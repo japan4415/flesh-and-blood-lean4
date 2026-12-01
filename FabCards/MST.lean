@@ -320,8 +320,60 @@ def MST_126_B : CardDef :=
   { desireAttack MST_126_B_meta [{ types := [.action], excludeSubtypes := [.attack] }] (.prim (.gainLife .controller (.const 1)))
     with status := .full }
 
+/-- Choose the stronger Chakra effect once its controller has transcended. -/
+def chakraEffect (withoutTranscend withTranscend : Effect) : Effect :=
+  .ifThen .transcendedThisTurn withTranscend withoutTranscend
+
+/-- Strengthen the targeted Assassin or Mystic attack action on this link. -/
+def tideChakra (base : CardDef) (amount : Nat) : CardDef :=
+  let filter : CardFilter := { anySupertypes := [.class_ .assassin, .talent .mystic] }
+  let buff (power : Nat) := Effect.grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackAction, filter }]
+    body := chakraEffect (buff amount) (buff (amount + 2)) })
+
+/-- Prevent a fixed amount of damage from the next event that would damage the hero. -/
+def moonChakra (base : CardDef) (amount : Nat) : CardDef :=
+  let shield (damage : Nat) := Effect.prim (.preventDamageOnce .controller (.const damage))
+  WTR.draftCard base [] (some { body := chakraEffect (shield amount) (shield (amount + 2)) })
+
+/-- Increase the power of the next Crouching Tiger the controller plays this turn. -/
+def windChakra (base : CardDef) (amount : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with nameIn := ["Crouching Tiger"] }
+  let buff (power : Nat) := Effect.grant (.nextCardPlayed filter) (.addPower (.const power)) .thisTurn
+  WTR.draftCard base [] (some { body := chakraEffect (buff amount) (buff (amount + 2)) })
+
+/-- Tide Chakra, red. -/
+def MST_011_R : CardDef := { tideChakra MST_011_R_meta 3 with status := .full }
+
+/-- Tide Chakra, yellow. -/
+def MST_012_Y : CardDef := { tideChakra MST_012_Y_meta 2 with status := .full }
+
+/-- Tide Chakra, blue. -/
+def MST_013_B : CardDef := { tideChakra MST_013_B_meta 1 with status := .full }
+
+/-- Moon Chakra, red. -/
+def MST_034_R : CardDef := { moonChakra MST_034_R_meta 3 with status := .full }
+
+/-- Moon Chakra, yellow. -/
+def MST_035_Y : CardDef := { moonChakra MST_035_Y_meta 2 with status := .full }
+
+/-- Moon Chakra, blue. -/
+def MST_036_B : CardDef := { moonChakra MST_036_B_meta 1 with status := .full }
+
+/-- Wind Chakra, red. -/
+def MST_054_R : CardDef := { windChakra MST_054_R_meta 3 with status := .full }
+
+/-- Wind Chakra, yellow. -/
+def MST_055_Y : CardDef := { windChakra MST_055_Y_meta 2 with status := .full }
+
+/-- Wind Chakra, blue. -/
+def MST_056_B : CardDef := { windChakra MST_056_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_011_R, MST_012_Y, MST_013_B, MST_034_R, MST_035_Y, MST_036_B,
+  MST_054_R, MST_055_Y, MST_056_B,
   MST_106_R, MST_107_Y, MST_108_B, MST_118_R, MST_119_Y, MST_120_B,
   MST_121_R, MST_122_Y, MST_123_B, MST_124_R, MST_125_Y, MST_126_B,
   MST_193_Y,

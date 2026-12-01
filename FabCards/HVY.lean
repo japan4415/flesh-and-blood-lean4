@@ -414,8 +414,15 @@ def HVY_049 : CardDef :=
 def HVY_198 : CardDef :=
   { WTR.draftCard HVY_198_meta [.static_ none .self_ .onlyDefendIfAttackerDrew] with status := .full }
 
+/-- Hearty Block can gain life if its controller controls Vigor. -/
+def HVY_181_R : CardDef :=
+  { WTR.draftCard HVY_181_R_meta [.triggered .onDefend false none none {
+    body := .ifThen (.controlledPermanentCountGe { nameIn := ["Vigor"] } 1)
+      (.prim (.gainLife .controller (.const 1))) .nop }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_181_R,
   HVY_049, HVY_198,
   HVY_146_R, HVY_147_Y, HVY_148_B, HVY_166_R, HVY_167_Y, HVY_168_B,
   HVY_183_R, HVY_184_Y, HVY_185_B,

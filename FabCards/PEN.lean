@@ -3,8 +3,10 @@ module
 public import FabCards.PEN.Meta
 public import FabCards.WTR
 public import FabCards.SUP
+public import FabCards.MON
 public import FabCards.ELE
 public import FabCards.DYN
+public import FabCards.ARC
 
 @[expose] public section
 
@@ -239,9 +241,15 @@ def PEN_116_B : CardDef := { painfulPremonition PEN_116_B_meta 1 with status := 
 def PEN_022_Y : CardDef :=
   { SUP.resolvingTokenPayment PEN_022_Y_meta .onDefend WTR.WTR_075.id with status := .full }
 
+/-- Grimoire of Fellingsong pays a resource and sacrifices itself for a Runechant. -/
+def PEN_092 : CardDef :=
+  { WTR.draftCard PEN_092_meta [.activated .instant false { resources := 1 }
+    [{ cost := .destroySelf }] none false { body := .prim (.createToken .controller ARC.ARC_112.id 1) }] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_092,
   PEN_022_Y,
     PEN_114_R, PEN_115_Y, PEN_116_B,
   PEN_243_R, PEN_244_Y, PEN_245_B,

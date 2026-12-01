@@ -416,8 +416,32 @@ def HNT_103_R : CardDef := { daggerFealty HNT_103_R_meta 2 with status := .full 
 /-- Endear Devotion gives three power and may generate Fealty through the chain condition. -/
 def HNT_104_R : CardDef := { daggerFealty HNT_104_R_meta 3 with status := .full }
 
+/-- Reward an attack made against a marked hero. -/
+def fealtyForMarked (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttackHero false none (some .attackingMarkedHero) {
+    body := .prim (.createToken .controller HNT_167.id 1) }]
+
+/-- For the Dracai creates Fealty when attacking a marked hero. -/
+def HNT_158_R : CardDef :=
+  { fealtyForMarked HNT_158_R_meta with status := .full }
+
+/-- For the Emperor creates Fealty when attacking a marked hero. -/
+def HNT_159_R : CardDef :=
+  { fealtyForMarked HNT_159_R_meta with status := .full }
+
+/-- For the Realm creates Fealty when attacking a marked hero. -/
+def HNT_160_R : CardDef :=
+  { fealtyForMarked HNT_160_R_meta with status := .full }
+
+/-- Thick Hide Hunter discards a random card when it attacks or defends. -/
+def HNT_246_Y : CardDef :=
+  { let effect : EffectDef := { body := .prim (.discardRandom .controller (.const 1)) }
+    WTR.draftCard HNT_246_Y_meta [.triggered .onAttack false none none effect,
+      .triggered .onDefend false none none effect] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_158_R, HNT_159_R, HNT_160_R, HNT_246_Y,
   HNT_192, HNT_193, HNT_194, HNT_195,
   HNT_216, HNT_217, HNT_218, HNT_219,
   HNT_223_Y,
