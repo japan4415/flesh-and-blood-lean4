@@ -3,7 +3,9 @@ module
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 import Fab.Rules.Advanced
+import FabCards.MON
 meta import Fab.Rules.Advanced
+meta import FabCards.MON
 
 /-! # Monarch Shadow attacks that interact with soul and banishment -/
 
@@ -27,47 +29,62 @@ private def strike (name : String) (power : Int) (cost : Nat) (defense : Int := 
     front := { name, types := [.action], subtypes := [.attack], power := some power
                cost := some { actionPoints := 1, resources := cost }, defense := some defense } }
 
--- MON206–MON208 banish the successful attack and optionally a selected card
+-- MON206–MON208 banish the successful attack and up to one selected card
 -- from the soul of the hero it hit.
-private def plunderScenario (power : Int) (hit choose hasSoul : Bool) : Option Bool := do
+private def plunderScenario (attack : CardDef) (hit hasSoul : Bool) (bonus : Int := 0)
+    (choose : Bool := true) : Option Bool := do
+  let power ← attack.front.power
   let blocker := strike "Test shadow plunder defender" 0 0 7
-  let base := strike "Test self-banishing hit" power 3
-  let (withSoul, selected) ← if hasSoul then do
-      let (placed, id) ← placeCard (table [blocker]) opponent .soul blocker
-      some (placed, some id)
-    else some (table [blocker], none)
-  let optional := selected.toList.map fun id =>
-    Effect.may (.prim (.banish (.declared id) false)) .nop
-  let effect := Effect.seqL (.prim (.banish .self_ false) :: optional)
-  let attack := { base with front := { base.front with
-    abilities := [.triggered .onHit false none none { body := effect }] } }
-  let (holding, card) ← placeInHand { withSoul with cards := ⟨[blocker, attack]⟩ } payer attack
+  let (holding, card) ← placeInHand (table [blocker, attack]) payer attack
   let (withOwnSoul, ownSoul) ← placeCard holding payer .soul blocker
-  let (ready, wall) ← placeInHand withOwnSoul opponent blocker
+  let (withSoul, eligible) ← if hasSoul then do
+      let (placed, first) ← placeCard withOwnSoul opponent .soul blocker
+      let (filled, last) ← placeCard placed opponent .soul blocker
+      some (filled, some (first, last))
+    else some (withOwnSoul, none)
+  let (ready, wall) ← placeInHand withSoul opponent blocker
   let defending ← runActions ready (play card :: (passBoth ++ passBoth))
   let link ← defending.combat.bind CombatChain.activeLink?
   let source ← link.attack
-  let guarded ← if hit then some defending
+  let powered := if bonus == 0 then defending else
+    applyChainLinkMod defending payer source [] (.obj .currentAttack) (.addPower (.const bonus)) .thisChainLink
+  let guarded ← if hit then some powered
     else runActions defending [⟨.player opponent, .defendCard wall⟩]
   let damaged ← combatDamage guarded
   let resolved ← if hit then do
       let [trigger] ← some damaged.pendingTriggers | none
       let stacked ← runActions damaged
         ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
-      if hasSoul then runActions stacked [⟨.player payer, .pickMay choose⟩] else some stacked
+      if let some (first, last) := eligible then
+        let choices := legalActions stacked
+        if choices.contains ⟨.player payer, .pickShuffleCard (some first)⟩ &&
+            choices.contains ⟨.player payer, .pickShuffleCard none⟩ &&
+            !choices.contains ⟨.player payer, .pickShuffleCard (some ownSoul)⟩ &&
+            !choices.contains ⟨.player opponent, .pickShuffleCard (some last)⟩ then
+          let selection := [⟨.player payer, .pickShuffleCard (some last)⟩].take (if choose then 1 else 0)
+          runActions stacked (selection ++ [⟨.player payer, .pickShuffleCard none⟩])
+        else none
+      else some stacked
     else some damaged
-  let remainingSoul := hasSoul && !(hit && choose)
+  let remainingSoul := eligible.toList.flatMap fun (first, last) =>
+    if hit && choose then [first] else [first, last]
   return (damaged.locate source) == some .combatChain &&
     (resolved.locate source).isNone == hit &&
     (resolved.zone (.player payer .banished)).length == (if hit then 1 else 0) &&
     (resolved.zone (.player payer .soul)) == [ownSoul] &&
-    resolved.lifeOf opponent == (if hit then 20 - power else 20) &&
-    (resolved.zone (.player opponent .soul)).length == (if remainingSoul then 1 else 0) &&
-    (resolved.zone (.player opponent .banished)).length == (if hit && choose && hasSoul then 1 else 0)
+    resolved.lifeOf opponent == (if hit then 20 - power - bonus else 20) &&
+    resolved.banishedSixPowerThisTurn.contains payer == (hit && decide (6 ≤ power + bonus)) &&
+    (resolved.zone (.player opponent .soul)).length == remainingSoul.length &&
+    remainingSoul.all (resolved.zone (.player opponent .soul)).contains &&
+    (resolved.zone (.player opponent .banished)).length == (if hit && hasSoul && choose then 1 else 0)
 
-#guard [7, 6, 5].all fun power =>
-  [true, false].all fun hit => [true, false].all fun choose => [true, false].all fun hasSoul =>
-    plunderScenario power hit choose hasSoul == some true
+#guard [FabCards.MON.MON_206_R, FabCards.MON.MON_207_Y, FabCards.MON.MON_208_B].all fun card =>
+  [true, false].all fun hit => [true, false].all fun hasSoul =>
+    plunderScenario card hit hasSoul == some true
+
+#guard plunderScenario FabCards.MON.MON_208_B true false 1 == some true
+#guard plunderScenario FabCards.MON.MON_207_Y true false (-1) == some true
+#guard plunderScenario FabCards.MON.MON_206_R true true 0 false == some true
 
 -- MON212–MON214 grant temporary permission to one face-up banished attack
 -- that meets the printed cost limit. Only a Light defender supplies the bonus.

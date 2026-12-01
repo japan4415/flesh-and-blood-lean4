@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.MON
 
 /-! # Monarch Runeblade targeted arcane attacks -/
 
@@ -159,13 +161,7 @@ private inductive PriorStrike where
 -- MON230 pays the demolition cost only after both kinds of action card
 -- have been played. A weapon attack alone does not meet that prerequisite.
 private def ironweaveScenario (strike : PriorStrike) (nonAttack fromBanished : Bool) : Option Bool := do
-  let chest : CardDef :=
-    { id := ⟨"simulation-resource-refund-equipment"⟩
-      front := { name := "Test Runeblade chest", types := [.equipment], subtypes := [.chest],
-                 defense := some 1, keywords := [.battleworn]
-                 abilities := [.activated .action false {} [{ cost := .destroySelf }]
-                   (some .attackAndNonAttackActionPlayedThisTurn) true
-                   { body := .prim (.gainResource .controller (.const 2)) }] } }
+  let chest := FabCards.MON.MON_230
   let attack : CardDef :=
     { id := ⟨"simulation-earlier-attack"⟩
       front := { name := "Test prior attack action", types := [.action], subtypes := [.attack],

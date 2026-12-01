@@ -441,14 +441,28 @@ private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
     obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
     split at h
     · cases h
-    · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-      have eq := congrArg Prod.fst (Option.some.inj h)
-      dsimp only at eq
-      subst s'
-      have before := moveObj_preserves hwf hok hrb hm
-      exact ⟨GameState.WF.congr before.wf rfl rfl rfl rfl,
-        GameState.OwnerOk.congr before.ownerOk rfl rfl,
-        before.rollbackOk, before.physIds, before.config⟩
+    · split at h
+      · have heq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at heq
+        subst s'
+        obtain ⟨hw, ho, hphys, hcfg, hr⟩ := discardManyObjs_inv p [id] hwf hok
+        let paid := discardManyObjs s p [id]
+        have paidOk : StepPreserves s paid.1 :=
+          ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hphys, hphys, hcfg⟩
+        let recorded := { paid.1 with
+          layerMeta := paid.1.layerMeta.insert layerId.n { info with activationHandCard := none } }
+        have recordedOk : StepPreserves paid.1 recorded :=
+          sameBoard_preserves paidOk.wf paidOk.ownerOk paidOk.rollbackOk rfl rfl rfl rfl rfl
+        exact paidOk.trans (recordedOk.trans (queueRuleEventTriggers_preserves
+          recordedOk.wf recordedOk.ownerOk recordedOk.rollbackOk paid.2 (before := some s)))
+      · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+        have eq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at eq
+        subst s'
+        have before := moveObj_preserves hwf hok hrb hm
+        exact ⟨GameState.WF.congr before.wf rfl rfl rfl rfl,
+          GameState.OwnerOk.congr before.ownerOk rfl rfl,
+          before.rollbackOk, before.physIds, before.config⟩
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
@@ -658,7 +672,11 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
       have movedOk := moveObj_preserves hwf hok hrb hm
-      exact movedOk.trans (finishPaidPlay_preserves_board movedOk.wf movedOk.ownerOk p layerId fromArsenal modeIdx rest)
+      let paid := recordTopDeckAdditionalCost moved p layerId
+      have recorded : StepPreserves moved paid :=
+        sameBoard_preserves movedOk.wf movedOk.ownerOk movedOk.rollbackOk rfl rfl rfl rfl rfl
+      exact movedOk.trans (recorded.trans
+        (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk p layerId fromArsenal modeIdx rest))
   | charge =>
     unfold paySelectedHandCardCost at h
     cases hm : moveObj s id (.player p .soul) .bottom false with

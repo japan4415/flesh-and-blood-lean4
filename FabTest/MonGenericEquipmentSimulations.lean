@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.MON
 
 /-! # Monarch generic equipment timing and costs -/
 
@@ -31,11 +33,9 @@ private def runEffect (s : GameState) (player : PlayerId) (source : ObjId) (effe
 -- MON238 credits a positive physical damage event either dealt or received.
 -- The instant can be activated even when another player is taking the turn.
 private def brocadeScenario (fromPayer physical prevented : Bool) : Option Bool := do
-  let hood := gear "Test damage-conditional instant equipment" .head
-    [.activated .instant false {} [{ cost := .destroySelf }] none false
-      { body := .prim (.gainResource .controller (.const 1)) }]
-  let base := (table [hood]).setPool payer { actionPoints := 1 }
-  let (ready, source) ← placeCard base payer .head hood
+  let chest := FabCards.MON.MON_238
+  let base := (table [chest]).setPool payer { actionPoints := 1 }
+  let (ready, source) ← placeCard base payer .chest chest
   let sourcePlayer := if fromPayer then payer else opponent
   let targetPlayer := if fromPayer then opponent else payer
   let staged := { ready with active := some sourcePlayer }
@@ -48,24 +48,24 @@ private def brocadeScenario (fromPayer physical prevented : Bool) : Option Bool 
     | .damageDealt target .physical amount => amount > 0 && (target == payer || sourcePlayer == payer)
     | _ => false
   let activate : Action := ⟨.player payer, .activateAbility source 0 none⟩
+  let (afterCleanup, _) ← microStep { damaged with pending := [.endTurnCleanup sourcePlayer] }
   let paid ← if qualifies then runActions damaged [activate] else some damaged
   let resolved ← if qualifies then runActions paid passBoth else some paid
-  return qualifies == (physical && !prevented) && (paid.poolOf payer).resources == 0 &&
+  return qualifies == (physical && !prevented) && (legalActions damaged).contains activate == qualifies &&
+    !(legalActions { afterCleanup with pending := [.priority payer 0] }).contains activate &&
+    (paid.poolOf payer).resources == 0 &&
     (resolved.poolOf payer).actionPoints == 1 &&
     (resolved.poolOf payer).resources == (if qualifies then 1 else 0) &&
-    (resolved.zone (.player payer .head)).isEmpty == qualifies &&
+    (resolved.zone (.player payer .chest)).isEmpty == qualifies &&
     (resolved.zone (.player payer .graveyard)).length == (if qualifies then 1 else 0)
 
 #guard [true, false].all fun source => [true, false].all fun physical => [true, false].all fun prevented =>
   brocadeScenario source physical prevented == some true
 
--- MON239 uses the printed threshold for each attack action this turn.
+-- MON239 uses the base-power threshold for each attacking card this turn.
 -- Weapon attacks and higher-base-power attacks receive nothing.
 private def hammerersScenario : Option Bool := do
-  let filter := { CardFilter.attackAction with maxPower := some 3 }
-  let modifier := Effect.grant (.allAttacks filter) (.addPower (.const 1)) .thisTurn
-  let gloves := gear "Test low-power attack equipment" .arms
-    [.activated .action false {} [{ cost := .destroySelf }] none true { body := modifier }]
+  let gloves := FabCards.MON.MON_239
   let small := strike "Test threshold attack" 3 true
   let big := strike "Test above-threshold attack" 4 true
   let weapon : CardDef :=
@@ -80,6 +80,7 @@ private def hammerersScenario : Option Bool := do
   let (ready, third) ← placeInHand withSecond payer small
   let used ← runActions ready [⟨.player payer, .activateAbility source 0 none⟩]
   let resolved ← runActions used passBoth
+  let idlePower := (resolved.characteristics first).bind (·.power)
   let readAttack (state : GameState) (start : Action) : Option (GameState × Nat) := do
     let defending ← runActions state (start :: (passBoth ++ passBoth))
     let link ← defending.combat.bind CombatChain.activeLink?
@@ -88,11 +89,24 @@ private def hammerersScenario : Option Bool := do
     return (next, linkAttackPower defending link)
   let (one, firstPower) ← readAttack resolved ⟨.player payer, .playCard first⟩
   let (two, secondPower) ← readAttack one ⟨.player payer, .playCard second⟩
+  let defendingBig ← runActions one (⟨.player payer, .playCard second⟩ :: (passBoth ++ passBoth))
+  let bigLink ← defendingBig.combat.bind CombatChain.activeLink?
+  let bigId ← bigLink.attack
+  let reduce : ContinuousEffect := {
+    id := defendingBig.nextTimestamp
+    source := bigId
+    controller := payer
+    target := .obj bigId
+    op := .setBasePower 2
+    timestamp := ⟨defendingBig.nextTimestamp⟩ }
+  let reduced := { defendingBig with activeEffects := reduce :: defendingBig.activeEffects }
   let (three, swordPower) ← readAttack two ⟨.player payer, .attackWeapon weaponId⟩
   let (four, thirdPower) ← readAttack three ⟨.player payer, .playCard third⟩
   let later ← readAttack (three.expireEffects .thisTurn) ⟨.player payer, .playCard third⟩
-  return (used.zone (.player payer .arms)).isEmpty && (used.poolOf payer).actionPoints == 3 &&
+  return idlePower == some 3 && (used.zone (.player payer .arms)).isEmpty &&
+    (used.poolOf payer).actionPoints == 3 &&
     (resolved.poolOf payer).actionPoints == 4 &&
+    linkAttackPower reduced bigLink == 3 &&
     [firstPower, secondPower, swordPower, thirdPower, later.2] == [4, 4, 2, 4, 3] &&
     four.lifeOf opponent == 16
 
