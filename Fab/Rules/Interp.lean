@@ -64,6 +64,32 @@ def effectSourceCounterCount (s : GameState) (source : ObjId) (kind : CounterKin
       | .layer original (some lki) _ _ => if original == source then lki.counterCount kind else 0
       | _ => 0) |>.getD 0
 
+/-- Map an IR `ZoneRef` for player `p` to a concrete `Zone`. -/
+def zoneOfRef (p : PlayerId) : ZoneRef → Option Zone
+  | .hand => some (.player p .hand)
+  | .deck => some (.player p .deck)
+  | .arsenal => some (.player p .arsenal)
+  | .pitch => some (.player p .pitch)
+  | .graveyard => some (.player p .graveyard)
+  | .banished => some (.player p .banished)
+  | .arena => some (.player p .permanent)
+  | .weapon => some (.player p .weapon)
+  | .combatChain => some .combatChain
+  | .soul => some (.player p .soul)
+  | .inventory => some (.player p .inventory)
+  | .equipment => none
+  | .any => none
+
+/-- Count objects matching `f` in player `p`'s zone `zr`. -/
+def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardFilter) : Nat :=
+  match zoneOfRef p zr with
+  | none => 0
+  | some z =>
+    ((s.zone z).filter fun id =>
+      match s.objectFace? id with
+      | some face => cardFaceMatches f face
+      | none => false).length
+
 /-- Evaluate a `NumExpr` in the current state and lexical environment. -/
 def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
@@ -99,6 +125,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.zone (.player target .banished)).length
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
+  | .zoneCountPlus pref zone filter base =>
+    base + Int.ofNat (countMatchingInZone s (evalPlayerRef s ctrl pref) zone filter)
   | .lifeGainedThisTurn pref =>
     let player := evalPlayerRef s ctrl pref
     Int.ofNat (s.lifeGainsThisTurn.foldl (fun total (target, amount) =>
@@ -110,7 +138,8 @@ def singleAttackTargetSpec (card : CardDef) (modeIdx : Option Nat) : Option Targ
   let targets := (modeIdx.bind (fun idx => effect.modes[idx]?)).map (·.targets) |>.getD effect.targets
   match targets with
   | [spec@{ kind := .attackAction, minCount := 1, maxCount := some 1, .. }]
-  | [spec@{ kind := .weaponAttack, minCount := 1, maxCount := some 1, .. }] => some spec
+  | [spec@{ kind := .weaponAttack, minCount := 1, maxCount := some 1, .. }]
+  | [spec@{ kind := .anyAttack, minCount := 1, maxCount := some 1, .. }] => some spec
   | _ => none
 
 /-- The only attack a reaction can target on the active link, if it matches the slot (CR 7.4). -/
@@ -125,33 +154,11 @@ def matchingActiveAttack (s : GameState) (link : ChainLink) (spec : TargetSpec) 
     | .weaponAttack, some source =>
       let face ← s.objectFace? source
       if face.hasType .weapon && cardFaceMatches spec.filter face then some attack else none
+    | .anyAttack, source =>
+      let face ← s.objectFace? (source.getD attack)
+      if cardFaceMatches spec.filter face then some attack else none
     | _, _ => none
 
-/-- Map an IR `ZoneRef` for player `p` to a concrete `Zone`. -/
-def zoneOfRef (p : PlayerId) : ZoneRef → Option Zone
-  | .hand => some (.player p .hand)
-  | .deck => some (.player p .deck)
-  | .arsenal => some (.player p .arsenal)
-  | .pitch => some (.player p .pitch)
-  | .graveyard => some (.player p .graveyard)
-  | .banished => some (.player p .banished)
-  | .arena => some (.player p .permanent)
-  | .weapon => some (.player p .weapon)
-  | .combatChain => some .combatChain
-  | .soul => some (.player p .soul)
-  | .inventory => some (.player p .inventory)
-  | .equipment => none
-  | .any => none
-
-/-- Count objects matching `f` in player `p`'s zone `zr`. -/
-def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardFilter) : Nat :=
-  match zoneOfRef p zr with
-  | none => 0
-  | some z =>
-    ((s.zone z).filter fun id =>
-      match s.objectFace? id with
-      | some face => cardFaceMatches f face
-      | none => false).length
 
 /-- Report the transition to zero counters on a public arena object (CR 6.6.5c). -/
 def counterRemovalEvents (s : GameState) (source : ObjId) (kind : CounterKind) (amount : Nat) :
@@ -257,6 +264,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .attackReactionsAtLeast minimum =>
     (s.combat.bind CombatChain.activeLink?).any (fun link =>
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
+  | .opposingTurn => s.active.any (· != ctrl)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
   | .sourceInArena =>
     (s.locate src).any fun
@@ -307,6 +315,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
     | none => false
   | .additionalCostPaid => s.additionalCostPaidForCard src
+  | .fusedWith talent => s.fusedWith src talent
+  | .fusedForPlay => !(s.fusedTalentsForCard src).isEmpty
   | .lastDiscardedMatches filter =>
     let discarded := match s.layerMeta.get? src.n with
       | some info => info.discardedForPlay
@@ -315,6 +325,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
           if link.attack == some src then link.discardedForPlay else none
     discarded.any (cardFaceMatches filter)
   | .weaponHitThisTurn => hasWeaponHitThisTurn s ctrl
+  | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
+  | .attackedWithActionCardThisTurn => s.attackCardAttackersThisTurn.contains ctrl
+  | .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
+  | .playedInstantCardOnLink defending => s.playedInstantCardOnLink src ctrl defending
   | .defendingWeaponAttack =>
     match s.combat.bind CombatChain.activeLink? with
     | some cur =>
@@ -3853,6 +3867,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .obj (.slot 0) =>
           weaponTarget.map (fun _ => .grantAttackAbility (.triggered trigger false none cond { body := body }))
         | _ => none
+      | .conditionalPower .fusedForPlay amount =>
+        some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const amount))))
+      | .conditionalKeyword .fusedForPlay keyword =>
+        some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)))
       | .conditionalPower (.defendedByFewerNonEquip limit) bonus =>
         match scope with
         | .nextAttack _ => some (.addPowerIfFewerDefenders limit bonus)
@@ -3864,7 +3882,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .addPower _
         | .nextCardPlayed filter, .addCostRes _
         | .nextCardPlayed filter, .subCostRes _
-        | .nextCardPlayed filter, .grantKeyword _ => .nextAttackCard filter
+        | .nextCardPlayed filter, .grantKeyword _
+        | .nextCardPlayed filter, .grantAttackAbility _ => .nextAttackCard filter
+        | .nextAttackWithCost kind, .addPower _ => .nextAttackWithCost kind
         | .nextAttack filter, .addPower _
         | .nextAttack filter, .grantKeyword _
         | .nextAttack filter, .grantAttackAbility _

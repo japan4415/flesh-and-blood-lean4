@@ -292,9 +292,52 @@ def OMN_176_Y : CardDef := { lightningFlowAttack OMN_176_Y_meta (.grantKeyword .
 def OMN_177_B : CardDef := { lightningFlowAttack OMN_177_B_meta (.grantKeyword .goAgain) with status := .full }
 
 
+/-- Strengthen this attack after an instant and make a Lightning Flow if it hits. -/
+def instantPoweredFlowAttack (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.playedInstantCardOnLink false)) .self_ (.addPower (.const power)),
+    .triggered .onHit false none none { body := .prim (.createToken .controller OMN_203.id 1) }]
+
+/-- Flittering Spike, red. -/
+def OMN_166_R : CardDef :=
+  { instantPoweredFlowAttack OMN_166_R_meta 2 with status := .full }
+
+/-- Flittering Spike, yellow. -/
+def OMN_167_Y : CardDef :=
+  { instantPoweredFlowAttack OMN_167_Y_meta 2 with status := .full }
+
+/-- Flittering Spike, blue. -/
+def OMN_168_B : CardDef :=
+  { instantPoweredFlowAttack OMN_168_B_meta 2 with status := .full }
+
+/-- Volatile Fluxor, red. -/
+def OMN_178_R : CardDef :=
+  { instantPoweredFlowAttack OMN_178_R_meta 3 with status := .full }
+
+/-- Volatile Fluxor, yellow. -/
+def OMN_179_Y : CardDef :=
+  { instantPoweredFlowAttack OMN_179_Y_meta 2 with status := .full }
+
+/-- Volatile Fluxor, blue. -/
+def OMN_180_B : CardDef :=
+  { instantPoweredFlowAttack OMN_180_B_meta 1 with status := .full }
+
+/-- Flittering Forcefield, red. -/
+def OMN_181_R : CardDef :=
+  { WTR.draftCard OMN_181_R_meta [.static_ (some (.playedInstantCardOnLink true)) .self_ (.addDefense (.const 1))] with status := .full }
+
+/-- Flittering Forcefield, yellow. -/
+def OMN_182_Y : CardDef :=
+  { WTR.draftCard OMN_182_Y_meta [.static_ (some (.playedInstantCardOnLink true)) .self_ (.addDefense (.const 1))] with status := .full }
+
+/-- Flittering Forcefield, blue. -/
+def OMN_183_B : CardDef :=
+  { WTR.draftCard OMN_183_B_meta [.static_ (some (.playedInstantCardOnLink true)) .self_ (.addDefense (.const 1))] with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides := [
+  OMN_166_R, OMN_167_Y, OMN_168_B, OMN_178_R, OMN_179_Y, OMN_180_B, OMN_181_R, OMN_182_Y, OMN_183_B,
     OMN_100_R, OMN_101_Y, OMN_102_B, OMN_160_R, OMN_161_Y, OMN_162_B, OMN_175_R, OMN_176_Y, OMN_177_B,
     OMN_097,
     OMN_080_R, OMN_081_Y, OMN_082_B,

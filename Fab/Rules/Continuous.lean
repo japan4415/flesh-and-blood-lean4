@@ -356,6 +356,8 @@ inductive EffectTarget where
   | nextAttackCard (filter : CardFilter)
   /-- Waits for the controller to pay for an attack matching the filter, including an attack-proxy. -/
   | nextAttack (filter : CardFilter)
+  /-- Wait for a paid attack with the selected extra payment. -/
+  | nextAttackWithCost (kind : AttackCostKind)
   /-- The next paid attack of a specific affected player (Debilitate). -/
   | nextAttackBy (p : PlayerId)
   /-- Additional resources for the specified player's next played or activated action. -/
@@ -379,7 +381,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attackDefenders _ => false
+  | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attackDefenders _ | .nextAttackWithCost _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && !filter.isWeaponAttack &&
       cardFaceMatches filter {

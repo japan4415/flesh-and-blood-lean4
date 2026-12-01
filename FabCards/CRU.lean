@@ -385,9 +385,40 @@ def CRU_136_Y : CardDef :=
 def CRU_137_B : CardDef :=
   { increaseTheTension CRU_137_B_meta 1 with status := .full }
 
+/-- Hit and Run prepares a weapon; an earlier weapon attack also prepares extra power. -/
+def hitAndRun (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .weaponAttack) (.grantKeyword .goAgain) .thisTurn,
+    .ifThen .attackedWithWeaponThisTurn (.grant (.nextAttack .any) (.addPower (.const power)) .thisTurn) .nop ] })
+
+/-- Push Forward prepares weapon power and, after an earlier weapon attack, Dominate. -/
+def pushForward (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .weaponAttack) (.addPower (.const power)) .thisTurn,
+    .ifThen .attackedWithWeaponThisTurn (.grant (.nextAttack .any) (.grantKeyword .dominate) .thisTurn) .nop ] })
+
+/-- Hit and Run, red. -/
+def CRU_091_R : CardDef := { hitAndRun CRU_091_R_meta 3 with status := .full }
+
+/-- Hit and Run, yellow. -/
+def CRU_092_Y : CardDef := { hitAndRun CRU_092_Y_meta 2 with status := .full }
+
+/-- Hit and Run, blue. -/
+def CRU_093_B : CardDef := { hitAndRun CRU_093_B_meta 1 with status := .full }
+
+/-- Push Forward, red. -/
+def CRU_094_R : CardDef := { pushForward CRU_094_R_meta 3 with status := .full }
+
+/-- Push Forward, yellow. -/
+def CRU_095_Y : CardDef := { pushForward CRU_095_Y_meta 2 with status := .full }
+
+/-- Push Forward, blue. -/
+def CRU_096_B : CardDef := { pushForward CRU_096_B_meta 1 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,
    CRU_135_R, CRU_136_Y, CRU_137_B,
    CRU_082_Y, CRU_088_R, CRU_089_Y, CRU_090_B,
    CRU_064_Y, CRU_065_B,

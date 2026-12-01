@@ -665,16 +665,48 @@ private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId
   subst s'
   exact applyBoost_ttr s p false
 
+set_option maxHeartbeats 800000 in
+private theorem destroySelectedCostPermanents_ttr {s s' : GameState} {p : PlayerId}
+    {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
+    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold destroySelectedCostPermanents at h
+  by_cases invalid : (selected.length != count || selected.eraseDups != selected ||
+      !selected.all (permanentDestructionChoices s p filter).contains) = true
+  · simp [invalid] at h
+  · generalize hresult : destroyManyObjs s selected = outcome at h
+    obtain ⟨destroyed, spent⟩ := outcome
+    simp [invalid] at h
+    obtain ⟨-, rfl, -⟩ := h
+    simpa only [hresult] using destroyManyObjs_ttr selected s
+
+set_option maxHeartbeats 800000 in
+private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (h : payActivationPermanents s p layerId payment = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payActivationPermanents at h
+  split at h
+  · cases h
+    exact ⟨rfl, rfl, rfl⟩
+  · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨destroyed, spent⟩, paid, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+    exact destroySelectedCostPermanents_ttr (s' := destroyed) paid
+
+set_option maxHeartbeats 1200000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (h : finishPaidActivation s p layerId payment rest = some (s', es)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold finishPaidActivation at h
-  obtain ⟨⟨paid, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
-  obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hpay
-  split at h <;> subst s' <;> exact ⟨ht, htn, hr⟩
+  obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
+  obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
+  split at h <;> subst s' <;> exact ⟨ht'.trans ht, htn'.trans htn, hr'.trans hr⟩
 
 private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount : Nat)
     (rest : List Frame) :
@@ -785,11 +817,13 @@ private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Eve
   exact ⟨rfl, rfl, rfl⟩
 
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
-    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none) :
-    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
+    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
+    (revealedHandCost : Bool := false) :
+    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded (revealedHandCost := revealedHandCost)
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
   ⟨rfl, rfl, rfl⟩
 
+set_option maxHeartbeats 1200000 in
 private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {selected : List ObjId} {rest : List Frame} {events : List Event}
@@ -798,24 +832,9 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
   unfold paySelectedPlayPermanents at h
   obtain ⟨card, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
-  dsimp only at h
-  split at h
-  · cases h
-  · split at h
-    · simp only [Option.some.injEq, Prod.mk.injEq] at h
-      let destroyed := destroyManyObjs s selected
-      let prior := destroyed.1.layerMeta.getD layerId.n { controller := p }
-      let paidInfo := { prior with additionalCostPaid := true }
-      let paid := { destroyed.1 with layerMeta := destroyed.1.layerMeta.insert layerId.n paidInfo }
-      let queued := queueRuleEventTriggers paid destroyed.2 (before := some s)
-      have hstate : finishPaidPlay queued p layerId fromArsenal modeIdx rest = s' := h.1
-      have hd := destroyManyObjs_ttr selected s
-      have hq := queueRuleEventTriggers_fields paid destroyed.2 (before := some s)
-      have hp := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
-      rw [← hstate]
-      exact ⟨hp.1.trans (hq.1.trans hd.1), hp.2.1.trans (hq.2.1.trans hd.2.1),
-        hp.2.2.trans (hq.2.2.trans hd.2.2)⟩
-    · cases h
+  obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+  exact destroySelectedCostPermanents_ttr (s' := destroyed) hpay
 
 private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (rest : List Frame) :
     let ended := beginEndPhase (applyBloodDebt s p).1 p rest
@@ -938,20 +957,27 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                   cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
               · split at h
                 · split at h
-                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                  · cases h
                     exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
-                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                  · cases h
                     unfold rollbackPlay
                     cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
                 · split at h
-                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                    exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
                   · split at h
                     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                       exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
                     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                       unfold rollbackPlay
                       cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
+                  · split at h
+                    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                      exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                    · split at h
+                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                        exact timeLimitBounded_of_eq hb hs1.1 hs1.2.1 (fun hr => hs1.2.2 ▸ hr)
+                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                        unfold rollbackPlay
+                        cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1223,7 +1249,7 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
     · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
-set_option maxHeartbeats 650000 in
+set_option maxHeartbeats 1200000 in
 private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {cost : HandCardCost} {rest : List Frame} {es : List Event}
@@ -1252,6 +1278,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
       let info := moved.layerMeta.getD layerId.n { controller := p }
       let outcome := { info with
         additionalCostPaid := true
+        chargedForPlay := true
         chargedColor := (s.objectFace? id).bind (·.color) }
       let players := if moved.chargedThisTurn.contains p then moved.chargedThisTurn
         else p :: moved.chargedThisTurn
@@ -1280,7 +1307,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     | some card =>
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      exact finishPaidPlay_ttr s p layerId fromArsenal modeIdx rest
+      exact finishPaidPlay_ttr s p layerId fromArsenal modeIdx rest (revealedHandCost := true)
 
 private theorem startActivation_turn_tournament_result {s s' : GameState} {p : PlayerId}
     {source : ObjId} {index : Nat} {target secondTarget : Option ObjId} {rest : List Frame} {es : List Event}
@@ -1589,8 +1616,11 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
           exact ⟨rfl, rfl, rfl⟩
         · cases h
       · split at h
-        · cases h
-          exact confirmShuffleCards_ttr s _ _ _ _ _
+        · split at h
+          · cases h
+            exact ⟨rfl, rfl, rfl⟩
+          · cases h
+            exact confirmShuffleCards_ttr s _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick

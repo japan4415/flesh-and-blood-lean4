@@ -215,9 +215,26 @@ def EVR_117_Y : CardDef :=
 def EVR_118_B : CardDef :=
   { auraActivityAttack EVR_118_B_meta (.addPower (.const 3)) with status := .full }
 
+/-- Deal targeted arcane damage, increasing it if an opponent is the turn player. -/
+def emeritusScolding (base : CardDef) (amount : Int) : CardDef :=
+  let damage (x : Int) := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const x))
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .ifThen .opposingTurn (damage (amount + 2)) (damage amount) })
+
+/-- Emeritus Scolding, red. -/
+def EVR_125_R : CardDef := { emeritusScolding EVR_125_R_meta 4 with status := .full }
+
+/-- Emeritus Scolding, yellow. -/
+def EVR_126_Y : CardDef := { emeritusScolding EVR_126_Y_meta 3 with status := .full }
+
+/-- Emeritus Scolding, blue. -/
+def EVR_127_B : CardDef := { emeritusScolding EVR_127_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_125_R, EVR_126_Y, EVR_127_B,
   EVR_110_R, EVR_111_Y, EVR_112_B, EVR_113_R, EVR_114_Y, EVR_115_B,
   EVR_116_R, EVR_117_Y, EVR_118_B,
   EVR_091_R, EVR_092_Y, EVR_093_B,

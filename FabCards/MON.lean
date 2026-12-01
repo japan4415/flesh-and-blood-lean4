@@ -526,9 +526,24 @@ def MON_055_Y : CardDef := { optionalCharge MON_055_Y_meta [.static_ (some .char
 /-- Take Flight, blue. -/
 def MON_056_B : CardDef := { optionalCharge MON_056_B_meta [.static_ (some .chargedThisTurn) .self_ (.grantKeyword .goAgain)] with status := .full }
 
+/-- Second Swing strengthens the next attack after the player has attacked with a weapon. -/
+def secondSwing (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .ifThen .attackedWithWeaponThisTurn (.grant (.nextAttack .any) (.addPower (.const power)) .thisTurn) .nop })
+
+/-- Second Swing, red. -/
+def MON_116_R : CardDef := { secondSwing MON_116_R_meta 4 with status := .full }
+
+/-- Second Swing, yellow. -/
+def MON_117_Y : CardDef := { secondSwing MON_117_Y_meta 3 with status := .full }
+
+/-- Second Swing, blue. -/
+def MON_118_B : CardDef := { secondSwing MON_118_B_meta 2 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_116_R, MON_117_Y, MON_118_B,
   MON_042_R, MON_043_Y, MON_044_B,
   MON_045_R, MON_046_Y, MON_047_B,
   MON_048_R, MON_049_Y, MON_050_B,

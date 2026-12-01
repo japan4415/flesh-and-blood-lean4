@@ -358,16 +358,52 @@ private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {l
     GameState.OwnerOk.congr hb.2.1 rfl rfl, GameState.RollbackOk.of_none rfl,
     hb.2.2.1, hb.2.2.2.1⟩
 
+set_option maxHeartbeats 1000000 in
+private theorem destroySelectedCostPermanents_preserves {s s' : GameState}
+    {p : PlayerId} {filter : CardFilter} {count : Nat} {selected : List ObjId}
+    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    StepPreserves s s' := by
+  unfold destroySelectedCostPermanents at h
+  by_cases invalid : (selected.length != count || selected.eraseDups != selected ||
+      !selected.all (permanentDestructionChoices s p filter).contains) = true
+  · simp [invalid] at h
+  · generalize hresult : destroyManyObjs s selected = outcome at h
+    obtain ⟨destroyed, spentEvents⟩ := outcome
+    simp [invalid] at h
+    obtain ⟨-, rfl, -⟩ := h
+    obtain ⟨wf, owner, ids, config, rollback⟩ := hresult ▸ destroyManyObjs_inv selected hwf hok
+    exact ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+
+set_option maxHeartbeats 1000000 in
+private theorem payActivationPermanents_preserves {s s' : GameState}
+    {p : PlayerId} {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payActivationPermanents s p layerId payment = some (s', events)) :
+    StepPreserves s s' := by
+  unfold payActivationPermanents at h
+  split at h
+  · cases h
+    exact StepPreserves.refl hwf hok hrb
+  · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨destroyed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+    have paid := destroySelectedCostPermanents_preserves hwf hok hrb hpay
+    exact paid.trans (queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk spent
+      (before := some s))
+
 set_option maxHeartbeats 1200000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (h : finishPaidActivation s p layerId payment rest = some (s', es)) : StepPreserves s s' := by
   unfold finishPaidActivation at h
-  obtain ⟨⟨paid, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
-  have hp := payActivationSource_preserves hwf hok hrb hpay
+  have first := payActivationSource_preserves hwf hok hrb hsource
+  have hp := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   split at h <;> subst s' <;>
     exact ⟨GameState.WF.congr hp.wf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hp.ownerOk rfl rfl, GameState.RollbackOk.of_none rfl, hp.physIds, hp.config⟩
@@ -469,11 +505,25 @@ private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
 
 private theorem finishPaidPlay_preserves_board {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame)
-    (discarded : Option CardFace := none) :
-    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded) := by
+    (discarded : Option CardFace := none) (revealedHandCost : Bool := false) :
+    StepPreserves s (finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
+      (revealedHandCost := revealedHandCost)) := by
   exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
     GameState.RollbackOk.of_none rfl, List.Perm.refl _, rfl⟩
 
+private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (p : PlayerId) (fusion : FusionSelection) (selected : List ObjId)
+    (rest : List Frame) : StepPreserves s (finishFusionPayment s p fusion selected rest).1 := by
+  let prior := s.layerMeta.getD fusion.layer.n { controller := p }
+  let tags := ((fusion.selectedMaterials selected).flatMap Prod.snd).eraseDups
+  let paid := { prior with additionalCostPaid := true, fusedTalents := tags, fusionRequirement := none }
+  let records := { s with layerMeta := s.layerMeta.insert fusion.layer.n paid }
+  change StepPreserves s (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
+  have recorded : StepPreserves s records := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
+    p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
+
+set_option maxHeartbeats 1000000 in
 private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     {cost : HandCardCost} {rest : List Frame} {es : List Event}
@@ -504,6 +554,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
       let info := moved.layerMeta.getD layerId.n { controller := p }
       let outcome := { info with
         additionalCostPaid := true
+        chargedForPlay := true
         chargedColor := (s.objectFace? id).bind (·.color) }
       let players := if moved.chargedThisTurn.contains p then moved.chargedThisTurn
         else p :: moved.chargedThisTurn
@@ -532,7 +583,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     | some card =>
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      exact finishPaidPlay_preserves_board hwf hok p layerId fromArsenal modeIdx rest
+      exact finishPaidPlay_preserves_board hwf hok p layerId fromArsenal modeIdx rest (revealedHandCost := true)
 
 private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
@@ -543,24 +594,18 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
   unfold paySelectedPlayPermanents at h
   obtain ⟨card, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
-  dsimp only at h
-  split at h
-  · cases h
-  · split at h
-    · cases h
-      let destroyed := destroyManyObjs s selected
-      let prior := destroyed.1.layerMeta.getD layerId.n { controller := p }
-      let paidInfo := { prior with additionalCostPaid := true }
-      let paid := { destroyed.1 with layerMeta := destroyed.1.layerMeta.insert layerId.n paidInfo }
-      obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv selected hwf hok
-      have hpaid : StepPreserves s paid :=
-        ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
-          GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-      have queued := queueRuleEventTriggers_preserves hpaid.wf hpaid.ownerOk hpaid.rollbackOk
-        destroyed.2 (before := some s)
-      exact hpaid.trans (queued.trans
-        (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest))
-    · cases h
+  obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  let prior := destroyed.layerMeta.getD layerId.n { controller := p }
+  let paidInfo := { prior with additionalCostPaid := true }
+  let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
+  have gone := destroySelectedCostPermanents_preserves hwf hok hrb hpay
+  have recorded : StepPreserves destroyed paid :=
+    sameBoard_preserves gone.wf gone.ownerOk gone.rollbackOk rfl rfl rfl rfl rfl
+  have queued := queueRuleEventTriggers_preserves recorded.wf recorded.ownerOk recorded.rollbackOk
+    events (before := some s)
+  exact gone.trans (recorded.trans (queued.trans
+    (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
 
 set_option maxHeartbeats 2600000 in
 /-- Applying a legal frame answer preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config`. -/
@@ -878,8 +923,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
           exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
         · cases h
       · split at h
-        · cases h
-          exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
+        · split at h
+          · cases h
+            exact finishFusionPayment_preserves hwf hok hrb _ _ _ _
+          · cases h
+            exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
@@ -1263,21 +1311,27 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                   exact rollbackPlay_preserves hwf hok hrb _
               · split at h
                 · split at h
-                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                  · cases h
                     exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
-                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                  · cases h
                     exact rollbackPlay_preserves hwf hok hrb _
                 · split at h
-                  · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                    exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
-                           GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
-                           GameState.RollbackOk.of_none rfl,
-                           hp1.physIds, hp1.config⟩
                   · split at h
                     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                       exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
                     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                       exact rollbackPlay_preserves hwf hok hrb _
+                  · split at h
+                    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                      exact ⟨GameState.WF.congr hp1.wf rfl rfl rfl rfl,
+                             GameState.OwnerOk.congr hp1.ownerOk rfl rfl,
+                             GameState.RollbackOk.of_none rfl,
+                             hp1.physIds, hp1.config⟩
+                    · split at h
+                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                        exact hp1.trans (sameBoard_preserves hp1.wf hp1.ownerOk hp1.rollbackOk rfl rfl rfl rfl rfl)
+                      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+                        exact rollbackPlay_preserves hwf hok hrb _
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -1897,8 +1951,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
             · cases hcontra
           · rintro ⟨rfl, hcan⟩
             left
-            have hcard := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hcan).1).1
-            exact ⟨id, ⟨mem_hand_of_canPitchCard hcard, hcan⟩, rfl, rfl⟩
+            exact ⟨id, ⟨mem_hand_of_canPitchCard (Bool.and_eq_true_iff.mp hcan).1, hcan⟩, rfl, rfl⟩
         | cancelPlay =>
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_singleton,
             Action.mk.injEq, Actor.player.injEq, and_true]
@@ -2469,7 +2522,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | pitchCard id =>
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
-          have hcard := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp hcan).1).1
+          have hcard := (Bool.and_eq_true_iff.mp hcan).1
           have hmem : id ∈ s.zone (.player q .hand) := mem_hand_of_canPitchCard hcard
           have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
           have hpitch := pitchOne_isSome hwf hok hq hcard
@@ -2640,7 +2693,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       obtain ⟨rfl, hchoice⟩ := hlf
       simp only [↓reduceIte]
       cases choice with
-      | none => simp [hchoice]
+      | none =>
+        simp only [hchoice, ↓reduceIte]
+        split <;> rfl
       | some id => simp [hchoice]
     | chooseOpt p _ others _ _ =>
       cases actor with
@@ -2843,25 +2898,7 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
   | actionPhaseStart _ => rfl
   | playPayCost _ _ _ _ _ =>
     dsimp only
-    split
-    · split
-      · rfl
-      · split
-        · split <;> rfl
-        · split
-          · rfl
-          · split
-            · split <;> rfl
-            · split
-              · split
-                · split <;> rfl
-                · rfl
-              · split
-                · split <;> rfl
-                · split
-                  · rfl
-                  · split <;> rfl
-    · split <;> rfl
+    repeat' first | rfl | split
   | arcaneDamage _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payEffectResources _ => rfl
   | resolveStack =>
     dsimp only

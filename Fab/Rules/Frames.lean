@@ -287,12 +287,24 @@ def paymentSource? (s : GameState) (layerId : ObjId) : Option ObjId :=
     | .layer source _ _ false => some source
     | _ => none
 
+/-- Find hand cards that contribute to a declared Fusion, ignoring a possible pitch (CR 8.3.17). -/
+def fusionMaterials (s : GameState) (p : PlayerId) (requirement : FusionRequirement)
+    (excluded : Option ObjId := none) : List FusionMaterial :=
+  (s.zone (.player p .hand)).filterMap fun id => do
+    if excluded == some id then none else
+      let face ← s.objectFace? id
+      let tags := (requirement.talents.eraseDups).filter fun tag => face.supertypes.contains (.talent tag)
+      if tags.isEmpty then none else some (id, tags)
+
 /-- The payment may use any pitchable hand card other than its reserved source. -/
 def canPitchPaymentCard (s : GameState) (p : PlayerId) (layerId id : ObjId) : Bool :=
-  canPitchCard s p id && paymentSource? s layerId != some id &&
-    (s.optionalRevealForPlay layerId).all fun filter =>
-      (s.zone (.player p .hand)).any fun remaining =>
-        remaining != id && (s.objectFace? remaining).any (cardFaceMatches filter)
+  canPitchCard s p id &&
+    (paymentSource? s layerId != some id &&
+      (s.fusionRequirementForPlay layerId).all
+        (fun wanted => wanted.canComplete [] (fusionMaterials s p wanted (some id))) &&
+      (s.optionalRevealForPlay layerId).all (fun filter =>
+        (s.zone (.player p .hand)).any fun remaining =>
+          remaining != id && (s.objectFace? remaining).any (cardFaceMatches filter)))
 
 /-- Pitchable cards for the announced layer (CR 1.14.3b, 5.1.7, 5.1.8). -/
 def paymentPitchableCards (s : GameState) (p : PlayerId) (layerId : ObjId) : List ObjId :=
@@ -476,6 +488,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .needsChainLinks supertype count => decide (count ≤ s.controlledChainLinkCount p supertype)
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
         | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
+        | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
       -- An arrow can only be played from arsenal while its player controls a bow (CR 8.2.6).
       let arrowAllowed :=
         if (s.characteristics id).any (fun chars => chars.subtypes.contains .arrow) then
@@ -723,6 +736,14 @@ def printedXLimit (s : GameState) (p : PlayerId) (card : CardDef)
   let available := Int.ofNat (potentialResourceEnergy s p) - Int.ofNat (base.resources + base.chi)
   (available - cardResourceAdjustment s p card fromBanished + Int.ofNat banishedDiscount).toNat / card.front.xCostFactor
 
+/-- A supported one-card Fusion reveal is offered only with an eligible hand card. -/
+def revealPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
+    (modeIdx : Option Nat) (cost : AssetCost) (filter : CardFilter) : Frame :=
+  let eligible := (s.zone (.player p .hand)).any fun id =>
+    (s.objectFace? id).any (cardFaceMatches filter)
+  if eligible then .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.revealFromHand filter)
+  else .playPayCost p layerId fromArsenal modeIdx cost
+
 /-- Declare supported variable or additional costs before asset payment (CR 5.1.3, 5.1.6). -/
 def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (cost : AssetCost) : Frame :=
@@ -750,9 +771,12 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     if (s.zone (.player p .hand)).isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
     else .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost .charge
   | some { extraCosts := [{ cost := .revealHandCard filter, optional := true, cond := none }], .. } =>
-    let eligible := (s.zone (.player p .hand)).any fun id =>
-      (s.objectFace? id).any (cardFaceMatches filter)
-    if eligible then .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.revealFromHand filter)
+    revealPaymentFrame s p layerId fromArsenal modeIdx cost filter
+  | some { extraCosts := [{ cost := .singleFusion talent, optional := true, cond := none }], .. } =>
+    revealPaymentFrame s p layerId fromArsenal modeIdx cost { supertypes := [.talent talent] }
+  | some { extraCosts := [{ cost := .fusion requirement, optional := true, cond := none }], .. } =>
+    if requirement.canComplete [] (fusionMaterials s p requirement) then
+      .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.fusion requirement)
     else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .payResources extra, optional := true, cond := none }], .. } =>
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.resources extra)
@@ -1683,6 +1707,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .nextAttack filter | .allAttacks filter =>
           (!filter.isWeaponAttack || isWeapon) && cardFaceMatches filter face
         | .nextAttackBy _ => true
+        | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
+        | .nextAttackWithCost .charge => info.chargedForPlay
         | .nextWeaponAttack weapon =>
           isWeapon && (s.obj? layerId).any fun obj =>
             match obj.kind with
@@ -1701,6 +1727,13 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
               layer.attackPowerForFewerDefenders }, rest)
         | .grantKeyword keyword =>
           if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, rest)
+          else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
+        | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
+          if info.fusedTalents.isEmpty then (layer, rest)
+          else ({ layer with attackPowerBonus := layer.attackPowerBonus + bonus }, rest)
+        | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)) =>
+          if info.fusedTalents.isEmpty || (keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller) then
+            (layer, rest)
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
         | .grantAttackAbility ability =>
           ({ layer with attackAbilities := ability :: layer.attackAbilities }, rest)
@@ -1955,20 +1988,23 @@ def firstReactionCardPlayTriggers (s : GameState) (player : PlayerId) : List (Pe
 
 /-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
 def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
-    (isReactionCard : Bool := false) : Option CombatChain :=
-  if !isAttackReaction && !isReactionCard then s.combat else
+    (isReactionCard : Bool := false) (isInstantCard : Bool := false) : Option CombatChain :=
+  if !isAttackReaction && !isReactionCard && !isInstantCard then s.combat else
     s.combat.map fun chain => chain.updateActiveLink fun link =>
       let paid := if isAttackReaction && link.attacker == p then
         { link with attackReactionUsed := true, attackReactionCount := link.attackReactionCount + 1 }
         else link
-      if isReactionCard then
+      let paid := if isReactionCard then
         { paid with reactionCardPlayers := insertUnique p paid.reactionCardPlayers }
+      else paid
+      if isInstantCard then { paid with instantCardPlayers := insertUnique p paid.instantCardPlayers }
       else paid
 
 /-- Finalize a paid layer, then stack triggers queued during play and return priority (CR 5.1.10, 6.6.6). -/
 def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
-    (boostPaid : Option Bool := none) (boostBanished : Option CardFace := none) : GameState :=
+    (boostPaid : Option Bool := none) (boostBanished : Option CardFace := none)
+    (revealedHandCost : Bool := false) : GameState :=
   let playedAura := (announced.obj? layerId).any (·.kind.isCard) &&
     (announced.characteristics layerId).any (·.subtypes.contains .aura)
   let activity := if playedAura then insertUnique p announced.auraActivityThisTurn
@@ -1989,6 +2025,12 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     let index ← modeIdx
     let mode ← effect.modes[index]?
     mode.onAttack
+  let singleFusion := if revealedHandCost then
+      match card.bind (·.front.playEffect) with
+      | some { extraCosts := [{ cost := .singleFusion talent, optional := true, cond := none }], .. } =>
+        some talent
+      | _ => none
+    else none
   let info : LayerInfo :=
     { controller := p
       fromArsenal := fromArsenal
@@ -2003,8 +2045,11 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       variableResources := (s.layerMeta.get? layerId.n).bind (·.variableResources)
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
         (fun info => info.payAdditionalResources || info.additionalCostPaid ||
-          info.variableResources.isSome || info.optionalRevealCost.isSome)
+          info.variableResources.isSome || (revealedHandCost && info.optionalRevealCost.isSome))
+      fusedTalents := singleFusion.map (· :: []) |>.getD
+        (((s.layerMeta.get? layerId.n).map (·.fusedTalents)).getD [])
       chargedColor := (s.layerMeta.get? layerId.n).bind (·.chargedColor)
+      chargedForPlay := (s.layerMeta.get? layerId.n).any (·.chargedForPlay)
       discardedForPlay := discarded
       boostBanishedForPlay := boostBanished
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
@@ -2064,6 +2109,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     (variablePaymentTrigger s p layerId fromArsenal).toList ++ arenaAttackPlayTriggers s layerId p
   let attackReaction := card.any (fun definition => definition.front.hasType .attackReaction)
   let reaction := attackReaction || card.any (fun definition => definition.front.hasType .defenseReaction)
+  let instant := (s.obj? layerId).any (·.kind.isCard) &&
+    (s.characteristics layerId).any (·.types.contains .instant)
   let reactionTriggers := if reaction then firstReactionCardPlayTriggers s p else []
   let queued := queueCardTriggers s
     (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p ++ delayed ++ reactionTriggers)
@@ -2071,7 +2118,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
   { s with
-    combat := combatAfterPayment s p attackReaction reaction
+    combat := combatAfterPayment s p attackReaction reaction instant
     activeEffects := effects
     pendingTriggers := queued.pendingTriggers
     delayedTriggers := waiting
@@ -2158,7 +2205,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
             supertypes := chars.supertypes, cost := chars.baseCost }
       | _, _ => false
   match spec.kind with
-  | .weaponAttack =>
+  | .weaponAttack | .anyAttack =>
     (s.combat.bind CombatChain.activeLink?).any fun link => matchingActiveAttack s link spec == some id
   | .attackAction => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action (some .attack)
   | .weapon holder =>
@@ -2234,6 +2281,7 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
 def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition → Bool
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
+  | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
@@ -2297,11 +2345,16 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let arsenalCard := if turnArsenalFaceUp then target.filter (canTurnArsenalCardFaceUp s p) else none
     let canRemove := removeCounters.any fun (kind, n) => decide (n ≤ obj.counterCount kind)
     let surcharge := activationPermanentSurcharge s p extra
+    let destroyPermanents := match extra with
+      | [{ cost := .destroyPermanent filter (n + 1), optional := false, cond := none }] =>
+        if n + 1 ≤ (permanentDestructionChoices s p filter).length then some (filter, n + 1) else none
+      | _ => none
     if !timely || chars.abilitiesLost || (!fromHand && chars.controller != p) ||
         !activationConditionMet s p condition ||
         (once && s.activatedThisTurn.contains (source, index)) ||
         !tap.all (canPayTapCost s p) ||
-        !(extra.isEmpty || handCost || destroy || canRemove || arsenalCard.isSome || surcharge.isSome) ||
+        !(extra.isEmpty || handCost || destroy || canRemove || arsenalCard.isSome ||
+          surcharge.isSome || destroyPermanents.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack then none else
     let (body, declared, graveyard) ← match activationGraveyardTargetSpecs? effect with
@@ -2317,8 +2370,10 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         let (body, declared) ← activationResolution? s p effect (if turnArsenalFaceUp then none else target)
         some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard, tap, banishHand))
-  let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard, tap, banishHand) := terms
+    some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
+      tap, banishHand, destroyPermanents))
+  let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
+    tap, banishHand, destroyPermanents) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
   let cost := if isAction then
@@ -2331,7 +2386,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
-        tapTarget := tap.map (p, ·), banishHandSource := banishHand }
+        tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
   else none
 
@@ -2417,10 +2472,30 @@ def usurpPaymentFrame? (s : GameState) (p : PlayerId) (layerId : ObjId) : Option
   | [only] => some (.run p layerId false [] [.prim (.payUsurp only)])
   | choices => some (.chooseModal p layerId false [] (choices.map fun id => .prim (.payUsurp id)))
 
+/-- Destroy every selected eligible permanent or fail the entire payment (CR 5.1.9, 5.2.2b). -/
+def destroySelectedCostPermanents (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (count : Nat) (selected : List ObjId) : Option (GameState × List Event) :=
+  let candidates := permanentDestructionChoices s p filter
+  if selected.length != count || selected.eraseDups != selected || !selected.all candidates.contains then none
+  else
+    let (destroyed, events) := destroyManyObjs s selected
+    if selected.all (fun id => events.contains (.destroyed id)) then some (destroyed, events) else none
+
+/-- Pay a declared activation's destruction cost and observe its resulting events. -/
+def payActivationPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (payment : ActivationPayment) : Option (GameState × List Event) :=
+  match payment.destroyPermanents with
+  | none => some (s, [])
+  | some (filter, count) => do
+    let selected ← (s.layerMeta.get? layerId.n).bind (·.permanentCost)
+    let (destroyed, events) ← destroySelectedCostPermanents s p filter count selected
+    some (queueRuleEventTriggers destroyed events (before := some s), events)
+
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
-  let (paid, events) ← payActivationSource s payment
+  let (paidSource, sourceEvents) ← payActivationSource s payment
+  let (paid, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
@@ -2441,7 +2516,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
         layerMeta := queued.layerMeta.insert layerId.n { info with activationPayment := none }
         playRollback := none
         pending := flush ++ (.priority p 0 :: rest) }
-  return (finished, events)
+  return (finished, sourceEvents ++ destroyedEvents)
 
 /-- Announce an activation and enter the normal asset payment procedure (CR 5.2.2). -/
 def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
@@ -2457,10 +2532,14 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     triggerEffect := some plan.body,
     activationTarget := plan.target, activationGraveyardTargets := plan.graveyardTargets,
     activationPayment := some plan.payment }
+  let pay := match plan.payment.destroyPermanents with
+    | none => Frame.playPayCost p layerId false none plan.cost
+    | some (filter, count) =>
+      .choosePermanentCost p layerId false none plan.cost count (permanentDestructionChoices s p filter) []
   some ({ stacked with
     layerMeta := stacked.layerMeta.insert layerId.n info
     playRollback := some s.snapshot
-    pending := .playPayCost p layerId false none plan.cost :: rest },
+    pending := pay :: rest },
     plan.target.toList.flatMap (fun (spec, id) =>
       match spec.kind with
       | .weapon _ | .anyWeapon => [.targetedWeapon layerId id]
@@ -2489,6 +2568,29 @@ def applySelectionEntryCounter (s : GameState) (events : List Event)
     match entered with
     | none => s
     | some id => updateSingleObject s id (fun obj => obj.addCounterVal kind 1)
+
+/-- Ask for a valid set of hand cards after assets for a Fusion play were paid (CR 5.1.9, 8.3.17). -/
+def fusionPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArsenal : Bool)
+    (modeIndex : Option Nat) (requirement : FusionRequirement) : Option Frame :=
+  let materials := fusionMaterials s p requirement
+  let fuse : FusionSelection := { layer, fromArsenal, modeIndex, requirement, materials }
+  let candidates := fuse.continuations [] (materials.map Prod.fst)
+  if candidates.isEmpty then none else
+    let selection : DeckSearchChoice :=
+      { destination := .player p .hand, reveal := true, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, fusion := some fuse }
+    some (.chooseShuffleCards p requirement.talents.eraseDups.length candidates [] false (some selection))
+
+/-- Reveal the selected cards and finish the paid layer without moving those cards (CR 8.3.17a). -/
+def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection)
+    (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
+  let info := s.layerMeta.getD fusion.layer.n { controller := p }
+  let tags := ((fusion.selectedMaterials selected).flatMap Prod.snd).eraseDups
+  let paid := { info with additionalCostPaid := true, fusedTalents := tags, fusionRequirement := none }
+  let records := { s with layerMeta := s.layerMeta.insert fusion.layer.n paid }
+  let events := selected.reverse.filterMap fun id =>
+    (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
+  (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
 
 /-- Resolve a confirmed search or shuffle selection, then schedule shuffle and draw (CR 8.5.19, 8.5.20b). -/
 def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
@@ -2619,7 +2721,10 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     | some (moved, charged) =>
       let events := [Event.moved id charged (.player p .hand) soul, .charged p charged]
       let info := moved.layerMeta.getD layerId.n { controller := p }
-      let outcome := { info with additionalCostPaid := true, chargedColor := (s.objectFace? id).bind (·.color) }
+      let outcome := { info with
+        additionalCostPaid := true
+        chargedForPlay := true
+        chargedColor := (s.objectFace? id).bind (·.color) }
       let players := if moved.chargedThisTurn.contains p then moved.chargedThisTurn else p :: moved.chargedThisTurn
       let paid := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
       some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest, events)
@@ -2631,7 +2736,8 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
   | .reveal filter =>
     match revealCostCard? s id filter with
     | some card =>
-      some (finishPaidPlay s p layerId fromArsenal modeIdx rest, [.revealed p id card])
+      some (finishPaidPlay s p layerId fromArsenal modeIdx rest (revealedHandCost := true),
+        [.revealed p id card])
     | none => none
 
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
@@ -2901,13 +3007,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             { modifiedCardPlayCost s p card n (d + 1) (fromBanished := info.fromBanished) with
               actionPoints := cost.actionPoints }
           | _, _ => { cost with resources := cost.resources + n }
-        | .boost | .charge | .revealFromHand _ => cost
+        | .boost | .charge | .revealFromHand _ | .fusion _ => cost
         | .handCardInsteadOfResources adjusted | .runeGate adjusted => if accept then adjusted else cost
       let declared := match extra with
         | .resources _ => { info with payAdditionalResources := accept }
         | .boost => { info with boostChosen := accept }
         | .charge => { info with chargeChosen := accept }
         | .revealFromHand filter => { info with optionalRevealCost := if accept then some filter else none }
+        | .fusion requirement => { info with fusionRequirement := if accept then some requirement else none }
         | .handCardInsteadOfResources _ => { info with payHandCardInsteadOfResources := accept }
         | .runeGate _ =>
           { info with
@@ -3028,12 +3135,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       | some id =>
         if 0 < remaining ∧ id ∈ candidates then
           let next := Frame.chooseShuffleCards p (remaining - 1)
-            (candidates.filter (· != id)) (id :: selected) drawSame search
+            (shuffleSelectionRemaining search selected candidates id) (id :: selected) drawSame search
           some ({ s with pending := next :: rest }, [])
         else none
       | none =>
         if shuffleSelectionCanConfirm selected search then
-          some (confirmShuffleCards s p selected drawSame search rest)
+          match search.bind (·.fusion) with
+          | some fusion => some (finishFusionPayment s p fusion selected rest)
+          | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>
@@ -3191,18 +3300,12 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
     Option (GameState × List Event) := do
   let card ← s.cardDefOf? layerId
   let (filter, count) ← singlePermanentPlayCost? card
-  let candidates := permanentDestructionChoices s p filter
-  if selected.length != count || selected.eraseDups != selected ||
-      !selected.all candidates.contains then none
-  else
-    let (destroyed, events) := destroyManyObjs s selected
-    if selected.all (fun id => events.contains (.destroyed id)) then
-      let prior := destroyed.layerMeta.getD layerId.n { controller := p }
-      let paidInfo := { prior with additionalCostPaid := true }
-      let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
-      let queued := queueRuleEventTriggers paid events (before := some s)
-      some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
-    else none
+  let (destroyed, events) ← destroySelectedCostPermanents s p filter count selected
+  let prior := destroyed.layerMeta.getD layerId.n { controller := p }
+  let paidInfo := { prior with additionalCostPaid := true }
+  let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
+  let queued := queueRuleEventTriggers paid events (before := some s)
+  some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
 
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
@@ -3286,6 +3389,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               [.moved selected id graveyard banished, .banished p id false])
           | none => some (rollbackPlay s rest, [])
         else some (rollbackPlay s rest, [])
+      else if let some requirement := s.fusionRequirementForPlay layerId then
+        match fusionPaymentFrame? s1 p layerId fromArsenal modeIdx requirement with
+        | some frame => some ({ s1 with pending := frame :: rest }, [])
+        | none => some (rollbackPlay s rest, [])
       else
       match cardPlayHandCost? s layerId with
       | some handCost =>
@@ -3539,6 +3646,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       lifeGainsThisTurn := []
       sharpenedThisTurn := []
       attacksThisTurn := []
+      weaponAttackersThisTurn := []
+      attackCardAttackersThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp
     some ({ s2 with pending := draws ++ [.endTurnFinish] ++ rest }, [])

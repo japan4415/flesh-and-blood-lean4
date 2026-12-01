@@ -929,6 +929,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       boostBanishedForPlay := attackInfo.boostBanishedForPlay
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
+      fusedTalents := attackInfo.fusedTalents
       chargedColor := attackInfo.chargedColor
       powerBonus := attackInfo.attackPowerBonus
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
@@ -937,6 +938,11 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let s3 := { attackState with
     combat := some { step := .attack, links := newLink :: prevLinks }
     attacksThisTurn := attacker :: s2.attacksThisTurn
+    weaponAttackersThisTurn := if lki.types.contains .weapon then
+      insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
+    attackCardAttackersThisTurn := if srcWeapon?.isNone && lki.types.contains .action &&
+        lki.subtypes.contains .attack then
+      insertUnique attacker s2.attackCardAttackersThisTurn else s2.attackCardAttackersThisTurn
     layerMeta := s2.layerMeta.erase layerId.n }
   let conditionalGoAgain := (s3.objectFace? atkId).any (fun face => face.abilities.any fun
       | .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain) =>

@@ -205,9 +205,22 @@ def PEN_272_B : CardDef := { augmentMist PEN_272_B_meta (.addPower (.const 1)) w
 /-- Spreading Mist gives the next attack go again and the next ephemeral creation an extra card. -/
 def PEN_274_B : CardDef := { augmentMist PEN_274_B_meta (.grantKeyword .goAgain) with status := .full }
 
+/-- Overcharge, red. -/
+def PEN_243_R : CardDef :=
+  { WTR.draftCard PEN_243_R_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.addPower (.const 3))] with status := .full }
+
+/-- Overcharge, yellow. -/
+def PEN_244_Y : CardDef :=
+  { WTR.draftCard PEN_244_Y_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.addPower (.const 2))] with status := .full }
+
+/-- Overcharge, blue. -/
+def PEN_245_B : CardDef :=
+  { WTR.draftCard PEN_245_B_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.addPower (.const 1))] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,
     PEN_324_R, PEN_325_R, PEN_326_R,

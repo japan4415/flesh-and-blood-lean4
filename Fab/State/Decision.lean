@@ -168,6 +168,60 @@ inductive DeckBottomSelection where
   | moveToBottom (count : Nat)
 deriving DecidableEq, Repr
 
+/-- One possible hand-card payment and the Fusion talents it satisfies. -/
+abbrev FusionMaterial := ObjId × List Talent
+
+/-- Assign each revealed card one distinct matching talent (CR 8.3.17b). -/
+def assignFusionCards : List (List Talent) → List Talent → Bool
+  | [], _ => true
+  | tags :: rest, available =>
+    available.any fun tag => tags.contains tag && assignFusionCards rest (available.erase tag)
+
+/-- Check a nonempty reveal set against both assignment and coverage (CR 8.3.17). -/
+def FusionRequirement.isPaidBy (requirement : FusionRequirement) (selected : List FusionMaterial) : Bool :=
+  let talents := selected.map Prod.snd
+  let ids := selected.map Prod.fst
+  !selected.isEmpty && ids == ids.eraseDups && assignFusionCards talents requirement.talents.eraseDups &&
+    (!requirement.requiresAll || requirement.talents.all (talents.flatten.contains ·))
+
+/-- Test whether a legal Fusion selection can be completed from the remaining hand. -/
+def FusionRequirement.canComplete (requirement : FusionRequirement) (selected : List FusionMaterial)
+    (candidates : List FusionMaterial) : Bool :=
+  if requirement.isPaidBy selected then true
+  else if selected.length >= requirement.talents.eraseDups.length then false
+  else match candidates with
+    | [] => false
+    | candidate :: rest =>
+      requirement.canComplete (candidate :: selected) rest || requirement.canComplete selected rest
+termination_by candidates.length
+
+/-- Fixed play declaration and hand candidates for a pending Fusion reveal. -/
+structure FusionSelection where
+  /-- Layer being paid. -/
+  layer : ObjId
+  /-- Whether the layer was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Its chosen modal index. -/
+  modeIndex : Option Nat
+  /-- Rule for the set of revealed talents. -/
+  requirement : FusionRequirement
+  /-- Eligible cards and their matching talents. This is private to the payer. -/
+  materials : List FusionMaterial
+deriving DecidableEq, Repr
+
+/-- Look up selected private cards and collect their actual talents. -/
+def FusionSelection.selectedMaterials (choice : FusionSelection) (selected : List ObjId) :
+    List FusionMaterial :=
+  selected.filterMap fun id => choice.materials.find? (·.1 == id)
+
+/-- Keep only choices that leave a route to a valid Fusion payment. -/
+def FusionSelection.continuations (choice : FusionSelection) (selected : List ObjId)
+    (candidates : List ObjId) : List ObjId :=
+  candidates.filter fun id =>
+    let chosen := choice.selectedMaterials (id :: selected)
+    let remaining := choice.selectedMaterials (candidates.erase id)
+    choice.requirement.canComplete chosen remaining
+
 /-- Resume an effect after a chosen card moves. -/
 structure SelectionContinuation where
   /-- Player controlling the effect being resumed. -/
@@ -218,6 +272,8 @@ structure DeckSearchChoice where
   banishContinuation : Option SelectionContinuation := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
+  /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
+  fusion : Option FusionSelection := none
 deriving DecidableEq, Repr
 
 /-- These selections reorder cards in their present deck. -/
@@ -229,10 +285,20 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
 /-- Order choices require every card; searches may fail if their completion instructions permit it. -/
 def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSearchChoice) : Bool :=
   search.all fun choice =>
-    match choice.bottomSelection with
+    if let some fusion := choice.fusion then
+      fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
+    else match choice.bottomSelection with
     | some (.order count) => selected.length == count
     | some (.moveToBottom count) => selected.length == count || (choice.mayFail && selected.isEmpty)
     | _ => choice.mayFail || !selected.isEmpty
+
+/-- Preserve the generic selector's order, while preventing an incomplete Fusion from getting stuck. -/
+def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
+    (id : ObjId) : List ObjId :=
+  let remaining := candidates.filter (· != id)
+  match search.bind (·.fusion) with
+  | some fusion => fusion.continuations (id :: selected) remaining
+  | none => remaining
 
 /-- A direct deck-bottom selection preserves the order chosen by the player. -/
 def shuffleSelectionPosition (search : Option DeckSearchChoice) : Pos :=
@@ -262,6 +328,8 @@ inductive OptionalPlayCost where
   | charge
   /-- Reserve a matching hand card to reveal after asset payment (CR 8.3.17). -/
   | revealFromHand (filter : CardFilter)
+  /-- Choose whether to pay the multi-talent Fusion after paying assets. -/
+  | fusion (requirement : FusionRequirement)
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/

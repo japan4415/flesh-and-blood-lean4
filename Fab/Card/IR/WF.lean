@@ -37,7 +37,8 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .chainHits | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
-  | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p => p.wfBool numSlots
+  | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p
+  | .zoneCountPlus p _ _ _ => p.wfBool numSlots
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
@@ -56,7 +57,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ => true
-  | .nextAttack _ => true
+  | .nextAttack _ | .nextAttackWithCost _ => true
   | .allAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .nextDefend _ => true
@@ -238,7 +239,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantTrigger _ cond body =>
     (match cond with | none => true | some c => c.wfBool numSlots) &&
     body.wfBool numSlots env hasX
-  | .conditionalPower c _ => c.wfBool numSlots
+  | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true
   | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true

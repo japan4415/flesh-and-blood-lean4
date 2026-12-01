@@ -338,8 +338,17 @@ def HNT_107_R : CardDef := { daggerReactionNeedsLinks HNT_107_R_meta 4 with stat
 /-- Sisters of Fire adds three power to the selected dagger attack. -/
 def HNT_112_R : CardDef := { daggerReactionNeedsLinks HNT_112_R_meta 3 with status := .full }
 
+/-- Dual Threat prepares each attack kind only after the other kind has attacked. -/
+def HNT_223_Y : CardDef :=
+  let attack := ContinuousMod.addPower (.const 3)
+  { WTR.draftCard HNT_223_Y_meta [] (some { body := .seqL [
+    .ifThen .attackedWithWeaponThisTurn (.grant (.nextCardPlayed .attackAction) attack .thisTurn) .nop,
+    .ifThen .attackedWithActionCardThisTurn (.grant (.nextAttack .weaponAttack) attack .thisTurn) .nop ] })
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_223_Y,
   HNT_067_R, HNT_069_R, HNT_107_R, HNT_112_R,
   HNT_116_R,
   HNT_083_R, HNT_084_Y, HNT_085_B,

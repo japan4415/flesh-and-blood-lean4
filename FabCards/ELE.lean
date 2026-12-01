@@ -211,7 +211,7 @@ def ELE_205_B : CardDef :=
 def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Ability)
     (body : Effect := .nop) (targets : List TargetSpec := []) : CardDef :=
   WTR.draftCard base abilities (some {
-    extraCosts := [{ cost := .revealHandCard { supertypes := [.talent talent] }, optional := true }]
+    extraCosts := [{ cost := .singleFusion talent, optional := true }]
     body, targets })
 
 /-- A fused attack has its printed continuous modifier for the duration of that attack. -/
@@ -513,9 +513,82 @@ def ELE_080_Y : CardDef := { ritesOfReplenishment ELE_080_Y_meta with status := 
 /-- Rites of Replenishment, blue. -/
 def ELE_081_B : CardDef := { ritesOfReplenishment ELE_081_B_meta with status := .full }
 
+/-- Grant the two independent attack benefits paid for by this play's Fusion. -/
+def ELE_091_Y : CardDef :=
+  let scope := ModScope.allMatching .controller .attackAction
+  { WTR.draftCard ELE_091_Y_meta [] (some {
+    extraCosts := [{ cost := .fusion { talents := [.earth, .lightning], requiresAll := false }, optional := true }]
+    body := .seqL [
+      .ifThen (.fusedWith .earth) (.grant scope (.addPower (.const 3)) .thisTurn) .nop,
+      .ifThen (.fusedWith .lightning) (.grant scope (.grantKeyword .goAgain) .thisTurn) .nop ] })
+    with status := .full }
+
+/-- Prepare a power bonus that waits for the next attack paid with a Fusion reveal. -/
+def invigorate (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .grant (.nextAttackWithCost .fusion) (.addPower (.const amount)) .thisTurn })
+
+/-- Prepare the matching attack card, with the extra benefit checked at actual payment. -/
+def weaveFusion (base : CardDef) (talent : Talent) (amount : Int) (extra : ContinuousMod) : CardDef :=
+  let filter := { CardFilter.attackAction with anySupertypes := [.talent talent, .talent .elemental] }
+  let target := ModScope.nextCardPlayed filter
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant target (.addPower (.const amount)) .thisTurn,
+    .grant target extra .thisTurn ] })
+
+
+/-- Invigorate, red. -/
+def ELE_103_R : CardDef :=
+  { invigorate ELE_103_R_meta 4 with status := .full }
+
+/-- Invigorate, yellow. -/
+def ELE_104_Y : CardDef :=
+  { invigorate ELE_104_Y_meta 3 with status := .full }
+
+/-- Invigorate, blue. -/
+def ELE_105_B : CardDef :=
+  { invigorate ELE_105_B_meta 2 with status := .full }
+
+/-- Weave Earth, red. -/
+def ELE_122_R : CardDef :=
+  { weaveFusion ELE_122_R_meta .earth 3 (.conditionalPower .fusedForPlay 1) with status := .full }
+
+/-- Weave Earth, yellow. -/
+def ELE_123_Y : CardDef :=
+  { weaveFusion ELE_123_Y_meta .earth 2 (.conditionalPower .fusedForPlay 1) with status := .full }
+
+/-- Weave Earth, blue. -/
+def ELE_124_B : CardDef :=
+  { weaveFusion ELE_124_B_meta .earth 1 (.conditionalPower .fusedForPlay 1) with status := .full }
+
+/-- Weave Ice, red. -/
+def ELE_154_R : CardDef :=
+  { weaveFusion ELE_154_R_meta .ice 3 (.conditionalKeyword .fusedForPlay .dominate) with status := .full }
+
+/-- Weave Ice, yellow. -/
+def ELE_155_Y : CardDef :=
+  { weaveFusion ELE_155_Y_meta .ice 2 (.conditionalKeyword .fusedForPlay .dominate) with status := .full }
+
+/-- Weave Ice, blue. -/
+def ELE_156_B : CardDef :=
+  { weaveFusion ELE_156_B_meta .ice 1 (.conditionalKeyword .fusedForPlay .dominate) with status := .full }
+
+/-- Weave Lightning, red. -/
+def ELE_180_R : CardDef :=
+  { weaveFusion ELE_180_R_meta .lightning 3 (.conditionalKeyword .fusedForPlay .goAgain) with status := .full }
+
+/-- Weave Lightning, yellow. -/
+def ELE_181_Y : CardDef :=
+  { weaveFusion ELE_181_Y_meta .lightning 2 (.conditionalKeyword .fusedForPlay .goAgain) with status := .full }
+
+/-- Weave Lightning, blue. -/
+def ELE_182_B : CardDef :=
+  { weaveFusion ELE_182_B_meta .lightning 1 (.conditionalKeyword .fusedForPlay .goAgain) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_103_R, ELE_104_Y, ELE_105_B, ELE_122_R, ELE_123_Y, ELE_124_B, ELE_154_R, ELE_155_Y, ELE_156_B, ELE_180_R, ELE_181_Y, ELE_182_B, ELE_091_Y,
    ELE_013_R, ELE_014_Y, ELE_015_B, ELE_019_R, ELE_020_Y, ELE_021_B, ELE_079_R, ELE_080_Y, ELE_081_B,
   ELE_025_R, ELE_026_Y, ELE_027_B, ELE_028_R, ELE_029_Y, ELE_030_B,
   ELE_007_R, ELE_008_Y, ELE_009_B, ELE_022_R, ELE_023_Y, ELE_024_B,

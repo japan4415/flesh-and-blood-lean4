@@ -331,8 +331,37 @@ def ROS_226_B : CardDef := { expiringSigil ROS_226_B_meta (.seqL [
     .prim (.discardChoice .controller .any (.const 1)), .prim (.draw .controller (.const 1)) ])
   with status := .full }
 
+/-- Flittering Charge, red. -/
+def ROS_089_R : CardDef :=
+  { WTR.draftCard ROS_089_R_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Flittering Charge, yellow. -/
+def ROS_090_Y : CardDef :=
+  { WTR.draftCard ROS_090_Y_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Flittering Charge, blue. -/
+def ROS_091_B : CardDef :=
+  { WTR.draftCard ROS_091_B_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.grantKeyword .goAgain)] with status := .full }
+
+/-- Gain life using the number of the controller's same-named cards already in their graveyard. -/
+def countYourBlessings (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .prim (.gainLife .controller (.zoneCountPlus .controller .graveyard
+      { nameIn := [base.front.name] } amount)) })
+
+/-- Count Your Blessings, red. -/
+def ROS_223_R : CardDef := { countYourBlessings ROS_223_R_meta 3 with status := .full }
+
+/-- Count Your Blessings, yellow. -/
+def ROS_224_Y : CardDef := { countYourBlessings ROS_224_Y_meta 2 with status := .full }
+
+/-- Count Your Blessings, blue. -/
+def ROS_225_B : CardDef := { countYourBlessings ROS_225_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_223_R, ROS_224_Y, ROS_225_B,
+  ROS_089_R, ROS_090_Y, ROS_091_B,
   ROS_022_Y, ROS_070_B, ROS_161_B, ROS_226_B,
   ROS_003, ROS_124_R, ROS_125_Y, ROS_126_B, ROS_140_R, ROS_141_Y,
   ROS_142_B, ROS_149_R, ROS_150_Y, ROS_151_B,

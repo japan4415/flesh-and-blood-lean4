@@ -96,6 +96,8 @@ structure ChainLink where
   boostBanishedForPlay : Option CardFace := none
   /-- Whether the optional additional cost of the attack was paid. -/
   additionalCostPaid : Bool := false
+  /-- Talents publicly revealed for this attack's Fusion (CR 8.3.17d). -/
+  fusedTalents : List Talent := []
   /-- Color of the card charged as an additional cost of this attack. -/
   chargedColor : Option ColorStrip := none
   /-- Temporary power `{p}` modifier granted to this chain link (Attack Reactions, Combo buffs). -/
@@ -136,6 +138,8 @@ structure ChainLink where
   attackReactionCount : Nat := 0
   /-- Players who have paid to play a reaction card on this link. -/
   reactionCardPlayers : List PlayerId := []
+  /-- Players who paid for an instant card while this chain link was active. -/
+  instantCardPlayers : List PlayerId := []
   /-- Wagers pending for the damage step of this link. -/
   pendingWagers : List PendingWager := []
   /-- Whether this attack card was played using Rune Gate (CR 8.3.27a). -/
