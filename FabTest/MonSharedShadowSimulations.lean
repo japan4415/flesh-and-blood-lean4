@@ -3,7 +3,9 @@ module
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 import Fab.Rules.Deck
+import FabCards.MON
 meta import Fab.Rules.Deck
+meta import FabCards.MON
 
 /-! # Monarch cards shared by both Shadow classes -/
 
@@ -152,15 +154,8 @@ private def summonScenario (usesPlayHistory : Bool) (count : Nat) (fromBanished 
   let hero (name : String) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.hero], supertypes := [.talent .shadow], intellect := some 4, life := some 20 } }
-  let ally : CardDef :=
-    { id := ⟨"simulation-specialization-ally"⟩
-      front := { name := "Test specialization ally", types := [.token], subtypes := [.ally, .demon]
-                 life := some 6, power := some 6 } }
-  let spell : CardDef :=
-    { id := ⟨"simulation-shadow-specialized-summon"⟩
-      front := { name := "Test specialized instant", types := [.instant], supertypes := [.talent .shadow],
-                 cost := some {}, keywords := [.legendary, .specialization specialization]
-                 playEffect := some { body := .prim (.createToken .controller ally.id 1) } } }
+  let ally := if usesPlayHistory then FabCards.MON.MON_220 else FabCards.MON.MON_219
+  let spell := if usesPlayHistory then FabCards.MON.MON_190_B else FabCards.MON.MON_189_B
   let debt := offering "Test Blood Debt prerequisite" [] true
   let ordinary := offering "Test non-Blood Debt precursor" [] false
   let initial := table [hero specialization, hero otherName, spell, debt, ordinary, ally]
@@ -187,10 +182,7 @@ private def summonScenario (usesPlayHistory : Bool) (count : Nat) (fromBanished 
       let loaded ← (List.range count).foldlM (fun board _ =>
         (placeCard board payer .banished debt).map Prod.fst) ready
       some (loaded, 0)
-  let threshold := if usesPlayHistory then 6 ≤ recorded else 6 ≤ bloodDebtCount prepared payer
-  let armed := if usesPlayHistory && threshold && fromBanished then permit prepared id else prepared
-  let resolution := if threshold && (legalActions armed).contains (play id) then
-      runActions armed (play id :: passBoth) else none
+  let resolution := runActions prepared (play id :: passBoth)
   let expected := 6 ≤ count && (!fromBanished || usesPlayHistory)
   let expectedMath := if usesPlayHistory then recorded == count && bloodDebtCount prepared payer == 0
     else bloodDebtCount prepared payer == count && recorded == 0
@@ -199,6 +191,8 @@ private def summonScenario (usesPlayHistory : Bool) (count : Nat) (fromBanished 
     decide (LegendaryLimitOk initial.cards [spell.id]) &&
     !decide (LegendaryLimitOk initial.cards [spell.id, spell.id])
   return expectedMath && deckAllowed && resolution.isSome == expected &&
+    (legalActions prepared).contains (play id) == expected &&
+    prepared.bloodDebtCardsPlayedThisTurn.count payer == recorded &&
     (!expected || resolution.any fun state =>
       (state.zone (.player payer .permanent)).length == 1 &&
       (state.zone (.player payer .permanent)).all (fun token =>
@@ -211,37 +205,30 @@ private def summonScenario (usesPlayHistory : Bool) (count : Nat) (fromBanished 
 
 
 -- MON192 pays for an action that works only from the face-up banished zone.
-private def guardianAction (state : GameState) (id : ObjId) : Option GameState := do
-  if state.active != some payer || state.phase != .actionPhase ||
-      state.combat.isSome || !(state.zone .stack).isEmpty || !state.canTakeAction payer ||
-      !(state.pending.head?.any fun
-        | .priority player _ => player == payer
-        | _ => false) ||
-      state.locate id != some (.player payer .banished) ||
-      !(state.obj? id).any (fun card => !card.faceDown) then none
-  else
-    let paid ← spendAssetCost state payer { actionPoints := 1, resources := 2 }
-    runEffect paid payer id [.prim (.moveCard .self_ .hand .top true)]
+private def guardianActivation (id : ObjId) : Action := ⟨.player payer, .activateAbility id 0⟩
 
 private def guardianScenario : Option Bool := do
-  let defense : CardDef :=
-    { id := ⟨"simulation-banished-defense-reaction"⟩
-      front := { name := "Test returning defense reaction", types := [.defenseReaction],
-                 cost := some { resources := 2 }, defense := some 6, keywords := [.bloodDebt] } }
+  let defense := FabCards.MON.MON_192_R
   let (holding, handCopy) ← placeInHand (table [defense]) payer defense
   let (ready, id) ← placeCard holding payer .banished defense
   let hidden := updateSingleObject ready id (fun card => { card with faceDown := true })
-  let funded ← guardianAction ready id
+  let activate := guardianActivation id
+  let funded ← runActions ready (activate :: passBoth)
+  let withPitch ← runActions (ready.setPool payer { actionPoints := 1, resources := 1 })
+    ([activate, ⟨.player payer, .pitchCard handCopy⟩] ++ passBoth)
   let before ← atEnd ready payer
   let after ← atEnd funded payer
-  return (guardianAction hidden id).isNone &&
-    (guardianAction ready handCopy).isNone &&
-    (guardianAction { ready with active := some opponent } id).isNone &&
-    (guardianAction { ready with pending := [.priority opponent 0] } id).isNone &&
-    (guardianAction (ready.setPool payer { actionPoints := 1, resources := 1 }) id).isNone &&
+  return !(legalActions hidden).contains activate &&
+    !(legalActions ready).contains (guardianActivation handCopy) &&
+    !(legalActions { ready with active := some opponent }).contains activate &&
+    !(legalActions { ready with pending := [.priority opponent 0] }).contains activate &&
+    !(legalActions (ready.setPool payer { resources := 4 })).contains activate &&
     (funded.poolOf payer).actionPoints == 0 && (funded.poolOf payer).resources == 2 &&
+    (withPitch.poolOf payer).resources == 0 && (withPitch.zone (.player payer .pitch)).length == 1 &&
     (funded.zone (.player payer .banished)).isEmpty &&
-    (funded.zone (.player payer .hand)).length == 2 && before.lifeOf payer == 19 && after.lifeOf payer == 20
+    (funded.zone (.player payer .hand)).length == 2 &&
+    (funded.zone (.player payer .hand)).all (fun card => (funded.obj? card).any (!·.faceDown)) &&
+    before.lifeOf payer == 19 && after.lifeOf payer == 20
 
 #guard guardianScenario == some true
 

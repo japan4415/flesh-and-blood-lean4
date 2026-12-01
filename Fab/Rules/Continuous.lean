@@ -178,6 +178,8 @@ inductive EffectOp where
   | loseKeyword (kw : KeywordInst)
   /-- A pending power bonus that becomes a fixed number when its attack is played (CR 6.2.2b). -/
   | nextPlayedCardPowerFromBase
+  /-- The tracked attack gains this power while attacking a hero of the specified talent. -/
+  | addPowerAgainstHeroTalent (talent : Talent) (power : Int)
   /-- Stage 6: lose all abilities and keywords (CR 6.3.2f). -/
   | loseAllAbilities
   /-- Player restriction checked when a draw would occur (CR 8.5.6). -/
@@ -279,7 +281,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .scaleBasePower _ _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
-  | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase
+  | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
   | .addIntellect _ | .addPowerIfFewerDefenders _ _ => .stage8ModNumeric
 
@@ -296,7 +298,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
   | .scaleBasePower _ _ | .mulPower _ | .divPower _ => .mulDiv
   | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .addPower _ | .nextPlayedCardPowerFromBase | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
+  | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
+  | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .add
   | .loseKeyword _ | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
@@ -309,7 +312,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
   | .restrictCardName _ | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _
-  | .nextPlayedCardPowerFromBase => c
+  | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ => c
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => c
   | .copyFace face =>
     { c with

@@ -432,6 +432,10 @@ inductive Condition where
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- An opposing hero of this talent has strictly less life than the controller. -/
+  | moreLifeThanOpponentWithTalent (talent : Talent)
+  /-- The source is in its controller's banished zone. -/
+  | sourceInBanished
   /-- The source has at least the given effective defense. -/
   | sourceDefenseAtLeast (minimum : Nat)
   /-- The controller currently has at most this much life. -/

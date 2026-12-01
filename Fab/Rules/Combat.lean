@@ -309,6 +309,19 @@ def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
         total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
       | _ => total) 0
 
+/-- Power modifiers granted to this card that depend on the talent of the attacked hero. -/
+def linkPowerAgainstHeroTalent (s : GameState) (link : ChainLink) : Int :=
+  if !link.targetsHero || (link.attack.bind s.characteristics).any (·.powerLocked) then 0 else
+    let allForbidden := attackPowerGainForbidden s link
+    let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
+    s.activeEffects.foldl (fun total effect =>
+      match effect.target, effect.op with
+      | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>
+        if link.attack == some id && s.heroHasTalent link.defender talent then
+          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction id)) amount
+        else total
+      | _, _ => total) 0
+
 /-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/
 def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGoAgain : Bool) : Nat :=
   let basePow : Int :=
@@ -327,7 +340,8 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
     | _ => total) 0
   clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower +
     attackOrdinalPower s link + attackOriginPower s link + piercingPower s link +
-    linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link)
+    linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
+    linkPowerAgainstHeroTalent s link)
 
 /-- Test Go Again that depends on the attack and its live defenders' power (CR 6.3.3). -/
 def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=

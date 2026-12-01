@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.MON
 
 /-! # Monarch Runeblade attacks from banishment -/
 
@@ -354,5 +356,44 @@ private def optScenario (depth : Nat) (tags : List Supertype) (accept : Bool)
     [true, false].all fun accept => optScenario depth tags accept == some true
 
 #guard optScenario 3 [.class_ .runeblade, .talent .shadow] true true == some true
+
+private def invertScenario (fromBanished mixed multiplayer : Bool) (count : Nat) : Option Bool := do
+  let spell := FabCards.MON.MON_158_B
+  let attack : CardDef := {
+    id := ⟨"simulation-invert-attack"⟩
+    front := { name := "Test attack for Invert Existence", types := [.action], subtypes := [.attack] } }
+  let other : CardDef := {
+    id := ⟨"simulation-invert-second-card"⟩
+    front := {
+      name := "Test second card for Invert Existence", types := [.action]
+      subtypes := if mixed then [] else [.attack] } }
+  let third : PlayerId := ⟨2⟩
+  let base := table [spell, attack, other]
+  let base := if multiplayer then { base.setLife third 20 with
+    config := { format := .upf, mode := .upf 3 }
+    turnOrder := [payer, opponent, third] } else base
+  let (holding, source) ← placeCard base payer (if fromBanished then .banished else .hand) spell
+  let (first, attackId) ← placeCard holding opponent .graveyard attack
+  let (second, otherId) ← placeCard first opponent .graveyard other
+  let (withOwn, ownId) ← placeCard second payer .graveyard attack
+  let (ready, outsider) ← if multiplayer then placeCard withOwn third .graveyard other
+    else some (withOwn, ownId)
+  let passes := passBoth ++ (if multiplayer then [⟨.player third, .pass⟩] else [])
+  let resolving ← runActions ready (play source :: passes)
+  let choosing ← if multiplayer then runActions resolving [⟨.player payer, .pickMode 0⟩] else some resolving
+  let select (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let picked ← runActions choosing (([attackId, otherId].take count).map (select ∘ some))
+  let settled ← runActions picked [select none]
+  return !(legalActions choosing).contains (select (some ownId)) &&
+    !(legalActions picked).contains (select (some outsider)) &&
+    (count == 0 || !(legalActions picked).contains (select (some attackId))) &&
+    (settled.zone (.player opponent .banished)).length == count &&
+    settled.locate outsider == some (.player (if multiplayer then third else payer) .graveyard) &&
+    settled.lifeOf opponent == (if mixed && count == 2 then 18 else 20) &&
+    (settled.poolOf payer).resources == 3
+
+#guard [true, false].all fun fromBanished => [true, false].all fun mixed =>
+  [true, false].all fun multiplayer => [0, 1, 2].all fun count =>
+    invertScenario fromBanished mixed multiplayer count == some true
 
 end FabTest.MonRunebladeBanishSimulations

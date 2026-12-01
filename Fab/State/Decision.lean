@@ -299,6 +299,10 @@ structure DeckSearchChoice where
   putOnTopAfterShuffle : Bool := false
   /-- Resume a hand or arsenal effect after the chosen card is banished. -/
   banishContinuation : Option SelectionContinuation := none
+  /-- Source and arcane damage when both kinds of action card are banished from one graveyard. -/
+  banishedActionPairDamage : Option (ObjId × Nat) := none
+  /-- Source and conditional power for a selected card that remains in banishment. -/
+  banishedAttackPower : Option (ObjId × Talent × Int) := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
   /-- The exact number of cards chosen in top-to-bottom order to put on top of the deck. -/
@@ -315,7 +319,7 @@ deriving DecidableEq, Repr
 
 /-- These selections reorder cards in their present deck. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.inspectSelected || choice.discardSelection.isSome || choice.putOnTopAfterShuffle ||
+  choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || match choice.bottomSelection with
     | some (.order _) => true
     | _ => false

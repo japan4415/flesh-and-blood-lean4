@@ -280,6 +280,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
     s1.nonAttackActionSupertypesThisTurn = s2.nonAttackActionSupertypesThisTurn
   /-- Same public history of paid attack action cards. -/
   attackActionCardsPlayedThisTurn : s1.attackActionCardsPlayedThisTurn = s2.attackActionCardsPlayedThisTurn
+  /-- Paid Blood Debt plays agree. -/
+  bloodDebtCardsPlayedThisTurn : s1.bloodDebtCardsPlayedThisTurn = s2.bloodDebtCardsPlayedThisTurn
   /-- Same public weapon hit history. -/
   weaponHitsThisTurn : s1.weaponHitsThisTurn = s2.weaponHitsThisTurn
   /-- Same public arcane damage history. -/
@@ -802,6 +804,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hpower : s1.prohibitsAttackActionPower p = s2.prohibitsAttackActionPower p := by
     funext base
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
+  have hdebt : bloodDebtCount s1 p = bloodDebtCount s2 p := by
+    have hmatches : isFaceUpBloodDebt s1 = isFaceUpBloodDebt s2 := by
+      funext card
+      simp only [isFaceUpBloodDebt, faceUpObjectHasKeyword, GameState.obj?, h.objects, h.characteristics_eq]
+    simp only [bloodDebtCount, hb, hmatches]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
@@ -815,7 +822,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq,
     hasSoulBanishPlayCost, h.visibleZones (.player p .soul) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
-    GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, GameState.obj?, h.objects] <;> rfl
+    GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
+    GameState.obj?, h.objects] <;> rfl
 
 /-- The current weapon attack candidates depend on the visible weapon zone and combat chain. -/
 theorem HiddenEquiv.weaponAttackCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -975,6 +983,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, h.physicalDamageParticipantsThisTurn]
       | sourceDefending =>
         simp only [activationConditionMet, GameState.isSourceDefending, h.visibleZones .combatChain rfl, h.combat]
+      | sourceInBanished => simp only [activationConditionMet, hbanished]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | zoneCountGe player zone filter count =>
@@ -1016,7 +1025,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
     unfold activationPlan?
     rw [hz]
-    simp only [List.find?_cons, hh, hfind]
+    simp only [List.find?_cons, hh, hbanished, hfind]
     rw [ho, h.characteristics_eq, habilities id, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
@@ -1400,6 +1409,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
+      bloodDebtCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
         have hne : z ≠ .player q .deck := by
           intro he; subst he; simp [Zone.isSecretTo] at hns
@@ -1487,6 +1497,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
       attackActionCardsPlayedThisTurn := rfl,
+      bloodDebtCardsPlayedThisTurn := rfl,
       visibleZones := fun z hns => by
         have hnez : z ≠ .player q .hand := by
           intro he; subst he; simp [Zone.isSecretTo, hne] at hns

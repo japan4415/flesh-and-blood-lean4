@@ -79,6 +79,8 @@ structure DelayedAttackHit where
   filter : CardFilter := .any
   /-- A hit on an Ally does not qualify when this is enabled. -/
   hitsHero : Bool := false
+  /-- When present, the hit hero must have this talent. -/
+  defenderTalent : Option Talent := none
   /-- Only the attacker's own delayed effect observes the hit when enabled. -/
   controllerOnly : Bool := true
   /-- Consume this effect on the first matching hit. -/
@@ -724,6 +726,10 @@ inductive Prim where
   | banishChosenSoulCard (owner : PlayerRef) (mayDecline : Bool)
   /-- Choose a card from any graveyard during resolution and banish it face up. -/
   | banishChosenGraveyardCard
+  /-- Banish up to two cards from one opposing graveyard, rewarding a pair of different action types. -/
+  | banishGraveyardActionsForArcane (amount : Nat) (owner : Option PlayerId := none)
+  /-- Choose a face-up banished attack to play this turn, with a bonus against a hero of this talent. -/
+  | prepareBanishedAttackAgainstTalent (filter : CardFilter) (talent : Talent) (power : Int)
   /-- Banish the top `n` cards of player `p`'s deck, optionally face-down (MON: Chane / Levia) (CR 3.3). -/
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
@@ -887,9 +893,9 @@ inductive Effect where
   | discardTopOfHand (p : PlayerRef) (f : CardFilter) (ifMatches otherwise : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
-  /-- Choose and banish a card from a player's hand or arsenal, then branch on its face. -/
+  /-- Choose and banish an eligible card, then branch on the face of the card that moved. -/
   | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
-      (ifMatches otherwise : Effect)
+      (ifMatches otherwise : Effect) (eligible : CardFilter := .any)
   /-- The chooser selects a matching permanent controlled by the specified player (CR 1.8.6, 8.5.4). -/
   | destroyPermanentChoice (player : PlayerRef) (filter : CardFilter) (optional : Bool)
       (ifDestroyed otherwise : Effect) (controller : Option PlayerRef := none)
@@ -1171,11 +1177,12 @@ mutual
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
   | .prim (.dealArcaneDamageToOpponents _) | .prim (.revealTopWithArcaneAndBanish _ _ _)
+  | .prim (.banishGraveyardActionsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
-  | .banishChosen _ _ _ _ first second =>
+  | .banishChosen _ _ _ _ first second _ =>
     first.hasArcaneDamage || second.hasArcaneDamage
   | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next
   | .bindRevealTopPitch _ _ next _ =>
