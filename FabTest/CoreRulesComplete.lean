@@ -95,9 +95,12 @@ meta def autoPhantasmTest : Bool :=
         combat := some { step := .defend, links := [link] }
         pending := [.combatStep .reaction aid] }
       match microStep s3 with
-      | some (s4, _) =>
-        s4.combat.isNone &&
-        (s4.zone (.player p0 .graveyard)).length == 1
+      | some (s4, events) =>
+        s4.pending == [.combatStep .close aid] &&
+        (s4.zone (.player p0 .graveyard)).length == 1 &&
+        match advance 16 s4 events with
+        | .ok (closed, _) => closed.combat.isNone
+        | .error _ => false
       | none => false
 
 #guard autoPhantasmTest == true

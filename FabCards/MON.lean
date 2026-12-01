@@ -540,6 +540,33 @@ def MON_117_Y : CardDef := { secondSwing MON_117_Y_meta 3 with status := .full }
 /-- Second Swing, blue. -/
 def MON_118_B : CardDef := { secondSwing MON_118_B_meta 2 with status := .full }
 
+/-- A paid Ironhide defense grants defense and a close-time destruction trigger. -/
+def ironhide (base : CardDef) : CardDef :=
+  let raise := Effect.grant .self_ (.addDefense (.const 2)) .thisCombatChain
+  let destroy := Effect.grant .self_ (.grantTrigger .onChainClose none (.prim (.destroy .self_))) .thisCombatChain
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .mayPayResources .controller 1 (.seqL [raise, destroy]) }]
+
+/-- Carrion Husk can banish itself at turn start or after defending. -/
+def MON_187 : CardDef :=
+  let banish := Effect.prim (.banish .self_ false)
+  { WTR.draftCard MON_187_meta [
+      .triggered .onDefend false none none { body := .onCombatClose banish },
+      .triggered .onStartOfTurn false none none {
+        body := .ifThen (.controllerLifeAtMost 13) banish .nop } ] with status := .full }
+
+/-- Ironhide Helm. -/
+def MON_241 : CardDef := { ironhide MON_241_meta with status := .full }
+
+/-- Ironhide Plate. -/
+def MON_242 : CardDef := { ironhide MON_242_meta with status := .full }
+
+/-- Ironhide Gauntlet. -/
+def MON_243 : CardDef := { ironhide MON_243_meta with status := .full }
+
+/-- Ironhide Legs. -/
+def MON_244 : CardDef := { ironhide MON_244_meta with status := .full }
+
 /-- Time Skippers pays three resources and sacrifices itself for two action points. -/
 def MON_240 : CardDef :=
   { WTR.draftCard MON_240_meta [.activated .action false { actionPoints := 1, resources := 3 }
@@ -549,6 +576,7 @@ def MON_240 : CardDef :=
 def overrides : List CardDef :=
   [
   MON_240,
+  MON_187, MON_241, MON_242, MON_243, MON_244,
   MON_116_R, MON_117_Y, MON_118_B,
   MON_042_R, MON_043_Y, MON_044_B,
   MON_045_R, MON_046_Y, MON_047_B,

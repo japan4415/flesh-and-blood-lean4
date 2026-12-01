@@ -70,6 +70,12 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
           match ability with
           | .static_ none scope (.addPowerPerNonEquipmentDefender delta) =>
             if scope.isSelf then total + delta * Int.ofNat defenders else total
+          | .static_ none scope (.addPowerPerDefenderWithPower minimum delta) =>
+            let qualifying := attack.defending.countP fun defender =>
+              (s.zone .combatChain).contains defender &&
+                (s.characteristics defender).any fun chars =>
+                  chars.power.any (fun defenderPower => decide (Int.ofNat minimum ≤ defenderPower))
+            if scope.isSelf then total + delta * Int.ofNat qualifying else total
           | .static_ none scope (.addPower .chainHits) =>
             if scope.isSelf then total + evalNumExpr s chars.controller [] .chainHits else total
           | .static_ (some (.defendedByFewerNonEquip limit)) scope (.addPower (.const delta)) =>

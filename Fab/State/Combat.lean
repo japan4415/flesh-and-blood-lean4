@@ -169,6 +169,8 @@ structure CombatChain where
   step : CombatStep
   /-- Chain links on this combat chain, head being the active link. -/
   links : List ChainLink := []
+  /-- Defending cards whose state-based Mirage condition was already satisfied. -/
+  mirageDefenders : List ObjId := []
 deriving DecidableEq, Repr
 
 /-- Active (most recent) chain link on a combat chain, if any. -/

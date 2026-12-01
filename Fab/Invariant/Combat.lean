@@ -224,7 +224,19 @@ theorem overpower_blocks_second_action {s : GameState} {link : ChainLink}
     canDefendWith s link p id = false := by
   simp [canDefendWith, hface, hact, hov, hcnt]
 
-set_option maxHeartbeats 800000 in
+set_option maxHeartbeats 1800000 in
+private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Option CombatChain)
+    (mirage : List ObjId) (pending : List Frame) (triggers : List PendingTrigger)
+    (used : List (ObjId × Nat)) (timestamp : Nat) (id : ObjId) (destination : Zone) :
+    ruleMoveParameters
+        { s with
+          combat := combat.map (fun chain => { chain with mirageDefenders := mirage })
+          pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
+          nextTimestamp := timestamp } id destination .top false =
+      ruleMoveParameters { s with combat } id destination .top false := by
+  cases combat <;> rfl
+
+set_option maxHeartbeats 1000000 in
 /-- **I12a + I17**: stepping a `.gameStateProcess` frame always reaches a GSP fixed point
 (`gspStep s' = none`). -/
 theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es : List Event}
@@ -239,9 +251,16 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   have hfp := gspRun_fixed_point hwf
   unfold processGameStateWithDeaths
   generalize gspRun s = t at hfp ⊢
-  let queued := queueCardTriggers t (allyDeathTriggers s t)
+  let deaths := queueCardTriggers t (allyDeathTriggers s t)
+  let queued := queueMirageState deaths
+  let mirage := (t.combat.map (mirageDefenders deaths)).getD []
   let flush := if s.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
-  let ready := { queued with pending := flush ++ rest }
+  let ready : GameState := { t with
+    combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage })
+    pendingTriggers := queued.pendingTriggers
+    triggeredThisTurn := queued.triggeredThisTurn
+    nextTimestamp := queued.nextTimestamp
+    pending := flush ++ rest }
   change gspStep ready = none
   have hcd : (checkHeroDefeat ready).result = (checkHeroDefeat t).result := by
     have hlp : livingPlayers ready = livingPlayers t := rfl
@@ -300,7 +319,10 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
             have hm_eq : (moveRuleObj ready id (.player o.owner .graveyard) .top false).isNone =
                 (moveRuleObj t id (.player o.owner .graveyard) .top false).isNone := by
               have hargs : ruleMoveParameters ready id (.player o.owner .graveyard) .top false =
-                  ruleMoveParameters t id (.player o.owner .graveyard) .top false := rfl
+                  ruleMoveParameters t id (.player o.owner .graveyard) .top false :=
+                ruleMoveParameters_queueBookkeeping t t.combat mirage (flush ++ rest)
+                  queued.pendingTriggers queued.triggeredThisTurn queued.nextTimestamp id
+                  (.player o.owner .graveyard)
               unfold moveRuleObj
               rw [hargs]
               unfold moveObj

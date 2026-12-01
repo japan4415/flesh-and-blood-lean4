@@ -240,7 +240,7 @@ def applyBloodDebt (s : GameState) (p : PlayerId) : GameState × List Event :=
   if cnt = 0 then
     (s, [])
   else
-    let s1 := checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat cnt))
+    let s1 := checkHeroDefeat (s.loseLife p cnt)
     (s1, [.lifeLost p cnt])
 
 /-- When `bloodDebtCount s p = 0`, `applyBloodDebt` returns `(s, [])` unchanged. -/
@@ -260,11 +260,11 @@ theorem applyBloodDebt_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : P
   dsimp only
   split
   · exact ⟨hwf, hok, rfl, rfl, rfl⟩
-  · have hwf1 : (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p))).WF :=
+  · have hwf1 : (s.loseLife p (bloodDebtCount s p)).WF :=
       GameState.WF.congr hwf rfl rfl rfl rfl
-    have hok1 : (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p))).OwnerOk :=
+    have hok1 : (s.loseLife p (bloodDebtCount s p)).OwnerOk :=
       GameState.OwnerOk.congr hok rfl rfl
-    have hchk_wf : (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p)))).WF := by
+    have hchk_wf : (checkHeroDefeat (s.loseLife p (bloodDebtCount s p))).WF := by
       unfold checkHeroDefeat
       split
       · exact hwf1
@@ -274,7 +274,7 @@ theorem applyBloodDebt_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : P
           cases ws with
           | nil => exact GameState.WF.congr hwf1 rfl rfl rfl rfl
           | cons _ _ => exact hwf1
-    have hchk_ok : (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p)))).OwnerOk := by
+    have hchk_ok : (checkHeroDefeat (s.loseLife p (bloodDebtCount s p))).OwnerOk := by
       unfold checkHeroDefeat
       split
       · exact hok1
@@ -284,7 +284,7 @@ theorem applyBloodDebt_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : P
           cases ws with
           | nil => exact GameState.OwnerOk.congr hok1 rfl rfl
           | cons _ _ => exact hok1
-    have hchk_phys : (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p)))).physIds = s.physIds := by
+    have hchk_phys : (checkHeroDefeat (s.loseLife p (bloodDebtCount s p))).physIds = s.physIds := by
       unfold checkHeroDefeat
       split
       · rfl
@@ -292,8 +292,8 @@ theorem applyBloodDebt_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (p : P
         | nil => rfl
         | cons _ ws => cases ws <;> rfl
     have hchk_meta :
-        (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p)))).config = s.config ∧
-        (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat (bloodDebtCount s p)))).playRollback = s.playRollback := by
+        (checkHeroDefeat (s.loseLife p (bloodDebtCount s p))).config = s.config ∧
+        (checkHeroDefeat (s.loseLife p (bloodDebtCount s p))).playRollback = s.playRollback := by
       unfold checkHeroDefeat
       split
       · exact ⟨rfl, rfl⟩
