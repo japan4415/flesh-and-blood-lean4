@@ -935,6 +935,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
       obtain ⟨ht, htn, hr⟩ := spendAssetCost_ttr hpay
       exact ⟨ht, htn, fun hn => hr ▸ hn⟩
     · split <;> exact ⟨rfl, rfl, id⟩
+  | selectPermanent _ _ => exact ⟨rfl, rfl, id⟩
 
 private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     (info : LayerInfo) (events : List Event) (rest : List Frame) :

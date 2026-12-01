@@ -162,7 +162,8 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
       match frame with
       | .chooseShuffleCards q _ _ _ drawSame search =>
         if p == q then frame else
-          .chooseShuffleCards q 0 [] [] drawSame (search.map (fun choice => { choice with bottomSelection := none, viewedCards := none, fusion := none }))
+          .chooseShuffleCards q 0 [] [] drawSame (search.map (fun choice => { choice with
+            bottomSelection := none, viewedCards := none, fusion := none, sameNameDeck := none }))
       | .chooseDiscard q _ _ _ _ =>
         if p == q then frame else .chooseDiscard q 0 [] []
       | .chooseOpt q _ _ _ _ =>

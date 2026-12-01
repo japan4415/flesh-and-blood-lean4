@@ -1868,6 +1868,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .prim (.lookDeckToBanish .defendingHero count filter mayDecline permission) =>
     .prim (.lookDeckToBanish (.seated p) count filter mayDecline permission)
+  | .prim (.banishSameNameFromDeckTop .defendingHero count) =>
+    .prim (.banishSameNameFromDeckTop (.seated p) count)
   | .banishChosen .defendingHero zone optional classify yes no =>
     .banishChosen (.seated p) zone optional classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .discardChosen chooser eligible classify yes no =>
@@ -2327,6 +2329,27 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           pending := if settled.result.isSome then [] else rest }
     (finished, events)
 
+/-- Choose the exact permanents a prevention effect destroys, then account for successful destruction. -/
+def continueDamagePrevention (s : GameState) (p : PlayerId) (effects : List ReplacementEffect)
+    (damage : ReplacementState) (effect : ReplacementEffect) (attack : Option ObjId)
+    (selected : List ObjId := []) : List Frame :=
+  let resume (result : ReplacementState) := Frame.arcaneDamage p effects result .offer attack
+  match effect.action, damage.event with
+  | .permanentPrevent candidates, .damage target kind amount tag =>
+    let available := (damage.availablePreventionPermanents candidates).filter (!selected.contains ·)
+    let needed := amount - selected.length
+    if 0 < needed && needed < available.length then
+      [.chooseReplacement p .prevention (available.map (·.n)) false,
+        .arcaneDamage p effects damage (.selectPermanent effect selected) attack]
+    else
+      let chosen := selected ++ available.take needed
+      let result := applyOneReplacement damage { effect with action := .permanentPrevent chosen }
+      let events := (settleDamagePrevention s result).2
+      let prevented := if damage.damagePreventable then
+        chosen.countP (fun id => events.contains (.destroyed id)) else 0
+      [resume { result with event := .damage target kind (amount - prevented) tag }]
+  | _, _ => [resume (applyOneReplacement damage effect)]
+
 /-- Apply one prevention choice at a time so the affected player can choose its order and pitch
 to pay a barrier without gaining priority during resolution (CR 1.14.3, 6.5.1, 8.3.8). -/
 def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List ReplacementEffect)
@@ -2346,7 +2369,7 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     | [] => finishArcaneDamage s p effects damage rest attack
     | [e] =>
       if e.isMandatory && preventionResourceCost e == 0 then
-        ({ s with pending := .arcaneDamage p effects (applyOneReplacement damage e) .offer attack :: rest }, [])
+        ({ s with pending := continueDamagePrevention s p effects damage e attack ++ rest }, [])
       else (waiting, [])
     | _ => (waiting, [])
   | .readChoice =>
@@ -2359,13 +2382,16 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     let resume := Frame.arcaneDamage p effects damage (.pay effect) attack
     match spendAssetCost s p cost with
     | some board =>
-      let result := applyOneReplacement { damage with availResources := (s.poolOf p).totalEnergy } effect
-      ({ board with pending := .arcaneDamage p effects result .offer attack :: rest }, [])
+      let funded := { damage with availResources := (s.poolOf p).totalEnergy }
+      ({ board with pending := continueDamagePrevention board p effects funded effect attack ++ rest }, [])
     | none =>
       if canPitchForCost s p cost then
         ({ s with pending := .choosePreventionPitch p :: resume :: rest }, [])
       else
         ({ s with pending := .arcaneDamage p (effects.eraseP (·.id == effect.id)) damage .offer attack :: rest }, [])
+  | .selectPermanent effect selected =>
+    let chosen := (s.chosenReplacements.getLast?.join.map ObjId.mk).toList
+    ({ s with pending := continueDamagePrevention s p effects damage effect attack (selected ++ chosen) ++ rest }, [])
 
 /-- Collect the card's own on-play triggers once its costs have been paid (CR 5.1, 6.6.5). -/
 def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
@@ -3693,9 +3719,24 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let draw := if !events.isEmpty && drawCount != 0 then [.draw p drawCount] else []
   let shuffle := if search.all (·.shuffleAfter) then [.chanceShuffle deck] else []
-  let topOrder := if search.any (·.reorderTop) then
-      [Frame.run p ⟨0⟩ false [] [.prim (.reorderDeckPrefix (.seated p) selected.reverse)]]
-    else []
+  let topOrder : List Frame := match search with
+    | some choice =>
+      if choice.reorderTop then
+        let owner := match choice.destination with
+          | .player owner .deck => owner
+          | _ => p
+        [.run p ⟨0⟩ false [] [.prim (.reorderDeckPrefix (.seated owner) selected.reverse)]]
+      else match choice.sameNameDeck with
+        | none => []
+        | some (owner, _) =>
+          let deck := Zone.player owner .deck
+          let remaining := (choice.viewedCards.getD []).filter (entered.zone deck).contains
+          if remaining.length < 2 then [] else
+            let order : DeckSearchChoice :=
+              { destination := deck, reveal := false, mayFail := false, shuffleAfter := false,
+                searchesDeck := false, topSelection := some remaining.length, reorderTop := true }
+            [.chooseShuffleCards p remaining.length remaining [] false (some order)]
+    | none => []
   let bottomSelection := match search.bind (·.bottomSelection) with
     | some (.lookedAt viewed) =>
       let remaining := viewed.filter fun id =>

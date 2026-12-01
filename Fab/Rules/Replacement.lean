@@ -79,6 +79,8 @@ inductive ReplacementAction where
   | fixedPreventAll
   /-- Remove up to the incoming damage amount of one kind of counter from the source. -/
   | counterPrevent (kind : CounterKind) (available : Nat)
+  /-- Destroy one eligible permanent per point of incoming damage. -/
+  | permanentPrevent (candidates : List ObjId)
   /-- Stage D: replace an event's outcome tag (CR 6.4.10e). -/
   | replaceOutcome (newTag : Nat)
 deriving DecidableEq, Repr
@@ -147,6 +149,11 @@ structure ReplacementState where
   batch : Option ArcaneDamageBatch := none
 deriving DecidableEq, Repr
 
+/-- Permanents that have not already been spent on this damage event. -/
+def ReplacementState.availablePreventionPermanents (st : ReplacementState)
+    (candidates : List ObjId) : List ObjId :=
+  candidates.filter (!st.destroyedSources.contains ·)
+
 /-- Whether replacement effect `e` is currently eligible to apply to `st` at `stage`
 (CR 6.4.5, 6.4.10). -/
 def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage)
@@ -181,6 +188,9 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg)
   | .counterPrevent _ available, .damage target _ dmg _ =>
     e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < min available dmg)
+  | .permanentPrevent candidates, .damage target _ dmg _ =>
+    e.controller == target && !(st.destroyedSources.contains e.source) &&
+      decide (0 < dmg) && !(st.availablePreventionPermanents candidates).isEmpty
   | .replaceOutcome _, .damage _ _ _ _ => true
   | .replaceOutcome _, .clashOutcome _ _ => true
   | _, _ => false
@@ -231,6 +241,11 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
     { stUsed with
       event := .damage target kind (remaining dmg amount) tag
       counterRemovals := st.counterRemovals ++ [(e.source, counter, amount)] }
+  | .permanentPrevent candidates, .damage target kind dmg tag =>
+    let used := (st.availablePreventionPermanents candidates).take dmg
+    { stUsed with
+      event := .damage target kind (remaining dmg used.length) tag
+      destroyedSources := st.destroyedSources ++ used }
   | .replaceOutcome newTag, .damage target kind dmg _ =>
     { stUsed with event := .damage target kind dmg newTag }
   | .replaceOutcome newTag, .clashOutcome w _ =>

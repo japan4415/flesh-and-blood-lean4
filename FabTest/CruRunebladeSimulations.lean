@@ -236,65 +236,81 @@ private def banishAndPlayScenario (asInstant : Bool) : Option Bool := do
 #guard banishAndPlayScenario true == some true
 #guard banishAndPlayScenario false == some true
 
--- CRU144 changes a chosen damage-prevention event only while the aura is
--- installed, destroying no more of the controller's tokens than it prevents
--- (CR 4.3, 6.4, 8.5.3).
-private def tokenPreventionDamage (state : GameState) (aura : ObjId) (player : PlayerId)
-    (kind : DamageKind) (amount : Nat) (applyFirst : Bool := false) : GameState :=
-  let tokens := (state.zone (.player payer .permanent)).filter fun id =>
-    (state.cardDefOf? id).any (·.id == chant.id) &&
-      (state.characteristics id).any (·.controller == payer)
-  if player != payer || !(state.zone (.player payer .permanent)).contains aura || tokens.isEmpty then
-    (applyDamageWithPrevention state player kind amount).1
-  else
-    let effect := state.nextTimestamp
-    let prepared := (execPrim state payer aura []
-      (.preventNextDamage .controller (.const tokens.length) .thisTurn)).1
-    let order := if applyFirst then [effect] else []
-    let result := applyReplacementPipeline order (activeDamageReplacements prepared player)
-      { event := .damage player kind amount }
-    let spent := tokens.length - (result.shieldRemainders.lookup effect).getD tokens.length
-    let settled := (settleDamage prepared player kind result).1
-    let unshielded := { settled with
-      activeReplacements := settled.activeReplacements.filter (·.id != effect) }
-    (destroyManyObjs unshielded (tokens.take spent)).1
-
+-- CRU144 uses the live aura and the same prevention pipeline as combat and arcane damage.
 private def runeBarrierScenario : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-token-damage-barrier"⟩
-      front := { name := "Test token barrier", types := [.action], subtypes := [.aura]
-                 cost := some { actionPoints := 1, resources := 3 }, abilities := [
-                   .triggered .onEnterArena false none none
-                     { body := .prim (.createToken .controller chant.id 4) },
-                   .triggered .onStartOfActionPhase false none none
-                     { body := .prim (.destroy .self_) }] } }
-  let (ready, auraId) ← placeInHand (board [aura]) payer aura
+  let aura := FabCards.CRU.CRU_144_Y
+  let token := FabCards.ARC.runechantToken
+  let strike := attackFixture "Test strike against the barrier" 2 0
+  let variant : CardDef :=
+    { id := ⟨"simulation-barrier-runechant-card"⟩
+      front := { name := "Test card that counts as a Runechant", types := [.action], subtypes := [.aura]
+                 abilities := [.static_ none .self_ .countsAsRunechant,
+                   .replacement .standard (.selfWouldGoToGraveyard .any)
+                     { body := .prim (.moveCard .self_ .deck .bottom true) }] } }
+  let (ready, auraId) ← placeInHand (board [aura, token, strike, variant]) payer aura
   let coming ← runActions ready (⟨.player payer, .playCard auraId⟩ :: passBoth)
   let arena := Zone.player payer .permanent
   let permanent ← (coming.zone arena).head?
   let installed ← resolveOne coming
-  let enemies := (execPrim installed opponent permanent [] (.createToken .controller chant.id 2)).1
-  let other := tokenPreventionDamage enemies permanent opponent .arcane 1
-  let prevented := tokenPreventionDamage other permanent payer .physical 2
-  let part := tokenPreventionDamage prevented permanent payer .arcane 3
-  let noTokens := tokenPreventionDamage part permanent payer .generic 1
+  let tokens (state : GameState) (player : PlayerId := payer) :=
+    controlledPermanentCount state player token.id
+  let enemies := createTokens installed opponent token.id 2
+  let choices := controlledRunechants enemies payer
+  let [kept, second, firstSpent, secondSpent] ← some choices | none
+  let choose (id : Nat) : Action := ⟨.player payer, .pickReplacement (some id)⟩
+  let damage (state : GameState) (target : PlayerId) (kind : DamageKind) (amount : Int) :
+      Option GameState :=
+    let effect := Effect.prim (.dealDamage kind (.seated target) (.const amount))
+    let staged := { state with pending := [.run opponent ⟨0⟩ false [] [effect]] }
+    ((advance 64 staged []).toOption).map Prod.fst
+  let other ← damage enemies opponent .arcane 1
+  let (withStrike, strikeId) ← placeInHand
+    ({ installed with active := some opponent, pending := [.priority opponent 0] }.setPool opponent
+      { actionPoints := 1 }) opponent strike
+  let defending ← runActions withStrike
+    (⟨.player opponent, .playCard strikeId⟩ :: (passBoth.reverse ++ passBoth.reverse))
+  let combat ← runActions defending
+    (⟨.player payer, .defendDone⟩ :: (passBoth.reverse ++ passBoth.reverse))
+  let oneChosen ← runActions combat [choose firstSpent.n]
+  let prevented ← runActions oneChosen [choose secondSpent.n]
+  let link ← prevented.combat.bind CombatChain.activeLink?
+  let partialDamage ← damage (createTokens prevented opponent token.id 2) payer .arcane 3
+  let noTokens ← damage partialDamage payer .generic 1
   let another := (execPrim enemies payer permanent [] (.preventDamageOnce .controller (.const 1))).1
-  let ordinaryFirst := tokenPreventionDamage another permanent payer .physical 1
-  let tokenFirst := tokenPreventionDamage another permanent payer .physical 1 true
+  let shield ← another.activeReplacements.getLast?
+  let barrier ← (activeDamageReplacements another payer).find? fun effect =>
+    match effect.action with | .permanentPrevent _ => true | _ => false
+  let competing ← damage another payer .physical 1
+  let ordinaryFirst ← runActions competing [choose shield.id]
+  let tokenFirst ← runActions competing [choose barrier.id, choose firstSpent.n]
+  let unpreventable ← damagePreventionFrame? enemies payer .physical 1 (preventable := false)
+  let offered ← ((advance 64 { enemies with pending := [unpreventable] } []).toOption).map Prod.fst
+  let bypassed ← runActions offered [choose secondSpent.n]
+  let (withVariant, variantId) ← placeCard enemies payer .permanent variant
+  let choosingVariant ← damage withVariant payer .generic 1
+  let redirected ← runActions choosingVariant [choose variantId.n]
   let phase (state : GameState) (p : PlayerId) (turn : Nat) : Option GameState :=
     let staged := { state with turn, active := some p, pending := [.actionPhaseStart p] }
     ((advance 64 staged []).toOption).map Prod.fst
   let otherTurn ← phase enemies opponent 4
   let ownerTurn ← phase otherTurn payer 5
   let expired ← resolveOne ownerTurn
-  let exposed := tokenPreventionDamage expired permanent payer .physical 1
-  return chantCount installed == 4 && chantCount other opponent == 2 &&
-    other.lifeOf opponent == 29 && chantCount prevented == 2 && prevented.lifeOf payer == 30 &&
-    chantCount part == 0 && chantCount part opponent == 2 && part.lifeOf payer == 29 &&
-    noTokens.lifeOf payer == 28 && (noTokens.zone arena).contains permanent &&
-    chantCount ordinaryFirst == 4 && chantCount tokenFirst == 3 &&
+  let exposed ← damage expired payer .physical 1
+  return tokens installed == 4 && tokens other opponent == 2 && other.lifeOf opponent == 29 &&
+    legalFrameActions combat == choices.map (choose ∘ (·.n)) &&
+    (runActions oneChosen [choose firstSpent.n]).isNone &&
+    (runActions oneChosen [⟨.player payer, .pickReplacement none⟩]).isNone &&
+    controlledRunechants oneChosen payer == choices &&
+    controlledRunechants prevented payer == [kept, second] && link.damageDealt == 0 &&
+    prevented.lifeOf payer == 30 && tokens partialDamage == 0 && tokens partialDamage opponent == 2 &&
+    partialDamage.lifeOf payer == 29 && noTokens.lifeOf payer == 28 &&
+    tokens ordinaryFirst == 4 && tokens tokenFirst == 3 &&
+    bypassed.lifeOf payer == 29 && tokens bypassed == 3 &&
+    redirected.lifeOf payer == 29 && tokens redirected == 4 &&
+    (redirected.zone (.player payer .deck)).any (fun id =>
+      (redirected.cardDefOf? id).any (·.id == variant.id)) &&
     otherTurn.pendingTriggers.isEmpty && !(expired.zone arena).contains permanent &&
-    chantCount expired == 4 && exposed.lifeOf payer == 29
+    tokens expired == 4 && exposed.lifeOf payer == 29
 
 #guard runeBarrierScenario == some true
 

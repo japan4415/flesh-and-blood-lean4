@@ -122,7 +122,11 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
   | .pickTrigger trigger hero equipment =>
     ("trigger", equipment, toString trigger ++ " " ++ ((hero.map (toString ∘ (·.n))).getD "-"))
   | .pickTriggerGraveyardCard id => ("graveTarget", some id, "")
-  | .pickReplacement choice => ("replacement", none, (choice.map toString).getD "-")
+  | .pickReplacement choice =>
+    match s.pending, choice with
+    | .chooseReplacement .. :: .arcaneDamage _ _ _ (.selectPermanent ..) _ :: _, some id =>
+      ("destroySelect", some ⟨id⟩, "")
+    | _, _ => ("replacement", none, (choice.map toString).getD "-")
   | _ => ("choose", none, "")
 private def visibleObjects (s : GameState) (zone : Zone) : VisibleZone → List (Option (ObjId × Object))
   | .countOnly _ => []

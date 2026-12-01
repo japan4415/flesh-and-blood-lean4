@@ -1752,6 +1752,9 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
             | .static_ none .self_ (.removeCountersToPreventDamage counter) =>
               let amount := ((s.obj? source).map (·.counterCount counter)).getD 0
               if amount == 0 then none else some (source, .counterPrevent counter amount)
+            | .static_ none .self_ .destroyRunechantsToPreventDamage =>
+              let runeChants := (controlledRunechants s p).eraseDups
+              if runeChants.isEmpty then none else some (source, .permanentPrevent runeChants)
             | _ => none
       | none => []
   let active := s.activeReplacements ++ (if kind == .arcane then sourceArcaneDamageReplacements s else [])
@@ -1898,11 +1901,11 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       | .fixedPrevent _ | .fixedPreventAll | .wardPrevent _ | .counterPrevent _ _
       | .shieldPrevent _ (some _) => true
       | _ => false
-    let optionalPrevention := candidates.any fun effect =>
+    let needsChoice := candidates.any fun effect =>
       match effect.action with
-      | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _ => true
+      | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _ | .permanentPrevent _ => true
       | _ => false
-    if batch.isSome || !barriers.isEmpty || optionalPrevention || (canRequireOrder && candidates.length > 1) then
+    if batch.isSome || !barriers.isEmpty || needsChoice || (canRequireOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)
     else none
 
@@ -3907,6 +3910,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         viewedCards := some viewed, searchesDeck := false }
     (s, [], if viewed.isEmpty then [] else
       [.chooseShuffleCards ctrl (min 1 candidates.length) candidates [] false (some choice)])
+  | .banishSameNameFromDeckTop ownerRef count =>
+    let owner := evalPlayerRef s ctrl ownerRef
+    let viewed := (s.zone (.player owner .deck)).take count
+    let names (id : ObjId) := ((s.objectFace? id).map CardFace.names).getD []
+    let groups := viewed.map fun reference =>
+      let referenceNames := names reference
+      viewed.filter fun id =>
+        let candidateNames := names id
+        referenceNames.all candidateNames.contains && candidateNames.all referenceNames.contains
+    let choice : DeckSearchChoice :=
+      { destination := .player owner .banished, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl,
+        viewedCards := some viewed, sameNameDeck := some (owner, groups) }
+    (s, [], if viewed.isEmpty then [] else
+      [.chooseShuffleCards ctrl viewed.length viewed [] false (some choice)])
   | .banishHandToPlayAsInstant pref filter cap =>
     let player := evalPlayerRef s ctrl pref
     let limit := clampNonNeg (evalNumExpr s ctrl env cap (some src))
@@ -4649,7 +4667,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
-  | lookDeckToBanish _ _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
+    exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
@@ -5299,7 +5318,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
-  | lookDeckToBanish _ _ _ _ _ => exact ⟨rfl, rfl, id⟩
+  | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
+    exact ⟨rfl, rfl, id⟩
   | revealTopToHandIf pref filter _ =>
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .hand) .top false (matchingRevealedDeckTop s player filter) s

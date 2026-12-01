@@ -199,6 +199,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealTopToArenaIf p _ | .orderDeckTop p _ | .reorderDeckPrefix p _
   | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _
   | .lookDeckToBanish p _ _ _ _ => p.wfBool numSlots
+  | .banishSameNameFromDeckTop p count => p.wfBool numSlots && decide (0 < count)
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
   | .putHandPermanent p _ _ | .putBanishedPermanent p _ => p.wfBool numSlots
@@ -292,7 +293,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
   | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount => decide (0 < amount)
-  | .removeCountersToPreventDamage _ | .entersWithTurnBoostCounters _ => true
+  | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
+  | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
   | .grantKeyword _ => true
   | .grantTrigger _ cond body =>

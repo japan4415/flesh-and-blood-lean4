@@ -291,6 +291,8 @@ structure DeckSearchChoice where
   topSelection : Option Nat := none
   /-- Keep the selected deck prefix in place and reorder it after selection. -/
   reorderTop : Bool := false
+  /-- The looked-at deck's owner and groups of cards that share all their names (CR 9.2.2c). -/
+  sameNameDeck : Option (PlayerId × List (List ObjId)) := none
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
 deriving DecidableEq, Repr
@@ -314,13 +316,17 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     | some (.moveToBottom count) => selected.length == count || (choice.mayFail && selected.isEmpty)
     | _ => choice.mayFail || !selected.isEmpty
 
-/-- Preserve the generic selector's order, while preventing an incomplete Fusion from getting stuck. -/
+/-- Keep only choices that can still satisfy the selection's restrictions. -/
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
   let remaining := candidates.filter (· != id)
   match search.bind (·.fusion) with
   | some fusion => fusion.continuations (id :: selected) remaining
-  | none => remaining
+  | none =>
+    match search.bind (·.sameNameDeck) with
+    | none => remaining
+    | some (_, groups) => remaining.filter fun candidate =>
+      groups.any fun group => (candidate :: id :: selected).all group.contains
 
 /-- A direct deck-bottom selection preserves the order chosen by the player. -/
 def shuffleSelectionPosition (search : Option DeckSearchChoice) : Pos :=
@@ -344,6 +350,8 @@ inductive ArcaneDamageStep where
   | readChoice
   /-- Pay the selected effect's cost before applying it. -/
   | pay (effect : ReplacementEffect)
+  /-- Read another permanent chosen for destruction within the selected prevention effect. -/
+  | selectPermanent (effect : ReplacementEffect) (selected : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Optional additional payment offered when declaring a card (CR 5.1.3, 8.3.9). -/

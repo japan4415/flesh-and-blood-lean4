@@ -633,6 +633,8 @@ inductive Prim where
   /-- Privately look at cards from a hero's deck, then choose one matching card to banish face up. -/
   | lookDeckToBanish (owner : PlayerRef) (count : Nat) (eligible : CardFilter) (mayDecline : Bool)
       (permission : Option DeckBanishPermission := none)
+  /-- Look at a deck prefix, banish a nonempty set of same-name cards, then order the rest on top. -/
+  | banishSameNameFromDeckTop (owner : PlayerRef) (count : Nat)
   /-- Optionally banish an eligible hand card to play as an instant this turn. -/
   | banishHandToPlayAsInstant (p : PlayerRef) (filter : CardFilter) (maxCost : NumExpr)
   /-- Optionally banish one matching hand card and draw only if the move succeeds. -/
@@ -967,6 +969,8 @@ inductive ContinuousMod where
   | preventDamagePerEvent (amount : Nat)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
+  /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
+  | destroyRunechantsToPreventDamage
   /-- Enter the arena with one of these counters for each Boost paid this turn. -/
   | entersWithTurnBoostCounters (kind : CounterKind)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/

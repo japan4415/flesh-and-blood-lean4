@@ -53,6 +53,11 @@ def CRU_026_R : CardDef :=
       targets := [{ kind := .equipmentWithCounter .defendingHero .minusOneDefense }]
       body := .prim (.destroy (.slot 0)) }] with status := .full }
 
+/-- Righteous Cleansing's Crush looks at the damaged hero's deck. -/
+def CRU_027_Y : CardDef :=
+  { WTR.draftCard CRU_027_Y_meta [.triggered .onCrush false none none {
+      body := .prim (.banishSameNameFromDeckTop .defendingHero 5) }] with status := .full }
+
 /-- Stamp Authority suppresses attack-action hit effects while it remains in the arena. -/
 def CRU_028_B : CardDef :=
   { WTR.draftCard CRU_028_B_meta [
@@ -131,6 +136,15 @@ def CRU_143_R : CardDef :=
     targets := [{ kind := .cardInZone .controller .graveyard, filter }]
     body := .prim (.banishCardToPlay (.slot 0)) })
   { card with status := .full, front := { card.front with instantTiming := some .afterArcaneDamageToOpponent } }
+
+/-- Runeblood Barrier creates four Runechants and spends controlled Runechants to prevent damage. -/
+def CRU_144_Y : CardDef :=
+  { WTR.draftCard CRU_144_Y_meta [
+      .triggered .onEnterArena false none none
+        { body := .prim (.createToken .controller ARC.runechantToken.id 4) },
+      .static_ none .self_ .destroyRunechantsToPreventDamage,
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
 
 /-- Mauvrion Skies, red. -/
 def CRU_145_R : CardDef :=
@@ -942,8 +956,8 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 def overrides : List CardDef :=
   [
    CRU_002, CRU_007_Y, CRU_008_R, CRU_009_Y,
-   CRU_143_R, CRU_161,
-   CRU_026_R, CRU_028_B, CRU_118,
+   CRU_143_R, CRU_144_Y, CRU_161,
+   CRU_026_R, CRU_027_Y, CRU_028_B, CRU_118,
    CRU_077, CRU_079, CRU_081, CRU_177,
    CRU_099, CRU_102, CRU_104_Y, CRU_105_R, CRU_140,
    CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,

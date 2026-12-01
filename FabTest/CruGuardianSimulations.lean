@@ -3,6 +3,9 @@ module
 import FabCards.CRU
 meta import FabCards.CRU
 
+import Fab.Invariant.Info
+meta import Fab.Invariant.Info
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 
@@ -171,66 +174,74 @@ private def crushEquipmentScenario (blockDefense prevented : Int) : Option Bool 
 #guard crushEquipmentScenario 5 0 == some true
 #guard crushEquipmentScenario 4 1 == some true
 
--- CRU027 motivates validating a single-name selection and reordering the unselected
--- part of a private deck prefix after the Crush threshold (CR 2.7, 3.7, 8.3.7).
-private def resolveNamedDeckPrefix (state : GameState) (link : ChainLink)
-    (chosen newOrder : List ObjId) : Option GameState := do
-  if !crushTriggered link then none else
-  let zone := Zone.player link.defender .deck
-  let deck := state.zone zone
-  let visible := deck.take 5
-  if visible.isEmpty then
-    if chosen.isEmpty && newOrder.isEmpty then some state else none
-  else
-    let first ← chosen.head?
-    let name ← (state.characteristics first).map (·.name)
-    let valid := chosen.eraseDups.length == chosen.length && chosen.all fun id =>
-      visible.contains id && (state.characteristics id).any (·.name == name)
-    let unselected := visible.filter (fun id => !chosen.contains id)
-    if !valid || !newOrder.isPerm unselected then none else
-      let (banished, _) := banishManyObjs state link.defender false chosen
-      let arranged := newOrder ++ deck.drop 5
-      if arranged.isPerm (banished.zone zone) then some (banished.reorder zone arranged) else none
-
-private def sameNameDeckScenario : Option Bool := do
+-- CRU027 uses actual damage, limits the private look to the prefix, and leaves the tail in place.
+private def sameNameDeckScenario (damage : Nat) (emptyDeck : Bool := false) : Option Bool := do
+  let attack := FabCards.CRU.CRU_027_Y
+  let blocker : CardDef :=
+    { id := ⟨"simulation-cleansing-blocker"⟩
+      front := { name := "Test blocker", types := [.action], defense := some (10 - Int.ofNat damage) } }
   let entry (id name : String) (pitch : Nat) (color : ColorStrip) : CardDef :=
-    { id := ⟨id⟩
-      front := { name, types := [.action], pitch := some pitch, color := some color } }
+    { id := ⟨id⟩, front := { name, types := [.action], pitch := some pitch, color := some color } }
   let red := entry "simulation-same-name-first" "Same name" 1 .red
   let blue := entry "simulation-same-name-second" "Same name" 3 .blue
   let other := entry "simulation-different-name" "Different name" 2 .yellow
-  let initial : GameState := { config := GameConfig.ccDuel, cards := ⟨[red, blue, other]⟩ }
-  let link : ChainLink :=
-    { linkId := ⟨1⟩, attacker := payer, defender := opponent, damageDealt := 4
-      attackLki := captureLki initial ⟨0⟩ payer }
+  let initial : GameState :=
+    { config := GameConfig.ccDuel, cards := ⟨[attack, blocker, red, blue, other]⟩, turn := 3
+      turnOrder := [payer, opponent], active := some payer, phase := .actionPhase
+      pending := [.priority payer 0] }
+  let funded := ((initial.setLife payer 20).setLife opponent 20).setPool payer
+    { actionPoints := 1, resources := 7 }
+  let (ready, deckIds) ← (if emptyDeck then [] else [red, other, other, blue, other, red]).foldlM
+    (fun (state, ids) card => do
+      let (placed, id) ← placeCard state opponent .deck card
+      return (placed, id :: ids)) (funded, [])
+  let (holding, blockId) ← placeInHand ready opponent blocker
+  let (ready, attackId) ← placeInHand holding payer attack
+  let defending ← runActions ready (⟨.player payer, .playCard attackId⟩ :: (passBoth ++ passBoth))
+  let damaged ← runActions defending ([⟨.player opponent, .defendCard blockId⟩,
+    ⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  if link.damageDealt != damage then return false
+  if damage < 4 then return damaged.pendingTriggers.isEmpty
+  let [trigger] ← some damaged.pendingTriggers | none
+  let looking ← runActions damaged ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
   let deck := Zone.player opponent .deck
-  let (tail, bottom) ← placeCard initial opponent .deck red
-  let (withFifth, fifth) ← placeCard tail opponent .deck other
-  let (withFourth, fourth) ← placeCard withFifth opponent .deck other
-  let (withThird, third) ← placeCard withFourth opponent .deck blue
-  let (withSecond, second) ← placeCard withThird opponent .deck other
-  let (ready, first) ← placeCard withSecond opponent .deck red
-  let result ← resolveNamedDeckPrefix ready link [first, third] [fifth, second, fourth]
-  let partialPick ← resolveNamedDeckPrefix ready link [third] [fifth, first, second, fourth]
-  let short ← resolveNamedDeckPrefix withFifth link [bottom] [fifth]
-  let empty ← resolveNamedDeckPrefix initial link [] []
   let banished := Zone.player opponent .banished
-  let ids := (result.zone banished).filterMap (fun id => (result.cardDefOf? id).map (·.id))
-  return ids.isPerm [blue.id, red.id] &&
-    (result.zone banished).all (fun id => (result.obj? id).any (fun obj => !obj.faceDown)) &&
-    result.zone deck == [fifth, second, fourth, bottom] &&
-    partialPick.zone deck == [fifth, first, second, fourth, bottom] &&
-    short.zone deck == [fifth] && (empty.zone deck).isEmpty &&
-    decide (result.physIds.Perm ready.physIds) &&
-    (resolveNamedDeckPrefix ready { link with damageDealt := 3 }
-      [first, third] [fifth, second, fourth]).isNone &&
-    (resolveNamedDeckPrefix ready link [] [first, second, third, fourth, fifth]).isNone &&
-    (resolveNamedDeckPrefix ready link [first, second] [third, fourth, fifth]).isNone &&
-    (resolveNamedDeckPrefix ready link [first, first] [second, third, fourth, fifth]).isNone &&
-    (resolveNamedDeckPrefix ready link [first, bottom] [second, third, fourth, fifth]).isNone &&
-    (resolveNamedDeckPrefix ready link [first, third] [bottom, second, fourth]).isNone
+  if emptyDeck then
+    return (view payer looking).selectionChoices.isEmpty && (looking.zone banished).isEmpty &&
+      ((looking.zone .stack).isEmpty && !(legalFrameActions looking).any fun action =>
+        match action.kind with | .pickShuffleCard _ => true | _ => false)
+  let [first, second, third, fourth, fifth, bottom] ← some deckIds | none
+  let pick (id : ObjId) : Action := ⟨.player payer, .pickShuffleCard (some id)⟩
+  let confirm : Action := ⟨.player payer, .pickShuffleCard none⟩
+  let chosen ← runActions looking [pick first]
+  let ordering ← runActions chosen [pick third, confirm]
+  let finished ← runActions ordering [pick fifth, pick second, pick fourth, confirm]
+  let oneOnly ← runActions looking [pick third, confirm, pick fifth, pick second, pick first, pick fourth, confirm]
+  let ids := (finished.zone banished).filterMap (fun id => (finished.cardDefOf? id).map (·.id))
+  let otherPending := (view opponent looking).pending.head?
+  let masked := match otherPending with
+    | some (.chooseShuffleCards _ _ candidates selected _ search) =>
+      candidates.isEmpty && selected.isEmpty && search.all fun plan =>
+        plan.viewedCards.isNone && plan.sameNameDeck.isNone
+    | _ => false
+  return (view payer looking).selectionChoices.map Prod.fst == [first, second, third, fourth, fifth] &&
+    (view opponent looking).selectionChoices.isEmpty && masked &&
+    (runActions looking [confirm]).isNone && (runActions looking [pick bottom]).isNone &&
+    (runActions looking [⟨.player opponent, .pickShuffleCard (some first)⟩]).isNone &&
+    (runActions chosen [pick second]).isNone && (runActions chosen [pick first]).isNone &&
+    (runActions ordering [confirm]).isNone && (runActions ordering [pick bottom]).isNone &&
+    (view payer ordering).selectionChoices.map Prod.fst == [second, fourth, fifth] &&
+    (view opponent ordering).selectionChoices.isEmpty && ids.isPerm [red.id, blue.id] &&
+    (finished.zone banished).all (fun id => (finished.obj? id).any (fun obj => !obj.faceDown)) &&
+    finished.zone deck == [fifth, second, fourth, bottom] &&
+    oneOnly.zone deck == [fifth, second, first, fourth, bottom] &&
+    decide (finished.physIds.Perm ready.physIds)
 
-#guard sameNameDeckScenario == some true
+#guard sameNameDeckScenario 3 == some true
+#guard sameNameDeckScenario 4 == some true
+#guard sameNameDeckScenario 4 true == some true
 
 private def startActionPhase (state : GameState) (turnPlayer : PlayerId) : Option GameState :=
   let ready := { state with
