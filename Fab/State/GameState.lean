@@ -206,6 +206,10 @@ structure BoardSnapshot where
   completedContractsThisTurn : List PlayerId := []
   /-- Players who had a card enter their banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players whose graveyard received an instant card this turn. -/
+  instantsEnteredGraveyardThisTurn : List PlayerId := []
+  /-- Players who drew at least one card on this turn. -/
+  drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
   /-- Saved players who banished a 6+ power card this turn. -/
@@ -304,6 +308,10 @@ structure GameState where
   completedContractsThisTurn : List PlayerId := []
   /-- Players who had a card enter their banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
+  /-- Players whose graveyard received an instant card this turn. -/
+  instantsEnteredGraveyardThisTurn : List PlayerId := []
+  /-- Players who drew at least one card on this turn. -/
+  drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
   /-- Players who have banished a card with `≥ 6{p}` this turn (MON: Levia / Shadow Brute). -/
@@ -656,6 +664,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     chargedThisTurn := s.chargedThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+    instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+    drewCardThisTurn := s.drewCardThisTurn
     boostsThisTurn := s.boostsThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
@@ -698,6 +708,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     chargedThisTurn := snap.chargedThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
+    instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn
+    drewCardThisTurn := snap.drewCardThisTurn
     boostsThisTurn := snap.boostsThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
@@ -917,6 +929,12 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some .drewCardThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.drewCardThisTurn, EffectOp.addPower amount)
+    | .static_ (some .drewCardThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.drewCardThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .attackReactionUsedOnLink) .self_ (.addDefense (.const amount)) =>
+      some (Condition.attackReactionUsedOnLink, EffectOp.addDefense amount)
     | .static_ (some .attackReactionUsedOnLink) .self_ (.addPower (.const amount)) =>
       some (Condition.attackReactionUsedOnLink, EffectOp.addPower amount)
     | .static_ (some condition@(.attackReactionsAtLeast _)) .self_ (.addPower (.const amount)) =>
@@ -980,6 +998,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             s.stackPlayFromArsenal id || s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
           | .not_ (.sourceCounterLt .aim minimum) => decide (minimum ≤ obj.counterCount .aim)
+          | .drewCardThisTurn => s.drewCardThisTurn.contains base.controller
           | .auraActivityThisTurn =>
             s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
@@ -1004,7 +1023,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
               s.playedOtherColorThisTurn base.controller color id
           | .attackReactionUsedOnLink =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
-              link.attack == some id && link.attackReactionUsed)
+              (link.attack == some id || link.defending.contains id) && link.attackReactionUsed)
           | .attackReactionsAtLeast minimum =>
             (s.combat.bind CombatChain.activeLink?).any (fun link =>
               link.attack == some id && decide (minimum ≤ link.attackReactionCount))

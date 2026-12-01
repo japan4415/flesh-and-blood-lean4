@@ -377,8 +377,37 @@ def OUT_122_Y : CardDef := { murkmireGrapnel OUT_122_Y_meta with status := .full
 /-- Murkmire Grapnel, blue. -/
 def OUT_123_B : CardDef := { murkmireGrapnel OUT_123_B_meta with status := .full }
 
+/-- Add signed power while an action card is defending this exact attack. -/
+def powerAgainstActionDefense (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [.static_ (some .defendedByActionCard) .self_ (.addPower (.const power))]
+
+/-- Feisty Locals, red. -/
+def OUT_207_R : CardDef :=
+  { powerAgainstActionDefense OUT_207_R_meta 2 with status := .full }
+
+/-- Feisty Locals, yellow. -/
+def OUT_208_Y : CardDef :=
+  { powerAgainstActionDefense OUT_208_Y_meta 2 with status := .full }
+
+/-- Feisty Locals, blue. -/
+def OUT_209_B : CardDef :=
+  { powerAgainstActionDefense OUT_209_B_meta 2 with status := .full }
+
+/-- Freewheeling Renegades, red. -/
+def OUT_210_R : CardDef :=
+  { powerAgainstActionDefense OUT_210_R_meta (-2) with status := .full }
+
+/-- Freewheeling Renegades, yellow. -/
+def OUT_211_Y : CardDef :=
+  { powerAgainstActionDefense OUT_211_Y_meta (-2) with status := .full }
+
+/-- Freewheeling Renegades, blue. -/
+def OUT_212_B : CardDef :=
+  { powerAgainstActionDefense OUT_212_B_meta (-2) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_207_R, OUT_208_Y, OUT_209_B, OUT_210_R, OUT_211_Y, OUT_212_B,
   OUT_030_R, OUT_031_Y, OUT_032_B, OUT_121_R, OUT_122_Y, OUT_123_B,
   OUT_115_R, OUT_116_Y, OUT_117_B,
   OUT_118_R, OUT_119_Y, OUT_120_B,

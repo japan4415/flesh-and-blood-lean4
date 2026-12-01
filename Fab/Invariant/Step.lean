@@ -364,16 +364,8 @@ private theorem destroySelectedCostPermanents_preserves {s s' : GameState}
     {events : List Event} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
     StepPreserves s s' := by
-  unfold destroySelectedCostPermanents at h
-  by_cases invalid : (selected.length != count || selected.eraseDups != selected ||
-      !selected.all (permanentDestructionChoices s p filter).contains) = true
-  · simp [invalid] at h
-  · generalize hresult : destroyManyObjs s selected = outcome at h
-    obtain ⟨destroyed, spentEvents⟩ := outcome
-    simp [invalid] at h
-    obtain ⟨-, rfl, -⟩ := h
-    obtain ⟨wf, owner, ids, config, rollback⟩ := hresult ▸ destroyManyObjs_inv selected hwf hok
-    exact ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+  obtain ⟨wf, owner, ids, config, rollback⟩ := destroySelectedCostPermanents_inv hwf hok h
+  exact ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
 
 set_option maxHeartbeats 1000000 in
 private theorem payActivationPermanents_preserves {s s' : GameState}
@@ -1366,7 +1358,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId
-    let joinsDefense := isDefReact && canResolveDefenseReaction s info
+    let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
     let s1 := if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
       s.setPool info.controller ((s.poolOf info.controller).addActionPoints 1) else s
     have hp1 : StepPreserves s s1 := by

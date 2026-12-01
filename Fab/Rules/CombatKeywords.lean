@@ -66,78 +66,25 @@ non-Illusionist Attack Action card with effective power `≥ 6`. -/
 def phantasmTriggered (s : GameState) (link : ChainLink) : Bool :=
   linkHasKeyword s link .phantasm && link.defending.any (triggersPhantasmDef s)
 
-/-- Destroy object `id` by moving physical cards to owner's graveyard and removing non-physical
-objects (tokens, layers, attack-proxies) (CR 8.5.4). -/
-def destroyObjToGraveyard (s : GameState) (id : ObjId) : GameState × List Event :=
-  match s.locate id, s.obj? id with
-  | some srcZ, some o =>
-    if o.kind.phys?.isNone then
-      (removeNonPhysObj s id, [])
-    else
-      match moveRuleObj s id (.player o.owner .graveyard) .top false with
-      | some (s1, id') => (s1, ruleMoveEvents s id id' srcZ (.player o.owner .graveyard))
-      | none => (s, [])
-  | _, _ => (s, [])
+/-- Destroy an object with the same rule and events as other destruction effects (CR 8.5.4). -/
+abbrev destroyObjToGraveyard (s : GameState) (id : ObjId) : GameState × List Event :=
+  destroyObject s id
 
-/-- `destroyObjToGraveyard` preserves `WF`, `OwnerOk`, `physIds`, `config`, and `playRollback`. -/
+/-- `destroyObjToGraveyard` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem destroyObjToGraveyard_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
     (destroyObjToGraveyard s id).1.WF ∧
     (destroyObjToGraveyard s id).1.OwnerOk ∧
     (destroyObjToGraveyard s id).1.physIds.Perm s.physIds ∧
     (destroyObjToGraveyard s id).1.config = s.config ∧
-    (destroyObjToGraveyard s id).1.playRollback = s.playRollback := by
-  unfold destroyObjToGraveyard
-  cases s.locate id with
-  | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | some srcZ =>
-    cases s.obj? id with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some o =>
-      dsimp only
-      split
-      · have hm := removeNonPhysObj_meta s id
-        exact ⟨removeNonPhysObj_wf hwf id, removeNonPhysObj_ownerOk hok id,
-               removeNonPhysObj_physIds hwf id, hm.1, hm.2⟩
-      · cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-        | some res =>
-          have hmeta := moveObj_config_rollback hm
-          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                 moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+    (destroyObjToGraveyard s id).1.playRollback = s.playRollback :=
+  destroyManyObjs_inv [id] hwf hok
 
 /-- `destroyObjToGraveyard` preserves `turn`, `tournament`, and `result`. -/
 theorem destroyObjToGraveyard_ttr (s : GameState) (id : ObjId) :
     (destroyObjToGraveyard s id).1.turn = s.turn ∧
     (destroyObjToGraveyard s id).1.tournament = s.tournament ∧
-    (destroyObjToGraveyard s id).1.result = s.result := by
-  unfold destroyObjToGraveyard
-  cases s.locate id with
-  | none => exact ⟨rfl, rfl, rfl⟩
-  | some srcZ =>
-    cases s.obj? id with
-    | none => exact ⟨rfl, rfl, rfl⟩
-    | some o =>
-      dsimp only
-      split
-      · unfold removeNonPhysObj
-        cases s.locate id with
-        | none => exact ⟨rfl, rfl, rfl⟩
-        | some _ =>
-          cases s.obj? id with
-          | none => exact ⟨rfl, rfl, rfl⟩
-          | some _ => dsimp only; split <;> exact ⟨rfl, rfl, rfl⟩
-      · cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | none => exact ⟨rfl, rfl, rfl⟩
-        | some res =>
-          unfold moveRuleObj moveObj at hm
-          split at hm
-          · dsimp only at hm
-            split at hm
-            · cases hm
-            · split at hm <;>
-              · simp only [Option.some.injEq] at hm
-                subst hm; exact ⟨rfl, rfl, rfl⟩
-          · cases hm
+    (destroyObjToGraveyard s id).1.result = s.result :=
+  destroyManyObjs_ttr [id] s
 
 /-- Resolve **Phantasm** destruction (CR 8.3.13): destroys the active link's attack and immediately
 closes the Combat Chain. -/

@@ -358,8 +358,22 @@ def ROS_224_Y : CardDef := { countYourBlessings ROS_224_Y_meta 2 with status := 
 /-- Count Your Blessings, blue. -/
 def ROS_225_B : CardDef := { countYourBlessings ROS_225_B_meta 1 with status := .full }
 
+/-- Raise this attack's power after its controller deals arcane damage -/
+def arcanicSpike (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.addPower (.const 2))]
+
+/-- Arcanic Spike, red. -/
+def ROS_134_R : CardDef := { arcanicSpike ROS_134_R_meta with status := .full }
+
+/-- Arcanic Spike, yellow. -/
+def ROS_135_Y : CardDef := { arcanicSpike ROS_135_Y_meta with status := .full }
+
+/-- Arcanic Spike, blue. -/
+def ROS_136_B : CardDef := { arcanicSpike ROS_136_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_134_R, ROS_135_Y, ROS_136_B,
   ROS_223_R, ROS_224_Y, ROS_225_B,
   ROS_089_R, ROS_090_Y, ROS_091_B,
   ROS_022_Y, ROS_070_B, ROS_161_B, ROS_226_B,

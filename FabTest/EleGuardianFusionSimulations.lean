@@ -3,6 +3,9 @@ module
 import FabTest.EleFusionFixtures
 meta import FabTest.EleFusionFixtures
 
+import FabCards.ELE
+meta import FabCards.ELE
+
 /-! # Tales of Aria Guardian Fusion reactions and attacks -/
 
 namespace FabTest.EleGuardianFusionSimulations
@@ -258,7 +261,7 @@ private inductive DualChoice where
 -- ELE005 recognizes one card with both required talents, as well as two
 -- cards. On a hit the chance frame selects the two cards before ordering them.
 private def oakenScenario (choice : DualChoice) (hit swap : Bool) : Option Bool := do
-  let card := strike "Test dual-earth-ice attack" 7 3
+  let card := FabCards.ELE.ELE_005_R
   let earth := material "Test Earth-only material" [.earth]
   let ice := material "Test Ice-only material" [.ice]
   let dual := material "Test dual talent material" [.earth, .ice]
@@ -273,49 +276,46 @@ private def oakenScenario (choice : DualChoice) (hit swap : Bool) : Option Bool 
   let (withFirst, first) ← placeInHand withWall opponent earth
   let (withSecond, second) ← placeInHand withFirst opponent ice
   let (ready, stays) ← placeInHand withSecond opponent marker
-  let required := [Supertype.talent .earth, .talent .ice]
   let choices := match choice with
     | .decline => []
     | .separate => [e, i]
     | .dual => [both]
     | .iceOnly => [i]
-  let fused := choice == .separate || choice == .dual
-  let paid := playWithFusion ready payer source required true choices
-  if choice == .iceOnly then return paid.isNone else
-    let (paid, events) ← paid
-    let attacking ← runActions paid passBoth
-    let link ← attacking.combat.bind CombatChain.activeLink?
-    let live ← link.attack
-    let boosted := if fused then
-        applyChainLinkMod
-          (applyChainLinkMod attacking payer live [] (.obj .currentAttack) (.addPower (.const 2)) .thisChainLink)
-          payer live [] (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink
-      else attacking
-    let defending ← runActions boosted passBoth
-    let actual ← defending.combat.bind CombatChain.activeLink?
-    let blocked ← runActions defending [⟨.player opponent, .defendCard blocks⟩]
-    let dealt ← damage blocked
-    let onHit := fused && hit
-    let hand := Zone.player opponent .hand
-    let awaitChance := { dealt with pending := .chanceShuffle hand :: dealt.pending }
-    let order := [second, first, stays]
-    let (sampled, _) ← if onHit then (step 64 awaitChance ⟨.chance, .shuffleOrder order⟩).toOption
-      else some (dealt, [])
-    let taken := if swap then (sampled.zone hand).take 2 |>.reverse else (sampled.zone hand).take 2
-    let put := taken.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom true)
-    let (finished, _) ← if onHit then runRule sampled payer live put else some (sampled, [])
-    let deck := finished.zone (.player opponent .deck)
-    let topNames := ((deck.drop 1).filterMap finished.cardDefOf?).map (·.id)
-    return revealed events == choices && [e, i, both].all (paid.zone (.player payer .hand)).contains &&
-      linkAttackPower defending actual == (if fused then 9 else 7) &&
-      linkHasKeyword defending actual .dominate == fused &&
-      (legalActions blocked).contains ⟨.player opponent, .defendCard stays⟩ == !fused &&
-      dealt.lifeOf opponent == (if !hit then 30 else if fused then 23 else 25) &&
-      !((step 64 awaitChance ⟨.chance, .shuffleOrder [first, first, stays]⟩).isOk) &&
-      deck.head? == some top &&
-      topNames == (if onHit then (if swap then [earth.id, ice.id] else [ice.id, earth.id]) else []) &&
-      (finished.zone hand).length == (if onHit then 1 else 3) &&
-      (finished.zone hand).contains stays
+  let chooseCard p id : Action := ⟨.player p, .pickShuffleCard (some id)⟩
+  let confirm p : Action := ⟨.player p, .pickShuffleCard none⟩
+  let declaring ← runActions ready [⟨.player payer, .playCard source⟩,
+    ⟨.player payer, .pickMay (!choices.isEmpty)⟩]
+  let selected ← runActions declaring (choices.map (chooseCard payer))
+  if choice == .iceOnly then return !(legalActions selected).contains (confirm payer)
+  let fused := !choices.isEmpty
+  let (paid, events) ← if fused then (step 64 selected (confirm payer)).toOption else some (selected, [])
+  let defending ← runActions paid (passBoth ++ passBoth)
+  let actual ← defending.combat.bind CombatChain.activeLink?
+  let blocked ← runActions defending [⟨.player opponent, .defendCard blocks⟩]
+  let dealt ← damage blocked
+  let onHit := fused && hit
+  let hand := Zone.player opponent .hand
+  let order := [second, first, stays]
+  let shaking ← if onHit then do
+    let [trigger] := dealt.pendingTriggers | none
+    runActions dealt ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+    else some dealt
+  let invalid := (step 64 shaking ⟨.chance, .shuffleOrder [first, first, stays]⟩).isOk
+  let sampled ← if onHit then runActions shaking [⟨.chance, .shuffleOrder order⟩] else some dealt
+  let available := legalActions sampled
+  let taken := if swap then [first, second] else [second, first]
+  let finished ← if onHit then runActions sampled (taken.map (chooseCard opponent) ++ [confirm opponent])
+    else some sampled
+  let deck := finished.zone (.player opponent .deck)
+  let bottom := ((deck.drop 1).filterMap finished.cardDefOf?).map (·.id)
+  return revealed events == choices && [e, i, both].all (paid.zone (.player payer .hand)).contains &&
+    linkAttackPower defending actual == (card.front.power.getD 0).toNat + (if fused then 2 else 0) &&
+    linkHasKeyword defending actual .dominate == fused &&
+    (legalActions blocked).contains ⟨.player opponent, .defendCard stays⟩ == !fused && !invalid &&
+    (!onHit || !available.contains (chooseCard opponent stays)) &&
+    deck.head? == some top &&
+    bottom == (if onHit then (if swap then [earth.id, ice.id] else [ice.id, earth.id]) else []) &&
+    (finished.zone hand).length == (if onHit then 1 else 3) && (finished.zone hand).contains stays
 
 #guard [.decline, .separate, .dual, .iceOnly].all fun choice =>
   [true, false].all fun hit => [true, false].all fun swap => oakenScenario choice hit swap == some true

@@ -89,13 +89,6 @@ def isDemiHeroCard (s : GameState) (id : ObjId) : Bool :=
 -- 3. Equipment Extensions: Evo, Modular, Cloaked (CR 8.3.28, 8.3.29, 8.3.30)
 -- ---------------------------------------------------------------------------
 
-/-- Map an `EquipSlot` to player `p`'s corresponding Arena equipment `Zone`. -/
-def equipSlotZone (p : PlayerId) : EquipSlot → Zone
-  | .head => .player p .head
-  | .chest => .player p .chest
-  | .arms => .player p .arms
-  | .legs => .player p .legs
-
 /-- Underlying equipment cards currently beneath the topmost Evo in `p`'s armor `slot`
 (CR 8.3.28). -/
 def underlyingEquipment (s : GameState) (p : PlayerId) (slot : EquipSlot) : List ObjId :=

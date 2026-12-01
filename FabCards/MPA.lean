@@ -532,8 +532,35 @@ def MPA_022_R : CardDef :=
         .prim (.banishTopDeckForEachHero 1) ] }
   ] with status := .full }
 
+/-- Offer the recurring Silver payment from the original card in its owner's graveyard. -/
+def silverRecovery : Ability :=
+  let silver : CardFilter := { types := [.token], nameIn := ["Silver"] }
+  .triggered .onStartOfTurnInGraveyard false none none {
+    body := .mayDestroyPermanentsToPay .controller silver 2 (.prim .equipSelfFromGraveyard) }
+
+/-- Second Salvos returns after the Silver payment and can untap its hero. -/
+def AMO_006 : CardDef :=
+  { WTR.draftCard AMO_006_meta [silverRecovery,
+    .activated .instant false {} [{ cost := .destroySelf }] none false { body := .prim (.untapHero .controller) }]
+    with status := .full }
+
+/-- The mask exchanges one card after returning through Silver. -/
+def MPA_009 : CardDef :=
+  { WTR.draftCard MPA_009_meta [silverRecovery,
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      body := .seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .bottom)] }]
+    with status := .full }
+
+/-- Scouting Cloak turns later Contract completions into life. -/
+def MPA_010 : CardDef :=
+  { WTR.draftCard MPA_010_meta [silverRecovery,
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      body := .onContractCompletedThisTurn false (.prim (.gainLife .controller (.const 1))) }]
+    with status := .full }
+
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  AMO_006, MPA_009, MPA_010,
   MPA_018_Y, MPA_022_R, MPA_141_B, MPA_142_B,
   MPA_046_R, MPA_047_Y, MPA_048_B,
   MPA_015, MPA_020_R, MPA_103_R, MPA_104_Y, MPA_105_B, MPA_124_Y,

@@ -585,10 +585,49 @@ def ELE_181_Y : CardDef :=
 def ELE_182_B : CardDef :=
   { weaveFusion ELE_182_B_meta .lightning 1 (.conditionalKeyword .fusedForPlay .goAgain) with status := .full }
 
+/-- Each selected Fusion talent adds its corresponding ability to later attacks this turn. -/
+def ELE_092_R : CardDef :=
+  let frost := Effect.unlessPayResources .defendingHero 2
+    (.grant .self_ (.grantKeyword .dominate) .thisChainLink)
+  let shock := Effect.prim (.dealDamage .generic .defendingHero (.const 3))
+  let scope := ModScope.allAttacks .any
+  { WTR.draftCard ELE_092_R_meta [] (some {
+    extraCosts := [{ cost := .fusion { talents := [.ice, .lightning], requiresAll := false }, optional := true }]
+    body := .seqL [
+      .ifThen (.fusedWith .ice) (.grant scope (.grantTrigger .onAttack none frost) .thisTurn) .nop,
+      .ifThen (.fusedWith .lightning) (.grant scope (.grantTrigger .onHitHero none shock) .thisTurn) .nop ] })
+    with status := .full }
+
+/-- Oaken Old gains its attack bonuses only after satisfying both Fusion talents. -/
+def ELE_005_R : CardDef :=
+  { WTR.draftCard ELE_005_R_meta [
+    .static_ (some .additionalCostPaid) .self_ (.addPower (.const 2)),
+    .static_ (some .additionalCostPaid) .self_ (.grantKeyword .dominate),
+    .triggered .onHitHero false none (some .additionalCostPaid) {
+      body := .prim (.putRandomHandCardsOnBottom .defendingHero 2) }]
+    (some {
+      extraCosts := [{ cost := .fusion { talents := [.earth, .ice], requiresAll := true }, optional := true }]
+      body := .nop }) with status := .full }
+
+/-- A fused arrow makes cards and activated abilities cost every opponent another resource. -/
+def coldWave (base : CardDef) : CardDef :=
+  singleTalentFusion base .ice [
+    .triggered .onAttack false none (some .additionalCostPaid) {
+      body := .prim (.taxOpposingPaymentsThisTurn 1) }]
+
+/-- Cold Wave, red. -/
+def ELE_038_R : CardDef := { coldWave ELE_038_R_meta with status := .full }
+
+/-- Cold Wave, yellow. -/
+def ELE_039_Y : CardDef := { coldWave ELE_039_Y_meta with status := .full }
+
+/-- Cold Wave, blue. -/
+def ELE_040_B : CardDef := { coldWave ELE_040_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_103_R, ELE_104_Y, ELE_105_B, ELE_122_R, ELE_123_Y, ELE_124_B, ELE_154_R, ELE_155_Y, ELE_156_B, ELE_180_R, ELE_181_Y, ELE_182_B, ELE_091_Y,
+  ELE_103_R, ELE_104_Y, ELE_105_B, ELE_122_R, ELE_123_Y, ELE_124_B, ELE_154_R, ELE_155_Y, ELE_156_B, ELE_180_R, ELE_181_Y, ELE_182_B, ELE_005_R, ELE_038_R, ELE_039_Y, ELE_040_B, ELE_091_Y, ELE_092_R,
    ELE_013_R, ELE_014_Y, ELE_015_B, ELE_019_R, ELE_020_Y, ELE_021_B, ELE_079_R, ELE_080_Y, ELE_081_B,
   ELE_025_R, ELE_026_Y, ELE_027_B, ELE_028_R, ELE_029_Y, ELE_030_B,
   ELE_007_R, ELE_008_Y, ELE_009_B, ELE_022_R, ELE_023_Y, ELE_024_B,

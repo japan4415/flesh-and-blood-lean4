@@ -76,7 +76,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             if scope.isSelf && decide (defenders < limit) then total + delta else total
           | .static_ (some condition) .self_ (.addPower (.const delta)) =>
             match condition with
-            | .boostedThisTurn _ | .boostBanishedMatches _ | .defendedByAnyCard =>
+            | .boostedThisTurn _ | .boostBanishedMatches _ | .defendedByAnyCard | .defendedByActionCard =>
               if evalCondition s chars.controller id attack.playedFromArsenal condition then total + delta else total
             | _ => total
           | _ => total) 0
@@ -298,6 +298,14 @@ def linkForbidsEquipment (s : GameState) (link : ChainLink) : Bool :=
         decide (n ≤ s.boostsThisTurn.count link.attacker)
       | _ => false
 
+/-- Check that the attack can receive one more defending card whose type is not Block. -/
+def linkCanAddNonBlockDefense (s : GameState) (link : ChainLink) : Bool :=
+  let printed := (link.attack.map (activeAttackPrintedAbilities s)).getD []
+  let count := link.defending.countP fun id => !(s.characteristics id).any (·.types.contains .block)
+  (printed ++ link.grantedAbilities).all fun
+    | .static_ none .self_ (.nonBlockDefenseLimit maximum) => decide (count < maximum)
+    | _ => true
+
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
 (CR 7.3.2), enforcing Dominate (CR 8.3.4) and Overpower (CR 8.3.26) hooks. -/
 def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
@@ -311,6 +319,8 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
     | some face =>
       if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction ||
           ((s.characteristics id).any (·.types.contains .equipment) && linkForbidsEquipment s link) then
+        false
+      else if !(s.characteristics id).any (·.types.contains .block) && !linkCanAddNonBlockDefense s link then
         false
       else if fromArsenal && !hasAmbush s id && !cardFaceMatches .attackAction face then
         false

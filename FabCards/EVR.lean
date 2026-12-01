@@ -1,6 +1,7 @@
 module
 
 public import FabCards.EVR.Meta
+public import FabCards.MON.Meta
 public import FabCards.WTR
 public import FabCards.ELE.Meta
 
@@ -231,9 +232,28 @@ def EVR_126_Y : CardDef := { emeritusScolding EVR_126_Y_meta 3 with status := .f
 /-- Emeritus Scolding, blue. -/
 def EVR_127_B : CardDef := { emeritusScolding EVR_127_B_meta 2 with status := .full }
 
+/-- Create a Spectral Shield when a Phantasmal Haze is destroyed. -/
+def phantasmalHaze (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onDestroy false none none {
+      body := .prim (.createToken .controller FabCards.MON.Meta.MON_104_meta.id 1) }]
+
+/-- Phantasmal Haze, red. -/
+def EVR_147_R : CardDef :=
+  { phantasmalHaze EVR_147_R_meta with status := .full }
+
+/-- Phantasmal Haze, yellow. -/
+def EVR_148_Y : CardDef :=
+  { phantasmalHaze EVR_148_Y_meta with status := .full }
+
+/-- Phantasmal Haze, blue. -/
+def EVR_149_B : CardDef :=
+  { phantasmalHaze EVR_149_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_147_R, EVR_148_Y, EVR_149_B,
   EVR_125_R, EVR_126_Y, EVR_127_B,
   EVR_110_R, EVR_111_Y, EVR_112_B, EVR_113_R, EVR_114_Y, EVR_115_B,
   EVR_116_R, EVR_117_Y, EVR_118_B,

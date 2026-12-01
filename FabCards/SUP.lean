@@ -163,9 +163,42 @@ def SUP_060_B : CardDef :=
   { WTR.draftCard SUP_060_B_meta [] (some {
     body := .prim (.createToken .controller SUP_241.id 3) }) with status := .full }
 
+/-- Confidence expires at its controller's turn and limits non-Block defenses for one attack. -/
+def SUP_239 : CardDef :=
+  { WTR.draftCard SUP_239_meta [.triggered .onStartOfTurn false none none {
+    body := .seqL [.prim (.destroy .self_), .grant (.nextCardPlayed .attackAction)
+      (.nonBlockDefenseLimit 2) .thisTurn] }] with status := .full }
+
+/-- Require a controlled face-up permanent with Suspense. -/
+def hasSuspense : Condition :=
+  .controlledPermanentCountGe { subtypes := [.aura], keywords := [.suspense] } 1
+
+/-- Trade the equipment for a Confidence token while a Suspense Aura is present. -/
+def SUP_169 : CardDef :=
+  { WTR.draftCard SUP_169_meta [.activated .action false { actionPoints := 1, resources := 3 }
+    [{ cost := .destroySelf }] (some hasSuspense) true {
+    body := .prim (.createToken .controller SUP_239.id 1) }] with status := .full }
+
+/-- Gain a Confidence token after attacking or defending with a controlled Suspense Aura. -/
+def fullOfBravado (base : CardDef) : CardDef :=
+  let reward := Effect.prim (.createToken .controller SUP_239.id 1)
+  WTR.draftCard base [
+    .triggered .onAttack false none (some hasSuspense) { body := reward },
+    .triggered .onDefend false none (some hasSuspense) { body := reward } ]
+
+/-- Full of Bravado, red. -/
+def SUP_178_R : CardDef := { fullOfBravado SUP_178_R_meta with status := .full }
+
+/-- Full of Bravado, yellow. -/
+def SUP_179_Y : CardDef := { fullOfBravado SUP_179_Y_meta with status := .full }
+
+/-- Full of Bravado, blue. -/
+def SUP_180_B : CardDef := { fullOfBravado SUP_180_B_meta with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_169, SUP_178_R, SUP_179_Y, SUP_180_B, SUP_239,
     SUP_060_B, SUP_241,
     SUP_119_R, SUP_138_R,
     SUP_074_R, SUP_171_R, SUP_175_R, SUP_195_R, SUP_196_Y, SUP_197_B,

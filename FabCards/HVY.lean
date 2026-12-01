@@ -360,8 +360,56 @@ def HVY_006 : CardDef :=
         [] none false { body := .prim .weaponAttack },
       .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const 1)) ] with status := .full }
 
+/-- Rising Power, red. -/
+def HVY_146_R : CardDef :=
+  { WTR.draftCard HVY_146_R_meta [.static_ (some .drewCardThisTurn) .self_ (.addPower (.const 1))]
+    with status := .full }
+
+/-- Rising Power, yellow. -/
+def HVY_147_Y : CardDef :=
+  { WTR.draftCard HVY_147_Y_meta [.static_ (some .drewCardThisTurn) .self_ (.addPower (.const 1))]
+    with status := .full }
+
+/-- Rising Power, blue. -/
+def HVY_148_B : CardDef :=
+  { WTR.draftCard HVY_148_B_meta [.static_ (some .drewCardThisTurn) .self_ (.addPower (.const 1))]
+    with status := .full }
+
+/-- Rising Speed, red. -/
+def HVY_166_R : CardDef :=
+  { WTR.draftCard HVY_166_R_meta [.static_ (some .drewCardThisTurn) .self_ (.grantKeyword .goAgain)]
+    with status := .full }
+
+/-- Rising Speed, yellow. -/
+def HVY_167_Y : CardDef :=
+  { WTR.draftCard HVY_167_Y_meta [.static_ (some .drewCardThisTurn) .self_ (.grantKeyword .goAgain)]
+    with status := .full }
+
+/-- Rising Speed, blue. -/
+def HVY_168_B : CardDef :=
+  { WTR.draftCard HVY_168_B_meta [.static_ (some .drewCardThisTurn) .self_ (.grantKeyword .goAgain)]
+    with status := .full }
+
+/-- Rising Energy, red. -/
+def HVY_183_R : CardDef :=
+  { WTR.draftCard HVY_183_R_meta [.static_ (some .drewCardThisTurn) .self_ (.modifyCost (-1))]
+    with status := .full }
+
+/-- Rising Energy, yellow. -/
+def HVY_184_Y : CardDef :=
+  { WTR.draftCard HVY_184_Y_meta [.static_ (some .drewCardThisTurn) .self_ (.modifyCost (-1))]
+    with status := .full }
+
+/-- Rising Energy, blue. -/
+def HVY_185_B : CardDef :=
+  { WTR.draftCard HVY_185_B_meta [.static_ (some .drewCardThisTurn) .self_ (.modifyCost (-1))]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_146_R, HVY_147_Y, HVY_148_B, HVY_166_R, HVY_167_Y, HVY_168_B,
+  HVY_183_R, HVY_184_Y, HVY_185_B,
+
   HVY_006,
   HVY_152_R, HVY_153_Y, HVY_154_B, HVY_172_R, HVY_173_Y, HVY_174_B,
   HVY_192_R, HVY_193_Y, HVY_194_B,

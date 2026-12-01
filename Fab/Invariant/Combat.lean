@@ -182,32 +182,25 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
   have hnorm : Zone.normalize o.owner (.player o.owner .graveyard) = .player o.owner .graveyard := by
     simp [Zone.normalize, ZoneKind.isArena]
   have hne : Zone.combatChain ≠ .player o.owner .graveyard := by intro h; cases h
-  have hcross : Zone.crosses .combatChain (.player o.owner .graveyard) = true := rfl
-  have hm : moveObj s id (.player o.owner .graveyard) .top false =
-      some ({ (s.setZone .combatChain ((s.zone .combatChain).erase id)).setZone
-                (.player o.owner .graveyard) (⟨s.nextId⟩ :: s.zone (.player o.owner .graveyard)) with
-              objects := (s.objects.erase id.n).insert s.nextId (o.resetOnZoneChange ⟨s.nextTimestamp⟩ false)
-              nextId := s.nextId + 1
-              nextTimestamp := s.nextTimestamp + 1 }, ⟨s.nextId⟩) := by
+  have available : (moveObj s id (.player o.owner .graveyard) .top false).isSome = true := by
     unfold moveObj
     rw [hloc, ho]
     dsimp only
     rw [hnorm]
-    simp only [hne, false_or, hval, not_true_eq_false, ↓reduceIte, hcross, Pos.insert] <;> rfl
+    simp only [hne, false_or, hval, not_true_eq_false, ↓reduceIte]
+    split <;> rfl
+  obtain ⟨⟨moved, movedId⟩, hm⟩ := Option.isSome_iff_exists.mp available
+  obtain ⟨_, destination, spec, original, hobj, hdest⟩ := moveObj_spec_dst hm
+  have owner := Option.some.inj (hobj.symm.trans ho)
+  subst original
+  rw [hnorm] at hdest
+  subst destination
   have hmove : moveRuleObj s id (.player o.owner .graveyard) .top false =
       moveObj s id (.player o.owner .graveyard) .top false := by
     simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement, hnoRemoval]
   rw [hmove, hm]
-  dsimp only
-  have hz : ({ (s.setZone .combatChain ((s.zone .combatChain).erase id)).setZone
-      (.player o.owner .graveyard) (⟨s.nextId⟩ :: s.zone (.player o.owner .graveyard)) with
-      objects := (s.objects.erase id.n).insert s.nextId (o.resetOnZoneChange ⟨s.nextTimestamp⟩ false)
-      nextId := s.nextId + 1
-      nextTimestamp := s.nextTimestamp + 1 }).zone (.player o.owner .graveyard) =
-      ⟨s.nextId⟩ :: s.zone (.player o.owner .graveyard) := by
-    simp [GameState.zone, GameState.setZone]
-  rw [hz]
-  rfl
+  change (moved.zone (.player o.owner .graveyard)).length = _
+  simpa only [Pos.insert, List.length_cons] using congrArg List.length spec.zone_dst
 
 /-- **I11** (Dominate defense hook) (CR 8.3.4): while at least one card from hand is defending a
 Dominate attack, no further card from hand may be declared in Defend Step. -/

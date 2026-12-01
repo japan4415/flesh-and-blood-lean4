@@ -115,6 +115,8 @@ inductive Trigger where
   | onDiscard (f : CardFilter) (duringActionPhase : Bool)
   /-- At the start of controller's turn (Fyendal's Spring Tunic). -/
   | onStartOfTurn
+  /-- At the start of its owner's turn while this instance is in their graveyard. -/
+  | onStartOfTurnInGraveyard
   /-- At the start of a turn taken by one of the controller's opponents (CR 4.2.2). -/
   | onOpponentStartOfTurn
   /-- At the beginning of controller's action phase (Guardian Auras, Seismic Surge). -/
@@ -381,6 +383,10 @@ inductive Prim where
   | weaponAttack
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
+  /-- Increase every opposing hero's card and ability payments until this turn ends. -/
+  | taxOpposingPaymentsThisTurn (amount : Nat)
+  /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
+  | equipSelfFromGraveyard
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
   | untapPermanents (p : PlayerRef) (filter : CardFilter) (maximum : Nat) (optional : Bool)
   /-- Runtime continuation carrying one chosen permanent. -/
@@ -536,6 +542,8 @@ inductive Prim where
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
   | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false)
+  /-- Sample the indicated hand's cards and order the sample on the bottom of its deck. -/
+  | putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : Bool := false)
   /-- Create one copy of each differently named controlled token with the given subtype. -/
   | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
   /-- Deal damage to a living card selected by object identity (CR 8.5.3). -/
@@ -654,6 +662,11 @@ inductive Effect where
   /-- Complete a declared permanent destruction choice during resolution. -/
   | finishDestroyPermanentChoice (player : PlayerId) (filter : CardFilter) (selected : ObjId)
       (ifDestroyed otherwise : Effect)
+  /-- Optionally pay by destroying a chosen set of controlled permanents. -/
+  | mayDestroyPermanentsToPay (player : PlayerRef) (filter : CardFilter) (count : Nat) (reward : Effect)
+  /-- Settle the declared destruction payment, executing the reward on success. -/
+  | payDestroyedPermanents (player : PlayerId) (filter : CardFilter) (count : Nat)
+      (selected : List ObjId) (reward : Effect)
   /-- Apply a continuous modification `mod` over `scope` for duration `dur` (CR 6.2). -/
   | grant (scope : ModScope) (mod : ContinuousMod) (dur : Duration)
   /-- Rare escape hatch for card-specific logic that does not yet fit IR (design.md §7.1). -/
@@ -760,6 +773,8 @@ inductive ContinuousMod where
   | addPowerPerNonEquipmentDefender (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
   | forbidEquipmentDefenseOnAttack
+  /-- Restrict the number of defending cards whose type is not Block. -/
+  | nonBlockDefenseLimit (maximum : Nat)
 deriving DecidableEq, Repr
 
 end
@@ -826,6 +841,8 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .bindRevealTopPitch _ _ next _ =>
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
+  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward =>
+    reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>
     ifDestroyed.hasArcaneDamage || otherwise.hasArcaneDamage
