@@ -277,6 +277,59 @@ private def sharedArsenalScenario (attack : CardDef) (fromArsenal hits occupied 
 #guard sharedArsenalScenario FabCards.CRU.CRU_183_R true false false == some true
 #guard sharedArsenalScenario FabCards.CRU.CRU_185_B false true false true == some true
 
+private def commotionScenario (mode : Nat) (multiplayer : Bool := false) :
+    Option Bool := do
+  let attack := CRU_180_R
+  let quicken := FabCards.WTR.WTR_225
+  let draw := attackFixture "Test draw for Coax a Commotion" 3 0
+  let (third, fourth) : PlayerId × PlayerId := (⟨2⟩, ⟨3⟩)
+  let duel := table [attack, quicken, draw]
+  let initial := if multiplayer then
+    { (duel.setLife third 30).setLife fourth 30 with
+      config := { format := .upf, mode := .upf 4, ruleSet := .coreOnly }
+      turnOrder := [third, payer, opponent, fourth] }
+    else duel
+  let order := if multiplayer then [payer, opponent, fourth, third] else [payer, opponent]
+  let passes := order.map fun player => (⟨.player player, .pass⟩ : Action)
+  let ready ← order.foldlM (fun state player =>
+    (placeCard state player .deck draw).map Prod.fst) initial
+  let (holding, id) ← placeInHand ready payer attack
+  let declare : List Action := if multiplayer then [⟨.player payer, .pickHeroTarget opponent⟩] else []
+  let defending ← runActions holding (⟨.player payer, .playCard id⟩ :: (declare ++ passes ++ passes))
+  let hit ← runActions defending (⟨.player opponent, .defendDone⟩ :: (passes ++ passes))
+  let [trigger] := hit.pendingTriggers | none
+  let choosing ← runActions hit
+    [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+  let options := List.range 8 |>.map fun idx => (⟨.player payer, .pickMode idx⟩ : Action)
+  let stacked ← runActions choosing [⟨.player payer, .pickMode mode⟩]
+  let [layer] := stacked.zone .stack | none
+  let (resolved, events) ← passes.foldlM (fun (state, trace) action => do
+    let (state, emitted) ← (step 64 state action).toOption
+    some (state, trace ++ emitted)) (stacked, [])
+  let expected := (if mode.testBit 0 then [0] else []) ++
+    (if mode.testBit 1 then [1] else []) ++ (if mode.testBit 2 then [2] else [])
+  let actual := events.filterMap fun
+    | .tokenCreated creator recipient token => some (0, creator, recipient, token == quicken.id)
+    | .drawn player _ => some (1, player, player, true)
+    | .lifeGained player 1 => some (2, player, player, true)
+    | _ => none
+  return choosing.zone .stack == [] && legalFrameActions choosing == options &&
+    (runActions choosing [⟨.player opponent, .pickMode mode⟩]).isNone &&
+    (runActions choosing [⟨.player payer, .pickMode 8⟩]).isNone &&
+    (stacked.layerMeta.get? layer.n).any (fun info => info.triggerEffect == trigger.modes[mode]?) &&
+    stacked.pendingTriggers.isEmpty &&
+    actual == (expected.flatMap fun index => order.map fun player => (index, player, player, true)) &&
+    order.all (fun player =>
+      (stacked.zone (.player player .hand)).isEmpty &&
+      (stacked.zone (.player player .permanent)).isEmpty &&
+      (resolved.zone (.player player .hand)).length == (if mode.testBit 1 then 1 else 0) &&
+      (resolved.zone (.player player .permanent)).length == (if mode.testBit 0 then 1 else 0) &&
+      resolved.lifeOf player == (if player == opponent then 26 else 30) +
+        (if mode.testBit 2 then 1 else 0))
+
+#guard (List.range 8).all (fun mode => commotionScenario mode == some true)
+#guard commotionScenario 7 true == some true
+
 private def treasure (name : String) (abilities : List Ability := []) : CardDef :=
   { id := ⟨name⟩, front := { name, types := [.token], subtypes := [.item], abilities } }
 

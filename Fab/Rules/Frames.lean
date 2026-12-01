@@ -1360,7 +1360,9 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
       let target := spec.bind fun rule =>
         (s.combat.bind CombatChain.activeLink?).bind fun link =>
           (matchingActiveAttack s link rule).map (rule, ·)
-      if matchesOrdinal ordinal && matchesEvent trigger cond && supportsTriggerTargets eff damageRecipient && eff.modes.isEmpty &&
+      let supportedModes := eff.modes.isEmpty ||
+        (eff.targets.isEmpty && eff.modes.all fun mode => mode.targets.isEmpty && mode.onAttack.isNone)
+      if matchesOrdinal ordinal && matchesEvent trigger cond && supportsTriggerTargets eff damageRecipient && supportedModes &&
           eff.extraCosts.isEmpty && (spec.isNone || target.isSome) then
         some ({
           id := 0
@@ -1369,7 +1371,8 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           controller := controller
           abilityIdx := abilityIdx
           fromArsenal := fromArsenal
-          effect := eff.body
+          effect := if eff.modes.isEmpty then eff.body else .nop
+          modes := eff.modes.map (·.body)
           requiresOpposingHero := eff.targets == [{ kind := .opposingHero }]
           equipmentTarget := (equipmentTriggerCounter? eff).bind fun counter =>
             damageRecipient.map (·, counter)
@@ -1378,7 +1381,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
       else none
     | _ => none
 
-/-- Collect matching unrestricted triggers that require no modes or additional costs (CR 6.6). -/
+/-- Collect matching triggers with no additional costs or per-turn limits (CR 6.6). -/
 def collectCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId) (fromArsenal : Bool)
     (abilities : List Ability) (matchesEvent : Trigger → Option Condition → Bool)
     (damageRecipient : Option PlayerId := none) :
@@ -1945,6 +1948,11 @@ def EffectList.bindDefendingHero (p : PlayerId) : EffectList → EffectList
 
 end
 
+/-- Preserve the defender for the trigger body and all of its undeclared modes. -/
+def PendingTrigger.bindDefendingHero (trigger : PendingTrigger) (p : PlayerId) : PendingTrigger :=
+  { trigger with effect := trigger.effect.bindDefendingHero p
+                 modes := trigger.modes.map (·.bindDefendingHero p) }
+
 /-- Collect a source card's link-wide abilities for one hit against an opposing hero. -/
 def heroHitOnSourceLinkTriggers (s : GameState) (link : ChainLink) (attacker target : PlayerId) :
     List (PendingTrigger × Bool) :=
@@ -1958,7 +1966,7 @@ def heroHitOnSourceLinkTriggers (s : GameState) (link : ChainLink) (attacker tar
         kind == .onHeroHitOnSourceLink &&
           condition.all (evalCondition s attacker source link.playedFromArsenal)
     triggered.map fun (trigger, once) =>
-      ({ trigger with effect := trigger.effect.bindDefendingHero target }, once)
+      (trigger.bindDefendingHero target, once)
 
 /-- Count uninterrupted hits ending at the active link (CR 7.5.3). -/
 def consecutiveChainHits (s : GameState) : Nat :=
@@ -1985,7 +1993,7 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
       (fun kind cond => (kind == .onHit || kind == .onHitHero) &&
         cond.all (evalCondition before controller dagger false))
       (fun ordinal => ordinal.all (· == count))).map fun (trigger, once) =>
-        ({ trigger with effect := trigger.effect.bindDefendingHero target }, once)
+        (trigger.bindDefendingHero target, once)
     else []
   let streak := consecutiveChainHits after
   let newAttackActionLink := (before.combat.bind CombatChain.activeLink?).any fun link =>
@@ -2057,7 +2065,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       let triggered := matchingCardTriggers s source winner false abilities fun trigger condition =>
         trigger == .onWinClashRevealing && condition.all (evalCondition s winner source false)
       triggered.map fun (trigger, once) =>
-        ({ trigger with effect := trigger.effect.bindDefendingHero opponent }, once)
+        (trigger.bindDefendingHero opponent, once)
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then installedCardTriggers s p (· == .onControllerDamaged)
       else []
@@ -2142,7 +2150,7 @@ def chainAttackActionHitTriggers (s : GameState) (link : ChainLink) : List (Pend
         (matchingCardTriggers s source controller false abilities
           (damageRecipient := some link.defender) fun trigger condition =>
             trigger == .onAttackActionHit && condition.all (evalCondition s controller source false)).map
-          fun (trigger, once) => ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
+          fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
       else []
 
 /-- Collect hit triggers on the attacking weapon or Ally, including weapon hit ordinals (CR 6.6.5d). -/
@@ -2161,7 +2169,7 @@ def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (
           (trigger == .onHit || (trigger == .onHitHero && link.targetsHero)) &&
             (cond.map (evalCondition s link.attacker source false)).getD true)
         (fun ordinal => ordinal.all (· == count))).map fun (trigger, once) =>
-          ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
+          (trigger.bindDefendingHero link.defender, once)
   | none => []
 
 /-- Collect printed and granted hit and Crush triggers (CR 6.6, 7.5.5, 8.4.2). -/
@@ -2194,7 +2202,7 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       | .prim (.sharpen .currentAttack) =>
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }
-      | _ => { trigger with effect := trigger.effect.bindDefendingHero link.defender }
+      | _ => trigger.bindDefendingHero link.defender
 
 /-- Collect all delayed observers of this hit and retain observers that can fire again (CR 6.6.3). -/
 def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
@@ -2431,7 +2439,7 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
     qualifying && condition.all (evalCondition s controller origin fromArsenal)
   let bindDefender (trigger : PendingTrigger) :=
     match s.combat.bind CombatChain.activeLink? with
-    | some link => { trigger with effect := trigger.effect.bindDefendingHero link.defender }
+    | some link => trigger.bindDefendingHero link.defender
     | none => trigger
   match (s.obj? source).map Object.kind with
   | some (.attackProxy origin _) =>
@@ -4438,13 +4446,20 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       match s.pendingTriggers.find? (fun t => t.matchesDeclaration s tid p hero equipment) with
       | none => none
       | some trig =>
-        match trig.graveyardTargets with
-        | some (remaining + 1, filter) =>
-          let candidates := graveyardTargetChoices s p filter
-          some ({ s with pending := .chooseTriggerGraveyard p rem trig (remaining + 1) candidates [] :: rest }, [])
-        | _ => stackPendingTrigger s p trig hero equipment [] rem rest
+        if trig.modes.isEmpty then
+          match trig.graveyardTargets with
+          | some (remaining + 1, filter) =>
+            let candidates := graveyardTargetChoices s p filter
+            some ({ s with pending := .chooseTriggerGraveyard p rem trig (remaining + 1) candidates [] :: rest }, [])
+          | _ => stackPendingTrigger s p trig hero equipment [] rem rest
+        else some ({ s with pending := .chooseTriggerMode p rem trig :: rest }, [])
     else
       none
+  | .chooseTriggerMode p rem trig :: rest, .player q, .pickMode idx =>
+    if p = q then do
+      let effect ← trig.modes[idx]?
+      stackPendingTrigger s p { trig with effect } none none [] rem rest
+    else none
   | .chooseTriggerGraveyard p rem trig remaining candidates selected :: rest, .player q,
       .pickTriggerGraveyardCard id =>
     if p = q ∧ id ∈ candidates then
@@ -4563,7 +4578,7 @@ def combatCloseTriggers (s : GameState) (chain : CombatChain) : List (PendingTri
           let triggers := matchingCardTriggers s id chars.controller fromArsenal abilities fun kind cond =>
             kind == .onChainClose && cond.all (evalCondition s chars.controller id fromArsenal)
           triggers.map fun (trigger, once) =>
-            ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
+            (trigger.bindDefendingHero link.defender, once)
       | _, _ => []
   let installed := (allPlayers s.playerCount).flatMap fun player =>
     (installedCardTriggers s player (· == .onChainClose)).filter (fun (trig, _) =>
@@ -4647,7 +4662,7 @@ def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (Pend
           trigger == .onChainLinkResolves &&
             condition.all (evalCondition s chars.controller id fromArsenal)
         abilities.map fun (trigger, once) =>
-          ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
+          (trigger.bindDefendingHero link.defender, once)
     | _, _ => []
 
 /-- Clear the invalid stack layer, then enter the normal Close Step (CR 7.7.2b). -/

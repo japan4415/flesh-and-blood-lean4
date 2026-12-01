@@ -2012,9 +2012,17 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       · cases h
       · dsimp only at h
         split at h
+        · split at h
+          · cases h
+            exact ⟨rfl, rfl, rfl⟩
+          · exact stackPendingTrigger_turn_tournament_result h
         · cases h
           exact ⟨rfl, rfl, rfl⟩
-        · exact stackPendingTrigger_turn_tournament_result h
+    · cases h
+  · -- chooseTriggerMode
+    split at h
+    · obtain ⟨_, _, hstack⟩ := Option.bind_eq_some_iff.mp h
+      exact stackPendingTrigger_turn_tournament_result hstack
     · cases h
   · -- chooseTriggerGraveyard
     split at h

@@ -40,6 +40,8 @@ structure PendingTrigger where
   fromArsenal : Bool := false
   /-- Effect body executed when this triggered-layer resolves. -/
   effect : Effect := .nop
+  /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
+  modes : List Effect := []
   /-- Controller and optional required counter of the equipment this trigger must target. -/
   equipmentTarget : Option (PlayerId × Option CounterKind) := none
   /-- One living target, optionally restricted to other heroes and their Allies. -/

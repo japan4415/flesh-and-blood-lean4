@@ -2967,6 +2967,10 @@ def banishedEventCard (s : GameState) (controller : PlayerId) (card : Option Obj
     (s.zone (.player controller .banished)).contains id &&
       (s.obj? id).any (fun obj => !obj.faceDown)
 
+/-- Living heroes in clockwise order starting at the controller of a multi-player effect. -/
+def heroEffectOrder (s : GameState) (controller : PlayerId) : List PlayerId :=
+  (rotateTurnOrderFrom s.turnOrder controller).filter fun player => decide (0 < s.lifeOf player)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -3350,9 +3354,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       else .banishChosen (.seated player) zone false .any .nop .nop
     (s, [], [.run ctrl src false env effects])
   | .createTokenForEachHero token includeController =>
-    let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
-      (includeController || player != ctrl) && decide (0 < s.lifeOf player)
+    let players := (heroEffectOrder s ctrl).filter fun player => includeController || player != ctrl
     let effects := players.map fun player => Effect.prim (.createToken (.seated player) token 1)
+    (s, [], [.run ctrl src false [] effects])
+  | .eachHeroCreatesToken token =>
+    (s, [], (heroEffectOrder s ctrl).map fun player =>
+      .run player src false [] [.prim (.createToken .controller token 1)])
+  | .drawForEachHero =>
+    (s, [], (heroEffectOrder s ctrl).map fun player => .draw player 1)
+  | .gainLifeForEachHero =>
+    let effects := (heroEffectOrder s ctrl).map fun player => Effect.prim (.gainLife (.seated player) (.const 1))
     (s, [], [.run ctrl src false [] effects])
   | .createTokenForChosenOpponent token =>
     let opponents := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
@@ -4185,6 +4196,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
+  | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
@@ -4924,6 +4936,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
+  | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩

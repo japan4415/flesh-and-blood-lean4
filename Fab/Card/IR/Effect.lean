@@ -734,6 +734,12 @@ inductive Prim where
   | banishTopForAttackPower
   /-- Create the named token for each living hero, optionally skipping the controller. -/
   | createTokenForEachHero (token : CardId) (includeController : Bool := true)
+  /-- Each living hero creates their own token (CR 1.9.2c). -/
+  | eachHeroCreatesToken (token : CardId)
+  /-- Each living hero draws one card, starting with the controller of the effect (CR 1.9.2c). -/
+  | drawForEachHero
+  /-- Each living hero gains one life, starting with the controller of the effect (CR 1.9.2c). -/
+  | gainLifeForEachHero
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
   | createTokenForChosenOpponent (token : CardId)
   /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/

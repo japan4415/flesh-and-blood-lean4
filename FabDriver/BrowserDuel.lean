@@ -72,6 +72,16 @@ def startBrowserDuel (draft : BoosterDraft.State) (firstSeat secondSeat : Nat) (
   let game ← GameState.initialDraft draft (a, first) (b, second) MatchState.swissBo1.gameConfig.ruleSet
   chance 16 ⟨game, ⟨seed.toUInt64⟩⟩
 
+private def triggerModeSummary (s : GameState) (effect : Effect) : Option String := do
+  let .seq effects := effect | none
+  let labels ← effects.toList.mapM fun
+    | .prim (.eachHeroCreatesToken token) =>
+      (s.cards.find? token).map fun card => card.front.name ++ " を作る"
+    | .prim .drawForEachHero => some "1枚引く"
+    | .prim .gainLifeForEachHero => some "ライフを1得る"
+    | _ => none
+  return if labels.isEmpty then "効果を選ばない" else "全員が " ++ String.intercalate "・" labels
+
 private def actionPreview (s : GameState) : ActionKind → String × Option ObjId × String
   | .pickFirstPlayer p => ("first", none, toString p.n)
   | .loadoutEquip id => ("equip", some id, "")
@@ -93,12 +103,15 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
   | .pitchCard id => ("pitch", some id, "")
   | .cancelPlay => ("cancel", none, "")
   | .pickMode idx =>
-    let mode := match s.pending with
-      | .chooseModal _ _ _ _ modes _ :: _ => modes[idx]?
-      | _ => none
-    match mode with
-    | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
-      if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
+    match s.pending with
+    | .chooseTriggerMode _ _ trigger :: _ =>
+      let label := (trigger.modes[idx]?.bind (triggerModeSummary s)).getD (toString (idx + 1))
+      ("mode", none, trigger.sourceLki.name ++ " · " ++ label)
+    | .chooseModal _ _ _ _ modes _ :: _ =>
+      match modes[idx]? with
+      | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
+        if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
+      | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")

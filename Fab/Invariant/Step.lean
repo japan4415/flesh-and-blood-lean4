@@ -1108,9 +1108,17 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       · cases h
       · dsimp only at h
         split at h
+        · split at h
+          · cases h
+            exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+          · exact stackPendingTrigger_preserves hwf hok hrb h
         · cases h
           exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-        · exact stackPendingTrigger_preserves hwf hok hrb h
+    · cases h
+  · -- chooseTriggerMode pickMode
+    split at h
+    · obtain ⟨_, _, hstack⟩ := Option.bind_eq_some_iff.mp h
+      exact stackPendingTrigger_preserves hwf hok hrb hstack
     · cases h
   · -- chooseTriggerGraveyard pickTriggerGraveyardCard
     split at h
@@ -2418,6 +2426,9 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
           simp [Actor.isPlayer]
       | chance | clock | judge =>
         cases kind <;> simp [Actor.isPlayer]
+    | chooseTriggerMode p _ trig =>
+      cases actor <;> cases kind <;> simp [Actor.isPlayer]
+      grind
     | chooseTriggerGraveyard p _ _ _ candidates _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       grind
@@ -3082,8 +3093,10 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           | some trig =>
             dsimp only
             split
+            · split
+              · rfl
+              · exact stackPendingTrigger_isSome
             · rfl
-            · exact stackPendingTrigger_isSome
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
@@ -3094,6 +3107,11 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
+    | chooseTriggerMode _ _ _ =>
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      obtain ⟨rfl, hlt⟩ := hlf
+      simp only [↓reduceIte, List.getElem?_eq_getElem hlt]
+      exact stackPendingTrigger_isSome
     | chooseTriggerGraveyard _ _ _ _ _ _ =>
       cases actor <;> cases kind <;> try exact False.elim hlf
       obtain ⟨rfl, hmem⟩ := hlf

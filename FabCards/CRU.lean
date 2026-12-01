@@ -934,6 +934,18 @@ def CRU_188_Y : CardDef :=
         [({ nameIn := ["Copper"] }, 4), ({ nameIn := ["Silver"] }, 2), ({ nameIn := ["Gold"] }, 1)]
       body := .prim (.draw .controller (.const 2)) }) with status := .full }
 
+/-- Coax a Commotion chooses any subset of its three hit modes in printed order. -/
+def CRU_180_R : CardDef :=
+  let effects : List Effect := [
+    .prim (.eachHeroCreatesToken WTR.WTR_225.id),
+    .prim .drawForEachHero,
+    .prim .gainLifeForEachHero ]
+  let modes := (List.range 8).map fun mask =>
+    let selected := effects.zipIdx.filterMap fun (effect, idx) =>
+      if mask.testBit idx then some effect else none
+    { body := .seqL selected : ModeSpec }
+  { WTR.draftCard CRU_180_R_meta [.triggered .onHit false none none { modes }] with status := .full }
+
 /-- Strengthen a specific defending attack action card, even if it belongs to another player. -/
 def reinforceTheLine (card : CardDef) (amount : Int) : CardDef :=
   WTR.draftCard card [] (some {
@@ -984,7 +996,7 @@ def overrides : List CardDef :=
   CRU_112_R, CRU_113_Y, CRU_114_B,
   CRU_032_R, CRU_033_Y, CRU_034_B, CRU_035_R, CRU_036_Y, CRU_037_B,
   CRU_162_Y, CRU_163_B, CRU_164_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
-  CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B, CRU_188_Y,
+  CRU_180_R, CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B, CRU_188_Y,
 
   CRU_083_Y,
   CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,

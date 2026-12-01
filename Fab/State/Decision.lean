@@ -528,6 +528,8 @@ inductive Frame where
   /-- Player decision: player `p` picks one of their pending triggers to stack, then passes clockwise
   to `remainingPlayers` (CR 6.6.6b). -/
   | chooseTriggerOrder (p : PlayerId) (remainingPlayers : List PlayerId)
+  /-- Player decision: declare the selected trigger's mode before putting it on the stack. -/
+  | chooseTriggerMode (p : PlayerId) (remainingPlayers : List PlayerId) (trigger : PendingTrigger)
   /-- Player decision: declare exactly the required graveyard targets for the chosen trigger. -/
   | chooseTriggerGraveyard (p : PlayerId) (remainingPlayers : List PlayerId) (trigger : PendingTrigger)
       (remaining : Nat) (candidates selected : List ObjId)
