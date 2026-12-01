@@ -432,6 +432,8 @@ def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 def canPlayFromBanished (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool := false) : Bool :=
   (s.zone (.player p .banished)).contains id &&
     (s.obj? id).any (fun object => !object.faceDown) &&
+    !(s.activeEffects.any fun effect =>
+      effect.target == .player p && effect.op == .cantPlayFromBanished && !effect.waitsForNextTurn) &&
     (hasBanishedPlayPermission s p id asInstant || (!asInstant && canRuneGate s p id))
 
 /-- Resource discount granted by this player's instant-speed permission for a banished card. -/

@@ -1018,12 +1018,35 @@ def arenaDefenseSourceEffects (s : GameState) (defending : Bool) (source : ObjId
         target := .matchingCard chars.controller filter, op := .addDefense bonus, duration := .whileSourceInArena }
   | _, _ => []
 
-/-- Collect live static defense effects for an arena object (CR 6.2.3, 6.3.2). -/
+/-- Collect static power modifiers from the live attack that this card is defending (CR 6.2.3). -/
+def defendingAgainstPowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    if !link.defending.contains id then [] else
+    match link.attack with
+    | none => []
+    | some source =>
+      if !(s.zone .combatChain).contains source then [] else
+      match s.obj? source, s.objectFace? source with
+      | some obj, some face =>
+        if obj.faceDown then [] else
+        let modifiers := face.abilities.filterMap fun
+          | .static_ none .self_ (.modifyMatchingDefendersPower filter delta) => some (filter, delta)
+          | _ => none
+        if modifiers.isEmpty then [] else
+        let chars := evalCharacteristics s.activeEffects obj face source
+        if chars.abilitiesLost then [] else
+        modifiers.map fun (filter, delta) =>
+          let op := if delta < 0 then EffectOp.subPower (-delta).toNat else .addPower delta
+          { id := 0, source, controller := chars.controller, target := .matchingAllCards filter
+            op, timestamp := obj.timestamp, duration := .whileSourceInArena }
+      | _, _ => []
+
+/-- Collect live static defense and defending-card power effects (CR 6.2.3, 6.3.2). -/
 def arenaDefenseEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
   if !arena.contains id then [] else
   let defending := s.combat.any (fun chain => chain.links.any (fun link => link.defending.contains id))
-  let effects := arena.flatMap (s.arenaDefenseSourceEffects defending)
+  let effects := arena.flatMap (s.arenaDefenseSourceEffects defending) ++ s.defendingAgainstPowerEffects id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }

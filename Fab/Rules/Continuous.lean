@@ -182,6 +182,8 @@ inductive EffectOp where
   | cantDrawCards
   /-- Player restriction checked when life would be gained during an action phase. -/
   | cantGainLife
+  /-- Player restriction checked when announcing a play from their banished zone. -/
+  | cantPlayFromBanished
   /-- Player restriction removes and prohibits Go Again during the affected action phase. -/
   | cantGainGoAgain
   /-- Prevent power increases on attack action cards controlled by the affected player. -/
@@ -269,7 +271,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
@@ -284,7 +286,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
   | .discountPlayAttackingInfectedHero _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
-  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainAttackActionPower
+  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .cantGainAttackActionPower
   | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
@@ -334,7 +336,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c

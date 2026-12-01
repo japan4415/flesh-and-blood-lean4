@@ -503,9 +503,14 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hobj : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
     unfold GameState.arenaDefenseSourceEffects
     rw [hobj, (h.cardDef_face source).1, h.activeEffects]
+  have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
+    have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
+    simp only [GameState.defendingAgainstPowerEffects, h.combat, h.visibleZones .combatChain rfl,
+      hobj, hface, h.activeEffects]
   have hstatic : s1.arenaDefenseEffects id = s2.arenaDefenseEffects id := by
     unfold GameState.arenaDefenseEffects
-    rw [h.arenaContents_eq, h.combat, hsource, h.activeEffects]
+    rw [h.arenaContents_eq, h.combat, hsource, hpower, h.activeEffects]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op
     simp only [GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
