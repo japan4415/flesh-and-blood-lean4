@@ -9,6 +9,8 @@
 | [roadmap.md](roadmap.md) | マイルストーン M0〜M10（途中に M3b。M10 は完了判定）と、証明を積み上げる順序、不変条件カタログ（I1〜I20）、カードの実装状況の定義 | エージェント・人間 |
 | [lean-guidelines.md](lean-guidelines.md) | Lean 4 のコーディング規約（ツールチェーン、Lake、module system、命名、証明しやすい書き方、テスト、作業の単位とローカルでの検証） | エージェント・人間 |
 | [card-data.md](card-data.md) | カードデータの取り込み（`the-fab-cube/flesh-and-blood-cards` 等）、Name + Pitch の同一性、効果 IR への写像、FaB 特有の難しいカード、新カード・新キーワード追加手順、LSS の権利面の注意 | エージェント・人間 |
+| [coverage.md](coverage.md) | カードセットごとのルール実装状況 | 自動生成 |
+| [unimplemented-cards.md](unimplemented-cards.md) | 未実装カードのセット、ID、名前、ステータス | 自動生成 |
 
 読む順番: `original.md` → `rules-model.md`（FaB 固有のルール用語・構造を押さえる）→ `design.md` → `roadmap.md`。`tournament-model.md`、`lean-guidelines.md`、`card-data.md` は作業に応じて参照する。
 
