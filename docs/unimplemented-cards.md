@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,395 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,385 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -23,16 +23,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_047` | CRU047 | Benji, the Piercing Wind | `todo` |
 | `CRU_051` | CRU051 | Zephyr Needle | `todo` |
 | `CRU_053` | CRU053 | Breeze Rider Boots | `todo` |
-| `CRU_054_B` | CRU054 | Find Center | `todo` |
-| `CRU_055_Y` | CRU055 | Flood of Force | `todo` |
-| `CRU_056_R` | CRU056 | Heron's Flight | `todo` |
-| `CRU_057_R` | CRU057 | Crane Dance | `todo` |
-| `CRU_058_Y` | CRU058 | Crane Dance | `todo` |
-| `CRU_059_B` | CRU059 | Crane Dance | `todo` |
-| `CRU_060_R` | CRU060 | Rushing River | `todo` |
-| `CRU_061_Y` | CRU061 | Rushing River | `todo` |
-| `CRU_062_B` | CRU062 | Rushing River | `todo` |
-| `CRU_075` | CRU075 | Zen State | `todo` |
 | `CRU_077` | CRU077 | Kassai, Cintari Sellsword | `todo` |
 | `CRU_079` | CRU079 | Cintari Saber | `todo` |
 | `CRU_081` | CRU081 | Courage of Bladehold | `todo` |

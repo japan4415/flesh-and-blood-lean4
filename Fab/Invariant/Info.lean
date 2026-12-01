@@ -634,6 +634,12 @@ private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 :
     linkCanAddNonBlockDefense s1 link = linkCanAddNonBlockDefense s2 link := by
   simp only [linkCanAddNonBlockDefense, h.activeAttackPrintedAbilities_eq, h.characteristics_eq]
 
+private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (link : ChainLink) (id : ObjId) :
+    linkAllowsDefender s1 link id = linkAllowsDefender s2 link id := by
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars]
+
 private theorem HiddenEquiv.controlledRunechants_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (controller : PlayerId) :
     controlledRunechants s1 controller = controlledRunechants s2 controller := by
@@ -719,7 +725,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
-    canLinkTakeDefenseReaction, h.linkCanAddNonBlockDefense_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
+    canLinkTakeDefenseReaction, h.linkCanAddNonBlockDefense_eq, h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, GameState.obj?, h.objects] <;> rfl
@@ -968,7 +974,7 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
   have hambush : hasAmbush s1 id = hasAmbush s2 id := by
     simp only [hasAmbush, h.characteristics_eq id]
   unfold canDefendWith
-  rw [h.linkCanAddNonBlockDefense_eq link]
+  rw [h.linkCanAddNonBlockDefense_eq link, h.linkAllowsDefender_eq link id]
   rw [hambush, hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha,
     (h.cardDef_face id).2, h.nameRestricted_eq id, h.drewCardThisTurn]
   rw [h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide),

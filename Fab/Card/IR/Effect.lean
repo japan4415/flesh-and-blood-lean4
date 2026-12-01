@@ -559,6 +559,8 @@ inductive Prim where
   | markHero (player : PlayerRef)
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
+  /-- Put this many cards from hand on top of the deck in a chosen order. -/
+  | putHandOnTop (p : PlayerRef) (count : NumExpr)
   /-- Each living hero with an empty arsenal puts their top deck card there face down. -/
   | loadEmptyArsenals
   /-- Put a card from player `p`'s arsenal on the bottom of its owner's deck (Disable). -/
@@ -615,6 +617,7 @@ inductive Prim where
   | revealTopPairToHand (p : PlayerRef) (first second : CardFilter)
   /-- Reveal the top card and put it into hand if it matches the specified characteristics. -/
   | revealTopToHandIf (p : PlayerRef) (filter : CardFilter)
+      (attackBonus : Option (Int × KeywordInst) := none)
   /-- Banish the top card, granting instant-speed play to the actual banished card if it matches. -/
   | banishTopForInstantIf (p : PlayerRef) (filter : CardFilter)
   /-- Put the chosen deck cards on the bottom in the given order. -/
@@ -910,6 +913,8 @@ inductive ContinuousMod where
   | allowAttackActionDefendFromArsenal
   /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
   | destroySelfToPreventDamage (amount : Nat)
+  /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
+  | preventDamagePerEvent (amount : Nat)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
@@ -958,6 +963,12 @@ inductive ContinuousMod where
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
   | forbidEquipmentDefenseOnAttack
+  /-- Only attack or only non-attack action cards can defend this link. -/
+  | onlyActionDefenders (attackCards : Bool)
+  /-- An attack action card cannot defend with base power above the attacker's link count. -/
+  | capDefenderBasePowerByChainLinks
+  /-- A card with a cost below the attacker's link count cannot defend this link. -/
+  | minimumDefenderCostByChainLinks
   /-- Restrict the number of defending cards whose type is not Block. -/
   | nonBlockDefenseLimit (maximum : Nat)
 deriving DecidableEq, Repr

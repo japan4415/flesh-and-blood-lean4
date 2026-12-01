@@ -1654,7 +1654,7 @@ private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) :
     let moved := (confirmShuffleCards s p selected drawSame search rest).1
     moved.turn = s.turn ∧ moved.tournament = s.tournament ∧ moved.result = s.result := by
-  let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
+  let movers := shuffleSelectionMovers search selected
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
   let moved := moveManyObjs s movers destination position false

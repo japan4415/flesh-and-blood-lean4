@@ -287,6 +287,8 @@ structure DeckSearchChoice where
   banishContinuation : Option SelectionContinuation := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
+  /-- The exact number of cards chosen in top-to-bottom order to put on top of the deck. -/
+  topSelection : Option Nat := none
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
 deriving DecidableEq, Repr
@@ -302,6 +304,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
   search.all fun choice =>
     if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
+    else if let some count := choice.topSelection then
+      selected.length == count
     else match choice.bottomSelection with
     | some (.order count) => selected.length == count
     | some (.moveToBottom count) => selected.length == count || (choice.mayFail && selected.isEmpty)
@@ -322,6 +326,12 @@ def shuffleSelectionPosition (search : Option DeckSearchChoice) : Pos :=
   | some choice => match choice.bottomSelection with
     | some (.moveToBottom _) => .bottom
     | _ => .top
+
+/-- Order the actual movements so the first top selection ends up on top. -/
+def shuffleSelectionMovers (search : Option DeckSearchChoice) (selected : List ObjId) : List ObjId :=
+  if search.any (·.keepsSelectedInZone) then []
+  else if search.any (·.topSelection.isSome) then selected
+  else selected.reverse
 
 /-- The continuation of the prevention stage of an arcane damage event (CR 6.5.1, 8.3.8). -/
 inductive ArcaneDamageStep where

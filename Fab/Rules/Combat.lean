@@ -184,7 +184,7 @@ def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
     return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
   hasGoAgain.getD false
 
-/-- Check Go Again on attack cards that depend on the assigned defenders (CR 7.3, 7.4). -/
+/-- Check conditional Go Again on attack cards based on their defenders or preceding links. -/
 def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.attack.any fun attack =>
     (s.obj? attack).any (fun obj => !obj.faceDown) &&
@@ -195,6 +195,8 @@ def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
           nonEquipmentDefenderCount s link < maximum
         | .static_ (some (.defendedByMatching filter)) .self_ (.grantKeyword .goAgain) =>
           linkDefendedByMatching s link filter
+        | .static_ (some (.prevChainLinkNamed name)) .self_ (.grantKeyword .goAgain) =>
+          (s.combat.bind (·.prevLinkOf? attack)).any (fun previous => previous.attackLki.name == name)
         | _ => false
 
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/
@@ -417,6 +419,27 @@ def linkCanAddNonBlockDefense (s : GameState) (link : ChainLink) : Bool :=
     | .static_ none .self_ (.nonBlockDefenseLimit maximum) => decide (count < maximum)
     | _ => true
 
+/-- Check the defending card against live restrictions declared by this attack. -/
+def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
+  let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
+  let preceding := (link.attack.bind fun attack => s.combat.bind (·.prevLinkOf? attack)).map (·.attackLki.name)
+  let defender := s.characteristics id
+  let countLinks (_ : Unit) := ((s.combat.map (·.links)).getD []).countP fun current =>
+    let source := current.attackSource.or current.attack
+    ((source.bind s.characteristics).map (·.controller)).getD current.attackLki.controller == link.attacker
+  abilities.all fun
+    | .static_ none .self_ (.onlyActionDefenders attackCards) =>
+      defender.any (fun chars =>
+        chars.types.contains .action && chars.subtypes.contains .attack == attackCards)
+    | .static_ (some (.prevChainLinkNamed name)) .self_ .capDefenderBasePowerByChainLinks =>
+      preceding != some name || !defender.any fun chars =>
+        chars.types.contains .action && chars.subtypes.contains .attack && chars.basePower.any fun power =>
+          decide (Int.ofNat (countLinks ()) < power)
+    | .static_ (some (.prevChainLinkNamed name)) .self_ .minimumDefenderCostByChainLinks =>
+      preceding != some name ||
+        !((defender.bind (·.baseCost)).any fun cost => decide (cost.resources < countLinks ()))
+    | _ => true
+
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
 (CR 7.3.2), enforcing Dominate (CR 8.3.4) and Overpower (CR 8.3.26) hooks. -/
 def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
@@ -432,6 +455,7 @@ def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId)
         | .static_ none .self_ .onlyDefendIfAttackerDrew => true
         | _ => false
       if s.isCardNameRestricted id || face.defense.isNone || face.hasType .defenseReaction ||
+          !linkAllowsDefender s link id ||
           (needsDraw && !s.drewCardThisTurn.contains link.attacker) ||
           ((s.characteristics id).any (·.types.contains .equipment) && linkForbidsEquipment s link) then
         false

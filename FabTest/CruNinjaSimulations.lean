@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.CRU
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.CRU
 
 /-! # Crucible of War Ninja rule simulations -/
 
@@ -249,41 +251,15 @@ private def beginActionPhase (state : GameState) (player : PlayerId) (turn : Nat
 -- CRU054 and CRU075 motivate a cost-based defense restriction on a Combo link
 -- and a source that continues to prevent damage until its second owner action phase
 -- (CR 4.3, 6.4, 7.3.2, 7.5, 8.3.6).
-private def minimumCostComboDefense (state : GameState) (link : ChainLink)
-    (combo : Condition) (id : ObjId) : Bool :=
-  canDefendWith state link link.defender id &&
-    (!(link.attack.any (fun attack => evalCondition state link.attacker attack false combo)) ||
-      link.linkId.n <= (((state.characteristics id).bind (·.cost)).map (·.resources)).getD 0)
-
-private def applyBalancePrevention (state : GameState) (token : ObjId) (player : PlayerId)
-    (kind : DamageKind) (damage : Nat) : GameState :=
-  let shielded :=
-    if (state.zone (.player player .permanent)).contains token then
-      (execPrim state player token [] (.preventDamageOnce .controller (.const 1))).1
-    else state
-  (applyDamageWithPrevention shielded player kind damage).1
-
 private def costRestrictedComboScenario (correctOpener hits : Bool) : Option Bool := do
   let balance := CounterKind.named "balance"
-  let predecessor := "Test combo opener"
-  let combo := Condition.prevChainLinkNamed predecessor
-  let aura : CardDef :=
-    { id := ⟨"simulation-balance-aura"⟩
-      front := { name := "Test balance aura", types := [.token], subtypes := [.aura]
-                 abilities := [.triggered .onStartOfActionPhase false none none
-                   { body := .ifThen (.sourceCounterLt balance 1) (.prim (.destroy .self_))
-                       (.prim (.removeCounter .self_ balance (.const 1))) }] } }
+  let aura := FabCards.CRU.CRU_075
   let opener : CardDef :=
     { id := ⟨"simulation-cost-combo-opener"⟩
-      front := { name := if correctOpener then predecessor else "Test unrelated opener"
+      front := { name := if correctOpener then "Crane Dance" else "Test unrelated opener"
                  types := [.action], subtypes := [.attack], power := some 1
                  cost := some { actionPoints := 1 }, keywords := [.goAgain] } }
-  let strike : CardDef :=
-    { id := ⟨"simulation-cost-combo-attack"⟩
-      front := { name := "Test combo strike", types := [.action], subtypes := [.attack]
-                 power := some 2, cost := some { actionPoints := 1 }, keywords := [.combo]
-                 abilities := [.triggered .onHit false none (some combo)
-                   { body := .prim (.createToken .controller aura.id 1) }] } }
+  let strike := FabCards.CRU.CRU_054_B
   let blocker (name : String) (cost : Nat) : CardDef :=
     { id := ⟨name⟩
       front := { name, types := [.action], cost := some { resources := cost }
@@ -307,33 +283,35 @@ private def costRestrictedComboScenario (correctOpener hits : Bool) : Option Boo
   let prior ← firstMiss.combat.bind CombatChain.activeLink?
   let defending ← beginAttack firstMiss (.playCard strikeId)
   let link ← defending.combat.bind CombatChain.activeLink?
-  let low := minimumCostComboDefense defending link combo cheapId
-  let same := minimumCostComboDefense defending link combo equalId
-  let noCost := minimumCostComboDefense defending link combo armorId
+  let actions := legalActions defending
+  let low := actions.contains ⟨.player opponent, .defendCard cheapId⟩
+  let same := actions.contains ⟨.player opponent, .defendCard equalId⟩
+  let noCost := actions.contains ⟨.player opponent, .defendCard armorId⟩
   let damageBoard ← if hits then some defending else
     runActions defending [⟨.player opponent, .defendCard equalId⟩]
   let damaged ← runActions damageBoard finish
   let checked := !prior.hit && link.linkId.n == 2 &&
-    low == !correctOpener && same && noCost == !correctOpener
+    low == !correctOpener && same && noCost
   let zone := Zone.player payer .permanent
   if !correctOpener || !hits then
     return checked && damaged.pendingTriggers.isEmpty && (damaged.zone zone).isEmpty
   else
     let summoned ← resolveOnlyTrigger damaged
     let token ← (summoned.zone zone).head?
-    let entered := updateSingleObject summoned token (·.addCounterVal balance 1)
-    let reduced := applyBalancePrevention (applyBalancePrevention entered token payer .physical 3)
-      token payer .arcane 2
+    let damage (state : GameState) (kind : DamageKind) (amount : Nat) :=
+      (applyDamageWithPrevention state payer kind amount).1
+    let reduced := damage (damage summoned .physical 3) .arcane 2
+    let unstoppable := (applyDamageWithPrevention summoned payer .physical 3 (preventable := false)).1
     let otherPhase ← beginActionPhase (closeCombatChainStep reduced).1 opponent 4
     let firstPhase ← beginActionPhase otherPhase payer 5
     let depleted ← resolveOnlyTrigger firstPhase
-    let underProtection := applyBalancePrevention depleted token payer .generic 2
+    let underProtection := damage depleted .generic 2
     let secondPhase ← beginActionPhase underProtection payer 7
     let removed ← resolveOnlyTrigger secondPhase
-    let unprotected := applyBalancePrevention removed token payer .physical 2
+    let unprotected := damage removed .physical 2
     return checked && (summoned.zone zone) == [token] &&
       (summoned.cardDefOf? token).any (·.id == aura.id) &&
-      reduced.lifeOf payer == 37 && otherPhase.pendingTriggers.isEmpty &&
+      reduced.lifeOf payer == 37 && unstoppable.lifeOf payer == 37 && otherPhase.pendingTriggers.isEmpty &&
       (otherPhase.obj? token).any (fun obj => obj.counterCount balance == 1) &&
       (depleted.obj? token).any (fun obj => obj.counterCount balance == 0) &&
       underProtection.lifeOf payer == 36 && (removed.zone zone).isEmpty &&

@@ -157,6 +157,74 @@ def CRU_067_Y : CardDef :=
 def CRU_068_B : CardDef :=
   { hittingGoAgain CRU_068_B_meta with status := .full }
 
+/-- Find Center restricts costed defenders after Crane Dance and makes Zen State when it hits. -/
+def CRU_054_B : CardDef :=
+  let combo := some (Condition.prevChainLinkNamed "Crane Dance")
+  let summon := Effect.prim (.createToken .controller CRU_075_meta.id 1)
+  { WTR.draftCard CRU_054_B_meta [
+      .static_ combo .self_ .minimumDefenderCostByChainLinks,
+      .triggered .onHit false none combo { body := summon }] with status := .full }
+
+/-- Flood of Force reveals a Combo card after either qualifying preceding attack. -/
+def CRU_055_Y : CardDef :=
+  let combo := Condition.or_ (.prevChainLinkNamed "Rushing River") (.prevChainLinkNamed "Flood of Force")
+  { WTR.draftCard CRU_055_Y_meta [.triggered .onAttack false none (some combo) {
+      body := .prim (.revealTopToHandIf .controller WTR.comboFilter (some (3, .goAgain))) }]
+    with status := .full }
+
+/-- Heron's Flight chooses which type of action card can defend its Combo attack. -/
+def CRU_056_R : CardDef :=
+  let defends (attack : Bool) := Effect.grant .self_ (.onlyActionDefenders attack) .thisChainLink
+  { WTR.draftCard CRU_056_R_meta [.triggered .onAttack false none (some (.prevChainLinkNamed "Crane Dance")) {
+      body := .seqL [.grant .self_ (.addPower (.const 2)) .thisChainLink,
+        .chooseOneL [defends true, defends false]] }] with status := .full }
+
+/-- Power and Go Again granted while the indicated card precedes this Combo attack. -/
+def comboPowerAndGoAgain (condition : Condition) : List Ability :=
+  [.static_ (some condition) .self_ (.addPower (.const 1)),
+   .static_ (some condition) .self_ (.grantKeyword .goAgain)]
+
+/-- Crane Dance limits which attack actions can defend it when preceded by Soulbead Strike. -/
+def craneDance (card : CardDef) : CardDef :=
+  let combo := Condition.prevChainLinkNamed "Soulbead Strike"
+  WTR.draftCard card (comboPowerAndGoAgain combo ++
+    [.static_ (some combo) .self_ .capDefenderBasePowerByChainLinks])
+
+/-- Crane Dance, red. -/
+def CRU_057_R : CardDef := { craneDance CRU_057_R_meta with status := .full }
+
+/-- Crane Dance, yellow. -/
+def CRU_058_Y : CardDef := { craneDance CRU_058_Y_meta with status := .full }
+
+/-- Crane Dance, blue. -/
+def CRU_059_B : CardDef := { craneDance CRU_059_B_meta with status := .full }
+
+/-- Rushing River exchanges hand cards based on the number of hits on the open chain. -/
+def rushingRiver (card : CardDef) : CardDef :=
+  let combo := Condition.prevChainLinkNamed "Torrent of Tempo"
+  WTR.draftCard card (comboPowerAndGoAgain combo ++ [.triggered .onHit false none (some combo) {
+    body := .seqL [.prim (.draw .controller .attackHitsOnChain),
+      .prim (.putHandOnTop .controller .attackHitsOnChain)] }])
+
+/-- Rushing River, red. -/
+def CRU_060_R : CardDef := { rushingRiver CRU_060_R_meta with status := .full }
+
+/-- Rushing River, yellow. -/
+def CRU_061_Y : CardDef := { rushingRiver CRU_061_Y_meta with status := .full }
+
+/-- Rushing River, blue. -/
+def CRU_062_B : CardDef := { rushingRiver CRU_062_B_meta with status := .full }
+
+/-- Zen State prevents damage while its balance counter delays destruction for one action phase. -/
+def CRU_075 : CardDef :=
+  let balance := CounterKind.named "balance"
+  let card := WTR.draftCard CRU_075_meta [
+    .static_ none .self_ (.preventDamagePerEvent 1),
+    .triggered .onStartOfActionPhase false none none {
+      body := .ifThen (.sourceCounterLt balance 1) (.prim (.destroy .self_))
+        (.prim (.removeCounter .self_ balance (.const 1))) }]
+  { card with front := { card.front with entryCounters := [(balance, 1)] }, status := .full }
+
 /-- Torrent of Tempo, yellow. -/
 def CRU_070_Y : CardDef :=
   { hittingGoAgain CRU_070_Y_meta with status := .full }
@@ -633,6 +701,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,
   CRU_189_R, CRU_190_Y, CRU_191_B,
   CRU_141,
   CRU_084_R,

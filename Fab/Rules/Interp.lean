@@ -109,6 +109,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     | some cc => Int.ofNat (cc.links.foldl (fun count link =>
         count + link.flickedDaggerHits.length + (if link.hit then 1 else 0)) 0)
     | none => 0
+  | .attackHitsOnChain =>
+    ((s.combat.map (·.links)).getD []).countP (·.hit)
   | .defendingCardsOnChain =>
     let defenders := ((s.combat.map (·.links)).getD []).flatMap (·.defending)
     (defenders.eraseDups.filter (s.zone .combatChain).contains).length
@@ -1580,19 +1582,22 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
       | some chars =>
         if chars.controller != p || chars.abilitiesLost then [] else
           let printed := chars.keywords.filterMap fun
-            | .ward (amount + 1) => some (source, amount + 1)
+            | .ward (amount + 1) => some (source, ReplacementAction.wardPrevent (amount + 1))
             | .arcaneShelter (amount + 1) =>
-              if kind == .arcane then some (source, amount + 1) else none
+              if kind == .arcane then some (source, .wardPrevent (amount + 1)) else none
             | _ => none
           let abilities := ((s.objectFace? source).map (·.abilities)).getD []
           printed ++ abilities.filterMap fun
-            | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) => some (source, amount + 1)
+            | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) =>
+              some (source, .wardPrevent (amount + 1))
+            | .static_ none .self_ (.preventDamagePerEvent (amount + 1)) =>
+              some (source, .fixedPrevent (amount + 1))
             | _ => none
       | none => []
   let firstId := s.activeReplacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
-  s.activeReplacements ++ shields.zipIdx.map fun ((source, amount), index) =>
+  s.activeReplacements ++ shields.zipIdx.map fun ((source, action), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
-      action := .wardPrevent amount, optional := false }
+      action, optional := false }
 
 /-- Apply damage through the four-stage pipeline when there are no prevention choices
 (CR 6.4, 6.5, 7.5). -/
@@ -3279,6 +3284,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [])
     else
       (s, [], [.chooseHandToDeck target dpos])
+  | .putHandOnTop pref count =>
+    let player := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player player .hand)
+    let amount := min hand.length (clampNonNeg (evalNumExpr s ctrl env count (some src)))
+    let choice : DeckSearchChoice :=
+      { destination := .player player .deck, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, topSelection := some amount }
+    (s, [], if amount == 0 then [] else [.chooseShuffleCards player amount hand [] false (some choice)])
   | .loadEmptyArsenals =>
     let loaded := loadEmptyArsenals s (allPlayers s.playerCount)
     (loaded.1, loaded.2, [])
@@ -3699,11 +3712,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let distinct := tokens.eraseDupsBy (fun first second => first.1 == second.1)
     let copies := distinct.map fun (_, id) => Effect.prim (.createToken (.seated target) id 1)
     (s, [], if copies.isEmpty then [] else [.run ctrl src false [] copies])
-  | .revealTopToHandIf pref filter =>
+  | .revealTopToHandIf pref filter attackBonus =>
     let player := evalPlayerRef s ctrl pref
     let revealed := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
-    let (moved, events) := moveManyObjs s (topCardToHandIf s player filter) (.player player .hand) .top false
-    (moved, revealed ++ events, [])
+    let result := moveManyObjs s (topCardToHandIf s player filter) (.player player .hand) .top false
+    let bonus := if result.2.isEmpty then [] else attackBonus.toList.map fun (power, keyword) =>
+      Frame.run ctrl src false [] [.grant .self_ (.addPower (.const power)) .thisChainLink,
+        .grant .self_ (.grantKeyword keyword) .thisChainLink]
+    (result.1, revealed ++ result.2, bonus)
   | .banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     let banished := banishManyObjs s ctrl false ((s.zone (.player player .deck)).take 1)
@@ -4363,7 +4379,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     simp only [execPrim]
     split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ =>
+  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | putHandOnTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putRandomHandCardsOnBottom _ _ _ =>
     simp only [execPrim]
@@ -4372,7 +4388,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | revealTopToHandIf pref filter =>
+  | revealTopToHandIf pref filter _ =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .hand) .top false (topCardToHandIf s player filter) hwf hok
   | banishTopForInstantIf pref filter =>
@@ -4965,7 +4981,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨rfl, rfl, id⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ => exact ⟨rfl, rfl, id⟩
-  | revealTopToHandIf pref filter =>
+  | revealTopToHandIf pref filter _ =>
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .hand) .top false (topCardToHandIf s player filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
@@ -4990,7 +5006,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
+  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -5176,6 +5192,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .cantGainGoAgain =>
         if targetsAttack then
           { link with goAgainForbidden := true, grantedKeywords := link.grantedKeywords.filter (· != .goAgain) }
+        else link
+      | .onlyActionDefenders attackCards =>
+        if targetsAttack then
+          { link with grantedAbilities := link.grantedAbilities ++
+              [.static_ none .self_ (.onlyActionDefenders attackCards)] }
         else link
       | .conditionalPower .activeDefenderInfected amount =>
         if targetsAttack then

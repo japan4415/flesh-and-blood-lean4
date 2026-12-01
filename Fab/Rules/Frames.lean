@@ -622,6 +622,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           cc.step == .reaction &&
           match cc.activeLink? with
           | some link => canLinkTakeDefenseReaction s link p fromHand (c.front.hasType .block) &&
+              linkAllowsDefender s link id &&
               !linkForbidsDefenseReactions s link
                 (if fromHand then .hand else if fromArsenal then .arsenal else .banished)
           | none => false
@@ -1146,7 +1147,8 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
   let isBlock := (s.characteristics layerId).any (·.types.contains .block)
   (s.combat.bind CombatChain.activeLink?).any fun link =>
-    canLinkTakeDefenseReaction s link info.controller (!info.fromArsenal && !info.fromBanished) isBlock
+    canLinkTakeDefenseReaction s link info.controller (!info.fromArsenal && !info.fromBanished) isBlock &&
+      linkAllowsDefender s link layerId
 
 /-- Apply a next-defender effect to the first defending card, in declaration order (CR 7.3.2c). -/
 def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer : Option ObjId := none) :
@@ -3533,7 +3535,7 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
-  let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
+  let movers := shuffleSelectionMovers search selected
   let moved := moveManyObjs s movers destination position false
   let entered := applySelectionEntryCounter moved.1 moved.2 search
   finishShuffleSelection s entered moved.2 p selected drawSame search rest

@@ -1,13 +1,15 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.CRU
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.CRU
 
 /-! # Crucible of War Ninja combat chain simulations -/
 
 namespace FabTest.CruNinjaChainSimulations
 
-open Fab FabTest.CruSimulationFixtures
+open Fab FabTest.CruSimulationFixtures FabCards.CRU
 
 private def priorLink (ordinal : Nat) (name : String) (hit : Bool) : ChainLink :=
   { linkId := ⟨ordinal⟩, attacker := payer, defender := opponent, hit
@@ -33,64 +35,43 @@ private def beginLink (state : GameState) (card : CardDef) : Option (GameState �
   let link ← defending.combat.bind CombatChain.activeLink?
   return (defending, link)
 
-private def matchesPreceding (state : GameState) (link : ChainLink) (names : List String) : Bool :=
-  link.attack.any fun id =>
-    names.any fun name => evalCondition state link.attacker id false (.prevChainLinkNamed name)
+private def announceLink (state : GameState) (card : CardDef) : Option GameState := do
+  let (ready, id) ← placeInHand state payer card
+  runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
 
-private def boostLink (state : GameState) (link : ChainLink) (power : Int) (goAgain : Bool) :
-    GameState :=
-  match link.attack with
-  | none => state
-  | some attack =>
-    let boosted := applyChainLinkMod state payer attack [] (.obj .currentAttack)
-      (.addPower (.const power)) .thisChainLink
-    if goAgain then
-      applyChainLinkMod boosted payer attack [] (.obj .currentAttack) (.grantKeyword .goAgain)
-        .thisChainLink
-    else boosted
+private def startTrigger (state : GameState) : Option GameState := do
+  let [trigger] := state.pendingTriggers | none
+  runActions state [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
 
--- CRU055 uses either of two immediately preceding attacks, and checks a revealed
--- card's Combo label before moving the card or granting the bonuses (CR 2.7, 8.3.6).
-private def revealComboTop (state : GameState) (link : ChainLink) (names : List String) :
-    GameState × List Event :=
-  if !matchesPreceding state link names then (state, []) else
-    let deck := Zone.player payer .deck
-    let hand := Zone.player payer .hand
-    match (state.zone deck).head? with
-    | none => (state, [])
-    | some top =>
-      match state.cardDefOf? top with
-      | none => (state, [])
-      | some card =>
-        let reveal := Event.revealed payer top card.id
-        if !card.front.keywords.contains .combo then (state, [reveal]) else
-          match moveObj state top hand .top false with
-          | none => (state, [reveal])
-          | some (moved, current) =>
-            (boostLink moved link 3 true, [reveal, .moved top current deck hand])
-
+-- Flood of Force must reveal a nonmatching card, and can only grant the bonuses after moving a match.
 private def revealComboScenario (preceding : String) (hasCard hasCombo : Bool) : Option Bool := do
-  let attack := strike "simulation-combo-reveal-attack" 1
+  let attack := CRU_055_Y
   let revealed := strike "simulation-combo-revealed-card" 3 (if hasCombo then [.combo] else [])
   let base := chainFixture [attack, revealed] [priorLink 1 preceding false]
   let prepared ← if hasCard then (placeCard base payer .deck revealed).map Prod.fst else some base
-  let (started, link) ← beginLink prepared attack
-  let sources := ["Test preceding chain attack", "Test repeated chain attack"]
-  let (resolved, events) := revealComboTop started link sources
+  let started ← announceLink prepared attack
+  let qualifies := ["Rushing River", "Flood of Force"].contains preceding
+  let (resolved, events) ← if qualifies then do
+    let trigger ← startTrigger started
+    let staged ← runActions trigger [⟨.player payer, .pass⟩]
+    (step 64 staged ⟨.player opponent, .pass⟩).toOption
+    else some (started, [])
   let modified ← resolved.combat.bind CombatChain.activeLink?
-  let qualifies := sources.contains preceding && hasCard
-  let bonus := qualifies && hasCombo
-  return events.length == (if bonus then 2 else if qualifies then 1 else 0) &&
+  let bonus := qualifies && hasCard && hasCombo
+  let revealEvent := events.any fun
+    | .revealed player _ card => player == payer && card == revealed.id
+    | _ => false
+  return revealEvent == (qualifies && hasCard) &&
     (resolved.zone (.player payer .hand)).length == (if bonus then 1 else 0) &&
     (resolved.zone (.player payer .deck)).length == (if hasCard && !bonus then 1 else 0) &&
     linkAttackPower resolved modified == (if bonus then 4 else 1) &&
     linkHasKeyword resolved modified .goAgain == bonus
 
-#guard revealComboScenario "Test preceding chain attack" true true == some true
-#guard revealComboScenario "Test repeated chain attack" true true == some true
-#guard revealComboScenario "Test preceding chain attack" true false == some true
+#guard revealComboScenario "Rushing River" true true == some true
+#guard revealComboScenario "Flood of Force" true true == some true
+#guard revealComboScenario "Rushing River" true false == some true
 #guard revealComboScenario "Test unrelated chain attack" true true == some true
-#guard revealComboScenario "Test repeated chain attack" false true == some true
+#guard revealComboScenario "Flood of Force" false true == some true
 
 private def defenseCard (name : String) (type : CardType) (basePower : Option Int := none) :
     CardDef :=
@@ -98,17 +79,10 @@ private def defenseCard (name : String) (type : CardType) (basePower : Option In
     front := { name, types := [type], defense := some 2, power := basePower
                subtypes := if basePower.isSome then [.attack] else [] } }
 
--- CRU056 distinguishes the two chosen action-card defense categories and also
--- rules out playing a defense reaction to the restricted link (CR 7.3.2, 7.4, 8.3.6).
-private def restrictDefenseOfChosenType (state : GameState) (attackCards : Bool)
-    (id : ObjId) : Bool :=
-  (state.characteristics id).any fun chars =>
-    chars.types.contains .action && chars.subtypes.contains .attack == attackCards
-
+-- Heron's Flight also restricts defense reactions played in the following step.
 private def chosenDefenseScenario (qualified attackCards : Bool) : Option Bool := do
-  let expected := "Test preceding defense-choice opener"
-  let earlier := priorLink 1 (if qualified then expected else "Test unrelated opener") false
-  let strike := strike "simulation-combo-defense-choice" 3
+  let earlier := priorLink 1 (if qualified then "Crane Dance" else "Test unrelated opener") false
+  let strike := CRU_056_R
   let attack := defenseCard "Test attacking defender" .action (some 3)
   let normal := defenseCard "Test non-attacking defender" .action
   let reaction := defenseCard "Test defense reaction" .defenseReaction
@@ -120,131 +94,109 @@ private def chosenDefenseScenario (qualified attackCards : Bool) : Option Bool :
   let (withInstant, instantId) ← placeInHand withNormal opponent instant
   let (withArmor, armor) ← placeCard withInstant opponent .head equipment
   let (ready, response) ← placeInHand withArmor opponent reaction
-  let (defending, link) ← beginLink ready strike
-  let restricting := matchesPreceding defending link [expected]
-  let boosted := if restricting then boostLink defending link 2 false else defending
-  let current ← boosted.combat.bind CombatChain.activeLink?
-  let allowed (id : ObjId) := canDefendWith boosted current opponent id &&
-    (!restricting || restrictDefenseOfChosenType boosted attackCards id)
-  let reacting ← runActions boosted
+  let started ← announceLink ready strike
+  let selected ← if qualified then do
+    let trigger ← startTrigger started
+    let choosing ← runActions trigger passBoth
+    runActions choosing [⟨.player payer, .pickMode (if attackCards then 0 else 1)⟩]
+    else some started
+  let defending ← runActions selected passBoth
+  let current ← defending.combat.bind CombatChain.activeLink?
+  let allowed (id : ObjId) := (legalActions defending).contains ⟨.player opponent, .defendCard id⟩
+  let reacting ← runActions defending
     (⟨.player opponent, .defendDone⟩ :: (passBoth ++ [⟨.player payer, .pass⟩]))
   let responseAction : Action := ⟨.player opponent, .playCard response⟩
-  let normallyAllowed := (legalActions reacting).contains responseAction
-  let allowedReaction := normallyAllowed &&
-    (!restricting || restrictDefenseOfChosenType reacting attackCards response)
-  return restricting == qualified && linkAttackPower boosted current == (if qualified then 5 else 3) &&
+  return linkAttackPower defending current == (if qualified then 5 else 3) &&
     allowed attacking == (!qualified || attackCards) &&
     allowed action == (!qualified || !attackCards) && allowed armor == !qualified &&
-    allowed instantId == !qualified && normallyAllowed && allowedReaction == !qualified
+    allowed instantId == !qualified && (legalActions reacting).contains responseAction == !qualified &&
+    (runActions reacting [responseAction]).isSome == !qualified
 
 #guard chosenDefenseScenario true true == some true
 #guard chosenDefenseScenario true false == some true
 #guard chosenDefenseScenario false true == some true
 
--- CRU057–CRU059 compare an attack action defender's base power to link
--- count while granting the attacker power and Go Again (CR 6.3.2g, 7.3.2, 8.3.6).
-private def basePowerDefenseScenario (power : Int) (qualified : Bool) : Option Bool := do
-  let expected := "Test prior base-power opener"
-  let strike := strike "simulation-link-base-power-strike" power
+-- Crane Dance uses base power and the count of links the attacker controls.
+private def basePowerDefenseScenario (strike : CardDef) (power : Nat) (qualified : Bool) : Option Bool := do
   let boundary := defenseCard "Test defending power two" .action (some 2)
   let excess := defenseCard "Test defending power three" .action (some 3)
   let plain := defenseCard "Test defending action without attack" .action
-  let earlier := priorLink 1 (if qualified then expected else "Test unrelated opener") false
-  let start := chainFixture [strike, boundary, excess, plain] [earlier]
+  let earlier := priorLink 2 (if qualified then "Soulbead Strike" else "Test unrelated opener") false
+  let other := { priorLink 1 "Test link controlled by the other hero" false with
+    attacker := opponent, attackLki := { (priorLink 1 "" false).attackLki with controller := opponent } }
+  let start := chainFixture [strike, boundary, excess, plain] [earlier, other]
   let (withBoundary, boundaryId) ← placeInHand start opponent boundary
   let (withExcess, excessId) ← placeInHand withBoundary opponent excess
   let (ready, plainId) ← placeInHand withExcess opponent plain
-  let (defending, link) ← beginLink ready strike
-  let restrictions := matchesPreceding defending link [expected]
+  let (defending, current) ← beginLink ready strike
   let effect (id : Nat) (target : ObjId) (op : EffectOp) : ContinuousEffect :=
     { id, source := target, controller := opponent, target := .obj target, op, timestamp := ⟨id⟩ }
-  let boosted := if restrictions then boostLink defending link 1 true else defending
-  let altered := { boosted with
-    activeEffects := [effect 1 boundaryId (.addPower 3), effect 2 excessId (.subPower 2)] }
-  let current ← altered.combat.bind CombatChain.activeLink?
+  let altered := { defending with
+    activeEffects := [effect 10 boundaryId (.addPower 3), effect 11 excessId (.subPower 2)] }
   let allowed (state : GameState) (id : ObjId) :=
-    canDefendWith state current opponent id &&
-      (!restrictions || !(state.characteristics id).any (fun chars =>
-        chars.types.contains .action && chars.subtypes.contains .attack &&
-          chars.basePower.any (fun n => Int.ofNat current.linkId.n < n)))
+    (legalActions state).contains ⟨.player opponent, .defendCard id⟩
   let reset := { altered with
-    activeEffects := altered.activeEffects ++ [effect 3 excessId (.setBasePower 2)] }
-  return restrictions == qualified && current.linkId.n == 2 &&
-    linkAttackPower altered current == (power + if qualified then 1 else 0).toNat &&
+    activeEffects := altered.activeEffects ++ [effect 12 excessId (.setBasePower 2)] }
+  return current.linkId.n == 3 &&
+    linkAttackPower altered current == power + (if qualified then 1 else 0) &&
     linkHasKeyword altered current .goAgain == qualified &&
     allowed altered boundaryId && allowed altered excessId == !qualified &&
     allowed altered plainId && allowed reset excessId
 
-#guard basePowerDefenseScenario 3 true == some true
-#guard basePowerDefenseScenario 2 true == some true
-#guard basePowerDefenseScenario 1 true == some true
-#guard basePowerDefenseScenario 3 false == some true
+#guard basePowerDefenseScenario CRU_057_R 3 true == some true
+#guard basePowerDefenseScenario CRU_058_Y 2 true == some true
+#guard basePowerDefenseScenario CRU_059_B 1 true == some true
+#guard basePowerDefenseScenario CRU_057_R 3 false == some true
 
--- CRU060–CRU062 count all hits on the chain, including the current hit, and
--- require a single ordered return after drawing (CR 3.7, 6.7, 7.5, 8.3.6).
-private def chainHits (state : GameState) (player : PlayerId) : Nat :=
-  ((state.combat.map (·.links)).getD []).countP fun link => link.attacker == player && link.hit
-
-private def returnDrawnCards (state : GameState) (count : Nat) (order : List ObjId) :
-    Option GameState := do
-  let hand := state.zone (.player payer .hand)
-  if order.length != min count hand.length || order.eraseDups != order ||
-      !order.all (hand.contains ·) then none
-  else
-    order.reverse.foldlM (fun board id =>
-      (moveObj board id (.player payer .deck) .top false).map Prod.fst) state
-
-private def drawReturnScenario (power : Int) (qualified hits : Bool) : Option Bool := do
-  let expected := "Test preceding draw-return opener"
-  let shallBoost := if qualified then expected else "Test unrelated attack"
-  let attack := strike "simulation-chain-hit-draw-attack" power
+-- Rushing River counts the current hit as well as earlier attacks, without counting a flicked dagger.
+private def drawReturnScenario (attack : CardDef) (power : Nat) (qualified hits : Bool) : Option Bool := do
+  let opener := if qualified then "Torrent of Tempo" else "Test unrelated attack"
   let held := defenseCard "Test card held before drawing" .action
   let top := defenseCard "Test original top of deck" .action
   let second := defenseCard "Test original second card" .action
   let bottom := defenseCard "Test original third card" .action
   let deck := Zone.player payer .deck
   let hand := Zone.player payer .hand
-  let initial := chainFixture [attack, held, top, second, bottom]
-    [priorLink 2 shallBoost false, priorLink 1 "Test earlier hit" true]
-  let (heldState, alreadyHeld) ← placeInHand initial payer held
+  let hit := { priorLink 1 "Test earlier hit" true with flickedDaggerHits := [⟨99⟩] }
+  let initial := chainFixture [attack, held, top, second, bottom] [priorLink 2 opener false, hit]
+  let shielded := if hits then initial else
+    (execPrim initial opponent ⟨0⟩ [] (.preventDamageOnce .controller (.const 20))).1
+  let (heldState, alreadyHeld) ← placeInHand shielded payer held
   let (withBottom, bottomId) ← placeCard heldState payer .deck bottom
   let (withSecond, _) ← placeCard withBottom payer .deck second
   let (ready, _) ← placeCard withSecond payer .deck top
-  let (defending, link) ← beginLink ready attack
-  let combo := matchesPreceding defending link [expected]
-  let boosted := if combo then boostLink defending link 1 true else defending
-  let current ← boosted.combat.bind CombatChain.activeLink?
-  let id ← current.attack
-  let completed := finishCombatDamage boosted id (if hits then 1 else 0) []
+  let (defending, current) ← beginLink ready attack
+  let completed ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
   let last ← completed.combat.bind CombatChain.activeLink?
-  let total := chainHits completed payer
-  let matchesRule := combo == qualified && linkHasKeyword boosted current .goAgain == qualified &&
-    linkAttackPower boosted current == (power + (if qualified then 1 else 0)).toNat &&
-    total == (if hits then 2 else 1)
-  let drawCount := if combo && last.hit then total else 0
-  let (drawn, _) ←
-    (advance 64 { completed with pending := [.draw payer drawCount, .priority payer 0] } []).toOption
+  let matchesRule := last.hit == hits && linkHasKeyword defending current .goAgain == qualified &&
+    linkAttackPower defending current == power + (if qualified then 1 else 0)
   if !qualified || !hits then
-    return matchesRule && drawCount == 0 && drawn.zone deck == completed.zone deck &&
-      drawn.zone hand == [alreadyHeld]
+    return matchesRule && completed.pendingTriggers.isEmpty && completed.zone deck == ready.zone deck &&
+      completed.zone hand == [alreadyHeld]
   else
+    let trigger ← startTrigger completed
+    let drawn ← runActions trigger passBoth
     let newest ← (drawn.zone hand).head?
     let older ← (drawn.zone hand)[1]?
-    let returned ← returnDrawnCards drawn drawCount [alreadyHeld, newest]
+    let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+    let first ← runActions drawn [pick (some alreadyHeld)]
+    let secondChoice ← runActions first [pick (some newest)]
+    let returned ← runActions secondChoice [pick none]
     let sameDeckIds := (returned.zone deck).map (fun id => (returned.cardDefOf? id).map (·.id))
     return matchesRule && drawn.zone deck == [bottomId] &&
       (drawn.cardDefOf? newest).any (·.id == second.id) &&
       (drawn.cardDefOf? older).any (·.id == top.id) &&
-      (returnDrawnCards drawn drawCount [alreadyHeld]).isNone &&
-      (returnDrawnCards drawn drawCount [alreadyHeld, alreadyHeld]).isNone &&
-      (returnDrawnCards drawn drawCount [alreadyHeld, bottomId]).isNone &&
+      (runActions first [pick none]).isNone &&
+      (runActions first [pick (some alreadyHeld)]).isNone &&
+      (runActions first [pick (some bottomId)]).isNone &&
+      !(legalActions secondChoice).contains (pick (some older)) &&
       returned.zone hand == [older] && sameDeckIds == [some held.id, some second.id, some bottom.id]
 
-#guard drawReturnScenario 3 true true == some true
-#guard drawReturnScenario 2 true true == some true
-#guard drawReturnScenario 1 true true == some true
-#guard drawReturnScenario 3 false true == some true
-#guard drawReturnScenario 3 true false == some true
+#guard drawReturnScenario CRU_060_R 3 true true == some true
+#guard drawReturnScenario CRU_061_Y 2 true true == some true
+#guard drawReturnScenario CRU_062_B 1 true true == some true
+#guard drawReturnScenario CRU_060_R 3 false true == some true
+#guard drawReturnScenario CRU_060_R 3 true false == some true
 
 -- CRU064–CRU065 use the current chain link ordinal, even when every prior
 -- attack missed (CR 3.5.4, 7.2, 7.7).

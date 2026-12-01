@@ -546,7 +546,7 @@ private theorem confirmShuffleCards_preserves {s : GameState} (hwf : s.WF) (hok 
     (hrb : s.RollbackOk) (p : PlayerId) (selected : List ObjId) (drawSame : Bool)
     (search : Option DeckSearchChoice) (rest : List Frame) :
     StepPreserves s (confirmShuffleCards s p selected drawSame search rest).1 := by
-  let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
+  let movers := shuffleSelectionMovers search selected
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
   let moved := moveManyObjs s movers destination position false

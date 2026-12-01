@@ -272,6 +272,8 @@ inductive NumExpr where
   | handCount (p : PlayerRef)
   /-- Number of attacks that have hit on the current combat chain (Fluster Fist). -/
   | chainHits
+  /-- Count attack links that hit on the open combat chain. -/
+  | attackHitsOnChain
   /-- Paid Boost costs by the controller on this combat chain. -/
   | chainBoostCount
   /-- Count distinct defending cards still present on the combat chain. -/

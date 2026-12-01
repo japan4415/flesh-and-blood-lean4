@@ -35,7 +35,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .sourceCounterCount _ | .sourceArcaneDamage => true
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
-  | .chainHits | .chainBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
+  | .chainHits | .attackHitsOnChain | .chainBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .allGraveyardsCountPlus _ _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
@@ -167,6 +167,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .moveCard o _ _ _ => o.wfBool numSlots env
   | .transcendSelf | .markHero _ => true
   | .putHandOnDeck p _ => p.wfBool numSlots
+  | .putHandOnTop p count => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .cycleArsenal p _ _ => p.wfBool numSlots
   | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
   | .putRandomHandCardsOnBottom player count sampled =>
@@ -184,7 +185,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealAndDiscardHand p _ _
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
-  | .revealTopToHandIf p _ | .banishTopForInstantIf p _
+  | .revealTopToHandIf p _ _ | .banishTopForInstantIf p _
   | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _
   | .lookDeckToBanish p _ _ _ _ => p.wfBool numSlots
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
@@ -274,8 +275,9 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
+  | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
-  | .destroySelfToPreventDamage amount => decide (0 < amount)
+  | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount => decide (0 < amount)
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
   | .grantKeyword _ => true
   | .grantTrigger _ cond body =>
