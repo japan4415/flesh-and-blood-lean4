@@ -225,6 +225,17 @@ private def zoneRow (s : GameState) (known : List (ObjId × CardId))
       [toString entries.length, String.intercalate " " labels]
   String.intercalate "\t" (["z", name] ++ data)
 
+private def combatLinkRows (s : GameState) (viewer : PlayerId) : List String :=
+  let publicIds := (visibleObjects s .combatChain (viewZone viewer s .combatChain)).filterMap
+    (fun entry => entry.map Prod.fst)
+  let visibleId (id : Option ObjId) :=
+    (id.filter publicIds.contains).map (toString ∘ (·.n)) |>.getD "-"
+  (s.combat.toList.flatMap (·.links)).map fun link =>
+    let blocks := link.defending.filter publicIds.contains |>.map (toString ∘ (·.n))
+    String.intercalate "\t" ["l", toString link.linkId.n, toString link.attacker.n,
+      toString link.defender.n, visibleId link.attack, visibleId link.attackSource,
+      String.intercalate " " blocks]
+
 private def resultName (p : PlayerId) : Option GameResult → String
   | some (.won players) => if players.contains p then "win" else "loss"
   | some (.draw _) => "draw"
@@ -307,7 +318,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       let card := ((obj.bind fun id => known.lookup id).map (·.val)).getD "-"
       String.intercalate "\t" ["a", toString index, kind, id, card, info]
     let fill := if canFill s p then ["a\t" ++ toString (fillerIndex actions) ++ "\tfill\t-\t-\t"] else []
-    String.intercalate "\n" ([header, decision] ++ combat.toList ++
+    String.intercalate "\n" ([header, decision] ++ combat.toList ++ combatLinkRows s p ++
       (zones.map fun (name, zone, visible) => zoneRow s known zone name visible) ++ moves ++ fill)
 
 end FabDriver

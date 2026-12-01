@@ -94,6 +94,24 @@ private def passToIra : Nat → BrowserDuel → Option BrowserDuel
     let next ← act duel 0 pass <|> act duel 1 pass
     passToIra fuel next
 
+private def reachBlock : Nat → BrowserDuel → Option BrowserDuel
+  | 0, _ => none
+  | fuel + 1, duel => do
+    if duel.game.pending.head? == some (.defendPick ⟨1⟩) then return duel
+    let next ← act duel 0 (· == .pass) <|> act duel 1 (· == .pass)
+    reachBlock fuel next
+
+private def projectsBlock (duel : BrowserDuel) : Option Bool := do
+  let duel ← reachBlock 8 duel
+  let duel ← act duel 1 fun | .defendCard _ => true | _ => false
+  let link ← duel.game.combat.bind CombatChain.activeLink?
+  let attack ← link.attack
+  let source ← link.attackSource
+  let [block] := link.defending | none
+  let row := s!"l\t{link.linkId.n}\t0\t1\t{attack.n}\t{source.n}\t{block.n}"
+  return attack != source && block != attack && block != source &&
+    [0, 1].all fun seat => ((browserSilverView duel seat).splitOn "\n").contains row
+
 private def auroraIraDuel : Option Bool := do
   let duel ← browserSilverStart auroraPool iraPool 123
   let first : ActionKind → Bool := fun | .pickFirstPlayer ⟨0⟩ => true | _ => false
@@ -116,10 +134,11 @@ private def auroraIraDuel : Option Bool := do
   let attack : ActionKind → Bool := fun | .attackWeapon _ => true | _ => false
   let duel ← act duel 0 attack
   let duel ← act duel 0 fun | .pitchCard _ => true | _ => false
+  let blockProjected ← projectsBlock duel
   let duel ← passToIra 30 duel
   let weaponHit := decide (duel.game.lifeOf ⟨1⟩ < iraLife)
   let _ ← act duel 1 attack
-  return openingHands && deckSizes && weaponHit
+  return openingHands && deckSizes && weaponHit && blockProjected
 
 #guard browserSilverValidate auroraPool == ""
 #guard browserSilverValidate iraPool == ""

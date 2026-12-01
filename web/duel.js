@@ -94,7 +94,7 @@ export function decodeDuel(data) {
   const [kind, phase, turn, active, acting, life, opponentLife, resources, points, chi, result] = header.split("\t");
   if (kind !== "v" || !phase) return undefined;
   const board = { phase: phase.split(".").at(-1), turn, active, acting, life, opponentLife,
-    resources, points, chi, result, zones: {}, actions: [] };
+    resources, points, chi, result, zones: {}, actions: [], links: [] };
   for (const row of rows) {
     const [type, ...fields] = row.split("\t");
     if (type === "z") {
@@ -108,6 +108,11 @@ export function decodeDuel(data) {
     } else if (type === "c") {
       const [attack, defense, step] = fields;
       board.combat = { attack, defense, step };
+    } else if (type === "l") {
+      const [id, attacker, defender, attack, source, blocks] = fields;
+      if (/^[0-9]+$/.test(id) && typeof blocks === "string") {
+        board.links.push({ id, attacker, defender, attack, source, blocks: blocks ? blocks.split(" ") : [] });
+      }
     } else if (type === "q") {
       const [name, object, card, amount] = fields;
       if (Object.hasOwn(decisionLabels, name)) {
@@ -424,6 +429,31 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       section.append(back);
     }
     if (!hasCards) return section;
+    const cards = renderCards(key, entries, section);
+    if (standalone && key === "self.inventory") {
+      const modes = node("div", "", "silver-loadout-tabs");
+      modes.setAttribute("role", "group");
+      modes.setAttribute("aria-label", "登録カードの表示");
+      for (const [pane, name] of [["equipment", "装備"], ["deck", "開始デッキ"]]) {
+        const tab = button(name, "loadoutTab", () => {
+          loadoutPane = pane;
+          for (const child of modes.children) child.setAttribute("aria-pressed", String(child === tab));
+          cards.dataset.cards = pane;
+        });
+        tab.setAttribute("aria-pressed", String(loadoutPane === pane));
+        modes.append(tab);
+      }
+      cards.dataset.cards = loadoutPane;
+      section.append(modes);
+    }
+    section.append(cards);
+    return section;
+  }
+
+  function renderCards(key, entries, section) {
+    const board = current.board;
+    const table = standalone && board.phase !== "setup";
+    const name = key.split(".").at(-1);
     const stacked = table && name === "stack";
     const cards = node(stacked ? "ol" : "ul", "", "duel-cards");
     if (stacked) cards.setAttribute("aria-label", "スタック（上から解決）");
@@ -494,24 +524,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       }
       cards.append(entry);
     }
-    if (standalone && key === "self.inventory") {
-      const modes = node("div", "", "silver-loadout-tabs");
-      modes.setAttribute("role", "group");
-      modes.setAttribute("aria-label", "登録カードの表示");
-      for (const [pane, name] of [["equipment", "装備"], ["deck", "開始デッキ"]]) {
-        const tab = button(name, "loadoutTab", () => {
-          loadoutPane = pane;
-          for (const child of modes.children) child.setAttribute("aria-pressed", String(child === tab));
-          cards.dataset.cards = pane;
-        });
-        tab.setAttribute("aria-pressed", String(loadoutPane === pane));
-        modes.append(tab);
-      }
-      cards.dataset.cards = loadoutPane;
-      section.append(modes);
-    }
-    section.append(cards);
-    return section;
+    return cards;
   }
 
   function playerStats(life, pool) {
@@ -572,11 +585,76 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     return section;
   }
 
+  function combatLane(role, player, entries, value) {
+    const lane = node("section", "", "duel-combat-lane");
+    lane.dataset.combatRole = role;
+    const heading = node("h4", "", "duel-combat-label");
+    heading.append(node("span", role === "attack" ? "攻撃" : "ブロック"));
+    if (value !== undefined && value !== "-") heading.append(node("strong", value));
+    heading.append(node("span", person(player), "duel-combat-player"));
+    lane.append(heading);
+    if (entries.length) lane.append(renderCards("chain", entries, lane));
+    return lane;
+  }
+
+  function combatChain(expanded) {
+    const board = current.board;
+    const area = board.zones.chain;
+    if (!area || !board.links.length) return null;
+    const chain = node("div", "", "duel-zone duel-grouped-chain");
+    chain.dataset.zone = "chain";
+    const history = node("details", "", "duel-chain-history");
+    history.dataset.zone = "chain-history";
+    history.append(node("summary", "以前のリンク・関連カード"));
+    history.open = expanded.has("chain-history");
+    const byId = new Map(area.cards.filter(({ id }) => id !== "-").map((entry) => [entry.id, entry]));
+    const actionable = new Set(board.actions.map(({ object }) => object));
+    const take = (id) => {
+      const entry = byId.get(id);
+      byId.delete(id);
+      return entry;
+    };
+    for (const [index, link] of board.links.entries()) {
+      const proxy = take(link.attack);
+      const source = take(link.source);
+      const attacks = [proxy, source].filter(Boolean);
+      // An attack proxy and its source describe one attack. Keep each distinct legal target.
+      if (proxy && source) {
+        const canChooseProxy = actionable.has(proxy.id);
+        const canChooseSource = actionable.has(source.id);
+        if (!canChooseProxy && (canChooseSource || proxy.card === "?")) attacks.shift();
+        else if (!canChooseSource) attacks.pop();
+      }
+      const blocks = link.blocks.map(take).filter(Boolean);
+      const active = index === 0;
+      if (!active && !attacks.length && !blocks.length) continue;
+      const group = node("div", "", "duel-combat-link");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", active ? "現在の攻撃とブロック" : `チェーンリンク ${link.id}`);
+      group.append(combatLane("attack", link.attacker, attacks, active ? board.combat?.attack : undefined),
+        combatLane("block", link.defender, blocks, active ? board.combat?.defense : undefined));
+      if (active) chain.append(group);
+      else {
+        history.append(group);
+        if ([...attacks, ...blocks].some(({ id }) => actionable.has(id))) history.open = true;
+      }
+    }
+    const other = area.cards.filter(({ id }) => id === "-" || byId.has(id));
+    if (other.length) {
+      history.append(renderCards("chain", other, history));
+      if (other.some(({ id }) => actionable.has(id))) history.open = true;
+    }
+    if (history.childElementCount > 1) chain.append(history);
+    return chain;
+  }
+
   function arenaField(expanded, stackEntry) {
     const board = current.board;
     const arena = node("section", "", "duel-arena");
     const header = node("div", "", "duel-arena-header");
-    if (board.combat && board.combat.attack !== "-") {
+    const table = standalone && board.phase !== "setup";
+    const groupedChain = table ? combatChain(expanded) : null;
+    if (!groupedChain && board.combat && board.combat.attack !== "-") {
       const { attack, defense } = board.combat;
       const total = node("div", "", "duel-combat-total");
       for (const [label, value] of [["攻撃", attack], ["防御", defense]]) {
@@ -587,9 +665,9 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       header.append(total);
     }
     const slots = node("div", "", "duel-arena-slots");
-    const chain = zone("chain", expanded);
+    const chain = groupedChain ?? zone("chain", expanded);
     const stack = zone("stack", expanded);
-    if (standalone && board.phase !== "setup") {
+    if (table) {
       if (stackEntry) stack?.querySelector('li[aria-current="true"]')?.setAttribute("data-entering", "");
       slots.append(...[stack, chain].filter(Boolean));
     } else {
@@ -597,7 +675,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     }
     if (header.childElementCount) arena.append(header);
     arena.append(slots);
-    if (standalone && board.phase !== "setup") arena.append(node("div", "", "duel-priority"));
+    if (table) arena.append(node("div", "", "duel-priority"));
     return arena;
   }
 
