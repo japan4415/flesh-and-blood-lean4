@@ -5793,18 +5793,22 @@ theorem applyChainLinkMod_fields (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | exact ⟨rfl, rfl, rfl, rfl, rfl⟩
       | (dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
 
-/-- Destroy every selected eligible permanent or fail the entire payment (CR 5.1.9, 5.2.2b). -/
+/-- Settle the destruction of all declared permanents, allowing modified play costs when requested
+(CR 5.1.9a, 5.2.2b). -/
 def destroySelectedCostPermanents (s : GameState) (p : PlayerId) (filter : CardFilter)
-    (count : Nat) (selected : List ObjId) : Option (GameState × List Event) :=
+    (count : Nat) (selected : List ObjId) (allowReplaced : Bool := false) : Option (GameState × List Event) :=
   let candidates := permanentDestructionChoices s p filter
   if selected.length != count || selected.eraseDups != selected || !selected.all candidates.contains then none
   else
     let (destroyed, events) := destroyManyObjs s selected
-    if selected.all (fun id => events.contains (.destroyed id)) then some (destroyed, events) else none
+    if allowReplaced || selected.all (fun id => events.contains (.destroyed id)) then
+      some (destroyed, events)
+    else none
 
 private theorem destroySelectedCostPermanents_result {s s' : GameState} {p : PlayerId}
     {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
-    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    {allowReplaced : Bool}
+    (h : destroySelectedCostPermanents s p filter count selected allowReplaced = some (s', events)) :
     destroyManyObjs s selected = (s', events) := by
   unfold destroySelectedCostPermanents at h
   by_cases invalid : (selected.length != count || selected.eraseDups != selected ||
@@ -5819,15 +5823,17 @@ private theorem destroySelectedCostPermanents_result {s s' : GameState} {p : Pla
 /-- Settling a declared destruction cost preserves the board and play snapshot fields. -/
 theorem destroySelectedCostPermanents_inv {s s' : GameState} {p : PlayerId}
     {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
+    {allowReplaced : Bool}
     (hwf : s.WF) (hok : s.OwnerOk)
-    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    (h : destroySelectedCostPermanents s p filter count selected allowReplaced = some (s', events)) :
     s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧ s'.config = s.config ∧ s'.playRollback = s.playRollback := by
   simpa only [destroySelectedCostPermanents_result h] using destroyManyObjs_inv selected hwf hok
 
 /-- Settling a declared destruction cost preserves turn and result fields. -/
 theorem destroySelectedCostPermanents_turn_result {s s' : GameState} {p : PlayerId}
     {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
-    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    {allowReplaced : Bool}
+    (h : destroySelectedCostPermanents s p filter count selected allowReplaced = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   simpa only [destroySelectedCostPermanents_result h] using destroyManyObjs_ttr selected s
 

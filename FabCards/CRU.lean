@@ -922,6 +922,13 @@ def CRU_110_Y : CardDef :=
 def CRU_111_B : CardDef :=
   { nextBoostOnHit CRU_111_B_meta (.addPower (.const 3)) with status := .full }
 
+/-- Cash In can replace its base resource cost with one complete set of controlled treasure. -/
+def CRU_188_Y : CardDef :=
+  { WTR.draftCard CRU_188_Y_meta [] (some {
+      permanentsInsteadOfResources :=
+        [({ nameIn := ["Copper"] }, 4), ({ nameIn := ["Silver"] }, 2), ({ nameIn := ["Gold"] }, 1)]
+      body := .prim (.draw .controller (.const 2)) }) with status := .full }
+
 /-- Strengthen a specific defending attack action card, even if it belongs to another player. -/
 def reinforceTheLine (card : CardDef) (amount : Int) : CardDef :=
   WTR.draftCard card [] (some {
@@ -972,7 +979,7 @@ def overrides : List CardDef :=
   CRU_112_R, CRU_113_Y, CRU_114_B,
   CRU_032_R, CRU_033_Y, CRU_034_B, CRU_035_R, CRU_036_Y, CRU_037_B,
   CRU_162_Y, CRU_163_B, CRU_164_B, CRU_165_R, CRU_166_Y, CRU_167_B, CRU_174_R, CRU_175_Y, CRU_176_B,
-  CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B,
+  CRU_181, CRU_183_R, CRU_184_Y, CRU_185_B, CRU_188_Y,
 
   CRU_083_Y,
   CRU_091_R, CRU_092_Y, CRU_093_B, CRU_094_R, CRU_095_Y, CRU_096_B,

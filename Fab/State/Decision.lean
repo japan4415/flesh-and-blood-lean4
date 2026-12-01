@@ -370,6 +370,9 @@ inductive OptionalPlayCost where
   | fusion (requirement : FusionRequirement)
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/
   | handCardInsteadOfResources (adjustedCost : AssetCost)
+  /-- Offer one alternative destruction payment, retaining the later available alternatives. -/
+  | permanentsInsteadOfResources (adjustedCost : AssetCost) (filter : CardFilter) (count : Nat)
+      (remaining : List (CardFilter × Nat))
   /-- Waive the card's base resource cost by declaring Rune Gate (CR 8.3.27). -/
   | runeGate (adjustedCost : AssetCost)
 deriving DecidableEq, Repr

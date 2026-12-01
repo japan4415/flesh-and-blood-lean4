@@ -1173,6 +1173,8 @@ structure EffectDef where
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/
   handCardInsteadOfResources : Bool := false
+  /-- Choose one set of controlled permanents to destroy in place of the base resource cost (CR 5.4.4b). -/
+  permanentsInsteadOfResources : List (CardFilter × Nat) := []
   /-- After paying X, shuffle X matching target cards from the controller's graveyard,
   then resolve the attached effect. The targets are declared when the trigger is stacked. -/
   onPayX : Option (CardFilter × Effect) := none

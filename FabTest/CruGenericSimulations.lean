@@ -284,65 +284,97 @@ private def copper : CardDef :=
   treasure "Test copper treasure" [.activated .action false { actionPoints := 1, resources := 4 }
     [{ cost := .destroySelf }] none true { body := .prim (.draw .controller (.const 1)) }]
 
-private def silver : CardDef := treasure "Test silver treasure"
-private def gold : CardDef := treasure "Test gold treasure"
-
--- CRU188 replaces the entire resource payment with one exact treasure
--- alternative while retaining the action point cost (CR 5.1.3, 5.1.7).
-private def treasurePayment (state : GameState) (selection : List ObjId) : Option GameState := do
-  let legal (token : CardDef) (quantity : Nat) :=
-    selection.length == quantity && selection.all fun id =>
-      (state.locate id).any (·.isArena) &&
-      (state.obj? id).any (fun obj => obj.kind == .token token.id && !obj.faceDown) &&
-      (state.characteristics id).any (·.controller == payer)
-  if selection.eraseDups != selection ||
-      !(legal copper 4 || legal silver 2 || legal gold 1) then none
-  else some (destroyManyObjs state selection).1
-
-private def treasureDrawScenario (paidWith : Option CardDef) (needed : Nat) : Option Bool := do
-  let nominal : CardDef :=
-    { id := ⟨"simulation-alternative-treasure-action"⟩
-      front := { name := "Test treasure action", types := [.action], keywords := [.goAgain]
-                 cost := some { actionPoints := 1, resources := 4 }
-                 playEffect := some { body := .prim (.draw .controller (.const 2)) } } }
+-- CRU188 uses one complete treasure option or the ordinary asset payment.
+private def treasureDrawScenario (option : Option Nat) (tax : Nat := 0) : Option Bool := do
+  let cash := CRU_188_Y
+  let copper := CRU_197
+  let silver := treasure "Silver"
+  let gold := treasure "Gold"
   let filler := attackFixture "Test drawn card" 1 0
-  let start := table [nominal, copper, silver, gold, filler]
-  let own := createTokens (createTokens (createTokens start payer copper.id 4) payer silver.id 2)
-    payer gold.id 1
-  let both := createTokens own opponent gold.id 1
-  let (withDeck, _) ← placeCard both payer .deck filler
-  let (holding, _) ← placeCard withDeck payer .deck filler
-  let (ready, id) ← placeInHand holding payer nominal
+  let start := table [cash, copper, silver, gold, filler]
+  let owned := createTokens (createTokens (createTokens start payer copper.id 5) payer silver.id 3)
+    payer gold.id 2
+  let (deck, _) ← placeCard (createTokens owned opponent gold.id 1) payer .deck filler
+  let (holding, _) ← placeCard deck payer .deck filler
+  let (ready, id) ← placeInHand holding payer cash
   let arena := Zone.player payer .permanent
-  let belongs (state : GameState) (id : ObjId) (card : CardDef) :=
-    (state.cardDefOf? id).any (·.id == card.id)
-  let ownByKind (kind : CardDef) := (ready.zone arena).filter fun id => belongs ready id kind
-  let other ← (ready.zone (.player opponent .permanent)).head?
-  let ownCopper ← (ownByKind copper).head?
-  let ownSilver ← (ownByKind silver).head?
-  let funded : GameState ← match paidWith with
-    | none => some (ready.setPool payer { actionPoints := 1, resources := 4 })
-    | some tokens => do
-      let prepaid ← treasurePayment ready (ownByKind tokens)
-      let paid := { nominal with front := { nominal.front with cost := some { actionPoints := 1 } } }
-      let register := { prepaid with cards := ⟨paid :: prepaid.cards.cards.filter (·.id != nominal.id)⟩ }
-      some (register.setPool payer { actionPoints := 1 })
-  let consuming ← runActions funded [⟨.player payer, .playCard id⟩]
-  let resolved ← runActions consuming passBoth
-  return (treasurePayment ready [other]).isNone &&
-    (treasurePayment ready [ownCopper, ownSilver]).isNone &&
-    (treasurePayment ready [ownSilver, ownSilver]).isNone &&
-    (treasurePayment ready ((ownByKind copper).take 3)).isNone &&
-    (consuming.zone arena).length == 7 - needed &&
-    consuming.zone (.player opponent .permanent) == [other] &&
-    (consuming.zone (.player payer .hand)).isEmpty &&
-    (consuming.poolOf payer).actionPoints == 0 && (consuming.poolOf payer).resources == 0 &&
+  let otherArena := Zone.player opponent .permanent
+  let other ← (ready.zone otherArena).head?
+  let eligible (card : CardDef) := (ready.zone arena).filter fun treasure =>
+    (ready.cardDefOf? treasure).any (·.id == card.id)
+  let adjustment : ContinuousEffect :=
+    { id := ready.nextTimestamp, source := id, controller := opponent
+      target := .cardPlaysBy payer .any false, op := .addCostRes tax
+      timestamp := ⟨ready.nextTimestamp⟩, duration := .thisTurn }
+  let funded := { ready.setPool payer { actionPoints := 1, resources := tax + if option.isNone then 4 else 0 } with
+    activeEffects := [adjustment], nextTimestamp := ready.nextTimestamp + 1 }
+  let play : Action := ⟨.player payer, .playCard id⟩
+  let decline : Action := ⟨.player payer, .pickMay false⟩
+  let accept : Action := ⟨.player payer, .pickMay true⟩
+  let pick (target : ObjId) : Action := ⟨.player payer, .pickObjectTarget target⟩
+  let choose ← runActions funded [play]
+  let scarce := (((eligible copper).take 2) ++ (eligible silver).take 2).foldl removeNonPhysObj funded
+  let goldOnly ← runActions scarce [play]
+  let onlyGoldOffered := match goldOnly.pending with
+    | .chooseOptionalPlayCost _ _ _ _ _ (.permanentsInsteadOfResources _ filter 1 []) :: _ =>
+      filter.nameIn == ["Gold"]
+    | _ => false
+  let (paid, spent) ← match option with
+    | none => do
+      let paid ← runActions choose (List.replicate 3 decline)
+      pure (paid, [])
+    | some index => do
+      let (card, count) ← ([(copper, 4), (silver, 2), (gold, 1)] : List (CardDef × Nat))[index]?
+      let spend := ((eligible card).reverse).take count
+      let wrongKind ← (eligible (if index == 0 then silver else copper)).head?
+      let picking ← runActions choose (List.replicate index decline ++ [accept])
+      let canceled ← runActions picking [⟨.player payer, .cancelPlay⟩]
+      if (picking.zone arena) != (ready.zone arena) || (canceled.zone arena) != (ready.zone arena) ||
+          canceled.zone (.player payer .hand) != [id] ||
+          canceled.poolOf payer != funded.poolOf payer ||
+          (runActions picking [pick wrongKind]).isSome || (runActions picking [pick other]).isSome
+        then none else do
+          if count > 1 then
+            let first ← spend.head?
+            let next ← runActions picking [pick first]
+            if (runActions next [pick first]).isSome then none else some ()
+          else some ()
+          let paid ← runActions picking (spend.map pick)
+          pure (paid, spend)
+  let layer ← (paid.zone .stack).head?
+  let resolved ← runActions paid passBoth
+  let withoutPoint := funded.setPool payer { resources := 10 }
+  return onlyGoldOffered && !(canPlayCard withoutPoint payer id) &&
+    (paid.zone arena) == (ready.zone arena).filter (!spent.contains ·) && paid.zone otherArena == [other] &&
+    (paid.zone (.player payer .hand)).isEmpty && (paid.poolOf payer).actionPoints == 0 &&
+    (paid.poolOf payer).resources == 0 && !((paid.layerMeta.get? layer.n).any (·.additionalCostPaid)) &&
     (resolved.zone (.player payer .hand)).length == 2 && (resolved.poolOf payer).actionPoints == 1
 
-#guard treasureDrawScenario none 0 == some true
-#guard treasureDrawScenario (some copper) 4 == some true
-#guard treasureDrawScenario (some silver) 2 == some true
-#guard treasureDrawScenario (some gold) 1 == some true
+#guard treasureDrawScenario none == some true
+#guard treasureDrawScenario (some 0) == some true
+#guard treasureDrawScenario (some 1) == some true
+#guard treasureDrawScenario (some 2) 2 == some true
+
+-- A replacement of the declared destruction cost does not undo a paid play (CR 5.1.9a).
+private def replacedTreasureCostScenario : Option Bool := do
+  let cash := CRU_188_Y
+  let gold : CardDef :=
+    { id := ⟨"simulation-replaced-gold"⟩
+      front := { name := "Gold", types := [.action], subtypes := [.item], abilities := [
+        .replacement .standard (.selfWouldGoToGraveyard .any)
+          { body := .prim (.moveCard .self_ .deck .bottom true) }] } }
+  let initial := (table [cash, gold]).setPool payer { actionPoints := 1 }
+  let (funded, goldId) ← placeCard initial payer .permanent gold
+  let (ready, cashId) ← placeInHand funded payer cash
+  let choosing ← runActions ready [⟨.player payer, .playCard cashId⟩, ⟨.player payer, .pickMay true⟩]
+  let (paid, events) ← (step 64 choosing ⟨.player payer, .pickObjectTarget goldId⟩).toOption
+  let returned ← (paid.zone (.player payer .deck)).head?
+  let layer ← (paid.zone .stack).head?
+  return !(events.contains (.destroyed goldId)) && (paid.zone (.player payer .permanent)).isEmpty &&
+    (paid.cardDefOf? returned).any (·.id == gold.id) && (paid.obj? returned).any (·.faceDown) &&
+    (paid.cardDefOf? layer).any (·.id == cash.id) && (paid.poolOf payer).actionPoints == 0
+
+#guard replacedTreasureCostScenario == some true
 
 -- CRU189–CRU191 enhance one selected defending attack action card
 -- with the strip-specific amount of defense (CR 6.2, 7.3, 7.4).

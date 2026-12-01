@@ -102,8 +102,18 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
   | .pickWeaponTarget id => ("weaponTarget", some id, "")
-  | .pickObjectTarget id => ("objectTarget", some id, "")
-  | .pickMay yes => (if yes then "yes" else "no", none, "")
+  | .pickObjectTarget id =>
+    let isAlternativeCost : Bool := match s.pending with
+      | .choosePermanentCost _ layer .. :: _ =>
+        (s.layerMeta.get? layer.n).any (·.permanentResourceAlternative.isSome)
+      | _ => false
+    (if isAlternativeCost then "handCost" else "objectTarget", some id, "")
+  | .pickMay yes =>
+    let detail := match s.pending with
+      | .chooseOptionalPlayCost _ _ _ _ _ (.permanentsInsteadOfResources _ filter count _) :: _ =>
+        if yes then toString count ++ " × " ++ String.intercalate " / " filter.nameIn else ""
+      | _ => ""
+    (if yes then "yes" else "no", none, detail)
   | .pickVariableResources x => ("resources", none, (x.map toString).getD "-")
   | .handToDeckPick id => ("handToDeck", some id, "")
   | .pickDiscardCard id => ("discard", some id, "")

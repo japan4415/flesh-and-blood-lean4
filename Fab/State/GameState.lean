@@ -113,6 +113,8 @@ structure LayerInfo where
   payAdditionalResources : Bool := false
   /-- The controller declared the hand-to-deck alternative to base resource payment (CR 5.1.3c). -/
   payHandCardInsteadOfResources : Bool := false
+  /-- The chosen destruction payment replacing this card's base resource cost. -/
+  permanentResourceAlternative : Option (CardFilter × Nat) := none
   /-- The layer's controller chose to pay its boost cost (CR 8.3.9). -/
   boostsChosen : Nat := 0
   /-- The additional Usurp cost was processed before finishing card payment (CR 8.3.49). -/

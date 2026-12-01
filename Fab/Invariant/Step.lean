@@ -392,8 +392,9 @@ private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {l
 set_option maxHeartbeats 1000000 in
 private theorem destroySelectedCostPermanents_preserves {s s' : GameState}
     {p : PlayerId} {filter : CardFilter} {count : Nat} {selected : List ObjId}
-    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
-    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    {events : List Event} {allowReplaced : Bool}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : destroySelectedCostPermanents s p filter count selected allowReplaced = some (s', events)) :
     StepPreserves s s' := by
   obtain ⟨wf, owner, ids, config, rollback⟩ := destroySelectedCostPermanents_inv hwf hok h
   exact ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
@@ -693,8 +694,9 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   cases h
+  let alternative := (s.layerMeta.get? layerId.n).bind (·.permanentResourceAlternative)
   let prior := destroyed.layerMeta.getD layerId.n { controller := p }
-  let paidInfo := { prior with additionalCostPaid := true }
+  let paidInfo := { prior with additionalCostPaid := prior.additionalCostPaid || alternative.isNone }
   let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
   have gone := destroySelectedCostPermanents_preserves hwf hok hrb hpay
   have recorded : StepPreserves destroyed paid :=

@@ -333,6 +333,7 @@ def EffectDef.wfBool (ed : EffectDef) (inheritedHasX : Bool := false) : Bool :=
   let numSlots := ed.targets.length
   let hasX := inheritedHasX || hasXCost ed.extraCosts
   ed.extraCosts.all (fun ec => match ec.cond with | none => true | some c => c.wfBool numSlots) &&
+  ed.permanentsInsteadOfResources.all (fun (_, count) => decide (0 < count)) &&
   ed.targets.all (TargetSpec.wfBool numSlots) &&
   ed.body.wfBool numSlots [] hasX &&
   ed.onPayX.all (fun (_, body) => hasX && body.wfBool 0 [] true) &&
