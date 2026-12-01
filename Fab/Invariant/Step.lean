@@ -597,8 +597,9 @@ private theorem confirmShuffleCards_preserves {s : GameState} (hwf : s.WF) (hok 
   let movers := shuffleSelectionMovers search selected
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
-  let moved := moveManyObjs s movers destination position false
-  obtain ⟨hw, ho, hp, hc, hr⟩ := moveManyObjs_inv destination position false movers hwf hok
+  let faceDown := search.any (·.moveFaceDown)
+  let moved := moveManyObjs s movers destination position faceDown
+  obtain ⟨hw, ho, hp, hc, hr⟩ := moveManyObjs_inv destination position faceDown movers hwf hok
   have hMoved : StepPreserves s moved.1 :=
     ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
   let entered := applySelectionEntryCounter moved.1 moved.2 search

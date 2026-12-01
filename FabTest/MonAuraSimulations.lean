@@ -2,8 +2,10 @@ module
 
 import FabTest.CruSimulationFixtures
 import Fab.Rules.Advanced
+import FabCards.MON
 meta import FabTest.CruSimulationFixtures
 meta import Fab.Rules.Advanced
+meta import FabCards.MON
 
 /-! # Monarch Spectra aura rule simulations -/
 
@@ -76,10 +78,9 @@ private def sentinelScenario (installedBefore : Bool) : Option Bool := do
 
 -- MON006 independently checks the moved card's talent and class. Movement
 -- into Soul here is an optional effect and does not satisfy Charge.
-private def genesisScenario (light illusionist accept : Bool) : Option Bool := do
-  let ward : CardDef :=
-    { id := ⟨"simulation-genesis-ward"⟩
-      front := { name := "Test ward", types := [.token], subtypes := [.aura], keywords := [.ward 1] } }
+private def genesisScenario (light illusionist accept hasCard : Bool) : Option Bool := do
+  let ward := FabCards.MON.MON_104
+  let permanent := FabCards.MON.MON_006_Y
   let generic := attack "simulation-genesis-draw" 1 false
   let aspects := (if light then [Supertype.talent .light] else []) ++
     (if illusionist then [.class_ .illusionist] else [])
@@ -87,38 +88,36 @@ private def genesisScenario (light illusionist accept : Bool) : Option Bool := d
     { generic with
       id := ⟨"simulation-soul-offering"⟩
       front := { generic.front with supertypes := aspects } }
-  let (holding, chosen) ← placeInHand (table [ward, generic, offering]) payer offering
+  let start := (table [ward, generic, offering, permanent]).setPool payer { actionPoints := 1, resources := 4 }
+  let (holding, chosen) ← placeCard start payer (if hasCard then .hand else .arsenal) offering
   let (withDeck, drawn) ← placeCard holding payer .deck generic
-  let face ← withDeck.objectFace? chosen
-  let rewards :=
-    (if face.supertypes.contains (.class_ .illusionist) then
-      [Effect.prim (.createToken .controller ward.id 1)] else []) ++
-    (if face.supertypes.contains (.talent .light) then [.prim (.draw .controller (.const 1))] else [])
-  let offer := Effect.may (.prim (.moveCard (.declared chosen) .soul .bottom false)) (.seqL rewards)
-  let permanent := aura "simulation-soul-offering-aura" 4
-    [.triggered .onStartOfTurn false none none { body := offer }]
-  let db := ⟨permanent :: withDeck.cards.cards⟩
-  let (ready, source) ← placeCard { withDeck with cards := db } payer .permanent permanent
-  let opening := { ready with phase := .startPhase, pending := [.startPhaseWork payer] }
+  let (ready, inHand) ← placeInHand withDeck payer permanent
+  let installed ← runActions ready (play payer inHand :: passBoth)
+  let [source] := installed.zone (.player payer .permanent) | none
+  let opening := { installed with phase := .startPhase, pending := [.startPhaseWork payer] }
   let prompt ← ((advance 64 opening []).toOption).map Prod.fst
   let [trigger] ← some prompt.pendingTriggers | none
   let deciding ← runActions prompt [⟨.player payer, .pickTriggerStart payer⟩,
     ⟨.player payer, .pickTrigger trigger.id⟩]
-  let resolved ← runActions deciding [⟨.player payer, .pickMay accept⟩]
+  let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
+  let resolved ← if hasCard then runActions deciding ((if accept then [pick (some chosen)] else []) ++ [pick none])
+    else some deciding
+  let moved := accept && hasCard
   return trigger.source == source && soulCount deciding payer == 0 &&
-    soulCount resolved payer == (if accept then 1 else 0) &&
-    ownedCardIn resolved payer .soul offering == accept &&
-    ownedCardIn resolved payer .hand offering == !accept &&
-    controlledPermanentCount resolved payer ward.id == (if accept && illusionist then 1 else 0) &&
-    ownedCardIn resolved payer .hand generic == (accept && light) &&
-    (resolved.zone (.player payer .deck)).contains drawn == !(accept && light) &&
+    (legalActions deciding).contains (pick none) == hasCard &&
+    (installed.characteristics source).any (·.keywords.contains .spectra) &&
+    soulCount resolved payer == (if moved then 1 else 0) &&
+    ownedCardIn resolved payer .soul offering == moved &&
+    ownedCardIn resolved payer .hand offering == (hasCard && !accept) &&
+    controlledPermanentCount resolved payer ward.id == (if moved && illusionist then 1 else 0) &&
+    ownedCardIn resolved payer .hand generic == (moved && light) &&
+    (resolved.zone (.player payer .deck)).contains drawn == !(moved && light) &&
     !resolved.chargedThisTurn.contains payer
 
-#guard genesisScenario false false true == some true
-#guard genesisScenario true false true == some true
-#guard genesisScenario false true true == some true
-#guard genesisScenario true true true == some true
-#guard genesisScenario true true false == some true
+#guard [true, false].all fun light => [true, false].all fun illusionist =>
+  genesisScenario light illusionist true true == some true
+#guard genesisScenario true true false true == some true
+#guard genesisScenario true true true false == some true
 
 -- MON011 changes the effective power of opposing attack action cards only
 -- while attacking or defending. Supply that aura scope to the layer evaluator.

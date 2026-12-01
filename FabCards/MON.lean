@@ -35,6 +35,31 @@ def MON_228_B : CardDef := { MON_228_B_meta with status := .full }
 /-- Spectral Shield's printed Ward prevents damage and destroys the token. -/
 def MON_104 : CardDef := { MON_104_meta with status := .full }
 
+/-- Genesis optionally puts one card into soul and checks both of its supertypes. -/
+def MON_006_Y : CardDef := { WTR.draftCard MON_006_Y_meta [
+  .triggered .onStartOfTurn false none none {
+    body := .prim (.putHandCardIntoSoul true {
+      drawIf := { supertypes := [.talent .light] }
+      tokenIf := some ({ supertypes := [.class_ .illusionist] }, MON_104.id) }) } ]
+  with status := .full }
+
+/-- Halo of Illumination puts a chosen hand card into soul and draws for a Light card. -/
+def MON_061 : CardDef := { WTR.draftCard MON_061_meta [
+  .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+    body := .prim (.putHandCardIntoSoul false { drawIf := { supertypes := [.talent .light] } }) } ]
+  with status := .full }
+
+/-- Phantasmaclasm chooses a card from the attacked hero's hand before defense. -/
+def MON_091_R : CardDef := { WTR.draftCard MON_091_R_meta [
+  .triggered .onAttack false none none {
+    body := .prim (.inspectAndBottomHandCardThenDraw .defendingHero) } ] with status := .full }
+
+/-- Sonata Arcanix uses the chosen X to reveal cards before dealing arcane damage and shuffling. -/
+def MON_231_R : CardDef := { WTR.draftCard MON_231_R_meta [] (some {
+  targets := [{ kind := .hero }]
+  body := .seqL [.prim (.revealActionPairsForArcane (.ownerOfSlot 0) 3),
+    .prim (.shuffleZone .controller .deck), .prim (.banish .self_ false)] }) with status := .full }
+
 /-- Enigma Chimera, red. -/
 def MON_098_R : CardDef := { MON_098_R_meta with status := .full }
 
@@ -1375,8 +1400,8 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_004_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
-  MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y, MON_068_B,
+  MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
+  MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y, MON_068_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,
@@ -1384,12 +1409,12 @@ def overrides : List CardDef :=
   MON_248_R, MON_249_Y, MON_250_B, MON_260_R, MON_261_Y, MON_262_B, MON_266_R, MON_267_Y, MON_268_B,
   MON_272_R, MON_273_Y, MON_274_B, MON_290_R, MON_291_Y, MON_292_B, MON_293_R, MON_294_Y, MON_295_B,
   MON_303_R, MON_304_Y, MON_305_B,
-  MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_230, MON_238, MON_239,
+  MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_230, MON_231_R, MON_238, MON_239,
   MON_246_R, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
-  MON_087_Y, MON_090, MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B,
+  MON_087_Y, MON_090, MON_091_R, MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B,
   MON_183_R, MON_184_Y, MON_185_B, MON_186, MON_188,
   MON_195_R, MON_196_Y, MON_197_B, MON_198_B, MON_199_R,
   MON_158_B, MON_189_B, MON_190_B, MON_192_R, MON_212_R, MON_213_Y, MON_214_B, MON_218_B, MON_219,

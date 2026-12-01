@@ -69,16 +69,9 @@ private def runEffect (state : GameState) (controller : PlayerId) (source : ObjI
     Option (GameState × List Event) :=
   (advance 64 { state with pending := .run controller source false [] effects :: state.pending } []).toOption
 
--- MON231 declares X and its damage recipient before it resolves. Stage
--- the revealed selection with the ordinary bounded card-choice frame.
-private def sonataScenario (x want : Nat) (targetSelf short : Bool) : Option Bool := do
-  let spec : EffectDef :=
-    { body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 0)), targets := [{ kind := .hero }] }
-  let spell : CardDef :=
-    { id := ⟨"simulation-scaled-revealed-pairs"⟩
-      front := { name := "Test variable-cost spell", types := [.action], defense := some 2,
-                 xCostFactor := 2, cost := some { actionPoints := 1 }, keywords := [.goAgain],
-                 playEffect := some spec } }
+-- MON231 declares X and its damage recipient before revealing the top X+3.
+private def sonataScenario (x want : Nat) (targetSelf short : Bool) (noMatches : Bool := false) : Option Bool := do
+  let spell := FabCards.MON.MON_231_R
   let attack : CardDef :=
     { id := ⟨"simulation-revealed-attack"⟩
       front := { name := "Test revealed attack", types := [.action], subtypes := [.attack] } }
@@ -91,7 +84,8 @@ private def sonataScenario (x want : Nat) (targetSelf short : Bool) : Option Boo
   let target := if targetSelf then payer else opponent
   let initial := (table [spell, attack, action, instant]).setPool payer { resources := 6, actionPoints := 1 }
   let (held, card) ← placeInHand initial payer spell
-  let ordered := if short then [attack, action] else [attack, action, instant, attack, action, attack, action]
+  let ordered := if noMatches then [attack, instant] else if short then [attack, action]
+    else [attack, action, instant, attack, action, attack, action]
   let ready ← ordered.reverse.foldlM (fun state defn =>
     (placeCard state payer .deck defn).map Prod.fst) held
   let announced ← runActions ready [play card, ⟨.player payer, .pickHeroTarget target⟩]
@@ -100,48 +94,40 @@ private def sonataScenario (x want : Nat) (targetSelf short : Bool) : Option Boo
   let [layer] ← some (paid.zone .stack) | none
   let layerInfo ← paid.layerMeta.get? layer.n
   let value ← layerInfo.variableResources
-  let (halfPassed, _) ← applyFrame paid ⟨.player payer, .pass⟩
-  let (waiting, _) ← applyFrame halfPassed ⟨.player opponent, .pass⟩
-  let .resolveStack :: afterLayer := waiting.pending | none
+  let halfPassed ← runActions paid [⟨.player payer, .pass⟩]
+  let (viewReady, revealEvents) ← (step 64 halfPassed ⟨.player opponent, .pass⟩).toOption
   let deck := Zone.player payer .deck
-  let viewed := (waiting.zone deck).take (value + 3)
+  let viewed := (paid.zone deck).take (value + 3)
   let attackFilter := CardFilter.attackAction
   let actionFilter := { CardFilter.any with types := [.action], excludeSubtypes := [.attack] }
-  let matching := viewed.filter fun id => (waiting.objectFace? id).any (cardFaceMatches attackFilter)
-  let bound := viewed.countP fun id => (waiting.objectFace? id).any (cardFaceMatches actionFilter)
-  let search : DeckSearchChoice :=
-    { destination := .player payer .hand, reveal := false, mayFail := true, shuffleAfter := false
-      searchesDeck := false }
-  let select := Frame.chooseShuffleCards payer (min matching.length bound) matching [] false (some search)
-  let staged := { waiting with pending := [select] }
-  let report := Effect.bindRevealTopCount .controller (value + 3) actionFilter ⟨0⟩ .nop
-  let (viewReady, revealEvents) ← runEffect staged payer layer [report]
+  let matching := viewed.filter fun id => (paid.objectFace? id).any (cardFaceMatches attackFilter)
+  let bound := viewed.countP fun id => (paid.objectFace? id).any (cardFaceMatches actionFilter)
   let revealIds := revealEvents.filterMap fun
     | .revealed player object _ => if player == payer then some object else none
     | _ => none
-  let take := min want (min matching.length bound)
+  let cap := min matching.length bound
+  let take := min want cap
   let pick (id : ObjId) : Action := ⟨.player payer, .pickShuffleCard (some id)⟩
   let chosen ← runActions viewReady ((matching.take take).map pick)
   let confirm : Action := ⟨.player payer, .pickShuffleCard none⟩
-  let (moved, moveEvents) ← (step 64 chosen confirm).toOption
+  let (shuffling, moveEvents) ← if cap > 0 then (step 64 chosen confirm).toOption else some (chosen, [])
   let toHand := moveEvents.countP fun
     | .moved _ _ (.player owner .deck) (.player recipient .hand) => owner == payer && recipient == payer
     | _ => false
-  let effects : List Effect :=
-    [.prim (.dealDamage .arcane (.seated (layerInfo.heroTarget.getD payer)) (.const toHand)),
-     .prim (.shuffleZone .controller .deck), .prim (.banish .self_ false)]
-  let finishing := { moved with pending := .finishResolve layer :: afterLayer }
-  let (shuffling, _) ← runEffect finishing payer layer effects
   let reorder : Action := ⟨.chance, .shuffleOrder (shuffling.zone deck).reverse⟩
   let resolved ← runActions shuffling [reorder]
-  let expectedBound : Nat := if short || x == 0 || x == 1 then 1 else 2
+  let expectedBound : Nat := if noMatches then 0 else if short || x == 0 || x == 1 then 1 else 2
   return value == x && layerInfo.heroTarget == some target && !(legalActions announced).contains (pickX 4) &&
     (paid.poolOf payer).resources == 6 - 2 * x &&
     (paid.poolOf payer).actionPoints == 0 && revealIds == viewed &&
     viewed.length == min ordered.length (x + 3) && bound == expectedBound &&
     (viewed.filter (fun id => !matching.contains id)).all (fun id => !(legalActions viewReady).contains (pick id)) &&
-    ((waiting.zone deck).drop (x + 3)).all (fun id => !(legalActions viewReady).contains (pick id)) &&
-    toHand == take && (moved.zone (.player payer .hand)).length == take &&
+    ((paid.zone deck).drop (x + 3)).all (fun id => !(legalActions viewReady).contains (pick id)) &&
+    (take != cap || matching.all (fun id => !(legalActions chosen).contains (pick id))) &&
+    toHand == take && (shuffling.zone (.player payer .hand)).length == take &&
+    shuffling.arcaneDamageDealtTo payer target == take &&
+    moveEvents.countP (fun event => match event with | .damageDealt _ .arcane _ => true | _ => false) ==
+      (if take > 0 then 1 else 0) &&
     (shuffling.zone .stack) == [layer] && (resolved.zone .stack).isEmpty &&
     resolved.zone deck == (shuffling.zone deck).reverse &&
     resolved.arcaneDamageDealtTo payer target == take &&
@@ -152,6 +138,7 @@ private def sonataScenario (x want : Nat) (targetSelf short : Bool) : Option Boo
 #guard [0, 1, 2, 3].all fun x => [0, 1, 2, 3].all fun want =>
   [true, false].all fun self => [true, false].all fun short =>
     sonataScenario x want self short == some true
+#guard sonataScenario 0 1 false true true == some true
 
 
 private inductive PriorStrike where

@@ -1997,6 +1997,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.inspectAndBanishFromHand (.seated p) permission)
   | .prim (.inspectAndDiscardFromHand .defendingHero filter draw) =>
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
+  | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
+    .prim (.inspectAndBottomHandCardThenDraw (.seated p))
   | .prim (.revealHand .defendingHero) => .prim (.revealHand (.seated p))
   | .prim (.revealAndDiscardHand .defendingHero filter redraw) =>
     .prim (.revealAndDiscardHand (.seated p) filter redraw)
@@ -2527,7 +2529,10 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
     qualifying && condition.all (evalCondition s controller origin fromArsenal)
   let bindDefender (trigger : PendingTrigger) :=
     match s.combat.bind CombatChain.activeLink? with
-    | some link => trigger.bindDefendingHero link.defender
+    | some link =>
+      if !link.targetsHero && trigger.effect == .prim (.inspectAndBottomHandCardThenDraw .defendingHero) then
+        { trigger with effect := .nop }
+      else trigger.bindDefendingHero link.defender
     | none => trigger
   match (s.obj? source).map Object.kind with
   | some (.attackProxy origin _) =>
@@ -3933,7 +3938,24 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       Frame.run p id false [] [.prim (.putChosenDeckCardOnTop (.seated p) id)])
     else []
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
-  let draw := if !events.isEmpty && drawCount != 0 then [.draw p drawCount] else []
+  let drawRecipient := (search.bind (·.drawRecipient)).getD p
+  let draw := if !events.isEmpty && drawCount != 0 then [.draw drawRecipient drawCount] else []
+  let soulReward := (search.bind (·.soulEntryReward)).toList.flatMap fun (source, reward) =>
+    let moved := events.findSome? fun
+      | .moved _ id (.player previousOwner .hand) (.player owner .soul) =>
+        if previousOwner == p && owner == p then entered.objectFace? id else none
+      | _ => none
+    moved.toList.flatMap fun face =>
+      let token := reward.tokenIf.toList.filterMap fun (filter, token) =>
+        if cardFaceMatches filter face then some (Effect.prim (.createToken .controller token 1)) else none
+      let effects := token ++ if cardFaceMatches reward.drawIf face then [.prim (.draw .controller (.const 1))] else []
+      if effects.isEmpty then [] else [.run p source false [] effects]
+  let arcaneReward := (search.bind (·.arcaneDamageOnHandSelection)).toList.flatMap fun (source, target) =>
+    let count := events.countP fun
+      | .moved _ _ _ (.player recipient .hand) => recipient == p
+      | _ => false
+    if count == 0 then [] else
+      [.run p source false [] [.prim (.dealDamage .arcane (.seated target) (.const (Int.ofNat count)))]]
   let shuffle := if search.all (·.shuffleAfter) then [.chanceShuffle deck] else []
   let topOrder : List Frame := match search with
     | some choice =>
@@ -4024,7 +4046,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let discard := (search.bind (·.discardSelection)).toList.flatMap fun (owner, draw) =>
     selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
   let finished := { entered with
-    pending := shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ afterBanish ++ pairDamage ++
+    pending := arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
+      afterBanish ++ pairDamage ++
       view ++ discard ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
@@ -4038,7 +4061,7 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
   let movers := shuffleSelectionMovers search selected
-  let moved := moveManyObjs s movers destination position false
+  let moved := moveManyObjs s movers destination position (search.any (·.moveFaceDown))
   let entered := applySelectionEntryCounter moved.1 moved.2 search
   finishShuffleSelection s entered moved.2 p selected drawSame search rest
 
