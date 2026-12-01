@@ -28,8 +28,22 @@
             <h1 id="duel-title">Silver Age</h1>
             <p id="duel-seats"></p>
           </div>
+          <div class="duel-timeline">
+            <ol id="duel-phase-track" class="duel-timeline-row" aria-label="ターンのフェイズ" hidden>
+              <li>開始</li>
+              <li>アクション</li>
+              <li>終了</li>
+            </ol>
+            <ol id="duel-combat-track" class="duel-timeline-row" aria-label="戦闘ステップ" hidden>
+              <li>攻撃</li>
+              <li>防御</li>
+              <li>リアクション</li>
+              <li>ダメージ</li>
+              <li>解決</li>
+            </ol>
+          </div>
           <div class="duel-prompt" role="status">
-            <p id="duel-phase"></p>
+            <p id="duel-phase"><span id="duel-turn"></span><span id="duel-step-description" class="duel-visually-hidden"></span></p>
             <p id="duel-status" tabindex="-1" aria-describedby="duel-phase"></p>
           </div>
           <a class="silver-connection" href="#silver-room">ルーム情報</a>

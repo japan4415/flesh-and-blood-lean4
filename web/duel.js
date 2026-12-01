@@ -30,6 +30,7 @@ const combatSteps = {
   reaction: "リアクション・ステップ", damage: "ダメージ・ステップ",
   resolution: "解決ステップ", close: "クローズ・ステップ",
 };
+const combatMilestones = { layer: 0, attack: 0, defend: 1, reaction: 2, damage: 3, resolution: 4, close: 4 };
 const decisionLabels = {
   first: "先攻の選択", loadout: "装備とデッキの準備", priority: "優先権",
   respond: "解決前の対応", reaction: "リアクション", defend: "防御の宣言",
@@ -133,7 +134,10 @@ function node(tag, label, className) {
 export function createDuelBoard(submit, { standalone = false } = {}) {
   const panel = document.querySelector("#duel");
   const status = document.querySelector("#duel-status");
-  const phaseStatus = standalone && document.querySelector("#duel-phase");
+  const turnStatus = standalone && document.querySelector("#duel-turn");
+  const stepDescription = standalone && document.querySelector("#duel-step-description");
+  const phaseTrack = standalone && document.querySelector("#duel-phase-track");
+  const combatTrack = standalone && document.querySelector("#duel-combat-track");
   const seats = document.querySelector("#duel-seats");
   const notice = document.querySelector("#duel-feedback");
   const controls = document.querySelector("#duel-controls");
@@ -420,9 +424,15 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       section.append(back);
     }
     if (!hasCards) return section;
-    const cards = node("ul", "", "duel-cards");
+    const stacked = table && name === "stack";
+    const cards = node(stacked ? "ol" : "ul", "", "duel-cards");
+    if (stacked) cards.setAttribute("aria-label", "スタック（上から解決）");
     for (const [index, { id, card }] of entries.entries()) {
       const entry = node("li");
+      if (stacked) {
+        entry.style.setProperty("--stack-depth", entries.length - index);
+        if (index === 0) entry.setAttribute("aria-current", "true");
+      }
       if (standalone && key === "self.hand") {
         entry.style.setProperty("--hand-angle", `${Math.max(-3, Math.min(3, index - (entries.length - 1) / 2)) * 2}deg`);
       }
@@ -562,7 +572,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     return section;
   }
 
-  function arenaField(expanded) {
+  function arenaField(expanded, stackEntry) {
     const board = current.board;
     const arena = node("section", "", "duel-arena");
     const header = node("div", "", "duel-arena-header");
@@ -577,14 +587,21 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       header.append(total);
     }
     const slots = node("div", "", "duel-arena-slots");
-    slots.append(...["chain", "stack"].map((key) => zone(key, expanded)).filter(Boolean));
+    const chain = zone("chain", expanded);
+    const stack = zone("stack", expanded);
+    if (standalone && board.phase !== "setup") {
+      if (stackEntry) stack?.querySelector('li[aria-current="true"]')?.setAttribute("data-entering", "");
+      slots.append(...[stack, chain].filter(Boolean));
+    } else {
+      slots.append(...[chain, stack].filter(Boolean));
+    }
     if (header.childElementCount) arena.append(header);
     arena.append(slots);
     if (standalone && board.phase !== "setup") arena.append(node("div", "", "duel-priority"));
     return arena;
   }
 
-  function draw() {
+  function draw(stackEntry = false) {
     if (!current) return;
     const board = current.board;
     panel.dataset.stage = !board ? "hero" : board.phase === "setup" ? "setup" : "play";
@@ -609,7 +626,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       const self = playerField("self", expanded);
       const inventory = board.phase === "setup" && zone("self.inventory", expanded);
       const ownHand = board.phase !== "setup" && zone("self.hand", expanded);
-      grid.replaceChildren(opponent, arenaField(expanded), self, ...(inventory ? [inventory] : []));
+      grid.replaceChildren(opponent, arenaField(expanded, stackEntry), self, ...(inventory ? [inventory] : []));
       hand.replaceChildren(...(ownHand ? [ownHand] : []));
       renderControls();
     }
@@ -617,18 +634,33 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     setDisabled();
   }
 
+  function updateTrack(track, index) {
+    const next = track.children[index];
+    track.hidden = !next;
+    const previous = track.querySelector('[aria-current="step"]');
+    if (next === previous) return;
+    previous?.removeAttribute("aria-current");
+    if (!next) return;
+    next.setAttribute("aria-current", "step");
+    const priorIndex = Number(track.style.getPropertyValue("--step-index"));
+    track.toggleAttribute("data-reset", !previous || index < priorIndex);
+    track.style.setProperty("--step-index", index);
+  }
+
   function updateStatus() {
     if (!current) return;
     const board = current.board;
     const decision = standalone && board ? tableDecision(board) : undefined;
-    if (phaseStatus) {
+    if (turnStatus) {
       const turn = board ? `第${board.turn}ターン${board.active === "-" ? "" : `（${person(board.active)}）`}` : "";
       const step = combatSteps[board?.combat?.step];
-      const phase = board?.phase === "setup" ? "対戦準備" : board
-        ? [turn, board.phase === "actionPhase" ? "アクションフェイズ" : phases[board.phase], step]
-          .filter(Boolean).join(" · ")
-        : "";
-      if (phaseStatus.textContent !== phase) phaseStatus.textContent = phase;
+      const phase = board?.phase === "actionPhase" ? "アクションフェイズ" : phases[board?.phase];
+      const visibleTurn = board?.phase === "setup" ? "対戦準備" : turn;
+      const description = phase ? ` · ${[phase, step].filter(Boolean).join(" · ")}` : "";
+      if (turnStatus.textContent !== visibleTurn) turnStatus.textContent = visibleTurn;
+      if (stepDescription.textContent !== description) stepDescription.textContent = description;
+      updateTrack(phaseTrack, Object.keys(phases).indexOf(board?.phase));
+      updateTrack(combatTrack, combatMilestones[board?.combat?.step]);
       const playing = board && !paused && !pending && !Object.hasOwn(results, board.result);
       const actor = decision?.name === "drawOffer" ? side() : board?.acting;
       status.parentElement.dataset.promptActor = playing && actor !== "-" ? (actor === side() ? "self" : "opponent") : "";
@@ -670,6 +702,9 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         data?.selected !== current?.selected || data?.round !== current?.round;
       const advanceFocus = changed && !inspect.open &&
         [grid, hand, controls].some((region) => region.contains(document.activeElement));
+      const stackTop = standalone && data?.board?.zones.stack?.cards[0]?.id;
+      const stackEntry = Boolean(stackTop && stackTop !== "-" &&
+        !current?.board?.zones.stack?.cards.some(({ id }) => id === stackTop));
       if (changed) {
         confirming = undefined;
         selectedCard = undefined;
@@ -681,7 +716,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       panel.hidden = !data;
       panel.toggleAttribute("data-event-finished", data?.status === "final");
       if (!data && inspect.open) inspect.close();
-      if (changed && data) draw();
+      if (changed && data) draw(stackEntry);
       setDisabled();
       updateStatus();
       if (enteredTable) {
