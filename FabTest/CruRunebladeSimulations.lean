@@ -187,26 +187,9 @@ private def threeCreationWindows (nonAttack hasChant hits increase : Bool) : Opt
 #guard threeCreationWindows true false true false == some true
 #guard threeCreationWindows false false true false == some true
 
--- CRU143's arcane-damage timing permission is independent from choosing
--- and playing the targeted attack from the graveyard (CR 3.3, 5.1, 8.5.3).
-private def banishRunebladeAttack (state : GameState) (source target : ObjId) :
-    Option (GameState × ObjId) := do
-  let graveyard := Zone.player payer .graveyard
-  let eligible := (state.zone graveyard).contains target && (state.objectFace? target).any
-    (cardFaceMatches { CardFilter.attackAction with supertypes := [runeblade] })
-  if !eligible then none else
-    let (moved, id) ← moveObj state target (.player payer .banished)
-    let permission : ContinuousEffect :=
-      { id := moved.nextTimestamp, source, controller := payer, target := .obj id
-        op := .allowBanishedPlay none, timestamp := ⟨moved.nextTimestamp⟩, duration := .thisTurn }
-    return ({ moved with
-      activeEffects := moved.activeEffects ++ [permission], nextTimestamp := moved.nextTimestamp + 1 }, id)
-
+-- Rattle Bones declares a graveyard target before payment and grants permission only to its new banished object.
 private def banishAndPlayScenario (asInstant : Bool) : Option Bool := do
-  let spell : CardDef :=
-    { id := ⟨"simulation-play-graveyard-attack"⟩
-      front := { name := "Test graveyard spell", types := [.action], supertypes := [runeblade]
-                 cost := some { actionPoints := 1, resources := 2 }, keywords := [.goAgain] } }
+  let spell := FabCards.CRU.CRU_143_R
   let attack := attackFixture "Test target attack" 4 1
   let base := attackFixture "Test other class attack" 4 1
   let wrong := { base with front := { base.front with supertypes := [.generic] } }
@@ -214,21 +197,33 @@ private def banishAndPlayScenario (asInstant : Bool) : Option Bool := do
   let (withSpell, spellId) ← placeInHand start payer spell
   let (withTarget, target) ← placeCard withSpell payer .graveyard attack
   let (withWrong, wrongClass) ← placeCard withTarget payer .graveyard wrong
-  let (ready, otherOwner) ← placeCard withWrong opponent .graveyard attack
+  let (withOther, otherOwner) ← placeCard withWrong opponent .graveyard attack
+  let (ready, another) ← placeCard withOther payer .graveyard attack
   let response := { ready.setPool payer { resources := 4 } with active := some opponent }
   let dealt := (applyDamageWithPrevention response opponent .arcane 1 (some (payer, spellId))).1
-  let allowed := if dealtArcane dealt then applyChainLinkMod dealt payer spellId []
-    (.player .controller) (.nextCardAsInstant { nameIn := [spell.front.name] } 0) .thisTurn else dealt
-  let current := if asInstant then allowed else ready
-  let resolved ← runActions current (⟨.player payer, .playCard spellId asInstant⟩ :: passBoth)
-  let (banished, id) ← banishRunebladeAttack resolved spellId target
+  let toSelf := (applyDamageWithPrevention response payer .arcane 1 (some (payer, spellId))).1
+  let shielding := (execPrim response opponent spellId [] (.preventDamageOnce .controller (.const 1))).1
+  let prevented := (applyDamageWithPrevention shielding opponent .arcane 1 (some (payer, spellId))).1
+  let current := if asInstant then dealt else ready
+  let choosing ← runActions current [⟨.player payer, .playCard spellId asInstant⟩]
+  let pick (id : ObjId) : Action := ⟨.player payer, .pickObjectTarget id⟩
+  let layer ← (choosing.zone .stack).head?
+  let (stacked, events) ← (step 64 choosing (pick target)).toOption
+  let (removed, _) ← moveObj stacked target (.player payer .deck)
+  let escaped ← runActions removed passBoth
+  let banished ← runActions stacked passBoth
+  let [id] ← some (banished.zone (.player payer .banished)) | none
   let expired := banished.expireEffects .thisTurn
   let expectedPoints := if asInstant then 0 else 1
-  let checked := !canPlayCard response payer spellId true && !canPlayCard dealt payer spellId true &&
-    canPlayCard allowed payer spellId true && !canPlayCard allowed payer spellId &&
-    (banishRunebladeAttack resolved spellId wrongClass).isNone &&
-    (banishRunebladeAttack resolved spellId otherOwner).isNone &&
-    (resolved.poolOf payer).actionPoints == expectedPoints && (resolved.poolOf payer).resources == 2 &&
+  let checked := !canPlayCard response payer spellId true && !canPlayCard toSelf payer spellId true &&
+    !canPlayCard prevented payer spellId true && canPlayCard dealt payer spellId true &&
+    !canPlayCard dealt payer spellId && (dealtArcane dealt) &&
+    (legalFrameActions choosing).contains (pick another) &&
+    (runActions choosing [pick wrongClass]).isNone && (runActions choosing [pick otherOwner]).isNone &&
+    events.contains (.targetedGraveyardCard layer target) &&
+    (escaped.zone (.player payer .banished)).isEmpty &&
+    (banished.zone (.player payer .graveyard)).contains another &&
+    (banished.poolOf payer).actionPoints == expectedPoints && (banished.poolOf payer).resources == 2 &&
     canPlayFromBanished banished payer id && !canPlayFromBanished expired payer id &&
     !canPlayFromBanished banished payer id true && expired.zone (.player payer .banished) == [id]
   if asInstant then return checked

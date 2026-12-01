@@ -102,6 +102,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .sharpen target => target.wfBool numSlots env
   | .sharpenControlled _ => true
   | .destroySelfAtEndPhase => true
+  | .offerArcaneDamageIncrease none cost amount => decide (0 < cost ∧ 0 < amount)
+  | .offerArcaneDamageIncrease (some _) _ _ | .increasePlayedArcaneDamage _ _ => false
   | .transferPermanent previous next _ _ chosen =>
     previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
   | .wager attack _ => attack.wfBool numSlots env
@@ -161,7 +163,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .payUsurp _ => false
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
   | .flickDagger dagger target => dagger.wfBool numSlots env && target.wfBool numSlots
-  | .permitBanishedAction target => target.wfBool numSlots env
+  | .permitBanishedAction target | .banishCardToPlay target => target.wfBool numSlots env
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env
   | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ => true

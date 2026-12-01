@@ -51,31 +51,15 @@ private def staffDamageScenario (target : PlayerId) : Option Bool := do
 #guard staffDamageScenario payer == some true
 #guard staffDamageScenario opponent == some true
 
--- CRU161 responds to a card with an arcane effect. Each payment applies to
--- its own stack object and marks the equipment for the next end phase (CR 4.4, 5.1, 6.6).
-private def payForArcaneCard (state : GameState) (gear layer : ObjId) (accept : Bool) :
-    Option (GameState × Option Nat) := do
-  let card ← state.cardDefOf? layer
-  let alreadyApplied := state.activeEffects.any fun effect =>
-    effect.source == gear && effect.target == .obj layer && effect.op == .addArcaneDamageFromSource 1
-  if !accept || !(state.zone .stack).contains layer ||
-      !cardAnnouncedArcaneDamage card none || alreadyApplied ||
-      !(state.zone (.player payer .arms)).contains gear then return (state, none)
-  else
-    let paid ← spendAssetCost state payer { resources := 1 }
-    let id := paid.nextTimestamp
-    let effect : ContinuousEffect :=
-      { id, source := gear, controller := payer, target := .obj layer
-        op := .addArcaneDamageFromSource 1, timestamp := ⟨id⟩, duration := .thisTurn }
-    return ({ paid with activeEffects := effect :: paid.activeEffects, nextTimestamp := id + 1 },
-      some state.turn)
+private def openArcanePayment (state : GameState) : Option GameState := do
+  let [trigger] ← some state.pendingTriggers | none
+  runActions state ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
 
+-- Metacarpus Node enhances every damage event of the chosen layer and can trigger again before the end phase.
 private def arcaneEquipmentScenario : Option Bool := do
-  let gear : CardDef :=
-    { id := ⟨"simulation-arcane-cast-equipment"⟩
-      front := { name := "Test arcane equipment", types := [.equipment], subtypes := [.arms]
-                 defense := some 0, keywords := [.arcaneBarrier 1] } }
-  let attack := spell "Test arcane effect" .instant 0 (.prim (.dealDamage .arcane .opposingHero (.const 2)))
+  let gear := CRU_161
+  let hit := Effect.prim (.dealDamage .arcane .opposingHero (.const 1))
+  let attack := spell "Test arcane effect" .instant 0 (.seqL [hit, hit])
   let ordinary := spell "Test ordinary effect" .instant 0 (.prim (.gainLife .controller (.const 1)))
   let (withGear, gearId) ← placeCard (wizardBoard [gear, attack, ordinary]) payer .arms gear
   let (withDamage, id) ← placeInHand withGear payer attack
@@ -83,26 +67,33 @@ private def arcaneEquipmentScenario : Option Bool := do
   let (ready, ordinaryId) ← placeInHand withSecond payer ordinary
   let first ← runActions ready [⟨.player payer, .playCard id⟩]
   let layer ← (first.zone .stack).head?
-  let (declined, noMark) ← payForArcaneCard first gearId layer false
-  let declineDamage ← runActions declined passBoth
-  let (paid, mark) ← payForArcaneCard first gearId layer true
-  let (sameCard, repeatedMark) ← payForArcaneCard paid gearId layer true
-  let shielded := (execPrim sameCard opponent layer [] (.preventDamageOnce .controller (.const 1))).1
+  let offering ← openArcanePayment first
+  let offer (accept : Bool) : Action := ⟨.player payer, .pickMay accept⟩
+  let declined ← runActions offering (offer false :: passBoth)
+  let paid ← runActions offering [offer true]
+  let shielded := (execPrim paid opponent layer [] (.preventDamageOnce .controller (.const 1))).1
   let firstDamage ← runActions shielded passBoth
+  let cancelledDamage : ReplacementEffect := {
+    id := paid.nextTimestamp, source := gearId, controller := opponent
+    stage := .selfOrIdentity, action := .modifyDamage (-1) }
+  let firstEventCancelled ← runActions { paid with activeReplacements := [cancelledDamage] } passBoth
   let next ← runActions firstDamage [⟨.player payer, .playCard second⟩]
-  let nextLayer ← (next.zone .stack).head?
-  let (paidAgain, anotherMark) ← payForArcaneCard next gearId nextLayer true
-  let damage ← runActions paidAgain passBoth
+  let nextOffer ← openArcanePayment next
+  let declinedNext ← runActions nextOffer (offer false :: passBoth)
+  let damage ← runActions nextOffer (offer true :: passBoth)
   let waiting ← runActions damage [⟨.player payer, .playCard ordinaryId⟩]
-  let plainLayer ← (waiting.zone .stack).head?
-  let (plain, failed) ← payForArcaneCard waiting gearId plainLayer true
-  let finished ← runActions plain passBoth
+  let finished ← runActions waiting passBoth
   let endPhase := beginEndPhase { finished with active := some opponent } opponent []
-  let destroyed := if mark == some endPhase.turn then (destroyManyObjs endPhase [gearId]).1
-    else endPhase
-  return noMark.isNone && failed.isNone && repeatedMark.isNone && mark == anotherMark &&
-    declineDamage.lifeOf opponent == 28 && firstDamage.lifeOf opponent == 28 &&
-    damage.lifeOf opponent == 25 && (finished.poolOf payer).resources == 4 &&
+  let (ordering, _) ← (advance 64 endPhase []).toOption
+  let triggerOrder := ordering.pendingTriggers.map fun trigger =>
+    (⟨.player payer, .pickTrigger trigger.id⟩ : Action)
+  let destroyed ← runActions ordering (⟨.player opponent, .pickTriggerStart payer⟩ :: triggerOrder)
+  return declined.delayedTriggers.isEmpty && waiting.pendingTriggers.isEmpty &&
+    (sourceArcaneDamageReplacements paid).any (fun effect =>
+      effect.source == gearId && effect.stage == .standard && effect.action == .increaseCardArcaneDamage layer 1) &&
+    declined.lifeOf opponent == 28 && firstDamage.lifeOf opponent == 27 && firstEventCancelled.lifeOf opponent == 28 &&
+    declinedNext.lifeOf opponent == 25 && damage.lifeOf opponent == 23 &&
+    (finished.poolOf payer).resources == 4 && ordering.pendingTriggers.length == 2 &&
     (finished.zone (.player payer .arms)).contains gearId &&
     (arcaneBarrierEffects finished payer).any (·.action == .arcaneBarrierPrevent 1) &&
     (destroyed.zone (.player payer .arms)).isEmpty &&

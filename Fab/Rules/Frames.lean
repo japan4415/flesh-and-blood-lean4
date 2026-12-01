@@ -499,9 +499,9 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
     else [])
   | _ => none
 
-/-- Recognize a public combat-card target independently of the available candidates. -/
-def isCombatCardTarget : TargetKind → Bool
-  | .combatCard | .stackCard | .cardDefendingAttack _ => true
+/-- Recognize a public card target that is bound directly as an object reference. -/
+def isPublicCardTarget : TargetKind → Bool
+  | .combatCard | .stackCard | .cardDefendingAttack _ | .cardInZone .controller .graveyard => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -509,6 +509,8 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
   let [spec] := cardPlayTargets card modeIdx | none
   if spec.minCount != 1 || spec.maxCount != some 1 then none
+  else if spec.kind == .cardInZone .controller .graveyard then
+    some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
   else if let some candidates := combatCardTargetCandidates s spec.kind then
     some (candidates.filter (fun id => matchesPublicCombatCard s spec.filter id (spec.kind == .stackCard)) |>.eraseDups)
   else
@@ -579,6 +581,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let printedTiming := c.front.instantTiming.any fun
         | .offTurn => s.active.any (· != p)
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
+        | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
       let hasTimingPermission := printedTiming ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
       let basePower := if registered.splitRight.isSome then c.front.power
@@ -1123,6 +1126,7 @@ def bindCombatCardTarget (target : ObjId) : Effect → Effect
   | .grant (.obj (.slot 0)) modifier duration => .grant (.obj (.declared target)) modifier duration
   | .prim (.moveCard (.slot 0) zone position faceDown) =>
     .prim (.moveCard (.declared target) zone position faceDown)
+  | .prim (.banishCardToPlay (.slot 0)) => .prim (.banishCardToPlay (.declared target))
   | .seq body => .seq (bindCombatCardTargetList target body)
   | .ifThen condition result otherwise =>
     .ifThen condition (bindCombatCardTarget target result) (bindCombatCardTarget target otherwise)
@@ -1145,7 +1149,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
       .nop
     else if let some target := info.playObjectTarget then
       if !(cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) then .nop
-      else if (cardPlayTargets card info.modeIdx).any (isCombatCardTarget ∘ TargetSpec.kind) then
+      else if (cardPlayTargets card info.modeIdx).any (isPublicCardTarget ∘ TargetSpec.kind) then
         bindCombatCardTarget target effect
       else
         let hero := (s.locate target).bind fun
@@ -2437,16 +2441,24 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
       { trigger with effect := trigger.effect.bindPlayedAttack layerId }
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
-def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) : List (PendingTrigger × Bool) :=
+def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
+    (dealsArcane : Bool) : List (PendingTrigger × Bool) :=
   match (s.obj? layerId).map Object.kind with
   | some (.attackProxy _ _) => installedCardTriggers s p (· == .onActivateAbility)
   | _ =>
     match s.objectFace? layerId with
     | none => []
     | some face =>
-      installedCardTriggers s p fun
+      let triggers := installedCardTriggers s p fun
         | .onPlayCard filter => cardFaceMatches filter face
+        | .onPlayArcaneCard => dealsArcane
         | _ => false
+      triggers.map fun (trigger, once) =>
+        let body := match trigger.effect with
+          | .prim (.offerArcaneDamageIncrease none cost amount) =>
+            .prim (.offerArcaneDamageIncrease (some layerId) cost amount)
+          | other => other
+        ({ trigger with effect := body }, once)
 
 /-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/
 def fragmentDefendTriggers (s : GameState) (defendingCard : ObjId) :
@@ -2850,7 +2862,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     (s.characteristics layerId).any (·.types.contains .instant)
   let reactionTriggers := if reaction then firstReactionCardPlayTriggers s p else []
   let queued := queueCardTriggers s
-    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p ++ delayed ++ reactionTriggers)
+    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane ++ delayed ++ reactionTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
@@ -4091,6 +4103,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let event := match targets with
         | [{ kind := .cardDefendingAttack _, .. }] => Event.targetedDefendingCard layerId id
         | [{ kind := .combatCard, .. }] => Event.targetedCombatCard layerId id
+        | [{ kind := .cardInZone .controller .graveyard, .. }] => Event.targetedGraveyardCard layerId id
         | _ => Event.targetedLivingCard layerId id
       some ({ s with
         layerMeta := s.layerMeta.insert layerId.n { info with playObjectTarget := some id }

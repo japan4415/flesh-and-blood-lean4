@@ -206,6 +206,8 @@ inductive EffectOp where
   | discountPlayAttackingInfectedHero (filter : CardFilter) (amount : Nat)
   /-- Increase arcane damage dealt by the attached source. -/
   | addArcaneDamageFromSource (amount : Nat)
+  /-- Replace each arcane damage event from the attached layer with a larger one. -/
+  | replaceArcaneDamageFromSource (amount : Nat)
   /-- Stage 7: set base power `{p}` to `v` (CR 6.3.2g). -/
   | setBasePower (v : Int)
   /-- Stage 7: set base defense `{d}` to `v` (CR 6.3.2g). -/
@@ -259,7 +261,8 @@ def EffectOp.stage : EffectOp → EffectStage
   | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
-  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
+  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
+  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .stage6Ability
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .mulPower _ | .divPower _ | .addPower _ | .subPower _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
@@ -278,7 +281,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .mulPower _ | .divPower _ => .mulDiv
   | .addType _ | .addSubtype _ | .addSupertype _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .addPower _ | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
-  | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .add
+  | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _
+  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => .add
   | .loseKeyword _ | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
 
 /-- Helper: append an element to a list only if not already present. -/
@@ -319,7 +323,8 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantAttackAbility _ | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
-  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
+  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
+  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
   | .setBasePower v => { c with basePower := some v, power := some v }

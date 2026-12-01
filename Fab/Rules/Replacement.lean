@@ -51,6 +51,8 @@ inductive ReplacementAction where
   | modifyDamage (delta : Int)
   /-- Stage B: increase the next arcane damage event controlled by the effect's player (CR 8.5.47). -/
   | ampDamage (amount : Nat)
+  /-- Stage B: increase an arcane damage event produced by one specific card (CR 6.4.8). -/
+  | increaseCardArcaneDamage (card : ObjId) (amount : Nat)
   /-- Stage B: redirect a zone move destined for `watchDst` to `newDst` with facing `faceDown`. -/
   | redirectZone (watchDst newDst : Zone) (faceDown : Bool)
   /-- Stage B: replace a draw event with gaining `gain` life instead. -/
@@ -155,6 +157,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .modifyDamage _, .damage _ _ amt _ => decide (0 < amt)
   | .ampDamage _, .damage _ .arcane damage _ =>
     st.damageSource.any (fun origin => origin.1 == e.controller) && decide (0 < damage)
+  | .increaseCardArcaneDamage card _, .damage _ .arcane damage _ =>
+    st.damageSource.any (fun origin => origin.2 == card) && decide (0 < damage)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
   | .wardPrevent _, .damage target _ amt _ =>
@@ -188,7 +192,8 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
   match e.action, st.event with
   | .modifyDamage delta, .damage target kind amt tag =>
     { stUsed with event := .damage target kind (clampNonNeg (Int.ofNat amt + delta)) tag }
-  | .ampDamage amount, .damage target .arcane damage tag =>
+  | .ampDamage amount, .damage target .arcane damage tag
+  | .increaseCardArcaneDamage _ amount, .damage target .arcane damage tag =>
     { stUsed with event := .damage target .arcane (damage + amount) tag }
   | .redirectZone _ newDst fd, .moveToZone obj owner src _ _ =>
     { stUsed with event := .moveToZone obj owner src newDst fd }

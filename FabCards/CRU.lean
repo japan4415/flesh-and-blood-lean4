@@ -110,6 +110,14 @@ def CRU_142_B : CardDef :=
       .triggered .onAttack false none (some (.dealtArcaneDamageThisTurn false)) chant,
       .triggered .onHit false none none chant ] with status := .full }
 
+/-- Target a Runeblade attack in the graveyard, with instant timing after opposing arcane damage. -/
+def CRU_143_R : CardDef :=
+  let filter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  let card := WTR.draftCard CRU_143_R_meta [] (some {
+    targets := [{ kind := .cardInZone .controller .graveyard, filter }]
+    body := .prim (.banishCardToPlay (.slot 0)) })
+  { card with status := .full, front := { card.front with instantTiming := some .afterArcaneDamageToOpponent } }
+
 /-- Mauvrion Skies, red. -/
 def CRU_145_R : CardDef :=
   { mauvrion CRU_145_R_meta 3 with status := .full }
@@ -435,6 +443,11 @@ def CRU_160 : CardDef :=
       [] none false {
         targets := [{ kind := .hero }]
         body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 2)) }] with status := .full }
+
+/-- Metacarpus Node may enhance each qualifying played card, while keeping Arcane Barrier until destroyed. -/
+def CRU_161 : CardDef :=
+  { WTR.draftCard CRU_161_meta [.triggered .onPlayArcaneCard false none none {
+      body := .prim (.offerArcaneDamageIncrease none 1 1) }] with status := .full }
 
 /-- Deal targeted arcane damage before resolving the remaining printed spell. -/
 def targetedArcaneAction (base : CardDef) (amount : Int) (after : Effect) : CardDef :=
@@ -897,6 +910,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_143_R, CRU_161,
    CRU_026_R, CRU_028_B, CRU_118,
    CRU_077, CRU_079, CRU_081, CRU_177,
    CRU_099, CRU_102, CRU_104_Y, CRU_105_R, CRU_140,

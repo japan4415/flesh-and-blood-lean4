@@ -1420,10 +1420,21 @@ def ampReplacements (s : GameState) (controller : PlayerId) : List ReplacementEf
       | .ampDamage _ => true
       | _ => false
 
-/-- Apply Amp to a proposed damage event whose target is a living arena card. -/
+/-- Card-bound replacements are available afresh for each damage event from that layer. -/
+def sourceArcaneDamageReplacements (s : GameState) : List ReplacementEffect :=
+  s.activeEffects.filterMap fun effect =>
+    match effect.target, effect.op with
+    | .obj card, .replaceArcaneDamageFromSource amount =>
+      if effect.waitsForNextTurn then none else
+        some {
+          id := effect.id, source := effect.source, controller := effect.controller
+          stage := .standard, action := .increaseCardArcaneDamage card amount }
+    | _, _ => none
+
+/-- Apply source-side arcane replacements to an event whose target is a living arena card. -/
 def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
-  applyReplacementStage .standard [] (ampReplacements s controller)
+  applyReplacementStage .standard [] (ampReplacements s controller ++ sourceArcaneDamageReplacements s)
     { event := .damage targetController kind amount, damageSource := some (controller, source) }
 
 /-- Deduct resolved damage and credit positive arcane damage to its source. -/
@@ -1662,8 +1673,9 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               if amount == 0 then none else some (source, .counterPrevent counter amount)
             | _ => none
       | none => []
-  let firstId := s.activeReplacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
-  s.activeReplacements ++ shields.zipIdx.map fun ((source, action), index) =>
+  let active := s.activeReplacements ++ (if kind == .arcane then sourceArcaneDamageReplacements s else [])
+  let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
+  active ++ shields.zipIdx.map fun ((source, action), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
       action, optional := false }
 
@@ -3078,6 +3090,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         ({ s with activeEffects := s.activeEffects ++ [permission], nextTimestamp := s.nextTimestamp + 1 }, [], [])
       else (s, [], [])
     | none => (s, [], [])
+  | .banishCardToPlay ref =>
+    let (after, events) := banishManyObjs s ctrl false (evalObjRef src ref).toList
+    let banished := events.findSome? fun
+      | .banished _ id false _ => some id
+      | _ => none
+    let follow := banished.toList.map fun id =>
+      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id))]
+    (after, events, follow)
   | .flickDagger dagger target =>
     let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
     (next, events, frames)
@@ -3278,6 +3298,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, controller := ctrl, source := src
       sourceLki := some (captureLki s src ctrl), watch := .phase .endPhase, effect := .prim (.destroy .self_) }
     ({ s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .offerArcaneDamageIncrease layer cost amount =>
+    let active := layer.filter (s.zone .stack).contains
+    let payment := active.toList.map fun card =>
+      let paid := Effect.seqL [.prim (.increasePlayedArcaneDamage card amount), .prim .destroySelfAtEndPhase]
+      Frame.run ctrl src false env [.mayPayResources .controller cost paid]
+    (s, [], payment)
+  | .increasePlayedArcaneDamage card amount =>
+    let bonus : ContinuousEffect := {
+      id := s.nextTimestamp, source := src, controller := ctrl, target := .obj card
+      op := .replaceArcaneDamageFromSource amount, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
+    ({ s with activeEffects := s.activeEffects ++ [bonus], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .cure scope award =>
     (s, [], [cureSelectionFrame s ctrl src scope award []])
   | .selectCure award selected =>
@@ -4031,10 +4062,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
-  | adjustExtremeHeroLife _ _ _
+  | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | destroySelfAtEndPhase =>
+  | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
@@ -4642,6 +4673,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                hp, hmeta.1, hmeta.2⟩
   | banishFromSoul pref n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
+  | banishCardToPlay ref =>
+    exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower =>
     exact banishManyObjs_inv ctrl false _ hwf hok
   | banishTopDeck _ _ fd =>
@@ -4751,7 +4784,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
-  | adjustExtremeHeroLife _ _ _
+  | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -5235,6 +5268,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishCardToPlay ref =>
+    have h := banishManyObjs_ttr ctrl false (evalObjRef src ref).toList s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishAllDefendingCards =>
     have h := banishManyObjs_ttr ctrl false (currentDefendingCards s) s

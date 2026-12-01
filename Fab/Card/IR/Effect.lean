@@ -91,6 +91,8 @@ inductive Trigger where
   | onPlay
   /-- When the controller plays a card matching a filter. -/
   | onPlayCard (filter : CardFilter)
+  /-- The controller finished paying to play a card with an arcane damage effect. -/
+  | onPlayArcaneCard
   /-- A player completed their first reaction card play on this attack's chain link. -/
   | onFirstReactionCardPlay
   /-- When this attacks (CR 7.2). -/
@@ -735,6 +737,10 @@ inductive Prim where
   | cure (scope : CureScope) (award : CureAward)
   /-- Destroy the ability's source when the next End Phase begins (CR 4.4.2, 6.6.3). -/
   | destroySelfAtEndPhase
+  /-- Offer to pay for a bonus to the card that caused this trigger, then schedule this source's destruction. -/
+  | offerArcaneDamageIncrease (layer : Option ObjId) (cost amount : Nat)
+  /-- Install the paid damage replacement on the exact card layer. -/
+  | increasePlayedArcaneDamage (layer : ObjId) (amount : Nat)
   /-- Internal continuation adding to the selection of distinct opposing Diseases. -/
   | selectCure (award : CureAward) (selected : List ObjId)
   /-- Internal continuation that destroys the chosen Disease cards together. -/
@@ -773,6 +779,8 @@ inductive Prim where
   | flickDagger (dagger : ObjRef) (target : PlayerRef)
   /-- Permit the controller to play the declared banished action this turn. -/
   | permitBanishedAction (card : ObjRef)
+  /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
+  | banishCardToPlay (card : ObjRef)
 deriving DecidableEq, Repr
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/

@@ -72,6 +72,8 @@ inductive InstantTiming where
   | offTurn
   /-- The announcing player already played another matching non-attack action card this turn. -/
   | afterOtherNonAttackAction (supertype : Supertype)
+  /-- The announcing player has dealt positive arcane damage to an opposing hero this turn. -/
+  | afterArcaneDamageToOpponent
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
