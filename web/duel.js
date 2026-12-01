@@ -191,11 +191,34 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     previewImage.replaceChildren(...(card ? [cardMedia(card)] : []));
   }
 
-  function openInspector(id) {
+  function openInspector(id, opener) {
+    if (!id || id === "?" || inspect.open) return;
     const card = cardInfo(id);
     inspectTitle.textContent = card.name;
     inspectImage.replaceChildren(cardMedia(card));
+    opener?.focus({ preventScroll: true });
     inspect.showModal();
+  }
+
+  function bindCardInspection(target, id, opener = target) {
+    target.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      openInspector(id, opener);
+    });
+    opener.setAttribute("aria-keyshortcuts", "Shift+F10");
+    opener.addEventListener("keydown", (event) => {
+      if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+      event.preventDefault();
+      openInspector(id, opener);
+    });
+  }
+
+  if (standalone) {
+    previewImage.addEventListener("contextmenu", (event) => {
+      if (!previewedId || previewedId === "?") return;
+      event.preventDefault();
+      openInspector(previewedId);
+    });
   }
 
   const side = () => current.side;
@@ -411,6 +434,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       if (visible) top.append(...cardMedia(cardInfo(topCard)).childNodes);
       top.setAttribute("aria-hidden", "true");
       label.append(top);
+      if (visible) bindCardInspection(label, topCard);
     }
     if (section.tagName === "DETAILS") {
       section.open = expanded.has(key) ||
@@ -480,7 +504,8 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         ? button("", selectable ? "selectCard" : "inspect", (event) => {
             if (direct) send({ index: direct.index });
             else if (selectable) selectCard(id, card, face, event.detail === 0);
-            else openInspector(card);
+            else if (!standalone || event.detail === 0 || event.pointerType === "touch" ||
+                event.pointerType === "pen" || event.sourceCapabilities?.firesTouchEvents) openInspector(card);
           })
         : node("div");
       face.className = "duel-card";
@@ -496,6 +521,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       if (face.tagName === "BUTTON") face.title = direct ? `${cardName} · ${actionName(direct.action)}` : cardName;
       if (direct) face.setAttribute("aria-label", face.title);
       else if (selectable) face.setAttribute("aria-label", `${cardName}の操作を選ぶ`);
+      if (standalone && visible) bindCardInspection(entry, card, face);
       if (visible && board.phase !== "setup") {
         face.addEventListener("pointerenter", (event) => {
           if (event.pointerType === "mouse") showPreview(card);

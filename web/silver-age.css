@@ -620,9 +620,12 @@
   pointer-events: none;
   cursor: pointer;
 }
-.silver-age-page #duel[data-stage="play"] .duel-cards > li:is(:hover, :focus-within) .duel-card-detail {
+.silver-age-page #duel[data-stage="play"] .duel-card-detail:focus-visible {
   opacity: 1;
   pointer-events: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .silver-age-page #duel .duel-card[data-action="inspect"] { cursor: context-menu; }
 }
 
 .silver-age-page #duel[data-stage="play"] #duel-hand {
