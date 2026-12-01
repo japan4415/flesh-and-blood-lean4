@@ -102,13 +102,9 @@ private def heroScenario (life power adjustment : Int) (otherOwner : Bool) : Opt
 -- MON121 checks the value at resolution of the attack trigger. The rest of
 -- the weapon attack uses its native once-per-turn activation and combat frames.
 private def flailScenario (count prevention : Nat) (removeBeforeResolution : Bool) : Option Bool := do
-  let flail : CardDef :=
-    { id := ⟨"simulation-self-damaging-flail"⟩
-      front := { name := "Test flail", types := [.weapon], subtypes := [.flail, .twoHanded], power := some 6
-                 abilities := [.activated .action true { resources := 2 } [] none false
-                   { body := .prim .weaponAttack }] } }
+  let flail := FabCards.MON.MON_121
   let barrier : CardDef :=
-    { id := ⟨"simulation-physical-damage-barrier"⟩
+    { id := ⟨"simulation-generic-damage-barrier"⟩
       front := { name := "Test armor with arcane barrier", types := [.equipment], subtypes := [.chest]
                  keywords := [.arcaneBarrier 3] } }
   let debt := strike "Test flail debt" 5
@@ -128,8 +124,9 @@ private def flailScenario (count prevention : Nat) (removeBeforeResolution : Boo
     let target ← (attacking.zone (.player payer .banished)).head?
     (moveRuleObj attacking target (.player payer .graveyard)).map Prod.fst
     else some attacking
-  let amount := 6 - (bloodDebtCount current payer : Int)
-  let withSelfDamage ← runEffect current payer weapon [.prim (.dealDamage .physical .controller (.const amount))]
+  let [trigger] ← some current.pendingTriggers | none
+  let withSelfDamage ← runActions current ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
   let defending ← runActions withSelfDamage passBoth
   let link ← defending.combat.bind CombatChain.activeLink?
   let injured ← damage defending
@@ -139,6 +136,7 @@ private def flailScenario (count prevention : Nat) (removeBeforeResolution : Boo
   return bloodDebtCount current payer == counted && linkAttackPower defending link == 6 &&
     attacking.lifeOf payer == 20 &&
     defending.lifeOf payer == 20 - ((6 - counted - prevention : Nat) : Int) &&
+    defending.physicalDamageParticipantsThisTurn.isEmpty &&
     defending.lifeOf opponent == 20 && injured.lifeOf opponent == 14 &&
     (closed.poolOf payer).resources == 3 && (closed.poolOf payer).actionPoints == 1 &&
     !(legalActions closed).contains swing
@@ -204,7 +202,7 @@ private def entryScenario (attack : CardDef) (permissionCard : Bool) : Option Bo
   let [fromDeck] ← some ((banished.zone (.player payer .banished)).take 1) | none
   let id := if permissionCard then fromDeck else supplied
   let qualifies := evalCondition banished payer id false condition
-  let ready := if permissionCard && qualifies then allow banished id else banished
+  let ready := banished
   let faceDown := updateSingleObject ready id (fun obj => { obj with faceDown := true })
   let expired := { ready.expireEffects .thisTurn with banishedSixPowerThisTurn := [], turn := ready.turn + 1 }
   let opposingHistory := { early with banishedSixPowerThisTurn := [opponent] }
@@ -224,7 +222,7 @@ private def entryScenario (attack : CardDef) (permissionCard : Bool) : Option Bo
     (legalActions removed).contains (play inHand) && (defending.poolOf payer).resources == 5 - cost &&
     done.lifeOf opponent == 20 - power
 
-#guard entryScenario (strike "Test history play" 6 3 none) true == some true
+#guard entryScenario FabCards.MON.MON_123_Y true == some true
 #guard [FabCards.MON.MON_144_R, FabCards.MON.MON_145_Y, FabCards.MON.MON_146_B].all fun card =>
   entryScenario card false == some true
 

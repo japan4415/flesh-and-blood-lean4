@@ -320,6 +320,8 @@ structure BoardSnapshot where
   lifeLostThisTurn : List PlayerId := []
   /-- Saved turn attack history, including attacks that did not hit. -/
   attacksThisTurn : List PlayerId := []
+  /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
+  attackNamesThisTurn : List String := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -460,6 +462,8 @@ structure GameState where
   lifeLostThisTurn : List PlayerId := []
   /-- Players who attacked this turn, with one entry per attack. -/
   attacksThisTurn : List PlayerId := []
+  /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
+  attackNamesThisTurn : List String := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -941,6 +945,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     lifeGainsThisTurn := s.lifeGainsThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
+    attackNamesThisTurn := s.attackNamesThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
@@ -1004,6 +1009,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     lifeGainsThisTurn := snap.lifeGainsThisTurn
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
+    attackNamesThisTurn := snap.attackNamesThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn

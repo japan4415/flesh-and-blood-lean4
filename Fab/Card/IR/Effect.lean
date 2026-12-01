@@ -313,6 +313,8 @@ inductive ModScope where
   | obj (ref : ObjRef)
   /-- The paid attack layer bound to an attack-play trigger at runtime (CR 6.6.5). -/
   | paidAttack (id : ObjId)
+  /-- The weapon or permanent that produced the attack whose defend event triggered the effect. -/
+  | triggerAttackSource
   /-- Every attack from the weapon declared in the card's target slot. -/
   | targetedWeaponAttacks
   /-- The next card matching `f` played by controller during the duration. -/

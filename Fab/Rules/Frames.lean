@@ -420,6 +420,8 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
         | .static_ none .self_ .playableFromBanished => true
         | .static_ (some .nonAttackActionPlayedThisTurn) .self_ .playableFromBanished =>
           s.nonAttackActionsThisTurn.contains p
+        | .static_ (some .banishedSixPowerThisTurn) .self_ .playableFromBanished =>
+          s.banishedSixPowerThisTurn.contains p
         | _ => false
   let granted := s.activeEffects.any fun effect =>
     effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
@@ -2663,15 +2665,24 @@ def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (Pend
   let source := link.attackSource.getD attack
   let printed := ((s.objectFace? source).map (·.abilities)).getD []
   let collect := fun id abilities =>
-    if (s.characteristics id).any (fun chars => !chars.abilitiesLost) &&
-        (s.obj? id).any (fun obj => !obj.faceDown) then
+    let available := (s.obj? id).any fun obj =>
+      !obj.faceDown && match obj.kind with
+      | .attackProxy _ _ => (s.characteristics id).all (fun chars => !chars.abilitiesLost)
+      | _ => (s.characteristics id).any (fun chars => !chars.abilitiesLost)
+    if available then
       matchingCardTriggers s id link.attacker link.playedFromArsenal abilities fun event condition =>
         (match event with
         | .onDefendedBy filter => linkDefendedByMatching s { link with defending } filter
         | _ => false) && condition.all (evalCondition s link.attacker id link.playedFromArsenal)
     else []
-  return if source == attack then collect source (printed ++ link.grantedAbilities)
+  let triggers := if source == attack then collect source (printed ++ link.grantedAbilities)
     else collect source printed ++ collect attack link.grantedAbilities
+  return triggers.map fun (trigger, once) =>
+    match trigger.effect with
+    | .grant .triggerAttackSource modifier duration =>
+      let effect := link.attackSource.map fun weapon => Effect.grant (.obj (.declared weapon)) modifier duration
+      ({ trigger with effect := effect.getD .nop }, once)
+    | _ => (trigger, once)
 
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
 def defenseReactionTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
@@ -5247,6 +5258,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       lifeLostThisTurn := []
       sharpenedThisTurn := []
       attacksThisTurn := []
+      attackNamesThisTurn := []
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []

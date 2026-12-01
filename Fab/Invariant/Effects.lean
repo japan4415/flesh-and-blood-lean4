@@ -141,9 +141,7 @@ Blood Debt. -/
 theorem bloodDebt_ignores_faceDown {s : GameState} {id : ObjId} {o : Object}
     (ho : s.obj? id = some o) (hfd : o.faceDown = true) :
     isFaceUpBloodDebt s id = false := by
-  unfold isFaceUpBloodDebt
-  rw [ho]
-  cases s.cardDefOf? id <;> simp [hfd]
+  simp [isFaceUpBloodDebt, faceUpObjectHasKeyword, ho, hfd]
 
 end Fab
 
