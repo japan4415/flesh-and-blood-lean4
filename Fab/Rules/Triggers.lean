@@ -78,6 +78,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
 inductive DelayedTriggerWatch where
   /-- Trigger once at the beginning of this phase. -/
   | phase (phase : Phase)
+  /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/
+  | combatClose
   /-- Trigger every time the controller pays a boost cost in the specified turn. -/
   | boostThisTurn (turn : Nat)
   /-- Trigger once on the controller's next attack action card hit during the specified turn. -/

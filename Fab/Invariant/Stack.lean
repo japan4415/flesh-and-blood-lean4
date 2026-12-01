@@ -223,7 +223,7 @@ private theorem afterPermanentEntry_pending (s : GameState) (triggers : List Pen
         .flushTriggers :: afterLayerResolution (afterPermanentEntry s triggers rest) :: rest := by
   let queued := triggers.zipIdx.map fun (trigger, index) => { trigger with id := s.nextTimestamp + index }
   by_cases hempty : (s.pendingTriggers ++ queued).isEmpty = true <;>
-    simp [afterPermanentEntry, afterLayerResolution, queued, hempty]
+    simp [afterPermanentEntry, afterLayerResolution, resolvesWithoutPriority, queued, hempty]
 
 /-- **I9**: after a layer resolves, end-phase layers resolve automatically. Otherwise the
 turn-player regains priority with `passCount = 0`. New triggers go on the stack before that next
@@ -245,12 +245,9 @@ theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest
 theorem run_may_prompts {s : GameState} {ctrl : PlayerId} {src : ObjId} {fa : Bool}
     {env : List (VarId × Int)} {body ifDone : Effect} {more : List Effect} {rest : List Frame}
     (hp : s.pending = .run ctrl src fa env (.may body ifDone :: more) :: rest) :
-    microStep s = some ({ s with
-      pending := .chooseMay ctrl src fa env body ifDone ::
-        .run ctrl src fa env more :: rest }, []) := by
-  unfold microStep
-  rw [hp]
-  rfl
+    (microStep s).map (fun next => next.1.pending) =
+      some (.chooseMay ctrl src fa env body ifDone :: .run ctrl src fa env more :: rest) := by
+  simp only [microStep, hp, interpRunStep, queueRuleEventTriggers, Option.map_some]
 
 /-- **Play Rollback Exactness**: cancelling a card play during `choosePitch` when `playRollback`
 holds `s0.snapshot` restores the exact pre-play board state `s0` (provided fixed metadata matches

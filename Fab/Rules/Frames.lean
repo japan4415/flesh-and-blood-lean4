@@ -660,7 +660,12 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
 def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     (fromBanished : Bool := false) : Int :=
-  Int.ofNat (paymentResourceSurcharge s p) + cardStaticResourceAdjustment s p card fromBanished +
+  let tax := s.activeEffects.foldl (fun total effect =>
+    match effect.target, effect.op with
+    | .cardPlaysBy affected, .addCostRes amount =>
+      if affected == p && !effect.waitsForNextTurn then total + amount else total
+    | _, _ => total) 0
+  Int.ofNat (paymentResourceSurcharge s p + tax) + cardStaticResourceAdjustment s p card fromBanished +
   (if card.front.hasType .action then
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
     s.activeEffects.foldl (fun total effect =>
@@ -1006,9 +1011,13 @@ def nextTriggerFrame (s : GameState) : List PlayerId → List Frame
 def phaseResolvesWithoutPriority (phase : Phase) : Bool :=
   phase == .startPhase || phase == .endPhase
 
-/-- Resolve remaining Start or End Phase layers without granting priority (CR 4.2.2, 4.4.2). -/
+/-- Start, End and Close Step layers resolve while no player receives priority (CR 7.7.4). -/
+def resolvesWithoutPriority (s : GameState) : Bool :=
+  phaseResolvesWithoutPriority s.phase || s.combat.any (·.step == .close)
+
+/-- Continue resolving remaining layers in an automatic phase or step. -/
 def afterLayerResolution (s : GameState) : Frame :=
-  if phaseResolvesWithoutPriority s.phase then .resolveStack else .priority (s.active.getD ⟨0⟩) 0
+  if resolvesWithoutPriority s then .resolveStack else .priority (s.active.getD ⟨0⟩) 0
 
 /-- The source of a resolving ability layer, or the resolving card itself. -/
 def resolvingSource (s : GameState) (layer : ObjId) : ObjId :=
@@ -1214,10 +1223,41 @@ def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool)
         own ++ observed
     | _, _ => []
 
+/-- Collect live Mirage defenders of non-Illusionist six-power attacks on the chain (CR 8.3.25). -/
+def mirageDefenders (s : GameState) (chain : CombatChain) : List ObjId :=
+  (chain.links.flatMap fun link =>
+    let defenders := link.defending.filter fun id =>
+      (s.zone .combatChain).contains id && (s.obj? id).any (fun obj => !obj.faceDown) &&
+        (s.characteristics id).any fun chars => !chars.abilitiesLost && chars.keywords.contains .mirage
+    if defenders.isEmpty || s.linkHasSupertype link (.class_ .illusionist) || linkAttackPower s link < 6
+    then [] else defenders).eraseDups
+
+/-- Queue each newly satisfied Mirage condition before the next priority window (CR 6.6.5c). -/
+def queueMirageState (s : GameState) : GameState :=
+  let active := (s.combat.map (mirageDefenders s)).getD []
+  let previous := (s.combat.map (·.mirageDefenders)).getD []
+  let triggers : List (PendingTrigger × Bool) := active.filterMap fun source => do
+    if previous.contains source then none else
+      let chars ← s.characteristics source
+      return ({ id := 0, source, controller := chars.controller
+                sourceLki := captureLki s source chars.controller
+                effect := .prim (.destroy .self_) }, false)
+  let queued := queueCardTriggers s triggers
+  { s with
+    combat := s.combat.map (fun chain => { chain with mirageDefenders := active })
+    pendingTriggers := queued.pendingTriggers
+    triggeredThisTurn := queued.triggeredThisTurn
+    nextTimestamp := queued.nextTimestamp }
+
 /-- Complete automatic state checks and queue abilities of Allies removed during those checks. -/
 def processGameStateWithDeaths (s : GameState) : GameState :=
   let settled := gspRun s
-  queueCardTriggers settled (allyDeathTriggers s settled)
+  let queued := queueMirageState (queueCardTriggers settled (allyDeathTriggers s settled))
+  { settled with
+    combat := queued.combat
+    pendingTriggers := queued.pendingTriggers
+    triggeredThisTurn := queued.triggeredThisTurn
+    nextTimestamp := queued.nextTimestamp }
 
 /-- Detect an entry into the graveyard using the destination object (CR 6.6). -/
 def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
@@ -1410,7 +1450,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       standard ++ graveyardEntryTriggers s event ++
       (source.map (fun origin => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
+  let queued := queueMirageState queued
   { s with
+    combat := queued.combat
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := auraActivity
     tokensCreatedThisTurn := creations
@@ -2640,6 +2682,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   let info : LayerInfo := {
     controller := p, goAgain := plan.goAgain && layerCanGainGoAgain stacked layerId p,
     triggerEffect := some plan.body,
+    isAttackReactionActivation := plan.payment.isAttackReaction,
     activationTarget := plan.target, activationGraveyardTargets := plan.graveyardTargets,
     activationPayment := some plan.payment }
   let pay := match plan.payment.destroyPermanents with
@@ -2702,29 +2745,24 @@ def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
   (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
 
-/-- Resolve a confirmed search or shuffle selection, then schedule shuffle and draw (CR 8.5.19, 8.5.20b). -/
-def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
-    (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
+/-- Finish a deck selection after moving its objects and applying any entry counter. -/
+def finishShuffleSelection (s entered : GameState) (events : List Event) (p : PlayerId)
+    (selected : List ObjId) (drawSame : Bool) (search : Option DeckSearchChoice)
+    (rest : List Frame) : GameState × List Event :=
   let deck := Zone.player p .deck
-  let destination := (search.map (·.destination)).getD deck
-  let position := shuffleSelectionPosition search
   let revealed := if search.any (·.reveal) then selected.reverse.filterMap (fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)) else []
   let putOnTop := search.any (·.putOnTopAfterShuffle)
-  let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
-  let moved := moveManyObjs s movers destination position false
   let placeOnTop := if putOnTop then selected.head?.toList.map (fun id =>
       Frame.run p id false [] [.prim (.putChosenDeckCardOnTop (.seated p) id)])
     else []
-  let events := moved.2
-  let entered := applySelectionEntryCounter moved.1 events search
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let draw := if !events.isEmpty && drawCount != 0 then [.draw p drawCount] else []
   let shuffle := if search.all (·.shuffleAfter) then [.chanceShuffle deck] else []
   let bottomSelection := match search.bind (·.bottomSelection) with
     | some (.lookedAt viewed) =>
       let remaining := viewed.filter fun id =>
-        (moved.1.zone deck).contains id && (!putOnTop || !(selected.contains id))
+        (entered.zone deck).contains id && (!putOnTop || !(selected.contains id))
       if remaining.isEmpty then [] else
         let choice : DeckSearchChoice :=
           { destination := deck, reveal := false, mayFail := false, shuffleAfter := false,
@@ -2739,7 +2777,7 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
   let permissions : List ContinuousEffect := ((search.bind (·.playableDuration)).bind fun duration =>
     (searchPlayOp s (search.any (·.playAsInstant)) ((search.map (·.resourceDiscount)).getD 0) duration).map fun op =>
       banished.zipIdx.map fun (id, index) =>
-        let timestamp := moved.1.nextTimestamp + index
+        let timestamp := entered.nextTimestamp + index
         { id := timestamp
           source := id
           controller := p
@@ -2777,6 +2815,16 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
   let recorded := revealed ++ events ++ banished.map (fun id =>
     .banished p id false (continuation.map (·.controller)))
   (queueRuleEventTriggers finished recorded (resolvingActionOrActivation s rest), recorded)
+
+/-- Resolve a confirmed search or shuffle selection, then schedule shuffle and draw (CR 8.5.19, 8.5.20b). -/
+def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
+    (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
+  let destination := (search.map (·.destination)).getD (.player p .deck)
+  let position := shuffleSelectionPosition search
+  let movers := if search.any (·.keepsSelectedInZone) then [] else selected.reverse
+  let moved := moveManyObjs s movers destination position false
+  let entered := applySelectionEntryCounter moved.1 moved.2 search
+  finishShuffleSelection s entered moved.2 p selected drawSame search rest
 
 /-- Add a triggered layer with its declared targets, then continue trigger ordering (CR 6.6.6). -/
 def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
@@ -3035,7 +3083,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if defender = q then
       let tp := s.active.getD ⟨0⟩
       let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
-      let queued := queueCardTriggers s (declared.flatMap (fun id => defendingCardTriggers s defender id))
+      let queued := queueMirageState
+        (queueCardTriggers s (declared.flatMap (fun id => defendingCardTriggers s defender id)))
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
     else
@@ -3424,6 +3473,80 @@ def paySelectedPlayPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
   let queued := queueRuleEventTriggers paid events (before := some s)
   some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
 
+/-- Collect triggers while the sources are still in their pre-close locations (CR 7.7.3). -/
+def combatCloseTriggers (s : GameState) (chain : CombatChain) : List (PendingTrigger × Bool) :=
+  let closedCards := chain.links.reverse.flatMap fun link =>
+    ((link.attackSource.or link.attack).toList ++ link.defending).map (·, link)
+  let onChain := (closedCards.eraseDupsBy (fun first second => first.1 == second.1)).flatMap fun (id, link) =>
+    if !(s.zone .combatChain).contains id then [] else
+      match s.characteristics id, s.objectFace? id with
+      | some chars, some face =>
+        if chars.abilitiesLost || !(s.obj? id).any (fun obj => !obj.faceDown) then [] else
+          let fromArsenal := link.attack == some id && link.playedFromArsenal
+          let abilities := face.abilities ++ grantedAttackAbilities s id
+          let triggers := matchingCardTriggers s id chars.controller fromArsenal abilities fun kind cond =>
+            kind == .onChainClose && cond.all (evalCondition s chars.controller id fromArsenal)
+          triggers.map fun (trigger, once) =>
+            ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
+      | _, _ => []
+  let installed := (allPlayers s.playerCount).flatMap fun player =>
+    (installedCardTriggers s player (· == .onChainClose)).filter (fun (trig, _) =>
+      !(s.zone .combatChain).contains trig.source)
+  let delayed := s.delayedTriggers.filterMap fun trigger =>
+    if trigger.watch != .combatClose then none else
+      some ({ id := trigger.id, source := trigger.source, controller := trigger.controller
+              sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+              effect := trigger.effect }, false)
+  onChain ++ installed ++ delayed
+
+/-- Attacks and reactions waiting on the stack are cleared before close-time layers (CR 7.7.3). -/
+def isCombatLayerToClear (s : GameState) (id : ObjId) : Bool :=
+  match (s.obj? id).map Object.kind with
+  | some (.layer _ _ _ _) => (s.layerMeta.get? id.n).any (·.isAttackReactionActivation)
+  | _ => isAttackLayer s id || (s.objectFace? id).any fun face =>
+      face.hasType .attackReaction || face.hasType .defenseReaction
+
+/-- Clear a pending combat layer and record the actual destination of any physical card. -/
+def clearCombatStackLayer (s : GameState) (id : ObjId) : GameState × List Event :=
+  let emptied := { s with layerMeta := s.layerMeta.erase id.n }
+  match s.obj? id with
+  | none => (emptied, [])
+  | some obj =>
+    if obj.kind.isCard then
+      let dst := Zone.player obj.owner .graveyard
+      match moveRuleObj emptied id dst .top false with
+      | some (moved, nextId) => (moved, ruleMoveEvents s id nextId .stack dst)
+      | none => (emptied, [])
+    else (removeNonPhysObj emptied id, [])
+
+/-- Clear all declared combat layers without disturbing unrelated layers (CR 7.7.3). -/
+def clearCombatStack (layers : List ObjId) (s : GameState) : GameState × List Event :=
+  match layers with
+  | [] => (s, [])
+  | id :: rest =>
+    let cleared := clearCombatStackLayer s id
+    let others := clearCombatStack rest cleared.1
+    (others.1, cleared.2 ++ others.2)
+
+/-- Enter Close Step and resolve outstanding layers before returning combat-chain objects. -/
+def beginCombatClose (s : GameState) (chain : CombatChain)
+    (triggers : List (PendingTrigger × Bool)) (rest : List Frame) : GameState × List Event :=
+  let started := { s with
+    combat := some { chain with step := .close }
+    delayedTriggers := s.delayedTriggers.filter (fun trigger => trigger.watch != .combatClose) }
+  let (cleared, events) := clearCombatStack ((s.zone .stack).filter (isCombatLayerToClear s)) started
+  let queued := queueArenaDepartures s (queueCardTriggers cleared triggers) events
+  let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
+  ({ queued with pending := flush ++ (.resolveStack :: .finishCombatClose :: rest) }, events)
+
+/-- Return objects after close-time layers and state actions have completed (CR 7.7.5). -/
+def finishCombatClose (s : GameState) (rest : List Frame) : GameState × List Event :=
+  let (closed, events) := closeCombatChainStep s
+  let settled := processGameStateWithDeaths (queueArenaDepartures s closed events)
+  let player := settled.active.getD ⟨0⟩
+  let flush := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
+  ({ settled with pending := flush ++ (.priority player 0 :: rest) }, events)
+
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
@@ -3571,7 +3694,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                     .finishResolve topId :: rest },
               [])
     | [] =>
-      let next := if phaseResolvesWithoutPriority s.phase then rest else afterLayerResolution s :: rest
+      let next := if resolvesWithoutPriority s then rest else afterLayerResolution s :: rest
       some ({ s with pending := .gameStateProcess :: next }, [])
   | .finishResolve layerId :: rest =>
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
@@ -3652,10 +3775,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       | some link => phantasmTriggered s link
       | none => false
     if phantasmHit then
-      let (s1, es) := applyPhantasmClose s
-      let s2 := processGameStateWithDeaths (queueArenaDepartures s s1 es)
-      let flush := if s2.pendingTriggers.isEmpty then [] else [.flushTriggers]
-      some ({ s2 with pending := flush ++ (.priority tp 0 :: rest) }, es)
+      let attack := s.combat.bind CombatChain.activeLink? |>.bind (·.attack)
+      let (destroyed, events) := (attack.map (destroyObjToGraveyard s)).getD (s, [])
+      let queued := queueArenaDepartures s destroyed events
+      some ({ queued with pending := .combatStep .close atkId :: rest }, events)
     else
       let cc' := s.combat.map fun cc => { cc with step := .reaction }
       some ({ s with
@@ -3700,11 +3823,15 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     | none =>
       some ({ s with pending := rest }, [])
   | .combatStep .close _ :: rest =>
-    let (s1, es) := closeCombatChainStep s
-    let s2 := processGameStateWithDeaths (queueArenaDepartures s s1 es)
-    let tp := s2.active.getD ⟨0⟩
-    let flush := if s2.pendingTriggers.isEmpty then [] else [.flushTriggers]
-    some ({ s2 with pending := flush ++ (.priority tp 0 :: rest) }, es)
+    match s.combat with
+    | none => some (finishCombatClose s rest)
+    | some chain =>
+      if chain.step == .close then some ({ s with pending := rest }, []) else
+        let closing := combatCloseTriggers s chain
+        if closing.isEmpty && (s.zone .stack).isEmpty && s.pendingTriggers.isEmpty then
+          some (finishCombatClose s rest)
+        else some (beginCombatClose s chain closing rest)
+  | .finishCombatClose :: rest => some (finishCombatClose s rest)
   | .gameStateProcess :: rest =>
     let s1 := processGameStateWithDeaths s
     let flush := if s.pendingTriggers.length < s1.pendingTriggers.length then [.flushTriggers] else []
@@ -3770,6 +3897,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       transcendedThisTurn := []
       arcaneDamageThisTurn := []
       lifeGainsThisTurn := []
+      lifeLostThisTurn := []
       sharpenedThisTurn := []
       attacksThisTurn := []
       weaponAttackersThisTurn := []

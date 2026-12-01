@@ -379,6 +379,59 @@ def SUP_075_B : CardDef :=
     body := .seqL [.prim (.destroy .self_), .prim (.createToken .controller SUP_239.id 1),
       .prim (.createToken .controller TCC.TCC_105.id 3)] }] with status := .full }
 
+/-- Give this attack's defending hero a token if it never hit that hero. -/
+def missToken (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onChainClose false none none {
+    body := .ifThen .missedDefendingHeroOnChain
+      (.prim (.createToken .defendingHero token 1)) .nop }]
+
+/-- Who's the Tough Guy?, red. -/
+def SUP_052_R : CardDef := { missToken SUP_052_R_meta SUP_241.id with status := .full }
+
+/-- Who's the Tough Guy?, yellow. -/
+def SUP_053_Y : CardDef := { missToken SUP_053_Y_meta SUP_241.id with status := .full }
+
+/-- Who's the Tough Guy?, blue. -/
+def SUP_054_B : CardDef := { missToken SUP_054_B_meta SUP_241.id with status := .full }
+
+/-- Take That!, red. -/
+def SUP_111_R : CardDef := { missToken SUP_111_R_meta TCC.TCC_105.id with status := .full }
+
+/-- Take That!, yellow. -/
+def SUP_112_Y : CardDef := { missToken SUP_112_Y_meta TCC.TCC_105.id with status := .full }
+
+/-- Take That!, blue. -/
+def SUP_113_B : CardDef := { missToken SUP_113_B_meta TCC.TCC_105.id with status := .full }
+
+/-- Give 'Em a Piece of Your Mind, red. -/
+def SUP_152_R : CardDef := { missToken SUP_152_R_meta TCC.TCC_107.id with status := .full }
+
+/-- Give 'Em a Piece of Your Mind, yellow. -/
+def SUP_153_Y : CardDef := { missToken SUP_153_Y_meta TCC.TCC_107.id with status := .full }
+
+/-- Give 'Em a Piece of Your Mind, blue. -/
+def SUP_154_B : CardDef := { missToken SUP_154_B_meta TCC.TCC_107.id with status := .full }
+
+/-- Shoot Your Mouth Off, red. -/
+def SUP_189_R : CardDef := { missToken SUP_189_R_meta SUP_239.id with status := .full }
+
+/-- Shoot Your Mouth Off, yellow. -/
+def SUP_190_Y : CardDef := { missToken SUP_190_Y_meta SUP_239.id with status := .full }
+
+/-- Shoot Your Mouth Off, blue. -/
+def SUP_191_B : CardDef := { missToken SUP_191_B_meta SUP_239.id with status := .full }
+
+/-- Old Favorite rewards a cheer and returns to deck after defending at six or more. -/
+def SUP_023_Y : CardDef :=
+  { WTR.draftCard SUP_023_Y_meta [
+      .triggered .onAttack false none none {
+        body := .ifThen (.crowdResponseThisTurn .cheer)
+          (.prim (.createToken .controller SUP_241.id 1)) .nop },
+      .triggered .onDefend false none none {
+        body := .ifThen (.sourceDefenseAtLeast 6)
+          (.onCombatClose (.prim (.moveCard .self_ .deck .bottom true))) .nop } ]
+    with status := .full }
+
 /-- Create three copies of a token already controlled when the attack trigger resolves. -/
 def escalateToken (base token : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none {
@@ -404,6 +457,7 @@ def SUP_084_B : CardDef :=
 def supCards : List CardDef :=
   let overrides := [
   SUP_004_Y, SUP_022_R, SUP_084_B,
+  SUP_023_Y,
   SUP_214, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
@@ -416,6 +470,10 @@ def supCards : List CardDef :=
     SUP_114_R, SUP_115_Y, SUP_116_B,
     SUP_120_R, SUP_121_Y, SUP_122_B,
     SUP_236_R, SUP_237_Y, SUP_238_B,
+  SUP_052_R, SUP_053_Y, SUP_054_B,
+  SUP_111_R, SUP_112_Y, SUP_113_B,
+  SUP_152_R, SUP_153_Y, SUP_154_B,
+  SUP_189_R, SUP_190_Y, SUP_191_B,
   SUP_169, SUP_178_R, SUP_179_Y, SUP_180_B, SUP_239,
     SUP_060_B, SUP_241,
     SUP_119_R, SUP_138_R,

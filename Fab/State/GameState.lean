@@ -129,6 +129,8 @@ structure LayerInfo where
   attackAbilities : List Ability := []
   /-- Optional explicit effect body for triggered/activated ability layers (CR 6.6). -/
   triggerEffect : Option Effect := none
+  /-- A paid activation whose attack reaction layer is cleared when combat closes. -/
+  isAttackReactionActivation : Bool := false
   /-- Filter and targets of a triggered graveyard shuffle (CR 6.6.6a). -/
   triggerGraveyard : Option (CardFilter × List ObjId) := none
   /-- Controller and equipment declared on a trigger, rechecked on resolution (CR 1.8.9). -/
@@ -246,6 +248,8 @@ structure BoardSnapshot where
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
+  /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
+  lifeLostThisTurn : List PlayerId := []
   /-- Saved turn attack history, including attacks that did not hit. -/
   attacksThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -354,6 +358,8 @@ structure GameState where
   arcaneDamageThisTurn : List ArcaneDamage := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
+  /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
+  lifeLostThisTurn : List PlayerId := []
   /-- Players who attacked this turn, with one entry per attack. -/
   attacksThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -523,6 +529,15 @@ def lessLifeThanOpponent (s : GameState) (p : PlayerId) : Bool :=
 /-- Replace the hero life total of player `p`. -/
 def setLife (s : GameState) (p : PlayerId) (life : Int) : GameState :=
   { s with heroLife := s.heroLife.insert p.n life }
+
+/-- Deduct resolved damage or direct life loss and record a positive change. -/
+def loseLife (s : GameState) (p : PlayerId) (amount : Nat) : GameState :=
+  { s.setLife p (s.lifeOf p - Int.ofNat amount) with
+    lifeLostThisTurn := if amount == 0 then s.lifeLostThisTurn else insertUnique p s.lifeLostThisTurn }
+
+/-- Living heroes whose life actually decreased this turn, in turn order. -/
+def heroesWithLifeLossThisTurn (s : GameState) : List PlayerId :=
+  s.turnOrder.filter fun player => s.lifeOf player > 0 && s.lifeLostThisTurn.contains player
 
 /-- Concatenation of all object identifiers across all valid zones. -/
 def zoneIds (s : GameState) : List ObjId :=
@@ -697,6 +712,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
+    lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
@@ -744,6 +760,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
+    lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn

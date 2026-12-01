@@ -242,6 +242,12 @@ inductive NumExpr where
   | handCount (p : PlayerRef)
   /-- Number of attacks that have hit on the current combat chain (Fluster Fist). -/
   | chainHits
+  /-- Count distinct defending cards still present on the combat chain. -/
+  | defendingCardsOnChain
+  /-- Count cards in every pitch zone, multiplied by this factor. -/
+  | allPitchCardsTimes (factor : Nat)
+  /-- Count other heroes still in the game. -/
+  | opposingHeroCount
   /-- Number of the controller's open chain links with the indicated supertype (CR 7.0.3c). -/
   | chainLinksWithSupertype (supertype : Supertype)
   /-- Face-up cards of the named kind controlled on the stack or in the arena. -/
@@ -262,6 +268,8 @@ inductive NumExpr where
   | sourceArcaneDamage
   /-- Amount of life the indicated player has gained during the current turn. -/
   | lifeGainedThisTurn (p : PlayerRef)
+  /-- Number of living heroes who lost life during the current turn. -/
+  | heroesWithLifeLossThisTurn
 deriving DecidableEq, Repr
 
 /-- Distinct crowd responses that a player may receive in the same turn (CR 8.5.57). -/
@@ -288,6 +296,10 @@ inductive Condition where
   | prevChainLinkNamed (name : String)
   /-- The attack immediately before the source on this combat chain hit (CR 3.5.4, 7.5.3). -/
   | precedingAttackHit
+  /-- This attack did not hit its defending hero, who is still in the game (CR 7.5.5, 7.7.3). -/
+  | missedDefendingHeroOnChain
+  /-- This source is an attacking or defending card on the open combat chain (CR 7.0.4, 7.0.5). -/
+  | sourceAttackingOrDefending
   /-- The previous attack came from an attack action card with the specified color. -/
   | precedingAttackActionColor (color : ColorStrip)
   /-- The attack immediately before this card on the open chain has this supertype (CR 7.0.3c). -/
@@ -338,6 +350,10 @@ inductive Condition where
   | zoneEmpty (p : PlayerRef) (z : ZoneRef)
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- The source has at least the given effective defense. -/
+  | sourceDefenseAtLeast (minimum : Nat)
+  /-- The controller currently has at most this much life. -/
+  | controllerLifeAtMost (maximum : Nat)
   /-- The controller's life compares to the current link's defending hero's life. -/
   | compareLifeToDefendingHero (ordering : Ordering)
   /-- The controller's life compares the same way to every other hero's life. -/

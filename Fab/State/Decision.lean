@@ -428,6 +428,8 @@ inductive Frame where
   | finishResolve (layerId : ObjId)
   /-- Work frame: advance the Combat Chain to `step` for attack object `atkId` (CR 7.1-7.7). -/
   | combatStep (step : CombatStep) (atkId : ObjId)
+  /-- Return permanents and clear the chain after its close-time layers resolve (CR 7.7.5). -/
+  | finishCombatClose
   /-- Player decision: defending player `defender` incrementally picks defending cards from hand
   and/or equipment during Defend Step (CR 7.3). -/
   | defendPick (defender : PlayerId)
@@ -516,7 +518,7 @@ def Frame.isWork : Frame → Bool
   | .payRandomDiscard _ _ _ _ _ => true
   | .resolveStack => true
   | .finishResolve _ => true
-  | .combatStep _ _ => true
+  | .combatStep _ _ | .finishCombatClose => true
   | .gameStateProcess => true
   | .run _ _ _ _ _ => true
   | .optStep _ _ => true

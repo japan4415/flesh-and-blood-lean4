@@ -378,7 +378,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | onCombatClose _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
     | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -586,18 +586,25 @@ theorem timeLimitBounded_gspRun_pending {deadline : Nat} {s s1 : GameState}
 private theorem processGameStateWithDeaths_ttr (s : GameState) :
     let next := processGameStateWithDeaths s
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+  simp only [processGameStateWithDeaths]
   have fields := gspRun_turn_tournament s
-  exact ⟨fields.1, fields.2, fun hr => gspRun_result_none hr⟩
+  exact ⟨fields.1, fields.2, fun hr => gspRun_result_none (s := s) hr⟩
 
-private theorem timeLimitBounded_processGameStateWithDeaths {deadline : Nat} {s s1 : GameState}
-    (hb : TimeLimitBounded deadline s)
-    (ht : s1.turn = s.turn) (htourn : s1.tournament = s.tournament)
-    (hres : s1.result = none → s.result = none) (pending : List Frame) :
-    TimeLimitBounded deadline { processGameStateWithDeaths s1 with pending } := by
-  have fields := processGameStateWithDeaths_ttr s1
-  exact timeLimitBounded_of_eq hb (fields.1.trans ht) (fields.2.1.trans htourn) (hres ∘ fields.2.2)
+private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
+    (fromActionOrActivation : Bool := false) (before : Option GameState := none)
+    (source : Option ObjId := none) :
+    let queued := queueRuleEventTriggers s events fromActionOrActivation before source
+    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
+  unfold queueRuleEventTriggers
+  exact ⟨rfl, rfl, rfl⟩
 
-set_option maxHeartbeats 600000 in
+private theorem queueArenaDepartures_fields (before after : GameState) (events : List Event) :
+    let queued := queueArenaDepartures before after events
+    queued.turn = after.turn ∧ queued.tournament = after.tournament ∧ queued.result = after.result := by
+  unfold queueArenaDepartures queueCardTriggers
+  exact ⟨rfl, rfl, rfl⟩
+
+set_option maxHeartbeats 1000000 in
 private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}
     (h : payActivationSourceCosts s payment = some (paid, events)) :
@@ -626,7 +633,8 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
           split
           · exact banishManyObjs_ttr p false selected s
           · exact discardManyObjs_ttr p selected s
-        exact hpaid
+        have hqueued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2
+        exact ⟨hqueued.1.trans hpaid.1, hqueued.2.1.trans hpaid.2.1, hqueued.2.2.trans hpaid.2.2⟩
     · split at h
       · split at h
         · cases h
@@ -635,14 +643,19 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
           split at h
           · cases h
             let remove := fun obj : Object => obj.removeCounterVal kind n
-            let paid := updateSingleObject s payment.source remove
-            change paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result
-            exact updateSingleObject_turn_tournament_result s payment.source remove
+            let updated := updateSingleObject s payment.source remove
+            have hupdated := updateSingleObject_turn_tournament_result s payment.source remove
+            have hqueued := queueRuleEventTriggers_fields updated (counterRemovalEvents s payment.source kind n)
+            exact ⟨hqueued.1.trans hupdated.1, hqueued.2.1.trans hupdated.2.1, hqueued.2.2.trans hupdated.2.2⟩
           · cases h
       · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
         cases h
         obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
-        exact ⟨ht, htn, hr⟩
+        let graveyard := Zone.player payment.owner .graveyard
+        let destroyed := if moved.locate spent == some graveyard then [Event.destroyed payment.source] else []
+        let events := ruleMoveEvents s payment.source spent payment.origin graveyard ++ destroyed
+        have hqueued := queueArenaDepartures_fields s moved events
+        exact ⟨hqueued.1.trans ht, hqueued.2.1.trans htn, hqueued.2.2.trans hr⟩
 
 private theorem payActivationSource_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}
@@ -709,6 +722,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
   split at h <;> subst s' <;> exact ⟨ht'.trans ht, htn'.trans htn, hr'.trans hr⟩
 
+set_option maxHeartbeats 700000 in
 private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount : Nat)
     (rest : List Frame) :
     let next := finishCombatDamage s attack amount rest
@@ -719,34 +733,49 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
   · dsimp only
     split
     · exact ⟨rfl, rfl, id⟩
-    · exact processGameStateWithDeaths_ttr _
+    · have preserve (board : GameState) (pending : List Frame)
+          (ht : board.turn = s.turn) (hm : board.tournament = s.tournament)
+          (hr : board.result = s.result) :
+          let next := { processGameStateWithDeaths board with pending }
+          next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+        obtain ⟨ht', hm', hr'⟩ := processGameStateWithDeaths_ttr board
+        exact ⟨ht'.trans ht, hm'.trans hm, fun hn => hr.symm.trans (hr' hn)⟩
+      refine preserve _ _ ?_ ?_ ?_ <;> rfl
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 1800000 in
 private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
     (result : ReplacementState) (batch : ArcaneDamageBatch) (rest : List Frame) :
     let next := (finishArcaneBatch s p result batch rest).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   let board := damagePreventionBoard s result
-  have hb := destroyManyObjs_ttr result.destroyedSources board
+  have hb : (settleDamagePrevention s result).1.turn = s.turn ∧
+      (settleDamagePrevention s result).1.tournament = s.tournament ∧
+      (settleDamagePrevention s result).1.result = s.result :=
+    destroyManyObjs_ttr result.destroyedSources board
   unfold finishArcaneBatch
-  dsimp only
+  generalize settleDamagePrevention s result = prevention at hb ⊢
+  rcases prevention with ⟨paid, events⟩
+  dsimp only at hb ⊢
+  have hqueued := queueRuleEventTriggers_fields paid events (before := some s)
+  dsimp only at hqueued
+  generalize queueRuleEventTriggers paid events (before := some s) = prepared at hqueued ⊢
+  have hprepared : prepared.turn = s.turn ∧ prepared.tournament = s.tournament ∧ prepared.result = s.result :=
+    ⟨hqueued.1.trans hb.1, hqueued.2.1.trans hb.2.1, hqueued.2.2.trans hb.2.2⟩
   split
-  · let prevention := settleDamagePrevention s result
-    let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)
-    let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
+  · let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
     let damaged := applyArcaneBatchLosses prepared completed
-    have hPrev : damaged.turn = s.turn ∧ damaged.tournament = s.tournament ∧
-        damaged.result = s.result := hb
+    have losses : damaged.turn = prepared.turn ∧ damaged.tournament = prepared.tournament ∧
+        damaged.result = prepared.result := ⟨rfl, rfl, rfl⟩
     have hd := checkHeroDefeat_ttr_core damaged
-    change (checkHeroDefeat damaged).turn = s.turn ∧
-      (checkHeroDefeat damaged).tournament = s.tournament ∧
-      ((checkHeroDefeat damaged).result = none → s.result = none)
-    exact ⟨hd.1.trans hPrev.1, hd.2.1.trans hPrev.2.1,
-      fun hr => hPrev.2.2.symm.trans (hd.2.2 hr)⟩
-  · let prepared := (settleDamagePrevention s result).1
-    change prepared.turn = s.turn ∧ prepared.tournament = s.tournament ∧
-      (prepared.result = none → s.result = none)
-    exact ⟨hb.1, hb.2.1, fun hr => hb.2.2.symm.trans hr⟩
+    let damageEvents := completed.settled.reverse.filterMap fun (target, amount) =>
+      if amount == 0 then none else some (Event.damageDealt target .arcane amount)
+    have hcommit := queueRuleEventTriggers_fields (checkHeroDefeat damaged) damageEvents
+    dsimp only at hcommit
+    generalize queueRuleEventTriggers (checkHeroDefeat damaged) damageEvents = ready at hcommit ⊢
+    exact ⟨hcommit.1.trans (hd.1.trans (losses.1.trans hprepared.1)),
+      hcommit.2.1.trans (hd.2.1.trans (losses.2.1.trans hprepared.2.1)),
+      fun hr => hprepared.2.2.symm.trans (losses.2.2.symm.trans (hd.2.2 (hcommit.2.2.symm.trans hr)))⟩
+  · exact ⟨hprepared.1, hprepared.2.1, fun hr => hprepared.2.2.symm.trans hr⟩
 
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
@@ -764,7 +793,9 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
   · split
     · let queued := queueArenaDepartures s settled outcome.2
       obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued _ (remainingDamage result.event) rest
-      exact ⟨ht'.trans ht, htn'.trans htn, hr ∘ hr'⟩
+      have hq := queueArenaDepartures_fields s settled outcome.2
+      exact ⟨ht'.trans (hq.1.trans ht), htn'.trans (hq.2.1.trans htn),
+        fun hn => hr (hq.2.2.symm.trans (hr' hn))⟩
     · exact ⟨ht, htn, hr⟩
 
 private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
@@ -810,14 +841,6 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
   exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2.1,
     fun noneResult => hg.2.2 (ha.2.2.symm.trans noneResult)⟩
 
-private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
-    (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option ObjId := none) :
-    let queued := queueRuleEventTriggers s events fromActionOrActivation before source
-    queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
-  unfold queueRuleEventTriggers
-  exact ⟨rfl, rfl, rfl⟩
-
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
     (revealedHandCost : Bool := false) :
@@ -835,8 +858,18 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
   obtain ⟨card, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨filter, count⟩, _, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨destroyed, events⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-  exact destroySelectedCostPermanents_ttr (s' := destroyed) hpay
+  let prior := destroyed.layerMeta.getD layerId.n { controller := p }
+  let paidInfo := { prior with additionalCostPaid := true }
+  let paid := { destroyed with layerMeta := destroyed.layerMeta.insert layerId.n paidInfo }
+  let queued := queueRuleEventTriggers paid events (before := some s)
+  have heq : finishPaidPlay queued p layerId fromArsenal modeIdx rest = s' :=
+    congrArg Prod.fst (Option.some.inj h)
+  rw [← heq]
+  have hd := destroySelectedCostPermanents_ttr (s' := destroyed) hpay
+  have hq := queueRuleEventTriggers_fields paid events (before := some s)
+  have hf := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest
+  exact ⟨hf.1.trans (hq.1.trans hd.1), hf.2.1.trans (hq.2.1.trans hd.2.1),
+    hf.2.2.trans (hq.2.2.trans hd.2.2)⟩
 
 private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (rest : List Frame) :
     let ended := beginEndPhase (applyBloodDebt s p).1 p rest
@@ -846,7 +879,70 @@ private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (r
   exact ⟨phase.1.trans debt.1, phase.2.1.trans debt.2.1,
     fun hr => debt.2.2 (phase.2.2.symm.trans hr)⟩
 
-set_option maxHeartbeats 3500000 in
+private theorem clearCombatStackLayer_ttr (s : GameState) (id : ObjId) :
+    (clearCombatStackLayer s id).1.turn = s.turn ∧
+    (clearCombatStackLayer s id).1.tournament = s.tournament ∧
+    (clearCombatStackLayer s id).1.result = s.result := by
+  unfold clearCombatStackLayer
+  let emptied := { s with layerMeta := s.layerMeta.erase id.n }
+  cases s.obj? id with
+  | none => exact ⟨rfl, rfl, rfl⟩
+  | some obj =>
+    dsimp only
+    split
+    · cases hm : moveRuleObj emptied id (.player obj.owner .graveyard) .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some pair =>
+        obtain ⟨moved, newId⟩ := pair
+        exact moveObj_turn_tournament_result (s := emptied) (s' := moved) hm
+    · exact removeNonPhysObj_turn_tournament_result emptied id
+
+private theorem clearCombatStack_ttr (layers : List ObjId) (s : GameState) :
+    (clearCombatStack layers s).1.turn = s.turn ∧
+    (clearCombatStack layers s).1.tournament = s.tournament ∧
+    (clearCombatStack layers s).1.result = s.result := by
+  induction layers generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons id rest ih =>
+    obtain ⟨ht, hc, hr⟩ := clearCombatStackLayer_ttr s id
+    obtain ⟨ht', hc', hr'⟩ := ih (clearCombatStackLayer s id).1
+    exact ⟨ht'.trans ht, hc'.trans hc, hr'.trans hr⟩
+
+private theorem beginCombatClose_ttr (s : GameState) (chain : CombatChain)
+    (triggers : List (PendingTrigger × Bool)) (rest : List Frame) :
+    (beginCombatClose s chain triggers rest).1.turn = s.turn ∧
+    (beginCombatClose s chain triggers rest).1.tournament = s.tournament ∧
+    (beginCombatClose s chain triggers rest).1.result = s.result := by
+  let layers := (s.zone .stack).filter (isCombatLayerToClear s)
+  let started : GameState := { s with
+      combat := some { chain with step := .close }
+      delayedTriggers := s.delayedTriggers.filter (fun trigger => trigger.watch != DelayedTriggerWatch.combatClose) }
+  let cleared := clearCombatStack layers started
+  have hc := clearCombatStack_ttr layers started
+  let ready := queueCardTriggers cleared.1 triggers
+  have hq := queueArenaDepartures_fields s ready cleared.2
+  exact ⟨hq.1.trans hc.1, hq.2.1.trans hc.2.1, hq.2.2.trans hc.2.2⟩
+
+set_option maxHeartbeats 1000000 in
+private theorem finishCombatClose_ttr (s : GameState) (rest : List Frame) :
+    (finishCombatClose s rest).1.turn = s.turn ∧
+    (finishCombatClose s rest).1.tournament = s.tournament ∧
+    ((finishCombatClose s rest).1.result = none → s.result = none) := by
+  have hc : (closeCombatChainStep s).1.turn = s.turn ∧ (closeCombatChainStep s).1.tournament = s.tournament ∧
+      (closeCombatChainStep s).1.result = s.result :=
+    closeChainList_turn_tournament_result s (s.zone .combatChain)
+  unfold finishCombatClose
+  generalize closeCombatChainStep s = outcome at hc ⊢
+  rcases outcome with ⟨closed, events⟩
+  dsimp only at hc ⊢
+  have hg := processGameStateWithDeaths_ttr (queueArenaDepartures s closed events)
+  dsimp only at hg
+  generalize processGameStateWithDeaths (queueArenaDepartures s closed events) = ready at hg ⊢
+  have hq := queueArenaDepartures_fields s closed events
+  exact ⟨hg.1.trans (hq.1.trans hc.1), hg.2.1.trans (hq.2.1.trans hc.2.1),
+    fun hr => hc.2.2.symm.trans (hq.2.2.symm.trans (hg.2.2 hr))⟩
+
+set_option maxHeartbeats 4600000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
 `turn` by 1 while decrementing `timeLimitTurnsLeft` by 1, preserving `turn + k ≤ deadline` (TRP 4). -/
@@ -1105,16 +1201,20 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
       exact timeLimitBounded_of_eq hb rfl rfl id
-    | some _ =>
+    | some link =>
       rw [hact] at h; dsimp only at h
       split at h
-      · let closed := applyPhantasmClose s
-        let queued := queueArenaDepartures s closed.1 closed.2
-        have hph_ttr : queued.turn = s.turn ∧ queued.tournament = s.tournament ∧
-            queued.result = s.result := applyPhantasmClose_ttr s
-        simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-        exact timeLimitBounded_processGameStateWithDeaths (s1 := queued) hb hph_ttr.1 hph_ttr.2.1
-          (fun hr => hph_ttr.2.2 ▸ hr) _
+      · simp only [Option.bind_some] at h
+        cases ha : link.attack with
+        | none =>
+          simp only [ha, Option.map_none, Option.getD_none, Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          exact timeLimitBounded_of_eq hb rfl rfl id
+        | some attackId =>
+          simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          obtain ⟨ht, hc, hr⟩ := destroyObjToGraveyard_ttr s attackId
+          exact timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he)
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
   · -- combatStep .damage
@@ -1147,11 +1247,13 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
           obtain ⟨ht, htn, hr⟩ := httr
           let queued := queueArenaDepartures s settled events
+          have hqueued := queueArenaDepartures_fields s settled events
           obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId
             ((events.reverse.findSome? fun
               | .damageDealt _ .physical n => some n
               | _ => none).getD 0) rest
-          exact timeLimitBounded_of_eq hb (ht'.trans ht) (htn'.trans htn) (hr ∘ hr')
+          exact timeLimitBounded_of_eq hb (ht'.trans (hqueued.1.trans ht))
+            (htn'.trans (hqueued.2.1.trans htn)) (fun hn => hr (hqueued.2.2.symm.trans (hr' hn)))
   · -- combatStep .resolution
     dsimp only at h
     split at h
@@ -1163,20 +1265,25 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- combatStep .close
-    cases hcc : closeCombatChainStep s with
-    | mk s1 es1 =>
-      have hc1 : s1.turn = s.turn ∧ s1.tournament = s.tournament ∧ s1.result = s.result := by
-        unfold closeCombatChainStep at hcc
-        have hcl := closeChainList_turn_tournament_result s (s.zone .combatChain)
-        simp only [Prod.mk.injEq] at hcc
-        obtain ⟨rfl, -⟩ := hcc
-        exact hcl
-      rw [hcc] at h; dsimp only at h
-      simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      let queued := queueArenaDepartures s s1 es1
-      have hg := processGameStateWithDeaths_ttr queued
-      exact timeLimitBounded_of_eq hb (hg.1.trans hc1.1) (hg.2.1.trans hc1.2.1)
-        (fun hr => hc1.2.2 ▸ hg.2.2 hr)
+    dsimp only at h
+    split at h
+    · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
+      obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
+      exact timeLimitBounded_of_eq hb ht hc hr
+    · split at h
+      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+        exact timeLimitBounded_of_eq hb rfl rfl id
+      · split at h
+        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
+          obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
+          exact timeLimitBounded_of_eq hb ht hc hr
+        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
+          obtain ⟨ht, hc, hr⟩ := beginCombatClose_ttr s _ _ _
+          exact timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he)
+  · -- finishCombatClose
+    simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
+    obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
+    exact timeLimitBounded_of_eq hb ht hc hr
   · -- gameStateProcess
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     have hg := processGameStateWithDeaths_ttr s
@@ -1302,7 +1409,9 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     let discarded := discardManyObjs s p [id]
     let queued := queueRuleEventTriggers discarded.1 discarded.2 (before := some s)
     have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFace? id)
-    exact ⟨paid.1.trans ht, paid.2.1.trans htn, paid.2.2.trans hr⟩
+    have hq := queueRuleEventTriggers_fields discarded.1 discarded.2 (before := some s)
+    exact ⟨paid.1.trans (hq.1.trans ht), paid.2.1.trans (hq.2.1.trans htn),
+      paid.2.2.trans (hq.2.2.trans hr)⟩
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with
@@ -1349,8 +1458,14 @@ private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected
   let counted := applySelectionEntryCounter moved.1 moved.2 search
   obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr destination position false movers s
   obtain ⟨ht', htour', hr'⟩ := applySelectionEntryCounter_ttr moved.1 moved.2 search
-  change counted.turn = s.turn ∧ counted.tournament = s.tournament ∧ counted.result = s.result
-  exact ⟨ht'.trans ht, htour'.trans htour, hr'.trans hr⟩
+  unfold confirmShuffleCards
+  have preserveFinish (board : GameState) (events : List Event) :
+      let finished := (finishShuffleSelection s board events p selected drawSame search rest).1
+      finished.turn = board.turn ∧ finished.tournament = board.tournament ∧ finished.result = board.result := by
+    unfold finishShuffleSelection queueRuleEventTriggers
+    exact ⟨rfl, rfl, rfl⟩
+  obtain ⟨hTurn, hTournament, hResult⟩ := preserveFinish counted moved.2
+  exact ⟨hTurn.trans (ht'.trans ht), hTournament.trans (htour'.trans htour), hResult.trans (hr'.trans hr)⟩
 
 private theorem stackPendingTrigger_turn_tournament_result
     {s s' : GameState} {p : PlayerId} {trig : PendingTrigger} {hero : Option PlayerId}
@@ -1369,7 +1484,7 @@ private theorem stackPendingTrigger_turn_tournament_result
     obtain ⟨hturn, htournament, hresult⟩ := addObject_turn_tournament_result ha
     exact ⟨hturn, htournament, hresult⟩
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 2600000 in
 /-- Helper: `applyFrame` preserves `turn`, `tournament`, and `result`. -/
 theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : List Event}
     (h : applyFrame s a = some (s', es)) :
@@ -1607,8 +1722,12 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
       · rename_i p _ _ selected _ _ _ id _ _ _ _ _
         have ht := discardManyObjs_ttr p ((id :: selected).reverse) s
         dsimp only at h
-        cases h
-        exact ⟨ht.1, ht.2.1, ht.2.2⟩
+        generalize discardManyObjs s p (id :: selected).reverse = outcome at h ht
+        rcases outcome with ⟨discarded, events⟩
+        have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+        rw [← heq]
+        have hq := queueRuleEventTriggers_fields discarded events
+        exact ⟨hq.1.trans ht.1, hq.2.1.trans ht.2.1, hq.2.2.trans ht.2.2⟩
       · cases h
         exact ⟨rfl, rfl, rfl⟩
     · cases h

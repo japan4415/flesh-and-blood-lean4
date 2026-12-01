@@ -97,9 +97,31 @@ def TCC_038_R : CardDef :=
 def TCC_043_Y : CardDef :=
   { guardianPrep TCC_043_Y_meta 4 true with status := .full }
 
+/-- Final Act adds twice the number of cards in pitch when its attack trigger resolves. -/
+def TCC_057_R : CardDef :=
+  { WTR.draftCard TCC_057_R_meta [.triggered .onAttack false none none {
+    body := .grant .self_ (.addPower (.allPitchCardsTimes 2)) .thisChainLink }] with status := .full }
+
+/-- Offer a defending player three resources for one defense per opposing hero. -/
+def crowdControl (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .mayPayResources .controller 3
+      (.grant .self_ (.addDefense .opposingHeroCount) .thisChainLink) }]
+
+/-- Crowd Control, red. -/
+def TCC_060_R : CardDef := { crowdControl TCC_060_R_meta with status := .full }
+
+/-- Crowd Control, yellow. -/
+def TCC_063_Y : CardDef := { crowdControl TCC_063_Y_meta with status := .full }
+
+/-- Crowd Control, blue. -/
+def TCC_076_B : CardDef := { crowdControl TCC_076_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
+  TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
+  TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
+  TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
   TCC_082, TCC_098_Y, TCC_102_B, TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
 
 /-- Logical cards first printed in Round the Table. -/

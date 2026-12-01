@@ -206,7 +206,7 @@ def damageAttackTarget (s : GameState) (tgt : AttackTarget) (dmg : Nat) :
   | .hero p =>
     if dmg = 0 then (s, [])
     else
-      let s1 := checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat dmg))
+      let s1 := checkHeroDefeat (s.loseLife p dmg)
       (s1, [.damageDealt p .physical dmg])
   | .ally aid =>
     if dmg = 0 then (s, [])
@@ -231,12 +231,12 @@ theorem damageAttackTarget_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    · have hwf1 : (s.setLife p (s.lifeOf p - Int.ofNat dmg)).WF :=
+    · have hwf1 : (s.loseLife p dmg).WF :=
         GameState.WF.congr hwf rfl rfl rfl rfl
-      have hok1 : (s.setLife p (s.lifeOf p - Int.ofNat dmg)).OwnerOk :=
+      have hok1 : (s.loseLife p dmg).OwnerOk :=
         GameState.OwnerOk.congr hok rfl rfl
-      have hm : (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat dmg))).config = s.config ∧
-          (checkHeroDefeat (s.setLife p (s.lifeOf p - Int.ofNat dmg))).playRollback = s.playRollback := by
+      have hm : (checkHeroDefeat (s.loseLife p dmg)).config = s.config ∧
+          (checkHeroDefeat (s.loseLife p dmg)).playRollback = s.playRollback := by
         unfold checkHeroDefeat
         split
         · exact ⟨rfl, rfl⟩

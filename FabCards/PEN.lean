@@ -241,10 +241,51 @@ def PEN_116_B : CardDef := { painfulPremonition PEN_116_B_meta 1 with status := 
 def PEN_022_Y : CardDef :=
   { SUP.resolvingTokenPayment PEN_022_Y_meta .onDefend WTR.WTR_075.id with status := .full }
 
+/-- Count all live defenders with at least six power. -/
+def powerOfMakeBelieve (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.addPowerPerDefenderWithPower 6 1)]
+
+/-- Create a Spectral Shield when this attacking or defending card leaves the arena. -/
+def shimmeringSpecter (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onLeaveArena false none (some .sourceAttackingOrDefending) {
+    body := .prim (.createToken .controller MON.MON_104.id 1) }]
+
+/-- Power of Make Believe, red. -/
+def PEN_130_R : CardDef := { powerOfMakeBelieve PEN_130_R_meta with status := .full }
+
+/-- Power of Make Believe, yellow. -/
+def PEN_131_Y : CardDef := { powerOfMakeBelieve PEN_131_Y_meta with status := .full }
+
+/-- Power of Make Believe, blue. -/
+def PEN_132_B : CardDef := { powerOfMakeBelieve PEN_132_B_meta with status := .full }
+
+/-- Shimmering Specter, red. -/
+def PEN_133_R : CardDef := { shimmeringSpecter PEN_133_R_meta with status := .full }
+
+/-- Shimmering Specter, yellow. -/
+def PEN_134_Y : CardDef := { shimmeringSpecter PEN_134_Y_meta with status := .full }
+
+/-- Shimmering Specter, blue. -/
+def PEN_135_B : CardDef := { shimmeringSpecter PEN_135_B_meta with status := .full }
+
 /-- Grimoire of Fellingsong pays a resource and sacrifices itself for a Runechant. -/
 def PEN_092 : CardDef :=
   { WTR.draftCard PEN_092_meta [.activated .instant false { resources := 1 }
     [{ cost := .destroySelf }] none false { body := .prim (.createToken .controller ARC.ARC_112.id 1) }] with status := .full }
+
+/-- Add one resource to card plays for the rest of the turn. -/
+def hyperInflation (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .prim (.taxCardPlaysThisTurn 1) }]
+
+/-- Hyper Inflation, red. -/
+def PEN_282_R : CardDef := { hyperInflation PEN_282_R_meta with status := .full }
+
+/-- Hyper Inflation, yellow. -/
+def PEN_283_Y : CardDef := { hyperInflation PEN_283_Y_meta with status := .full }
+
+/-- Hyper Inflation, blue. -/
+def PEN_284_B : CardDef := { hyperInflation PEN_284_B_meta with status := .full }
 
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
@@ -252,6 +293,8 @@ def penCards : List CardDef :=
   PEN_092,
   PEN_022_Y,
     PEN_114_R, PEN_115_Y, PEN_116_B,
+  PEN_130_R, PEN_131_Y, PEN_132_B, PEN_133_R, PEN_134_Y, PEN_135_B,
+  PEN_282_R, PEN_283_Y, PEN_284_B,
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,

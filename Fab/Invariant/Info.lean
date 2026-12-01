@@ -97,6 +97,8 @@ structure PlayerView where
   weaponHitsThisTurn : List ObjId
   /-- Public arcane damage events from the current turn. -/
   arcaneDamageThisTurn : List ArcaneDamage
+  /-- Heroes whose public life total decreased during the current turn. -/
+  lifeLostThisTurn : List PlayerId
   /-- Tournament clock & ID offer state. -/
   tournament : TournamentState
   /-- Pending continuation frames, with other players' private selections masked. -/
@@ -139,6 +141,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     combat := s.combat
     weaponHitsThisTurn := s.weaponHitsThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
+    lifeLostThisTurn := s.lifeLostThisTurn
     sharpenedThisTurn := s.sharpenedThisTurn
     chargedThisTurn := s.chargedThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
@@ -1018,7 +1021,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
           | chanceFirstPlayer | revealLoadouts | chanceShuffle _ | openingDraws | draw _ _
           | beginTurn | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _
           | payRandomDiscard _ _ _ _ _
-          | resolveStack | finishResolve _ | combatStep _ _ | gameStateProcess | run _ _ _ _ _
+          | resolveStack | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _
           | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
           | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers => rfl
       · -- concedeActions

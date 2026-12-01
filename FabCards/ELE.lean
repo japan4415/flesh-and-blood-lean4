@@ -629,10 +629,42 @@ def ELE_203 : CardDef :=
   { WTR.draftCard ELE_203_meta [.triggered .onDefend false none none {
     body := .mayPayResources .controller 1 (.grant .self_ (.addDefense (.const 1)) .thisTurn) }] with status := .full }
 
+/-- Return the attack to the bottom of its owner's deck if played from arsenal. -/
+def evergreen (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onChainClose false none none {
+    body := .ifThen .playedFromArsenal (.prim (.moveCard .self_ .deck .bottom true)) .nop }]
+
+/-- Evergreen, red. -/
+def ELE_119_R : CardDef := { evergreen ELE_119_R_meta with status := .full }
+
+/-- Evergreen, yellow. -/
+def ELE_120_Y : CardDef := { evergreen ELE_120_Y_meta with status := .full }
+
+/-- Evergreen, blue. -/
+def ELE_121_B : CardDef := { evergreen ELE_121_B_meta with status := .full }
+
+/-- Offer the targeted hero a payment instead of discarding one of their cards. -/
+def wintersBite (base : CardDef) (cost : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }],
+    body := .unlessPayResources (.ownerOfSlot 0) cost
+      (.prim (.discardChoice (.ownerOfSlot 0) .any (.const 1))) })
+
+/-- Winter's Bite, red. -/
+def ELE_169_R : CardDef := { wintersBite ELE_169_R_meta 3 with status := .full }
+
+/-- Winter's Bite, yellow. -/
+def ELE_170_Y : CardDef := { wintersBite ELE_170_Y_meta 2 with status := .full }
+
+/-- Winter's Bite, blue. -/
+def ELE_171_B : CardDef := { wintersBite ELE_171_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
   ELE_203,
+  ELE_119_R, ELE_120_Y, ELE_121_B,
+  ELE_169_R, ELE_170_Y, ELE_171_B,
   ELE_103_R, ELE_104_Y, ELE_105_B, ELE_122_R, ELE_123_Y, ELE_124_B, ELE_154_R, ELE_155_Y, ELE_156_B, ELE_180_R, ELE_181_Y, ELE_182_B, ELE_005_R, ELE_038_R, ELE_039_Y, ELE_040_B, ELE_091_Y, ELE_092_R,
    ELE_013_R, ELE_014_Y, ELE_015_B, ELE_019_R, ELE_020_Y, ELE_021_B, ELE_079_R, ELE_080_Y, ELE_081_B,
   ELE_025_R, ELE_026_Y, ELE_027_B, ELE_028_R, ELE_029_Y, ELE_030_B,

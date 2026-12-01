@@ -29,7 +29,8 @@ def ObjRef.wfBool (numSlots : Nat) (env : List VarId) : ObjRef → Bool
 /-- Check whether a `NumExpr` references only bound variables in `env`, and uses `xValue` only
 when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
-  | .const _ => true
+  | .const _ | .heroesWithLifeLossThisTurn
+  | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount => true
   | .xValue => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage => true
   | .varVal v => env.contains v
@@ -95,6 +96,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
+  | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash opposing _ => opposing.wfBool numSlots
@@ -103,7 +105,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
   | .equipSelfFromGraveyard => true
-  | .taxOpposingPaymentsThisTurn amount => decide (0 < amount)
+  | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
   | .untapSelected .. => false
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
@@ -199,6 +201,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindRevealTopCount p _ _ bindVar cont | .bindBanishTopCount p _ _ bindVar cont
   | .bindRevealTopPitch p bindVar cont _ =>
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX
+  | .onCombatClose body
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise =>
@@ -251,7 +254,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true
   | .cantDrawCards | .cantGainLife | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
-  | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _ => true
+  | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
+  | .addPowerPerDefenderWithPower _ _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true
 

@@ -389,6 +389,8 @@ inductive Prim where
   | crowdRespond (audience : CrowdAudience) (response : CrowdResponse)
   /-- Increase every opposing hero's card and ability payments until this turn ends. -/
   | taxOpposingPaymentsThisTurn (amount : Nat)
+  /-- Add to the resources all living players pay to play cards this turn. -/
+  | taxCardPlaysThisTurn (amount : Nat)
   /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
   | equipSelfFromGraveyard
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
@@ -542,6 +544,8 @@ inductive Prim where
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
   | banishTopDeckForEachHero (count : Nat)
+  /-- Each living hero who lost life this turn banishes one card from the indicated zone. -/
+  | banishFromHeroesWithLifeLoss (zone : ZoneRef)
   /-- Banish up to `n` cards matching `f` from player `p`'s graveyard (MON: Levia / Shadow Brute) (CR 3.3). -/
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
@@ -649,6 +653,8 @@ inductive Effect where
       (fallbackPitch : Option Nat := none)
   /-- Trigger this body each time the controller boosts later in the same turn (CR 6.6.3, 8.3.9). -/
   | onBoostThisTurn (body : Effect)
+  /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
+  | onCombatClose (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
   /-- Resolve once when the controller next plays a matching card from banishment this turn. -/
@@ -781,6 +787,8 @@ inductive ContinuousMod where
   | addPaymentCost (amount : Nat)
   /-- Add this much power per live non-equipment defender on the same attack. -/
   | addPowerPerNonEquipmentDefender (amount : Int)
+  /-- Add power for every live defender with at least the specified effective power. -/
+  | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
   | forbidEquipmentDefenseOnAttack
   /-- Restrict the number of defending cards whose type is not Block. -/
@@ -803,6 +811,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (bindSequence effects).map .seq
+  | .unlessPayResources (.ownerOfSlot 0) amount otherwise =>
+    some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero).getD otherwise))
   | .ifThen condition body .nop =>
     (body.bindHeroTarget hero).map (fun bound => .ifThen condition bound .nop)
   | .ifThen condition .nop body =>
@@ -817,6 +827,8 @@ where
   | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
   | .markHero (.ownerOfSlot 0) => some (.markHero (.seated hero))
   | .gainLife (.ownerOfSlot 0) amount => some (.gainLife (.seated hero) amount)
+  | .discardChoice (.ownerOfSlot 0) filter amount =>
+    some (.discardChoice (.seated hero) filter amount)
   | .createToken (.ownerOfSlot 0) token count =>
     some (.createToken (.seated hero) token count)
   | .dealDamage kind (.ownerOfSlot 0) amount =>

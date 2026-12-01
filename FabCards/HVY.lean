@@ -420,8 +420,14 @@ def HVY_181_R : CardDef :=
     body := .ifThen (.controlledPermanentCountGe { nameIn := ["Vigor"] } 1)
       (.prim (.gainLife .controller (.const 1))) .nop }] with status := .full }
 
+/-- Tenacity rewards the defending cards still present on the chain. -/
+def HVY_211_Y : CardDef :=
+  { WTR.draftCard HVY_211_Y_meta [.triggered .onAttack false none none {
+    body := .grant .self_ (.addPower .defendingCardsOnChain) .thisChainLink }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  HVY_211_Y,
   HVY_181_R,
   HVY_049, HVY_198,
   HVY_146_R, HVY_147_Y, HVY_148_B, HVY_166_R, HVY_167_Y, HVY_168_B,

@@ -226,6 +226,12 @@ public import FabTest.ResolvingResourceOfferSimulations
 public import FabTest.StandardEffectFamiliesSimulations
 public import FabTest.TemporaryDefensiveAuraSimulations
 public import FabTest.TriggeredLivingTargetSimulations
+public import FabTest.CombatCloseRuleSimulations
+public import FabTest.DelayedCombatCloseSimulations
+public import FabTest.LifeLossOnCloseSimulations
+public import FabTest.MirageStateSimulations
+public import FabTest.PublicCountEffectSimulations
+public import FabTest.TargetedPaymentsAndTurnTaxSimulations
 public import FabTest.MysticChakraSimulations
 public import FabTest.OmensTokenEffectSimulations
 public import FabTest.PrintedActivationTriggerSimulations

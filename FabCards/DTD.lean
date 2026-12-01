@@ -193,8 +193,53 @@ def DTD_073_Y : CardDef :=
 def DTD_074_B : CardDef :=
   { chargeOfLightBrigade DTD_074_B_meta 1 with status := .full }
 
+/-- Resolve the printed reward from the life-loss history when the combat chain closes. -/
+def lifeLossOnClose (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onChainClose false none none { body }]
+
+/-- Widespread Annihilation. -/
+def DTD_137_B : CardDef :=
+  { lifeLossOnClose DTD_137_B_meta (.prim (.banishFromHeroesWithLifeLoss .hand)) with status := .full }
+
+/-- Widespread Destruction. -/
+def DTD_138_Y : CardDef :=
+  { lifeLossOnClose DTD_138_Y_meta (.prim (.banishFromHeroesWithLifeLoss .arsenal)) with status := .full }
+
+/-- Widespread Ruin. -/
+def DTD_139_R : CardDef :=
+  { lifeLossOnClose DTD_139_R_meta (.prim (.banishFromHeroesWithLifeLoss .deck)) with status := .full }
+
+/-- Deathly Delight, red. -/
+def DTD_143_R : CardDef :=
+  { lifeLossOnClose DTD_143_R_meta (.prim (.gainLife .controller .heroesWithLifeLossThisTurn)) with status := .full }
+
+/-- Deathly Delight, yellow. -/
+def DTD_144_Y : CardDef :=
+  { lifeLossOnClose DTD_144_Y_meta (.prim (.gainLife .controller .heroesWithLifeLossThisTurn)) with status := .full }
+
+/-- Deathly Delight, blue. -/
+def DTD_145_B : CardDef :=
+  { lifeLossOnClose DTD_145_B_meta (.prim (.gainLife .controller .heroesWithLifeLossThisTurn)) with status := .full }
+
+/-- Deathly Wail, red. -/
+def DTD_146_R : CardDef :=
+  { lifeLossOnClose DTD_146_R_meta (.prim (.createTokenAmount .controller ARC.ARC_112.id .heroesWithLifeLossThisTurn)) with status := .full }
+
+/-- Deathly Wail, yellow. -/
+def DTD_147_Y : CardDef :=
+  { lifeLossOnClose DTD_147_Y_meta (.prim (.createTokenAmount .controller ARC.ARC_112.id .heroesWithLifeLossThisTurn)) with status := .full }
+
+/-- Deathly Wail, blue. -/
+def DTD_148_B : CardDef :=
+  { lifeLossOnClose DTD_148_B_meta (.prim (.createTokenAmount .controller ARC.ARC_112.id .heroesWithLifeLossThisTurn)) with status := .full }
+
+/-- Flicker Trick defends with Mirage. -/
+def DTD_218_R : CardDef := { DTD_218_R_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_137_B, DTD_138_Y, DTD_139_R, DTD_143_R, DTD_144_Y, DTD_145_B, DTD_146_R, DTD_147_Y, DTD_148_B,
+  DTD_218_R,
   DTD_072_R, DTD_073_Y, DTD_074_B,
   DTD_048_Y, DTD_049_Y, DTD_050_Y,
   DTD_057_R, DTD_058_Y, DTD_059_B,
