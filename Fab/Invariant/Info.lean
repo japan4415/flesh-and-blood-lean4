@@ -230,6 +230,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- The choice to reserve a hand card on top of the deck agrees. -/
   topDeckAdditionalCostForPlay : s1.topDeckAdditionalCostForPlay = s2.topDeckAdditionalCostForPlay
   /-- The observer's own reserved activation selections remain their private information. -/
   ownReservedActivationCard : selectedActivationBottomCard s1 p = selectedActivationBottomCard s2 p
@@ -283,6 +284,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   arcaneDamageThisTurn : s1.arcaneDamageThisTurn = s2.arcaneDamageThisTurn
   /-- The same heroes have been dealt damage by the same controllers so far this turn. -/
   heroDamageThisTurn : s1.heroDamageThisTurn = s2.heroDamageThisTurn
+  /-- Players who dealt or received physical damage this turn agree. -/
   physicalDamageParticipantsThisTurn : s1.physicalDamageParticipantsThisTurn = s2.physicalDamageParticipantsThisTurn
   /-- Same public history of Sharpen effects. -/
   sharpenedThisTurn : s1.sharpenedThisTurn = s2.sharpenedThisTurn
