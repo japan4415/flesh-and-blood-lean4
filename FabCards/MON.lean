@@ -1151,6 +1151,74 @@ def MON_155 : CardDef := { WTR.draftCard MON_155_meta [
   .triggered .onHitHero false none none { body := .prim (.dealDamage .arcane .defendingHero (.const 1)) } ]
   with status := .full }
 
+/-- Both Levia heroes share the same end-phase protection. -/
+def leviaDebtProtection : List Ability :=
+  [.static_ (some .banishedSixPowerThisTurn) .self_ (.loseOwnedKeywordAtEndPhase .bloodDebt)]
+
+/-- Levia, Shadowborn Abomination. -/
+def MON_119 : CardDef := { WTR.draftCard MON_119_meta leviaDebtProtection with status := .full }
+
+/-- Levia, young. -/
+def MON_120 : CardDef := { WTR.draftCard MON_120_meta leviaDebtProtection with status := .full }
+
+/-- Hooves of the Shadowbeast can be destroyed to gain an action point. -/
+def MON_122 : CardDef := { WTR.draftCard MON_122_meta [
+  .triggered (.onCardEnteredBanishedAtPower 6) false none none {
+    body := .may (.destroyThen .self_ (.prim (.gainAP .controller (.const 1)))) .nop } ]
+  with status := .full }
+
+/-- Draw, randomly discard from hand, and reward a discard of at least six power. -/
+def drawAndDiscardForSix (reward : Effect) : Effect := .seqL [
+  .prim (.draw .controller (.const 1)),
+  .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
+  .discardTopOfHand .controller WTR.power6Filter reward .nop ]
+
+/-- Install the draw and random discard as an attack trigger. -/
+def drawDiscardAttack (base : CardDef) (reward : Effect) (abilities : List Ability := []) : CardDef :=
+  WTR.draftCard base (.triggered .onAttack false none none { body := drawAndDiscardForSix reward } :: abilities)
+
+/-- Shadow of Blasmophet searches its controller's deck for a Blood Debt card. -/
+def MON_125_R : CardDef := { drawDiscardAttack MON_125_R_meta
+  (.prim (.searchDeck .controller { keywords := [.bloodDebt] } (some 1) .banished false none))
+  with status := .full }
+
+/-- Deadwood Rumbler banishes a card chosen from any graveyard. -/
+def deadwoodRumbler (base : CardDef) : CardDef :=
+  drawDiscardAttack base (.prim .banishChosenGraveyardCard)
+
+/-- Deadwood Rumbler, red. -/
+def MON_138_R : CardDef := { deadwoodRumbler MON_138_R_meta with status := .full }
+
+/-- Deadwood Rumbler, yellow. -/
+def MON_139_Y : CardDef := { deadwoodRumbler MON_139_Y_meta with status := .full }
+
+/-- Deadwood Rumbler, blue. -/
+def MON_140_B : CardDef := { deadwoodRumbler MON_140_B_meta with status := .full }
+
+/-- Ravenous Meataxe can gain two power for the turn on attack. -/
+def MON_221 : CardDef := { drawDiscardAttack MON_221_meta
+  (.grant .self_ (.addPower (.const 2)) .thisTurn) [WTR.weaponAttackAbility 2] with status := .full }
+
+/-- Tear Limb from Limb gives the next Brute attack action a bonus equal to its base power. -/
+def MON_222_B : CardDef :=
+  let bruteAttack := { CardFilter.attackAction with supertypes := [.class_ .brute] }
+  let bonus := Effect.grant (.nextCardPlayed bruteAttack) .nextPlayedCardPowerFromBase .thisTurn
+  { WTR.draftCard MON_222_B_meta [] (some { body := drawAndDiscardForSix bonus }) with status := .full }
+
+/-- Pulping can gain Dominate on attack and has Go Again until two non-equipment cards defend it. -/
+def pulping (base : CardDef) : CardDef :=
+  drawDiscardAttack base (.grant .self_ (.grantKeyword .dominate) .thisChainLink) [
+    .static_ (some (.defendedByFewerNonEquip 2)) .self_ (.grantKeyword .goAgain) ]
+
+/-- Pulping, red. -/
+def MON_223_R : CardDef := { pulping MON_223_R_meta with status := .full }
+
+/-- Pulping, yellow. -/
+def MON_224_Y : CardDef := { pulping MON_224_Y_meta with status := .full }
+
+/-- Pulping, blue. -/
+def MON_225_B : CardDef := { pulping MON_225_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -1166,7 +1234,8 @@ def overrides : List CardDef :=
   MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_230, MON_238, MON_239,
   MON_246_R, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
-  MON_121, MON_123_Y, MON_155,
+  MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
+  MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,

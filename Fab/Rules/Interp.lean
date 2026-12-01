@@ -2609,6 +2609,9 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
             | .allAttacks _ => effect :: rest
             | _ => spent
           (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), remaining)
+        | .nextPlayedCardPowerFromBase =>
+          let base := ((s.characteristics layerId).bind (·.basePower)).getD 0
+          (layer.addAttackPower (powerDelta base) (effect.isOwnOrReaction layerId), spent)
         | .addPowerIfFewerDefenders limit bonus =>
           ({ layer with attackPowerForFewerDefenders := (limit, bonus, effect.isOwnOrReaction layerId) ::
               layer.attackPowerForFewerDefenders }, rest)
@@ -4178,6 +4181,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       searchesDeck := false
       banishingPlayer := some ctrl }
     (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some choice)])
+  | .banishChosenGraveyardCard =>
+    let cards := (allPlayers s.playerCount).flatMap fun player =>
+      (s.zone (.player player .graveyard)).filter fun id => (s.obj? id).any (!·.faceDown)
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .banished
+      reveal := false
+      mayFail := false
+      shuffleAfter := false
+      searchesDeck := false
+      banishingPlayer := some ctrl }
+    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 cards [] false (some choice)])
   | .banishAttackAndDefendingCards link =>
     let (after, events) := banishManyObjs s ctrl false (attackAndDefendingCards s src link)
     (after, events, [])
@@ -4871,7 +4885,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                hp, hmeta.1, hmeta.2⟩
   | banishFromSoul pref n =>
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
-  | banishChosenSoulCard _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | banishChosenSoulCard _ _ | banishChosenGraveyardCard => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishCardToPlay ref =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishUntilPowerOrDefeat minimum =>
@@ -5494,7 +5508,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := banishManyObjs_ttr (evalPlayerRef s ctrl pref) false
       ((s.zone (.player (evalPlayerRef s ctrl pref) .soul)).take n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishChosenSoulCard _ _ => exact ⟨rfl, rfl, id⟩
+  | banishChosenSoulCard _ _ | banishChosenGraveyardCard => exact ⟨rfl, rfl, id⟩
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -5736,6 +5750,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         match scope with
         | .nextCardPlayed _ => some (.setBasePower power)
         | _ => none
+      | .nextPlayedCardPowerFromBase =>
+        match scope with
+        | .nextCardPlayed _ => some .nextPlayedCardPowerFromBase
+        | _ => none
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
       | .nonBlockDefenseLimit maximum =>
@@ -5785,6 +5803,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .grantKeyword _
         | .nextCardPlayed filter, .grantAttackAbility _
         | .nextCardPlayed filter, .nextPlayedCardSupertype _
+        | .nextCardPlayed filter, .nextPlayedCardPowerFromBase
         | .nextCardPlayed filter, .setBasePower _ => .nextAttackCard filter
         | .nextAttackWithCost kind, .addPower _
         | .nextAttackWithCost kind, .grantKeyword _ => .nextAttackWithCost kind
@@ -6039,10 +6058,16 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .discardTopOfHand pref filter ifMatches otherwise :: more =>
     let player := evalPlayerRef s ctrl pref
-    let (discarded, events) := discardManyObjs s player ((s.zone (.player player .hand)).take 1)
-    let matched := events.any fun
-      | .discarded _ id => (discarded.objectFace? id).any (cardFaceMatches filter)
-      | _ => false
+    let hand := s.zone (.player player .hand)
+    let (discarded, events) := discardManyObjs s player (hand.take 1)
+    let matched := events.any (fun | .discarded _ _ => true | _ => false) &&
+      hand.head?.any fun id =>
+        match s.objectFace? id, s.characteristics id with
+        | some face, some live => cardFaceMatches filter { face with
+            name := live.name, types := live.types, subtypes := live.subtypes,
+            supertypes := live.supertypes, keywords := live.keywords,
+            power := live.power, cost := live.cost, color := live.color, defense := live.baseDefense }
+        | _, _ => false
     let next := if matched then ifMatches else otherwise
     ({ discarded with pending := .run ctrl src fromArsenal env (next :: more) :: rest }, events)
   | .discardChosen pref eligible classify ifMatches otherwise :: more =>

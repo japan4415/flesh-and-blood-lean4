@@ -221,6 +221,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ => p.wfBool numSlots
   | .banishChosenSoulCard p _ => p.wfBool numSlots
+  | .banishChosenGraveyardCard => true
   | .banishTopDeck p _ _ => p.wfBool numSlots
   | .banishFromGraveyard p _ _ => p.wfBool numSlots
 
@@ -310,7 +311,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     (match cond with | none => true | some c => c.wfBool numSlots) &&
     body.wfBool numSlots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _
-  | .nextPlayedCardBasePower _ => true
+  | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _ => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities => true

@@ -290,7 +290,8 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
   · split at h
     · rename_i p _
       let movedFromHand := payHandSource s p payment.source payment.banishHandSource
-      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2,
+      change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
+        (before := some s),
         movedFromHand.2)) = some (paid, events) at h
       split at h
       · cases h
@@ -305,7 +306,8 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
         obtain ⟨hw, ho, hp, hc, hr⟩ := invariant
         have moved : StepPreserves s movedFromHand.1 :=
           ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2)
+        exact moved.trans (queueRuleEventTriggers_preserves moved.wf moved.ownerOk moved.rollbackOk movedFromHand.2
+          (before := some s))
     · split at h
       · split at h
         · split at h
@@ -1953,17 +1955,21 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- endPhaseStart
     rename_i tp rest _
-    have hbd := applyBloodDebt_inv hwf hok tp
-    cases hba : applyBloodDebt s tp with
+    let phaseState := { s with phase := .endPhase }
+    have hphase : StepPreserves s phaseState := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    have hbd := applyBloodDebt_inv hphase.wf hphase.ownerOk tp
+    change some (beginEndPhase (applyBloodDebt phaseState tp).1 tp rest, (applyBloodDebt phaseState tp).2) =
+      some (s', es) at h
+    cases hba : applyBloodDebt phaseState tp with
     | mk sBd esBd =>
       rw [hba] at h hbd
       dsimp only at h hbd
       obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hbd
-      have hperm1 : sBd.physIds.Perm s.physIds := by rw [hp1]
-      have hrb1 : sBd.RollbackOk := GameState.RollbackOk.preserve hrb hc1 hr1 hperm1
-      have hsp1 : StepPreserves s sBd := ⟨hwf1, hok1, hrb1, hperm1, hc1⟩
+      have hperm1 : sBd.physIds.Perm phaseState.physIds := by rw [hp1]
+      have hrb1 : sBd.RollbackOk := GameState.RollbackOk.preserve hphase.rollbackOk hc1 hr1 hperm1
+      have hsp1 : StepPreserves phaseState sBd := ⟨hwf1, hok1, hrb1, hperm1, hc1⟩
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact hsp1.trans (beginEndPhase_preserves hwf1 hok1 hrb1 tp rest)
+      exact hphase.trans (hsp1.trans (beginEndPhase_preserves hwf1 hok1 hrb1 tp rest))
   · -- endPhaseArsenal
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl

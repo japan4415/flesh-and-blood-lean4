@@ -36,6 +36,14 @@ def placeInHand (state : GameState) (player : PlayerId) (card : CardDef) :
 def runActions (state : GameState) (actions : List Action) : Option GameState :=
   actions.foldlM (fun current action => ((step 64 current action).toOption).map Prod.fst) state
 
+/-- Put the only queued trigger on the stack and pass priority in turn order. -/
+def resolveSingleTrigger (state : GameState) : Option GameState := do
+  let turnPlayer ← state.active
+  let [trigger] := state.pendingTriggers | none
+  let passes := if turnPlayer == payer then passBoth else passBoth.reverse
+  runActions state ([⟨.player turnPlayer, .pickTriggerStart trigger.controller⟩,
+    ⟨.player trigger.controller, .pickTrigger trigger.id⟩] ++ passes)
+
 end FabTest.CruSimulationFixtures
 
 end

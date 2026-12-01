@@ -1771,28 +1771,44 @@ def emptiedCounterTriggers (s : GameState) : Event → List (PendingTrigger × B
     | none => []
   | _ => []
 
-/-- Record the power of a banished attack as it last existed on the chain (CR 3.0.7a). -/
-def attackPowerBanishes (before after : GameState) (events : List Event) : List PlayerId :=
-  events.foldl (fun players event => match event with
-    | .moved id current .combatChain (.player owner .banished) =>
-      let attacking := before.combat.bind (fun chain => chain.links.find? (·.attack == some id))
-      let publicOrigin := (before.obj? id).any (!·.faceDown)
-      if (before.zone .combatChain).contains id &&
-          (after.obj? current).any (fun obj => obj.kind.isCard && (publicOrigin || !obj.faceDown)) &&
-          attacking.any (fun link => decide (6 ≤ linkAttackPower before link)) then
-        insertUnique owner players
-      else players
-    | _ => players) after.banishedSixPowerThisTurn
+/-- Obtain the destination owner and the card's power at the origin of a banished-zone entry (CR 3.0.7a). -/
+def banishedEntryPower (before after : GameState) (event : Event) : Option (PlayerId × Int) := do
+  let .moved id current origin (.player owner .banished) := event | none
+  let original ← before.obj? id
+  let moved ← after.obj? current
+  if !moved.kind.isCard || !publicDuringMove origin original.faceDown moved.faceDown then none else
+    let attack := if origin == .combatChain then
+        before.combat.bind (fun chain => chain.links.find? (·.attack == some id))
+      else none
+    let power ← (attack.map fun link => Int.ofNat (linkAttackPower before link)).or
+      ((before.characteristics id).bind (·.power))
+    some (owner, power)
+
+/-- Record the power of banished cards, including power modifiers on an attack's chain link. -/
+def recordBanishedEntryPowers (before after : GameState) (events : List Event) : List PlayerId :=
+  events.foldl (fun players event =>
+    match banishedEntryPower before after event with
+    | some (owner, power) => if 6 ≤ power then insertUnique owner players else players
+    | none => players) after.banishedSixPowerThisTurn
+
+/-- Collect arena abilities observing the power of a card entering their controller's banished zone. -/
+def banishedEntryPowerTriggers (before after : GameState) (event : Event) : List (PendingTrigger × Bool) :=
+  match banishedEntryPower before after event with
+  | some (owner, power) => installedCardTriggers after owner fun
+    | .onCardEnteredBanishedAtPower minimum => decide (Int.ofNat minimum ≤ power)
+    | _ => false
+  | none => []
 
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   let (names, copied) := firstDiseaseDestructionTriggers before after events
   let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
-      graveyardEntryTriggers after event ++ emptiedCounterTriggers after event))
+      graveyardEntryTriggers after event ++ emptiedCounterTriggers after event ++
+      banishedEntryPowerTriggers before after event))
   { after with
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
-    banishedSixPowerThisTurn := attackPowerBanishes before after events
+    banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
     destroyedDiseaseNamesThisTurn := names
     triggeredThisTurn := queued.triggeredThisTurn
     pendingTriggers := queued.pendingTriggers
@@ -2075,7 +2091,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let observed := { s with
     combat := combatWithDepartingAttackGoAgain prior s events
-    banishedSixPowerThisTurn := attackPowerBanishes prior s events
+    banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := auraActivity
@@ -2133,6 +2149,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event)).getD [] ++
       standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++ deckBanishTriggers s event ++
+      banishedEntryPowerTriggers prior observed event ++
       (source.map (fun origin => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   let queued := queueCombatStateTriggers queued
@@ -3573,7 +3590,7 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
     match payment.origin with
     | .player p .hand =>
       let (paid, events) := payHandSource s p payment.source payment.banishHandSource
-      if events.isEmpty then none else some (queueRuleEventTriggers paid events, events)
+      if events.isEmpty then none else some (queueRuleEventTriggers paid events (before := some s), events)
     | _ =>
       if !payment.destroySource then
         match payment.removeCounters with
@@ -5192,7 +5209,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     | [] =>
       some ({ s with pending := rest }, [])
   | .endPhaseStart tp :: rest =>
-    let debt := applyBloodDebt s tp
+    let debt := applyBloodDebt { s with phase := .endPhase } tp
     some (beginEndPhase debt.1 tp rest, debt.2)
   | .endPhaseArsenal tp :: rest =>
     let next :=

@@ -49,20 +49,9 @@ private def qualifyingEntry (state : GameState) (owner : PlayerId) (events : Lis
       owner == player && (objEffectivePower state old).any (fun power => 6 ≤ power)
     | _ => false
 
--- MON119–MON120. Bind the phase-limited continuous effect to cards the hero
--- owns. The triggering history survives the qualifying card leaving banishment.
-private def suppressDebt (state : GameState) (hero : ObjId) : GameState :=
-  if state.phase != .endPhase || !state.banishedSixPowerThisTurn.contains payer then state else
-    state.objects.toList.foldl (fun board (key, obj) =>
-      if obj.owner == payer && obj.kind.phys?.isSome then
-        addModifier board hero ⟨key⟩ (.loseKeyword .bloodDebt)
-      else board) state
-
-private def heroScenario (life power adjustment : Int) (otherOwner : Bool) : Option Bool := do
-  let hero : CardDef :=
-    { id := ⟨"simulation-debt-hero"⟩
-      front := { name := "Test debt hero", types := [.hero], life := some life
-                 intellect := some 4, subtypes := if life == 20 then [Subtype.young] else [] } }
+-- Levia checks who owns the qualifying card and remembers it after it leaves banishment.
+private def heroScenario (hero : CardDef) (power adjustment : Int) (otherOwner : Bool) : Option Bool := do
+  let life ← hero.front.life
   let debt := strike "Test debt in banishment" 5
   let qualifying := strike "Test power before a move" power 0 none false
   let (withHero, heroId) ← placeCard (table [hero, debt, qualifying] life) payer .hero hero
@@ -76,28 +65,24 @@ private def heroScenario (life power adjustment : Int) (otherOwner : Bool) : Opt
   let adjusted := addModifier setup heroId source (.addPower adjustment)
   let (banished, moved, events) ← banishOne adjusted source
   let qualifies := qualifyingEntry adjusted payer events
-  let observed := { banished with banishedSixPowerThisTurn := if qualifies then [payer] else [] }
-  let (returned, _) ← moveRuleObj observed moved (.player owner .deck) .top true
-  let withoutSuppression ← atEnd returned payer
-  let duringAction := suppressDebt returned heroId
-  let effect := suppressDebt { returned with phase := .endPhase } heroId
-  let ours ← atEnd effect payer
-  let theirs ← atEnd effect opponent
+  let (returned, _) ← moveRuleObj banished moved (.player owner .deck) .top true
+  let ours ← atEnd returned payer
+  let theirs ← atEnd returned opponent
   let cleared := { (ours.expireEffects .thisTurn) with banishedSixPowerThisTurn := [], turn := ours.turn + 2 }
   let next ← atEnd cleared payer
   let expected := !otherOwner && 6 ≤ power + adjustment
   return qualifies == expected && bloodDebtCount returned payer == 1 &&
-    (duringAction.characteristics ourDebt).any (·.keywords.contains .bloodDebt) &&
-    (duringAction.characteristics heldDebt).any (·.keywords.contains .bloodDebt) &&
-    (effect.characteristics otherDebt).any (·.keywords.contains .bloodDebt) &&
+    (returned.characteristics ourDebt).any (·.keywords.contains .bloodDebt) &&
+    (returned.characteristics heldDebt).any (·.keywords.contains .bloodDebt) &&
+    (ours.characteristics otherDebt).any (·.keywords.contains .bloodDebt) &&
     (ours.characteristics ourDebt).any (·.keywords.contains .bloodDebt) == !expected &&
     (ours.characteristics heldDebt).any (·.keywords.contains .bloodDebt) == !expected &&
-    withoutSuppression.lifeOf payer == life - 1 && ours.lifeOf payer == (if expected then life else life - 1) &&
+    ours.lifeOf payer == (if expected then life else life - 1) &&
     theirs.lifeOf opponent == 19 && next.lifeOf payer == ours.lifeOf payer - 1
 
-#guard [40, 20].all fun life =>
-  heroScenario life 6 0 false == some true && heroScenario life 5 1 false == some true &&
-  heroScenario life 6 (-1) false == some true && heroScenario life 7 0 true == some true
+#guard [FabCards.MON.MON_119, FabCards.MON.MON_120].all fun hero =>
+  heroScenario hero 6 0 false == some true && heroScenario hero 5 1 false == some true &&
+  heroScenario hero 6 (-1) false == some true && heroScenario hero 7 0 true == some true
 
 -- MON121 checks the value at resolution of the attack trigger. The rest of
 -- the weapon attack uses its native once-per-turn activation and combat frames.
@@ -149,22 +134,21 @@ private def flailScenario (count prevention : Nat) (removeBeforeResolution : Boo
 -- MON122 binds the qualifying move to an optional destruction. The same
 -- equipment can defend normally and lose one defense through Battleworn.
 private def bootsScenario (owner : PlayerId) (eligible accept activeTurn : Bool) : Option Bool := do
-  let boots : CardDef :=
-    { id := ⟨"simulation-debt-boots"⟩
-      front := { name := "Test debt boots", types := [.equipment], subtypes := [.legs],
-                 defense := some 1, keywords := [.battleworn] } }
+  let boots := FabCards.MON.MON_122
   let offering := strike "Test boots offering" (if eligible then 5 else 6)
   let (equipped, source) ← placeCard (table [boots, offering]) payer .legs boots
   let (withOffering, card) ← placeCard equipped owner .graveyard offering
   let adjusted := addModifier withOffering source card (.addPower (if eligible then 1 else -1))
-  let (banished, _, events) ← banishOne adjusted card
-  let matching := qualifyingEntry adjusted payer events
-  let ready := { banished with active := some (if activeTurn then payer else opponent) }
+  let turnPlayer := if activeTurn then payer else opponent
+  let ready := { adjusted with
+    active := some turnPlayer
+    pending := [.flushTriggers, .priority turnPlayer 0] }
+  let entered ← runEffect ready payer source [.prim (.banish (.declared card) false)]
+  let matching := !entered.pendingTriggers.isEmpty
   let result ← if matching then do
-    let prompt ← runEffect ready payer source
-      [.may (.prim (.destroy .self_)) (.prim (.gainAP .controller (.const 1)))]
+    let prompt ← resolveSingleTrigger entered
     runActions prompt [⟨.player payer, .pickMay accept⟩]
-    else some ready
+    else some entered
   let (defending, defendingBoots) ← moveRuleObj equipped source .combatChain
   let (worn, _) := applyEquipmentWear defending defendingBoots
   let destroyed := owner == payer && eligible && accept
@@ -265,12 +249,9 @@ private def chooseSearch (id : Option ObjId) : Action := ⟨.player payer, .pick
 
 -- MON125 and MON138–MON140 classify the card actually discarded by the draw
 -- and random discard sequence. Rewards differ in choice of zone and owner.
-private def drawDiscardScenario (power : Int) (search qualifies takeCard fromOpponent : Bool) :
+private def drawDiscardScenario (attack : CardDef) (search qualifies takeCard fromOpponent : Bool) :
     Option Bool := do
-  let attackBase := strike "Test draw then random discard" power (if search then 2 else 3)
-  let sequence := Effect.seqL
-    [.prim (.draw .controller (.const 1)), .prim (.discardRandom .controller (.const 1))]
-  let attack := { attackBase with front := { attackBase.front with playEffect := some { body := sequence } } }
+  let power ← attack.front.power
   let high := strike "Test drawn power six" 6 0 none false
   let low := strike "Test held power five" 5 0 none false
   let reward := strike "Test Blood Debt search result" 4
@@ -280,8 +261,8 @@ private def drawDiscardScenario (power : Int) (search qualifies takeCard fromOpp
   let (withNonmatch, nonmatch) ← placeCard withReward payer .deck low
   let (withDraw, _) ← placeCard withNonmatch payer .deck high
   let (ready, rival) ← placeCard withDraw opponent .graveyard reward
-  let announcing ← runActions ready [play card]
-  let waiting ← runActions announcing passBoth
+  let attacking ← runActions ready (play card :: passBoth)
+  let waiting ← resolveSingleTrigger attacking
   let [drawn, held] ← some (waiting.zone (.player payer .hand)) | none
   let order := if qualifies then [drawn, held] else [held, drawn]
   let (discarded, events) ← (step 64 waiting (sample order)).toOption
@@ -289,22 +270,17 @@ private def drawDiscardScenario (power : Int) (search qualifies takeCard fromOpp
     | .discarded player id => if player == payer then some id else none
     | _ => none) | none
   let earnsReward := (discarded.objectFace? discardedId).any (cardFaceMatches { minPower := some 6 })
-  let link ← discarded.combat.bind CombatChain.activeLink?
-  let source ← link.attack
   let result ← if !earnsReward then some discarded else
     if search then do
-      let choosing ← runEffect discarded payer source
-        [.prim (.searchDeck .controller { keywords := [.bloodDebt] } (some 1) .banished true none)]
-      if !(legalActions choosing).contains (chooseSearch (some rewardId)) ||
-          (legalActions choosing).contains (chooseSearch (some nonmatch)) then none else
+      if !(legalActions discarded).contains (chooseSearch (some rewardId)) ||
+          (legalActions discarded).contains (chooseSearch (some nonmatch)) then none else
         let choices := if takeCard then [chooseSearch (some rewardId), chooseSearch none] else [chooseSearch none]
-        let shuffling ← runActions choosing choices
+        let shuffling ← runActions discarded choices
         runActions shuffling [sample ((shuffling.zone (.player payer .deck)).reverse)]
     else do
       let selected := if fromOpponent then rival else discardedId
-      let owner := if fromOpponent then opponent else payer
-      if !(discarded.zone (.player owner .graveyard)).contains selected then none else
-        runEffect discarded payer source [.prim (.banish (.declared selected) false)]
+      if (legalActions discarded).contains (chooseSearch none) then none else
+        runActions discarded [chooseSearch (some selected), chooseSearch none]
   let defending ← runActions result passBoth
   let hit ← damage defending
   let debt ← atEnd hit payer
@@ -317,12 +293,12 @@ private def drawDiscardScenario (power : Int) (search qualifies takeCard fromOpp
     hit.lifeOf opponent == 20 - power &&
     debt.lifeOf payer == (if search && ownReward then 19 else 20)
 
-#guard drawDiscardScenario 6 true true true false == some true
-#guard drawDiscardScenario 6 true true false false == some true
-#guard drawDiscardScenario 6 true false false false == some true
-#guard [8, 7, 6].all fun power =>
-  drawDiscardScenario power false true false false == some true &&
-  drawDiscardScenario power false true false true == some true &&
-  drawDiscardScenario power false false false true == some true
+#guard drawDiscardScenario FabCards.MON.MON_125_R true true true false == some true
+#guard drawDiscardScenario FabCards.MON.MON_125_R true true false false == some true
+#guard drawDiscardScenario FabCards.MON.MON_125_R true false false false == some true
+#guard [FabCards.MON.MON_138_R, FabCards.MON.MON_139_Y, FabCards.MON.MON_140_B].all fun attack =>
+  drawDiscardScenario attack false true false false == some true &&
+  drawDiscardScenario attack false true false true == some true &&
+  drawDiscardScenario attack false false false true == some true
 
 end FabTest.MonBruteDebtSimulations
