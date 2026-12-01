@@ -346,23 +346,6 @@ theorem checkHeroDefeat_ttr (s : GameState) :
       | nil => exact ⟨rfl, rfl, fun h => by cases h⟩
       | cons _ _ => exact ⟨rfl, rfl, id⟩
 
-/-- Helper: `createTokens` preserves `turn`, `tournament`, and `result`. -/
-theorem createTokens_ttr (p : PlayerId) (tokId : CardId) :
-    ∀ (n : Nat) (s : GameState),
-      (createTokens s p tokId n).turn = s.turn ∧
-      (createTokens s p tokId n).tournament = s.tournament ∧
-      (createTokens s p tokId n).result = s.result
-  | 0, _ => ⟨rfl, rfl, rfl⟩
-  | n + 1, s => by
-    unfold createTokens
-    cases ha : addObject s (.player p .permanent)
-        (enteringToken s p tokId false) .top with
-    | none => exact ⟨rfl, rfl, rfl⟩
-    | some res =>
-      have h1 := addObject_turn_tournament_result ha
-      have h2 := createTokens_ttr p tokId n res.1
-      exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
-
 /-- Helper: `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
