@@ -328,9 +328,92 @@ def UPR_098_R : CardDef :=
     .static_ (some (.chainLinkAtLeast 4)) .self_ (.addPower (.const 3))
     ] with status := .full }
 
+/-- Dromai rewards red pitches and enables Go Again for her Dragon attacks after a red card play. -/
+def ashArtist (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered (.onControlledPitch { color := some .red }) false none none {
+      body := .prim (.createToken .controller UPR_043_meta.id 1) },
+    .static_ (some (.playedColorThisTurn .red)) (.allAttacks { subtypes := [.dragon] })
+      (.grantKeyword .goAgain) ]
+
+/-- Dromai, Ash Artist. -/
+def UPR_001 : CardDef := { ashArtist UPR_001_meta with status := .full }
+
+/-- Young Dromai. -/
+def UPR_002 : CardDef := { ashArtist UPR_002_meta with status := .full }
+
+/-- Storm of Sandikai lets each matching Dragon ally attack once in a turn. -/
+def UPR_003 : CardDef :=
+  { WTR.draftCard UPR_003_meta [
+    .static_ none .self_ (.grantAllyAttack { subtypes := [.dragon, .ally] } 0) ] with status := .full }
+
+/-- The printed Ash token grants Phantasm while underneath another permanent. -/
+def UPR_043 : CardDef :=
+  { WTR.draftCard UPR_043_meta [
+    .static_ none .self_ (.materialKeyword .phantasm) ] with status := .full }
+
+/-- Transform up to the printed number of Ash tokens into Aether Ashwings. -/
+def transformAsh (amount : Nat) : Effect :=
+  .prim (.transformTokens { types := [.token], subtypes := [.ash] } UPR_042.id amount)
+
+/-- An attack converts a selected Ash on the printed trigger. -/
+def transformAshOnAttack (base : CardDef) (trigger : Trigger) (createsAsh : Bool) : CardDef :=
+  let transform := transformAsh 1
+  let body := if createsAsh then Effect.seqL [.prim (.createToken .controller UPR_043.id 1), transform]
+    else transform
+  WTR.draftCard base [.triggered trigger false none none { body }]
+
+/-- Create an Ash and then let the player choose how many Ash to transform. -/
+def rakeEmbers (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.createToken .controller UPR_043.id 1), transformAsh amount ] })
+
+/-- Billowing Mirage, red. -/
+def UPR_018_R : CardDef := { transformAshOnAttack UPR_018_R_meta .onAttack false with status := .full }
+
+/-- Billowing Mirage, yellow. -/
+def UPR_019_Y : CardDef := { transformAshOnAttack UPR_019_Y_meta .onAttack false with status := .full }
+
+/-- Billowing Mirage, blue. -/
+def UPR_020_B : CardDef := { transformAshOnAttack UPR_020_B_meta .onAttack false with status := .full }
+
+/-- Dustup, red. -/
+def UPR_024_R : CardDef := { transformAshOnAttack UPR_024_R_meta .onHit true with status := .full }
+
+/-- Dustup, yellow. -/
+def UPR_025_Y : CardDef := { transformAshOnAttack UPR_025_Y_meta .onHit true with status := .full }
+
+/-- Dustup, blue. -/
+def UPR_026_B : CardDef := { transformAshOnAttack UPR_026_B_meta .onHit true with status := .full }
+
+/-- Rake the Embers, red. -/
+def UPR_033_R : CardDef := { rakeEmbers UPR_033_R_meta 3 with status := .full }
+
+/-- Rake the Embers, yellow. -/
+def UPR_034_Y : CardDef := { rakeEmbers UPR_034_Y_meta 2 with status := .full }
+
+/-- Rake the Embers, blue. -/
+def UPR_035_B : CardDef := { rakeEmbers UPR_035_B_meta 1 with status := .full }
+
+/-- The next three qualifying paid Draconic cards receive a discount from the pitched gem. -/
+def UPR_000_R : CardDef :=
+  let cards : CardFilter := { supertypes := [.talent .draconic] }
+  { WTR.draftCard UPR_000_R_meta [
+      .triggered .onPitch false none none {
+        body := .grant (.nextCardCosts cards 3) (.modifyCost (-1)) .thisTurn } ] with status := .full }
+
+/-- Uprising strengthens each of the next four declared Draconic attacks. -/
+def UPR_088_R : CardDef :=
+  let attack : CardFilter := { supertypes := [.talent .draconic] }
+  { WTR.draftCard UPR_088_R_meta [] (some {
+      body := .grant (.nextAttacks attack 4) (.addPower (.const 1)) .thisTurn }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_000_R, UPR_088_R,
+  UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
+  UPR_001, UPR_002, UPR_003,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,

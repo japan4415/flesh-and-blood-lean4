@@ -326,8 +326,26 @@ def MPW_087_Y : CardDef := { silverdropDownpour MPW_087_Y_meta with status := .f
 /-- Silverdrop Downpour, blue. -/
 def MPW_088_B : CardDef := { silverdropDownpour MPW_088_B_meta with status := .full }
 
+/-- Strengthen the next sword attack, with an additional increase while a Warrior card defends. -/
+def engageSteel (base : CardDef) (power : Nat) : CardDef :=
+  let sword : ModScope := .nextAttack { CardFilter.weaponAttack with subtypes := [.sword] }
+  let condition := Condition.defendedByMatching { supertypes := [.class_ .warrior] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant sword (.addPower (.const power)) .thisTurn,
+    .grant sword (.conditionalPower condition 1) .thisTurn ] })
+
+/-- Engage Steel, red. -/
+def MPW_106_R : CardDef := { engageSteel MPW_106_R_meta 3 with status := .full }
+
+/-- Engage Steel, yellow. -/
+def MPW_107_Y : CardDef := { engageSteel MPW_107_Y_meta 2 with status := .full }
+
+/-- Engage Steel, blue. -/
+def MPW_108_B : CardDef := { engageSteel MPW_108_B_meta 1 with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_139,
     MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,

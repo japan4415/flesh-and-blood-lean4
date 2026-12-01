@@ -60,9 +60,31 @@ def MPG_012 : CardDef :=
   { WTR.draftCard MPG_012_meta [
       WTR.tokenDefense (WTR.controlsNamedToken ["Seismic Surge"]) 2 ] with status := .full }
 
+/-- The attacker chooses a Seismic Surge controlled by the hero that took Crush damage. -/
+def flattenTheField (base : CardDef) : CardDef :=
+  let filter : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  WTR.draftCard base [.triggered .onCrush false none none {
+    body := .destroyPermanentChoice .controller filter false .nop .nop (some .defendingHero) }]
+
+/-- Flatten the Field, red. -/
+def MPG_076_R : CardDef := { flattenTheField MPG_076_R_meta with status := .full }
+
+/-- Flatten the Field, yellow. -/
+def MPG_077_Y : CardDef := { flattenTheField MPG_077_Y_meta with status := .full }
+
+/-- Flatten the Field, blue. -/
+def MPG_078_B : CardDef := { flattenTheField MPG_078_B_meta with status := .full }
+
+/-- Solid Ground costs one fewer resource per Seismic Surge currently controlled. -/
+def MPG_019_B : CardDef :=
+  { WTR.draftCard MPG_019_B_meta [
+      .static_ none .self_ (.modifyPlayCostPerPermanent WTR.WTR_075.id (-1)) ] with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_019_B,
+  MPG_076_R, MPG_077_Y, MPG_078_B,
   MPG_012,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base

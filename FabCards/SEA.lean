@@ -324,8 +324,32 @@ def SEA_000_Y : CardDef :=
 def SEA_215_Y : CardDef :=
   { WTR.draftCard SEA_215_Y_meta [.triggered .onSelfDiscard false none none { body := .prim (.createToken .controller DYN.DYN_243.id 1) }] with status := .full }
 
+/-- A Pirate ship destroys a permanent of its printed subtype and gains both High Tide bonuses. -/
+def destructiveShip (base : CardDef) (kind : Subtype) : CardDef :=
+  let blue : CardFilter := { color := some .blue }
+  let tide := Condition.zoneCountGe .controller .pitch blue 2
+  WTR.draftCard base [
+    .triggered .onHitHero false none none {
+      body := .destroyPermanentChoice .controller { subtypes := [kind] } false .nop .nop (some .defendingHero) },
+    .static_ (some tide) .self_ (.addPower (.const 1)),
+    .static_ (some tide) .self_ (.grantKeyword .overpower) ]
+
+/-- HMS Barracuda destroys an ally after hitting a hero. -/
+def SEA_134_Y : CardDef := { destructiveShip SEA_134_Y_meta .ally with status := .full }
+
+/-- HMS Kraken destroys an item after hitting a hero. -/
+def SEA_135_Y : CardDef := { destructiveShip SEA_135_Y_meta .item with status := .full }
+
+/-- Give No Quarter discounts the next two paid Watery Grave ally cards. -/
+def SEA_049_B : CardDef :=
+  let cards : CardFilter := { subtypes := [.ally], keywords := [.wateryGrave] }
+  { WTR.draftCard SEA_049_B_meta [] (some {
+      body := .grant (.nextCardCosts cards 2) (.modifyCost (-3)) .thisTurn }) with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_049_B,
+  SEA_134_Y, SEA_135_Y,
   SEA_000_Y, SEA_215_Y,
   SEA_137_B,
   SEA_181,

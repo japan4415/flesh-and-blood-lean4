@@ -83,6 +83,8 @@ inductive Event where
   | untapped (player : PlayerId) (permanent : ObjId)
   /-- A token was actually created under the indicated player's control (CR 8.5.2). -/
   | tokenCreated (creator recipient : PlayerId) (token : CardId)
+  /-- A token became a sub-card of a newly created permanent (CR 8.5.36). -/
+  | transformedToken (prior permanent : ObjId)
   /-- A clash took place, with its winner if there was a unique greatest power (CR 8.5.45). -/
   | clashed (first second : PlayerId) (winner : Option PlayerId)
   /-- The public card whose reveal earned this hero a unique clash win (CR 8.5.45a). -/

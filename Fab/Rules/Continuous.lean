@@ -421,9 +421,16 @@ structure ContinuousEffect where
   endAfterTurnOf : Option (PlayerId × Nat) := none
   /-- Wait until the beginning of the same future turn, rather than applying immediately. -/
   waitsForNextTurn : Bool := false
+  /-- Number of qualifying uses before a pending next-play or next-attack effect is consumed. -/
+  usesRemaining : Nat := 1
   /-- Timestamp when this continuous effect was generated (CR 6.3.3). -/
   timestamp : Timestamp
 deriving DecidableEq, Repr
+
+/-- Record a completed use of a counted effect. -/
+def ContinuousEffect.afterUse? (effect : ContinuousEffect) : Option ContinuousEffect :=
+  if effect.usesRemaining ≤ 1 then none
+  else some { effect with usesRemaining := effect.usesRemaining - 1 }
 
 /-- Preserve an effect on its card when played or moved onto the combat chain
 (CR 3.0.9, 3.0.9b). -/

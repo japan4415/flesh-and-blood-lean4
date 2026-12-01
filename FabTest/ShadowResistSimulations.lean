@@ -45,7 +45,8 @@ private def testDamage (equipment : CardDef) (zone : ZoneKind) (shadow : Bool) (
   let payload := if kind == .physical then do
       let card := if shadow then ordinaryAttack else shadowAttack
       let (ready, attack) ← placeInHand s payer card
-      let defending ← runActions ready (⟨.player payer, .playCard attack⟩ :: (passBoth ++ passBoth))
+      let recipient := if zone == .permanent then [⟨.player payer, .pickHeroTarget opponent⟩] else []
+      let defending ← runActions ready ([⟨.player payer, .playCard attack⟩] ++ recipient ++ passBoth ++ passBoth)
       runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
     else
       ((advance 64 { s with pending := [.run payer ⟨0⟩ false []

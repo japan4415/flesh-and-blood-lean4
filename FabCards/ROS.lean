@@ -409,8 +409,27 @@ def ROS_000_B : CardDef :=
   { WTR.draftCard ROS_000_B_meta [.triggered .onPitch false none none {
       body := .prim (.amp .controller 1) }] with status := .full }
 
+/-- The caster chooses an aura of the target hero if the spell exceeds its printed damage. -/
+def popTheBubble (base : CardDef) (damage : Nat) : CardDef :=
+  let hit := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const (Int.ofNat damage)))
+  let surge := Effect.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop
+    (some (.ownerOfSlot 0))
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [hit, .ifThen (.sourceDealtArcaneAtLeast (damage + 1)) surge .nop] })
+
+/-- Pop the Bubble, red. -/
+def ROS_176_R : CardDef := { popTheBubble ROS_176_R_meta 3 with status := .full }
+
+/-- Pop the Bubble, yellow. -/
+def ROS_177_Y : CardDef := { popTheBubble ROS_177_Y_meta 2 with status := .full }
+
+/-- Pop the Bubble, blue. -/
+def ROS_178_B : CardDef := { popTheBubble ROS_178_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_176_R, ROS_177_Y, ROS_178_B,
   ROS_000_B,
   ROS_114,
   ROS_064_R, ROS_065_Y, ROS_066_B,

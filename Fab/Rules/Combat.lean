@@ -126,7 +126,7 @@ def attackOrdinalPower (s : GameState) (link : ChainLink) : Int :=
 /-- Live arena modifiers for weapon attacks and attack action cards played from arsenal. -/
 def attackOriginPower (s : GameState) (link : ChainLink) : Int :=
   let source := link.attackSource.or link.attack
-  if !(link.attackSource.isSome || link.playedFromArsenal) ||
+  if !(link.attackLki.types.contains .weapon || link.playedFromArsenal) ||
       (source.bind s.characteristics).any (·.powerLocked) then 0
   else
     let sources := (activationArenaZones s).flatMap s.zone
@@ -185,9 +185,12 @@ def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.attack.any fun attack =>
     (s.obj? attack).any (fun obj => !obj.faceDown) &&
       (s.characteristics attack).any (fun chars => !chars.abilitiesLost) &&
-      (s.objectFace? attack).any fun face => face.abilities.any fun
+      let abilities := (((s.objectFace? attack).map (·.abilities)).getD []) ++ link.grantedAbilities
+      abilities.any fun
         | .static_ (some (.defendedByFewerNonEquip maximum)) .self_ (.grantKeyword .goAgain) =>
           nonEquipmentDefenderCount s link < maximum
+        | .static_ (some (.defendedByMatching filter)) .self_ (.grantKeyword .goAgain) =>
+          linkDefendedByMatching s link filter
         | _ => false
 
 /-- The printed abilities of a face-up attack card currently on the combat chain. -/
@@ -204,6 +207,28 @@ def linkBoostConditionalKeyword (s : GameState) (link : ChainLink) (kw : Keyword
       | .static_ (some .boostedOnChain) .self_ (.grantKeyword keyword) => keyword == kw
       | _ => false
 
+/-- Check Go Again granted by the attacking hero to attacks of the specified kind. -/
+def attackingHeroGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  let source := link.attackSource.or link.attack
+  let face := source.bind s.objectFace?
+  let live := source.bind s.characteristics
+  let matching (filter : CardFilter) := face.any fun card =>
+    let effective := match live with
+      | none => card
+      | some chars => { card with
+          name := chars.name, supertypes := chars.supertypes, subtypes := chars.subtypes,
+          types := chars.types, power := chars.power, keywords := chars.keywords }
+    cardFaceMatches filter effective
+  (s.zone (.player link.attacker .hero)).any fun hero =>
+    (s.characteristics hero).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
+    (s.obj? hero).any (fun object => !object.faceDown) &&
+    ((s.objectFace? hero).map (·.abilities)).any fun abilities =>
+      abilities.any fun
+        | .static_ (some (.playedColorThisTurn color)) (.allAttacks filter) (.grantKeyword .goAgain) =>
+          matching filter && s.cardColorsPlayedThisTurn.any (fun (player, played, _) =>
+            player == link.attacker && played == color)
+        | _ => false
+
 /-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
 live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
@@ -215,12 +240,13 @@ def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool 
     objectKeyword || linkBoostConditionalKeyword s link kw ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
+        attackingHeroGrantsGoAgain s link ||
         (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
     (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
 
-/-- Live power bonuses depending on a keyword of the active attack (CR 6.2.3). -/
-def linkPowerWithKeyword (s : GameState) (link : ChainLink) : Int :=
+/-- Live power bonuses based on the attack's keywords or defenders (CR 6.2.3). -/
+def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) : Int :=
   match link.attack with
   | none => 0
   | some source =>
@@ -230,11 +256,16 @@ def linkPowerWithKeyword (s : GameState) (link : ChainLink) : Int :=
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
           if linkHasKeyword s link keyword then total + amount else total
+        | .static_ (some (.defendedByMatching filter)) .self_ (.addPower (.const amount)) =>
+          if linkDefendedByMatching s link filter then total + amount else total
+        | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower (.const amount)) =>
+          if (s.combat.bind (·.prevLinkOf? source)).any (fun link => link.attackLki.name == name) then
+            total + amount else total
         | _ => total) 0
 
 /-- Apply granted power effects that are conditional on infection of this link's defending hero. -/
 def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
-  if !(link.attack.any (s.zone .combatChain).contains) ||
+  if !link.targetsHero || !(link.attack.any (s.zone .combatChain).contains) ||
       (link.attack.bind s.characteristics).any (·.powerLocked) || !s.isInfected link.defender then 0
   else link.grantedAbilities.foldl (fun total ability =>
     match ability with
@@ -255,7 +286,7 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
     | .addPower bonus => total + bonus
     | _ => total) 0
   clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower +
-    attackOrdinalPower s link + attackOriginPower s link + piercingPower s link + linkPowerWithKeyword s link + linkGrantedInfectedPower s link)
+    attackOrdinalPower s link + attackOriginPower s link + piercingPower s link + linkConditionalPowerBonuses s link + linkGrantedInfectedPower s link)
 
 /-- Sum of effective defense values `{d}` of all defending cards on a `ChainLink` (CR 7.5.2). -/
 def linkTotalDefense (s : GameState) (link : ChainLink) : Nat :=
@@ -349,7 +380,7 @@ def linkCanAddNonBlockDefense (s : GameState) (link : ChainLink) : Bool :=
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
 (CR 7.3.2), enforcing Dominate (CR 8.3.4) and Overpower (CR 8.3.26) hooks. -/
 def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
-  if p != link.defender then
+  if p != link.defender || !link.targetsHero then
     false
   else if id ∈ defendCandidateIds s p then
     let fromHand := id ∈ s.zone (.player p .hand)
@@ -680,31 +711,46 @@ theorem applyEquipmentWear_meta (s : GameState) (id : ObjId) :
               | none => exact ⟨rfl, rfl⟩
               | some res => exact moveObj_config_rollback hm
 
+/-- The Arena permanent zone to which a non-equipped attack source returns (CR 7.7.5). -/
+def returningAttackPermanent (s : GameState) (source : ObjId) : Option Zone :=
+  s.combat.bind fun chain => chain.links.findSome? fun link =>
+    if link.attackSource == some source then
+      match link.attackSourceOrigin with
+      | some (.player player .permanent) => some (.player player .permanent)
+      | _ => none
+    else none
+
 /-- Clean up a single object `id` from `Zone.combatChain` during Close Step (CR 7.7). -/
 def closeChainObj (s : GameState) (id : ObjId) : GameState × List Event :=
-  match s.obj? id with
-  | none => (s, [])
-  | some o =>
-    match o.kind with
-    | .attackProxy _ _ | .token _ | .layer _ _ _ _ =>
-      (removeNonPhysObj s id, [])
-    | .card _ _ | .createdCard _ =>
-      match s.cardDefOf? id with
-      | some c =>
-        if c.isWeapon then
-          match moveRuleObj s id (.player o.owner .weapon) .top false with
-          | some (s1, id') => (s1, [.moved id id' .combatChain (.player o.owner .weapon)])
-          | none => (s, [])
-        else if c.isEquipment then
-          applyEquipmentWear s id
-        else
+  match returningAttackPermanent s id with
+  | some origin =>
+    match moveObj s id origin .top false with
+    | some (returned, same) => (returned, [.moved id same .combatChain origin])
+    | none => (s, [])
+  | none =>
+    match s.obj? id with
+    | none => (s, [])
+    | some o =>
+      match o.kind with
+      | .attackProxy _ _ | .token _ | .layer _ _ _ _ =>
+        (removeNonPhysObj s id, [])
+      | .card _ _ | .createdCard _ =>
+        match s.cardDefOf? id with
+        | some c =>
+          if c.isWeapon then
+            match moveRuleObj s id (.player o.owner .weapon) .top false with
+            | some (s1, id') => (s1, [.moved id id' .combatChain (.player o.owner .weapon)])
+            | none => (s, [])
+          else if c.isEquipment then
+            applyEquipmentWear s id
+          else
+            match moveRuleObj s id (.player o.owner .graveyard) .top false with
+            | some (s1, id') => (s1, ruleMoveEvents s id id' .combatChain (.player o.owner .graveyard))
+            | none => (s, [])
+        | none =>
           match moveRuleObj s id (.player o.owner .graveyard) .top false with
           | some (s1, id') => (s1, ruleMoveEvents s id id' .combatChain (.player o.owner .graveyard))
           | none => (s, [])
-      | none =>
-        match moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | some (s1, id') => (s1, ruleMoveEvents s id id' .combatChain (.player o.owner .graveyard))
-        | none => (s, [])
 
 /-- Clean up a list of objects from `Zone.combatChain`. -/
 def closeChainList (s : GameState) : List ObjId → GameState × List Event
@@ -726,122 +772,150 @@ def closeCombatChainStep (s : GameState) : GameState × List Event :=
 theorem closeChainObj_wf {s : GameState} (hwf : s.WF) (id : ObjId) :
     (closeChainObj s id).1.WF := by
   unfold closeChainObj
-  cases s.obj? id with
-  | none => exact hwf
-  | some o =>
+  cases returningAttackPermanent s id with
+  | some origin =>
     dsimp only
-    cases o.kind with
-    | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_wf hwf id
-    | card _ _ | createdCard _ =>
+    cases hm : moveObj s id origin .top false with
+    | none => exact hwf
+    | some _ => exact moveObj_wf hwf hm
+  | none =>
+    cases s.obj? id with
+    | none => exact hwf
+    | some o =>
       dsimp only
-      cases s.cardDefOf? id with
-      | none =>
+      cases o.kind with
+      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_wf hwf id
+      | card _ _ | createdCard _ =>
         dsimp only
-        cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | none => exact hwf
-        | some res => exact moveObj_wf hwf hm
-      | some c =>
-        dsimp only
-        split
-        · cases hm : moveRuleObj s id _ .top false with
+        cases s.cardDefOf? id with
+        | none =>
+          dsimp only
+          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
           | none => exact hwf
           | some res => exact moveObj_wf hwf hm
-        · split
-          · exact applyEquipmentWear_wf hwf id
+        | some c =>
+          dsimp only
+          split
           · cases hm : moveRuleObj s id _ .top false with
             | none => exact hwf
             | some res => exact moveObj_wf hwf hm
+          · split
+            · exact applyEquipmentWear_wf hwf id
+            · cases hm : moveRuleObj s id _ .top false with
+              | none => exact hwf
+              | some res => exact moveObj_wf hwf hm
 
 /-- `closeChainObj` preserves `OwnerOk`. -/
 theorem closeChainObj_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
     (closeChainObj s id).1.OwnerOk := by
   unfold closeChainObj
-  cases s.obj? id with
-  | none => exact hok
-  | some o =>
+  cases returningAttackPermanent s id with
+  | some origin =>
     dsimp only
-    cases o.kind with
-    | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_ownerOk hok id
-    | card _ _ | createdCard _ =>
+    cases hm : moveObj s id origin .top false with
+    | none => exact hok
+    | some _ => exact moveObj_ownerOk hwf hok hm
+  | none =>
+    cases s.obj? id with
+    | none => exact hok
+    | some o =>
       dsimp only
-      cases s.cardDefOf? id with
-      | none =>
+      cases o.kind with
+      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_ownerOk hok id
+      | card _ _ | createdCard _ =>
         dsimp only
-        cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | none => exact hok
-        | some res => exact moveObj_ownerOk hwf hok hm
-      | some c =>
-        dsimp only
-        split
-        · cases hm : moveRuleObj s id _ .top false with
+        cases s.cardDefOf? id with
+        | none =>
+          dsimp only
+          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
           | none => exact hok
           | some res => exact moveObj_ownerOk hwf hok hm
-        · split
-          · exact applyEquipmentWear_ownerOk hwf hok id
+        | some c =>
+          dsimp only
+          split
           · cases hm : moveRuleObj s id _ .top false with
             | none => exact hok
             | some res => exact moveObj_ownerOk hwf hok hm
+          · split
+            · exact applyEquipmentWear_ownerOk hwf hok id
+            · cases hm : moveRuleObj s id _ .top false with
+              | none => exact hok
+              | some res => exact moveObj_ownerOk hwf hok hm
 
 /-- `closeChainObj` preserves `physIds` (I1). -/
 theorem closeChainObj_physIds {s : GameState} (hwf : s.WF) (id : ObjId) :
     (closeChainObj s id).1.physIds.Perm s.physIds := by
   unfold closeChainObj
-  cases s.obj? id with
-  | none => exact List.Perm.refl _
-  | some o =>
+  cases returningAttackPermanent s id with
+  | some origin =>
     dsimp only
-    cases o.kind with
-    | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_physIds hwf id
-    | card _ _ | createdCard _ =>
+    cases hm : moveObj s id origin .top false with
+    | none => exact List.Perm.refl _
+    | some _ => exact moveObj_physIds hwf hm
+  | none =>
+    cases s.obj? id with
+    | none => exact List.Perm.refl _
+    | some o =>
       dsimp only
-      cases s.cardDefOf? id with
-      | none =>
+      cases o.kind with
+      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_physIds hwf id
+      | card _ _ | createdCard _ =>
         dsimp only
-        cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | none => exact List.Perm.refl _
-        | some res => exact moveObj_physIds hwf hm
-      | some c =>
-        dsimp only
-        split
-        · cases hm : moveRuleObj s id _ .top false with
+        cases s.cardDefOf? id with
+        | none =>
+          dsimp only
+          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
           | none => exact List.Perm.refl _
           | some res => exact moveObj_physIds hwf hm
-        · split
-          · exact applyEquipmentWear_physIds hwf id
+        | some c =>
+          dsimp only
+          split
           · cases hm : moveRuleObj s id _ .top false with
             | none => exact List.Perm.refl _
             | some res => exact moveObj_physIds hwf hm
+          · split
+            · exact applyEquipmentWear_physIds hwf id
+            · cases hm : moveRuleObj s id _ .top false with
+              | none => exact List.Perm.refl _
+              | some res => exact moveObj_physIds hwf hm
 
 /-- `closeChainObj` preserves `config` and `playRollback`. -/
 theorem closeChainObj_meta (s : GameState) (id : ObjId) :
     (closeChainObj s id).1.config = s.config ∧
     (closeChainObj s id).1.playRollback = s.playRollback := by
   unfold closeChainObj
-  cases s.obj? id with
-  | none => exact ⟨rfl, rfl⟩
-  | some o =>
+  cases returningAttackPermanent s id with
+  | some origin =>
     dsimp only
-    cases o.kind with
-    | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_meta s id
-    | card _ _ | createdCard _ =>
+    cases hm : moveObj s id origin .top false with
+    | none => exact ⟨rfl, rfl⟩
+    | some _ => exact moveObj_config_rollback hm
+  | none =>
+    cases s.obj? id with
+    | none => exact ⟨rfl, rfl⟩
+    | some o =>
       dsimp only
-      cases s.cardDefOf? id with
-      | none =>
+      cases o.kind with
+      | attackProxy _ _ | token _ | layer _ _ _ _ => exact removeNonPhysObj_meta s id
+      | card _ _ | createdCard _ =>
         dsimp only
-        cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
-        | none => exact ⟨rfl, rfl⟩
-        | some res => exact moveObj_config_rollback hm
-      | some c =>
-        dsimp only
-        split
-        · cases hm : moveRuleObj s id _ .top false with
+        cases s.cardDefOf? id with
+        | none =>
+          dsimp only
+          cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
           | none => exact ⟨rfl, rfl⟩
           | some res => exact moveObj_config_rollback hm
-        · split
-          · exact applyEquipmentWear_meta s id
+        | some c =>
+          dsimp only
+          split
           · cases hm : moveRuleObj s id _ .top false with
             | none => exact ⟨rfl, rfl⟩
             | some res => exact moveObj_config_rollback hm
+          · split
+            · exact applyEquipmentWear_meta s id
+            · cases hm : moveRuleObj s id _ .top false with
+              | none => exact ⟨rfl, rfl⟩
+              | some res => exact moveObj_config_rollback hm
 
 /-- `closeChainList` preserves `WF`, `OwnerOk`, `physIds`, `config`, and `playRollback`. -/
 theorem closeChainList_inv :
@@ -933,11 +1007,58 @@ theorem removeStaleProxies_inv (weaponId : ObjId) :
     obtain ⟨hwf2, hok2, hp2, hc2, hr2⟩ := removeStaleProxies_inv weaponId rest hwf1 hok1
     exact ⟨hwf2, hok2, hp2.trans hp1, hc2.trans hc1, hr2.trans hr1⟩
 
+/-- The controller of a declared combat target is the defending hero (CR 7.2.3b). -/
+def AttackTarget.defendingHero (s : GameState) : AttackTarget → Option PlayerId
+  | .hero p => some p
+  | .ally id | .spectra id => (s.characteristics id).map (·.controller)
+
+/-- Detect the arena zone from which an attack source can move onto the chain. -/
+def attackSourceEntryZone (s : GameState) (attacker : PlayerId) (source : ObjId) : Option Zone :=
+  (s.locate source).filter fun zone =>
+    match zone with
+    | .player _ .weapon | .player _ .permanent =>
+      (s.characteristics source).any (fun chars => chars.controller == attacker)
+    | _ => false
+
+/-- Move an attack source from its arena zone to the combat chain (CR 7.2.2b). -/
+def enterAttackSource (s : GameState) (attacker : PlayerId) (source : Option ObjId) :
+    GameState × List Event :=
+  match source with
+  | none => (s, [])
+  | some source =>
+    match attackSourceEntryZone s attacker source with
+    | none => (s, [])
+    | some origin =>
+      match moveObj s source .combatChain .top false with
+      | some (entered, same) => (entered, [.moved source same origin .combatChain])
+      | none => (s, [])
+
+/-- Source movement preserves the physical-card pool and arena invariants. -/
+theorem enterAttackSource_inv (s : GameState) (attacker : PlayerId) (source : Option ObjId)
+    (hwf : s.WF) (hok : s.OwnerOk) :
+    let entered := (enterAttackSource s attacker source).1
+    entered.WF ∧ entered.OwnerOk ∧ entered.physIds.Perm s.physIds ∧
+      entered.config = s.config ∧ entered.playRollback = s.playRollback := by
+  cases source with
+  | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | some id =>
+    unfold enterAttackSource
+    dsimp only
+    cases attackSourceEntryZone s attacker id with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some origin =>
+      cases hm : moveObj s id .combatChain .top false with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some _ =>
+        have same := moveObj_config_rollback hm
+        exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, same.1, same.2⟩
+
 /-- Transition an attack card or weapon attack-proxy `layerId` from `Zone.stack` onto a new
 `ChainLink` on `Zone.combatChain` at the start of Attack Step (CR 1.4.3, 7.2). -/
 def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     GameState × ObjId × List Event :=
-  let defender := evalPlayerRef s attacker .opposingHero
+  let recipient := (s.layerMeta.get? layerId.n).bind (·.attackRecipient)
+  let defender := (recipient.bind (AttackTarget.defendingHero s)).getD (evalPlayerRef s attacker .opposingHero)
   let srcWeapon? : Option ObjId :=
     match s.obj? layerId with
     | some o =>
@@ -950,17 +1071,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     match srcWeapon? with
     | some wid => removeStaleProxies s wid (s.zone .combatChain)
     | none => s
-  -- Move weapon source to combat chain (Arena -> Arena preserves ObjId) if still in weapon zone
-  let (s1, esWep) :=
-    match srcWeapon? with
-    | some wid =>
-      if wid ∈ s0.zone (.player attacker .weapon) then
-        match moveObj s0 wid .combatChain .top false with
-        | some (sw, wid') => (sw, [Event.moved wid wid' (.player attacker .weapon) .combatChain])
-        | none => (s0, [])
-      else
-        (s0, [])
-    | none => (s0, [])
+  let (s1, esWep) := enterAttackSource s0 attacker srcWeapon?
   -- Move the attack card / attack-proxy from stack to combatChain
   let (s2, atkId, esAtk) :=
     match moveObj s1 layerId .combatChain .top false with
@@ -978,8 +1089,13 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       turnAttackOrdinal := s.attacksThisTurn.count attacker + 1
       attacker := attacker
       defender := defender
+      attackRecipient := recipient
       attack := some atkId
       attackSource := srcWeapon?
+      attackSourceOrigin := srcWeapon?.bind fun source =>
+        (attackSourceEntryZone s0 attacker source).or
+          (prevLinks.findSome? fun link =>
+            if link.attackSource == some source then link.attackSourceOrigin else none)
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished
       playedAttackNames := if (s.obj? layerId).any (·.kind.isCard) then
@@ -1074,31 +1190,8 @@ theorem enterAttackStep_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some wid => exact removeStaleProxies_inv wid (s.zone .combatChain) hwf hok
   obtain ⟨hwf0, hok0, hp0, hc0, hr0⟩ := h0
-  let p1 :=
-    match srcWeapon? with
-    | some wid =>
-      if wid ∈ s0.zone (.player attacker .weapon) then
-        match moveObj s0 wid .combatChain .top false with
-        | some (sw, wid') => (sw, [Event.moved wid wid' (.player attacker .weapon) .combatChain])
-        | none => (s0, [])
-      else
-        (s0, [])
-    | none => (s0, [])
-  have h1 : p1.1.WF ∧ p1.1.OwnerOk ∧ p1.1.physIds.Perm s0.physIds ∧
-      p1.1.config = s0.config ∧ p1.1.playRollback = s0.playRollback := by
-    dsimp only [p1]
-    cases srcWeapon? with
-    | none => exact ⟨hwf0, hok0, List.Perm.refl _, rfl, rfl⟩
-    | some wid =>
-      dsimp only
-      split
-      · cases hm : moveObj s0 wid .combatChain .top false with
-        | none => exact ⟨hwf0, hok0, List.Perm.refl _, rfl, rfl⟩
-        | some res =>
-          have hmeta := moveObj_config_rollback hm
-          exact ⟨moveObj_wf hwf0 hm, moveObj_ownerOk hwf0 hok0 hm,
-                 moveObj_physIds hwf0 hm, hmeta.1, hmeta.2⟩
-      · exact ⟨hwf0, hok0, List.Perm.refl _, rfl, rfl⟩
+  let p1 := enterAttackSource s0 attacker srcWeapon?
+  have h1 := enterAttackSource_inv s0 attacker srcWeapon? hwf0 hok0
   obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := h1
   let p2 :=
     match moveObj p1.1 layerId .combatChain .top false with

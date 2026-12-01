@@ -68,7 +68,8 @@ private def targetLeaves : Option Bool := do
 private def gloomblade (card : CardDef) : Option Bool := do
   let (s, target) ← placeCard (board [card]) opponent .permanent ally
   let (s, source) ← placeCard s payer .banished card
-  let defending ← runActions s (⟨.player payer, .playCard source⟩ :: (passBoth ++ passBoth))
+  let defending ← runActions s ([⟨.player payer, .playCard source⟩,
+    ⟨.player payer, .pickHeroTarget opponent⟩] ++ passBoth ++ passBoth)
   let hit ← runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
   let stacked ← declare hit target
   let settled ← runActions stacked passBoth

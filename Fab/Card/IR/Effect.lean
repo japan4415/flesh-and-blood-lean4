@@ -71,6 +71,18 @@ structure DefendingCompanion where
   count : Nat := 1
 deriving DecidableEq, Repr
 
+/-- Select hits observed by a delayed effect and control whether it is consumed. -/
+structure DelayedAttackHit where
+  /-- Characteristics of the attack that actually hit. -/
+  filter : CardFilter := .any
+  /-- A hit on an Ally does not qualify when this is enabled. -/
+  hitsHero : Bool := false
+  /-- Only the attacker's own delayed effect observes the hit when enabled. -/
+  controllerOnly : Bool := true
+  /-- Consume this effect on the first matching hit. -/
+  once : Bool := true
+deriving DecidableEq, Repr
+
 /-- Trigger condition for a triggered ability (CR 6.6). -/
 inductive Trigger where
   /-- When this card is played (CR 5.1). -/
@@ -81,6 +93,8 @@ inductive Trigger where
   | onFirstReactionCardPlay
   /-- When this attacks (CR 7.2). -/
   | onAttack
+  /-- The source has the indicated effective keyword as it becomes attacking. -/
+  | onAttackWithKeyword (keyword : KeywordInst)
   /-- When this hits (CR 7.5). -/
   | onHit
   /-- When this hits a hero specifically (CR 7.5). -/
@@ -123,6 +137,8 @@ inductive Trigger where
   | onPitch
   /-- The source itself was discarded (CR 3.10). -/
   | onSelfDiscard
+  /-- The source's controller pitched a matching public card (CR 1.14.3, 6.6.5). -/
+  | onControlledPitch (filter : CardFilter)
   /-- The hero won a clash by revealing this particular card (CR 8.5.45a). -/
   | onWinClashRevealing
   /-- Whenever the controller pays the additional cost of Boost (CR 8.3.9). -/
@@ -269,6 +285,10 @@ inductive ModScope where
   | nextCardPlayed (f : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
   | nextAttack (f : CardFilter)
+  /-- The next `count` matching attacks made by the controller within the duration. -/
+  | nextAttacks (f : CardFilter) (count : Nat)
+  /-- A cost modification for the next `count` matching card plays by the controller. -/
+  | nextCardCosts (f : CardFilter) (count : Nat)
   /-- The next attack played with the specified additional payment. -/
   | nextAttackWithCost (kind : AttackCostKind)
   /-- Every attack matching `f` made by controller during the duration. -/
@@ -419,6 +439,8 @@ inductive Prim where
   | restrictNamedCard (name : Option String := none)
   /-- Initiate a weapon attack using the source weapon (CR 1.4.3, 7.2). -/
   | weaponAttack
+  /-- Activate this Ally's attack ability to create an attack proxy (CR 7.2.2b). -/
+  | allyAttack
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
@@ -485,6 +507,12 @@ inductive Prim where
   | openBoosters (name : Option String := none)
   /-- Create `n` copies of token `tokenId` under player `p`'s control (CR 8.5.2). -/
   | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat)
+  /-- Create an independent delayed ability that copies each first Disease destruction this turn. -/
+  | copyFirstDestroyedDiseasesThisTurn
+  /-- Choose up to this many matching tokens to transform into independent permanents (CR 8.5.36c). -/
+  | transformTokens (filter : CardFilter) (result : CardId) (count : Nat)
+  /-- Perform one chosen transformation and continue to offer the remaining transformations. -/
+  | transformSelectedToken (filter : CardFilter) (result : CardId) (selected : ObjId) (remaining : Nat)
   /-- Produce card objects in a non-arena zone (CR 8.5.40). -/
   | createCard (p : PlayerRef) (card : CardId) (count : NumExpr)
       (destination : CreatedCardDestination)
@@ -698,6 +726,8 @@ inductive Effect where
       (fallbackPitch : Option Nat := none)
   /-- Trigger this body each time the controller boosts later in the same turn (CR 6.6.3, 8.3.9). -/
   | onBoostThisTurn (body : Effect)
+  /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
+  | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
   | onCombatClose (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
@@ -711,9 +741,9 @@ inductive Effect where
   /-- Choose and banish a card from a player's hand or arsenal, then branch on its face. -/
   | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
       (ifMatches otherwise : Effect)
-  /-- The indicated player chooses a matching permanent they control to destroy (CR 1.8.6, 8.5.4). -/
+  /-- The chooser selects a matching permanent controlled by the specified player (CR 1.8.6, 8.5.4). -/
   | destroyPermanentChoice (player : PlayerRef) (filter : CardFilter) (optional : Bool)
-      (ifDestroyed otherwise : Effect)
+      (ifDestroyed otherwise : Effect) (controller : Option PlayerRef := none)
   /-- Complete a declared permanent destruction choice during resolution. -/
   | finishDestroyPermanentChoice (player : PlayerId) (filter : CardFilter) (selected : ObjId)
       (ifDestroyed otherwise : Effect)
@@ -752,6 +782,14 @@ deriving DecidableEq, Repr
 
 /-- Continuous modification applied by static abilities or `Effect.grant` (CR 6.2-6.3). -/
 inductive ContinuousMod where
+  /-- Modify the play cost once for each Charge this turn. -/
+  | modifyPlayCostPerCharge (amount : Int)
+  /-- Modify the play cost per counter of this kind on a matching controlled permanent. -/
+  | modifyPlayCostPerCounter (filter : CardFilter) (kind : CounterKind) (amount : Int)
+  /-- This sub-card gives its top-card the indicated keyword while it remains underneath (CR 8.4.5). -/
+  | materialKeyword (keyword : KeywordInst)
+  /-- Give a matching ally a once-per-turn attack ability with the specified resource cost. -/
+  | grantAllyAttack (filter : CardFilter) (resources : Nat)
   /-- While the attack has the given keyword, increase its live power. -/
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
@@ -776,6 +814,8 @@ inductive ContinuousMod where
   | modifyPlayCostPerRunechant (delta : Int)
   /-- A face-up arena object counts as a Runechant without changing name or other properties. -/
   | countsAsRunechant
+  /-- The opponent must select this permanent when it is a legal attack-target. -/
+  | mustBeAttackTarget
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
   /-- For each single die roll by the player, roll an additional die and ignore the lowest. -/
@@ -857,11 +897,20 @@ def EffectList.ofList : List Effect → EffectList
 def Effect.seqL (es : List Effect) : Effect :=
   .seq (EffectList.ofList es)
 
+mutual
+
 /-- Bind the single hero target declared for an effect (CR 5.1.4a). -/
 def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
   | .prim op => (bindPrimitive op).map .prim
-  | .seq effects => (bindSequence effects).map .seq
+  | .seq effects => (effects.bindHeroTarget hero).map .seq
+  | .bindBanishTopCount (.ownerOfSlot 0) count filter var body =>
+    let bound := (body.bindHeroTarget hero).getD body
+    some (.bindBanishTopCount (.seated hero) count filter var bound)
+  | .destroyPermanentChoice chooser filter optional yes no (some (.ownerOfSlot 0)) =>
+    let yes := (yes.bindHeroTarget hero).getD yes
+    let no := (no.bindHeroTarget hero).getD no
+    some (.destroyPermanentChoice chooser filter optional yes no (some (.seated hero)))
   | .unlessPayResources (.ownerOfSlot 0) amount otherwise =>
     some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero).getD otherwise))
   | .ifThen condition body .nop =>
@@ -878,6 +927,7 @@ where
   | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
   | .markHero (.ownerOfSlot 0) => some (.markHero (.seated hero))
   | .gainLife (.ownerOfSlot 0) amount => some (.gainLife (.seated hero) amount)
+  | .loseLife (.ownerOfSlot 0) amount => some (.loseLife (.seated hero) amount)
   | .discardChoice (.ownerOfSlot 0) filter amount =>
     some (.discardChoice (.seated hero) filter amount)
   | .createToken (.ownerOfSlot 0) token count =>
@@ -888,13 +938,18 @@ where
       | other => other
     some (.dealDamage kind (.seated hero) amount)
   | _ => none
-  bindSequence : EffectList → Option EffectList
+
+/-- Bind that same declared hero in every step that uses it. -/
+def EffectList.bindHeroTarget (effects : EffectList) (hero : PlayerId) : Option EffectList :=
+  match effects with
   | .nil => none
-  | .cons (.prim op) rest =>
-    match bindPrimitive op with
-    | some bound => some (.cons (.prim bound) rest)
-    | none => (bindSequence rest).map (.cons (.prim op))
-  | .cons other rest => (bindSequence rest).map (.cons other)
+  | .cons effect rest =>
+    let first := effect.bindHeroTarget hero
+    let remaining := rest.bindHeroTarget hero
+    if first.isNone && remaining.isNone then none
+    else some (.cons (first.getD effect) (remaining.getD rest))
+
+end
 
 /-- Convenience constructor for `Effect.chooseOne` from a `List Effect`. -/
 def Effect.chooseOneL (modes : List Effect) (chooser : PlayerRef := .controller) : Effect :=
@@ -917,7 +972,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward =>
     reward.hasArcaneDamage
-  | .destroyPermanentChoice _ _ _ ifDestroyed otherwise
+  | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>
     ifDestroyed.hasArcaneDamage || otherwise.hasArcaneDamage
   | .unlessPayResources _ _ body | .mayPayResources _ _ body => body.hasArcaneDamage

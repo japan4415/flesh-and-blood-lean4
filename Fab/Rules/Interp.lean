@@ -226,6 +226,16 @@ def sourceDefendedByAtLeast (s : GameState) (source : ObjId) (minimum : Nat) : B
     chain.links.any fun link =>
       link.attack == some source && decide (minimum ≤ link.defending.countP cards.contains)
 
+/-- Check the public characteristics of a defender still on the specified chain link (CR 7.0.5). -/
+def linkDefendedByMatching (s : GameState) (link : ChainLink) (filter : CardFilter) : Bool :=
+  link.defending.any fun id =>
+    if !(s.zone .combatChain).contains id || (s.obj? id).any (·.faceDown) then false else
+    match s.objectFace? id, s.characteristics id with
+    | some face, some live => cardFaceMatches filter { face with
+        name := live.name, types := live.types, subtypes := live.subtypes,
+        supertypes := live.supertypes, keywords := live.keywords, power := live.power }
+    | _, _ => false
+
 /-- Evaluate an IR condition in the current game state. -/
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
     Condition → Bool
@@ -248,15 +258,23 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
   | .playedOtherColorThisTurn color =>
     s.playedOtherColorThisTurn ctrl color src
+  | .playedColorThisTurn color =>
+    s.cardColorsPlayedThisTurn.any fun (player, playedColor, _) => player == ctrl && playedColor == color
+  | .sourceHasSupertype supertype => (s.characteristics src).any (·.supertypes.contains supertype)
   | .transcendedThisTurn => s.transcendedThisTurn.contains ctrl
   | .attackingMarkedHero =>
     (s.combat.bind CombatChain.activeLink?).any (fun link =>
-      (link.attack == some src || link.attackSource == some src) && isPlayerMarked s link.defender)
+      (link.attack == some src || link.attackSource == some src) && link.targetsHero && isPlayerMarked s link.defender)
+  | .attackingHeroWithSoul =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link =>
+      (link.attack == some src || link.attackSource == some src) && link.targetsHero &&
+        !(s.zone (.player link.defender .soul)).isEmpty)
   | .attackingInfectedHero =>
     (s.combat.bind CombatChain.activeLink?).any (fun link =>
-      (link.attack == some src || link.attackSource == some src) && s.isInfected link.defender)
+      (link.attack == some src || link.attackSource == some src) && link.targetsHero && s.isInfected link.defender)
   | .controllerInfected => s.isInfected ctrl
-  | .activeDefenderInfected => (s.combat.bind CombatChain.activeLink?).any (fun link => s.isInfected link.defender)
+  | .activeDefenderInfected =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
   | .defendingAttackSubtype subtype =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.defending.contains src &&
@@ -265,10 +283,6 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .activeAttackerSupertype supertype =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       (s.zone (.player link.attacker .hero)).any fun hero =>
-        (s.characteristics hero).any (·.supertypes.contains supertype)
-  | .activeDefenderSupertype supertype =>
-    (s.combat.bind CombatChain.activeLink?).any fun link =>
-      (s.zone (.player link.defender .hero)).any fun hero =>
         (s.characteristics hero).any (·.supertypes.contains supertype)
   | .boostBanishedMatches filters =>
     let recorded := (s.layerMeta.get? src.n).map (·.boostBanishedForPlay)
@@ -361,6 +375,13 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     s.combat.any fun chain => chain.links.any fun link =>
       link.attack == some src && link.defending.any (fun id =>
         (s.zone .combatChain).contains id && (s.characteristics id).any (·.types.contains .action))
+  | .activeDefenderSupertype supertype =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.targetsHero && (s.zone (.player link.defender .hero)).any
+        (fun hero => (s.characteristics hero).any (·.supertypes.contains supertype))
+  | .defendedByMatching filter =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      (link.attack == some src || link.attackSource == some src) && linkDefendedByMatching s link filter
   | .defendedByFewerNonEquip n =>
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
@@ -426,12 +447,17 @@ def evalObjRef (src : ObjId) : ObjRef → Option ObjId
 
 /-- A public non-hero living card and its current life (CR 1.8.5, 8.5.3c). -/
 def livingPermanent? (s : GameState) (target : ObjId) : Option (PlayerId × Int) := do
-  if !(allPlayers s.playerCount).any (fun p => (s.zone (.player p .permanent)).contains target) then none
-  else
+  let onChain := (s.zone .combatChain).contains target
+  let inArena := (allPlayers s.playerCount).any fun player =>
+    (s.zone (.player player .permanent)).contains target
+  if !(onChain || inArena) then none else
     let obj ← s.obj? target
-    let chars ← s.characteristics target
-    let life ← obj.life.or chars.life
-    if !obj.faceDown && life > 0 then some (chars.controller, life) else none
+    match obj.kind with
+    | .attackProxy _ _ | .layer _ _ _ _ => none
+    | _ =>
+      let chars ← s.characteristics target
+      let life ← obj.life.or chars.life
+      if !obj.faceDown && life > 0 then some (chars.controller, life) else none
 
 /-- Resolve a weapon slot or an already bound reference to a public arena object. -/
 def sharpenTarget (s : GameState) (src : ObjId) (target : ObjRef) : Option ObjId := do
@@ -445,6 +471,7 @@ def enteringToken (s : GameState) (p : PlayerId) (token : CardId) (cranked : Boo
     { kind := .token token
       owner := p
       controller := p
+      life := (s.cards.find? token).bind (·.front.life)
       timestamp := ⟨s.nextTimestamp⟩ }
   let counters := ((s.cards.find? token).map (·.front.entryCounters)).getD []
   let entering := base.withEntryCounters counters
@@ -1999,6 +2026,77 @@ def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Op
       if card.isOffHand && (s.zone hands).length < 2 && !s.hasTwoHandedEquipped p then some hands
       else none
 
+/-- Find face-up token materials controlled by the player and matching the transform instruction. -/
+def tokenTransformationChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
+  (permanentDestructionChoices s player filter).filter fun id =>
+    (s.obj? id).any fun object =>
+      match object.kind with
+      | .token _ => true
+      | _ => false
+
+/-- Create the destination token and store the material written underneath it (CR 8.5.36c). -/
+def performTokenTransformation (s : GameState) (player : PlayerId) (id : ObjId)
+    (filter : CardFilter) (result : CardId) : Option (GameState × ObjId × Nat) :=
+  let material := (s.obj? id).bind fun object =>
+    match object.kind with
+    | .token materialId => some (materialId :: object.tokenMaterials)
+    | _ => none
+  let total := tokenCreationCount s player result 1 (some player)
+  match material with
+  | none => none
+  | some materials =>
+    if total == 0 || !(tokenTransformationChoices s player filter).contains id then none
+    else
+      let entry := { enteringToken s player result false with tokenMaterials := materials }
+      match addObject s (.player player .permanent) entry with
+      | none => none
+      | some (added, permanent) =>
+        let attached := removeNonPhysObj added id
+        some (createTokens attached player result (total - 1), permanent, total)
+
+private theorem addObject_transformationFields {s s' : GameState} {zone : Zone} {object : Object}
+    {id : ObjId} (h : addObject s zone object = some (s', id)) :
+    s'.config = s.config ∧ s'.playRollback = s.playRollback ∧ s'.turn = s.turn ∧
+      s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold addObject at h
+  split at h
+  · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+    exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · cases h
+
+private theorem performTokenTransformation_inv {s s' : GameState} {player : PlayerId} {id newId : ObjId}
+    {filter : CardFilter} {result : CardId} {count : Nat} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : performTokenTransformation s player id filter result = some (s', newId, count)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold performTokenTransformation at h
+  dsimp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i added permanent hadd
+        have hstate := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hstate
+        subst s'
+        let total := tokenCreationCount s player result 1 (some player)
+        have hw := addObject_wf hwf hadd
+        have ho := addObject_ownerOk hwf hok hadd
+        have hp := addObject_physIds hwf
+          (by exact enteringToken_nonphysical s player result false) hadd
+        let attached := removeNonPhysObj added id
+        have hw' := removeNonPhysObj_wf hw id
+        have ho' := removeNonPhysObj_ownerOk ho id
+        have hp' := removeNonPhysObj_physIds hw id
+        have fields := addObject_transformationFields hadd
+        have removed := removeNonPhysObj_meta added id
+        have created := createTokens_meta player result (total - 1) attached
+        exact ⟨createTokens_wf player result _ hw', createTokens_ownerOk player result _ hw' ho',
+          (createTokens_physIds player result _ hw').trans (hp'.trans hp),
+          created.1.trans (removed.1.trans fields.1), created.2.trans (removed.2.trans fields.2.1)⟩
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -2276,6 +2374,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let (created, events) := createCards ready ctrl recipient src card destination copies
       (created, events, [])
     else (s, [], [])
+  | .transformTokens filter result count =>
+    if count == 0 then (s, [], []) else
+      let candidates := tokenTransformationChoices s ctrl filter
+      let modes := candidates.map fun id => Effect.prim (.transformSelectedToken filter result id (count - 1))
+      if modes.isEmpty then (s, [], []) else
+        (s, [], [.chooseModal ctrl src false env (.nop :: modes) none])
+  | .transformSelectedToken filter result id remaining =>
+    match performTokenTransformation s ctrl id filter result with
+    | none => (s, [], [])
+    | some (changed, top, amount) =>
+      let created := List.replicate amount (Event.tokenCreated ctrl ctrl result)
+      let next := if remaining == 0 then []
+        else [Frame.run ctrl src false env [.prim (.transformTokens filter result remaining)]]
+      (changed, created ++ [.transformedToken id top], next)
+  | .copyFirstDestroyedDiseasesThisTurn =>
+    (registerDelayedEffect s ctrl src (.firstDiseaseDestructionThisTurn s.turn) .nop, [], [])
   | .createToken pref tokId n =>
     let target := evalPlayerRef s ctrl pref
     createTokenBatch s src ctrl target tokId n
@@ -2860,8 +2974,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match moveObj s cid (.player target .soul) .bottom false with
       | none => (s, [], [])
       | some (s1, id') =>
-        let ch' := if s1.chargedThisTurn.contains target then s1.chargedThisTurn
-                   else target :: s1.chargedThisTurn
+        let ch' := target :: s1.chargedThisTurn
         ({ s1 with chargedThisTurn := ch' }, [.moved cid id' (.player target .hand) (.player target .soul), .charged target id'], [])
   | .banishFromSoul pref n =>
     let target := evalPlayerRef s ctrl pref
@@ -2881,7 +2994,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => false
     let (s1, es) := banishManyObjs s target false (matching.take n)
     (s1, es, [])
-  | .weaponAttack =>
+  | .weaponAttack | .allyAttack =>
     (s, [], [])
 
 /-- **L4** (bundled preservation for `execPrim`): every primitive preserves `WF`, `OwnerOk`,
@@ -2905,9 +3018,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
-  | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _
-  | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
+  | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | chooseOpposingTokens _ _ | chooseOpposingTokensStep _ _ _ _ =>
     unfold execPrim
@@ -3037,6 +3149,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         createCards_inv ctrl (evalPlayerRef s ctrl pref) src card destination adjusted.2 board owners
       exact ⟨hw, hok', hp ▸ physical, sameCfg.trans hc, rollback.trans hr⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | copyFirstDestroyedDiseasesThisTurn =>
+    unfold execPrim
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | transformTokens _ _ _ =>
+    unfold execPrim
+    dsimp only
+    split <;> first | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩ |
+      (split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩)
+  | transformSelectedToken filter result id remaining =>
+    unfold execPrim
+    dsimp only
+    cases chosen : performTokenTransformation s ctrl id filter result with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some outcome =>
+      obtain ⟨state, top, count⟩ := outcome
+      exact performTokenTransformation_inv hwf hok chosen
   | createToken pref token requested =>
     let recipient := evalPlayerRef s ctrl pref
     let count := tokenCreationCount s recipient token requested (some ctrl)
@@ -3473,6 +3602,35 @@ private theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st :
       have h2 := ih res.1 (cranked - 1)
       exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
+private theorem performTokenTransformation_ttr {s s' : GameState} {player : PlayerId} {id newId : ObjId}
+    {filter : CardFilter} {result : CardId} {count : Nat}
+    (h : performTokenTransformation s player id filter result = some (s', newId, count)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold performTokenTransformation at h
+  dsimp only at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i added permanent hadd
+        have hstate := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hstate
+        subst s'
+        let total := tokenCreationCount s player result 1 (some player)
+        have hAdd := (addObject_transformationFields hadd).2.2
+        let attached := removeNonPhysObj added id
+        have removed : attached.turn = added.turn ∧ attached.tournament = added.tournament ∧
+            attached.result = added.result := by
+          dsimp only [attached]
+          unfold removeNonPhysObj
+          split <;> first | exact ⟨rfl, rfl, rfl⟩ | (split <;> exact ⟨rfl, rfl, rfl⟩)
+        have created := createTokens_ttr player result (total - 1) attached
+        exact ⟨created.1.trans (removed.1.trans hAdd.1),
+          created.2.1.trans (removed.2.1.trans hAdd.2.1),
+          created.2.2.trans (removed.2.2.trans hAdd.2.2)⟩
+
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -3486,7 +3644,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
-  | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack
+  | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -3583,6 +3741,20 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         adjusted.2 adjusted.1
       exact ⟨ht'.trans ht, hc'.trans hc, fun noneResult => (hr'.trans hr).symm.trans noneResult⟩
     · exact ⟨rfl, rfl, id⟩
+  | copyFirstDestroyedDiseasesThisTurn => exact ⟨rfl, rfl, id⟩
+  | transformTokens _ _ _ =>
+    unfold execPrim
+    dsimp only
+    split <;> first | exact ⟨rfl, rfl, id⟩ | (split <;> exact ⟨rfl, rfl, id⟩)
+  | transformSelectedToken filter result id remaining =>
+    unfold execPrim
+    dsimp only
+    cases chosen : performTokenTransformation s ctrl id filter result with
+    | none => exact ⟨rfl, rfl, fun h => h⟩
+    | some outcome =>
+      obtain ⟨state, top, count⟩ := outcome
+      obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
+      exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
   | createToken pref token requested =>
     let recipient := evalPlayerRef s ctrl pref
     let count := tokenCreationCount s recipient token requested (some ctrl)
@@ -4071,6 +4243,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let op? : Option EffectOp :=
       match mod with
       | .addPower d => some (.addPower (evalNumExpr s ctrl env d (some src)))
+      | .addPowerWithKeyword keyword amount =>
+        match scope with
+        | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
+        | _ => none
       | .addDefense d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .addIntellect d => some (.addIntellect d)
       | .additionalWeaponAttack => some .allowWeaponAttack
@@ -4117,6 +4293,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .conditionalPower .fusedForPlay amount =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const amount))))
+      | .conditionalPower condition@(.defendedByMatching _) amount =>
+        some (.grantAttackAbility (.static_ (some condition) .self_ (.addPower (.const amount))))
+      | .conditionalKeyword condition@(.defendedByMatching _) keyword =>
+        some (.grantAttackAbility (.static_ (some condition) .self_ (.grantKeyword keyword)))
       | .conditionalKeyword .fusedForPlay keyword =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)))
       | .conditionalPower (.defendedByFewerNonEquip limit) bonus =>
@@ -4136,7 +4316,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttack filter, .addPower _
         | .nextAttack filter, .grantKeyword _
         | .nextAttack filter, .grantAttackAbility _
-        | .nextAttack filter, .addPowerIfFewerDefenders _ _ => .nextAttack filter
+        | .nextAttack filter, .addPowerIfFewerDefenders _ _
+        | .nextAttacks filter _, .addPower _
+        | .nextAttacks filter _, .grantAttackAbility _ => .nextAttack filter
+        | .nextCardCosts filter _, .addCostRes _
+        | .nextCardCosts filter _, .subCostRes _ => .cardPlaysBy ctrl filter true
         | .nextDefend filter, .addDefense _ => .nextDefend filter
         | .allAttacks filter, .addPower _
         | .allAttacks filter, .grantAttackAbility _ => .allAttacks filter
@@ -4187,6 +4371,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           target := target
           op := op
           duration := dur
+          usesRemaining := match scope with
+            | .nextAttacks _ count | .nextCardCosts _ count => count
+            | _ => 1
           timestamp := ⟨s.nextTimestamp⟩ }
       { s with
         activeEffects := s.activeEffects ++ [eff]
@@ -4327,6 +4514,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onCombatClose body :: more =>
     let registered := registerDelayedEffect s ctrl src .combatClose body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .onAttackHitThisTurn watch body :: more =>
+    let registered := registerDelayedEffect s ctrl src (.attackHitThisTurn s.turn watch) body
+    ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onBoostThisTurn body :: more =>
     let s1 := registerDelayedEffect s ctrl src (.boostThisTurn s.turn) body
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -4366,10 +4556,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
           banishContinuation := some ⟨ctrl, src, fromArsenal, env, classify, ifMatches, otherwise⟩ }
       [.chooseShuffleCards player 1 candidates [] false (some choice)]
     ({ s with pending := follow ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
-  | .destroyPermanentChoice player filter optional ifDestroyed otherwise :: more =>
+  | .destroyPermanentChoice player filter optional ifDestroyed otherwise controller :: more =>
     let chooser := evalPlayerRef s ctrl player
-    let finish := (permanentDestructionChoices s chooser filter).map fun selected =>
-      Effect.finishDestroyPermanentChoice chooser filter selected ifDestroyed otherwise
+    let owner := (controller.map (evalPlayerRef s ctrl)).getD chooser
+    let finish := (permanentDestructionChoices s owner filter).map fun selected =>
+      Effect.finishDestroyPermanentChoice owner filter selected ifDestroyed otherwise
     let next := .run ctrl src fromArsenal env more
     let choosing := match if optional then otherwise :: finish else finish with
       | [] => [.run ctrl src fromArsenal env [otherwise]]
@@ -4421,8 +4612,8 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
@@ -4461,8 +4652,8 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
@@ -4502,8 +4693,8 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ =>
@@ -4546,8 +4737,8 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onCombatClose _
-    | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ =>

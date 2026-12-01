@@ -58,6 +58,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
   | .nextCardPlayed _ => true
+  | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
   | .allAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
@@ -91,7 +92,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishNamedDeckTop _ _ (some _) => false
   | .revealDeckTopForKeyword _ _ | .revealDeckTopForNextAttack _ _ => true
   | .resolveFragment _ | .resolveDecay => false
-  | .weaponAttack => true
+  | .weaponAttack | .allyAttack => true
   | .sharpen target => target.wfBool numSlots env
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
@@ -134,6 +135,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .opt p _ => p.wfBool numSlots
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
+  | .transformTokens _ _ _ | .copyFirstDestroyedDiseasesThisTurn => true
+  | .transformSelectedToken _ _ _ _ => false
   | .createToken p _ _ | .createTokenForAttackDamage p _ | .gainLifeForAttackDamage p => p.wfBool numSlots
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
@@ -205,7 +208,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindRevealTopCount p _ _ bindVar cont | .bindBanishTopCount p _ _ bindVar cont
   | .bindRevealTopPitch p bindVar cont _ =>
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX
-  | .onCombatClose body
+  | .onCombatClose body | .onAttackHitThisTurn _ body
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise =>
@@ -213,8 +216,9 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .discardTopOfHand p _ ifMatches otherwise | .discardChosen p _ _ ifMatches otherwise =>
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
-  | .destroyPermanentChoice player _ _ ifDestroyed otherwise =>
-    player.wfBool numSlots && ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
+  | .destroyPermanentChoice player _ _ ifDestroyed otherwise controller =>
+    player.wfBool numSlots && controller.all (PlayerRef.wfBool numSlots) &&
+      ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .finishDestroyPermanentChoice _ _ _ _ _ | .payDestroyedPermanents _ _ _ _ _ => false
   | .mayDestroyPermanentsToPay player _ count reward =>
     player.wfBool numSlots && decide (count > 0) && reward.wfBool numSlots env hasX
@@ -240,15 +244,17 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
   | .definePower _ | .defineDefense _ | .addPowerWithKeyword _ _ => true
+  | .grantAllyAttack _ _ | .materialKeyword _ => true
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d => d.wfBool numSlots env hasX
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
-  | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _ => true
+  | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
+  | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
-  | .allowAttackActionDefendFromArsenal => true
+  | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
   | .destroySelfToPreventDamage amount => decide (0 < amount)
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
   | .grantKeyword _ => true

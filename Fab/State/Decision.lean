@@ -138,6 +138,11 @@ inductive ActionKind where
   | pickObjectTarget (id : ObjId)
 deriving DecidableEq, Repr
 
+/-- Translate a public combat recipient to the usual target selection input. -/
+def AttackTarget.selection : AttackTarget → ActionKind
+  | .hero p => .pickHeroTarget p
+  | .ally id | .spectra id => .pickObjectTarget id
+
 /-- A single decision input paired with its `Actor`. -/
 structure Action where
   /-- Who performs the action. -/
@@ -396,6 +401,8 @@ inductive Frame where
   /-- Player decision: declare mode index for modal card `layerId` during play (CR 5.1.2a). -/
   | chooseMode (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeCount : Nat)
       (cost : AssetCost)
+  /-- Player decision: choose an attack's recipient before paying (CR 1.4.5). -/
+  | chooseAttackRecipient (p : PlayerId) (layer : ObjId) (candidates : List AttackTarget)
   /-- Player decision: declare a hero target for a card before paying for it (CR 5.1.4a). -/
   | choosePlayHero (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool) (modeIdx : Option Nat)
       (cost : AssetCost)

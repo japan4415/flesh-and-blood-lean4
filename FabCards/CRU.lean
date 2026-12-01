@@ -451,9 +451,19 @@ def CRU_101 : CardDef :=
       .activated .action false { actionPoints := 1, resources := 2 } [] none true { body := load } ]
     with status := .full }
 
+/-- Spoils of War strengthens one weapon attack and rewards every hit by a controlled weapon. -/
+def CRU_084_R : CardDef :=
+  let weapon := CardFilter.weaponAttack
+  let cop := Effect.prim (.createToken .controller CRU_197.id 2)
+  { WTR.draftCard CRU_084_R_meta [] (some { body := .seqL [
+      .grant (.nextAttack weapon) (.addPower (.const 2)) .thisTurn,
+      .grant (.nextAttack weapon) (.grantKeyword .goAgain) .thisTurn,
+      .onAttackHitThisTurn { filter := weapon, once := false } cop ] }) with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  CRU_084_R,
   CRU_101,
   CRU_112_R, CRU_113_Y, CRU_114_B,
 

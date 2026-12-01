@@ -516,9 +516,52 @@ def OMN_158_B : CardDef :=
       .grant target (.addPower (.const 1)) .thisChainLink,
       .grant target (.grantTrigger .onHit none reward) .thisChainLink ] }) with status := .full }
 
+/-- Destroy a matching token controlled by the hero hit by this attack. -/
+def destroyHitToken (base : CardDef) (filter : CardFilter) (quickstrike : Bool) : CardDef :=
+  let hit := Ability.triggered .onHitHero false none none {
+    body := .destroyPermanentChoice .controller filter false .nop .nop (some .defendingHero) }
+  let power := Ability.static_ none .self_ (.addPowerWithKeyword .goAgain 1)
+  WTR.draftCard base (hit :: if quickstrike then [power] else [])
+
+/-- Destructive Fleetfoot, red. -/
+def OMN_062_R : CardDef := { destroyHitToken OMN_062_R_meta { types := [.token], subtypes := [.aura] } true with status := .full }
+
+/-- Destructive Fleetfoot, yellow. -/
+def OMN_063_Y : CardDef := { destroyHitToken OMN_063_Y_meta { types := [.token], subtypes := [.aura] } true with status := .full }
+
+/-- Destructive Fleetfoot, blue. -/
+def OMN_064_B : CardDef := { destroyHitToken OMN_064_B_meta { types := [.token], subtypes := [.aura] } true with status := .full }
+
+/-- Rift Breaker, red. -/
+def OMN_155_R : CardDef := { destroyHitToken OMN_155_R_meta { types := [.token], nameIn := ["Lightning Flow"] } false with status := .full }
+
+/-- Rift Breaker, yellow. -/
+def OMN_156_Y : CardDef := { destroyHitToken OMN_156_Y_meta { types := [.token], nameIn := ["Lightning Flow"] } false with status := .full }
+
+/-- Rift Breaker, blue. -/
+def OMN_157_B : CardDef := { destroyHitToken OMN_157_B_meta { types := [.token], nameIn := ["Lightning Flow"] } false with status := .full }
+
+/-- The first matching card gains Go Again, and the next printed number of attacks check it live. -/
+def quickSuccession (base : CardDef) (count : Nat) : CardDef :=
+  let matching := { CardFilter.attackAction with anySupertypes := [.class_ .runeblade, .talent .lightning] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextCardPlayed matching) (.grantKeyword .goAgain) .thisTurn,
+    .grant (.nextAttacks .any count) (.addPowerWithKeyword .goAgain 1) .thisTurn ] })
+
+/-- Quick Succession, red. -/
+def OMN_083_R : CardDef := { quickSuccession OMN_083_R_meta 3 with status := .full }
+
+/-- Quick Succession, yellow. -/
+def OMN_084_Y : CardDef := { quickSuccession OMN_084_Y_meta 2 with status := .full }
+
+/-- Quick Succession, blue. -/
+def OMN_085_B : CardDef := { quickSuccession OMN_085_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_083_R, OMN_084_Y, OMN_085_B,
+  OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
   OMN_158_B,
   OMN_148_R,
     OMN_068_R, OMN_069_Y, OMN_070_B,

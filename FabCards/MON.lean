@@ -700,9 +700,25 @@ def MON_151_Y : CardDef :=
 def MON_152_B : CardDef :=
   { unworldlyBellow MON_152_B_meta 2 with status := .full }
 
+/-- Arc Light Sentinel takes an opposing attack's mandatory attack target. -/
+def MON_005_Y : CardDef :=
+  { WTR.draftCard MON_005_Y_meta [.static_ none .self_ .mustBeAttackTarget] with status := .full }
+
+/-- Ursur attacks once each turn and gains Go Again against a hero with cards in soul (CR 8.6.9). -/
+def MON_220 : CardDef :=
+  { WTR.draftCard MON_220_meta [
+      .activated .action true { actionPoints := 1 } [] none false { body := .prim .allyAttack },
+      .static_ (some .attackingHeroWithSoul) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Bolting Blade receives a two-resource discount for each Charge completed during the turn. -/
+def MON_032_Y : CardDef :=
+  { WTR.draftCard MON_032_Y_meta [
+      .static_ none .self_ (.modifyPlayCostPerCharge (-2)) ] with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_032_Y,
   MON_126_R, MON_127_Y, MON_128_B,
   MON_129_R, MON_130_Y, MON_131_B,
   MON_132_R, MON_133_Y, MON_134_B,
@@ -714,6 +730,7 @@ def overrides : List CardDef :=
   MON_193_R,
   MON_240,
   MON_187, MON_241, MON_242, MON_243, MON_244,
+  MON_005_Y, MON_220,
   MON_116_R, MON_117_Y, MON_118_B,
   MON_042_R, MON_043_Y, MON_044_B,
   MON_045_R, MON_046_Y, MON_047_B,

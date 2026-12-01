@@ -37,10 +37,10 @@ def effectSize : Effect → Nat
   | .rollDie6 _ _ c => 1 + effectSize c
   | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
-  | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
+  | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body | .onCombatClose body => 1 + effectSize body
   | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n => 1 + max (effectSize m) (effectSize n)
-  | .destroyPermanentChoice _ _ _ t f | .finishDestroyPermanentChoice _ _ _ t f =>
+  | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f =>
     1 + max (effectSize t) (effectSize f)
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward =>
     1 + effectSize reward
@@ -79,7 +79,7 @@ theorem todoSize_append (xs ys : List Effect) :
 interactive prompts. -/
 def Effect.isPureAuto : Effect → Bool
   | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .onBoostThisTurn _
-  | .onCombatClose _ | .onNextActionCardThisTurn _ _ | .onNextBanishedCardThisTurn _ _
+  | .onCombatClose _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .custom _ _ => true
   | _ => false
 
@@ -114,13 +114,13 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | grant _ mod dur =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize]
-  | onCombatClose _ | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _
+  | onCombatClose _ | onAttackHitThisTurn _ _ | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
   | prim _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _
+  | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _
   | finishDestroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _
   | payDestroyedPermanents _ _ _ _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
     simp [Effect.isPureAuto] at hpure

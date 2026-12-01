@@ -439,8 +439,37 @@ def HNT_246_Y : CardDef :=
     WTR.draftCard HNT_246_Y_meta [.triggered .onAttack false none none effect,
       .triggered .onDefend false none none effect] with status := .full }
 
+/-- Art of the Dragon grants Go Again and three discounts once its attack is Draconic. -/
+def HNT_071_R : CardDef :=
+  let draconic : Supertype := .talent .draconic
+  let discounts := Effect.grant (.nextCardCosts { supertypes := [draconic] } 3) (.modifyCost (-1)) .thisTurn
+  let body := Effect.ifThen (.sourceHasSupertype draconic)
+    (.seqL [.grant .self_ (.grantKeyword .goAgain) .thisChainLink, discounts]) .nop
+  { WTR.draftCard HNT_071_R_meta [.triggered .onAttack false none none { body }] with status := .full }
+
+/-- A marked defending hero discounts this reaction to a qualifying Stealth attack. -/
+def stainsOfTheRedback (base : CardDef) (power : Nat) : CardDef :=
+  let stealth : CardFilter := { keywords := [.stealth] }
+  let attack := ModScope.obj (.slot 0)
+  WTR.draftCard base [.static_ (some .attackingMarkedHero) .self_ (.modifyCost (-1))] (some {
+    targets := [{ kind := .anyAttack, filter := stealth }]
+    body := .seqL [
+      .grant attack (.addPower (.const power)) .thisChainLink,
+      .grant attack (.grantKeyword .goAgain) .thisChainLink ] })
+
+/-- Stains of the Redback, red. -/
+def HNT_023_R : CardDef := { stainsOfTheRedback HNT_023_R_meta 3 with status := .full }
+
+/-- Stains of the Redback, yellow. -/
+def HNT_024_Y : CardDef := { stainsOfTheRedback HNT_024_Y_meta 2 with status := .full }
+
+/-- Stains of the Redback, blue. -/
+def HNT_025_B : CardDef := { stainsOfTheRedback HNT_025_B_meta 1 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_023_R, HNT_024_Y, HNT_025_B,
+  HNT_071_R,
   HNT_158_R, HNT_159_R, HNT_160_R, HNT_246_Y,
   HNT_192, HNT_193, HNT_194, HNT_195,
   HNT_216, HNT_217, HNT_218, HNT_219,

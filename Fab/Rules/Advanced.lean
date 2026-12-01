@@ -188,16 +188,6 @@ def canAttackWithAlly (s : GameState) (p : PlayerId) (allyId : ObjId) : Bool :=
   | some o => !o.tapped && o.controller == p
   | none => false
 
-/-- Valid combat attack targets in Flesh and Blood (CR 7.1, 8.3.14). -/
-inductive AttackTarget where
-  /-- Opposing Hero. -/
-  | hero (p : PlayerId)
-  /-- Living Ally permanent with its own life total. -/
-  | ally (id : ObjId)
-  /-- Permanent with Spectra (destroying it and closing the chain). -/
-  | spectra (id : ObjId)
-deriving DecidableEq, Repr
-
 /-- Apply `dmg` combat damage to an `AttackTarget`, running GSP / hero defeat checks as needed
 (CR 1.10.2, 7.5, 8.3.14). -/
 def damageAttackTarget (s : GameState) (tgt : AttackTarget) (dmg : Nat) :
