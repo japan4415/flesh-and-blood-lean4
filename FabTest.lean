@@ -235,6 +235,13 @@ public import FabTest.MultipleBoostPaymentSimulations
 public import FabTest.PublicPaymentConditionSimulations
 public import FabTest.RandomBanishPaymentSimulations
 public import FabTest.SimultaneousDefenseSimulations
+public import FabTest.BeatChestPaymentSimulations
+public import FabTest.ChainResolutionAndPlayOriginSimulations
+public import FabTest.ClashRevealedWinnerSimulations
+public import FabTest.GrantedHitEffectSimulations
+public import FabTest.LiveTokenBonusSimulations
+public import FabTest.PitchHistoryDepartureSimulations
+public import FabTest.RevealedDeckRoutingSimulations
 public import FabTest.CombatCloseRuleSimulations
 public import FabTest.DelayedCombatCloseSimulations
 public import FabTest.LifeLossOnCloseSimulations

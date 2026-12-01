@@ -470,15 +470,21 @@ def applyEquipmentWear (s : GameState) (id : ObjId) : GameState × List Event :=
       | some .legs => .player o.owner .legs
       | none => .player o.owner .weapon
     if kws.contains .bladeBreak then
-      match moveRuleObj s id (.player o.owner .graveyard) .top false with
-      | some (s1, id') => (s1, ruleMoveEvents s id id' .combatChain (.player o.owner .graveyard))
+      let graveyard := Zone.player o.owner .graveyard
+      match moveRuleObj s id graveyard .top false with
+      | some (s1, id') =>
+        let destroyed := if s1.locate id' == some graveyard then [Event.destroyed id] else []
+        (s1, ruleMoveEvents s id id' .combatChain graveyard ++ destroyed)
       | none => (s, [])
     else if kws.contains .temper then
       let s1 := updateSingleObject s id fun obj => obj.addCounterVal .minusOneDefense 1
       let effDef := (objEffectiveDefense s1 id).getD 0
       if effDef ≤ 0 then
-        match moveRuleObj s1 id (.player o.owner .graveyard) .top false with
-        | some (s2, id') => (s2, ruleMoveEvents s1 id id' .combatChain (.player o.owner .graveyard))
+        let graveyard := Zone.player o.owner .graveyard
+        match moveRuleObj s1 id graveyard .top false with
+        | some (s2, id') =>
+          let destroyed := if s2.locate id' == some graveyard then [Event.destroyed id] else []
+          (s2, ruleMoveEvents s1 id id' .combatChain graveyard ++ destroyed)
         | none => (s1, [])
       else
         match moveRuleObj s1 id slotZone .top false with

@@ -120,7 +120,8 @@ private def groupHit (card : CardDef) (blocked : Bool) : Option Bool := do
 private def bluePitch := FabCards.WTR.WTR_190_B
 
 private def tigerAttack (base : CardDef) (blue : Bool) : Option Bool := do
-  let (s, _) ← placeCard (board [base, bluePitch]) payer .pitch (if blue then bluePitch else ordinary)
+  let (ready, pitchId) ← placeInHand (board [base, bluePitch]) payer (if blue then bluePitch else ordinary)
+  let (s, _, _) ← pitchOne ready payer pitchId
   let (s, id) ← placeInHand s payer base
   let stack ← runActions s (play id :: passBoth)
   let ready ← resolveTriggers stack
@@ -132,7 +133,8 @@ private def tigerAttack (base : CardDef) (blue : Bool) : Option Bool := do
     [true, false].all fun blue => tigerAttack card blue == some true
 
 private def tigerIncantation (base : CardDef) (power : Nat) : Option Bool := do
-  let (s, _) ← placeCard (board [base, bluePitch]) payer .pitch bluePitch
+  let (ready, pitchId) ← placeInHand (board [base, bluePitch]) payer bluePitch
+  let (s, _, _) ← pitchOne ready payer pitchId
   let (s, id) ← placeInHand s payer base
   let supplied ← runActions s (play id :: passBoth)
   let [tigerId] := supplied.zone (.player payer .hand) | none

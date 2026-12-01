@@ -140,6 +140,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .finishTokenEntry _ _ _ _ => false
   | .privateCardMove _ => true
   | .revealDeckTopForDefense _ amount => decide (0 < amount)
+  | .revealDeckTopOrBottom p _ => p.wfBool numSlots
   | .payUsurp _ => false
   | .permitBanishedAction target => target.wfBool numSlots env
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX

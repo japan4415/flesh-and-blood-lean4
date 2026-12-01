@@ -324,6 +324,10 @@ inductive Condition where
   | sourceAttackingOrDefending
   /-- The source is still attacking with at least this many live defending cards (CR 7.0.5). -/
   | sourceDefendedByAtLeast (minimum : Nat)
+  /-- At least one card from hand is still defending this source's link (CR 7.0.5). -/
+  | sourceDefendedByHandCard
+  /-- The combat chain still has a link on which an effect can apply. -/
+  | hasActiveCombatLink
   /-- The previous attack came from an attack action card with the specified color. -/
   | precedingAttackActionColor (color : ColorStrip)
   /-- The attack immediately before this card on the open chain has this supertype (CR 7.0.3c). -/
@@ -438,6 +442,10 @@ inductive Condition where
   | banishedSixPowerThisTurn
   /-- The controller discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
+  /-- The controller pitched a card matching the filter during this turn (CR 1.14.3). -/
+  | pitchedMatchingThisTurn (filter : CardFilter)
+  /-- This hero successfully paid a Beat Chest cost this turn (CR 8.3.33). -/
+  | beatenChestThisTurn
   /-- Source card was played from the banished zone (MON: Shadow / Chane). -/
   | playedFromBanished
   /-- Conjunction of two conditions. -/

@@ -336,6 +336,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
+  | .sourceDefendedByHandCard =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attack == some src && link.defendingFromHand.any ((s.zone .combatChain).contains)
+  | .hasActiveCombatLink => (s.combat.bind CombatChain.activeLink?).isSome
   | .chainLinkAtLeast minimum =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.attack == some src && decide (minimum ≤ link.linkId.n)
@@ -396,6 +400,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .boostedOnChain => s.boostsOnChain.contains ctrl
   | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains ctrl
   | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains ctrl
+  | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn ctrl filter
+  | .beatenChestThisTurn => s.beatenChestThisTurn.contains ctrl
   | .heroNamed moniker => heroNamed s ctrl moniker
   | .runeGated =>
     (s.layerMeta.get? src.n).any (·.runeGated) ||
@@ -1913,14 +1919,17 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
     let (first, firstPower) := revealForClash s ctrl
     let (second, secondPower) := revealForClash s opposing
     let winner := clashWinner ctrl opposing firstPower secondPower
-    let continuation := winner.toList.map fun player =>
-      match award with
-      | .winnerToken token =>
-        Frame.run player src false [] [.prim (.createToken .controller token 1)]
-      | .loserDiscards =>
-        let other := if player == ctrl then opposing else ctrl
-        .run player src false [] [.prim (.discardChoice (.seated other) .any (.const 1))]
-    (first.toList ++ second.toList ++ [.clashed ctrl opposing winner], continuation)
+    let otherHero := fun player => if player == ctrl then opposing else ctrl
+    let continuation := winner.toList.flatMap fun player =>
+      let effects := match award with
+        | .winnerToken token => [Effect.prim (.createToken .controller token 1)]
+        | .loserDiscards => [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))]
+        | .sourceDefenseOnWin amount =>
+          if player == ctrl then [.grant .self_ (.addDefense (.const amount)) .thisTurn] else []
+      if effects.isEmpty then [] else [Frame.run player src false [] effects]
+    let winningCard := winner.bind fun player =>
+      ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
+    (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList, continuation)
 
 /-- Prepare a face-up arsenal placement using the instructed hand filter. -/
 def faceUpArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
@@ -2142,6 +2151,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           .grant .self_ (.addDefense (.const amount)) .thisChainLink
         else .prim (.putChosenDeckCardsOnBottom .controller [id])
       (s, [.revealed ctrl id card.id], [.run ctrl src false env [effect]])
+  | .revealDeckTopOrBottom pref keep =>
+    let owner := evalPlayerRef s ctrl pref
+    match revealedDeckTop s owner with
+    | none => (s, [], [])
+    | some (id, card) =>
+      let follow := if (s.objectFace? id).any (cardFaceMatches keep) then [] else
+        [Frame.run ctrl src false env [.prim (.putChosenDeckCardsOnBottom (.seated owner) [id])]]
+      (s, [.revealed owner id card.id], follow)
   | .permitBanishedAction ref =>
     match evalObjRef src ref with
     | some id =>
@@ -2904,7 +2921,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some name =>
       exact banishManyObjs_inv ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) hwf hok
-  | revealDeckTopForKeyword _ _ | revealDeckTopForDefense _ _ | revealDeckTopForNextAttack _ _ =>
+  | revealDeckTopForKeyword _ _ | revealDeckTopForDefense _ _
+  | revealDeckTopForNextAttack _ _ | revealDeckTopOrBottom _ _ =>
     unfold execPrim
     dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -3485,7 +3503,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some name =>
       have h := banishManyObjs_ttr ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | revealDeckTopForKeyword _ _ | revealDeckTopForDefense _ _ | revealDeckTopForNextAttack _ _ =>
+  | revealDeckTopForKeyword _ _ | revealDeckTopForDefense _ _
+  | revealDeckTopForNextAttack _ _ | revealDeckTopOrBottom _ _ =>
     unfold execPrim
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩

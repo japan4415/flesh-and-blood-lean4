@@ -316,8 +316,17 @@ def SEA_137_B : CardDef :=
     body := .bindRevealTopPitch .controller ⟨0⟩
       (.grant .self_ (.addPower (.varVal ⟨0⟩)) .thisChainLink) }] with status := .full }
 
+/-- Riches of Trōpal-Dhani creates Gold when pitched. -/
+def SEA_000_Y : CardDef :=
+  { WTR.draftCard SEA_000_Y_meta [.triggered .onPitch false none none { body := .prim (.createToken .controller DYN.DYN_243.id 1) }] with status := .full }
+
+/-- Fool's Gold creates Gold when discarded. -/
+def SEA_215_Y : CardDef :=
+  { WTR.draftCard SEA_215_Y_meta [.triggered .onSelfDiscard false none none { body := .prim (.createToken .controller DYN.DYN_243.id 1) }] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_000_Y, SEA_215_Y,
   SEA_137_B,
   SEA_181,
   SEA_212_R, SEA_213_Y, SEA_214_B, SEA_226_R, SEA_227_Y, SEA_228_B,

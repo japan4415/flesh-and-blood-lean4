@@ -505,9 +505,21 @@ def OMN_148_R : CardDef :=
   { WTR.draftCard OMN_148_R_meta [.triggered .onAttack false none none {
       body := .prim (.discountCardPlaysOnLink { types := [.instant] } 1 .controllersNext) }] with status := .full }
 
+/-- Flow Through strengthens a Lightning attack and adds a Lightning Flow on its hit. -/
+def OMN_158_B : CardDef :=
+  let lightning : CardFilter := { supertypes := [.talent .lightning] }
+  let target := ModScope.obj (.slot 0)
+  let reward := Effect.prim (.createToken .controller OMN_203_meta.id 1)
+  { WTR.draftCard OMN_158_B_meta [] (some {
+    targets := [{ kind := .anyAttack, filter := lightning }]
+    body := Effect.seqL [
+      .grant target (.addPower (.const 1)) .thisChainLink,
+      .grant target (.grantTrigger .onHit none reward) .thisChainLink ] }) with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_158_B,
   OMN_148_R,
     OMN_068_R, OMN_069_Y, OMN_070_B,
     OMN_096, OMN_213_B,

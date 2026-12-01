@@ -1149,7 +1149,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
             let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal) false
+              l.addDefender id' (!info.fromArsenal && !info.fromBanished) false
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects
@@ -1437,11 +1437,15 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     obtain ⟨rfl, -⟩ := h
     obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p [id] s
     let discarded := discardManyObjs s p [id]
-    let queued := queueRuleEventTriggers discarded.1 discarded.2 (before := some s)
+    let recorded := recordBeatChestPayment s discarded.1 p layerId discarded.2
+    let queued := queueRuleEventTriggers recorded discarded.2 (before := some s)
     have paid := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest (s.objectFace? id)
-    have hq := queueRuleEventTriggers_fields discarded.1 discarded.2 (before := some s)
-    exact ⟨paid.1.trans (hq.1.trans ht), paid.2.1.trans (hq.2.1.trans htn),
-      paid.2.2.trans (hq.2.2.trans hr)⟩
+    have hq := queueRuleEventTriggers_fields recorded discarded.2 (before := some s)
+    have hturn : recorded.turn = s.turn := ht
+    have htournament : recorded.tournament = s.tournament := htn
+    have hresult : recorded.result = s.result := hr
+    exact ⟨paid.1.trans (hq.1.trans hturn), paid.2.1.trans (hq.2.1.trans htournament),
+      paid.2.2.trans (hq.2.2.trans hresult)⟩
   | reveal filter =>
     unfold paySelectedHandCardCost at h
     cases hm : revealCostCard? s id filter with

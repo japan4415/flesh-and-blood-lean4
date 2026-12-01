@@ -4,6 +4,7 @@ public import FabCards.DYN.Meta
 public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.EVR
+public import FabCards.MON
 
 @[expose] public section
 
@@ -491,8 +492,13 @@ def DYN_216_R : CardDef :=
       .static_ none .self_ (.definePower (.controlledPermanentNames "Spectral Shield")) ]
     with status := .full }
 
+/-- Wave of Reality replaces itself with a Spectral Shield when destroyed. -/
+def DYN_214 : CardDef :=
+  { WTR.draftCard DYN_214_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller MON.MON_104.id 1) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_214,
   DYN_216_R,
   DYN_033_R, DYN_034_Y, DYN_035_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,

@@ -212,6 +212,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- Same publicly declared filters for optional discard costs. -/
+  optionalDiscardForPlay : s1.optionalDiscardForPlay = s2.optionalDiscardForPlay
   /-- Same multi-talent reveal declaration for all announced layers. -/
   fusionRequirementForPlay : s1.fusionRequirementForPlay = s2.fusionRequirementForPlay
   /-- Same history of paid additional costs for publicly visible cards. -/
@@ -259,6 +261,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   banishedSixPowerThisTurn : s1.banishedSixPowerThisTurn = s2.banishedSixPowerThisTurn
   /-- Six-power discards have been revealed as public discard events. -/
   discardedSixPowerThisTurn : s1.discardedSixPowerThisTurn = s2.discardedSixPowerThisTurn
+  /-- Pitched card faces have already been made public. -/
+  pitchedCardFacesThisTurn : s1.pitchedCardFacesThisTurn = s2.pitchedCardFacesThisTurn
   /-- Same heroes have the public Marked condition. -/
   markedPlayers : s1.markedPlayers = s2.markedPlayers
   /-- Same players have transcended this turn. -/
@@ -481,7 +485,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       h.playedCardFromBanished, h.chargedColorForCard, h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn, hpreceding,
       h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
     simp only [hpitch, hface, GameState.playedInstantCardOnLink, h.combat,
-      h.effectCostBanishedForCard,
+      h.effectCostBanishedForCard, GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn,
       GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
       isPlayerMarked, h.markedPlayers, GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn] <;> rfl
   unfold GameState.characteristics
@@ -629,7 +633,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [canLinkTakeDefenseReaction, h.linkCanAddNonBlockDefense_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hliving, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
-    GameState.obj?, h.objects] <;> rfl
+    GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, GameState.obj?, h.objects] <;> rfl
 
 /-- The current weapon attack candidates depend on the visible weapon zone and combat chain. -/
 theorem HiddenEquiv.weaponAttackCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -968,7 +972,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                     funext (fun candidate => (h.cardDef_face candidate).2)
                   have hreserve : canReserveRandomBanishCost s1 q id = canReserveRandomBanishCost s2 q id :=
                     funext (h.canReserveRandomBanishCost_eq id)
-                  simp only [canPitchPaymentCard, h.canPitchCard_eq id, hsource, h.optionalRevealForPlay,
+                  simp only [canPitchPaymentCard, hasMatchingCardInHand, h.canPitchCard_eq id, hsource,
+                    h.optionalRevealForPlay, h.optionalDiscardForPlay,
                     h.fusionRequirementForPlay, fusionMaterials,
                     h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hface,
                     (h.cardDef_face layerId).1, hreserve]
@@ -1103,9 +1108,9 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
-      optionalRevealForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
+      optionalRevealForPlay := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       effectCostBanishedForCard := rfl,
       stackPlayFromArsenal := by
         funext id
@@ -1177,9 +1182,9 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
-      optionalRevealForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
+      optionalRevealForPlay := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       effectCostBanishedForCard := rfl,
       stackPlayFromArsenal := by
         funext id

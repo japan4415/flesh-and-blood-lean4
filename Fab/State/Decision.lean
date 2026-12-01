@@ -324,6 +324,8 @@ deriving DecidableEq, Repr
 
 /-- Optional additional payment offered when declaring a card (CR 5.1.3, 8.3.9). -/
 inductive OptionalPlayCost where
+  /-- Reserve a matching hand card for an optional discard as part of paying for play. -/
+  | discardFromHand (filter : CardFilter)
   /-- Add this number of resources to the announced asset cost. -/
   | resources (n : Nat)
   /-- Banish the top card of the deck after paying the assets. -/

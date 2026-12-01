@@ -311,9 +311,27 @@ def UPR_168_B : CardDef :=
       body := .prim (.lookDeckToBanish .controller 2 .any false
         (some { duration := .thisTurn, asInstant := true, filter := nonAttack })) }) with status := .full }
 
+/-- Blaze Headlong gains Go Again when a different red card was played this turn. -/
+def UPR_092_R : CardDef :=
+  { WTR.draftCard UPR_092_R_meta [
+    .static_ (some (.playedOtherColorThisTurn .red)) .self_ (.grantKeyword .goAgain)
+    ] with status := .full }
+
+/-- Breaking Point destroys the hit hero's arsenal when played as the fourth or later link. -/
+def UPR_093_R : CardDef :=
+  { WTR.draftCard UPR_093_R_meta [.triggered .onHitHero false none (some (.chainLinkAtLeast 4)) {
+    body := .prim (.destroyArsenal .defendingHero) }] with status := .full }
+
+/-- Lava Burst gains power when played as the fourth or later link. -/
+def UPR_098_R : CardDef :=
+  { WTR.draftCard UPR_098_R_meta [
+    .static_ (some (.chainLinkAtLeast 4)) .self_ (.addPower (.const 3))
+    ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,
   UPR_021_R, UPR_022_Y, UPR_023_B,

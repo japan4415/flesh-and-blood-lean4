@@ -8,6 +8,8 @@ public import FabCards.ELE
 public import FabCards.DYN
 public import FabCards.ARC
 public import FabCards.MST
+public import FabCards.HVY
+public import FabCards.TCC
 
 @[expose] public section
 
@@ -328,9 +330,65 @@ def PEN_262_B : CardDef :=
       .triggered .onHitHero false none none {
         body := .prim (.lookDeckToBanish .defendingHero 2 .any false) } ] with status := .full }
 
+/-- Basalt Boots gain defense while their controller has a Seismic Surge. -/
+def PEN_019 : CardDef :=
+  { WTR.draftCard PEN_019_meta [
+    WTR.tokenDefense (WTR.controlsNamedToken ["Seismic Surge"]) 1 ] with status := .full }
+
+/-- Feign Vengeance draws if a card still defends it as its link resolves. -/
+def PEN_036_B : CardDef :=
+  { WTR.draftCard PEN_036_B_meta [.triggered .onChainLinkResolves false none none {
+      body := .ifThen .defendedByAnyCard (.prim (.draw .controller (.const 1))) .nop }] with status := .full }
+
+/-- These cards require a previously pitched card with six or more power. -/
+def sixPowerPitch : CardFilter := { minPower := some 6 }
+
+/-- The arms have Spellvoid when the controller has pitched a sufficiently powerful card. -/
+def PEN_004 : CardDef :=
+  let base := { PEN_004_meta with front := {
+    PEN_004_meta.front with keywords := PEN_004_meta.front.keywords.filter (· != .spellvoid 3) } }
+  { WTR.draftCard base [
+    .static_ (some (.pitchedMatchingThisTurn sixPowerPitch)) .self_ (.grantKeyword (.spellvoid 3)) ]
+    with status := .full }
+
+/-- Bear Hug can only be announced after its controller has already pitched a qualifying card. -/
+def bearHug (base : CardDef) : CardDef :=
+  { base with front := { base.front with playRequirement := some (.pitchedMatchingThisTurn sixPowerPitch) } }
+
+/-- Bear Hug, red. -/
+def PEN_012_R : CardDef := { bearHug PEN_012_R_meta with status := .full }
+
+/-- Bear Hug, yellow. -/
+def PEN_013_Y : CardDef := { bearHug PEN_013_Y_meta with status := .full }
+
+/-- Bear Hug, blue. -/
+def PEN_014_B : CardDef := { bearHug PEN_014_B_meta with status := .full }
+
+/-- Shroud of the Fate Watcher creates a Sigil of Fate when it leaves the arena. -/
+def PEN_107 : CardDef :=
+  { WTR.draftCard PEN_107_meta [.triggered .onLeaveArena false none none { body := .prim (.createToken .controller PEN_120.id 1) }] with status := .full }
+
+/-- Silken Shroud creates Ponder when destroyed. -/
+def PEN_123 : CardDef :=
+  { WTR.draftCard PEN_123_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller DYN.DYN_244.id 1) }] with status := .full }
+
+/-- Silken Shawl creates Vigor when destroyed. -/
+def PEN_124 : CardDef :=
+  { WTR.draftCard PEN_124_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller TCC.TCC_107.id 1) }] with status := .full }
+
+/-- Silken Symphony creates Might when destroyed. -/
+def PEN_125 : CardDef :=
+  { WTR.draftCard PEN_125_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller TCC.TCC_105.id 1) }] with status := .full }
+
+/-- Silken Slippers creates Agility when destroyed. -/
+def PEN_126 : CardDef :=
+  { WTR.draftCard PEN_126_meta [.triggered .onDestroy false none none { body := .prim (.createToken .controller HVY.HVY_240.id 1) }] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_004, PEN_012_R, PEN_013_Y, PEN_014_B, PEN_107, PEN_123, PEN_124, PEN_125, PEN_126,
+  PEN_019, PEN_036_B,
   PEN_044, PEN_045, PEN_046, PEN_047,
 
   PEN_262_B,
