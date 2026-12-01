@@ -318,8 +318,8 @@ def canPitchForCost (s : GameState) (p : PlayerId) (cost : AssetCost)
 
 /-- Whether the defense reaction can defend this link from its original zone (CR 7.4.2d, 8.3.4). -/
 def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
-    (fromHand : Bool) : Bool :=
-  link.defender == p &&
+    (fromHand : Bool) (isBlock : Bool := false) : Bool :=
+  link.defender == p && (isBlock || linkCanAddNonBlockDefense s link) &&
     !(fromHand && linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)
 
 /-- Whether a card play from this zone is prohibited by this attack's defense-reaction restrictions. -/
@@ -536,7 +536,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | some cc =>
           cc.step == .reaction &&
           match cc.activeLink? with
-          | some link => canLinkTakeDefenseReaction s link p fromHand &&
+          | some link => canLinkTakeDefenseReaction s link p fromHand (c.front.hasType .block) &&
               !linkForbidsDefenseReactions s link
                 (if fromHand then .hand else if fromArsenal then .arsenal else .banished)
           | none => false
@@ -652,6 +652,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       total + delta * Int.ofNat (controlledRunechants s p).length
     | .static_ none .self_ (.modifyPlayCostPerChainLink supertype delta) =>
       total + delta * Int.ofNat (s.controlledChainLinkCount p supertype)
+    | .static_ (some .drewCardThisTurn) .self_ (.modifyCost delta) =>
+      if s.drewCardThisTurn.contains p then total + delta else total
     | .static_ (some .playedFromBanished) .self_ (.modifyCost delta) =>
       if fromBanished then total + delta else total
     | .static_ (some (.controlledPermanentCountGe filter minimum)) .self_ (.modifyCost delta) =>
@@ -839,6 +841,19 @@ def layerMetaWithAttackTarget (s : GameState) (p : PlayerId) (layerId : ObjId)
     let info := s.layerMeta.getD layerId.n { controller := p }
     s.layerMeta.insert layerId.n { info with attackTarget := some attack }
 
+/-- Bind a declared living-card target, including a hero, in each conditional branch. -/
+def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → Option Effect
+  | .prim (.dealDamageToLiving kind (.slot 0) amount) =>
+    some (match hero with
+      | some player => .prim (.dealDamage kind (.seated player) amount)
+      | none => .prim (.dealDamageToLiving kind (.declared target) amount))
+  | .ifThen condition yes no => do
+    let granted ← bindLivingCardTarget target hero yes
+    let otherwise ← bindLivingCardTarget target hero no
+    return .ifThen condition granted otherwise
+  | .nop => some .nop
+  | _ => none
+
 /-- Read the card-layer's resolution effect with its declared hero target bound. -/
 def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effect :=
   match s.cardDefOf? layerId with
@@ -849,12 +864,11 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
       .nop
     else if let some target := info.livingCardTarget then
       if !(cardPlayLivingChoices s info.controller card info.modeIdx).any (·.contains target) then .nop
-      else match effect with
-        | .prim (.dealDamageToLiving kind (.slot 0) amount) =>
-          match s.locate target with
-          | some (.player hero .hero) => .prim (.dealDamage kind (.seated hero) amount)
-          | _ => .prim (.dealDamageToLiving kind (.declared target) amount)
-        | _ => .nop
+      else
+        let hero := (s.locate target).bind fun
+          | .player player .hero => some player
+          | _ => none
+        (bindLivingCardTarget target hero effect).getD .nop
     else match effect, info.heroTarget, info.secondHeroTarget with
     | .prim (.dealArcaneDamageToPair (.ownerOfSlot 0) (.ownerOfSlot 1) amount), some first, some second =>
       .prim (.dealArcaneDamageToPair (.seated first) (.seated second) amount)
@@ -874,9 +888,10 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
     (info.goAgain || acquired) && layerCanGainGoAgain s layerId info.controller
 
 /-- Recheck whether a defense reaction can become a defender when it resolves (CR 5.3.2b). -/
-def canResolveDefenseReaction (s : GameState) (info : LayerInfo) : Bool :=
+def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
+  let isBlock := (s.characteristics layerId).any (·.types.contains .block)
   (s.combat.bind CombatChain.activeLink?).any fun link =>
-    canLinkTakeDefenseReaction s link info.controller !info.fromArsenal
+    canLinkTakeDefenseReaction s link info.controller (!info.fromArsenal) isBlock
 
 /-- Apply a next-defender effect to the first defending card, in declaration order (CR 7.3.2c). -/
 def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer : Option ObjId := none) :
@@ -1413,6 +1428,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
     .discardChosen chooser eligible classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.loseLife .defendingHero amount) => .prim (.loseLife (.seated p) amount)
+  | .prim (.putRandomHandCardsOnBottom .defendingHero count sampled) =>
+    .prim (.putRandomHandCardsOnBottom (.seated p) count sampled)
   | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
   | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
     .grant (.playerActionsAndAttacks (.seated p)) mod dur
@@ -1736,7 +1753,10 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
             (layer, rest)
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
         | .grantAttackAbility ability =>
-          ({ layer with attackAbilities := ability :: layer.attackAbilities }, rest)
+          let remaining := match effect.target with
+            | .allAttacks _ => effect :: rest
+            | _ => rest
+          ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
         | .addCostRes _ | .subCostRes _ =>
           match effect.target with
           | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ => (layer, rest)
@@ -1818,6 +1838,15 @@ def fragmentDefendTriggers (s : GameState) (defendingCard : ObjId) :
   return [({ id := s.nextTimestamp, source := attack, controller := link.attacker
              sourceLki := captureLki s attack link.attacker
              effect := .prim (.resolveFragment link.defender) }, false)]
+
+/-- Read start-of-turn abilities of public cards in the turn player's graveyard. -/
+def graveyardStartOfTurnTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
+  (s.zone (.player p .graveyard)).flatMap fun source =>
+    if (s.obj? source).any (fun item => item.kind.isCard && !item.faceDown) then
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      matchingCardTriggers s source p false abilities fun trigger cond =>
+        trigger == .onStartOfTurnInGraveyard && cond.all (evalCondition s p source false)
+    else []
 
 /-- Collect a card's abilities after it becomes a defender on the active link (CR 7.0.5a). -/
 def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
@@ -2284,6 +2313,8 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
+  | some (.controlledPermanentCountGe filter minimum) =>
+    decide (minimum ≤ s.visibleControlledPermanentCount p filter)
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
@@ -2471,15 +2502,6 @@ def usurpPaymentFrame? (s : GameState) (p : PlayerId) (layerId : ObjId) : Option
   | [] => none
   | [only] => some (.run p layerId false [] [.prim (.payUsurp only)])
   | choices => some (.chooseModal p layerId false [] (choices.map fun id => .prim (.payUsurp id)))
-
-/-- Destroy every selected eligible permanent or fail the entire payment (CR 5.1.9, 5.2.2b). -/
-def destroySelectedCostPermanents (s : GameState) (p : PlayerId) (filter : CardFilter)
-    (count : Nat) (selected : List ObjId) : Option (GameState × List Event) :=
-  let candidates := permanentDestructionChoices s p filter
-  if selected.length != count || selected.eraseDups != selected || !selected.all candidates.contains then none
-  else
-    let (destroyed, events) := destroyManyObjs s selected
-    if selected.all (fun id => events.contains (.destroyed id)) then some (destroyed, events) else none
 
 /-- Pay a declared activation's destruction cost and observe its resulting events. -/
 def payActivationPermanents (s : GameState) (p : PlayerId) (layerId : ObjId)
@@ -3348,7 +3370,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let others := opponents.flatMap fun player =>
       installedCardTriggers starting player (· == .onOpponentStartOfTurn)
     let queued := queueCardTriggers starting
-      (installedCardTriggers starting tp (· == .onStartOfTurn) ++ others)
+      (installedCardTriggers starting tp (· == .onStartOfTurn) ++
+        graveyardStartOfTurnTriggers starting tp ++ others)
     let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
     some ({ queued with pending := triggers ++ rest }, [])
   | .actionPhaseStart tp :: rest =>
@@ -3433,7 +3456,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         let info := s.layerMeta.getD topId.n
           { controller := s.active.getD ⟨0⟩ }
         let eff :=
-          if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s info) ||
+          if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target) ||
               !(info.triggerEquipment.all fun (player, target) => matchesTriggerEquipment s player target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
@@ -3456,7 +3479,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
   | .finishResolve layerId :: rest =>
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId
-    let joinsDefense := isDefReact && canResolveDefenseReaction s info
+    let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
     let s1 :=
       if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
         s.setPool info.controller ((s.poolOf info.controller).addActionPoints 1)
@@ -3624,6 +3647,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       chargedThisTurn := []
       completedContractsThisTurn := []
       cardsEnteredBanishedThisTurn := []
+      instantsEnteredGraveyardThisTurn := []
+      drewCardThisTurn := []
       boostsThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with

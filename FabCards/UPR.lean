@@ -241,9 +241,53 @@ def UPR_219_Y : CardDef := { sigilOfProtection UPR_219_Y_meta with status := .fu
 /-- Sigil of Protection, blue. -/
 def UPR_220_B : CardDef := { sigilOfProtection UPR_220_B_meta with status := .full }
 
+/-- Create an Ash token when this attack's specified event occurs. -/
+def ashOnAttackEvent (trigger : Trigger) (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered trigger false none none { body := .prim (.createToken .controller UPR_043_meta.id 1) }]
+
+/-- Dunebreaker Cenipai, red. -/
+def UPR_021_R : CardDef :=
+  { ashOnAttackEvent .onDestroy UPR_021_R_meta with status := .full }
+
+/-- Dunebreaker Cenipai, yellow. -/
+def UPR_022_Y : CardDef :=
+  { ashOnAttackEvent .onDestroy UPR_022_Y_meta with status := .full }
+
+/-- Dunebreaker Cenipai, blue. -/
+def UPR_023_B : CardDef :=
+  { ashOnAttackEvent .onDestroy UPR_023_B_meta with status := .full }
+
+/-- Embermaw Cenipai, red. -/
+def UPR_027_R : CardDef :=
+  { ashOnAttackEvent .onDestroy UPR_027_R_meta with status := .full }
+
+/-- Embermaw Cenipai, yellow. -/
+def UPR_028_Y : CardDef :=
+  { ashOnAttackEvent .onDestroy UPR_028_Y_meta with status := .full }
+
+/-- Embermaw Cenipai, blue. -/
+def UPR_029_B : CardDef :=
+  { ashOnAttackEvent .onDestroy UPR_029_B_meta with status := .full }
+
+/-- Sweeping Blow, red. -/
+def UPR_030_R : CardDef :=
+  { ashOnAttackEvent .onAttack UPR_030_R_meta with status := .full }
+
+/-- Sweeping Blow, yellow. -/
+def UPR_031_Y : CardDef :=
+  { ashOnAttackEvent .onAttack UPR_031_Y_meta with status := .full }
+
+/-- Sweeping Blow, blue. -/
+def UPR_032_B : CardDef :=
+  { ashOnAttackEvent .onAttack UPR_032_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_021_R, UPR_022_Y, UPR_023_B,
+  UPR_027_R, UPR_028_Y, UPR_029_B,
+  UPR_030_R, UPR_031_Y, UPR_032_B,
   UPR_218_R, UPR_219_Y, UPR_220_B,
   UPR_046, UPR_063_R, UPR_064_Y, UPR_065_B, UPR_069_R, UPR_070_Y, UPR_071_B,
   UPR_089_R, UPR_101_R, UPR_194_R, UPR_195_Y, UPR_196_B,

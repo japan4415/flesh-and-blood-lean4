@@ -334,9 +334,41 @@ def OMN_182_Y : CardDef :=
 def OMN_183_B : CardDef :=
   { WTR.draftCard OMN_183_B_meta [.static_ (some (.playedInstantCardOnLink true)) .self_ (.addDefense (.const 1))] with status := .full }
 
+/-- Change an any-living-target bolt's damage after an instant has entered your graveyard. -/
+def starfallBolt (base : CardDef) (normal starfall : Int) : CardDef :=
+  let bolt (amount : Int) := Effect.prim (.dealDamageToLiving .arcane (.slot 0) (.const amount))
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .livingCard }]
+    body := .ifThen .instantEnteredGraveyardThisTurn (bolt starfall) (bolt normal) })
+
+/-- Comet Collision, red. -/
+def OMN_109_R : CardDef :=
+  { starfallBolt OMN_109_R_meta 3 4 with status := .full }
+
+/-- Comet Collision, yellow. -/
+def OMN_110_Y : CardDef :=
+  { starfallBolt OMN_110_Y_meta 2 3 with status := .full }
+
+/-- Comet Collision, blue. -/
+def OMN_111_B : CardDef :=
+  { starfallBolt OMN_111_B_meta 1 2 with status := .full }
+
+/-- Meteoric Impact, red. -/
+def OMN_118_R : CardDef :=
+  { starfallBolt OMN_118_R_meta 3 5 with status := .full }
+
+/-- Meteoric Impact, yellow. -/
+def OMN_119_Y : CardDef :=
+  { starfallBolt OMN_119_Y_meta 2 4 with status := .full }
+
+/-- Meteoric Impact, blue. -/
+def OMN_120_B : CardDef :=
+  { starfallBolt OMN_120_B_meta 1 3 with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides := [
+  OMN_109_R, OMN_110_Y, OMN_111_B, OMN_118_R, OMN_119_Y, OMN_120_B,
   OMN_166_R, OMN_167_Y, OMN_168_B, OMN_178_R, OMN_179_Y, OMN_180_B, OMN_181_R, OMN_182_Y, OMN_183_B,
     OMN_100_R, OMN_101_Y, OMN_102_B, OMN_160_R, OMN_161_Y, OMN_162_B, OMN_175_R, OMN_176_Y, OMN_177_B,
     OMN_097,

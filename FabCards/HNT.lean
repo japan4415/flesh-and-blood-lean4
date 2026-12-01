@@ -346,8 +346,42 @@ def HNT_223_Y : CardDef :=
     .ifThen .attackedWithActionCardThisTurn (.grant (.nextAttack .weaponAttack) attack .thisTurn) .nop ] })
     with status := .full }
 
+/-- Raise this defender's defense after the attacker pays for an attack reaction -/
+def redAlertArmor (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .attackReactionUsedOnLink) .self_ (.addDefense (.const 1))]
+
+/-- Red Alert Visor. -/
+def HNT_192 : CardDef := { redAlertArmor HNT_192_meta with status := .full }
+
+/-- Red Alert Vest. -/
+def HNT_193 : CardDef := { redAlertArmor HNT_193_meta with status := .full }
+
+/-- Red Alert Gloves. -/
+def HNT_194 : CardDef := { redAlertArmor HNT_194_meta with status := .full }
+
+/-- Red Alert Boots. -/
+def HNT_195 : CardDef := { redAlertArmor HNT_195_meta with status := .full }
+
+/-- Raise this card's defense while it defends a weapon attack -/
+def bladeBeckonerArmor (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const 1))]
+
+/-- Blade Beckoner Helm. -/
+def HNT_216 : CardDef := { bladeBeckonerArmor HNT_216_meta with status := .full }
+
+/-- Blade Beckoner Plating. -/
+def HNT_217 : CardDef := { bladeBeckonerArmor HNT_217_meta with status := .full }
+
+/-- Blade Beckoner Gauntlets. -/
+def HNT_218 : CardDef := { bladeBeckonerArmor HNT_218_meta with status := .full }
+
+/-- Blade Beckoner Boots. -/
+def HNT_219 : CardDef := { bladeBeckonerArmor HNT_219_meta with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_192, HNT_193, HNT_194, HNT_195,
+  HNT_216, HNT_217, HNT_218, HNT_219,
   HNT_223_Y,
   HNT_067_R, HNT_069_R, HNT_107_R, HNT_112_R,
   HNT_116_R,

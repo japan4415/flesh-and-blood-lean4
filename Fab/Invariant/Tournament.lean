@@ -138,7 +138,9 @@ theorem drawOne_turn_tournament_result (s : GameState) (p : PlayerId) :
       dsimp only
       cases hm : moveObj s id (.player p .hand) .top false with
       | none => exact ⟨rfl, rfl, rfl⟩
-      | some res => exact moveObj_turn_tournament_result hm
+      | some res =>
+        obtain ⟨next, _⟩ := res
+        exact moveObj_turn_tournament_result (s' := next) hm
 
 /-- Helper: `updateSingleObject` preserves `turn`, `tournament`, and `result`. -/
 theorem updateSingleObject_turn_tournament_result (s : GameState) (id : ObjId)
@@ -378,13 +380,20 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
-    | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
+    | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_ttr target false ((s.zone (.player target .deck)).take n) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+    | payDestroyedPermanents player filter count selected _ =>
+      simp only [interpRunStep]
+      cases paid : destroySelectedCostPermanents s player filter count selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some _ =>
+        have h := destroySelectedCostPermanents_turn_result paid
+        exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | finishDestroyPermanentChoice player filter selected _ _ =>
       obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (chosenDestruction s player filter selected) s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
@@ -670,15 +679,7 @@ private theorem destroySelectedCostPermanents_ttr {s s' : GameState} {p : Player
     {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
     (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
-  unfold destroySelectedCostPermanents at h
-  by_cases invalid : (selected.length != count || selected.eraseDups != selected ||
-      !selected.all (permanentDestructionChoices s p filter).contains) = true
-  · simp [invalid] at h
-  · generalize hresult : destroyManyObjs s selected = outcome at h
-    obtain ⟨destroyed, spent⟩ := outcome
-    simp [invalid] at h
-    obtain ⟨-, rfl, -⟩ := h
-    simpa only [hresult] using destroyManyObjs_ttr selected s
+  exact destroySelectedCostPermanents_turn_result h
 
 set_option maxHeartbeats 800000 in
 private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
@@ -844,7 +845,7 @@ private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (r
   exact ⟨phase.1.trans debt.1, phase.2.1.trans debt.2.1,
     fun hr => debt.2.2 (phase.2.2.symm.trans hr)⟩
 
-set_option maxHeartbeats 800000 in
+set_option maxHeartbeats 3500000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
 `turn` by 1 while decrementing `timeLimitTurnsLeft` by 1, preserving `turn + k ≤ deadline` (TRP 4). -/
@@ -1010,7 +1011,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId
-    let joinsDefense := isDefReact && canResolveDefenseReaction s info
+    let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
     let s1 := if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
       s.setPool info.controller ((s.poolOf info.controller).addActionPoints 1) else s
     have h1 : s1.turn = s.turn ∧ s1.tournament = s.tournament ∧ s1.result = s.result := by
@@ -1366,6 +1367,7 @@ private theorem stackPendingTrigger_turn_tournament_result
     obtain ⟨hturn, htournament, hresult⟩ := addObject_turn_tournament_result ha
     exact ⟨hturn, htournament, hresult⟩
 
+set_option maxHeartbeats 1600000 in
 /-- Helper: `applyFrame` preserves `turn`, `tournament`, and `result`. -/
 theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : List Event}
     (h : applyFrame s a = some (s', es)) :

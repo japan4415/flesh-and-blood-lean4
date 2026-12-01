@@ -105,12 +105,19 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
             player :: s.cardsEnteredBanishedThisTurn
           else s.cardsEnteredBanishedThisTurn
         | _ => s.cardsEnteredBanishedThisTurn
+      let instantsThisTurn := match dst with
+        | .player player .graveyard =>
+          if o.kind.isCard && (s.objectFace? id).any (·.types.contains .instant) then
+            insertUnique player s.instantsEnteredGraveyardThisTurn
+          else s.instantsEnteredGraveyardThisTurn
+        | _ => s.instantsEnteredGraveyardThisTurn
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id' (s.zone dst))
       some ({ s1 with
                 objects := (s.objects.erase id.n).insert id'.n o',
                 nextId := s.nextId + 1,
                 nextTimestamp := s.nextTimestamp + 1,
-                cardsEnteredBanishedThisTurn := banishedThisTurn }, id')
+                cardsEnteredBanishedThisTurn := banishedThisTurn
+                instantsEnteredGraveyardThisTurn := instantsThisTurn }, id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
       some (s1, id)
@@ -193,7 +200,7 @@ theorem graveyardRuleDestination (s : GameState) (id : ObjId) (p : PlayerId) (po
   · by_cases redirected : s.locate id ≠ some graveyard ∧ replacesGraveyardWithDeckBottom s id = true
     <;> simp [ruleMoveParameters, ho, graveyard, removed, redirected, Zone.normalize, ZoneKind.isArena]
 
-/-- Everything outside zones, objects, counters, pools, hero life, and banished-zone entry history
+/-- Everything outside zones, objects, counters, pools, hero life, and zone entry history
 is unchanged (config, cards, turn, active, and future metadata fields). -/
 def SameMeta (s s' : GameState) : Prop :=
   { s' with
@@ -203,7 +210,8 @@ def SameMeta (s s' : GameState) : Prop :=
       nextTimestamp := s.nextTimestamp
       pools := s.pools
       heroLife := s.heroLife
-      cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn } = s
+      cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+      instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } = s
 
 namespace SameMeta
 
@@ -218,7 +226,8 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
     ({ x with
          objects := s.objects, zones := s.zones, nextId := s.nextId,
          nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife,
-         cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn } :
+         cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
+         instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } :
       GameState)) h2
   simp only at this
   rw [← h1]

@@ -286,6 +286,10 @@ inductive Condition where
   | cardEnteredBanishedThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
+  /-- An instant card was put into the controller's graveyard this turn. -/
+  | instantEnteredGraveyardThisTurn
+  /-- The controller has drawn a card this turn. -/
+  | drewCardThisTurn
   /-- True for the source attack when its current link is at least this number. -/
   | chainLinkAtLeast (minimum : Nat)
   /-- `Reprise`: defending hero defended with a card from hand this chain link (CR 8.3.8). -/
@@ -294,6 +298,8 @@ inductive Condition where
   | defendedByFewerNonEquip (n : Nat)
   /-- The source is an attack that is currently defended by at least one card. -/
   | defendedByAnyCard
+  /-- The source attack is currently defended by at least one action card. -/
+  | defendedByActionCard
   /-- The defended attack action shares a name with another card played this turn. -/
   | defendedRepeatedAttackName
   /-- Source card was played from arsenal (Tome of Fyendal, Unmovable, Scour the Battlescape). -/

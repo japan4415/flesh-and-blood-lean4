@@ -214,6 +214,13 @@ public import FabTest.ExpiringSigilSimulations
 public import FabTest.PitchThresholdSimulations
 public import FabTest.EarthFusionRecoverySimulations
 public import FabTest.TargetedAttackSupportSimulations
+public import FabTest.ColdWavePaymentSimulations
+public import FabTest.ConfidenceDefenseLimitSimulations
+public import FabTest.FlashfreezeSimulations
+public import FabTest.IllusionistTokenTriggerSimulations
+public import FabTest.LiveCombatCharacteristicsSimulations
+public import FabTest.PublicTurnHistorySimulations
+public import FabTest.ReturningEquipmentSimulations
 public import FabTest.ActivatedPermanentCostSimulations
 public import FabTest.AttackKindHistorySimulations
 public import FabTest.LinkInstantPaymentSimulations

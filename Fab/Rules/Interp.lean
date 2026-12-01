@@ -310,6 +310,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .defendedByAnyCard =>
     s.combat.any fun chain => chain.links.any fun link =>
       link.attack == some src && link.defending.any (fun id => (s.zone .combatChain).contains id)
+  | .defendedByActionCard =>
+    s.combat.any fun chain => chain.links.any fun link =>
+      link.attack == some src && link.defending.any (fun id =>
+        (s.zone .combatChain).contains id && (s.characteristics id).any (·.types.contains .action))
   | .defendedByFewerNonEquip n =>
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
@@ -359,6 +363,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
+  | .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains ctrl
+  | .drewCardThisTurn => s.drewCardThisTurn.contains ctrl
 
 /-- Resolve an `ObjRef` to a concrete `ObjId` if available. -/
 def evalObjRef (src : ObjId) : ObjRef → Option ObjId
@@ -1911,6 +1917,21 @@ def controlledItem (s : GameState) (controller : PlayerId) (id : ObjId) : Bool :
 def galvanizeTargets (s : GameState) (controller : PlayerId) : List ObjId :=
   ((activationArenaZones s).flatMap s.zone).filter (controlledItem s controller)
 
+/-- Map an `EquipSlot` to player `p`'s corresponding Arena equipment `Zone`. -/
+def equipSlotZone (p : PlayerId) : EquipSlot → Zone
+  | .head => .player p .head
+  | .chest => .player p .chest
+  | .arms => .player p .arms
+  | .legs => .player p .legs
+
+/-- Find an empty armor zone for a physical equipment card in its owner's graveyard. -/
+def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Option Zone := do
+  if s.locate source != some (.player p .graveyard) then none else
+    let card ← s.cardDefOf? source
+    let slot ← card.equipSlot?
+    let zone := equipSlotZone p slot
+    if (s.zone zone).isEmpty then some zone else none
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -2106,6 +2127,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           let moves := matchingCards.map fun id => Effect.prim (.moveCard (.declared id) .hand .top false)
           [.run ctrl src false env moves]
       ({ s with unopenedBoosters := remaining }, [.boosterOpened ctrl cards], after)
+  | .equipSelfFromGraveyard =>
+    match returningEquipmentZone? s ctrl src with
+    | none => (s, [], [])
+    | some zone =>
+      match moveRuleObj s src zone .top false with
+      | none => (s, [], [])
+      | some (equipped, id) => (equipped, ruleMoveEvents s src id (.player ctrl .graveyard) zone, [])
+  | .taxOpposingPaymentsThisTurn amount =>
+    let opponents := (allPlayers s.playerCount).filter (· != ctrl)
+    let actions := opponents.map fun player =>
+      Frame.run ctrl src false []
+        [.grant (.player (.seated player)) (.modifyCost (Int.ofNat amount)) .thisTurn]
+    (s, [], actions)
   | .untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     let (ready, events) := untapOne s player (s.zone (.player player .hero)).head?
@@ -2307,6 +2341,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         bottomSelection := if recover then none else some (.moveToBottom 1) }
     let frames : List Frame := if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
     (s, [], frames)
+  | .putRandomHandCardsOnBottom pref count sampled =>
+    let player := evalPlayerRef s ctrl pref
+    let hand := Zone.player player .hand
+    let cards := s.zone hand
+    if cards.isEmpty || count == 0 then (s, [], [])
+    else if !sampled && count < cards.length then
+      (s, [], [.chanceShuffle hand, .run ctrl src false []
+        [.prim (.putRandomHandCardsOnBottom (.seated player) count true)]])
+    else
+      let chosen := cards.take count
+      let choice : DeckSearchChoice :=
+        { destination := .player player .deck, reveal := false, mayFail := false,
+          shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom chosen.length) }
+      (s, [], [.chooseShuffleCards player chosen.length chosen [] false (some choice)])
   | .putArsenalOnDeckBottom pref =>
     let target := evalPlayerRef s ctrl pref
     match s.zone (.player target .arsenal) with
@@ -2818,6 +2866,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         have hperm : (updateSingleObject s id hurt).physIds.Perm s.physIds := by rw [hp]
         exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
           hperm, hm.1, hm.2⟩
+  | equipSelfFromGraveyard =>
+    simp only [execPrim]
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · rename_i zone _
+      cases hmove : moveRuleObj s src zone .top false with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some _ =>
+        have fields := moveObj_config_rollback hmove
+        exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+          moveObj_physIds hwf hmove, fields.1, fields.2⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_inv hwf hok player (s.zone (.player player .hero)).head?
@@ -3129,8 +3188,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
+  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
+  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | putRandomHandCardsOnBottom _ _ _ =>
+    simp only [execPrim]
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | revealTopPairToHand pref first second =>
@@ -3340,6 +3405,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       · exact ⟨rfl, rfl, id⟩
       · unfold updateSingleObject
         split <;> exact ⟨rfl, rfl, id⟩
+  | equipSelfFromGraveyard =>
+    simp only [execPrim]
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · rename_i zone _
+      cases hmove : moveRuleObj s src zone .top false with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some _ =>
+        have fields := moveObj_ttr_core hmove
+        exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_ttr s player (s.zone (.player player .hero)).head?
@@ -3611,8 +3686,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | createDistinctTokenCopies _ _ _ =>
+  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
+  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ =>
     exact ⟨rfl, rfl, id⟩
+  | putRandomHandCardsOnBottom _ _ _ =>
+    simp only [execPrim]
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · split <;> exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | putHandPermanent _ _ _ => exact ⟨rfl, rfl, id⟩
@@ -3856,13 +3937,18 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
+      | .nonBlockDefenseLimit maximum =>
+        match scope with
+        | .nextCardPlayed _ | .nextAttack _ =>
+          some (.grantAttackAbility (.static_ none .self_ (.nonBlockDefenseLimit maximum)))
+        | _ => none
       | .forbidDefenseReactionsFrom origin =>
         match scope with
         | .nextAttack _ => some (.grantAttackAbility (.static_ none .self_ (.forbidDefenseReactionsFrom origin)))
         | _ => none
       | .grantTrigger trigger cond body =>
         match scope with
-        | .nextAttack _ | .paidAttack _ =>
+        | .nextAttack _ | .paidAttack _ | .allAttacks _ =>
           some (.grantAttackAbility (.triggered trigger false none cond { body := body }))
         | .obj (.slot 0) =>
           weaponTarget.map (fun _ => .grantAttackAbility (.triggered trigger false none cond { body := body }))
@@ -3890,7 +3976,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttack filter, .grantAttackAbility _
         | .nextAttack filter, .addPowerIfFewerDefenders _ _ => .nextAttack filter
         | .nextDefend filter, .addDefense _ => .nextDefend filter
-        | .allAttacks filter, .addPower _ => .allAttacks filter
+        | .allAttacks filter, .addPower _
+        | .allAttacks filter, .grantAttackAbility _ => .allAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some (.player ctrl .arsenal) &&
               (s.obj? src).any (fun card => !card.faceDown) then .playTrackedCard src else .obj src
@@ -3958,6 +4045,52 @@ theorem applyChainLinkMod_fields (s : GameState) (ctrl : PlayerId) (src : ObjId)
       first
       | exact ⟨rfl, rfl, rfl, rfl, rfl⟩
       | (dsimp only; split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+
+/-- Destroy every selected eligible permanent or fail the entire payment (CR 5.1.9, 5.2.2b). -/
+def destroySelectedCostPermanents (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (count : Nat) (selected : List ObjId) : Option (GameState × List Event) :=
+  let candidates := permanentDestructionChoices s p filter
+  if selected.length != count || selected.eraseDups != selected || !selected.all candidates.contains then none
+  else
+    let (destroyed, events) := destroyManyObjs s selected
+    if selected.all (fun id => events.contains (.destroyed id)) then some (destroyed, events) else none
+
+private theorem destroySelectedCostPermanents_result {s s' : GameState} {p : PlayerId}
+    {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
+    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    destroyManyObjs s selected = (s', events) := by
+  unfold destroySelectedCostPermanents at h
+  by_cases invalid : (selected.length != count || selected.eraseDups != selected ||
+      !selected.all (permanentDestructionChoices s p filter).contains) = true
+  · simp [invalid] at h
+  · generalize hresult : destroyManyObjs s selected = outcome at h
+    obtain ⟨destroyed, spent⟩ := outcome
+    simp [invalid] at h
+    obtain ⟨-, rfl, rfl⟩ := h
+    rfl
+
+/-- Settling a declared destruction cost preserves the board and play snapshot fields. -/
+theorem destroySelectedCostPermanents_inv {s s' : GameState} {p : PlayerId}
+    {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk)
+    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧ s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  simpa only [destroySelectedCostPermanents_result h] using destroyManyObjs_inv selected hwf hok
+
+/-- Settling a declared destruction cost preserves turn and result fields. -/
+theorem destroySelectedCostPermanents_turn_result {s s' : GameState} {p : PlayerId}
+    {filter : CardFilter} {count : Nat} {selected : List ObjId} {events : List Event}
+    (h : destroySelectedCostPermanents s p filter count selected = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  simpa only [destroySelectedCostPermanents_result h] using destroyManyObjs_ttr selected s
+
+/-- Choose distinct controlled permanents for a fixed destruction cost. -/
+def permanentCostSelections : Nat → List ObjId → List (List ObjId)
+  | 0, _ => [[]]
+  | _ + 1, [] => []
+  | count + 1, id :: rest =>
+    (permanentCostSelections count rest).map (id :: ·) ++ permanentCostSelections (count + 1) rest
+termination_by _ candidates => candidates.length
 
 /-- Execute a single step of `Frame.run ctrl src fromArsenal env todo :: rest` (CR 1.7, 6.0).
 Always succeeds (total), never returning `none`. -/
@@ -4074,6 +4207,19 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       | [single] => [.run ctrl src fromArsenal env [single]]
       | modes => [.chooseModal ctrl src fromArsenal env modes (some chooser)]
     ({ s with pending := choosing ++ (next :: rest) }, [])
+  | .mayDestroyPermanentsToPay player filter count reward :: more =>
+    let chooser := evalPlayerRef s ctrl player
+    let candidates := permanentDestructionChoices s chooser filter
+    let offered := (permanentCostSelections count candidates).map fun selected =>
+      Effect.payDestroyedPermanents chooser filter count selected reward
+    let continuation := Frame.run ctrl src fromArsenal env more
+    let select := if offered.isEmpty then [] else [.chooseModal ctrl src fromArsenal env (.nop :: offered) (some chooser)]
+    ({ s with pending := select ++ (continuation :: rest) }, [])
+  | .payDestroyedPermanents player filter count selected reward :: more =>
+    match destroySelectedCostPermanents s player filter count selected with
+    | none => ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
+    | some (paid, events) =>
+      ({ paid with pending := .run ctrl src fromArsenal env (reward :: more) :: rest }, events)
   | .finishDestroyPermanentChoice player filter selected ifDestroyed otherwise :: more =>
     let (paid, events) := destroyManyObjs s (chosenDestruction s player filter selected)
     let follow := if events.contains (.destroyed selected) then ifDestroyed else otherwise
@@ -4101,7 +4247,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
@@ -4110,6 +4256,11 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
     | discardTopOfHand pref _ _ _ =>
       exact GameState.WF.congr (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).1 rfl rfl rfl rfl
+    | payDestroyedPermanents player filter count selected _ =>
+      simp only [interpRunStep]
+      cases hpaid : destroySelectedCostPermanents s player filter count selected with
+      | none => exact GameState.WF.congr hwf rfl rfl rfl rfl
+      | some _ => exact GameState.WF.congr (destroySelectedCostPermanents_inv hwf hok hpaid).1 rfl rfl rfl rfl
     | finishDestroyPermanentChoice player filter selected _ _ =>
       have h := destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
@@ -4135,7 +4286,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ =>
@@ -4144,6 +4295,11 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
     | discardTopOfHand pref _ _ _ =>
       exact GameState.OwnerOk.congr (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.1 rfl rfl
+    | payDestroyedPermanents player filter count selected _ =>
+      simp only [interpRunStep]
+      cases hpaid : destroySelectedCostPermanents s player filter count selected with
+      | none => exact GameState.OwnerOk.congr hok rfl rfl
+      | some _ => exact GameState.OwnerOk.congr (destroySelectedCostPermanents_inv hwf hok hpaid).2.1 rfl rfl
     | finishDestroyPermanentChoice player filter selected _ _ =>
       have h := destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
@@ -4170,7 +4326,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ =>
@@ -4179,6 +4335,11 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       exact h.2.2.1
     | discardTopOfHand pref _ _ _ =>
       exact (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.2.1
+    | payDestroyedPermanents player filter count selected _ =>
+      simp only [interpRunStep]
+      cases hpaid : destroySelectedCostPermanents s player filter count selected with
+      | none => exact List.Perm.refl _
+      | some _ => exact (destroySelectedCostPermanents_inv hwf hok hpaid).2.2.1
     | finishDestroyPermanentChoice player filter selected _ _ =>
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.1
     | grant scope mod dur =>
@@ -4208,7 +4369,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _
     | onBoostThisTurn _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ =>
@@ -4217,6 +4378,11 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       exact h.2.2.2
     | discardTopOfHand pref _ _ _ =>
       exact (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.2.2
+    | payDestroyedPermanents player filter count selected _ =>
+      simp only [interpRunStep]
+      cases hpaid : destroySelectedCostPermanents s player filter count selected with
+      | none => exact ⟨rfl, rfl⟩
+      | some _ => exact (destroySelectedCostPermanents_inv hwf hok hpaid).2.2.2
     | finishDestroyPermanentChoice player filter selected _ _ =>
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.2
     | grant scope mod dur =>

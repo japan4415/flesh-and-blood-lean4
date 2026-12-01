@@ -22,7 +22,8 @@ def drawOne (s : GameState) (p : PlayerId) : GameState × List Event :=
     | top :: _ =>
       match moveObj s top (.player p .hand) .top false with
       | some (s', id') =>
-        (s', [.moved top id' (.player p .deck) (.player p .hand), .drawn p id'])
+        ({ s' with drewCardThisTurn := insertUnique p s'.drewCardThisTurn },
+          [.moved top id' (.player p .deck) (.player p .hand), .drawn p id'])
       | none => (s, [])
 
 /-- Drawing from an empty deck is a no-op with no events (CR 4.5). -/
@@ -45,7 +46,7 @@ theorem drawOne_wf {s : GameState} {p : PlayerId} (hwf : s.WF) :
       | none => exact hwf
       | some res =>
         obtain ⟨s', id'⟩ := res
-        exact moveObj_wf hwf hm
+        exact GameState.WF.congr (moveObj_wf (s' := s') hwf hm) rfl rfl rfl rfl
 
 /-- `drawOne` preserves the multiset of physical card identifiers (I1). -/
 theorem drawOne_physIds {s : GameState} {p : PlayerId} (hwf : s.WF) :
@@ -61,7 +62,7 @@ theorem drawOne_physIds {s : GameState} {p : PlayerId} (hwf : s.WF) :
       | none => exact List.Perm.refl _
       | some res =>
         obtain ⟨s', id'⟩ := res
-        exact moveObj_physIds hwf hm
+        exact moveObj_physIds (s' := s') hwf hm
 
 /-- `drawOne` preserves `OwnerOk`. -/
 theorem drawOne_ownerOk {s : GameState} {p : PlayerId} (hwf : s.WF) (hok : s.OwnerOk) :
@@ -77,7 +78,7 @@ theorem drawOne_ownerOk {s : GameState} {p : PlayerId} (hwf : s.WF) (hok : s.Own
       | none => exact hok
       | some res =>
         obtain ⟨s', id'⟩ := res
-        exact moveObj_ownerOk hwf hok hm
+        exact GameState.OwnerOk.congr (moveObj_ownerOk (s' := s') hwf hok hm) rfl rfl
 
 /-- When allowed, drawing from a non-empty deck of a seated player in a well-formed game
 decrements deck length by 1 and increments hand length by 1. -/
@@ -121,10 +122,12 @@ theorem drawOne_lengths_of_ownerOk {s : GameState} {p : PlayerId} {top : ObjId} 
   have ho_eq : o1 = o := by rw [ho] at ho1; exact Option.some.inj ho1.symm
   have hdst : d = .player p .hand := by
     rw [hd, ho_eq, hown]; simp [Zone.normalize, ZoneKind.isArena]
-  have heq : (drawOne s p).1 = s' := by
+  have heq : (drawOne s p).1 = { s' with drewCardThisTurn := insertUnique p s'.drewCardThisTurn } := by
     unfold drawOne
     simp only [hallowed, Bool.false_eq_true, ↓reduceIte, hdeck, hm]
   rw [heq]
+  change (s'.zone (.player p .deck)).length + 1 = (s.zone (.player p .deck)).length ∧
+    (s'.zone (.player p .hand)).length = (s.zone (.player p .hand)).length + 1
   subst hsrc
   subst hdst
   rw [hs.zone_src, hs.zone_dst, hdeck]
@@ -142,7 +145,9 @@ theorem drawOne_meta (s : GameState) (p : PlayerId) :
       dsimp only
       cases hm : moveObj s id (.player p .hand) .top false with
       | none => exact ⟨rfl, rfl⟩
-      | some res => exact moveObj_config_rollback hm
+      | some res =>
+        obtain ⟨s', id'⟩ := res
+        exact moveObj_config_rollback (s' := s') hm
 
 end Fab
 

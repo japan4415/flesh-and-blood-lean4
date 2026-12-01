@@ -100,6 +100,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .clash opposing _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .untapHero p => p.wfBool numSlots
+  | .equipSelfFromGraveyard => true
+  | .taxOpposingPaymentsThisTurn amount => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
   | .untapSelected .. => false
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
@@ -144,6 +146,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandOnDeck p _ => p.wfBool numSlots
   | .cycleArsenal p _ _ => p.wfBool numSlots
   | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
+  | .putRandomHandCardsOnBottom player count sampled =>
+    player.wfBool numSlots && decide (count > 0) && !sampled
   | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
   | .searchDeck p _ _ _ _ _ _ price =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
@@ -202,7 +206,9 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     p.wfBool numSlots && ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
   | .destroyPermanentChoice player _ _ ifDestroyed otherwise =>
     player.wfBool numSlots && ifDestroyed.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
-  | .finishDestroyPermanentChoice _ _ _ _ _ => false
+  | .finishDestroyPermanentChoice _ _ _ _ _ | .payDestroyedPermanents _ _ _ _ _ => false
+  | .mayDestroyPermanentsToPay player _ count reward =>
+    player.wfBool numSlots && decide (count > 0) && reward.wfBool numSlots env hasX
   | .grant scope mod _ =>
     scope.wfBool numSlots env && mod.wfBool numSlots env hasX
   | .custom id _ => !id.val.isEmpty
@@ -231,7 +237,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .forbidDefenseReactionsFrom _ => true
-  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack
+  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
   | .allowAttackActionDefendFromArsenal => true
   | .destroySelfToPreventDamage amount => decide (0 < amount)
   | .addToNextArcaneCard amount => amount.wfBool numSlots env hasX
