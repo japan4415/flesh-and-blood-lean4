@@ -805,8 +805,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     funext base
     simp only [GameState.prohibitsAttackActionPower, h.phase, h.active, h.activeEffects]
   have hdebt : bloodDebtCount s1 p = bloodDebtCount s2 p := by
-    simp only [bloodDebtCount, h.visibleZones (.player p .banished) rfl, isFaceUpBloodDebt,
-      faceUpObjectHasKeyword, GameState.obj?, h.objects, h.characteristics_eq]
+    have hmatches : isFaceUpBloodDebt s1 = isFaceUpBloodDebt s2 := by
+      funext card
+      simp only [isFaceUpBloodDebt, faceUpObjectHasKeyword, GameState.obj?, h.objects, h.characteristics_eq]
+    simp only [bloodDebtCount, hb, hmatches]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
