@@ -4,6 +4,7 @@ public import FabCards.IAR.Meta
 public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.MON
+public import FabCards.ELE
 
 @[expose] public section
 
@@ -831,10 +832,9 @@ def IAR_245_R : CardDef :=
     .grant .self_ (.grantTrigger .onHit none reward) .thisChainLink ]
   { WTR.comboAttack IAR_245_R_meta "Edge of Autumn" combo with status := .full }
 
-/-- Corrupted Corpse is produced by effects and uses Incarnate and Blood Debt. -/
-def IAR_090 : CardDef :=
-  { WTR.draftCard IAR_090_meta [.static_ none .self_ (.grantKeyword .goAgain)]
-    with status := .«partial» }
+/-- Corrupted Corpse gives Go Again to its attacks while its ability is functional. -/
+def IAR_090 : CardDef := { WTR.draftCard IAR_090_meta [
+    .static_ none (.allAttacks .any) (.grantKeyword .goAgain) ] with status := .full }
 
 /-- Produce a Corrupted Corpse in banished, subject to normal play permission. -/
 def corruptedCorpse : Effect := .prim (.createCard .controller IAR_090.id (.const 1) .banished)
@@ -913,8 +913,50 @@ def IAR_118_Y : CardDef := { vexingGloomblade IAR_118_Y_meta 2 with status := .f
 /-- Vexing Gloomblade, blue. -/
 def IAR_119_B : CardDef := { vexingGloomblade IAR_119_B_meta 2 with status := .full }
 
+/-- A Zombie's hit lets the hit hero choose a card to banish. -/
+def restlessBanish (base : CardDef) (zone : ZoneRef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .banishChosen .defendingHero zone false .any .nop .nop }]
+
+/-- Restless Magister banishes a card chosen from the hit hero's hand. -/
+def IAR_064_R : CardDef := { restlessBanish IAR_064_R_meta .hand with status := .full }
+
+/-- Restless Quartermaster banishes a card chosen from the hit hero's arsenal. -/
+def IAR_065_R : CardDef := { restlessBanish IAR_065_R_meta .arsenal with status := .full }
+
+/-- Restless Steed grants Go Again to the attack that hit. -/
+def IAR_089_R : CardDef := { WTR.draftCard IAR_089_R_meta [
+    .triggered .onHit false none none {
+      body := .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink } ]
+  with status := .full }
+
+/-- A Sinspeaker played from banishment can search for a Runechant aura and put it into the arena. -/
+def IAR_112_R : CardDef :=
+  let rune : CardFilter := { subtypes := [.aura], nameContains := some "Runechant" }
+  let search := Effect.prim (.searchDeck .controller rune (some 1) .arena false none)
+  { gloomblade IAR_112_R_meta [
+      .triggered .onAttack false none (some .playedFromBanished) { body := .may search .nop } ]
+    with status := .full }
+
+/-- Open the Gate to i'Arathael creates a Gate on a hit or its own qualifying banishment. -/
+def IAR_166_R : CardDef := { WTR.draftCard IAR_166_R_meta [
+    .triggered .onHit false none none { body := createGate },
+    .triggered .onBanishedFromHandOrDeck false none none { body := createGate } ]
+  with status := .full }
+
+/-- Ancient Earth Oak creates Frostbite and uses only its own paid Earth pitch to check Earth Bond. -/
+def IAR_261_R : CardDef :=
+  let earth := Condition.pitchedForCurrentPlay { supertypes := [.talent .earth] }
+  { WTR.draftCard IAR_261_R_meta [
+    .static_ (some earth) .self_ (.addPower (.const 2)),
+    .triggered .onHitHero false none none { body := .prim (.createToken .defendingHero ELE.ELE_111.id 1) },
+    .triggered .onHitHero false none (some earth) { body := .prim (.moveCard .self_ .deck .bottom false) } ]
+    with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_261_R,
+  IAR_064_R, IAR_065_R, IAR_089_R, IAR_112_R, IAR_166_R,
     IAR_117_R, IAR_118_Y, IAR_119_B,
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,

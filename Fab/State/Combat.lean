@@ -114,6 +114,8 @@ structure ChainLink where
   discardedForPlay : Option CardFace := none
   /-- Face of the card banished for this attack's Boost cost (CR 8.3.9). -/
   boostBanishedForPlay : List CardFace := []
+  /-- Public card faces actually pitched to pay for this layer. -/
+  pitchedForPlay : List CardFace := []
   /-- Faces of the cards banished to pay for this attack's effect-cost (CR 5.1.8). -/
   effectCostBanished : List CardFace := []
   /-- Whether the optional additional cost of the attack was paid. -/

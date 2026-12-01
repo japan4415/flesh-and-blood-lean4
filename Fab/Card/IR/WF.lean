@@ -45,6 +45,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
+  | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
   | .targetWeaponCounterGe _ _ => decide (0 < numSlots)
   | .and_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .or_ a b => a.wfBool numSlots && b.wfBool numSlots
@@ -94,6 +95,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .resolveFragment _ | .resolveDecay => false
   | .weaponAttack | .allyAttack => true
   | .sharpen target => target.wfBool numSlots env
+  | .sharpenControlled _ => true
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
@@ -163,8 +165,12 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ => p.wfBool numSlots
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
+  | .lookAtOwnDeckTop => true
+  | .discardInspectedCard _ _ _ => false
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _
+  | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealAndDiscardHand p _ _
+  | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
   | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _
   | .lookDeckToBanish p _ _ _ _ => p.wfBool numSlots
@@ -250,7 +256,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
   | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
-  | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _ => true
+  | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _
+  | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _

@@ -207,8 +207,8 @@ def linkBoostConditionalKeyword (s : GameState) (link : ChainLink) (kw : Keyword
       | .static_ (some .boostedOnChain) .self_ (.grantKeyword keyword) => keyword == kw
       | _ => false
 
-/-- Check Go Again granted by the attacking hero to attacks of the specified kind. -/
-def attackingHeroGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
+/-- Check live Go Again granted by the attacking hero or the ally making this attack. -/
+def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
   let source := link.attackSource.or link.attack
   let face := source.bind s.objectFace?
   let live := source.bind s.characteristics
@@ -219,15 +219,27 @@ def attackingHeroGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
           name := chars.name, supertypes := chars.supertypes, subtypes := chars.subtypes,
           types := chars.types, power := chars.power, keywords := chars.keywords }
     cardFaceMatches filter effective
-  (s.zone (.player link.attacker .hero)).any fun hero =>
-    (s.characteristics hero).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
-    (s.obj? hero).any (fun object => !object.faceDown) &&
-    ((s.objectFace? hero).map (·.abilities)).any fun abilities =>
+  let allies := link.attackSource.toList.filter fun id =>
+    (s.locate id).any Zone.isArena && (s.characteristics id).any (·.subtypes.contains .ally)
+  (s.zone (.player link.attacker .hero) ++ allies).any fun provider =>
+    (s.characteristics provider).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
+    (s.obj? provider).any (fun object => !object.faceDown) &&
+    ((s.objectFace? provider).map (·.abilities)).any fun abilities =>
       abilities.any fun
+        | .static_ none (.allAttacks filter) (.grantKeyword .goAgain) => matching filter
         | .static_ (some (.playedColorThisTurn color)) (.allAttacks filter) (.grantKeyword .goAgain) =>
           matching filter && s.cardColorsPlayedThisTurn.any (fun (player, played, _) =>
             player == link.attacker && played == color)
         | _ => false
+
+/-- Keywords on this attack enabled by cards actually pitched to pay for it (CR 5.1.7). -/
+def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
+  link.attack.any fun attack =>
+    let abilities := activeAttackPrintedAbilities s attack ++ link.grantedAbilities
+    abilities.any fun
+      | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.grantKeyword granted) =>
+        granted == keyword && link.pitchedForPlay.any (cardFaceMatches filter)
+      | _ => false
 
 /-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
 live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
@@ -237,10 +249,10 @@ def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool 
     let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
       (link.attackLki.keywords.contains kw)
     link.grantedKeywords.contains kw ||
-    objectKeyword || linkBoostConditionalKeyword s link kw ||
+    objectKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
-        attackingHeroGrantsGoAgain s link ||
+        attackSourceGrantsGoAgain s link ||
         (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
     (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
@@ -256,6 +268,10 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) : Int :=
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
           if linkHasKeyword s link keyword then total + amount else total
+        | .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const amount)) =>
+          if link.targetsHero && (s.zone (.player link.defender .hand)).isEmpty then total + amount else total
+        | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.addPower (.const amount)) =>
+          if link.pitchedForPlay.any (cardFaceMatches filter) then total + amount else total
         | .static_ (some (.defendedByMatching filter)) .self_ (.addPower (.const amount)) =>
           if linkDefendedByMatching s link filter then total + amount else total
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower (.const amount)) =>
@@ -1103,6 +1119,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       attackLki := lki
       discardedForPlay := attackInfo.discardedForPlay
       boostBanishedForPlay := attackInfo.boostBanishedForPlay
+      pitchedForPlay := attackInfo.pitchedForPlay
       effectCostBanished := attackInfo.effectCostBanished
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid

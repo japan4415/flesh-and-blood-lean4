@@ -235,6 +235,13 @@ public import FabTest.MultipleBoostPaymentSimulations
 public import FabTest.PublicPaymentConditionSimulations
 public import FabTest.RandomBanishPaymentSimulations
 public import FabTest.SimultaneousDefenseSimulations
+public import FabTest.CountedEquipmentAndRunesSimulations
+public import FabTest.HandObservationRewardSimulations
+public import FabTest.IntimidationFollowupSimulations
+public import FabTest.PitchPaidBondSimulations
+public import FabTest.PrivateObservationSimulations
+public import FabTest.ShadowAllyHitSimulations
+public import FabTest.WeaponAndPirateFollowupSimulations
 public import FabTest.AllyAttackActivationSimulations
 public import FabTest.AshTokenTransformationSimulations
 public import FabTest.CountedAttackPlaySimulations

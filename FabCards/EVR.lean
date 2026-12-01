@@ -356,9 +356,30 @@ def EVR_171_Y : CardDef := { delayedHitDestruction EVR_171_Y_meta { subtypes := 
 /-- Smashing Good Time, blue. -/
 def EVR_172_B : CardDef := { delayedHitDestruction EVR_172_B_meta { subtypes := [.item], maxCost := some 2 } 1 with status := .full }
 
+/-- Grant the current one-handed weapon Go Again and strengthen the next weapon attack. -/
+def bladeRunner (base : CardDef) (power : Int) : CardDef :=
+  WTR.weaponAttackFollowup base { subtypes := [.oneHanded] } .weaponAttack (.grantKeyword .goAgain) power
+
+/-- Blade Runner, red. -/
+def EVR_060_R : CardDef := { bladeRunner EVR_060_R_meta 3 with status := .full }
+
+/-- Blade Runner, yellow. -/
+def EVR_061_Y : CardDef := { bladeRunner EVR_061_Y_meta 2 with status := .full }
+
+/-- Blade Runner, blue. -/
+def EVR_062_B : CardDef := { bladeRunner EVR_062_B_meta 1 with status := .full }
+
+/-- Battering Bolt publicly reveals the hit hero's hand and causes life loss per actual discard. -/
+def EVR_088_R : CardDef := { WTR.draftCard EVR_088_R_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.revealAndDiscardHand .defendingHero { excludeTypes := [.action] } false) } ]
+  with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_088_R,
+  EVR_060_R, EVR_061_Y, EVR_062_B,
   EVR_066_R,EVR_067_Y,EVR_068_B,EVR_164_R,EVR_165_Y,EVR_166_B,EVR_170_R,EVR_171_Y,EVR_172_B,
   EVR_076_R, EVR_077_Y, EVR_078_B, EVR_079_R, EVR_080_Y, EVR_081_B,
   EVR_103, EVR_183_B,

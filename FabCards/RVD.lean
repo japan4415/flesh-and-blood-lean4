@@ -62,8 +62,14 @@ def RVD_015_Y : CardDef :=
   { WTR.draftCard RVD_015_Y_meta [.triggered .onDefend false none none {
       body := .prim (.revealDeckTopOrBottom .controller { minPower := some 6 }) }] with status := .full }
 
+/-- Run Through grants Go Again to the declared sword and strengthens the next sword attack. -/
+def DVR_013_Y : CardDef :=
+  let sword : CardFilter := { CardFilter.weaponAttack with subtypes := [.sword] }
+  { WTR.weaponAttackFollowup DVR_013_Y_meta sword sword (.grantKeyword .goAgain) 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DVR_013_Y,
   RVD_003, RVD_015_Y,
   RVD_002, RVD_004, RVD_018_Y, RVD_025_B, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]
 

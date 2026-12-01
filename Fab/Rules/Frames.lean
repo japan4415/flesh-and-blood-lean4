@@ -729,6 +729,13 @@ def controlledPermanentCount (s : GameState) (p : PlayerId) (card : CardId) : Na
     (s.obj? obj).any (fun o => !o.faceDown && o.kind.cardId? == some card) &&
       (s.characteristics obj).any (fun chars => chars.controller == p)).length
 
+/-- Count matching equipment actually in this player's equipped slots (CR 3.0.14b). -/
+def matchingEquippedCount (s : GameState) (p : PlayerId) (filter : CardFilter) : Nat :=
+  let slots : List ZoneKind := [.head, .chest, .arms, .legs, .weapon]
+  (slots.flatMap fun slot => (s.zone (.player p slot)).take (if slot == .weapon then 2 else 1)).countP
+    fun id => (s.obj? id).any (fun object => !object.faceDown && object.controller == p) &&
+      (s.objectFace? id).any (cardFaceMatches filter)
+
 /-- Count the specified counters on matching visible permanents controlled by this player. -/
 def controlledMatchingCounterTotal (s : GameState) (p : PlayerId) (filter : CardFilter)
     (kind : CounterKind) : Nat :=
@@ -742,6 +749,10 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     match ability with
     | .static_ none .self_ (.modifyPlayCostPerPermanent permanent delta) =>
       total + delta * Int.ofNat (controlledPermanentCount s p permanent)
+    | .static_ none .self_ (.modifyPlayCostPerMatchingPermanent filter delta) =>
+      total + delta * Int.ofNat (s.visibleControlledPermanentCount p filter)
+    | .static_ none .self_ (.modifyPlayCostPerEquipped filter delta) =>
+      total + delta * Int.ofNat (matchingEquippedCount s p filter)
     | .static_ none .self_ (.modifyPlayCostPerRunechant delta) =>
       total + delta * Int.ofNat (controlledRunechants s p).length
     | .static_ none .self_ (.modifyPlayCostPerCharge delta) =>
@@ -782,6 +793,7 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       match effect.op with
       | .addCostRes amount => total + Int.ofNat amount
       | .subCostRes amount => total - Int.ofNat amount
+      | .addCostPerRunechant amount => total + amount * Int.ofNat (controlledRunechants s p).length
       | _ => total
     else total) 0
   Int.ofNat (paymentResourceSurcharge s p) + playCost + cardStaticResourceAdjustment s p card fromBanished +
@@ -1282,6 +1294,24 @@ def faceUpDeckMoveTriggers (s : GameState) : Event → List (PendingTrigger × B
     else []
   | _ => []
 
+/-- Collect the banished card's own abilities once it is publicly in banishment (CR 6.6.5, 8.5.1). -/
+def banishedCardTriggers (s : GameState) (events : List Event) (event : Event) :
+    List (PendingTrigger × Bool) := Id.run do
+  let .banished owner id false _ := event | return []
+  let origin := events.findSome? fun
+    | .moved _ moved origin (.player recipient .banished) =>
+      if moved == id && recipient == owner then some origin else none
+    | _ => none
+  let some face := s.objectFace? id | return []
+  if !(s.characteristics id).any (fun chars => !chars.abilitiesLost) then return []
+  let fromHandOrDeck := origin.any fun zone =>
+    match zone with
+    | .player _ .hand | .player _ .deck => true
+    | _ => false
+  return matchingCardTriggers s id owner false face.abilities fun trigger condition =>
+    (trigger == .onBanish || (fromHandOrDeck && trigger == .onBanishedFromHandOrDeck)) &&
+      condition.all (evalCondition s owner id false)
+
 /-- Use the departing object's public abilities immediately before it left (CR 6.6.5). -/
 def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger × Bool)
   | .moved source _ origin destination =>
@@ -1607,7 +1637,18 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .unlessPayResources (.seated p) amount (declined.bindDefendingHero p)
   | .mayPayResources .defendingHero amount paid =>
     .mayPayResources (.seated p) amount (paid.bindDefendingHero p)
+  | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
+    .prim (.lookAtPrivateEquipmentOrArsenal (.seated p))
+  | .prim (.inspectAndBanishFromHand .defendingHero permission) =>
+    .prim (.inspectAndBanishFromHand (.seated p) permission)
+  | .prim (.inspectAndDiscardFromHand .defendingHero filter draw) =>
+    .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
+  | .prim (.revealHand .defendingHero) => .prim (.revealHand (.seated p))
+  | .prim (.revealAndDiscardHand .defendingHero filter redraw) =>
+    .prim (.revealAndDiscardHand (.seated p) filter redraw)
   | .prim (.intimidate .defendingHero) => .prim (.intimidate (.seated p))
+  | .ifThen (.zoneCountGe .defendingHero zone filter count) yes no =>
+    .ifThen (.zoneCountGe (.seated p) zone filter count) (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .ifThen (.zoneEmpty .defendingHero zone) yes no =>
     .ifThen (.zoneEmpty (.seated p) zone) (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .ifThen condition hit other =>
@@ -1701,7 +1742,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       | none => []
     | _ => []
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event)).getD [] ++
-      standard ++ graveyardEntryTriggers s event ++
+      standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++
       (source.map (fun origin => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   let queued := queueCombatStateTriggers queued
@@ -1774,14 +1815,17 @@ def chainAttackActionHitTriggers (s : GameState) (link : ChainLink) : List (Pend
           fun (trigger, once) => ({ trigger with effect := trigger.effect.bindDefendingHero link.defender }, once)
       else []
 
-/-- Collect hit triggers on the source weapon, including exact per-turn hit ordinals (CR 6.6.5d). -/
-def weaponHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
-  match hitWeapon? s link with
+/-- Collect hit triggers on the attacking weapon or Ally, including weapon hit ordinals (CR 6.6.5d). -/
+def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
+  match link.attackSource with
   | some source =>
-    if (s.obj? source).any (·.faceDown) || (s.characteristics source).any (·.abilitiesLost) then [] else
+    let chars := s.characteristics source
+    let eligible := chars.any fun face =>
+      !face.abilitiesLost && (face.types.contains .weapon || face.subtypes.contains .ally)
+    if !eligible || (s.obj? source).any (·.faceDown) then [] else
       let printed := ((s.objectFace? source).map (·.abilities)).getD []
       let abilities := printed ++ grantedAttackAbilities s source
-      let count := s.weaponHitsThisTurn.count source
+      let count := if (hitWeapon? s link).isSome then s.weaponHitsThisTurn.count source else 0
       (matchingCardTriggers s source link.attacker false abilities
         (fun trigger cond =>
           (trigger == .onHit || (trigger == .onHitHero && link.targetsHero)) &&
@@ -1878,7 +1922,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
            effect := trigger.effect.bindDefendingHero damagedLink.defender : PendingTrigger }, false)
       let damageTriggers := if hit && withDamage.result.isNone then
         (attackDamageTriggers withDamage damagedLink).map (fun trigger => (trigger, false)) ++
-          installedHitTriggers withDamage damagedLink ++ weaponHitTriggers withDamage damagedLink ++
+          installedHitTriggers withDamage damagedLink ++ permanentAttackSourceHitTriggers withDamage damagedLink ++
           chainAttackActionHitTriggers withDamage damagedLink ++
           delayedTriggers ++
           (if damagedLink.targetsHero then
@@ -2060,6 +2104,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .nextAttackBy _ => true
         | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
         | .nextAttackWithCost .charge => info.chargedForPlay
+        | .nextAttackWithCost .boost => !info.boostBanishedForPlay.isEmpty
         | .nextWeaponAttack weapon =>
           isWeapon && (s.obj? layerId).any fun obj =>
             match obj.kind with
@@ -2442,6 +2487,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       chargedForPlay := (s.layerMeta.get? layerId.n).any (·.chargedForPlay)
       discardedForPlay := discarded
       boostBanishedForPlay := boostBanished
+      pitchedForPlay := ((s.layerMeta.get? layerId.n).map (·.pitchedForPlay)).getD []
       effectCostBanished := ((s.layerMeta.get? layerId.n).map (·.effectCostBanished)).getD []
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackKeywords := if isAttack && hasBoostGoAgain then [.goAgain] else []
@@ -2570,7 +2616,8 @@ def paySingleBoost (s : GameState) (p : PlayerId) : BoostOutcome :=
       some (pending, false)
     else none
   let installed := if paid.isSome then installedCardTriggers boosted p (· == .onBoost) else []
-  let queued := queueCardTriggers boosted (delayed ++ installed ++ banishedTriggers)
+  let banishment := events.flatMap (banishedCardTriggers boosted events)
+  let queued := queueCardTriggers boosted (delayed ++ installed ++ banishedTriggers ++ banishment)
   { state := queued, paid, faces := boostBanished, events }
 
 /-- Settle each independently declared Boost before the card is considered played. -/
@@ -2773,6 +2820,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) : Option Condition →
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
+  | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
@@ -3070,7 +3118,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
 def searchPlayOp (s : GameState) (asInstant : Bool) (discount : Nat) : Duration → Option EffectOp
   | .thisTurn =>
     some (if asInstant then .allowBanishedPlayAsInstant discount else .allowBanishedPlay none)
-  | .thisCombatChain => some (.allowBanishedPlay none)
+  | .thisCombatChain | .untilEndOfNextTurn => some (.allowBanishedPlay none)
   | .thisChainLink =>
     ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map
       (fun attack => EffectOp.allowBanishedPlay (some attack))
@@ -3150,10 +3198,13 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
         let timestamp := entered.nextTimestamp + index
         { id := timestamp
           source := id
-          controller := p
+          controller := if duration == .untilEndOfNextTurn then
+            ((entered.obj? id).map (·.owner)).getD p else p
           target := .obj id
           op := op
           duration := duration
+          endAfterTurnOf := if duration == .untilEndOfNextTurn then
+            (entered.obj? id).map (fun object => (object.owner, s.turn)) else none
           timestamp := ⟨timestamp⟩ }).getD []
   let bonuses : List ContinuousEffect := match search.bind (·.arsenalPowerBonus) with
     | none => []
@@ -3178,8 +3229,11 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     | some player => if entered.banishedSixPowerThisTurn.contains player then entered.banishedSixPowerThisTurn
       else player :: entered.banishedSixPowerThisTurn
     | none => entered.banishedSixPowerThisTurn
+  let view := if search.any (·.inspectSelected) then acknowledgePrivateCards p selected.reverse else []
+  let discard := (search.bind (·.discardSelection)).toList.flatMap fun (owner, draw) =>
+    selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
   let finished := { entered with
-    pending := shuffle ++ placeOnTop ++ bottomSelection ++ draw ++ afterBanish ++ rest
+    pending := shuffle ++ placeOnTop ++ bottomSelection ++ draw ++ afterBanish ++ view ++ discard ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses
     banishedSixPowerThisTurn := sixPowerHistory
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length }
@@ -3560,7 +3614,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       match pitchOne s p id with
       | none => none
       | some (s1, pitched, es) =>
-        some ({ queuePitchTriggers s1 p pitched with pending := .playPayCost p layerId fromArsenal modeIdx cost :: rest }, es)
+        let queued := queuePitchTriggers s1 p pitched
+        let info := queued.layerMeta.getD layerId.n { controller := p }
+        let paid := { info with pitchedForPlay := info.pitchedForPlay ++ (queued.objectFace? pitched).toList }
+        some ({ queued with
+          layerMeta := queued.layerMeta.insert layerId.n paid
+          pending := .playPayCost p layerId fromArsenal modeIdx cost :: rest }, es)
     else
       none
   | .choosePitch p _ _ _ _ :: rest, .player q, .cancelPlay =>
@@ -4370,6 +4429,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | _ => true
       banishedSixPowerThisTurn := []
       discardedSixPowerThisTurn := []
+      intimidatedOpponentsThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []
       destroyedDiseaseNamesThisTurn := []
