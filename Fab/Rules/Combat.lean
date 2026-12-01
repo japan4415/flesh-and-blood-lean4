@@ -248,11 +248,12 @@ def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : Ke
     abilities.any fun
       | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.grantKeyword granted) =>
         granted == keyword && link.pitchedForPlay.any (cardFaceMatches filter)
+      | .static_ (some .pitchPowerExceedsSourceBase) .self_ (.grantKeyword granted) =>
+        granted == keyword && s.pitchPowerExceedsBase link.attacker attack
       | _ => false
 
-/-- Whether a `ChainLink`'s attack has keyword `kw` — dynamically granted, printed on the
-live attack card, or preserved in `attackLki` (CR 3.5.4b). -/
-def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+/-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
+def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
   if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
     let live := link.attack.bind s.characteristics
     let objectKeyword := (live.map (fun chars => chars.keywords.contains kw)).getD
@@ -267,7 +268,7 @@ def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool 
     (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
 
 /-- Live power bonuses based on the attack's keywords or defenders (CR 6.2.3). -/
-def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) : Int :=
+def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsGoAgain : Bool) : Int :=
   match link.attack with
   | none => 0
   | some source =>
@@ -279,7 +280,8 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) : Int :=
         let adjust := permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction))
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
-          if linkHasKeyword s link keyword then total + adjust amount else total
+          if (keyword == .goAgain && powerGrantsGoAgain) || linkHasKeywordBeforePowerComparison s link keyword
+          then total + adjust amount else total
         | .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const amount)) =>
           if link.targetsHero && (s.zone (.player link.defender .hand)).isEmpty then total + adjust amount else total
         | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.addPower (.const amount)) =>
@@ -305,9 +307,8 @@ def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
         total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
       | _ => total) 0
 
-/-- Effective attack power `{p}` of a `ChainLink` — falls back to `attackLki` if the attack left
-the combat chain (CR 3.5.4b) — clamped to `Nat` (CR 2.0.3, 7.5.2). -/
-def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
+/-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/
+def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGoAgain : Bool) : Nat :=
   let basePow : Int :=
     match link.attack.bind (objEffectivePower s) with
     | some p => p
@@ -324,7 +325,43 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
     | _ => total) 0
   clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower +
     attackOrdinalPower s link + attackOriginPower s link + piercingPower s link +
-    linkConditionalPowerBonuses s link + linkGrantedInfectedPower s link)
+    linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link)
+
+/-- Test Go Again that depends on the attack and its live defenders' power (CR 6.3.3). -/
+def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=
+  link.attack.any fun id =>
+    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any (fun
+      | .static_ none .self_ .goAgainUnlessDefendedByEqualPower => true
+      | _ => false) &&
+    !attackCannotGainGoAgain s link &&
+    let value := power ()
+    !link.defending.any (fun defender => (s.zone .combatChain).contains defender &&
+      (objEffectivePower s defender).any (fun defendingPower => decide (value ≤ clampNonNeg defendingPower)))
+
+/-- Check a keyword of the live attack or of its last known information (CR 3.5.4b, 6.3.2). -/
+def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+  linkHasKeywordBeforePowerComparison s link kw ||
+    (kw == .goAgain && linkPowerConditionalGoAgain s link (fun _ => linkAttackPowerWithGoAgain s link false))
+
+/-- Effective attack power of a chain link, clamped to zero (CR 2.0.3, 6.3.2a, 7.5.2). -/
+def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
+  let before := linkAttackPowerWithGoAgain s link false
+  if linkPowerConditionalGoAgain s link (fun _ => before) && !linkHasKeywordBeforePowerComparison s link .goAgain then
+    linkAttackPowerWithGoAgain s link true
+  else before
+
+/-- Preserve available Go Again when an effect moves the attack off its link (CR 3.5.4b). -/
+def combatWithDepartingAttackGoAgain (before after : GameState) (events : List Event) : Option CombatChain :=
+  let departed := events.filterMap fun
+    | .moved id _ .combatChain dst => if dst == .combatChain then none else some id
+    | _ => none
+  if departed.isEmpty then after.combat else
+    after.combat.map fun chain =>
+      let links := chain.links.map fun link =>
+        if link.attack.any departed.contains && linkHasKeyword before link .goAgain then
+          { link with grantedKeywords := insertUnique .goAgain link.grantedKeywords }
+        else link
+      { chain with links }
 
 /-- The public effective power of the current attack, when there is an active link. -/
 def activeAttackPower? (s : GameState) : Option Nat :=

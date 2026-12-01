@@ -400,6 +400,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     (s.zone .combatChain).contains src &&
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
+  | .sourceAttacking => s.isSourceAttacking src
+  | .sourceDefending => s.isSourceDefending src
+  | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
   | .sourceDefendedByHandCard =>
     s.combat.any fun chain => chain.links.any fun link =>
@@ -3869,6 +3872,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .lookAtOwnDeckTop =>
     let deck := Zone.player ctrl .deck
     (s, [], acknowledgePrivateCards ctrl ((s.zone deck).take 1))
+  | .lookAtHand pref =>
+    let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)
+    (s, [], acknowledgePrivateCards ctrl hand)
   | .lookAtPrivateEquipmentOrArsenal pref =>
     let owner := evalPlayerRef s ctrl pref
     let zones : List ZoneKind := [.arsenal, .head, .chest, .arms, .legs]
@@ -4736,7 +4742,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
@@ -5424,7 +5430,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
-  | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _

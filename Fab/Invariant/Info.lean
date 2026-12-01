@@ -572,7 +572,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.boostsThisTurn, h.tokensCreatedThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hface, hinstant, houtside,
-        h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged]
+        h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
+        GameState.isSourceAttacking, GameState.isSourceDefending]
     unfold GameState.conditionalSelfStaticEffects
     rw [h.visibleZones .combatChain rfl, h.combat,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
@@ -665,14 +666,20 @@ private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s
 theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) (kw : KeywordInst) (hgo : kw ≠ .goAgain) :
     linkHasKeyword s1 link kw = linkHasKeyword s2 link kw := by
-  unfold linkHasKeyword
+  unfold linkHasKeyword linkHasKeywordBeforePowerComparison
+  have hne : (kw == .goAgain) = false := by simp [hgo]
+  simp only [hne, Bool.false_and, Bool.or_false]
   simp only [hgo, false_and, ↓reduceIte]
   have hmods : linkWeaponAttackModifiers s1 link = linkWeaponAttackModifiers s2 link := by
     simp only [linkWeaponAttackModifiers, h.activeEffects]
   have hboost : linkBoostConditionalKeyword s1 link kw = linkBoostConditionalKeyword s2 link kw := by
     simp only [linkBoostConditionalKeyword, h.boostsOnChain, h.activeAttackPrintedAbilities_eq]
   have hpitch : linkPitchConditionalKeyword s1 link kw = linkPitchConditionalKeyword s2 link kw := by
-    simp only [linkPitchConditionalKeyword, h.activeAttackPrintedAbilities_eq]
+    have hpower : s1.pitchPowerExceedsBase link.attacker = s2.pitchPowerExceedsBase link.attacker := by
+      funext source
+      simp only [GameState.pitchPowerExceedsBase, h.characteristics_eq,
+        h.visibleZones (.player link.attacker .pitch) rfl]
+    simp only [linkPitchConditionalKeyword, h.activeAttackPrintedAbilities_eq, hpower]
   rw [hmods, hboost, hpitch]
   cases link.attack with
   | none => rfl

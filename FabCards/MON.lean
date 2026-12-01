@@ -894,6 +894,111 @@ def MON_258_Y : CardDef := { riseAbove MON_258_Y_meta with status := .full }
 /-- Rise Above, blue. -/
 def MON_259_B : CardDef := { riseAbove MON_259_B_meta with status := .full }
 
+/-- Out Muscle has Go Again while every defender with power is weaker. -/
+def outMuscle (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .goAgainUnlessDefendedByEqualPower]
+
+/-- Out Muscle, red. -/
+def MON_248_R : CardDef := { outMuscle MON_248_R_meta with status := .full }
+
+/-- Out Muscle, yellow. -/
+def MON_249_Y : CardDef := { outMuscle MON_249_Y_meta with status := .full }
+
+/-- Out Muscle, blue. -/
+def MON_250_B : CardDef := { outMuscle MON_250_B_meta with status := .full }
+
+/-- Captain's Call prepares one bonus for the next attack action at or below the chosen cost cap. -/
+def captainsCall (base : CardDef) (cap : Nat) : CardDef :=
+  let next := ModScope.nextCardPlayed { CardFilter.attackAction with maxCost := some cap }
+  WTR.draftCard base [] (some { modes := [
+    { body := .grant next (.addPower (.const 2)) .thisTurn },
+    { body := .grant next (.grantKeyword .goAgain) .thisTurn }] })
+
+/-- Captain's Call, red. -/
+def MON_260_R : CardDef := { captainsCall MON_260_R_meta 2 with status := .full }
+
+/-- Captain's Call, yellow. -/
+def MON_261_Y : CardDef := { captainsCall MON_261_Y_meta 1 with status := .full }
+
+/-- Captain's Call, blue. -/
+def MON_262_B : CardDef := { captainsCall MON_262_B_meta 0 with status := .full }
+
+/-- Belittle's optional reveal cost enables a separate Minnowism search trigger. -/
+def belittle (base : CardDef) : CardDef :=
+  let reveal := ExtraCost.revealHandCard { CardFilter.attackAction with maxPower := some 3 }
+  WTR.draftCard base [.triggered .onPlay false none (some .additionalCostPaid) {
+    body := .prim (.searchDeck .controller { nameIn := ["Minnowism"] } (some 1) .hand true none) }]
+    (some { extraCosts := [{ cost := reveal, optional := true }] })
+
+/-- Belittle, red. -/
+def MON_266_R : CardDef := { belittle MON_266_R_meta with status := .full }
+
+/-- Belittle, yellow. -/
+def MON_267_Y : CardDef := { belittle MON_267_Y_meta with status := .full }
+
+/-- Belittle, blue. -/
+def MON_268_B : CardDef := { belittle MON_268_B_meta with status := .full }
+
+/-- Frontline Scout offers a private look at the defender's hand and gains Go Again from arsenal. -/
+def frontlineScout (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some .playedFromArsenal) .self_ (.grantKeyword .goAgain),
+    .triggered .onAttack false none none { body := .may (.prim (.lookAtHand .defendingHero)) .nop }]
+
+/-- Frontline Scout, red. -/
+def MON_272_R : CardDef := { frontlineScout MON_272_R_meta with status := .full }
+
+/-- Frontline Scout, yellow. -/
+def MON_273_Y : CardDef := { frontlineScout MON_273_Y_meta with status := .full }
+
+/-- Frontline Scout, blue. -/
+def MON_274_B : CardDef := { frontlineScout MON_274_B_meta with status := .full }
+
+/-- Yinti Yanti receives the applicable bonus while its controller has an aura on the board. -/
+def yintiYanti (base : CardDef) : CardDef :=
+  let aura := Condition.controlledPermanentCountGe { subtypes := [.aura] } 1
+  WTR.draftCard base [
+    .static_ (some (.and_ .sourceAttacking aura)) .self_ (.addPower (.const 1)),
+    .static_ (some (.and_ .sourceDefending aura)) .self_ (.addDefense (.const 1))]
+
+/-- Yinti Yanti, red. -/
+def MON_290_R : CardDef := { yintiYanti MON_290_R_meta with status := .full }
+
+/-- Yinti Yanti, yellow. -/
+def MON_291_Y : CardDef := { yintiYanti MON_291_Y_meta with status := .full }
+
+/-- Yinti Yanti, blue. -/
+def MON_292_B : CardDef := { yintiYanti MON_292_B_meta with status := .full }
+
+/-- Zealous Belting checks its controller's live pitch zone for a stronger card. -/
+def zealousBelting (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some .pitchPowerExceedsSourceBase) .self_ (.grantKeyword .goAgain)]
+
+/-- Zealous Belting, red. -/
+def MON_293_R : CardDef := { zealousBelting MON_293_R_meta with status := .full }
+
+/-- Zealous Belting, yellow. -/
+def MON_294_Y : CardDef := { zealousBelting MON_294_Y_meta with status := .full }
+
+/-- Zealous Belting, blue. -/
+def MON_295_B : CardDef := { zealousBelting MON_295_B_meta with status := .full }
+
+/-- Memorial Ground moves its declared eligible graveyard card to the top of the deck. -/
+def memorialGround (base : CardDef) (cap : Nat) : CardDef :=
+  let filter := { CardFilter.attackAction with maxCost := some cap }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .cardInZone .controller .graveyard, filter }]
+    body := .prim (.moveCard (.slot 0) .deck .top true) })
+
+/-- Memorial Ground, red. -/
+def MON_303_R : CardDef := { memorialGround MON_303_R_meta 2 with status := .full }
+
+/-- Memorial Ground, yellow. -/
+def MON_304_Y : CardDef := { memorialGround MON_304_Y_meta 1 with status := .full }
+
+/-- Memorial Ground, blue. -/
+def MON_305_B : CardDef := { memorialGround MON_305_B_meta 0 with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
@@ -903,6 +1008,9 @@ def overrides : List CardDef :=
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,
   MON_257_R, MON_258_Y, MON_259_B,
+  MON_248_R, MON_249_Y, MON_250_B, MON_260_R, MON_261_Y, MON_262_B, MON_266_R, MON_267_Y, MON_268_B,
+  MON_272_R, MON_273_Y, MON_274_B, MON_290_R, MON_291_Y, MON_292_B, MON_293_R, MON_294_Y, MON_295_B,
+  MON_303_R, MON_304_Y, MON_305_B,
   MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
   MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,

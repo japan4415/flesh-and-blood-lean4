@@ -5,6 +5,7 @@ const zones = {
   permanent: "場", deck: "山札", hand: "手札", arsenal: "アーセナル", pitch: "ピッチ",
   graveyard: "墓地", banished: "追放", inventory: "取得カードと支給品", soul: "ソウル",
   chain: "戦闘チェーン", stack: "解決待ち",
+  inspection: "確認したカード（自分のみ）",
 };
 
 const actionLabels = {
@@ -137,7 +138,9 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
   const person = (id) => id === side() ? "自分" : "相手";
 
   function actionButton(move, withCard = false) {
-    const label = standalone && move.action === "fill" ? "40枚まで自動で入れる" : actionLabels[move.action];
+    let label = actionLabels[move.action];
+    if (standalone && move.action === "fill") label = "40枚まで自動で入れる";
+    if (move.action === "confirm" && current.board.zones.inspection) label = "確認しました";
     let detail = move.detail === "-" ? "" : move.detail;
     if (["first", "heroTarget", "triggerStart", "rerollStart"].includes(move.action)) detail = person(detail);
     if (move.action === "copyHeroTarget") {
@@ -179,6 +182,8 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       const general = board.actions.filter((move) => !present.has(move.object));
       const options = selectedCard ? board.actions.filter((move) => move.object === selectedCard.id) : [];
       const groups = [];
+      const inspection = zone("inspection", new Set());
+      if (inspection) groups.push(inspection);
       if (board.dice) {
         const { roller, rolls } = board.dice;
         const status = node("p", `${person(roller)}の出目 ${rolls.join("・")}`, "duel-action-title");
@@ -461,6 +466,8 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
         data?.selected !== current?.selected || data?.round !== current?.round;
       const advanceFocus = changed && !inspect.open &&
         [grid, hand, controls].some((region) => region.contains(document.activeElement));
+      const privateViewEnded = current?.board?.zones?.inspection &&
+        (current.seat !== data?.seat || !data?.board?.zones?.inspection);
       if (changed) {
         confirming = undefined;
         selectedCard = undefined;
@@ -471,7 +478,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       pending = waiting;
       panel.hidden = !data;
       panel.toggleAttribute("data-event-finished", data?.status === "final");
-      if (!data && inspect.open) inspect.close();
+      if ((!data || privateViewEnded) && inspect.open) inspect.close();
       if (changed && data) draw();
       setDisabled();
       updateStatus();

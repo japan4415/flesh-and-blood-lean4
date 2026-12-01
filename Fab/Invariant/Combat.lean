@@ -47,7 +47,7 @@ theorem resolutionStep_grants_goAgain_lki {s s' : GameState} {atkId : ObjId} {re
     (hm : microStep s = some (s', es)) :
     (s'.poolOf link.attacker).actionPoints = (s.poolOf link.attacker).actionPoints + 1 := by
   have hhas : linkHasKeyword s link .goAgain = true := by
-    unfold linkHasKeyword
+    unfold linkHasKeyword linkHasKeywordBeforePowerComparison
     simp only [habsent, Option.map_none, Option.getD_none]
     rw [hga]
     simp [hallowed]
@@ -68,7 +68,7 @@ theorem linkHasGoAgain_of_conditionalEntry {s : GameState} {link : ChainLink}
     (habsent : link.attack.bind s.characteristics = none)
     (hallowed : attackCannotGainGoAgain s link = false) :
     linkHasKeyword s link .goAgain = true := by
-  simp [linkHasKeyword, hentry, habsent, hallowed]
+  simp [linkHasKeyword, linkHasKeywordBeforePowerComparison, hentry, habsent, hallowed]
 
 /-- **I11** (Battleworn identical `ObjId` return and `-1{d}` counter) (CR 3.0.9, 7.7, 8.3.2):
 a Battleworn equipment card on `Zone.combatChain` (without Blade Break or Temper) returns to its

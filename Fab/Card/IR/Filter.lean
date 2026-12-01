@@ -354,6 +354,12 @@ inductive Condition where
   | missedDefendingHeroOnChain
   /-- This source is an attacking or defending card on the open combat chain (CR 7.0.4, 7.0.5). -/
   | sourceAttackingOrDefending
+  /-- The source is an attacking object on the open combat chain (CR 7.0.4). -/
+  | sourceAttacking
+  /-- The source is a defending object on the open combat chain (CR 7.0.5). -/
+  | sourceDefending
+  /-- A card in the controller's pitch zone has more power than the source's base power. -/
+  | pitchPowerExceedsSourceBase
   /-- The source is still attacking with at least this many live defending cards (CR 7.0.5). -/
   | sourceDefendedByAtLeast (minimum : Nat)
   /-- At least one card from hand is still defending this source's link (CR 7.0.5). -/

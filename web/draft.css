@@ -339,6 +339,8 @@ button.duel-card:disabled { cursor: default; opacity: .64; }
 .duel-dock { padding: .4rem .62rem; min-width: 0; }
 .duel-dock:has(#duel-controls:empty):has(#duel-feedback:empty) { display: none; }
 #duel-controls { display: grid; gap: .4rem; max-height: min(40dvh, 17rem); overflow: auto; padding: .25rem; }
+#duel-controls [data-zone="inspection"] .duel-cards { flex-wrap: nowrap; overflow-x: auto; padding: .2rem; }
+#duel-controls [data-zone="inspection"] .duel-cards > li { flex: 0 0 4rem; }
 .duel-action-row { display: flex; flex-wrap: wrap; gap: .35rem; }
 .duel-general { align-items: start; }
 .duel-match-menu { margin-inline-start: auto; }

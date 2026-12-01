@@ -2,6 +2,8 @@ module
 
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
+import FabCards.MON
+meta import FabCards.MON
 
 /-! # Monarch generic attacks with live combat conditions -/
 
@@ -172,35 +174,67 @@ private def rouseScenario (secondPower : Int) (accept invalid : Bool) : Option B
 
 -- MON248–MON250 compare the defending cards' effective power, including a
 -- change after the defense is declared, before granting Go Again.
-private def muscleScenario (attackPower defensePower adjustment : Int) : Option Bool := do
-  let card := attackCard "Test defender-power comparison" attackPower 3
+private def muscleScenario (card : CardDef) (defensePower adjustment : Int) (followUp : Bool := false) : Option Bool := do
+  let attackPower ← card.front.power
   let wall := attackCard "Test power-comparison defender" defensePower 0
   let (holding, source) ← placeInHand (table [card, wall]) payer card
   let (ready, blocker) ← placeInHand holding opponent wall
   let defending ← runActions ready (play source :: (passBoth ++ passBoth))
   let blocked ← runActions defending [defend blocker]
   let link ← blocked.combat.bind CombatChain.activeLink?
-  let live ← link.attack
   let [id] ← some link.defending | none
   let effect : ContinuousEffect :=
     { id := blocked.nextTimestamp, source := id, controller := opponent, target := .obj id
       op := .addPower adjustment, duration := .thisChainLink, timestamp := ⟨blocked.nextTimestamp⟩ }
   let evaluated := { blocked with activeEffects := effect :: blocked.activeEffects }
-  let qualifies := !atLeastAsStrong evaluated link
-  let modified := if qualifies then
-    applyChainLinkMod evaluated payer live [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
+  let supportingAbility := Ability.static_ none .self_ (.addPowerWithKeyword .goAgain 1)
+  let modified := if followUp then { evaluated with combat := evaluated.combat.map (fun chain =>
+    chain.updateActiveLink fun link => { link with grantedAbilities := supportingAbility :: link.grantedAbilities }) }
     else evaluated
+  let active ← modified.combat.bind CombatChain.activeLink?
+  let qualifies := linkHasKeyword modified active .goAgain
   let reactions ← startReaction modified
   let damaged ← runActions reactions passBoth
   let resolved ← runActions damaged passBoth
   return qualifies == decide (defensePower + adjustment < attackPower) &&
-    damaged.lifeOf opponent == 32 - attackPower &&
+    damaged.lifeOf opponent == 32 - attackPower - (if qualifies && followUp then 1 else 0) &&
     (resolved.poolOf payer).actionPoints == (if qualifies then 1 else 0)
 
-#guard [6, 5, 4].all fun power =>
-  muscleScenario power (power - 1) 0 == some true &&
-  muscleScenario power (power - 1) 1 == some true &&
-  muscleScenario power power (-1) == some true &&
-  muscleScenario power (power + 1) 0 == some true
+#guard [FabCards.MON.MON_248_R, FabCards.MON.MON_249_Y, FabCards.MON.MON_250_B].all fun card =>
+  let power := card.front.power.getD 0
+  muscleScenario card (power - 1) 0 == some true &&
+  muscleScenario card (power - 1) 1 == some true &&
+  muscleScenario card power (-1) == some true &&
+  muscleScenario card (power + 1) 0 == some true &&
+  muscleScenario card (power - 1) 0 true == some true &&
+  muscleScenario card power 0 true == some true
+
+-- Seek Enlightenment moves the hitting attack to Soul before chain-link resolution.
+private def departedGoAgainScenario (card : CardDef) (strongDefender strongPitch goAgain : Bool) : Option Bool := do
+  let power ← card.front.power
+  let prepare := FabCards.MON.MON_081_R
+  let wall := attackCard "Defender for the departing attack" (if strongDefender then power + 3 else 1) 0
+  let fuel := attackCard "Previously pitched attack" (if strongPitch then power + 1 else power) 0
+  let (withSetup, setupId) ← placeInHand (table [prepare, card, wall, fuel]) payer prepare
+  let (holding, attack) ← placeInHand withSetup payer card
+  let (withWall, blocker) ← placeInHand holding opponent wall
+  let (ready, _) ← placeCard withWall payer .pitch fuel
+  let prepared ← runActions ready (play setupId :: passBoth)
+  let defending ← runActions prepared (play attack :: passBoth ++ passBoth)
+  let blocked ← runActions defending [defend blocker]
+  let damaged ← runActions blocked (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
+  let [trigger] ← some damaged.pendingTriggers | none
+  let moved ← runActions damaged ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+  let link ← moved.combat.bind CombatChain.activeLink?
+  let settled ← runActions moved passBoth
+  return (moved.zone (.player payer .soul)).any (fun id => (moved.cardDefOf? id).any (·.id == card.id)) &&
+    linkHasKeyword moved link .goAgain == goAgain &&
+    (settled.poolOf payer).actionPoints == (if goAgain then 1 else 0)
+
+#guard departedGoAgainScenario FabCards.MON.MON_248_R false false true == some true
+#guard departedGoAgainScenario FabCards.MON.MON_248_R true false false == some true
+#guard departedGoAgainScenario FabCards.MON.MON_293_R false true true == some true
+#guard departedGoAgainScenario FabCards.MON.MON_293_R false false false == some true
 
 end FabTest.MonGenericCombatSimulations
