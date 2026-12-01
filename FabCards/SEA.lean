@@ -310,8 +310,15 @@ def SEA_181 : CardDef :=
       (some .drewCardThisTurn) true { body := .prim (.gainResource .controller (.const 1)) }]
     with status := .full }
 
+/-- Murderous Rabble adds the revealed top card's pitch to its attack. -/
+def SEA_137_B : CardDef :=
+  { WTR.draftCard SEA_137_B_meta [.triggered .onAttack false none none {
+    body := .bindRevealTopPitch .controller ⟨0⟩
+      (.grant .self_ (.addPower (.varVal ⟨0⟩)) .thisChainLink) }] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_137_B,
   SEA_181,
   SEA_212_R, SEA_213_Y, SEA_214_B, SEA_226_R, SEA_227_Y, SEA_228_B,
   SEA_010, SEA_022_B, SEA_039_R, SEA_040_R, SEA_041_R, SEA_101_R, SEA_210_B,

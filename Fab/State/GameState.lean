@@ -133,6 +133,8 @@ structure LayerInfo where
   triggerGraveyard : Option (CardFilter × List ObjId) := none
   /-- Controller and equipment declared on a trigger, rechecked on resolution (CR 1.8.9). -/
   triggerEquipment : Option (PlayerId × ObjId) := none
+  /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
+  triggerLivingTarget : Option (ObjId × Bool) := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/
   triggerOpposingHero : Option PlayerId := none
   /-- An announced living-card target, rechecked when the card resolves. -/
@@ -216,6 +218,8 @@ structure BoardSnapshot where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
+  crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Saved weapon hit history, one entry for each successful hit. -/
@@ -322,6 +326,8 @@ structure GameState where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
+  crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Weapon objects that have hit this turn, one entry per hit (CR 7.5.3). -/
@@ -677,6 +683,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     boostsThisTurn := s.boostsThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
+    crowdResponsesThisTurn := s.crowdResponsesThisTurn
     activatedThisTurn := s.activatedThisTurn
     weaponHitsThisTurn := s.weaponHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
@@ -723,6 +730,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     boostsThisTurn := snap.boostsThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
+    crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     activatedThisTurn := snap.activatedThisTurn
     weaponHitsThisTurn := snap.weaponHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
@@ -984,6 +992,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.banishedSixPowerThisTurn, EffectOp.addPower amount)
     | .static_ (some condition@(.chainLinkAtLeast _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.crowdResponseThisTurn _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.discardedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
@@ -1067,6 +1077,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .chainLinkAtLeast minimum =>
             s.combat.any fun chain =>
               chain.links.any (fun link => link.attack == some id && decide (minimum ≤ link.linkId.n))
+          | .crowdResponseThisTurn response =>
+            s.crowdResponsesThisTurn.contains (base.controller, response) &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .discardedSixPowerThisTurn =>
             base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))

@@ -385,6 +385,8 @@ inductive Prim where
   | weaponAttack
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
+  /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
+  | crowdRespond (audience : CrowdAudience) (response : CrowdResponse)
   /-- Increase every opposing hero's card and ability payments until this turn ends. -/
   | taxOpposingPaymentsThisTurn (amount : Nat)
   /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
@@ -675,6 +677,8 @@ inductive Effect where
   | custom (id : CustomId) (args : List String)
   /-- The affected player may pay generic resources to skip this effect. -/
   | unlessPayResources (payer : PlayerRef) (cost : Nat) (otherwise : Effect)
+  /-- The player may pay generic resources to resolve the following instruction. -/
+  | mayPayResources (payer : PlayerRef) (cost : Nat) (whenPaid : Effect)
   /-- Generate a delayed effect for one or every later Contract completion this turn. -/
   | onContractCompletedThisTurn (once : Bool) (body : Effect)
 deriving DecidableEq, Repr
@@ -812,6 +816,7 @@ where
   bindPrimitive : Prim → Option Prim
   | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
   | .markHero (.ownerOfSlot 0) => some (.markHero (.seated hero))
+  | .gainLife (.ownerOfSlot 0) amount => some (.gainLife (.seated hero) amount)
   | .createToken (.ownerOfSlot 0) token count =>
     some (.createToken (.seated hero) token count)
   | .dealDamage kind (.ownerOfSlot 0) amount =>
@@ -852,7 +857,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>
     ifDestroyed.hasArcaneDamage || otherwise.hasArcaneDamage
-  | .unlessPayResources _ _ otherwise => otherwise.hasArcaneDamage
+  | .unlessPayResources _ _ body | .mayPayResources _ _ body => body.hasArcaneDamage
   | _ => false
 
 /-- Whether any effect in the sequence can deal arcane damage. -/

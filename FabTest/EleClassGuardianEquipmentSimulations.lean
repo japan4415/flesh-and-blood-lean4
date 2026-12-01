@@ -4,9 +4,7 @@ import FabCards.ELE
 meta import FabCards.ELE
 
 import FabTest.CruSimulationFixtures
-import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
-meta import FabCards.ThroughEle
 import Fab.Rules.Deck
 meta import Fab.Rules.Deck
 
@@ -60,7 +58,7 @@ private def shield (breaks take : Bool) : Option Bool := do
   let primary := weapon "Test weapon reserving one hand"
   let both := { primary with
     id := ⟨"simulation-guardian-2h-equipment-test"⟩, front := { primary.front with subtypes := [.twoHanded, .hammer] } }
-  let card ← FabCards.throughEleDB.find? (if breaks then ⟨"ELE_204"⟩ else ⟨"ELE_203"⟩)
+  let card ← FabCards.ELE.eleCards.find? (fun card => card.id == ⟨if breaks then "ELE_204" else "ELE_203"⟩)
   let attacker : CardDef :=
     { id := ⟨"simulation-guardian-off-hand-test-attack"⟩
       front := { name := "Test attack facing shield", types := [.action], subtypes := [.attack],
@@ -75,18 +73,13 @@ private def shield (breaks take : Bool) : Option Bool := do
     let defending ← runActions state (⟨.player opponent, .playCard attack⟩ :: (rival ++ rival))
     let declaring : Action := ⟨.player payer, .defendCard id⟩
     let block ← runActions defending [declaring]
-    let selected ← runActions block (⟨.player payer, .defendDone⟩ :: rival)
-    let mayPay := !breaks && (selected.poolOf payer).resources > 0
-    let frame := Frame.run payer id false [] [.may .nop .nop]
-    let (choosing, _) ← if mayPay then (advance 64 { selected with pending := frame :: selected.pending } []).toOption
-      else some (selected, [])
-    let chosen ← if mayPay then runActions choosing [⟨.player payer, .pickMay take⟩] else some choosing
-    let funds ← if mayPay && take then spendAssetCost chosen payer { resources := 1 } else some chosen
-    let effect : ContinuousEffect :=
-      { id := funds.nextTimestamp, source := id, controller := payer, target := .obj id,
-        op := .addDefense 1, duration := .thisTurn, timestamp := ⟨funds.nextTimestamp⟩ }
-    let raised := if mayPay && take then
-      { funds with activeEffects := funds.activeEffects ++ [effect], nextTimestamp := funds.nextTimestamp + 1 } else funds
+    let selected ← runActions block [⟨.player payer, .defendDone⟩]
+    let raised ← if breaks then runActions selected rival else do
+      let [trigger] := selected.pendingTriggers | none
+      let offered ← runActions selected ([⟨.player opponent, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger trigger.id⟩] ++ rival)
+      let chosen ← runActions offered [⟨.player payer, .pickMay take⟩]
+      runActions chosen rival
     let link ← raised.combat.bind CombatChain.activeLink?
     let paidDefense := linkTotalDefense raised link
     let completed ← runActions raised (rival ++ rival ++ rival)

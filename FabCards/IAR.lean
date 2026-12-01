@@ -898,8 +898,24 @@ def IAR_139_Y : CardDef := { enshrineSin IAR_139_Y_meta 2 with status := .full }
 /-- Enshrine Sin, blue. -/
 def IAR_140_B : CardDef := { enshrineSin IAR_140_B_meta 3 with status := .full }
 
+/-- The banished-play attack deals targeted arcane damage after hitting a hero. -/
+def vexingGloomblade (base : CardDef) (amount : Nat) : CardDef :=
+  gloomblade base [.triggered .onHitHero false none none {
+    targets := [{ kind := .livingCard false }]
+    body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)) }]
+
+/-- Vexing Gloomblade, red. -/
+def IAR_117_R : CardDef := { vexingGloomblade IAR_117_R_meta 2 with status := .full }
+
+/-- Vexing Gloomblade, yellow. -/
+def IAR_118_Y : CardDef := { vexingGloomblade IAR_118_Y_meta 2 with status := .full }
+
+/-- Vexing Gloomblade, blue. -/
+def IAR_119_B : CardDef := { vexingGloomblade IAR_119_B_meta 2 with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+    IAR_117_R, IAR_118_Y, IAR_119_B,
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
   IAR_209_R, IAR_210_Y, IAR_211_B, IAR_245_R,
   IAR_088_R, IAR_224, IAR_225, IAR_226, IAR_227,

@@ -2,6 +2,7 @@ module
 
 public import FabCards.PEN.Meta
 public import FabCards.WTR
+public import FabCards.SUP
 public import FabCards.ELE
 public import FabCards.DYN
 
@@ -217,9 +218,32 @@ def PEN_244_Y : CardDef :=
 def PEN_245_B : CardDef :=
   { WTR.draftCard PEN_245_B_meta [.static_ (some (.playedInstantCardOnLink false)) .self_ (.addPower (.const 1))] with status := .full }
 
+/-- Create a Sigil of Fate only if the resolving spell actually dealt damage. -/
+def painfulPremonition (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .livingCard false }]
+    body := .seqL [
+      .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)),
+      .ifThen .sourceDealtArcaneDamage (.prim (.createToken .controller PEN_120.id 1)) .nop ] })
+
+/-- Painful Premonition, red. -/
+def PEN_114_R : CardDef := { painfulPremonition PEN_114_R_meta 3 with status := .full }
+
+/-- Painful Premonition, yellow. -/
+def PEN_115_Y : CardDef := { painfulPremonition PEN_115_Y_meta 2 with status := .full }
+
+/-- Painful Premonition, blue. -/
+def PEN_116_B : CardDef := { painfulPremonition PEN_116_B_meta 1 with status := .full }
+
+/-- Valahai Riven pays for up to three Seismic Surge tokens when defending. -/
+def PEN_022_Y : CardDef :=
+  { SUP.resolvingTokenPayment PEN_022_Y_meta .onDefend WTR.WTR_075.id with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_022_Y,
+    PEN_114_R, PEN_115_Y, PEN_116_B,
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,

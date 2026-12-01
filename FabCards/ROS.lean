@@ -383,8 +383,24 @@ def ROS_208_Y : CardDef :=
 def ROS_209_B : CardDef :=
   { ARC.surgeGoAgain ROS_209_B_meta 1 with status := .full }
 
+/-- Strong Yield converts to a next-attack power bonus at the start of the action phase. -/
+def strongYield (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfActionPhase false none none {
+    body := .seqL [.prim (.destroy .self_),
+      .grant (.nextAttack .any) (.addPower (.const amount)) .thisTurn] }]
+
+/-- Strong Yield, red. -/
+def ROS_064_R : CardDef := { strongYield ROS_064_R_meta 3 with status := .full }
+
+/-- Strong Yield, yellow. -/
+def ROS_065_Y : CardDef := { strongYield ROS_065_Y_meta 2 with status := .full }
+
+/-- Strong Yield, blue. -/
+def ROS_066_B : CardDef := { strongYield ROS_066_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_064_R, ROS_065_Y, ROS_066_B,
   ROS_207_R, ROS_208_Y, ROS_209_B,
   ROS_134_R, ROS_135_Y, ROS_136_B,
   ROS_223_R, ROS_224_Y, ROS_225_B,

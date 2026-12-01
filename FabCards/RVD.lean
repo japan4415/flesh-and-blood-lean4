@@ -22,6 +22,12 @@ def RVD_004 : CardDef :=
 /-- Muscle Mutt uses the printed attack characteristics. -/
 def RVD_018_Y : CardDef := { RVD_018_Y_meta with status := .full }
 
+/-- Clearing Bellow intimidates a declared hero before returning the action point. -/
+def RVD_025_B : CardDef :=
+  { WTR.draftCard RVD_025_B_meta [] (some {
+    targets := [{ kind := .hero }]
+    body := .prim (.intimidate (.ownerOfSlot 0)) }) with status := .full }
+
 /-- Dodge uses the standard defense reaction rules. -/
 def RVD_026_B : CardDef := { RVD_026_B_meta with status := .full }
 
@@ -47,7 +53,7 @@ def DVR_019_Y : CardDef :=
       body := .grant (.nextAttack sword) (.grantKeyword .goAgain) .thisTurn }) with status := .full }
 
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]
+def overrides : List CardDef := [RVD_002, RVD_004, RVD_018_Y, RVD_025_B, RVD_026_B, RVD_027_B, DVR_009_R, DVR_019_Y, DVR_022_B, DVR_024_B]
 
 /-- Logical cards first printed in the two Classic Battles decks. -/
 def rvdCards : List CardDef :=

@@ -220,6 +220,12 @@ public import FabTest.FlashfreezeSimulations
 public import FabTest.IllusionistTokenTriggerSimulations
 public import FabTest.LiveCombatCharacteristicsSimulations
 public import FabTest.PublicTurnHistorySimulations
+public import FabTest.ClearingBellowSimulations
+public import FabTest.CrowdResponseSimulations
+public import FabTest.ResolvingResourceOfferSimulations
+public import FabTest.StandardEffectFamiliesSimulations
+public import FabTest.TemporaryDefensiveAuraSimulations
+public import FabTest.TriggeredLivingTargetSimulations
 public import FabTest.ArcaneSpellThresholdSimulations
 public import FabTest.AssassinPackEquipmentSimulations
 public import FabTest.DrawTimingEquipmentSimulations

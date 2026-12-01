@@ -282,9 +282,32 @@ def UPR_031_Y : CardDef :=
 def UPR_032_B : CardDef :=
   { ashOnAttackEvent .onAttack UPR_032_B_meta with status := .full }
 
+/-- Offer a resource for two additional defense on this chain link. -/
+def brothersInArms (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .mayPayResources .controller 1 (.grant .self_ (.addDefense (.const 2)) .thisChainLink) }]
+
+/-- Vipox costs the hit hero one life per card in their hand. -/
+def UPR_188_R : CardDef :=
+  { WTR.draftCard UPR_188_R_meta [.triggered .onHitHero false none none {
+    body := .prim (.loseLife .defendingHero (.handCount .defendingHero)) }] with status := .full }
+
+/-- Brothers in Arms, red. -/
+def UPR_203_R : CardDef :=
+  { brothersInArms UPR_203_R_meta with status := .full }
+
+/-- Brothers in Arms, yellow. -/
+def UPR_204_Y : CardDef :=
+  { brothersInArms UPR_204_Y_meta with status := .full }
+
+/-- Brothers in Arms, blue. -/
+def UPR_205_B : CardDef :=
+  { brothersInArms UPR_205_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,
   UPR_021_R, UPR_022_Y, UPR_023_B,
   UPR_027_R, UPR_028_Y, UPR_029_B,
   UPR_030_R, UPR_031_Y, UPR_032_B,

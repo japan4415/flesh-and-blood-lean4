@@ -100,6 +100,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .clash opposing _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .untapHero p => p.wfBool numSlots
+  | .crowdRespond (.player p) _ => p.wfBool numSlots
+  | .crowdRespond (.heroesWith _) _ => true
   | .equipSelfFromGraveyard => true
   | .taxOpposingPaymentsThisTurn amount => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
@@ -212,8 +214,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .grant scope mod _ =>
     scope.wfBool numSlots env && mod.wfBool numSlots env hasX
   | .custom id _ => !id.val.isEmpty
-  | .unlessPayResources payer _ otherwise =>
-    payer.wfBool numSlots && otherwise.wfBool numSlots env hasX
+  | .unlessPayResources payer _ body | .mayPayResources payer _ body =>
+    payer.wfBool numSlots && body.wfBool numSlots env hasX
 
 /-- Static well-formedness check for `EffectList`. -/
 def EffectList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : EffectList → Bool

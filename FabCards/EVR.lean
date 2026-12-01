@@ -250,9 +250,29 @@ def EVR_148_Y : CardDef :=
 def EVR_149_B : CardDef :=
   { phantasmalHaze EVR_149_B_meta with status := .full }
 
+/-- Strengthen one Mechanologist attack action and recycle this after a paid Boost. -/
+def rotaryRam (base : CardDef) (power : Nat) : CardDef :=
+  let attack : CardFilter := { types := [.action], subtypes := [.attack], supertypes := [.class_ .mechanologist] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextCardPlayed attack) (.addPower (.const power)) .thisTurn,
+    .ifThen (.boostedThisTurn 1) (.prim (.moveCard .self_ .deck .bottom true)) .nop ] })
+
+/-- Rotary Ram, red. -/
+def EVR_082_R : CardDef :=
+  { rotaryRam EVR_082_R_meta 1 with status := .full }
+
+/-- Rotary Ram, yellow. -/
+def EVR_083_Y : CardDef :=
+  { rotaryRam EVR_083_Y_meta 2 with status := .full }
+
+/-- Rotary Ram, blue. -/
+def EVR_084_B : CardDef :=
+  { rotaryRam EVR_084_B_meta 3 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_082_R, EVR_083_Y, EVR_084_B,
   EVR_147_R, EVR_148_Y, EVR_149_B,
   EVR_125_R, EVR_126_Y, EVR_127_B,
   EVR_110_R, EVR_111_Y, EVR_112_B, EVR_113_R, EVR_114_Y, EVR_115_B,

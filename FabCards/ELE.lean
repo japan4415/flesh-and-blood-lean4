@@ -624,9 +624,15 @@ def ELE_039_Y : CardDef := { coldWave ELE_039_Y_meta with status := .full }
 /-- Cold Wave, blue. -/
 def ELE_040_B : CardDef := { coldWave ELE_040_B_meta with status := .full }
 
+/-- Rampart of the Ram's Head offers a resource for one defense through the turn. -/
+def ELE_203 : CardDef :=
+  { WTR.draftCard ELE_203_meta [.triggered .onDefend false none none {
+    body := .mayPayResources .controller 1 (.grant .self_ (.addDefense (.const 1)) .thisTurn) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_203,
   ELE_103_R, ELE_104_Y, ELE_105_B, ELE_122_R, ELE_123_Y, ELE_124_B, ELE_154_R, ELE_155_Y, ELE_156_B, ELE_180_R, ELE_181_Y, ELE_182_B, ELE_005_R, ELE_038_R, ELE_039_Y, ELE_040_B, ELE_091_Y, ELE_092_R,
    ELE_013_R, ELE_014_Y, ELE_015_B, ELE_019_R, ELE_020_Y, ELE_021_B, ELE_079_R, ELE_080_Y, ELE_081_B,
   ELE_025_R, ELE_026_Y, ELE_027_B, ELE_028_R, ELE_029_Y, ELE_030_B,
