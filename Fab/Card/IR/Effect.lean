@@ -157,6 +157,14 @@ inductive Trigger where
   | onFragment
 deriving DecidableEq, Repr
 
+/-- Applicable talents and whether a Fusion requires all of them (CR 8.3.17). -/
+structure FusionRequirement where
+  /-- Source-card talents that can contribute to the cost. -/
+  talents : List Talent
+  /-- Every talent must be present when true. Otherwise any one is sufficient. -/
+  requiresAll : Bool
+deriving DecidableEq, Repr
+
 /-- Additional or activation cost (CR 1.14, 5.1.5). -/
 inductive ExtraCost where
   /-- Destroy the source permanent (equipment / item activation cost). -/
@@ -177,6 +185,10 @@ inductive ExtraCost where
   | putHandCardOnDeckBottom
   /-- Reveal a card from hand matching `f` (Demolition Crew, Flock of the Feather Walkers). -/
   | revealHandCard (f : CardFilter)
+  /-- Reveal the hand cards chosen for a multi-talent Fusion (CR 8.3.17). -/
+  | fusion (requirement : FusionRequirement)
+  /-- An optional one-talent Fusion that reveals exactly one card (CR 8.3.17). -/
+  | singleFusion (talent : Talent)
   /-- Banish `n` cards matching `f` from controller's graveyard (Nimble Strike, Regurgitating Slog). -/
   | banishFromGraveyard (f : CardFilter) (n : Nat)
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/
@@ -207,6 +219,14 @@ structure ExtraCostSpec where
   cond : Option Condition := none
 deriving DecidableEq, Repr
 
+/-- Additional payments that can qualify a later attack for a prepared effect. -/
+inductive AttackCostKind where
+  /-- Successfully paid a Fusion reveal. -/
+  | fusion
+  /-- Successfully charged a card to play the attack. -/
+  | charge
+deriving DecidableEq, Repr
+
 /-- Scope to which a continuous modification applies (CR 6.2-6.3). -/
 inductive ModScope where
   /-- The source object itself. -/
@@ -221,6 +241,8 @@ inductive ModScope where
   | nextCardPlayed (f : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
   | nextAttack (f : CardFilter)
+  /-- The next attack played with the specified additional payment. -/
+  | nextAttackWithCost (kind : AttackCostKind)
   /-- Every attack matching `f` made by controller during the duration. -/
   | allAttacks (f : CardFilter)
   /-- The specified attack of this controller in each turn, counting weapons and attack cards. -/
@@ -702,6 +724,8 @@ inductive ContinuousMod where
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect)
   /-- Grant a conditional power modifier (Barraging Beatdown). -/
   | conditionalPower (cond : Condition) (delta : Int)
+  /-- Grant a keyword to the prepared attack if its play meets the condition. -/
+  | conditionalKeyword (cond : Condition) (keyword : KeywordInst)
   /-- Affected hero loses all abilities (Crush Confidence). -/
   | loseAllAbilities
   /-- Affected objects lose and cannot gain Go Again (Spinal Crush). -/
@@ -756,6 +780,12 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   | .seq effects => (bindSequence effects).map .seq
   | .ifThen condition body .nop =>
     (body.bindHeroTarget hero).map (fun bound => .ifThen condition bound .nop)
+  | .ifThen condition .nop body =>
+    (body.bindHeroTarget hero).map (fun bound => .ifThen condition .nop bound)
+  | .ifThen condition yes no => do
+    let boundYes ← yes.bindHeroTarget hero
+    let boundNo ← no.bindHeroTarget hero
+    some (.ifThen condition boundYes boundNo)
   | _ => none
 where
   bindPrimitive : Prim → Option Prim

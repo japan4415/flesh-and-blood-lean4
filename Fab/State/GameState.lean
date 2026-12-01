@@ -55,6 +55,8 @@ structure ActivationPayment where
   tapTarget : Option (PlayerId × ObjId) := none
   /-- Banish the source in hand instead of discarding it. -/
   banishHandSource : Bool := false
+  /-- Controlled permanents required to pay for this activation. -/
+  destroyPermanents : Option (CardFilter × Nat) := none
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -101,10 +103,16 @@ structure LayerInfo where
   additionalCostPaid : Bool := false
   /-- An optional reveal cost the player chose while announcing this layer. -/
   optionalRevealCost : Option CardFilter := none
+  /-- Multi-talent Fusion accepted before selecting the relevant hand cards. -/
+  fusionRequirement : Option FusionRequirement := none
+  /-- Talents on the hand cards actually revealed as the Fusion cost. -/
+  fusedTalents : List Talent := []
   /-- Whether the player declared the optional Charge cost for this card. -/
   chargeChosen : Bool := false
   /-- Color of the card actually charged to play this card. -/
   chargedColor : Option ColorStrip := none
+  /-- A charge payment occurred, including a card without a color. -/
+  chargedForPlay : Bool := false
   /-- Face of the last card discarded to pay for this layer (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
   /-- Face of the card actually banished to pay for this layer's Boost (CR 8.3.9). -/
@@ -228,6 +236,10 @@ structure BoardSnapshot where
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Saved turn attack history, including attacks that did not hit. -/
   attacksThisTurn : List PlayerId := []
+  /-- Controllers whose weapons have entered the combat chain this turn. -/
+  weaponAttackersThisTurn : List PlayerId := []
+  /-- Controllers whose attack action cards have entered the combat chain this turn. -/
+  attackCardAttackersThisTurn : List PlayerId := []
   /-- Saved unopened outside-game boosters (CR 1.9.1a). -/
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Saved once-per-turn triggered ability usages `(objId, abilityIdx)`. -/
@@ -322,6 +334,10 @@ structure GameState where
   lifeGainsThisTurn : List (PlayerId × Nat) := []
   /-- Players who attacked this turn, with one entry per attack. -/
   attacksThisTurn : List PlayerId := []
+  /-- Controllers whose weapons have entered the combat chain this turn. -/
+  weaponAttackersThisTurn : List PlayerId := []
+  /-- Controllers whose attack action cards have entered the combat chain this turn. -/
+  attackCardAttackersThisTurn : List PlayerId := []
   /-- Unopened outside-game boosters, in supplied order, each with its tracked physical cards. -/
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Once-per-turn triggered abilities already triggered this turn (CR 6.6). -/
@@ -655,6 +671,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
     attacksThisTurn := s.attacksThisTurn
+    weaponAttackersThisTurn := s.weaponAttackersThisTurn
+    attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
     unopenedBoosters := s.unopenedBoosters
     sharpenedThisTurn := s.sharpenedThisTurn
     triggeredThisTurn := s.triggeredThisTurn }
@@ -695,6 +713,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
     attacksThisTurn := snap.attacksThisTurn
+    weaponAttackersThisTurn := snap.weaponAttackersThisTurn
+    attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
     unopenedBoosters := snap.unopenedBoosters
     sharpenedThisTurn := snap.sharpenedThisTurn
     triggeredThisTurn := snap.triggeredThisTurn
@@ -812,12 +832,34 @@ def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Su
 def optionalRevealForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalRevealCost)
 
+/-- The multi-talent reveal requested by an announced play. -/
+def fusionRequirementForPlay (s : GameState) (id : ObjId) : Option FusionRequirement :=
+  (s.layerMeta.get? id.n).bind (·.fusionRequirement)
+
+/-- Read the complete set of Fusion materials recorded on a card or attack. -/
+def fusedTalentsForCard (s : GameState) (id : ObjId) : List Talent :=
+  match s.layerMeta.get? id.n with
+  | some info => info.fusedTalents
+  | none =>
+    let linked := s.combat.bind (fun chain => chain.links.find? (fun link => link.attack == some id))
+    (linked.map (·.fusedTalents)).getD []
+
+/-- Check a Fusion talent on the stack or the combat chain after payment. -/
+def fusedWith (s : GameState) (id : ObjId) (talent : Talent) : Bool :=
+  (s.fusedTalentsForCard id).contains talent
+
 /-- A supported optional play cost was paid for this card on the stack or combat chain. -/
 def additionalCostPaidForCard (s : GameState) (id : ObjId) : Bool :=
   match s.layerMeta.get? id.n with
   | some info => info.additionalCostPaid
   | none => s.combat.any fun chain =>
     chain.links.any (fun link => link.attack == some id && link.additionalCostPaid)
+
+/-- Read an instant play from the link to which this attacking or defending object belongs. -/
+def playedInstantCardOnLink (s : GameState) (id : ObjId) (p : PlayerId) (defending : Bool) : Bool :=
+  s.combat.any fun chain => chain.links.any fun link =>
+    link.instantCardPlayers.contains p &&
+      (if defending then link.defending.contains id else link.attack == some id)
 
 /-- Materialize supported self-scoped conditional static modifiers (CR 1.7.4, 6.2.3). -/
 def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
@@ -831,6 +873,12 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.additionalCostPaid, EffectOp.addPower amount)
     | .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const amount)) =>
       some (Condition.defendingWeaponAttack, EffectOp.addDefense amount)
+    | .static_ (some condition@(.playedInstantCardOnLink _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.playedInstantCardOnLink _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
+    | .static_ (some condition@(.playedInstantCardOnLink _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .lessLifeThanOpponent) .self_ (.grantKeyword keyword) =>
       some (Condition.lessLifeThanOpponent, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromArsenal) .self_ (.grantKeyword keyword) =>
@@ -924,6 +972,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
           | .lessLifeThanOpponent =>
             ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
           | .additionalCostPaid => s.additionalCostPaidForCard id
+          | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
           | .defendingWeaponAttack =>
             s.combat.any fun chain =>
               chain.links.any (fun link => link.defending.contains id && link.attackSource.isSome)

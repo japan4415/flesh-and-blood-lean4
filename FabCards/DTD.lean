@@ -175,8 +175,27 @@ def DTD_067_Y : CardDef :=
 def DTD_068_B : CardDef :=
   { MON.optionalCharge DTD_068_B_meta [.triggered .onHit false none (some (.chargedColorForPlay .yellow)) { body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }] with status := .full }
 
+/-- Strengthen the next attack that actually pays a Charge cost. -/
+def chargeOfLightBrigade (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .grant (.nextAttackWithCost .charge) (.addPower (.const amount)) .thisTurn })
+
+
+/-- Charge of the Light Brigade, red. -/
+def DTD_072_R : CardDef :=
+  { chargeOfLightBrigade DTD_072_R_meta 3 with status := .full }
+
+/-- Charge of the Light Brigade, yellow. -/
+def DTD_073_Y : CardDef :=
+  { chargeOfLightBrigade DTD_073_Y_meta 2 with status := .full }
+
+/-- Charge of the Light Brigade, blue. -/
+def DTD_074_B : CardDef :=
+  { chargeOfLightBrigade DTD_074_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  DTD_072_R, DTD_073_Y, DTD_074_B,
   DTD_048_Y, DTD_049_Y, DTD_050_Y,
   DTD_057_R, DTD_058_Y, DTD_059_B,
   DTD_063_R, DTD_064_Y, DTD_065_B,

@@ -52,6 +52,8 @@ inductive PlayRequirement where
   | banishedSixPowerThisTurn
   /-- The player discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
+  /-- The controller has attacked with a weapon this turn. -/
+  | attackedWithWeaponThisTurn
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split

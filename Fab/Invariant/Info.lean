@@ -144,7 +144,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
       match frame with
       | .chooseShuffleCards q _ _ _ drawSame search =>
         if p == q then frame else
-          .chooseShuffleCards q 0 [] [] drawSame (search.map (fun choice => { choice with bottomSelection := none, viewedCards := none }))
+          .chooseShuffleCards q 0 [] [] drawSame (search.map (fun choice => { choice with bottomSelection := none, viewedCards := none, fusion := none }))
       | .chooseDiscard q _ _ _ _ =>
         if p == q then frame else .chooseDiscard q 0 [] []
       | .chooseOpt q _ _ _ _ =>
@@ -202,8 +202,12 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   result : s1.result = s2.result
   /-- Same combat chain. -/
   combat : s1.combat = s2.combat
+  /-- The same players have attacked with weapons this turn. -/
+  weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- Same multi-talent reveal declaration for all announced layers. -/
+  fusionRequirementForPlay : s1.fusionRequirementForPlay = s2.fusionRequirementForPlay
   /-- Same history of paid additional costs for publicly visible cards. -/
   additionalCostPaidForCard : s1.additionalCostPaidForCard = s2.additionalCostPaidForCard
   /-- Same public declaration of which stack cards were played from arsenal. -/
@@ -427,7 +431,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
       h.playedCardFromBanished, h.chargedColorForCard, h.cardsEnteredBanishedThisTurn, h.auraActivityThisTurn, hpreceding,
       h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
-    simp only [hpitch, hface, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
+    simp only [hpitch, hface, GameState.playedInstantCardOnLink, h.combat,
+      GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
       isPlayerMarked, h.markedPlayers, GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn] <;> rfl
   unfold GameState.characteristics
   rw [ho, (h.cardDef_face id).1, h.activeEffects, hstatic, hconditional, hphase,
@@ -546,7 +551,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, hs, hp, h.phase, h.active, h.combat,
-    h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn,
+    h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.controlledChainLinkCount_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [canLinkTakeDefenseReaction, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hliving, hdiscard, hpermanent, h.characteristics_eq, h.nameRestricted_eq id (some mode), h.arenaContents_eq,
@@ -625,6 +630,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       matchesBanishedAction s1 p filter id = matchesBanishedAction s2 p filter id := by
     simp only [matchesBanishedAction, hbanished, GameState.obj?, h.objects,
       (h.cardDef_face id).2, h.characteristics_eq id]
+  have hdestruction (filter : CardFilter) :
+      permanentDestructionChoices s1 p filter = permanentDestructionChoices s2 p filter := by
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
@@ -660,7 +670,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | _ =>
         first
         | rfl
-        | simp only [activationConditionMet, hasWeaponHitThisTurn,
+        | simp only [activationConditionMet, hasWeaponHitThisTurn, h.weaponAttackersThisTurn,
             h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
             h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn,
             GameState.hasSharpenedSword, h.sharpenedThisTurn]
@@ -703,7 +713,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have htaps : canPayTapCost s1 p = canPayTapCost s2 p := by
       funext object
       simp only [canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects]
-    simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hgraveTarget,
+    simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       hhero, htaps]
   have hface (id : ObjId) := (h.cardDef_face id).2
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
@@ -866,6 +876,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   have hface : s1.objectFace? = s2.objectFace? :=
                     funext (fun candidate => (h.cardDef_face candidate).2)
                   simp only [canPitchPaymentCard, h.canPitchCard_eq id, hsource, h.optionalRevealForPlay,
+                    h.fusionRequirementForPlay, fusionMaterials,
                     h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hface]
                 simp only [paymentPitchableCards,
                   h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hcard]
@@ -994,12 +1005,12 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   have heq : HiddenEquiv p (s.reorder (.player q .deck) l) s :=
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
-      result := rfl, combat := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, sharpenedThisTurn := rfl,
+      result := rfl, combat := rfl, weaponAttackersThisTurn := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, sharpenedThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
-      optionalRevealForPlay := rfl, additionalCostPaidForCard := rfl,
+      optionalRevealForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal GameState.reorder
@@ -1066,12 +1077,12 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
   exact
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
-      result := rfl, combat := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, sharpenedThisTurn := rfl,
+      result := rfl, combat := rfl, weaponAttackersThisTurn := rfl, weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, sharpenedThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
-      optionalRevealForPlay := rfl, additionalCostPaidForCard := rfl,
+      optionalRevealForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       stackPlayFromArsenal := by
         funext id
         unfold GameState.stackPlayFromArsenal

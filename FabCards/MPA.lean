@@ -320,14 +320,19 @@ def MPA_069_B : CardDef :=
 
 /-- Mortimer can tap to Cure a Disease of an opponent and create Silver. -/
 def mortimerCure (base : CardDef) : CardDef :=
-  WTR.draftCard base [.activated .instant false {} [{ cost := .tapSource }] none false {
-    body := .prim (.cure .opposing (.tokensPerDisease EVR.EVR_195.id 1)) }]
+  let silver : CardFilter := { types := [.token], nameIn := ["Silver"] }
+  WTR.draftCard base [
+    .activated .instant false {} [{ cost := .tapSource }] none false {
+      body := .prim (.cure .opposing (.tokensPerDisease EVR.EVR_195.id 1)) },
+    .activated .attackReaction false {} [{ cost := .tapSource }, { cost := .destroyPermanent silver 2 }] none false {
+      targets := [{ kind := .anyAttack, filter := { supertypes := [.class_ .assassin] } }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }]
 
-/-- Dr. Mortimer, Blight of the Pits, with the Cure ability. -/
-def MPA_002 : CardDef := { mortimerCure MPA_002_meta with status := .«partial» }
+/-- Dr. Mortimer, Blight of the Pits. -/
+def MPA_002 : CardDef := { mortimerCure MPA_002_meta with status := .full }
 
-/-- Dr. Mortimer, young, with the Cure ability. -/
-def MPA_003 : CardDef := { mortimerCure MPA_003_meta with status := .«partial» }
+/-- Dr. Mortimer, young. -/
+def MPA_003 : CardDef := { mortimerCure MPA_003_meta with status := .full }
 
 /-- Reward each later Contract completion for an Arakni who activates Bounty Brim. -/
 def MPA_013 : CardDef :=

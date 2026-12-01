@@ -299,8 +299,21 @@ def MPW_064_Y : CardDef :=
     .grant scope (.addPower (.const 4)) .thisTurn,
     .grant scope (.grantTrigger .onAttack none exchange) .thisTurn ] }) with status := .full }
 
+/-- Rest Before Battle requires an earlier weapon attack and expires at the next start of turn. -/
+def MPW_067_Y : CardDef :=
+  let planned := WTR.draftCard MPW_067_Y_meta [.triggered .onStartOfTurn false none none {
+    body := .seqL [.prim (.destroy .self_), .prim (.draw .controller (.const 1))] }]
+  { planned with front := { planned.front with playRequirement := some .attackedWithWeaponThisTurn }, status := .full }
+
+/-- Vigilant Dodgers trades itself for one point of prevention after either player attacked with a weapon. -/
+def MPW_139 : CardDef :=
+  { WTR.draftCard MPW_139_meta [.activated .instant false {} [{ cost := .destroySelf }]
+    (some .anyWeaponAttackedThisTurn) false { body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) }]
+    with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_067_Y, MPW_139,
     MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B,

@@ -184,6 +184,8 @@ inductive TargetKind where
   | attackAction
   /-- A weapon attack on the combat chain. -/
   | weaponAttack
+  /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
+  | anyAttack
   /-- A weapon permanent controlled by a player. -/
   | weapon (p : PlayerRef)
   /-- A weapon permanent without a controller requirement. -/
@@ -244,6 +246,8 @@ inductive NumExpr where
   | chainLinksWithSupertype (supertype : Supertype)
   /-- Face-up cards of the named kind controlled on the stack or in the arena. -/
   | controlledCardsNamed (name : String)
+  /-- Count matching cards in a zone and add a printed constant to that count. -/
+  | zoneCountPlus (player : PlayerRef) (zone : ZoneRef) (filter : CardFilter) (base : Int)
   /-- Half of bound variable `v`, rounded down (Scabskin Leathers, Barkbone Strapping). -/
   | halfRoundDown (v : VarId)
   /-- Constant minus a lexically bound value. -/
@@ -296,6 +300,10 @@ inductive Condition where
   | playedFromArsenal
   /-- Optional additional cost was paid (Staunch Response, Regurgitating Slog, Lord of Wind). -/
   | additionalCostPaid
+  /-- This layer revealed a card of the specified talent for Fusion (CR 8.3.17d). -/
+  | fusedWith (talent : Talent)
+  /-- A Fusion cost was paid for this card (CR 8.3.17d). -/
+  | fusedForPlay
   /-- Last card discarded to pay for the source matches `f` (Bloodrush Bellow, Savage Feast). -/
   | lastDiscardedMatches (f : CardFilter)
   /-- Player `p` has at least `n` cards matching `f` in zone `z` (Anothos, Kodachi, Blessing). -/
@@ -304,8 +312,16 @@ inductive Condition where
   | zoneEmpty (p : PlayerRef) (z : ZoneRef)
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
   | lessLifeThanOpponent
+  /-- An opposing hero is the current turn player. -/
+  | opposingTurn
   /-- A weapon controlled by controller has hit this turn (Braveforge Bracers). -/
   | weaponHitThisTurn
+  /-- The controller has attacked with a weapon this turn. -/
+  | attackedWithWeaponThisTurn
+  /-- The controller has attacked with an attack action card this turn. -/
+  | attackedWithActionCardThisTurn
+  /-- At least one weapon attacked this turn, regardless of controller. -/
+  | anyWeaponAttackedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/
   | nonAttackActionPlayedThisTurn
   /-- The controller has paid for both an attack action card and a non-attack action card this turn. -/
@@ -360,6 +376,8 @@ inductive Condition where
   | attackReactionUsedOnLink
   /-- The current attacker has paid for at least this many attack reactions on the link. -/
   | attackReactionsAtLeast (count : Nat)
+  /-- The controller has played an instant card on this object's attack or defense link (CR 7.2.2). -/
+  | playedInstantCardOnLink (defending : Bool := false)
   /-- The weapon declared in the single target slot has at least this many counters. -/
   | targetWeaponCounterGe (kind : CounterKind) (minimum : Nat)
   /-- The controller sharpened a sword during this turn (CR 8.5.58a). -/

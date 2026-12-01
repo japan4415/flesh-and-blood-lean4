@@ -108,6 +108,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     (hpermanent : (s.layerMeta.get? layerId.n).bind (·.permanentCost) = none)
     (hgrave : (s.layerMeta.get? layerId.n).bind (·.graveyardCost) = none)
     (husurp : usurpPaymentFrame? s p layerId = none)
+    (hfusion : s.fusionRequirementForPlay layerId = none)
     (hpay : (s.poolOf p).canPay cost) (hhand : cardPlayHandCost? s layerId = none)
     (hdiscard : cardPlayRandomDiscardCost s layerId = 0) :
     ∃ s' es, microStep s = some (s', es) ∧
@@ -140,7 +141,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
   rw [hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     exact husurp
-  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, husurpPaid, ↓reduceIte]
+  simp only [hcard, hpermanent, hgrave, hhand, hdiscard, husurpPaid, hfusion, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
         .priority p 0 :: rest ∨
