@@ -279,6 +279,8 @@ structure DeckSearchChoice where
   mayFail : Bool
   /-- Whether this particular search instruction ends with a shuffle. -/
   shuffleAfter : Bool := true
+  /-- Whether the actual move places the chosen cards face down. -/
+  moveFaceDown : Bool := false
   /-- Permission granted to the selected card if it is moved to banished. -/
   playableDuration : Option Duration := none
   /-- Only selected cards matching this filter receive the play permission. -/
@@ -299,6 +301,12 @@ structure DeckSearchChoice where
   searchesDeck : Bool := true
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
+  /-- Recipient of a selection's draw when it differs from the chooser. -/
+  drawRecipient : Option PlayerId := none
+  /-- Source and conditional rewards for a chosen hand card actually moved into soul. -/
+  soulEntryReward : Option (ObjId × SoulEntryReward) := none
+  /-- Source and target for arcane damage equal to the cards actually added to hand. -/
+  arcaneDamageOnHandSelection : Option (ObjId × PlayerId) := none
   /-- An extra counter for a single selected card entering the arena. -/
   entryCounter : Option CounterKind := none
   /-- Source and power bonus for the card selected into arsenal until the end of this turn. -/

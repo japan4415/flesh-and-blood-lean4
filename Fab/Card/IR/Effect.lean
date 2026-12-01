@@ -483,6 +483,14 @@ structure DeckBanishPermission where
   filter : CardFilter := .any
 deriving DecidableEq, Repr
 
+/-- Rewards checked independently against a card actually put into soul. -/
+structure SoulEntryReward where
+  /-- Draw a card when the moved card matches this filter. -/
+  drawIf : CardFilter
+  /-- Create one token when the moved card matches this filter. -/
+  tokenIf : Option (CardFilter × CardId) := none
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
@@ -642,6 +650,10 @@ inductive Prim where
   | inspectAndBanishFromHand (owner : PlayerRef) (playThroughNextTurn : Bool := true)
   /-- Privately inspect the given hand and choose a matching card for its owner to discard. -/
   | inspectAndDiscardFromHand (owner : PlayerRef) (filter : CardFilter) (drawForChooser : Bool := false)
+  /-- Look at this hero's hand and put one card on the bottom of their deck. They then draw a card. -/
+  | inspectAndBottomHandCardThenDraw (owner : PlayerRef)
+  /-- The controller chooses a card to move from hand to soul and receives matching rewards. -/
+  | putHandCardIntoSoul (optional : Bool) (reward : SoulEntryReward)
   /-- Discard a previously selected object still in the indicated owner's hand. -/
   | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
   /-- Publicly reveal the indicated player's entire hand (CR 8.5.17). -/
@@ -663,6 +675,9 @@ inductive Prim where
   | banishHandThenDraw (p : PlayerRef) (filter : CardFilter) (drawCount : Nat)
   /-- Reveal the top two cards and put them into hand when they satisfy the two filters in either order. -/
   | revealTopPairToHand (p : PlayerRef) (first second : CardFilter)
+  /-- Reveal the top X plus offset cards. Choose up to one revealed attack per revealed
+  non-attack action, put them into hand, then deal that much arcane damage to the target. -/
+  | revealActionPairsForArcane (target : PlayerRef) (offset : Nat)
   /-- Reveal the top card and put it into hand if it matches the specified characteristics. -/
   | revealTopToHandIf (p : PlayerRef) (filter : CardFilter)
       (attackBonus : Option (Int × KeywordInst) := none)
@@ -1161,6 +1176,8 @@ where
       | .arcaneDamageDealtTo (.ownerOfSlot 0) => .arcaneDamageDealtTo (.seated hero)
       | other => other
     some (.dealDamage kind (.seated hero) amount)
+  | .revealActionPairsForArcane (.ownerOfSlot 0) offset =>
+    some (.revealActionPairsForArcane (.seated hero) offset)
   | _ => none
 
 /-- Bind that same declared hero in every step that uses it. -/
@@ -1186,6 +1203,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
   | .prim (.dealArcaneDamageToOpponents _) | .prim (.revealTopWithArcaneAndBanish _ _ _)
   | .prim (.banishGraveyardActionsForArcane _ _)
+  | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second

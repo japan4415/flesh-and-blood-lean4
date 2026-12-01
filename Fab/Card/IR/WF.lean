@@ -194,6 +194,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtOwnDeckTop => true
   | .lookAtHand player => player.wfBool numSlots
+  | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots
+  | .putHandCardIntoSoul _ _ => true
+  | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
   | .discardInspectedCard _ _ _ => false
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _

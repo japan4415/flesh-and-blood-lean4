@@ -282,31 +282,27 @@ private def spellvoid (state : GameState) (source : ObjId) (cap : Nat)
 -- MON061 uses destruction for its instant and can separately be sacrificed to
 -- Spellvoid. Only a selected Light card makes the instant draw a replacement.
 private def haloScenario (light hasPayment : Bool) : Option Bool := do
+  let armor := FabCards.MON.MON_061
   let base := strike "simulation-halo-soul-selection" 1 2
   let offering := { base with front := { base.front with
     supertypes := if light then [.talent .light] else [.generic] } }
   let deckCard := strike "simulation-halo-draw" 2 2
-  let (starting, payment) ← placeCard (table [offering, deckCard]) payer
+  let (starting, payment) ← placeCard (table [offering, deckCard, armor]) payer
     (if hasPayment then .hand else .arsenal) offering
   let (withDeck, _) ← placeCard starting payer .deck deckCard
-  let reward := if hasPayment then Effect.seqL
-    ([.prim (.moveCard (.declared payment) .soul .bottom false)] ++
-      if light then [.prim (.draw .controller (.const 1))] else []) else .nop
-  let armor : CardDef :=
-    { id := ⟨"simulation-soul-activation-equipment"⟩
-      front := { name := "Test soul equipment", types := [.equipment], subtypes := [.head],
-                 keywords := [.spellvoid 2], defense := some 0
-                 abilities := [.activated .instant false { resources := 1 } [{ cost := .destroySelf }]
-                   none false { body := reward }] } }
-  let (ready, source) ← placeCard { withDeck with cards := ⟨armor :: withDeck.cards.cards⟩ } payer .head armor
+  let (ready, source) ← placeCard withDeck payer .head armor
   let use : Action := ⟨.player payer, .activateAbility source 0 none⟩
   let paid ← runActions ready [use]
-  let resolved ← runActions paid passBoth
+  let choosing ← runActions paid passBoth
+  let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
+  let resolved ← if hasPayment then runActions choosing [pick (some payment), pick none] else some choosing
   let prevented := spellvoid ready source 2 .arcane 1 true
   let next := spellvoid prevented source 2 .arcane 1 true
   let physical := spellvoid ready source 2 .physical 1 true
   let declined := spellvoid ready source 2 .arcane 1 false
   return (paid.poolOf payer).resources == 5 && cardIn paid payer .graveyard armor &&
+    (legalActions choosing).contains (pick (some payment)) == hasPayment &&
+    !(legalActions choosing).contains (pick none) && !resolved.chargedThisTurn.contains payer &&
     !cardIn paid payer .soul offering && cardIn resolved payer .soul offering == hasPayment &&
     cardIn resolved payer .hand deckCard == (light && hasPayment) &&
     cardIn resolved payer .arsenal offering == !hasPayment &&
@@ -396,23 +392,28 @@ private def dreamPhantasmifyScenario : Option Bool := do
 -- MON091 changes the defender's hand before they can declare defense. An
 -- ensuing Phantasm destruction does not undo the already-resolved hand change.
 private def handSwapScenario (hasHand hasDeck : Bool) : Option Bool := do
-  let initial := illusionistAttack "simulation-before-block-hand-change" 9
+  let card := FabCards.MON.MON_091_R
   let toBottom := strike "simulation-hand-card-picked-by-attacker" 4 1
   let newCard := strike "simulation-defender-new-hand-card" 6 1
-  let base := (table [initial, toBottom, newCard]).setPool payer { resources := 3, actionPoints := 1 }
+  let base := (table [card, toBottom, newCard]).setPool payer { resources := 3, actionPoints := 1 }
   let seeded ← if hasDeck then (placeCard base opponent .deck newCard).map Prod.fst else some base
   let (setup, chosen) ← if hasHand then do
     let (s, id) ← placeInHand seeded opponent toBottom
     some (s, some id)
     else some (seeded, none)
-  let put := chosen.toList.map (fun id => Effect.prim (.moveCard (.declared id) .deck .bottom true))
-  let effect := Effect.seqL (put ++ [.prim (.draw .opposingHero (.const 1))])
-  let card := { initial with front := { initial.front with
-    cost := some { resources := 3, actionPoints := 1 }, playEffect := some { body := effect } } }
-  let (ready, id) ← placeInHand { setup with cards := ⟨[card, toBottom, newCard]⟩ } payer card
+  let (ready, id) ← placeInHand setup payer card
   let announced ← runActions ready [play payer id]
-  let defending ← runActions announced (passBoth ++ passBoth)
+  let attacking ← runActions announced passBoth
+  let choosing ← resolveSingleTrigger attacking
+  let pick (p : PlayerId) (card : Option ObjId) : Action := ⟨.player p, .pickShuffleCard card⟩
+  let replaced ← match chosen with
+    | some card => runActions choosing [pick payer (some card), pick payer none]
+    | none => some choosing
+  let defending ← runActions replaced passBoth
   let observed := cardIn announced opponent .hand toBottom == hasHand &&
+    attacking.pendingTriggers.length == 1 && !(legalActions choosing).contains (pick payer none) &&
+    chosen.all (fun card => (legalActions choosing).contains (pick payer (some card)) &&
+      !(legalActions choosing).contains (pick opponent (some card))) &&
     cardIn defending opponent .hand newCard == hasDeck &&
     cardIn defending opponent .hand toBottom == (hasHand && !hasDeck) &&
     cardIn defending opponent .deck toBottom == (hasHand && hasDeck)
@@ -429,6 +430,23 @@ private def handSwapScenario (hasHand hasDeck : Bool) : Option Bool := do
 #guard handSwapScenario true true == some true
 #guard handSwapScenario true false == some true
 #guard handSwapScenario false true == some true
+#guard handSwapScenario false false == some true
+
+private def phantasmaclasmAllyScenario : Option Bool := do
+  let attack := FabCards.MON.MON_091_R
+  let ally := FabCards.MON.MON_220
+  let filler := strike "simulation-phantasmaclasm-ally-filler" 6 3
+  let (holding, card) ← placeInHand (table [attack, ally, filler]) payer attack
+  let (withHand, hand) ← placeInHand holding opponent filler
+  let (withDeck, deck) ← placeCard withHand opponent .deck filler
+  let (ready, target) ← placeCard withDeck opponent .permanent ally
+  let attacking ← runActions ready ([play payer card, ⟨.player payer, .pickObjectTarget target⟩] ++ passBoth)
+  let resolved ← resolveSingleTrigger attacking
+  let link ← activeLink resolved
+  return !link.targetsHero && resolved.zone (.player opponent .hand) == [hand] &&
+    resolved.zone (.player opponent .deck) == [deck]
+
+#guard phantasmaclasmAllyScenario == some true
 
 private def footwear : CardDef :=
   { id := ⟨"simulation-phantasm-footwear"⟩

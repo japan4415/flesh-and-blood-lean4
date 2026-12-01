@@ -1711,9 +1711,10 @@ private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected
   let movers := shuffleSelectionMovers search selected
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
-  let moved := moveManyObjs s movers destination position false
+  let faceDown := search.any (·.moveFaceDown)
+  let moved := moveManyObjs s movers destination position faceDown
   let counted := applySelectionEntryCounter moved.1 moved.2 search
-  obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr destination position false movers s
+  obtain ⟨ht, htour, hr⟩ := moveManyObjs_ttr destination position faceDown movers s
   obtain ⟨ht', htour', hr'⟩ := applySelectionEntryCounter_ttr moved.1 moved.2 search
   unfold confirmShuffleCards
   have preserveFinish (board : GameState) (events : List Event) :

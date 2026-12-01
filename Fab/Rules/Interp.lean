@@ -3903,6 +3903,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := if eligible.isEmpty then acknowledgePrivateCards ctrl hand
       else [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
     (s, [], next)
+  | .inspectAndBottomHandCardThenDraw pref =>
+    let owner := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player owner .hand)
+    let choice : DeckSearchChoice :=
+      { destination := .player owner .deck, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
+        viewedCards := some hand, bottomSelection := some (.moveToBottom 1),
+        drawOnSelection := 1, drawRecipient := some owner }
+    (s, [], if hand.isEmpty then [.draw owner 1] else [.chooseShuffleCards ctrl 1 hand [] false (some choice)])
+  | .putHandCardIntoSoul optional reward =>
+    let hand := s.zone (.player ctrl .hand)
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .soul, reveal := false, mayFail := optional,
+        shuffleAfter := false, searchesDeck := false, soulEntryReward := some (src, reward) }
+    (s, [], if hand.isEmpty then [] else [.chooseShuffleCards ctrl 1 hand [] false (some choice)])
   | .discardInspectedCard owner card drawForChooser =>
     let candidates := ((s.zone (.player owner .hand)).filter (· == card)).take 1
     let (next, events) := discardManyObjs s owner candidates
@@ -4085,6 +4100,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let (moved, events) :=
       moveManyObjs s (matchingRevealedPair s first second top) (.player player .hand) .top false
     (moved, revealed ++ events, [])
+  | .revealActionPairsForArcane target offset =>
+    let top := (s.zone (.player ctrl .deck)).take (s.declaredCardX src + offset)
+    let revealed := top.filterMap fun id =>
+      (s.cardDefOf? id).map (fun card => Event.revealed ctrl id card.id)
+    let matchesCard (filter : CardFilter) (id : ObjId) := (s.objectFace? id).any (cardFaceMatches filter)
+    let attacks := top.filter (matchesCard .attackAction)
+    let nonAttacks := top.countP (matchesCard { types := [.action], excludeSubtypes := [.attack] })
+    let maximum := min attacks.length nonAttacks
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .hand, reveal := false, mayFail := true,
+        shuffleAfter := false, searchesDeck := false, viewedCards := some top,
+        arcaneDamageOnHandSelection := some (src, evalPlayerRef s ctrl target) }
+    (s, revealed, if maximum == 0 then [] else [.chooseShuffleCards ctrl maximum attacks [] false (some choice)])
   | .reload pref =>
     let player := evalPlayerRef s ctrl pref
     (s, [], if (s.zone (.player player .arsenal)).isEmpty && !(s.zone (.player player .hand)).isEmpty
@@ -4806,7 +4834,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
-  | inspectAndDiscardFromHand _ _ _ | revealHand _
+  | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
+  | revealActionPairsForArcane _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
@@ -5503,7 +5532,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
-  | inspectAndDiscardFromHand _ _ _ | revealHand _
+  | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
+  | revealActionPairsForArcane _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
