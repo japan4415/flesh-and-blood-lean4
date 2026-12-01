@@ -1305,7 +1305,7 @@ def MON_190_B : CardDef :=
 /-- Guardian of the Shadowrealm returns to hand by activating from face-up banishment. -/
 def MON_192_R : CardDef := { WTR.draftCard MON_192_R_meta [
   .activated .action false { resources := 2 } [] (some .sourceInBanished) false {
-    body := .prim (.moveCard .self_ .hand .top true) } ] with status := .full }
+    body := .prim (.moveCard .self_ .hand .top false) } ] with status := .full }
 
 /-- Spew Shadow grants permission to one chosen attack and power against a Light hero. -/
 def spewShadow (base : CardDef) (limit : Nat) : CardDef :=

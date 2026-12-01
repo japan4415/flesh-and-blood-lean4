@@ -226,7 +226,9 @@ private def guardianScenario : Option Bool := do
     (funded.poolOf payer).actionPoints == 0 && (funded.poolOf payer).resources == 2 &&
     (withPitch.poolOf payer).resources == 0 && (withPitch.zone (.player payer .pitch)).length == 1 &&
     (funded.zone (.player payer .banished)).isEmpty &&
-    (funded.zone (.player payer .hand)).length == 2 && before.lifeOf payer == 19 && after.lifeOf payer == 20
+    (funded.zone (.player payer .hand)).length == 2 &&
+    (funded.zone (.player payer .hand)).all (fun card => (funded.obj? card).any (!·.faceDown)) &&
+    before.lifeOf payer == 19 && after.lifeOf payer == 20
 
 #guard guardianScenario == some true
 
