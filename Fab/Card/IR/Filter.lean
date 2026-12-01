@@ -276,6 +276,8 @@ inductive NumExpr where
   | attackHitsOnChain
   /-- Paid Boost costs by the controller on this combat chain. -/
   | chainBoostCount
+  /-- The number of Boost costs paid by the controller during this turn. -/
+  | turnBoostCount
   /-- Count distinct defending cards still present on the combat chain. -/
   | defendingCardsOnChain
   /-- Count cards in every pitch zone, multiplied by this factor. -/

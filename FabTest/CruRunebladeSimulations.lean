@@ -418,52 +418,45 @@ private def arcaneGoAgainScenario (attack : CardDef) (hit damageLate : Bool)
 #guard arcaneGoAgainScenario FabCards.CRU.CRU_153_B false false (some opponent) == some true
 #guard arcaneGoAgainScenario FabCards.CRU.CRU_152_Y true true (some payer) == some true
 
--- CRU154–CRU156 reveal exactly the observed prefix, mint only for Runeblade
--- attack actions there, and allow reordering that prefix (CR 3.7, 8.5.17).
-private def orderRevealedRuneblade (state : GameState) (count : Nat) (order : List ObjId) :
-    Option (GameState × List Event) := do
-  let zone := Zone.player payer .deck
-  let deck := state.zone zone
-  let seen := deck.take count
-  if !seen.isPerm order then none else
-    let reveals := seen.filterMap fun id =>
-      (state.cardDefOf? id).map (fun card => Event.revealed payer id card.id)
-    let eligible := seen.countP (fun id => (state.objectFace? id).any (cardFaceMatches runebladeAttack))
-    return ((mint state eligible).setZone zone (order ++ deck.drop count), reveals)
-
-private def runebladeRevealScenario (count : Nat) : Option Bool := do
+-- The revealed prefix is public and only those cards can be reordered.
+private def runebladeRevealScenario (spell : CardDef) (count : Nat) (short : Bool := false) :
+    Option Bool := do
   let attack := attackFixture "Test eligible revealed attack" 3 0
   let other := attackFixture "Test foreign revealed attack" 3 0
   let foreign := { other with front := { other.front with supertypes := [.generic] } }
   let nonAttack : CardDef :=
     { id := ⟨"simulation-revealed-nonattack"⟩
       front := { name := "Test Runeblade nonattack", types := [.action], supertypes := [runeblade] } }
-  let spell : CardDef :=
-    { id := ⟨"simulation-reveal-and-reorder-action"⟩
-      front := { name := "Test reveal action", types := [.action], keywords := [.goAgain]
-                 cost := some { actionPoints := 1, resources := 1 } } }
+  let token := FabCards.ARC.ARC_112
   let zone := Zone.player payer .deck
-  let (bottom, bottomId) ← placeCard (board [attack, foreign, nonAttack, spell]) payer .deck attack
+  let base := board [attack, foreign, nonAttack, spell, token]
+  let (bottom, bottomId) ← placeCard base payer .deck attack
   let (withNonAttack, actionId) ← placeCard bottom payer .deck nonAttack
   let (withForeign, otherId) ← placeCard withNonAttack payer .deck foreign
   let (top, firstId) ← placeCard withForeign payer .deck attack
-  let (ready, spellId) ← placeInHand top payer spell
-  let prepared ← runActions ready (⟨.player payer, .playCard spellId⟩ :: passBoth)
-  let deck := [firstId, otherId, actionId, bottomId]
-  let values := [attack.id, foreign.id, nonAttack.id, attack.id]
-  let order := (deck.take count).reverse
-  let (reordered, log) ← orderRevealedRuneblade prepared count order
+  let (ready, spellId) ← placeInHand (if short then bottom else top) payer spell
+  let announced ← runActions ready [⟨.player payer, .playCard spellId⟩, ⟨.player payer, .pass⟩]
+  let (prepared, log) ← (step 64 announced ⟨.player opponent, .pass⟩).toOption
+  let deck := if short then [bottomId] else [firstId, otherId, actionId, bottomId]
+  let values := if short then [attack.id] else [attack.id, foreign.id, nonAttack.id, attack.id]
+  let viewed := deck.take count
+  let order := viewed.reverse
+  let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let selecting := viewed.length > 1
+  let reordered ← if selecting then runActions prepared (order.map (pick ∘ some) ++ [pick none])
+    else some prepared
+  let reveals := log.filter fun | .revealed .. => true | _ => false
   return reordered.zone zone == order ++ deck.drop count &&
-    log == ((deck.zip values).take count).map (fun (id, card) => .revealed payer id card) &&
+    reveals == ((deck.zip values).take count).map (fun (id, card) => .revealed payer id card) &&
+    !(legalActions prepared).contains (pick (some bottomId)) &&
+    !(legalActions prepared).contains (pick none) &&
     (reordered.poolOf payer).resources == 3 && (reordered.poolOf payer).actionPoints == 1 &&
-    chantCount reordered == (if count >= 4 then 2 else if count > 0 then 1 else 0) &&
-    (orderRevealedRuneblade ready count [bottomId]).isNone &&
-    (orderRevealedRuneblade ready count []).isNone
+    controlledPermanentCount prepared payer token.id == 1 &&
+    controlledPermanentCount reordered payer token.id == 1
 
-#guard runebladeRevealScenario 3 == some true
-#guard runebladeRevealScenario 2 == some true
-#guard runebladeRevealScenario 1 == some true
-#guard runebladeRevealScenario 4 == some true
-#guard runebladeRevealScenario 5 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_154_R 3 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_155_Y 2 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_156_B 1 == some true
+#guard runebladeRevealScenario FabCards.CRU.CRU_154_R 3 true == some true
 
 end FabTest.CruRunebladeSimulations

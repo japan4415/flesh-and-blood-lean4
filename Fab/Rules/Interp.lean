@@ -104,6 +104,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .hand)).length
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
+  | .turnBoostCount => Int.ofNat (s.boostsThisTurn.count ctrl)
   | .chainHits =>
     match s.combat with
     | some cc => Int.ofNat (cc.links.foldl (fun count link =>
@@ -2206,7 +2207,7 @@ def namedBanishPrefix (s : GameState) (player : PlayerId) (source : ObjId) : Lis
   deck.take ((deck.takeWhile hasName).length + 1)
 
 /-- Select the top card only if its current public face matches after revealing it. -/
-def topCardToHandIf (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
+def matchingRevealedDeckTop (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
   (revealedDeckTop s player).toList.filterMap fun (id, _) =>
     if (s.objectFace? id).any (cardFaceMatches filter) then some id else none
 
@@ -3715,11 +3716,30 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .revealTopToHandIf pref filter attackBonus =>
     let player := evalPlayerRef s ctrl pref
     let revealed := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
-    let result := moveManyObjs s (topCardToHandIf s player filter) (.player player .hand) .top false
+    let result := moveManyObjs s (matchingRevealedDeckTop s player filter) (.player player .hand) .top false
     let bonus := if result.2.isEmpty then [] else attackBonus.toList.map fun (power, keyword) =>
       Frame.run ctrl src false [] [.grant .self_ (.addPower (.const power)) .thisChainLink,
         .grant .self_ (.grantKeyword keyword) .thisChainLink]
     (result.1, revealed ++ result.2, bonus)
+  | .revealTopToArenaIf pref filter =>
+    let player := evalPlayerRef s ctrl pref
+    let revealed := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
+    let (placed, events) := moveManyObjs s (matchingRevealedDeckTop s player filter)
+      (.player player .permanent) .top false
+    (placed, revealed ++ events, [])
+  | .orderDeckTop pref count =>
+    let player := evalPlayerRef s ctrl pref
+    let deck := Zone.player player .deck
+    let viewed := (s.zone deck).take count
+    let choice : DeckSearchChoice :=
+      { destination := deck, reveal := false, mayFail := false, shuffleAfter := false,
+        searchesDeck := false, topSelection := some viewed.length, reorderTop := true }
+    (s, [], if viewed.length < 2 then [] else [.chooseShuffleCards player viewed.length viewed [] false (some choice)])
+  | .reorderDeckPrefix pref order =>
+    let deck := Zone.player (evalPlayerRef s ctrl pref) .deck
+    if deck.Valid s.playerCount then
+      (s.reorder deck (deckPrefixOrder (s.zone deck) order), [], [])
+    else (s, [], [])
   | .banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     let banished := banishManyObjs s ctrl false ((s.zone (.player player .deck)).take 1)
@@ -4379,7 +4399,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     simp only [execPrim]
     split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | putHandOnTop _ _ =>
+  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | putHandOnTop _ _ | orderDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putRandomHandCardsOnBottom _ _ _ =>
     simp only [execPrim]
@@ -4390,7 +4410,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | revealTopToHandIf pref filter _ =>
     let player := evalPlayerRef s ctrl pref
-    exact moveManyObjs_inv (.player player .hand) .top false (topCardToHandIf s player filter) hwf hok
+    exact moveManyObjs_inv (.player player .hand) .top false (matchingRevealedDeckTop s player filter) hwf hok
+  | revealTopToArenaIf pref filter =>
+    let player := evalPlayerRef s ctrl pref
+    exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
+  | reorderDeckPrefix pref order =>
+    unfold execPrim; dsimp only
+    split
+    · rename_i valid
+      have perm := deckPrefixOrder_perm (s.zone (.player (evalPlayerRef s ctrl pref) .deck)) order
+      exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
+        GameState.physIds_reorder valid perm, rfl, rfl⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     let ids := (s.zone (.player player .deck)).take 1
@@ -4983,7 +5014,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookDeckToBanish _ _ _ _ _ => exact ⟨rfl, rfl, id⟩
   | revealTopToHandIf pref filter _ =>
     let player := evalPlayerRef s ctrl pref
-    have h := moveManyObjs_ttr (.player player .hand) .top false (topCardToHandIf s player filter) s
+    have h := moveManyObjs_ttr (.player player .hand) .top false (matchingRevealedDeckTop s player filter) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | revealTopToArenaIf pref filter =>
+    let player := evalPlayerRef s ctrl pref
+    have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
@@ -5006,7 +5041,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookAtOwnDeckTop | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
-  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _
+  | putGraveyardCardOnDeck _ _ _ | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -5018,7 +5053,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split
     · exact ⟨rfl, rfl, id⟩
     · split <;> exact ⟨rfl, rfl, id⟩
-  | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ =>
+  | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ | reorderDeckPrefix _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨rfl, rfl, id⟩
   | shuffleZone _ _ => exact ⟨rfl, rfl, id⟩
@@ -5375,6 +5410,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _ =>
           .matchingControlledCard (evalPlayerRef s ctrl player) filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
+        | .allMatchingCards filter, _ => .matchingAllCards filter
         | .paidAttack id, _ => .obj id
         | .obj (.declared id), .addPower _
         | .obj (.declared id), .addDefense _
@@ -5622,6 +5658,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let (paid, events) := destroyManyObjs s (chosenDestruction s player filter selected)
     let follow := if events.contains (.destroyed selected) then ifDestroyed else otherwise
     ({ paid with pending := .run ctrl src fromArsenal env (follow :: more) :: rest }, events)
+  | .destroyThen object reward :: more =>
+    let targets := (evalObjRef src object).toList
+    let (paid, events) := destroyManyObjs s targets
+    let follow := if targets.any (fun id => events.contains (.destroyed id)) then reward :: more else more
+    ({ paid with pending := .run ctrl src fromArsenal env follow :: rest }, events)
   | .grant scope mod dur :: more =>
     let s1 := applyChainLinkMod s ctrl src env scope mod dur
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -5668,6 +5709,9 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | finishDestroyPermanentChoice player filter selected _ _ =>
       have h := destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
+    | destroyThen object _ =>
+      have h := destroyManyObjs_inv (evalObjRef src object).toList hwf hok
+      exact GameState.WF.congr h.1 rfl rfl rfl rfl
     | grant scope mod dur =>
       have hf := applyChainLinkMod_fields s ctrl src env scope mod dur
       exact GameState.WF.congr hwf hf.1 hf.2.1 hf.2.2.1 hf.2.2.2.1
@@ -5707,6 +5751,9 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       | some _ => exact GameState.OwnerOk.congr (destroySelectedCostPermanents_inv hwf hok hpaid).2.1 rfl rfl
     | finishDestroyPermanentChoice player filter selected _ _ =>
       have h := destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok
+      exact GameState.OwnerOk.congr h.2.1 rfl rfl
+    | destroyThen object _ =>
+      have h := destroyManyObjs_inv (evalObjRef src object).toList hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
     | grant scope mod dur =>
       have hf := applyChainLinkMod_fields s ctrl src env scope mod dur
@@ -5748,6 +5795,8 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       | some _ => exact (destroySelectedCostPermanents_inv hwf hok hpaid).2.2.1
     | finishDestroyPermanentChoice player filter selected _ _ =>
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.1
+    | destroyThen object _ =>
+      exact (destroyManyObjs_inv (evalObjRef src object).toList hwf hok).2.2.1
     | grant scope mod dur =>
       have hf := applyChainLinkMod_fields s ctrl src env scope mod dur
       have hp : (interpRunStep s ctrl src fromArsenal env (.grant scope mod dur :: more) rest).1.physIds =
@@ -5792,6 +5841,8 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       | some _ => exact (destroySelectedCostPermanents_inv hwf hok hpaid).2.2.2
     | finishDestroyPermanentChoice player filter selected _ _ =>
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.2
+    | destroyThen object _ =>
+      exact (destroyManyObjs_inv (evalObjRef src object).toList hwf hok).2.2.2
     | grant scope mod dur =>
       have hf := applyChainLinkMod_fields s ctrl src env scope mod dur
       exact ⟨hf.1, hf.2.2.2.2⟩

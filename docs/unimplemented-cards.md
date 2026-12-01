@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,385 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,377 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -21,8 +21,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_027_Y` | CRU027 | Righteous Cleansing | `todo` |
 | `CRU_028_B` | CRU028 | Stamp Authority | `todo` |
 | `CRU_047` | CRU047 | Benji, the Piercing Wind | `todo` |
-| `CRU_051` | CRU051 | Zephyr Needle | `todo` |
-| `CRU_053` | CRU053 | Breeze Rider Boots | `todo` |
 | `CRU_077` | CRU077 | Kassai, Cintari Sellsword | `todo` |
 | `CRU_079` | CRU079 | Cintari Saber | `todo` |
 | `CRU_081` | CRU081 | Courage of Bladehold | `todo` |
@@ -32,9 +30,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_103_B` | CRU103 | Meganetic Shockwave | `todo` |
 | `CRU_104_Y` | CRU104 | Absorption Dome | `todo` |
 | `CRU_105_R` | CRU105 | Plasma Purifier | `todo` |
-| `CRU_115_R` | CRU115 | Teklovossen's Workshop | `todo` |
-| `CRU_116_Y` | CRU116 | Teklovossen's Workshop | `todo` |
-| `CRU_117_B` | CRU117 | Teklovossen's Workshop | `todo` |
 | `CRU_118` | CRU118 | Kavdaen, Trader of Skins | `todo` |
 | `CRU_122` | CRU122 | Perch Grapplers | `todo` |
 | `CRU_123_R` | CRU123 | Remorseless | `todo` |
@@ -46,9 +41,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_140` | CRU140 | Reaping Blade | `todo` |
 | `CRU_143_R` | CRU143 | Rattle Bones | `todo` |
 | `CRU_144_Y` | CRU144 | Runeblood Barrier | `todo` |
-| `CRU_154_R` | CRU154 | Sutcliffe's Research Notes | `todo` |
-| `CRU_155_Y` | CRU155 | Sutcliffe's Research Notes | `todo` |
-| `CRU_156_B` | CRU156 | Sutcliffe's Research Notes | `todo` |
 | `CRU_161` | CRU161 | Metacarpus Node | `todo` |
 | `CRU_177` | CRU177 | Talishar, the Lost Prince | `todo` |
 | `CRU_179` | CRU179 | Gambler's Gloves | `todo` |

@@ -1,5 +1,8 @@
 module
 
+import FabCards.CRU
+meta import FabCards.CRU
+
 import FabTest.CruSimulationFixtures
 meta import FabTest.CruSimulationFixtures
 
@@ -444,31 +447,19 @@ private def chainBoostPowerScenario (power : Int) : Option Bool := do
 #guard chainBoostPowerScenario 4 == some true
 #guard chainBoostPowerScenario 3 == some true
 
--- CRU115–CRU117 Opt for the player's whole-turn boost count before revealing
--- the resulting top card and placing it if it is a cheap Mechanologist item
--- (CR 3.7, 8.3.9, 8.5.22).
-private def revealTopItem (state : GameState) : Option (GameState × Event) := do
-  let id ← (state.zone (.player payer .deck)).head?
-  let face ← state.objectFace? id
-  let card ← state.cardDefOf? id
-  let event := Event.revealed payer id card.id
-  let matchesItem := cardFaceMatches
-    { supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 } face
-  if matchesItem && face.cost.isSome then
-    let (placed, _) ← moveObj state id (.player payer .permanent)
-    return (placed, event)
-  else return (state, event)
-
-private def optItemScenario (pitch cost : Nat) (boosted : Bool) : Option Bool := do
+-- Opt counts paid Boosts across closed links and reveals the resulting top card.
+private def optItemScenario (workshop : CardDef) (cost : Nat) (boosted : Bool) : Option Bool := do
   let item : CardDef :=
     { id := ⟨"simulation-opt-eligible-item"⟩
       front := { name := "Test item", types := [.action], subtypes := [.item]
                  supertypes := [.class_ .mechanologist], cost := some { resources := cost }
-                 entryCounters := [(.steam, 1)] } }
+                 entryCounters := [(.steam, 1)]
+                 abilities := [.triggered .onEnterArena false none none {
+                   body := .prim (.addCounter .self_ .steam (.const 1)) }] } }
   let plain := deckCard "Test unrelated top card" .generic
   let bottom := deckCard "Test hidden third card" .generic
   let payment := deckCard "Test counted boost card" (.class_ .mechanologist)
-  let base := boostBoard [item, plain, bottom, payment]
+  let base := boostBoard [item, plain, bottom, payment, workshop]
   let (withBottom, bottomId) ← placeCard base payer .deck bottom
   let (withItem, itemId) ← placeCard withBottom payer .deck item
   let (withPlain, plainId) ← placeCard withItem payer .deck plain
@@ -479,34 +470,32 @@ private def optItemScenario (pitch cost : Nat) (boosted : Bool) : Option Bool :=
       (fun state card => (placeCard state payer .deck card).map (fun (added, _) =>
         (applyBoost added payer false).1)) opposingBoost
     else some opposingBoost
-  let count := prepared.boostsThisTurn.count payer
-  let setup : CardDef :=
-    { id := ⟨"simulation-boost-opt-action"⟩
-      front := { name := "Test opt action", types := [.action], pitch := some pitch
-                 cost := some { actionPoints := 1 }
-                 playEffect := some { body := .prim (.opt .controller count) } } }
-  let known := { prepared with cards := ⟨setup :: prepared.cards.cards⟩ }
-  let (ready, setupId) ← placeInHand known payer setup
-  let choosing ← runActions ready (⟨.player payer, .playCard setupId⟩ :: passBoth)
-  let action (putOnTop : Bool) (id : ObjId) : Action := ⟨.player payer, .optPick putOnTop (some id)⟩
-  let selection : List Action := [⟨.player payer, .optPick false⟩, ⟨.player payer, .optPick true⟩]
-  let opted ← if boosted then runActions choosing selection else some choosing
-  let (resolved, reveal) ← revealTopItem opted
+  let closed := (closeCombatChainStep prepared).1
+  let (ready, workshopId) ← placeInHand closed payer workshop
+  let announced ← runActions ready [⟨.player payer, .playCard workshopId⟩, ⟨.player payer, .pass⟩]
+  let (choosing, firstEvents) ← (step 64 announced ⟨.player opponent, .pass⟩).toOption
+  let opt (putOnTop : Bool) (id : ObjId) : Action := ⟨.player payer, .optPick putOnTop (some id)⟩
+  let (resolved, lastEvents) ← if boosted then do
+    let bottomed ← runActions choosing [⟨.player payer, .optPick false⟩]
+    (step 64 bottomed ⟨.player payer, .optPick true⟩).toOption
+    else some (choosing, [])
   let installed := boosted && cost <= 2
   let permanents := resolved.zone (.player payer .permanent)
-  return count == (if boosted then 2 else 0) &&
-    (legalActions choosing).contains (action true itemId) == boosted &&
-    !(legalActions choosing).contains (action true bottomId) &&
-    reveal == (if boosted then .revealed payer itemId item.id else .revealed payer plainId plain.id) &&
+  let revealed := if boosted then Event.revealed payer itemId item.id else .revealed payer plainId plain.id
+  return closed.boostsOnChain.isEmpty && closed.boostsThisTurn.count payer == (if boosted then 2 else 0) &&
+    (legalActions choosing).contains (opt true itemId) == boosted &&
+    !(legalActions choosing).contains (opt true bottomId) &&
+    (firstEvents ++ lastEvents).contains revealed &&
     permanents.length == (if installed then 1 else 0) &&
+    resolved.pendingTriggers.map (·.source) == permanents &&
     permanents.all (fun id => (resolved.cardDefOf? id).any (·.id == item.id) && steam resolved id == 1) &&
-    ((resolved.zone (.player payer .deck)).head?) ==
+    (resolved.zone (.player payer .deck)).head? ==
       some (if installed then bottomId else if boosted then itemId else plainId)
 
-#guard optItemScenario 1 2 true == some true
-#guard optItemScenario 2 2 true == some true
-#guard optItemScenario 3 0 true == some true
-#guard optItemScenario 1 3 true == some true
-#guard optItemScenario 1 2 false == some true
+#guard optItemScenario FabCards.CRU.CRU_115_R 2 true == some true
+#guard optItemScenario FabCards.CRU.CRU_116_Y 2 true == some true
+#guard optItemScenario FabCards.CRU.CRU_117_B 0 true == some true
+#guard optItemScenario FabCards.CRU.CRU_115_R 3 true == some true
+#guard optItemScenario FabCards.CRU.CRU_115_R 2 false == some true
 
 end FabTest.CruMechanologistSimulations

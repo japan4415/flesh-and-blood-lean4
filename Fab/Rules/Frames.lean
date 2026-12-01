@@ -1508,18 +1508,23 @@ def mirageDefenders (s : GameState) (chain : CombatChain) : List ObjId :=
 /-- State-based attack triggers that are currently satisfied (CR 6.6.5c). -/
 def defendedThresholdTriggers (s : GameState) (chain : CombatChain) : List (PendingTrigger × Bool) :=
   chain.links.flatMap fun link =>
-    match link.attack with
+    match link.attackSource.or link.attack with
     | none => []
     | some source =>
       match s.characteristics source with
       | some chars =>
-        if chars.abilitiesLost then []
+        if chars.abilitiesLost || !(s.obj? source).any (fun obj => !obj.faceDown) then []
         else
           let abilities := ((s.objectFace? source).map (·.abilities)).getD []
           matchingCardTriggers s source chars.controller link.playedFromArsenal abilities fun event cond =>
             match event with
             | .onDefendedThreshold minimum =>
               sourceDefendedByAtLeast s source minimum &&
+                cond.all (evalCondition s chars.controller source link.playedFromArsenal)
+            | .onDefendedAbovePower =>
+              (s.zone .combatChain).contains source &&
+                link.defending.any (fun id => (s.zone .combatChain).contains id &&
+                  decide (Int.ofNat (linkAttackPower s link) < cardDefenseOnLink s link id)) &&
                 cond.all (evalCondition s chars.controller source link.playedFromArsenal)
             | _ => false
       | none => []
@@ -1910,6 +1915,14 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then installedCardTriggers s p (· == .onControllerDamaged)
       else []
+    | .moved _ id (.player _ .deck) (.player _ .permanent) =>
+      match s.characteristics id with
+      | some chars =>
+        if chars.abilitiesLost || !(s.obj? id).any (fun obj => !obj.faceDown) then [] else
+          let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+          matchingCardTriggers s id chars.controller false abilities fun trigger condition =>
+            trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false)
+      | none => []
     | .moved _ id _ (.player owner .arsenal) =>
       if (s.obj? id).any (fun card => !card.faceDown) &&
           (s.characteristics id).any (fun chars => !chars.abilitiesLost) then
@@ -1969,6 +1982,7 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
       | .onConsecutiveHitLink minLink => isAction && link.flickedDaggerHits.isEmpty && minLink ≤ streak
       | .onWeaponAttackHit => isWeapon
       | .onAttackActionHit => isAction
+      | .onAttackActionHitWithSupertype kind => isAction && attack.supertypes.contains kind
       | _ => false
   | none => []
 
@@ -3463,6 +3477,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let draw := if !events.isEmpty && drawCount != 0 then [.draw p drawCount] else []
   let shuffle := if search.all (·.shuffleAfter) then [.chanceShuffle deck] else []
+  let topOrder := if search.any (·.reorderTop) then
+      [Frame.run p ⟨0⟩ false [] [.prim (.reorderDeckPrefix (.seated p) selected.reverse)]]
+    else []
   let bottomSelection := match search.bind (·.bottomSelection) with
     | some (.lookedAt viewed) =>
       let remaining := viewed.filter fun id =>
@@ -3522,7 +3539,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let discard := (search.bind (·.discardSelection)).toList.flatMap fun (owner, draw) =>
     selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
   let finished := { entered with
-    pending := shuffle ++ placeOnTop ++ bottomSelection ++ draw ++ afterBanish ++ view ++ discard ++ rest
+    pending := shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ afterBanish ++ view ++ discard ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses
     banishedSixPowerThisTurn := sixPowerHistory
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length }

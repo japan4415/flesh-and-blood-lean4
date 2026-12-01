@@ -135,6 +135,24 @@ def CRU_152_Y : CardDef := { meatAndGreet CRU_152_Y_meta with status := .full }
 /-- Meat and Greet, blue. -/
 def CRU_153_B : CardDef := { meatAndGreet CRU_153_B_meta with status := .full }
 
+/-- Reveal a deck prefix, mint one Runechant per Runeblade attack action, and allow reordering. -/
+def sutcliffesResearchNotes (base : CardDef) (count : Nat) : CardDef :=
+  let eligible : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  let matched : VarId := ⟨0⟩
+  let reward := Effect.prim (.createTokenAmount .controller ARC.ARC_112.id (.varVal matched))
+  WTR.draftCard base [] (some {
+    body := .seqL [.bindRevealTopCount .controller count eligible matched reward,
+      .prim (.orderDeckTop .controller count)] })
+
+/-- Red Sutcliffe's Research Notes. -/
+def CRU_154_R : CardDef := { sutcliffesResearchNotes CRU_154_R_meta 3 with status := .full }
+
+/-- Yellow Sutcliffe's Research Notes. -/
+def CRU_155_Y : CardDef := { sutcliffesResearchNotes CRU_155_Y_meta 2 with status := .full }
+
+/-- Blue Sutcliffe's Research Notes. -/
+def CRU_156_B : CardDef := { sutcliffesResearchNotes CRU_156_B_meta 1 with status := .full }
+
 /-- Give the hitting attack Go Again for the remainder of its link. -/
 def hittingGoAgain (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
@@ -156,6 +174,23 @@ def CRU_067_Y : CardDef :=
 /-- Soulbead Strike, blue. -/
 def CRU_068_B : CardDef :=
   { hittingGoAgain CRU_068_B_meta with status := .full }
+
+/-- Zephyr Needle attacks once per turn and schedules its destruction when a stronger card defends. -/
+def CRU_051 : CardDef :=
+  let card := WTR.draftCard CRU_051_meta [
+    WTR.weaponAttackAbility 1,
+    .static_ none .self_ (.grantKeyword .goAgain),
+    .triggered .onDefendedAbovePower false none none {
+      body := .onCombatClose (.prim (.destroy .self_)) }]
+  { card with status := .full }
+
+/-- Breeze Rider Boots can trade itself for Go Again on Combo attacks this turn. -/
+def CRU_053 : CardDef :=
+  let combo : CardFilter := { CardFilter.attackAction with keywords := [.combo] }
+  let reward := Effect.grant (.allMatchingCards combo) (.grantKeyword .goAgain) .thisTurn
+  let body := Effect.ifThen .sourceInArena (.may (.destroyThen .self_ reward) .nop) .nop
+  { WTR.draftCard CRU_053_meta [.triggered (.onAttackActionHitWithSupertype (.class_ .ninja))
+      false none none { body }] with status := .full }
 
 /-- Find Center restricts costed defenders after Crane Dance and makes Zen State when it hits. -/
 def CRU_054_B : CardDef :=
@@ -599,6 +634,22 @@ def CRU_114_B : CardDef :=
   { WTR.draftCard CRU_114_B_meta [.static_ none .self_ (.addPower .chainBoostCount)]
     with status := .full }
 
+/-- Opt for the turn's paid Boost costs, then install an eligible item from the top of the deck. -/
+def teklovossensWorkshop (base : CardDef) : CardDef :=
+  let item : CardFilter := {
+    types := [.action], supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 }
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.optValue .controller .turnBoostCount), .prim (.revealTopToArenaIf .controller item)] })
+
+/-- Red Teklovossen's Workshop. -/
+def CRU_115_R : CardDef := { teklovossensWorkshop CRU_115_R_meta with status := .full }
+
+/-- Yellow Teklovossen's Workshop. -/
+def CRU_116_Y : CardDef := { teklovossensWorkshop CRU_116_Y_meta with status := .full }
+
+/-- Blue Teklovossen's Workshop. -/
+def CRU_117_B : CardDef := { teklovossensWorkshop CRU_117_B_meta with status := .full }
+
 /-- Unified Decree bolsters a weapon attack and uses Reprise to offer a banished attack reaction. -/
 def CRU_083_Y : CardDef :=
   let look := Effect.prim (.lookDeckToBanish .controller 1 { types := [.attackReaction] } true
@@ -701,6 +752,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_051, CRU_053, CRU_115_R, CRU_116_Y, CRU_117_B, CRU_154_R, CRU_155_Y, CRU_156_B,
    CRU_054_B, CRU_055_Y, CRU_056_R, CRU_057_R, CRU_058_Y, CRU_059_B, CRU_060_R, CRU_061_Y, CRU_062_B, CRU_075,
   CRU_189_R, CRU_190_Y, CRU_191_B,
   CRU_141,

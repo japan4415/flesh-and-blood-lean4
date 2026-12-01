@@ -289,13 +289,16 @@ structure DeckSearchChoice where
   bottomSelection : Option DeckBottomSelection := none
   /-- The exact number of cards chosen in top-to-bottom order to put on top of the deck. -/
   topSelection : Option Nat := none
+  /-- Keep the selected deck prefix in place and reorder it after selection. -/
+  reorderTop : Bool := false
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
 deriving DecidableEq, Repr
 
 /-- These selections reorder cards in their present deck. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.inspectSelected || choice.discardSelection.isSome || choice.putOnTopAfterShuffle || match choice.bottomSelection with
+  choice.inspectSelected || choice.discardSelection.isSome || choice.putOnTopAfterShuffle ||
+    choice.reorderTop || match choice.bottomSelection with
     | some (.order _) => true
     | _ => false
 

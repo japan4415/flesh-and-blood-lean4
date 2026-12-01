@@ -167,6 +167,8 @@ inductive Trigger where
   | onStartOfEndPhase
   /-- When an attack action card you control hits (Katsu). -/
   | onAttackActionHit
+  /-- When a controlled attack action card with this supertype hits. -/
+  | onAttackActionHitWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
   /-- When a weapon attack you control hits (Dorinthea, Refraction Bolters). -/
@@ -189,6 +191,8 @@ inductive Trigger where
   | onDefendTogether (requirements : List DefendingCompanion)
   /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
   | onDefendedThreshold (minimum : Nat)
+  /-- A card defending this attack has more defense than the attack's power (CR 6.6.5c). -/
+  | onDefendedAbovePower
   /-- A face-up attacking card's controller fulfills its Contract by banishing an opposing card. -/
   | onCompleteBanishContract (criterion : ContractBanishFilter)
   /-- The source attacks a hero (CR 7.2.3). -/
@@ -311,6 +315,8 @@ inductive ModScope where
   | nextDefend (f : CardFilter)
   /-- All cards/objects matching `f` controlled by player `p` (Forged for War, Stonewall Confidence). -/
   | allMatching (p : PlayerRef) (f : CardFilter)
+  /-- Cards matching the filter regardless of their controller. -/
+  | allMatchingCards (f : CardFilter)
   /-- All arena objects of the given type controlled by player `p` when the effect is generated. -/
   | arenaObjectsOfType (p : PlayerRef) (kind : CardType)
   /-- Player `p`'s hero (Helm of Isen's Peak, Crush Confidence). -/
@@ -618,6 +624,12 @@ inductive Prim where
   /-- Reveal the top card and put it into hand if it matches the specified characteristics. -/
   | revealTopToHandIf (p : PlayerRef) (filter : CardFilter)
       (attackBonus : Option (Int × KeywordInst) := none)
+  /-- Reveal the top card and put it into the player's arena if it matches. -/
+  | revealTopToArenaIf (p : PlayerRef) (filter : CardFilter)
+  /-- Let the player reorder the indicated prefix of their deck. -/
+  | orderDeckTop (p : PlayerRef) (count : Nat)
+  /-- Apply the chosen top-to-bottom order to the current deck prefix. -/
+  | reorderDeckPrefix (p : PlayerRef) (order : List ObjId)
   /-- Banish the top card, granting instant-speed play to the actual banished card if it matches. -/
   | banishTopForInstantIf (p : PlayerRef) (filter : CardFilter)
   /-- Put the chosen deck cards on the bottom in the given order. -/
@@ -812,6 +824,8 @@ inductive Effect where
   /-- Complete a declared permanent destruction choice during resolution. -/
   | finishDestroyPermanentChoice (player : PlayerId) (filter : CardFilter) (selected : ObjId)
       (ifDestroyed otherwise : Effect)
+  /-- Destroy the specified object and execute the reward only if it was destroyed. -/
+  | destroyThen (object : ObjRef) (reward : Effect)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
   | mayDestroyPermanentsToPay (player : PlayerRef) (filter : CardFilter) (count : Nat) (reward : Effect)
   /-- Settle the declared destruction payment, executing the reward on success. -/
@@ -1065,7 +1079,8 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .bindRevealTopPitch _ _ next _ =>
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
-  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward =>
+  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
+  | .destroyThen _ reward =>
     reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>

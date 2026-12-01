@@ -401,6 +401,9 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | finishDestroyPermanentChoice player filter selected _ _ =>
       obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (chosenDestruction s player filter selected) s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
+    | destroyThen object _ =>
+      obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (evalObjRef src object).toList s
+      exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | discardTopOfHand pref _ _ _ =>
       have h := discardManyObjs_ttr (evalPlayerRef s ctrl pref) ((s.zone (.player (evalPlayerRef s ctrl pref) .hand)).take 1) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

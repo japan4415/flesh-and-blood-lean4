@@ -382,6 +382,8 @@ inductive EffectTarget where
   | matchingCard (controller : PlayerId) (filter : CardFilter)
   /-- A matching card on the stack or in the arena, where it has a controller (CR 1.3.1b). -/
   | matchingControlledCard (controller : PlayerId) (filter : CardFilter)
+  /-- A matching card, independent of who controls it. -/
+  | matchingAllCards (filter : CardFilter)
   /-- Waits for the controller to play an attack action card matching the filter. -/
   | nextAttackCard (filter : CardFilter)
   /-- Waits for the controller to pay for an attack matching the filter, including an attack-proxy. -/
@@ -406,6 +408,10 @@ deriving DecidableEq, Repr
 
 /-- Whether `target` currently matches object `id` with derived characteristics `c`. -/
 def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bool :=
+  let matchesCard (filter : CardFilter) := !filter.isWeaponAttack && cardFaceMatches filter {
+    name := c.name, types := c.types, subtypes := c.subtypes,
+    supertypes := c.supertypes, color := c.color, keywords := c.keywords,
+    cost := c.baseCost, power := c.power }
   match t with
   | .obj tid => tid == id
   | .playTrackedCard tid => tid == id
@@ -413,11 +419,8 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attackDefenders _ | .nextAttackWithCost _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
-    c.controller == controller && !filter.isWeaponAttack &&
-      cardFaceMatches filter {
-        name := c.name, types := c.types, subtypes := c.subtypes,
-        supertypes := c.supertypes, color := c.color, keywords := c.keywords,
-        cost := c.baseCost, power := c.power }
+    c.controller == controller && matchesCard filter
+  | .matchingAllCards filter => matchesCard filter
   | .matching ctrl reqT reqSub reqSup reqMinP reqName =>
     (match ctrl with | some p => c.controller == p | none => true) &&
     (match reqT with | some ty => c.types.contains ty | none => true) &&

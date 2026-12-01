@@ -35,7 +35,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .sourceCounterCount _ | .sourceArcaneDamage => true
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
-  | .chainHits | .attackHitsOnChain | .chainBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
+  | .chainHits | .attackHitsOnChain | .chainBoostCount | .turnBoostCount | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .allGraveyardsCountPlus _ _ => true
   | .halfRoundDown v | .subtractBound _ v => env.contains v
   | .soulCount p => p.wfBool numSlots
@@ -66,6 +66,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .attackOrdinal n => decide (0 < n)
   | .nextDefend _ => true
   | .allMatching p _ => p.wfBool numSlots
+  | .allMatchingCards _ => true
   | .arenaObjectsOfType p _ => p.wfBool numSlots
   | .hero p | .player p => p.wfBool numSlots
   | .firstActionNextTurn p => p.wfBool numSlots
@@ -186,6 +187,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
   | .revealTopToHandIf p _ _ | .banishTopForInstantIf p _
+  | .revealTopToArenaIf p _ | .orderDeckTop p _ | .reorderDeckPrefix p _
   | .putChosenDeckCardsOnBottom p _ | .lookTopToBanishedAsInstant p _ _
   | .lookDeckToBanish p _ _ _ _ => p.wfBool numSlots
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
@@ -242,6 +244,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .finishDestroyPermanentChoice _ _ _ _ _ | .payDestroyedPermanents _ _ _ _ _ => false
   | .mayDestroyPermanentsToPay player _ count reward =>
     player.wfBool numSlots && decide (count > 0) && reward.wfBool numSlots env hasX
+  | .destroyThen object reward => object.wfBool numSlots env && reward.wfBool numSlots env hasX
   | .grant scope mod _ =>
     scope.wfBool numSlots env && mod.wfBool numSlots env hasX
   | .custom id _ => !id.val.isEmpty

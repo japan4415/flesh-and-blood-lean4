@@ -51,6 +51,19 @@ theorem deckBottomOrder_perm (deck chosen : List ObjId) : (deckBottomOrder deck 
   | cons id rest ih =>
     exact (ih (optDeckOrder deck 0 id false)).trans (optDeckOrder_perm deck 0 id false)
 
+/-- Reorder a deck prefix only when the chosen order contains exactly the same cards. -/
+def deckPrefixOrder (deck chosen : List ObjId) : List ObjId :=
+  if chosen.isPerm (deck.take chosen.length) then chosen ++ deck.drop chosen.length else deck
+
+/-- Reordering the deck prefix preserves its multiset. -/
+theorem deckPrefixOrder_perm (deck chosen : List ObjId) : (deckPrefixOrder deck chosen).Perm deck := by
+  unfold deckPrefixOrder
+  split
+  · rename_i matching
+    have permutation := List.isPerm_iff.mp matching
+    simpa only [List.take_append_drop] using permutation.append_right (deck.drop chosen.length)
+  · exact List.Perm.refl _
+
 namespace GameState
 
 /-- Replace the contents of zone `z` by a rearrangement `l` of its objects. -/
