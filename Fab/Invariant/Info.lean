@@ -1227,7 +1227,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
           | choosePitchOrder q =>
             dsimp only
             rw [h.visibleZones (.player q .pitch) rfl]
-          | chooseTriggerStart _ =>
+          | chooseTriggerStart _ | chooseDieRerollStart _ _ _ _ =>
             dsimp only
             rw [h.turnOrder]
           | chooseTriggerOrder _ _ =>
@@ -1247,12 +1247,12 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 intro l; induction l with | nil => rfl | cons x xs ih => simp [hne, ih]
               rw [hnil, hnil]
           | chooseReplacement _ _ _ _ | chooseTriggerMode _ _ _ | chooseTriggerGraveyard _ _ _ _ _ _
-          | chooseArcaneDamageOrder _ _ _ _ => rfl
+          | chooseArcaneDamageOrder _ _ _ _ | chooseDieReroll _ _ _ _ _ => rfl
           | chanceFirstPlayer | revealLoadouts | chanceShuffle _ | openingDraws | draw _ _
           | beginTurn | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _
           | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
           | resolveStack | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _
-          | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
+          | chanceDie6 _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
           | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers => rfl
       · -- concedeActions
         unfold concedeActions

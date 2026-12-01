@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,347 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,346 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -15,7 +15,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `CRU_047` | CRU047 | Benji, the Piercing Wind | `todo` |
 | `CRU_097` | CRU097 | Shiyana, Diamond Gemini | `todo` |
-| `CRU_179` | CRU179 | Gambler's Gloves | `todo` |
 | `CRU_182_B` | CRU182 | Snag | `todo` |
 
 ## MON

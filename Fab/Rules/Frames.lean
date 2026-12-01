@@ -3952,6 +3952,56 @@ def queueAttackTargetTrigger (s : GameState) (target : AttackTarget) (rest : Lis
     | none => framed
   | _ => framed
 
+/-- Identify an arena source whose controller may destroy it to reroll a batch. -/
+def dieRerollController? (s : GameState) (id : ObjId) : Option PlayerId := do
+  let object ← s.obj? id
+  let chars ← s.characteristics id
+  let face ← s.objectFace? id
+  if !object.faceDown && !chars.abilitiesLost && (s.locate id).any Zone.isArena &&
+      s.turnOrder.contains chars.controller &&
+      face.abilities.contains (.replacement .outcome .wouldRollDie6 { body := .prim (.destroy .self_) }) then
+    some chars.controller
+  else none
+
+/-- Bind only the highest face of the final batch after rerolls and ignores (CR 8.5.28, 8.5.33). -/
+def finishDie6 (batch : Die6Roll) (rolled : List Nat) : Frame :=
+  let kept := rolled.foldl max 0
+  .run batch.controller batch.source batch.fromArsenal ((batch.bindVar, Int.ofNat kept) :: batch.env)
+    [batch.branches.select kept, batch.continuation]
+
+/-- Offer the next living player's available rerolls in the chosen replacement order. -/
+def nextDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat)
+    (sources : List (PlayerId × ObjId)) : Frame :=
+  let live := sources.filter fun (controller, id) => dieRerollController? s id == some controller
+  match live.head? with
+  | none => finishDie6 batch rolled
+  | some (player, _) =>
+    let owned := fun source : PlayerId × ObjId => source.1 == player
+    .chooseDieReroll player batch rolled ((live.takeWhile owned).map Prod.snd) (live.dropWhile owned)
+
+/-- Offer rerolls after all dice are visible. The initial roll chooses clockwise order only once. -/
+def afterDie6Batch (s : GameState) (batch : Die6Roll) (rolled : List Nat)
+    (rerolls : Option (List (PlayerId × ObjId))) : Frame :=
+  match rerolls with
+  | some remaining => nextDieReroll s batch rolled remaining
+  | none =>
+    let equipment := ((activationArenaZones s).flatMap s.zone).eraseDups
+    let sources := equipment.filterMap fun id => (dieRerollController? s id).map (·, id)
+    match sources with
+    | [] => finishDie6 batch rolled
+    | [(player, id)] => .chooseDieReroll player batch rolled [id] []
+    | _ => .chooseDieRerollStart (s.active.getD batch.controller) batch rolled sources
+
+/-- Resolve the sacrifice, leaving the enclosing effect suspended until the new batch is settled. -/
+def useDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat) (source : ObjId)
+    (remaining : List (PlayerId × ObjId)) (rest : List Frame) : GameState × List Event :=
+  let (destroyed, events) := destroyManyObjs s [source]
+  let queued := queueRuleEventTriggers destroyed events (before := some s) (source := some source)
+  let next := if events.contains (.destroyed source) then
+    Frame.chanceDie6 batch batch.extraDice [] (some remaining)
+  else nextDieReroll queued batch rolled remaining
+  ({ queued with pending := next :: rest }, events)
+
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
   match s.pending, a.actor, a.kind with
@@ -4344,15 +4394,32 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       some ({ s with pending := .run ctrl src fromArsenal env [chosen] :: rest }, [])
     else
       none
-  | .chanceDie6 ctrl src fromArsenal env bindVar branches cont extra highest :: rest, .chance, .die6Roll roll =>
+  | .chanceDie6 batch extra rolled rerolls :: rest, .chance, .die6Roll roll =>
     if 1 ≤ roll ∧ roll ≤ 6 then
-      let kept := max roll highest
+      let seen := roll :: rolled
       let next : Frame := match extra with
-        | 0 => .run ctrl src fromArsenal ((bindVar, Int.ofNat kept) :: env) [branches.select kept, cont]
-        | n + 1 => .chanceDie6 ctrl src fromArsenal env bindVar branches cont n kept
+        | 0 => afterDie6Batch s batch seen.reverse rerolls
+        | n + 1 => .chanceDie6 batch n seen rerolls
       some ({ s with pending := next :: rest }, [])
     else
       none
+  | .chooseDieRerollStart tp batch rolled sources :: rest, .player q, .pickTriggerStart first =>
+    if tp = q ∧ first ∈ s.turnOrder then
+      let ordered := (rotateTurnOrderFrom s.turnOrder first).flatMap fun player =>
+        sources.filter (·.1 == player)
+      some ({ s with pending := nextDieReroll s batch rolled ordered :: rest }, [])
+    else none
+  | .chooseDieReroll p batch rolled sources later :: rest, .player q, .pickReplacement choice =>
+    if p = q then
+      match choice with
+      | none => some ({ s with pending := nextDieReroll s batch rolled later :: rest }, [])
+      | some n =>
+        let id : ObjId := ⟨n⟩
+        if id ∈ sources then
+          let remaining := (sources.erase id).map (p, ·) ++ later
+          some (useDieReroll s batch rolled id remaining rest)
+        else none
+    else none
   | .chooseHandToDeck p pos :: rest, .player q, .handToDeckPick id =>
     if p = q ∧ id ∈ s.zone (.player p .hand) then
       let dstPos : Pos := match pos with | .bottom => .bottom | _ => .top

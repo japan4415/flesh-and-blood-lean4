@@ -402,6 +402,26 @@ structure EffectResourcePayment where
   whenPaid : Effect := .nop
 deriving DecidableEq, Repr
 
+/-- Continuation and original dice count for a single six-sided roll event. -/
+structure Die6Roll where
+  /-- Hero instructed to roll the dice. -/
+  controller : PlayerId
+  /-- Source of the resolving effect. -/
+  source : ObjId
+  /-- Whether the source was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Variables carried through the resolving effect. -/
+  env : List (VarId × Int)
+  /-- Variable bound to the final kept face. -/
+  bindVar : VarId
+  /-- Effect selected by the final kept face. -/
+  branches : DieBranchList
+  /-- Effect to resolve after the selected branch. -/
+  continuation : Effect
+  /-- Additional dice already added to this roll event by replacement effects. -/
+  extraDice : Nat
+deriving DecidableEq, Repr
+
 /-- Continuation stack frame: either a decision frame waiting for `step`, or a work frame
 advanced automatically by `microStep` (design.md §6.2). -/
 inductive Frame where
@@ -490,9 +510,15 @@ inductive Frame where
   /-- Player decision: choose 1 branch from `Effect.chooseOne` (CR 1.7). -/
   | chooseModal (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
       (modes : List Effect) (chooser : Option PlayerId := none)
-  /-- Chance decision: roll a six-sided die. Resolve after the additional dice, keeping the highest result. -/
-  | chanceDie6 (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
-      (bindVar : VarId) (branches : DieBranchList) (cont : Effect) (extraDice highest : Nat)
+  /-- Chance decision: roll the next die. Keep individual faces until rerolls are settled. -/
+  | chanceDie6 (batch : Die6Roll) (extra : Nat) (rolled : List Nat)
+      (rerolls : Option (List (PlayerId × ObjId)) := none)
+  /-- The turn-player chooses where clockwise outcome replacement starts (CR 6.5.2). -/
+  | chooseDieRerollStart (turnPlayer : PlayerId) (batch : Die6Roll) (rolled : List Nat)
+      (sources : List (PlayerId × ObjId))
+  /-- Choose a reroll replacement you control, or keep the current roll (CR 8.5.28). -/
+  | chooseDieReroll (player : PlayerId) (batch : Die6Roll) (rolled : List Nat)
+      (sources : List ObjId) (later : List (PlayerId × ObjId))
   /-- Player decision: pick a card from hand to place into the deck at `pos`. -/
   | chooseHandToDeck (p : PlayerId) (pos : DeckPos)
   /-- Player selects cards before discarding them together (CR 8.5.5). -/

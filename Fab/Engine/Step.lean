@@ -141,6 +141,11 @@ def legalFrameActions (s : GameState) : List Action :=
     (s.zone (.player p .pitch)).map fun id => ⟨.player p, .pitchReturnPick id⟩
   | .chooseTriggerStart tp :: _ =>
     s.turnOrder.map fun start => ⟨.player tp, .pickTriggerStart start⟩
+  | .chooseDieRerollStart tp _ _ _ :: _ =>
+    s.turnOrder.map fun start => ⟨.player tp, .pickTriggerStart start⟩
+  | .chooseDieReroll p _ _ sources _ :: _ =>
+    (sources.map fun id => ⟨.player p, .pickReplacement (some id.n)⟩) ++
+      [⟨.player p, .pickReplacement none⟩]
   | .chooseTriggerOrder p _ :: _ =>
     (s.pendingTriggers.filter fun t => t.controller == p).flatMap fun t =>
       (t.targetChoices s).map fun target => ⟨.player p, .pickTrigger t.id target.1 target.2⟩

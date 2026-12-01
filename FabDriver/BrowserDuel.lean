@@ -141,12 +141,20 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
   | .offerDraw => ("offerDraw", none, "")
   | .acceptDraw => ("acceptDraw", none, "")
   | .declineDraw => ("declineDraw", none, "")
-  | .pickTriggerStart p => ("triggerStart", none, toString p.n)
+  | .pickTriggerStart p =>
+    let action := match s.pending with
+      | .chooseDieRerollStart .. :: _ => "rerollStart"
+      | _ => "triggerStart"
+    (action, none, toString p.n)
   | .pickTrigger trigger hero equipment =>
     ("trigger", equipment, toString trigger ++ " " ++ ((hero.map (toString ∘ (·.n))).getD "-"))
   | .pickTriggerGraveyardCard id => ("graveTarget", some id, "")
   | .pickReplacement choice =>
     match s.pending, choice with
+    | .chooseDieReroll .. :: _, none => ("keepDice", none, "")
+    | .chooseDieReroll .. :: _, some id =>
+      let name := ((s.objectFace? ⟨id⟩).map (·.name)).getD ""
+      ("reroll", none, name)
     | .chooseReplacement .. :: .arcaneDamage _ _ _ (.selectPermanent ..) _ :: _, some id =>
       ("destroySelect", some ⟨id⟩, "")
     | _, _ => ("replacement", none, (choice.map toString).getD "-")
@@ -229,6 +237,10 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       toString assets.resources, toString assets.actionPoints, toString assets.chi, resultName p s.result]
     let combat := (s.combat.bind CombatChain.activeLink?).map fun link =>
       String.intercalate "\t" ["c", toString (linkAttackPower s link), toString (linkTotalDefense s link)]
+    let dice := match s.pending with
+      | .chooseDieRerollStart _ batch rolled _ :: _ | .chooseDieReroll _ batch rolled _ _ :: _ =>
+        ["d\t" ++ toString batch.controller.n ++ "\t" ++ String.intercalate " " (rolled.map toString)]
+      | _ => []
     let namedZones : List (String × ZoneKind) := [
       ("hero", .hero), ("head", .head), ("chest", .chest), ("arms", .arms), ("legs", .legs),
       ("weapon", .weapon), ("permanent", .permanent), ("deck", .deck), ("hand", .hand),
@@ -249,7 +261,7 @@ def browserDuelView (duel : BrowserDuel) (seat : UInt32) : String :=
       let card := ((obj.bind fun id => known.lookup id).map (·.val)).getD "-"
       String.intercalate "\t" ["a", toString index, kind, id, card, info]
     let fill := if canFill s p then ["a\t" ++ toString (fillerIndex actions) ++ "\tfill\t-\t-\t"] else []
-    String.intercalate "\n" ([header] ++ combat.toList ++
+    String.intercalate "\n" ([header] ++ combat.toList ++ dice ++
       (zones.map fun (name, zone, visible) => zoneRow s known zone name visible) ++ moves ++ fill)
 
 end FabDriver

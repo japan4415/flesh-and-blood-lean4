@@ -809,6 +809,8 @@ inductive ReplacementWatch where
   | selfWouldGoToGraveyard (fromZone : ZoneRef)
   /-- Source object would deal damage to a hero (Pounding Gale). -/
   | selfWouldDealDamageToHero
+  /-- A hero's six-sided dice have been rolled and may be rerolled (CR 6.4.11, 8.5.28). -/
+  | wouldRollDie6
 deriving DecidableEq, Repr
 
 /-- The two original zones that can be restricted by a prepared arrow attack. -/

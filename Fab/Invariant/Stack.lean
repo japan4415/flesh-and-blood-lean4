@@ -330,8 +330,8 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     (∀ p cid others topCount bottomCount rest,
       s.pending = .chooseOpt p cid others topCount bottomCount :: rest →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
-    (∀ ctrl src fa env bv br ct extra highest rest,
-      s.pending = .chanceDie6 ctrl src fa env bv br ct extra highest :: rest →
+    (∀ batch extra rolled rerolls rest,
+      s.pending = .chanceDie6 batch extra rolled rerolls :: rest →
       ∃ a, Legal s a ∧ a.actor = .chance) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p lid fa mc cost rest hp
@@ -378,7 +378,7 @@ theorem progress_m4_decisions {s : GameState} (hres : s.result = none) :
     refine ⟨⟨.player p, .optPick true⟩, ?_, by simp⟩
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
-  · intro ctrl src fa env bv br ct extra highest rest hp
+  · intro batch extra rolled rerolls rest hp
     exact ⟨⟨.chance, .die6Roll 1⟩, ⟨hres, Or.inl (by simp [LegalFrame, hp])⟩, rfl⟩
 
 /-- **I5**: a player declaring a weapon target can always cancel the in-progress play. -/

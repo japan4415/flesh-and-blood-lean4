@@ -1696,6 +1696,20 @@ private theorem stackPendingTrigger_turn_tournament_result
     obtain ⟨hturn, htournament, hresult⟩ := addObject_turn_tournament_result ha
     exact ⟨hturn, htournament, hresult⟩
 
+private theorem useDieReroll_turn_tournament_result
+    {s s' : GameState} {batch : Die6Roll} {rolled : List Nat} {source : ObjId}
+    {remaining : List (PlayerId × ObjId)} {rest : List Frame} {events : List Event}
+    (h : some (useDieReroll s batch rolled source remaining rest) = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  have hstate := congrArg Prod.fst (Option.some.inj h)
+  change _ = s' at hstate
+  rw [← hstate]
+  have stable := destroyManyObjs_ttr [source] s
+  unfold useDieReroll
+  rcases hremoved : destroyManyObjs s [source] with ⟨board, removedEvents⟩
+  rw [hremoved] at stable
+  exact stable
+
 set_option maxHeartbeats 4000000 in
 /-- Helper: `applyFrame` preserves `turn`, `tournament`, and `result`. -/
 theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : List Event}
@@ -1936,6 +1950,21 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     split at h
     · dsimp only at h
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
+    · cases h
+  · -- chooseDieRerollStart
+    split at h
+    · cases h
+      exact ⟨rfl, rfl, rfl⟩
+    · cases h
+  · -- chooseDieReroll
+    split at h
+    · split at h
+      · cases h
+        exact ⟨rfl, rfl, rfl⟩
+      · dsimp only at h
+        split at h
+        · exact useDieReroll_turn_tournament_result h
+        · cases h
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h

@@ -92,6 +92,12 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = chooser.getD ctrl ∧ idx < modes.length
   | .chanceDie6 .. :: _, .chance, .die6Roll roll =>
     1 ≤ roll ∧ roll ≤ 6
+  | .chooseDieRerollStart tp _ _ _ :: _, .player q, .pickTriggerStart first =>
+    q = tp ∧ first ∈ s.turnOrder
+  | .chooseDieReroll p _ _ sources _ :: _, .player q, .pickReplacement choice =>
+    q = p ∧ match choice with
+    | some n => ObjId.mk n ∈ sources
+    | none => True
   | .chooseHandToDeck p _ :: _, .player q, .handToDeckPick id =>
     q = p ∧ id ∈ s.zone (.player p .hand)
   | .chooseDiscard p remaining candidates _ _ :: _, .player q, .pickDiscardCard id =>
@@ -123,7 +129,7 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     | none => canDecl = true
   | _, _, _ => False
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 600000 in
 instance decidableLegalFrame (s : GameState) (a : Action) : Decidable (LegalFrame s a) := by
   unfold LegalFrame
   cases s.pending with

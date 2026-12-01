@@ -5903,7 +5903,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let extra := s.activeEffects.countP fun effect =>
       effect.target == .player ctrl && effect.op == .extraDieIgnoreLowest && !effect.waitsForNextTurn
     ({ s with
-        pending := .chanceDie6 ctrl src fromArsenal env bindVar branches cont extra 0 ::
+        pending := .chanceDie6 ⟨ctrl, src, fromArsenal, env, bindVar, branches, cont, extra⟩ extra [] ::
           .run ctrl src fromArsenal env more :: rest }, [])
   | .bindRevealTopCount pref n f bindVar cont :: more =>
     let target := evalPlayerRef s ctrl pref

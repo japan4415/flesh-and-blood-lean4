@@ -706,6 +706,17 @@ private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId
   exact gone.trans (recorded.trans (queued.trans
     (finishPaidPlay_preserves_board queued.wf queued.ownerOk p layerId fromArsenal modeIdx rest)))
 
+private theorem useDieReroll_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (batch : Die6Roll) (rolled : List Nat) (source : ObjId)
+    (remaining : List (PlayerId × ObjId)) (rest : List Frame) :
+    StepPreserves s (useDieReroll s batch rolled source remaining rest).1 := by
+  obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv [source] hwf hok
+  have removed : StepPreserves s (destroyManyObjs s [source]).1 :=
+    ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+  have queued := queueRuleEventTriggers_preserves removed.wf removed.ownerOk removed.rollbackOk
+    (destroyManyObjs s [source]).2 (before := some s) (source := some source)
+  exact removed.trans (queued.trans (pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
+
 set_option maxHeartbeats 2600000 in
 /-- Applying a legal frame answer preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config`. -/
 theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
@@ -1012,6 +1023,24 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · dsimp only at h
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · cases h
+  · -- chooseDieRerollStart pickTriggerStart
+    split at h
+    · cases h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · cases h
+  · -- chooseDieReroll pickReplacement
+    split at h
+    · split at h
+      · cases h
+        exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      · dsimp only at h
+        split at h
+        · have hstate := congrArg Prod.fst (Option.some.inj h)
+          change _ = s' at hstate
+          rw [← hstate]
+          exact useDieReroll_preserves hwf hok hrb _ _ _ _ _
+        · cases h
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
@@ -2485,12 +2514,25 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack
     | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _
-    | chanceDie6 _ _ _ _ _ _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
+    | chanceDie6 _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
     | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
       cases actor with
       | player _ => cases kind <;> simp only [List.not_mem_nil, false_and]
       | chance | clock | judge =>
         simp only [List.not_mem_nil, Actor.isPlayer, Bool.false_eq_true, and_false]
+    | chooseDieRerollStart _ _ _ _ =>
+      cases actor <;> cases kind <;> simp [Actor.isPlayer]
+      grind
+    | chooseDieReroll _ _ _ _ _ =>
+      cases actor <;> cases kind <;> simp [Actor.isPlayer, List.mem_map]
+      rename_i choice
+      cases choice <;> simp
+      constructor
+      · rintro ⟨⟨id⟩, hmem, hq, hn⟩
+        cases hn
+        exact ⟨hq.symm, hmem⟩
+      · rintro ⟨hq, hmem⟩
+        exact ⟨⟨_⟩, hmem, hq.symm, rfl⟩
 
 /-- **I6** (concession enumeration): `concedeActions` matches `LegalConcede` for player actions. -/
 theorem concedeActions_iff (s : GameState) (a : Action) :
@@ -2576,7 +2618,7 @@ private theorem stackPendingTrigger_isSome {s : GameState} {p : PlayerId}
     (stackPendingTrigger s p trig hero equipment targets rem rest).isSome = true := by
   simp [stackPendingTrigger, bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
-set_option maxHeartbeats 600000 in
+set_option maxHeartbeats 900000 in
 /-- Under `WF` and `OwnerOk`, every legal frame action applies without failing. -/
 theorem applyFrame_isSome {s : GameState} {a : Action}
     (hwf : s.WF) (hok : s.OwnerOk) (hlf : LegalFrame s a) :
@@ -2935,9 +2977,18 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
-    | chanceDie6 _ _ _ _ _ _ _ _ _ =>
+    | chanceDie6 _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       exact hlf
+    | chooseDieRerollStart _ _ _ _ =>
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      obtain ⟨rfl, hmem⟩ := hlf
+      simp [hmem]
+    | chooseDieReroll _ _ _ _ _ =>
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      obtain ⟨rfl, hchoice⟩ := hlf
+      rename_i choice
+      cases choice <;> simp_all
     | chooseHandToDeck p pos =>
       cases actor with
       | player q =>

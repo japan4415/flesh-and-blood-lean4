@@ -21,6 +21,7 @@ const actionLabels = {
   concede: "投了", triggerStart: "誘発の開始席", trigger: "誘発効果", graveTarget: "墓地から選ぶ",
   offerDraw: "引き分けを提案", acceptDraw: "引き分けを承諾", declineDraw: "引き分けを断る",
   replacement: "置換効果", choose: "選ぶ",
+  rerollStart: "振り直しの開始席", reroll: "破壊して振り直す", keepDice: "振り直さない",
 };
 
 const phases = { startPhase: "開始フェーズ", actionPhase: "アクション", endPhase: "終了フェーズ" };
@@ -54,6 +55,12 @@ export function decodeDuel(data) {
     } else if (type === "c") {
       const [attack, defense] = fields;
       board.combat = { attack, defense };
+    } else if (type === "d") {
+      const [roller, faces = ""] = fields;
+      const rolls = faces.split(" ");
+      if (/^[0-7]$/.test(roller) && rolls.every((face) => /^[1-6]$/.test(face))) {
+        board.dice = { roller, rolls };
+      }
     } else if (type === "a") {
       const [index, action, object, card, detail = ""] = fields;
       if (Object.hasOwn(actionLabels, action) && Number.isSafeInteger(Number(index))) {
@@ -131,7 +138,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
   function actionButton(move, withCard = false) {
     const label = standalone && move.action === "fill" ? "40枚まで自動で入れる" : actionLabels[move.action];
     let detail = move.detail === "-" ? "" : move.detail;
-    if (["first", "heroTarget", "triggerStart"].includes(move.action)) detail = person(detail);
+    if (["first", "heroTarget", "triggerStart", "rerollStart"].includes(move.action)) detail = person(detail);
     if (withCard && move.card !== "-") detail = [cardInfo(move.card).name, detail].filter(Boolean).join(" · ");
     const result = button([label, detail].filter(Boolean).join(" · "), move.action, () => {
       if (move.action === "concede") {
@@ -167,6 +174,12 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
       const general = board.actions.filter((move) => !present.has(move.object));
       const options = selectedCard ? board.actions.filter((move) => move.object === selectedCard.id) : [];
       const groups = [];
+      if (board.dice) {
+        const { roller, rolls } = board.dice;
+        const status = node("p", `${person(roller)}の出目 ${rolls.join("・")}`, "duel-action-title");
+        status.setAttribute("role", "status");
+        groups.push(status);
+      }
       if (selectedCard) {
         const { card } = selectedCard;
         const visible = card && card !== "?";
