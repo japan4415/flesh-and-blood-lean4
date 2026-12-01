@@ -304,10 +304,27 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
   clampNonNeg (basePow + link.powerBonus + conditionalPower + weaponPower +
     attackOrdinalPower s link + attackOriginPower s link + piercingPower s link + linkConditionalPowerBonuses s link + linkGrantedInfectedPower s link)
 
+/-- Effective defense of the indicated card while it defends this particular attack. -/
+def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
+  let base := (objEffectiveDefense s id).getD 0
+  match link.attack, s.objectFace? id, s.characteristics id with
+  | some attack, some face, some live =>
+    let abilities := activeAttackPrintedAbilities s attack ++ link.grantedAbilities
+    let card := { face with
+      name := live.name, types := live.types, subtypes := live.subtypes
+      supertypes := live.supertypes, keywords := live.keywords }
+    let modifier := abilities.foldl (fun delta ability =>
+      match ability with
+      | .static_ condition .self_ (.modifyMatchingDefendersDefense filter amount) =>
+        if cardFaceMatches filter card && condition.all (evalCondition s link.attacker attack link.playedFromArsenal) then
+          delta + amount else delta
+      | _ => delta) 0
+    base + modifier
+  | _, _, _ => base
+
 /-- Sum of effective defense values `{d}` of all defending cards on a `ChainLink` (CR 7.5.2). -/
 def linkTotalDefense (s : GameState) (link : ChainLink) : Nat :=
-  let cardSum : Nat :=
-    (link.defending.map fun id => clampNonNeg ((objEffectiveDefense s id).getD 0)).sum
+  let cardSum : Nat := (link.defending.map fun id => clampNonNeg (cardDefenseOnLink s link id)).sum
   clampNonNeg (Int.ofNat cardSum + link.defenseBonus)
 
 /-- Physical combat damage dealt given attack power and total defense: `max(0, atk - def)`
@@ -1112,6 +1129,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         (attackSourceEntryZone s0 attacker source).or
           (prevLinks.findSome? fun link =>
             if link.attackSource == some source then link.attackSourceOrigin else none)
+      playedFromHand := (s.obj? layerId).any (·.kind.isCard) &&
+        !attackInfo.fromArsenal && !attackInfo.fromBanished
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished
       playedAttackNames := if (s.obj? layerId).any (·.kind.isCard) then
@@ -1165,6 +1184,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         decide (minimum ≤ newLink.effectCostBanished.countP (cardFaceMatches filter))
       | .static_ (some .precedingAttackHit) .self_ (.addPower (.const _)) => prevLinks.head?.any (·.hit)
       | .static_ (some .playedFromBanished) .self_ _ => newLink.playedFromBanished
+      | .static_ (some .attackEnteredOutsideHandOrArsenal) .self_ (.addPower (.const _)) =>
+        s3.attackEnteredOutsideHandOrArsenal atkId
       | .static_ (some (.chargedColorForPlay color)) .self_ _ => newLink.chargedColor == some color
       | .static_ (some (.precedingAttackHasSupertype supertype)) .self_ _ =>
         s3.precedingAttackHasSupertype atkId supertype

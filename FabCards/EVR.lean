@@ -375,9 +375,22 @@ def EVR_088_R : CardDef := { WTR.draftCard EVR_088_R_meta [
       body := .prim (.revealAndDiscardHand .defendingHero { excludeTypes := [.action] } false) } ]
   with status := .full }
 
+/-- Veiled Intentions, red. -/
+def EVR_150_R : CardDef :=
+  { WTR.illusionistAttackPreparation EVR_150_R_meta (.addPower (.const 4)) (some (.prim (.draw .controller (.const 1)))) with status := .full }
+
+/-- Veiled Intentions, yellow. -/
+def EVR_151_Y : CardDef :=
+  { WTR.illusionistAttackPreparation EVR_151_Y_meta (.addPower (.const 3)) (some (.prim (.draw .controller (.const 1)))) with status := .full }
+
+/-- Veiled Intentions, blue. -/
+def EVR_152_B : CardDef :=
+  { WTR.illusionistAttackPreparation EVR_152_B_meta (.addPower (.const 2)) (some (.prim (.draw .controller (.const 1)))) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_150_R, EVR_151_Y, EVR_152_B,
   EVR_088_R,
   EVR_060_R, EVR_061_Y, EVR_062_B,
   EVR_066_R,EVR_067_Y,EVR_068_B,EVR_164_R,EVR_165_Y,EVR_166_B,EVR_170_R,EVR_171_Y,EVR_172_B,

@@ -673,11 +673,67 @@ def MPA_032_B : CardDef :=
 /-- Remember the Mists inspects the hit hero's hand and gives them a timed banished play permission. -/
 def MPA_026_B : CardDef := { WTR.draftCard MPA_026_B_meta [
     .triggered .onHitHero false none none { body := .prim (.inspectAndBanishFromHand .defendingHero) },
-    .static_ (some .playedFromBanished) .self_ (.addPower (.const 2)) ]
+    .static_ (some .attackEnteredOutsideHandOrArsenal) .self_ (.addPower (.const 2)) ]
   with status := .full }
+
+/-- Plaguewarden's Wraps recover for two Silver and grant an Assassin attack a Disease transfer on hero hit. -/
+def MPA_011 : CardDef :=
+  let give := Effect.prim (.transferPermanent .controller .defendingHero { subtypes := [.disease] })
+  { WTR.draftCard MPA_011_meta [silverRecovery,
+      .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+        body := .grant (.obj (.slot 0)) (.grantTrigger .onHitHero none give) .thisChainLink } ]
+    with status := .full }
+
+/-- Bribe the Guards spends a controlled Silver to weaken a defender on its own link (CR 7.0.5). -/
+def MPA_017_B : CardDef :=
+  let silver : CardFilter := { types := [.token], nameIn := ["Silver"] }
+  { WTR.draftCard MPA_017_B_meta [
+      .activated .instant false {} [{ cost := .destroyPermanent silver 1 }] none false {
+        targets := [{ kind := .cardDefendingSource }]
+        body := .grant (.obj (.slot 0)) (.addDefense (.const (-1))) .thisCombatChain } ]
+    with status := .full }
+
+/-- Tailored Targeting records the named card and checks its Contract on each actual banish. -/
+def MPA_029_R : CardDef := { WTR.draftCard MPA_029_R_meta [
+    .triggered .onAttack false none none { body := .prim (.nameCardForChain) },
+    .triggered (.onCompleteBanishContract .chosenCardName) false none none {
+      body := .prim (.createToken .controller EVR.EVR_195.id 1) },
+    .triggered .onHeroHitOnSourceLink false none none {
+      body := .prim (.banishThroughFirstOtherName .defendingHero) } ] with status := .full }
+
+/-- Isolation Vestment discounts only Assassin attack actions paid toward an infected hero. -/
+def AMO_004 : CardDef :=
+  let filter : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .assassin] }
+  { WTR.draftCard AMO_004_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .grant (.player .controller) (.discountPlayAttackingInfectedHero filter 1) .thisTurn } ]
+    with status := .full }
+
+/-- Prey on Insecurity pays a hand card and itself to strengthen another Stealth attack. -/
+def MPA_024_R : CardDef := { WTR.draftCard MPA_024_R_meta [
+    .activated .attackReaction false {}
+      [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }] none false {
+        targets := [{ kind := .otherAttackOnChainOrQueue, filter := { keywords := [.stealth] } }]
+        body := .grant (.obj (.slot 0)) (.addPower (.const 3)) .thisCombatChain } ]
+  with status := .full }
+
+/-- Surgical Gloves pay by curing the attacking opponent's Disease and break during the End Phase. -/
+def AMO_005 : CardDef := { WTR.draftCard AMO_005_meta [
+    .activated .instant false {} [{ cost := .cureOpposingDisease }] none false {
+      targets := [{ kind := .otherAttackOnChainOrQueue }]
+      body := .seqL [
+        .grant (.obj (.slot 0)) (.addPower (.const (-1))) .thisCombatChain,
+        .prim .destroySelfAtEndPhase ] } ] with status := .full }
 
 /-- Mastery Pack Assassin cards with native effects. -/
 def overrides : List CardDef := [
+  AMO_005,
+  MPA_024_R,
+  AMO_004,
+  MPA_029_R,
+  MPA_017_B,
+  MPA_011,
   MPA_026_B,
   MPA_032_B,
   MPA_019_Y, MPA_021_B, MPA_023_R, MPA_028_R,

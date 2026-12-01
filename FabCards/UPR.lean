@@ -408,9 +408,32 @@ def UPR_088_R : CardDef :=
   { WTR.draftCard UPR_088_R_meta [] (some {
       body := .grant (.nextAttacks attack 4) (.addPower (.const 1)) .thisTurn }) with status := .full }
 
+/-- Transmogrify, red. -/
+def UPR_155_R : CardDef :=
+  { WTR.illusionistAttackPreparation UPR_155_R_meta (.nextPlayedCardBasePower 8) with status := .full }
+
+/-- Transmogrify, yellow. -/
+def UPR_156_Y : CardDef :=
+  { WTR.illusionistAttackPreparation UPR_156_Y_meta (.nextPlayedCardBasePower 7) with status := .full }
+
+/-- Transmogrify, blue. -/
+def UPR_157_B : CardDef :=
+  { WTR.illusionistAttackPreparation UPR_157_B_meta (.nextPlayedCardBasePower 6) with status := .full }
+
+/-- Waning Moon reads the activating player's turn at resolution and damages the declared hero. -/
+def UPR_165 : CardDef :=
+  let bolt (amount : Nat) := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const (Int.ofNat amount)))
+  { WTR.draftCard UPR_165_meta [
+      .activated .instant true { resources := 2 } [] (some .nonAttackActionPlayedThisTurn) false {
+        targets := [{ kind := .hero }]
+        body := .ifThen .opposingTurn (bolt 3) (bolt 2) } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_165,
+  UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
   UPR_001, UPR_002, UPR_003,

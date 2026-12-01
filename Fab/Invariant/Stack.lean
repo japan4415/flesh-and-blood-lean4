@@ -134,37 +134,41 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
     (hgrave : (s.layerMeta.get? layerId.n).bind (·.graveyardCost) = none)
     (husurp : usurpPaymentFrame? s p layerId = none)
     (hfusion : s.fusionRequirementForPlay layerId = none)
-    (hpay : (s.poolOf p).canPay cost) (hhand : cardPlayHandCost? s layerId = none)
+    (hpay : (s.poolOf p).canPay (attackRecipientPaymentCost s p layerId cost)) (hhand : cardPlayHandCost? s layerId = none)
     (hdiscard : cardPlayRandomDiscardCost s layerId = 0)
     (hbanish : (s.cardDefOf? layerId).bind randomBanishPlayCost? = none) :
+    let payable := attackRecipientPaymentCost s p layerId cost
     ∃ s' es, microStep s = some (s', es) ∧
       (s'.pending = .priority p 0 :: rest ∨ s'.pending = .flushTriggers :: .priority p 0 :: rest) ∧
       s'.playRollback = none ∧
-      (s'.poolOf p).actionPoints + cost.actionPoints = (s.poolOf p).actionPoints ∧
-      (s'.poolOf p).totalEnergy + (cost.resources + cost.chi) = (s.poolOf p).totalEnergy := by
-  have hsp : ∃ pool', (s.poolOf p).spend cost (cost.resources - (s.poolOf p).resources) = some pool' := by
+      (s'.poolOf p).actionPoints + payable.actionPoints = (s.poolOf p).actionPoints ∧
+      (s'.poolOf p).totalEnergy + (payable.resources + payable.chi) = (s.poolOf p).totalEnergy := by
+  let payable := attackRecipientPaymentCost s p layerId cost
+  have hsp : ∃ pool', (s.poolOf p).spend payable (payable.resources - (s.poolOf p).resources) = some pool' := by
+    change (s.poolOf p).canPay payable at hpay
     unfold AssetPool.canPay at hpay
-    refine ⟨{ actionPoints := (s.poolOf p).actionPoints - cost.actionPoints
-              resources := (s.poolOf p).resources - (cost.resources - (cost.resources - (s.poolOf p).resources))
-              chi := (s.poolOf p).chi - (cost.chi + (cost.resources - (s.poolOf p).resources)) }, ?_⟩
+    refine ⟨{ actionPoints := (s.poolOf p).actionPoints - payable.actionPoints
+              resources := (s.poolOf p).resources - (payable.resources - (payable.resources - (s.poolOf p).resources))
+              chi := (s.poolOf p).chi - (payable.chi + (payable.resources - (s.poolOf p).resources)) }, ?_⟩
     unfold AssetPool.spend
     dsimp only
-    have hcond : cost.actionPoints ≤ (s.poolOf p).actionPoints ∧
-        cost.resources - (s.poolOf p).resources ≤ cost.resources ∧
-        cost.chi + (cost.resources - (s.poolOf p).resources) ≤ (s.poolOf p).chi ∧
-        cost.resources - (cost.resources - (s.poolOf p).resources) ≤ (s.poolOf p).resources := by
+    have hcond : payable.actionPoints ≤ (s.poolOf p).actionPoints ∧
+        payable.resources - (s.poolOf p).resources ≤ payable.resources ∧
+        payable.chi + (payable.resources - (s.poolOf p).resources) ≤ (s.poolOf p).chi ∧
+        payable.resources - (payable.resources - (s.poolOf p).resources) ≤ (s.poolOf p).resources := by
       omega
     simp only [hcond, and_self, ite_true]
   obtain ⟨pool', hpool'⟩ := hsp
   have hacc := AssetPool.spend_accounting hpool'
-  have hspend : spendAssetCost s p cost = some (s.setPool p pool') := by
+  have hspend : spendAssetCost s p payable = some (s.setPool p pool') := by
     unfold spendAssetCost
     dsimp only
     rw [hpool']
   unfold microStep
   rw [hp]
   dsimp only
-  rw [hspend]
+  rw [show spendAssetCost s p (attackRecipientPaymentCost s p layerId cost) =
+      some (s.setPool p pool') from hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     exact husurp
   simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hfusion, ↓reduceIte]
@@ -185,15 +189,15 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
         (if paid.1.pendingTriggers.isEmpty then [] else [.flushTriggers]) ++ (.priority p 0 :: rest) at pending
       rw [pending]
       exact hpriority paid.1.pendingTriggers.isEmpty
-    · exact (congrArg (fun pool => pool.actionPoints + cost.actionPoints) hpaidPool).trans hacc.1
-    · exact (congrArg (fun pool => pool.totalEnergy + (cost.resources + cost.chi)) hpaidPool).trans hacc.2
+    · exact (congrArg (fun pool => pool.actionPoints + payable.actionPoints) hpaidPool).trans hacc.1
+    · exact (congrArg (fun pool => pool.totalEnergy + (payable.resources + payable.chi)) hpaidPool).trans hacc.2
   · refine ⟨_, [], rfl, ?_, rfl, ?_, ?_⟩
     · rw [finishPaidPlay_pending]
       exact hpriority _
-    · change ((s.setPool p pool').poolOf p).actionPoints + cost.actionPoints = _
+    · change ((s.setPool p pool').poolOf p).actionPoints + payable.actionPoints = _
       rw [GameState.poolOf_setPool_self]
       exact hacc.1
-    · change ((s.setPool p pool').poolOf p).totalEnergy + (cost.resources + cost.chi) = _
+    · change ((s.setPool p pool').poolOf p).totalEnergy + (payable.resources + payable.chi) = _
       rw [GameState.poolOf_setPool_self]
       exact hacc.2
 
@@ -273,8 +277,9 @@ to the exact pre-play board state `s0` (CR 5.1.1). -/
 theorem playPayCost_unpayable_restores_exact {s0 s : GameState} {p : PlayerId} {layerId : ObjId}
     {fromArsenal : Bool} {modeIdx : Option Nat} {cost : AssetCost} {rest : List Frame}
     (hp : s.pending = .playPayCost p layerId fromArsenal modeIdx cost :: rest)
-    (hnsp : spendAssetCost s p cost = none)
-    (hnpitch : canPitchForCost s p cost (paymentSource? s layerId) = false)
+    (hnsp : spendAssetCost s p (attackRecipientPaymentCost s p layerId cost) = none)
+    (hnpitch : canPitchForCost s p (attackRecipientPaymentCost s p layerId cost)
+      (paymentSource? s p layerId) = false)
     (hrb : s.playRollback = some s0.snapshot)
     (h0rb : s0.playRollback = none)
     (hcfg : s.config = s0.config) (hcards : s.cards = s0.cards)

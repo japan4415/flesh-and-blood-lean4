@@ -100,6 +100,8 @@ structure ChainLink where
   attackSource : Option ObjId := none
   /-- Arena zone occupied by the source before it entered the chain (CR 7.7.5). -/
   attackSourceOrigin : Option Zone := none
+  /-- Whether this exact attacking object was played from hand (CR 5.1). -/
+  playedFromHand : Bool := false
   /-- Whether the attacking card was played from arsenal (CR 5.1, 7.2). -/
   playedFromArsenal : Bool := false
   /-- Whether the attack action card was played from banishment. -/

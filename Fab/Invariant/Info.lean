@@ -215,6 +215,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- The observer's own reserved activation selections remain their private information. -/
+  ownReservedActivationCard : selectedActivationBottomCard s1 p = selectedActivationBottomCard s2 p
   /-- Same publicly declared filters for optional discard costs. -/
   optionalDiscardForPlay : s1.optionalDiscardForPlay = s2.optionalDiscardForPlay
   /-- Same multi-talent reveal declaration for all announced layers. -/
@@ -268,6 +270,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   banishedSixPowerThisTurn : s1.banishedSixPowerThisTurn = s2.banishedSixPowerThisTurn
   /-- Six-power discards have been revealed as public discard events. -/
   discardedSixPowerThisTurn : s1.discardedSixPowerThisTurn = s2.discardedSixPowerThisTurn
+  /-- Actual item destructions are public information. -/
+  itemsDestroyedThisTurn : s1.itemsDestroyedThisTurn = s2.itemsDestroyedThisTurn
   /-- Pitched card faces have already been made public. -/
   pitchedCardFacesThisTurn : s1.pitchedCardFacesThisTurn = s2.pitchedCardFacesThisTurn
   /-- Same heroes have the public Marked condition. -/
@@ -488,10 +492,11 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.combat, h.visibleZones .stack rfl, habj, hface, h.activeEffects]
     delta GameState.conditionalSelfStaticEffects
     rw [hcontrolled, h.controlledChainLinkCount_eq, h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat, h.nonAttackActionsThisTurn,
-      h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
+      h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
       h.playedCardFromBanished, h.chargedColorForCard, h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn, hpreceding,
       h.visibleZones .stack rfl, h.visibleZones .combatChain rfl]
     simp only [hpitch, hface, GameState.playedInstantCardOnLink, h.combat,
+      GameState.attackEnteredOutsideHandOrArsenal, h.playedCardFromBanished,
       h.effectCostBanishedForCard, GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn,
       GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn,
       isPlayerMarked, h.markedPlayers, h.intimidatedOpponentsThisTurn,
@@ -609,7 +614,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, hb, hobj, hface,
-      h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq]
+      h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn]
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
   have hdom (link : ChainLink) : linkHasKeyword s1 link .dominate = linkHasKeyword s2 link .dominate :=
@@ -727,13 +732,33 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hchain := h.visibleZones .combatChain rfl
+  have hstack := h.visibleZones .stack rfl
+  have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have htargetDefender (source target : ObjId) (filter : CardFilter) :
+      matchingDefenderOnAttack s1 source target filter =
+        matchingDefenderOnAttack s2 source target filter := by
+    simp only [matchingDefenderOnAttack, hchain, h.combat, hobjects, hfaces, h.characteristics_eq]
+  have hisAttack (id : ObjId) : isAttackLayer s1 id = isAttackLayer s2 id := by
+    simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
+  have hattackTarget (id : ObjId) (filter : CardFilter) :
+      matchesAttackOnChainOrQueue s1 id filter = matchesAttackOnChainOrQueue s2 id filter := by
+    simp only [matchesAttackOnChainOrQueue, hstack, hchain, h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq]
+  have hattackOwner : declaredAttackController? s1 = declaredAttackController? s2 := by
+    funext id
+    simp only [declaredAttackController?, h.combat, hstack, hisAttack, hobjects]
+  have hcures : cureCandidates s1 p .opposing = cureCandidates s2 p .opposing := by
+    have hvisible (q : PlayerId) := h.visibleZones (.player q .permanent) rfl
+    simp only [cureCandidates, h.turnOrder, hvisible, hobjects, h.characteristics_eq]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq,
-      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id, hheroTarget, hbanishedTarget]
+      htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
+      hheroTarget, hbanishedTarget, htargetDefender, hattackTarget]
   have hresolution (effect : EffectDef) (target : Option ObjId) :
       activationResolution? s1 p effect target = activationResolution? s2 p effect target := by
     unfold activationResolution?
@@ -826,11 +851,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       funext object
       simp only [canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects]
     simp only [hresolution, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
-      hhero, htaps]
+      hhero, htaps, hattackOwner, hcures]
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
-  simp only [hz, hsources, habilities, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets, hbanished]
+  simp only [hz, hsources, habilities, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets, hbanished, hchain]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -983,8 +1008,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             by_cases hqp : q = p
             · subst hqp
               have hpitch : paymentPitchableCards s1 q layerId = paymentPitchableCards s2 q layerId := by
-                have hsource : paymentSource? s1 layerId = paymentSource? s2 layerId := by
-                  simp only [paymentSource?, GameState.obj?, h.objects]
+                have hsource : paymentSource? s1 q layerId = paymentSource? s2 q layerId := by
+                  simp only [paymentSource?, h.ownReservedActivationCard, GameState.obj?, h.objects]
                 have hcard : canPitchPaymentCard s1 q layerId = canPitchPaymentCard s2 q layerId := by
                   funext id
                   have hface : s1.objectFace? = s2.objectFace? :=
@@ -1034,6 +1059,10 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 funext id
                 cases cost with
                 | putOnDeck _ | charge => simp [canPickHandCostCard, hh]
+                | bottomForActivation _ =>
+                  have hpitch : canPitchCard s1 q = canPitchCard s2 q := funext h.canPitchCard_eq
+                  simp only [canPickHandCostCard, hh, canPitchForCost, GameState.poolOf, h.pools,
+                    pitchableCards, hpitch] <;> rfl
                 | reveal filter | discard filter =>
                   simp [canPickHandCostCard, revealCostCard?, hh,
                     (h.cardDef_face id).1, (h.cardDef_face id).2]
@@ -1127,9 +1156,9 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
-      optionalRevealForPlay := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
+      optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       effectCostBanishedForCard := rfl,
       stackPlayFromArsenal := by
         funext id
@@ -1201,9 +1230,9 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       tournament := rfl, chargedThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
-      discardedSixPowerThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
+      discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
-      optionalRevealForPlay := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
+      optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       effectCostBanishedForCard := rfl,
       stackPlayFromArsenal := by
         funext id

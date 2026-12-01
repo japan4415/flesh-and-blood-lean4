@@ -392,8 +392,15 @@ def SEA_186 : CardDef := { WTR.draftCard SEA_186_meta [
         body := .grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn } ]
     with status := .full }
 
+/-- On a hero hit, Undercover Acquisition steals one of that hero's items. -/
+def SEA_249_R : CardDef := { WTR.draftCard SEA_249_R_meta [
+    .triggered .onHitHero false none none {
+      body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item] }) } ]
+  with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_249_R,
   SEA_056_B, SEA_057_B, SEA_058_B, SEA_183, SEA_186,
   SEA_180, SEA_241_R, SEA_242_Y, SEA_243_B,
   SEA_049_B,

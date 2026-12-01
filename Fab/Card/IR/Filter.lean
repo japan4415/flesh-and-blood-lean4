@@ -198,6 +198,10 @@ inductive TargetKind where
   | equipment (p : PlayerRef)
   /-- A defending card on the current chain link. -/
   | defendingCard
+  /-- A card defending an attack from this ability's source, even on an earlier link (CR 7.0.5). -/
+  | cardDefendingSource (source : Option ObjId := none)
+  /-- Another attack on a combat-chain link or in the queue. -/
+  | otherAttackOnChainOrQueue (source : Option ObjId := none)
   /-- A card in a specific player's zone (e.g., graveyard for Lord of Wind / Remembrance). -/
   | cardInZone (p : PlayerRef) (z : ZoneRef)
   /-- A public living card in the arena, with an optional opposing-controller restriction (CR 1.8.5). -/
@@ -458,6 +462,8 @@ inductive Condition where
   | banishedSixPowerThisTurn
   /-- The controller discarded a card with at least six power this turn (CR 3.10). -/
   | discardedSixPowerThisTurn
+  /-- The controller controlled an item when a rule actually destroyed it this turn. -/
+  | itemDestroyedThisTurn
   /-- The controller pitched a card matching the filter during this turn (CR 1.14.3). -/
   | pitchedMatchingThisTurn (filter : CardFilter)
   /-- A matching card was actually pitched to pay the source layer (CR 5.1.7). -/
@@ -466,6 +472,8 @@ inductive Condition where
   | beatenChestThisTurn
   /-- Source card was played from the banished zone (MON: Shadow / Chane). -/
   | playedFromBanished
+  /-- The attack was played outside hand and arsenal or put directly on the chain (CR 7.1.1). -/
+  | attackEnteredOutsideHandOrArsenal
   /-- Conjunction of two conditions. -/
   | and_ (a b : Condition)
   /-- Disjunction of two conditions. -/

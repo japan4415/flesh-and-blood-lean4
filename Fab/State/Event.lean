@@ -21,6 +21,8 @@ inductive Event where
   | moved (oldId newId : ObjId) (src dst : Zone)
   /-- A destroy instruction succeeded on this object, identified before it left its zone (CR 8.5.4). -/
   | destroyed (source : ObjId)
+  /-- A public permanent changed controller without leaving the arena (CR 8.5.35). -/
+  | changedControl (id : ObjId) (previous next : PlayerId)
   /-- An effect produced a new card in the specified destination (CR 8.5.40). -/
   | cardCreated (creator owner : PlayerId) (object : ObjId) (card : CardId) (zone : Zone)
   /-- Player `player` drew object `obj` from deck to hand (CR 4.1.6, 4.4.3f). -/
@@ -55,12 +57,16 @@ inductive Event where
   | targetedAttack (layer target : ObjId)
   /-- The given layer declared a weapon permanent as a target (CR 5.1.4a). -/
   | targetedWeapon (layer target : ObjId)
+  /-- The given activated layer declared a defending card as a target (CR 5.2.2b). -/
+  | targetedDefendingCard (layer target : ObjId)
   /-- The given triggered layer declared an equipment as a target (CR 6.6.6a). -/
   | targetedEquipment (layer target : ObjId)
   /-- The given triggered layer declared a graveyard card as a target (CR 6.6.6a). -/
   | targetedGraveyardCard (layer target : ObjId)
   /-- `amount` damage of kind `kind` (physical or arcane) was dealt to `target`. -/
   | damageDealt (target : PlayerId) (kind : DamageKind) (amount : Nat)
+  /-- Independent hit event produced by an effect for a hero on this attack's active link. -/
+  | heroHitOnLink (attacker target : PlayerId) (attack : ObjId)
   /-- Player `player` gained `amount` life. -/
   | lifeGained (player : PlayerId) (amount : Nat)
   /-- Player `player` lost `amount` life. -/

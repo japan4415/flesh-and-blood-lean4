@@ -584,9 +584,23 @@ def SUP_095_R : CardDef := { WTR.draftCard SUP_095_R_meta [] (some {
       .grant (.nextAttack .any) (.addPower (.const 5)) .thisTurn,
       .prim (.intimidate (.ownerOfSlot 0)) ] }) with status := .full }
 
+/-- Steal Victory acquires an aura token from the attacking hero when it defends. -/
+def SUP_069_B : CardDef := { WTR.draftCard SUP_069_B_meta [
+    .triggered .onDefend false none none {
+      body := .prim (.transferPermanent .attackingHero .controller { types := [.token], subtypes := [.aura] }) } ]
+  with status := .full }
+
+/-- Gang Robbery steals an aura token and benefits from its controller's current aura count. -/
+def SUP_085_Y : CardDef := { WTR.draftCard SUP_085_Y_meta [
+    .triggered .onAttackHero false none none {
+      body := .prim (.transferPermanent .defendingHero .controller { types := [.token], subtypes := [.aura] }) },
+    .static_ (some (.controlledPermanentCountGe { subtypes := [.aura] } 3)) .self_ (.addPower (.const 3)) ]
+  with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_069_B, SUP_085_Y,
   SUP_086_R, SUP_095_R,
   SUP_141_R, SUP_184_R,
   SUP_220_R,

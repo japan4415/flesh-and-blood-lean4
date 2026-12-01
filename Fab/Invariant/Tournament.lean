@@ -739,12 +739,29 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact destroySelectedCostPermanents_ttr (s' := destroyed) paid
 
-set_option maxHeartbeats 1200000 in
+private theorem payActivationBottom_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (h : payActivationBottom s p layerId payment = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payActivationBottom at h
+  split at h
+  · cases h
+    exact ⟨rfl, rfl, rfl⟩
+  · obtain ⟨id, _, h⟩ := Option.bind_eq_some_iff.mp h
+    dsimp only at h
+    split at h
+    · cases h
+    · obtain ⟨⟨moved, current⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      exact moveObj_turn_tournament_result hm
+
+set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {payment : ActivationPayment} {rest : List Frame} {es : List Event}
     (h : finishPaidActivation s p layerId payment rest = some (s', es)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold finishPaidActivation at h
+  obtain ⟨⟨handPaid, handEvents⟩, hhand, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
@@ -760,8 +777,9 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     else paid.activatedThisTurn
   let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
   let base := { activated with activatedThisTurn := uses }
+  have hand := payActivationBottom_ttr hhand
   have fields : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
-    ⟨ht'.trans ht, htn'.trans htn, hr'.trans hr⟩
+    ⟨ht'.trans (ht.trans hand.1), htn'.trans (htn.trans hand.2.1), hr'.trans (hr.trans hand.2.2)⟩
   have finished (state : GameState) (next : List Frame) :
       let done := finishPaidPlay state p layerId false none next
       done.turn = state.turn ∧ done.tournament = state.tournament ∧ done.result = state.result := by
@@ -1111,9 +1129,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
   · -- playPayCost
-    split at h
-    · rename_i s1 hsp
-      have hs1 := spendAssetCost_ttr hsp
+    rename_i p layerId _ _ cost _ _
+    dsimp only at h
+    generalize hspend : spendAssetCost s p (attackRecipientPaymentCost s p layerId cost) = outcome at h
+    cases outcome with
+    | some s1 =>
+      have hs1 := spendAssetCost_ttr hspend
       dsimp only at h
       split at h
       · obtain ⟨ht, htn, hr⟩ := finishBoostedPlay_ttr (Option.some.inj h)
@@ -1188,7 +1209,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                         · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
                           unfold rollbackPlay
                           cases s.playRollback <;> exact timeLimitBounded_of_eq hb rfl rfl id
-    · split at h
+    | none =>
+      dsimp only at h
+      split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
@@ -1200,13 +1223,19 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     obtain ⟨ht, htn, hr⟩ := advanceArcaneDamage_ttr _ _ _ _ _ _ _
     exact timeLimitBounded_of_eq hb ht htn hr
   · -- payRandomDiscard
-    rename_i p _ _ _ count _ _
+    rename_i p layerId fromArsenal modeIdx count rest _
     let ids := (s.zone (.player p .hand)).take count
     have hinv := discardManyObjs_ttr p ids s
     dsimp only at h
     generalize discardManyObjs s p ids = paid at h hinv
     rcases paid with ⟨paidState, events⟩
-    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+    let discarded := events.reverse.findSome? fun
+      | .discarded _ id => paidState.objectFace? id
+      | _ => none
+    let queued := queueRuleEventTriggers paidState events
+    have finished : finishPaidPlay queued p layerId fromArsenal modeIdx rest discarded = s' :=
+      congrArg Prod.fst (Option.some.inj h)
+    rw [← finished]
     exact timeLimitBounded_of_eq hb hinv.1 hinv.2.1 (fun hr => hinv.2.2 ▸ hr)
   · -- payRandomBanish
     rename_i p layerId fromArsenal modeIdx count fromHand rest _
@@ -1399,13 +1428,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                   (linkDamageBeforePrevention s link) (preventable := linkDamagePreventable s link) with
               | mk settled events =>
                 rw [hd] at h httr
-                simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-                obtain ⟨ht, htn, hr⟩ := httr
                 let queued := queueArenaDepartures s settled events
-                obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId
-                  ((events.reverse.findSome? fun
-                    | .damageDealt _ .physical n => some n
-                    | _ => none).getD 0) rest
+                let amount := (events.reverse.findSome? fun
+                  | .damageDealt _ .physical n => some n
+                  | _ => none).getD 0
+                have finished : finishCombatDamage queued atkId amount rest = s' :=
+                  congrArg Prod.fst (Option.some.inj h)
+                rw [← finished]
+                obtain ⟨ht, htn, hr⟩ := httr
+                obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
                 exact timeLimitBounded_of_eq hb (ht'.trans ht) (htn'.trans htn) (hr ∘ hr')
   · -- combatStep .resolution
     dsimp only at h
@@ -1519,6 +1550,10 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     (h : paySelectedHandCardCost s p layerId id fromArsenal modeIdx cost rest = some (s', es)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   cases cost with
+  | bottomForActivation _ =>
+    unfold paySelectedHandCardCost at h
+    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+    exact ⟨rfl, rfl, rfl⟩
   | putOnDeck position =>
     unfold paySelectedHandCardCost at h
     cases hm : moveObj s id (.player p .deck) position false with

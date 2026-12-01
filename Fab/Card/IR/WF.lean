@@ -89,6 +89,8 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 /-- Check whether a `Prim` stays within `numSlots`, `env`, and `hasX`. -/
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
   | .restrictNamedCard name => name.all fun value => !value.isEmpty
+  | .nameCardForChain name => name.isNone
+  | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
   | .banishNamedDeckTop _ _ (some _) => false
   | .revealDeckTopForKeyword _ _ | .revealDeckTopForNextAttack _ _ => true
@@ -96,6 +98,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .weaponAttack | .allyAttack => true
   | .sharpen target => target.wfBool numSlots env
   | .sharpenControlled _ => true
+  | .destroySelfAtEndPhase => true
+  | .transferPermanent previous next _ _ chosen =>
+    previous.wfBool numSlots && next.wfBool numSlots && chosen.isNone
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
@@ -268,6 +273,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantTrigger _ cond body =>
     (match cond with | none => true | some c => c.wfBool numSlots) &&
     body.wfBool numSlots env hasX
+  | .modifyMatchingDefendersDefense _ _ | .nextPlayedCardBasePower _ => true
+  | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities => true
   | .cantGainGoAgain | .limitActions _ => true

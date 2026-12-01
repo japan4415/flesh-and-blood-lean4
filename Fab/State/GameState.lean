@@ -57,6 +57,10 @@ structure ActivationPayment where
   banishHandSource : Bool := false
   /-- Controlled permanents required to pay for this activation. -/
   destroyPermanents : Option (CardFilter × Nat) := none
+  /-- If present, the required permanent destruction is a Cure of this opponent's Disease. -/
+  cureController : Option PlayerId := none
+  /-- This activation also requires putting a card from hand on the bottom of its owner's deck. -/
+  bottomHandCard : Bool := false
 deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
@@ -87,6 +91,8 @@ structure LayerInfo where
   activationGraveyardTargets : List (TargetSpec × ObjId) := []
   /-- Activation awaiting the payment of assets and effect-costs (CR 5.2.2b). -/
   activationPayment : Option ActivationPayment := none
+  /-- The chosen hand card reserved for the activation's bottom-deck cost. -/
+  activationBottomCard : Option ObjId := none
   /-- Whether to include the optional resources when paying for this layer (CR 5.1.5). -/
   payAdditionalResources : Bool := false
   /-- The controller declared the hand-to-deck alternative to base resource payment (CR 5.1.3c). -/
@@ -232,6 +238,8 @@ structure BoardSnapshot where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Controllers of items the rules destroyed during this turn. -/
+  itemsDestroyedThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -354,6 +362,8 @@ structure GameState where
   banishedSixPowerThisTurn : List PlayerId := []
   /-- Players who discarded a card with at least six power this turn (CR 3.10). -/
   discardedSixPowerThisTurn : List PlayerId := []
+  /-- Controllers of items the rules destroyed during this turn. -/
+  itemsDestroyedThisTurn : List PlayerId := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -774,6 +784,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
+    itemsDestroyedThisTurn := s.itemsDestroyedThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
@@ -828,6 +839,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
+    itemsDestroyedThisTurn := snap.itemsDestroyedThisTurn
     intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn
@@ -911,6 +923,12 @@ def playedCardFromBanished (s : GameState) (id : ObjId) : Bool :=
   ((s.zone .stack).contains id && (s.layerMeta.get? id.n).any (·.fromBanished)) ||
     s.combat.any (fun chain => chain.links.any (fun link =>
       link.attack == some id && link.playedFromBanished))
+
+/-- An attack qualifies when neither hand nor arsenal was the origin of its play. -/
+def attackEnteredOutsideHandOrArsenal (s : GameState) (id : ObjId) : Bool :=
+  s.playedCardFromBanished id || s.combat.any fun chain => chain.links.any fun link =>
+    link.attack == some id && link.attackSource.isNone &&
+      !link.playedFromHand && !link.playedFromArsenal
 
 /-- The public face discarded as an additional cost of this card, on the stack or chain. -/
 def discardedCardForPlay (s : GameState) (id : ObjId) : Option CardFace :=
@@ -1052,6 +1070,8 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (Condition.auraActivityThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .playedFromBanished) .self_ (.addPower (.const amount)) =>
       some (Condition.playedFromBanished, EffectOp.addPower amount)
+    | .static_ (some .attackEnteredOutsideHandOrArsenal) .self_ (.addPower (.const amount)) =>
+      some (Condition.attackEnteredOutsideHandOrArsenal, EffectOp.addPower amount)
     | .static_ (some .playedFromBanished) .self_ (.grantKeyword keyword) =>
       some (Condition.playedFromBanished, EffectOp.grantKeyword keyword)
     | .static_ (some .cardEnteredBanishedThisTurn) .self_ (.grantKeyword keyword) =>
@@ -1125,6 +1145,10 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
       some (condition, EffectOp.addPower amount)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
       some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
+    | .static_ (some .itemDestroyedThisTurn) .self_ (.grantKeyword keyword) =>
+      some (Condition.itemDestroyedThisTurn, EffectOp.grantKeyword keyword)
+    | .static_ (some .itemDestroyedThisTurn) .self_ (.addPower (.const amount)) =>
+      some (Condition.itemDestroyedThisTurn, EffectOp.addPower amount)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.grantKeyword keyword) =>
       some (Condition.discardedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .discardedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
@@ -1170,6 +1194,7 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
             s.auraActivityThisTurn.contains base.controller && !base.types.contains .weapon &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .playedFromBanished => s.playedCardFromBanished id
+          | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
           | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
           | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
           | .controlledChainLinksGe supertype minimum =>
@@ -1226,6 +1251,9 @@ def conditionalSelfStaticEffects (s : GameState) (id : ObjId) (obj : Object)
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .intimidatedOpponentThisTurn =>
             s.intimidatedOpponentsThisTurn.contains base.controller &&
+              ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+          | .itemDestroyedThisTurn =>
+            s.itemsDestroyedThisTurn.contains base.controller &&
               ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
           | .discardedSixPowerThisTurn =>
             base.types.contains .action && s.discardedSixPowerThisTurn.contains base.controller &&

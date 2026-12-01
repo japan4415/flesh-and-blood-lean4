@@ -285,8 +285,58 @@ def EVO_226_Y : CardDef := { quickfire EVO_226_Y_meta 3 with status := .full }
 /-- Quickfire, blue. -/
 def EVO_227_B : CardDef := { quickfire EVO_227_B_meta 2 with status := .full }
 
+/-- Galvanize an item on defense. On attack, apply this modifier after a controlled item is destroyed. -/
+def itemDestructionAttack (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onDefend false none none { body := .prim (.galvanize (.defense 2)) },
+    .static_ (some .itemDestroyedThisTurn) .self_ modifier ]
+
+/-- Action cards defending Ratchet Up lose one defense after its controller's item is destroyed. -/
+def ratchet : ContinuousMod := .modifyMatchingDefendersDefense { types := [.action] } (-1)
+
+/-- Ratchet Up, red. -/
+def EVO_105_R : CardDef :=
+  { itemDestructionAttack EVO_105_R_meta ratchet with status := .full }
+
+/-- Ratchet Up, yellow. -/
+def EVO_106_Y : CardDef :=
+  { itemDestructionAttack EVO_106_Y_meta ratchet with status := .full }
+
+/-- Ratchet Up, blue. -/
+def EVO_107_B : CardDef :=
+  { itemDestructionAttack EVO_107_B_meta ratchet with status := .full }
+
+/-- Soup Up, red. -/
+def EVO_111_R : CardDef :=
+  { itemDestructionAttack EVO_111_R_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Soup Up, yellow. -/
+def EVO_112_Y : CardDef :=
+  { itemDestructionAttack EVO_112_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Soup Up, blue. -/
+def EVO_113_B : CardDef :=
+  { itemDestructionAttack EVO_113_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Torque Tuned, red. -/
+def EVO_114_R : CardDef :=
+  { itemDestructionAttack EVO_114_R_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Torque Tuned, yellow. -/
+def EVO_115_Y : CardDef :=
+  { itemDestructionAttack EVO_115_Y_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Torque Tuned, blue. -/
+def EVO_116_B : CardDef :=
+  { itemDestructionAttack EVO_116_B_meta (.grantKeyword .overpower) with status := .full }
+
+/-- Steel Street Hoons, blue. -/
+def EVO_141_B : CardDef :=
+  { itemDestructionAttack EVO_141_B_meta (.addPower (.const 2)) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_105_R, EVO_106_Y, EVO_107_B, EVO_111_R, EVO_112_Y, EVO_113_B, EVO_114_R, EVO_115_Y, EVO_116_B, EVO_141_B,
   EVO_065_Y, EVO_225_R, EVO_226_Y, EVO_227_B,
   EVO_142_R,
   EVO_231_R, EVO_232_Y, EVO_233_B,

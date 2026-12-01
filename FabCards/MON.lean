@@ -715,9 +715,59 @@ def MON_032_Y : CardDef :=
   { WTR.draftCard MON_032_Y_meta [
       .static_ none .self_ (.modifyPlayCostPerCharge (-2)) ] with status := .full }
 
+/-- Phantasmify, red. -/
+def MON_095_R : CardDef :=
+  { WTR.illusionistAttackPreparation MON_095_R_meta (.addPower (.const 5)) with status := .full }
+
+/-- Phantasmify, yellow. -/
+def MON_096_Y : CardDef :=
+  { WTR.illusionistAttackPreparation MON_096_Y_meta (.addPower (.const 4)) with status := .full }
+
+/-- Phantasmify, blue. -/
+def MON_097_B : CardDef :=
+  { WTR.illusionistAttackPreparation MON_097_B_meta (.addPower (.const 3)) with status := .full }
+
+/-- Recover a non-attack action with Blood Debt and allow play from a face-up banishment this turn. -/
+def banishedRites (base : CardDef) : CardDef :=
+  let filter : CardFilter := { types := [.action], excludeSubtypes := [.attack], keywords := [.bloodDebt] }
+  WTR.draftCard base [.static_ (some .nonAttackActionPlayedThisTurn) .self_ .playableFromBanished]
+    (some { body := .prim (.putGraveyardCardOnDeck .controller filter true) })
+
+/-- A Bounding Demigon checks the play's actual origin in addition to its banishment permission. -/
+def boundingDemigon (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some .nonAttackActionPlayedThisTurn) .self_ .playableFromBanished,
+    .static_ (some .playedFromBanished) .self_ (.addPower (.const 1)) ]
+
+/-- Unhallowed Rites, red. -/
+def MON_159_R : CardDef :=
+  { banishedRites MON_159_R_meta with status := .full }
+
+/-- Unhallowed Rites, yellow. -/
+def MON_160_Y : CardDef :=
+  { banishedRites MON_160_Y_meta with status := .full }
+
+/-- Unhallowed Rites, blue. -/
+def MON_161_B : CardDef :=
+  { banishedRites MON_161_B_meta with status := .full }
+
+/-- Bounding Demigon, red. -/
+def MON_168_R : CardDef :=
+  { boundingDemigon MON_168_R_meta with status := .full }
+
+/-- Bounding Demigon, yellow. -/
+def MON_169_Y : CardDef :=
+  { boundingDemigon MON_169_Y_meta with status := .full }
+
+/-- Bounding Demigon, blue. -/
+def MON_170_B : CardDef :=
+  { boundingDemigon MON_170_B_meta with status := .full }
+
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_159_R, MON_160_Y, MON_161_B, MON_168_R, MON_169_Y, MON_170_B,
+  MON_095_R, MON_096_Y, MON_097_B,
   MON_032_Y,
   MON_126_R, MON_127_Y, MON_128_B,
   MON_129_R, MON_130_Y, MON_131_B,
