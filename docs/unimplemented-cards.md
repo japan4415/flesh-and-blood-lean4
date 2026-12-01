@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,361 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,358 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -17,13 +17,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `CRU_007_Y` | CRU007 | Beast Within | `todo` |
 | `CRU_008_R` | CRU008 | Massacre | `todo` |
 | `CRU_009_Y` | CRU009 | Argh... Smash! | `todo` |
-| `CRU_026_R` | CRU026 | Mangle | `todo` |
 | `CRU_027_Y` | CRU027 | Righteous Cleansing | `todo` |
-| `CRU_028_B` | CRU028 | Stamp Authority | `todo` |
 | `CRU_047` | CRU047 | Benji, the Piercing Wind | `todo` |
 | `CRU_097` | CRU097 | Shiyana, Diamond Gemini | `todo` |
 | `CRU_103_B` | CRU103 | Meganetic Shockwave | `todo` |
-| `CRU_118` | CRU118 | Kavdaen, Trader of Skins | `todo` |
 | `CRU_143_R` | CRU143 | Rattle Bones | `todo` |
 | `CRU_144_Y` | CRU144 | Runeblood Barrier | `todo` |
 | `CRU_161` | CRU161 | Metacarpus Node | `todo` |

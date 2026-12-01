@@ -1242,22 +1242,24 @@ def payEffectResources (s : GameState) (payment : EffectResourcePayment) (rest :
       { s with pending := .choosePreventionPitch payment.payer :: .payEffectResources payment :: rest }
     else { s with pending := payment.onDecline :: rest }
 
-/-- Equipment characteristics checked for a requirement tied to a player (CR 1.8.5). -/
-def equipmentControlledBy (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
-  (s.obj? id).any (fun o => !o.faceDown) &&
+/-- Whether a face-up object is controlled equipment with the required counter, if any (CR 1.8.5). -/
+def equipmentControlledBy (s : GameState) (p : PlayerId) (id : ObjId)
+    (counter : Option CounterKind) : Bool :=
+  (s.obj? id).any (fun o => !o.faceDown && counter.all fun kind => decide (0 < o.counterCount kind)) &&
     (s.characteristics id).any (fun c => c.controller == p && c.types.contains .equipment)
 
 /-- A target must still be equipment in the arena controlled by the required player (CR 1.8.9, 3.1). -/
-def matchesTriggerEquipment (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
-  ((activationArenaZones s).flatMap s.zone).contains id && equipmentControlledBy s p id
+def matchesTriggerEquipment (s : GameState) (p : PlayerId) (id : ObjId)
+    (counter : Option CounterKind) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).contains id && equipmentControlledBy s p id counter
 
 /-- Legal declarations for a pending trigger. Equipment defending on the chain is in the arena. -/
 def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     List (Option PlayerId × Option ObjId) :=
-  match t.equipmentTargetPlayer, t.livingTargetOpposingOnly with
-  | some p, _ =>
+  match t.equipmentTarget, t.livingTargetOpposingOnly with
+  | some (p, counter), _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
-      if equipmentControlledBy s p id then some (none, some id) else none
+      if equipmentControlledBy s p id counter then some (none, some id) else none
   | none, some opposingOnly => (livingCardChoices s t.controller opposingOnly).map fun id => (none, some id)
   | none, none => (t.heroChoices s.turnOrder).map fun p => (p, none)
 
@@ -1308,6 +1310,15 @@ def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
   let .unlessPayResources _ _ (.grant (.obj (.slot 0)) _ _) := effect.body | none
   if spec == { kind := .anyAttack, filter := spec.filter } then some spec else none
 
+/-- Recognize a single equipment target and its optional counter requirement. -/
+def equipmentTriggerCounter? (effect : EffectDef) : Option (Option CounterKind) := do
+  let [spec] := effect.targets | none
+  if spec != { kind := spec.kind } then none else
+  match spec.kind, effect.body with
+  | .equipment .defendingHero, .prim (.addCounter (.slot 0) _ _) => some none
+  | .equipmentWithCounter .defendingHero counter, .prim (.destroy (.slot 0)) => some (some counter)
+  | _, _ => none
+
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerRestriction? effect).isSome || (attackTriggerSpec? effect).isSome ||
@@ -1315,10 +1326,7 @@ def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option Player
       (effect.body.bindHeroTarget ⟨0⟩).isSome) ||
     (effect.targets == [{ kind := .opposingHero }] &&
       (effect.body.bindOpposingHeroDamage ⟨0⟩).isSome) ||
-    (damageRecipient.isSome && effect.targets == [{ kind := .equipment .defendingHero }] &&
-      match effect.body with
-      | .prim (.addCounter (.slot 0) _ _) => true
-      | _ => false)
+    (damageRecipient.isSome && (equipmentTriggerCounter? effect).isSome)
 
 /-- Find matching triggers and their once-per-turn flags (CR 6.6). -/
 def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId) (fromArsenal : Bool)
@@ -1343,8 +1351,8 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           fromArsenal := fromArsenal
           effect := eff.body
           requiresOpposingHero := eff.targets == [{ kind := .opposingHero }]
-          equipmentTargetPlayer := if eff.targets == [{ kind := .equipment .defendingHero }] then
-            damageRecipient else none
+          equipmentTarget := (equipmentTriggerCounter? eff).bind fun counter =>
+            damageRecipient.map (·, counter)
           attackTarget := target
           livingTargetOpposingOnly := livingTriggerRestriction? eff }, once)
       else none
@@ -2175,6 +2183,20 @@ def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
     | none => (fired, trigger :: pending)
     | some once => (trigger :: fired, if once then pending else trigger :: pending)) ([], [])
 
+/-- A functional arena ability can suppress hit effects according to their source's type (CR 7.5.3). -/
+def attackActionHitEffectsSuppressed (s : GameState) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (fun obj => !obj.faceDown) &&
+    (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
+    (s.objectFace? source).any fun face =>
+      face.abilities.contains (.static_ none .self_ .suppressAttackActionHitTriggers)
+
+/-- Read a hit ability's source as it exists now, or use its saved identity after departure. -/
+def hitEffectFromAttackAction (s : GameState) (trigger : PendingTrigger) : Bool :=
+  match s.characteristics trigger.source with
+  | some chars => chars.types.contains .action && chars.subtypes.contains .attack
+  | none => trigger.sourceLki.types.contains .action && trigger.sourceLki.subtypes.contains .attack
+
 /-- Record a resolved damage event on the current combat link and queue its hit triggers (CR 7.5). -/
 def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
     (rest : List Frame) : GameState :=
@@ -2228,10 +2250,15 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
            effect := .prim (.awardWager wager.attack winner wager.prize) : PendingTrigger }, false)
         else []
       let suppressed := damagedLink.hitTriggersSuppressed
-      let observed := consumeSuppressedTriggerUses cleared suppressed hitTriggers
+      let auraSuppression := hit && attackActionHitEffectsSuppressed withDamage
+      let suppressSource := fun (candidate : PendingTrigger × Bool) =>
+        auraSuppression && hitEffectFromAttackAction withDamage candidate.1
+      let (stopped, active) := hitTriggers.partition (fun candidate => suppressed || suppressSource candidate)
+      let (stoppedDamage, activeDamage) := damageTriggers.partition suppressSource
+      let observed := consumeSuppressedTriggerUses cleared true (stopped ++ stoppedDamage)
       let completed := if hit && s.result.isNone && !suppressed then contractHitTriggers withDamage damagedLink else []
-      let queued := queueCardTriggers (queueContractCompletions observed completed)
-        ((if suppressed then [] else hitTriggers) ++ damageTriggers ++ wagerTriggers)
+      let queued := queueCardTriggers (queueContractCompletions observed (completed.filter (!suppressSource ·)))
+        (active ++ activeDamage ++ wagerTriggers)
       let settled := processGameStateWithDeaths queued
       let triggers := if settled.pendingTriggers.isEmpty then [] else [.flushTriggers]
       { settled with pending := triggers ++ next }
@@ -3719,7 +3746,8 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
         | none => trig.declaredEffect hero equipment)
       triggerLivingTarget := living
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
-      triggerEquipment := trig.equipmentTargetPlayer.bind fun player => equipment.map (player, ·)
+      triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
+        equipment.map (fun target => (player, target, counter))
       triggerGraveyard := trig.graveyardTargets.map fun (_, filter) => (filter, graveyard)
       triggerAttackTarget := trig.attackTarget }
   let s2 := { s1 with pendingTriggers := remTrigs, layerMeta := s1.layerMeta.insert lid.n info }
@@ -4659,7 +4687,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         let eff :=
           if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target) ||
-              !(info.triggerEquipment.all fun (player, target) => matchesTriggerEquipment s player target) ||
+              !(info.triggerEquipment.all fun (player, target, counter) =>
+                matchesTriggerEquipment s player target counter) ||
               !(info.triggerAttackTarget.all fun (spec, target) =>
                 (s.combat.bind CombatChain.activeLink?).any (fun link => matchingActiveAttack s link spec == some target)) ||
               !(info.triggerLivingTarget.all fun (target, opposingOnly) =>

@@ -33,6 +33,22 @@ def mauvrion (card : CardDef) (count : Nat) : CardDef :=
     .grant scope (.grantKeyword .goAgain) .thisTurn,
     .grant scope (.grantTrigger .onHit none create) .thisTurn ] })
 
+/-- Mangle's Crush destroys a declared equipment carrying a defense counter. -/
+def CRU_026_R : CardDef :=
+  { WTR.draftCard CRU_026_R_meta [.triggered .onCrush false none none {
+      targets := [{ kind := .equipmentWithCounter .defendingHero .minusOneDefense }]
+      body := .prim (.destroy (.slot 0)) }] with status := .full }
+
+/-- Stamp Authority suppresses attack-action hit effects while it remains in the arena. -/
+def CRU_028_B : CardDef :=
+  { WTR.draftCard CRU_028_B_meta [
+      .triggered .onEnterArena false none none {
+        body := .ifThen (.zoneCountGe .controller .pitch { minCost := some 3 } 2)
+          (.grant (.hero .controller) (.addIntellect 1) .thisTurn) .nop },
+      .static_ none .self_ .suppressAttackActionHitTriggers,
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
 /-- Towering Titan, red. -/
 def CRU_029_R : CardDef :=
   { guardianAura CRU_029_R_meta 10 false with status := .full }
@@ -596,6 +612,13 @@ def CRU_065_B : CardDef :=
   { WTR.draftCard CRU_065_B_meta [.static_ (some (.chainLinkAtLeast 3)) .self_ (.addPower (.const 2))]
     with status := .full }
 
+/-- Kavdaen reevaluates the sole lowest-life hero after the leader loses life and creates Copper. -/
+def CRU_118 : CardDef :=
+  { WTR.draftCard CRU_118_meta [
+      .activated .action true { actionPoints := 1, resources := 3 } [] none true {
+        body := .seqL [.prim (.adjustExtremeHeroLife true (-1) (some CRU_197.id)),
+          .prim (.adjustExtremeHeroLife false 1)] }] with status := .full }
+
 /-- Allow one extra attack with the declared sword before the turn ends. -/
 def CRU_082_Y : CardDef :=
   { WTR.draftCard CRU_082_Y_meta [] (some {
@@ -874,6 +897,7 @@ def CRU_087_B : CardDef := { dauntless CRU_087_B_meta 1 with status := .full }
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+   CRU_026_R, CRU_028_B, CRU_118,
    CRU_077, CRU_079, CRU_081, CRU_177,
    CRU_099, CRU_102, CRU_104_Y, CRU_105_R, CRU_140,
    CRU_122, CRU_123_R, CRU_124_Y, CRU_125_Y, CRU_126_R, CRU_127_Y, CRU_128_B,

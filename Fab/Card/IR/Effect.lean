@@ -523,6 +523,8 @@ inductive Prim where
   | gainLife (p : PlayerRef) (n : NumExpr)
   /-- Player `p` loses `n` life `{h}`. -/
   | loseLife (p : PlayerRef) (n : NumExpr)
+  /-- Adjust the unique highest- or lowest-life living hero and optionally give them a token. -/
+  | adjustExtremeHeroLife (highest : Bool) (delta : Int) (token : Option CardId := none)
   /-- Player `p` gains `n` Action Points (CR 1.14.2). -/
   | gainAP (p : PlayerRef) (n : NumExpr)
   /-- Player `p` gains `n` Resource Points `{r}` (CR 1.14.2). -/
@@ -981,6 +983,8 @@ inductive ContinuousMod where
   | forbidDamagePrevention
   /-- Hit effects cannot create triggered layers on this chain link. -/
   | suppressHitTriggers
+  /-- Attack action card effects cannot trigger from a hit while this is functional. -/
+  | suppressAttackActionHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
   /-- The affected weapon may be used twice during the turn. -/

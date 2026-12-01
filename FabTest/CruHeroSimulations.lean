@@ -179,33 +179,10 @@ private def banishedItemScenario (cost : Nat) (mechanologist item fromDeck faceU
 #guard banishedItemScenario 2 true true false true == some true
 #guard banishedItemScenario 2 true true true false == some true
 
--- CRU118 compares the current life totals separately for each clause (CR 2.5, 5.2, 8.5.7).
-private def uniqueExtreme (state : GameState) (compareLife : Int → Int → Bool) :
-    Option PlayerId :=
-  let players := allPlayers state.playerCount
-  players.find? fun p =>
-    players.all fun other => p == other || compareLife (state.lifeOf p) (state.lifeOf other)
-
-private def resolveLifeTrade (state : GameState) (source : ObjId) (item : CardId) : GameState :=
-  let loss := match uniqueExtreme state (· > ·) with
-    | none => state
-    | some high =>
-      let damaged := (execPrim state payer source [] (.loseLife (.seated high) (.const 1))).1
-      (execPrim damaged payer source [] (.createToken (.seated high) item 1)).1
-  match uniqueExtreme loss (· < ·) with
-  | none => loss
-  | some low => (execPrim loss payer source [] (.gainLife (.seated low) (.const 1))).1
-
+-- Kavdaen checks each extreme separately, using the updated life totals for the second clause.
 private def lifeTradeScenario (life expectedTokens expectedLife : List Int) : Option Bool := do
-  let merchant : CardDef :=
-    { id := ⟨"simulation-merchant-hero"⟩
-      front := { name := "Test merchant", types := [.hero], subtypes := [.young]
-                 supertypes := [.class_ .merchant], life := some 20, intellect := some 4
-                 abilities := [.activated .action true { actionPoints := 1, resources := 3 }
-                   [] none true { body := .nop }] } }
-  let token : CardDef :=
-    { id := ⟨"simulation-life-trade-reward"⟩
-      front := { name := "Test item reward", types := [.token], subtypes := [.item] } }
+  let merchant := FabCards.CRU.CRU_118
+  let token := FabCards.CRU.CRU_197
   let players := allPlayers life.length
   let config : GameConfig := if life.length == 2 then GameConfig.ccDuel
     else { format := .upf, mode := .upf life.length, ruleSet := .coreOnly }
@@ -216,17 +193,20 @@ private def lifeTradeScenario (life expectedTokens expectedLife : List Int) : Op
   let use : Action := ⟨.player payer, .activateAbility source 0 none⟩
   let stack ← runActions installed [use]
   let passes : List Action := players.map fun p => ⟨.player p, .pass⟩
-  let resolved ← runActions stack passes
-  let traded := resolveLifeTrade resolved source token.id
+  let traded ← runActions stack passes
   let replenished := traded.setPool payer { actionPoints := 1, resources := 3 }
   let counts := players.map fun p => Int.ofNat (traded.zone (.player p .permanent)).length
+  let createdBy := (players.zip expectedTokens).filterMap fun (p, count) =>
+    if count == 1 then some (p, token.id) else none
   return traded.result.isNone && counts == expectedTokens && players.map traded.lifeOf == expectedLife &&
+    traded.tokensCreatedThisTurn == createdBy && traded.heroDamageThisTurn.isEmpty &&
     (stack.poolOf payer).actionPoints == 0 && (traded.poolOf payer).actionPoints == 1 &&
     (traded.poolOf payer).resources == 0 && !((legalActions replenished).contains use)
 
 #guard lifeTradeScenario [19, 21] [0, 1] [20, 20] == some true
 #guard lifeTradeScenario [19, 20] [0, 1] [19, 19] == some true
 #guard lifeTradeScenario [20, 21, 20] [0, 1, 0] [20, 20, 20] == some true
+#guard lifeTradeScenario [21, 20, 19] [1, 0, 0] [20, 20, 20] == some true
 #guard lifeTradeScenario [20, 20, 18] [0, 0, 0] [20, 20, 19] == some true
 #guard lifeTradeScenario [20, 20, 20] [0, 0, 0] [20, 20, 20] == some true
 

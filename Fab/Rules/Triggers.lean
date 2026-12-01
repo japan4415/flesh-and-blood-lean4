@@ -40,8 +40,8 @@ structure PendingTrigger where
   fromArsenal : Bool := false
   /-- Effect body executed when this triggered-layer resolves. -/
   effect : Effect := .nop
-  /-- Controller of the equipment this trigger must target, when required. -/
-  equipmentTargetPlayer : Option PlayerId := none
+  /-- Controller and optional required counter of the equipment this trigger must target. -/
+  equipmentTarget : Option (PlayerId × Option CounterKind) := none
   /-- One living target, optionally restricted to other heroes and their Allies. -/
   livingTargetOpposingOnly : Option Bool := none
   /-- Whether the trigger must choose one opposing hero. -/
@@ -74,6 +74,7 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   if t.requiresOpposingHero then (hero.bind t.effect.bindOpposingHeroDamage).getD .nop
   else match t.effect, equipment, t.attackTarget with
   | .prim (.addCounter (.slot 0) kind amount), some id, _ => .prim (.addCounter (.declared id) kind amount)
+  | .prim (.destroy (.slot 0)), some id, _ => .prim (.destroy (.declared id))
   | .unlessPayResources payer cost (.grant (.obj (.slot 0)) mod dur), _, some (_, target) =>
     .unlessPayResources payer cost (.grant (.paidAttack target) mod dur)
   | _, _, _ => (hero.bind t.effect.bindHeroTarget).getD t.effect

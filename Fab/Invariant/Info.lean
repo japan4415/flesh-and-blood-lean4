@@ -596,7 +596,7 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :
     t.targetChoices s1 = t.targetChoices s2 := by
   have htarget : equipmentControlledBy s1 = equipmentControlledBy s2 := by
-    funext player id
+    funext player id counter
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     simp only [equipmentControlledBy, ho, h.characteristics_eq]
   unfold PendingTrigger.targetChoices

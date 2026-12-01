@@ -105,28 +105,9 @@ private def crushOnlyBonus : Option Bool := do
 
 #guard crushOnlyBonus == some true
 
--- CRU026 motivates selecting equipment by controller and counter after a Crush threshold
--- has been met (CR 6.6.6, 7.5, 8.3.7).
-private def crushEquipmentTargets (state : GameState) (link : ChainLink) : List ObjId :=
-  if crushTriggered link then
-    ((activationArenaZones state).flatMap state.zone).eraseDups.filter fun id =>
-      (state.obj? id).any (fun obj => !obj.faceDown && 0 < obj.counterCount .minusOneDefense) &&
-        (state.characteristics id).any fun chars =>
-          chars.controller == link.defender && chars.types.contains .equipment
-  else []
-
-private def resolveCrushEquipment (state : GameState) (link : ChainLink) (target : ObjId) :
-    Option GameState :=
-  if (crushEquipmentTargets state link).contains target then
-    some (destroyManyObjs state [target]).1
-  else none
-
+-- Mangle checks actual damage and requires the defending hero's worn equipment at both target checks.
 private def crushEquipmentScenario (blockDefense prevented : Int) : Option Bool := do
-  let attacker : CardDef :=
-    { id := ⟨"simulation-crush-hero-damage"⟩
-      front := { name := "Test crush attack", types := [.action], subtypes := [.attack]
-                 keywords := [.crush], power := some 8
-                 cost := some { actionPoints := 1, resources := 4 } } }
+  let attacker := FabCards.CRU.CRU_026_R
   let blocker : CardDef :=
     { id := ⟨"simulation-crush-blocker"⟩
       front := { name := "Test defender", types := [.action], defense := some blockDefense } }
@@ -160,22 +141,31 @@ private def crushEquipmentScenario (blockDefense prevented : Int) : Option Bool 
   let play : Action := ⟨.player payer, .playCard attackId⟩
   let defending ← runActions ready (play :: (passBoth ++ passBoth))
   let actions : List Action := [⟨.player opponent, .defendCard blockId⟩,
-    ⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth ++ passBoth
+    ⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth
   let damaged ← runActions defending actions
   let link ← damaged.combat.bind CombatChain.activeLink?
   let expectedDamage := (8 - blockDefense - prevented).toNat
   let dealt := link.damageDealt == expectedDamage
   if expectedDamage < 4 then
-    return dealt && (crushEquipmentTargets damaged link).isEmpty &&
-      (resolveCrushEquipment damaged link eligible).isNone
-  let counterless := updateSingleObject damaged eligible (·.clearCounterVal .minusOneDefense)
-  let destroyed ← resolveCrushEquipment damaged link eligible
+    return dealt && damaged.pendingTriggers.isEmpty
+  let [trigger] ← some damaged.pendingTriggers | none
+  let choosing ← runActions damaged [⟨.player payer, .pickTriggerStart payer⟩]
+  let target (id : ObjId) : Action := ⟨.player payer, .pickTrigger trigger.id none (some id)⟩
+  let (stacked, events) ← (step 64 choosing (target eligible)).toOption
+  let layer ← (stacked.zone .stack).head?
+  let destroyed ← runActions stacked passBoth
+  let counterless := updateSingleObject stacked eligible (·.clearCounterVal .minusOneDefense)
+  let escaped ← runActions counterless passBoth
+  let withNoTarget := updateSingleObject defending eligible (·.clearCounterVal .minusOneDefense)
+  let noTarget ← runActions withNoTarget actions
   let graveyard := Zone.player opponent .graveyard
-  return dealt && crushEquipmentTargets damaged link == [eligible] &&
+  return dealt && legalFrameActions choosing == [target eligible] &&
+    (runActions choosing [target clean]).isNone && (runActions choosing [target own]).isNone &&
+    (runActions choosing [target itemId]).isNone && events == [.targetedEquipment layer eligible] &&
     ((destroyed.zone graveyard).any fun id => (destroyed.cardDefOf? id).any (·.id == worn.id)) &&
     destroyed.locate eligible == none && destroyed.locate clean == some (.player opponent .chest) &&
     destroyed.locate own == some (.player payer .head) &&
-    (resolveCrushEquipment counterless link eligible).isNone
+    escaped.locate eligible == some (.player opponent .head) && noTarget.pendingTriggers.isEmpty
 
 #guard crushEquipmentScenario 4 0 == some true
 #guard crushEquipmentScenario 5 0 == some true
@@ -255,20 +245,13 @@ private def resolveSingleTrigger (state : GameState) (controller : PlayerId) : O
       ⟨.player controller, .pickTrigger trigger.id⟩, ⟨.player controller, .pass⟩,
       ⟨.player other, .pass⟩]
 
--- CRU028 motivates filtering hit-event triggers by source, including the last-known source
--- of a delayed trigger (CR 1.2.3, 6.6, 7.5).
-private def simulatedHitSources (state : GameState) (attack : ObjId) (damage : Nat)
-    (restrictingAura : CardId) : List ObjId :=
-  let installed := ((installedArenaZones state).flatMap state.zone).any fun id =>
-    (state.cardDefOf? id).any (·.id == restrictingAura) &&
-      (state.obj? id).any (fun obj => !obj.faceDown)
+private def simulatedHitSources (state : GameState) (attack : ObjId) (damage : Nat) : Option (List ObjId) := do
   let result := finishCombatDamage { state with pendingTriggers := [] } attack damage []
-  let generated := result.pendingTriggers
-  (generated.filter fun trigger =>
-    !installed || !(trigger.sourceLki.types.contains .action &&
-                    trigger.sourceLki.subtypes.contains .attack)).map (·.source)
+  let link ← result.combat.bind CombatChain.activeLink?
+  if link.damageDealt != damage || link.hit != decide (0 < damage) then none
+  else some (result.pendingTriggers.map (·.source))
 
-private def hitTriggerSourceScenario (state : GameState) (aura : CardId)
+private def hitTriggerSourceScenario (state : GameState)
     (strike watcher : CardDef) : Option (List ObjId × ObjId × List ObjId) := do
   let (withWatcher, observer) ← placeCard state opponent .permanent watcher
   let (ready, id) ← addObject withWatcher .combatChain
@@ -286,21 +269,13 @@ private def hitTriggerSourceScenario (state : GameState) (aura : CardId)
   let board := { ready with
     combat := some { step := .reaction, links := [link] }
     delayedTriggers := [delayed], nextTimestamp := ready.nextTimestamp + 1 }
-  let sources := simulatedHitSources board id 4 aura
-  let sourcesOnMiss := simulatedHitSources board id 0 aura
+  let sources ← simulatedHitSources board id 4
+  let sourcesOnMiss ← simulatedHitSources board id 0
   if !sourcesOnMiss.isEmpty then none
   else return (sources, observer, [id, id, id, observer, oldSource])
 
 private def hitSuppressingAuraScenario (qualified : Bool) : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-hit-suppression-aura"⟩
-      front := { name := "Test aura", types := [.action], subtypes := [.aura]
-                 cost := some { actionPoints := 1, resources := 3 }
-                 abilities := [.triggered .onEnterArena false none none
-                   { body := .ifThen (.zoneCountGe .controller .pitch { minCost := some 3 } 2)
-                         (.grant (.hero .controller) (.addIntellect 1) .thisTurn) .nop },
-                   .triggered .onStartOfActionPhase false none none
-                     { body := .prim (.destroy .self_) }] } }
+  let aura := FabCards.CRU.CRU_028_B
   let pitched (name : String) (cost : Nat) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [.action], cost := some { resources := cost } } }
   let high := pitched "simulation-high-cost-pitch" 3
@@ -333,13 +308,16 @@ private def hitSuppressingAuraScenario (qualified : Bool) : Option Bool := do
   let intellect (board : GameState) := (board.characteristics heroId).bind (·.intellect)
   let outsideTurn := emerged.expireEffects .thisTurn
   let otherPhase ← startActionPhase { outsideTurn with turn := 4 } opponent
-  let (suppressed, observer, _) ← hitTriggerSourceScenario otherPhase aura.id strike watcher
+  let (suppressed, observer, _) ← hitTriggerSourceScenario otherPhase strike watcher
+  let auraId ← (otherPhase.zone (.player payer .permanent)).head?
+  let muted := updateSingleObject otherPhase auraId (fun object => { object with faceDown := true })
+  let (mutedSources, _, allSources) ← hitTriggerSourceScenario muted strike watcher
   let ownPhase ← startActionPhase { otherPhase with turn := 5 } payer
   let destroyed ← resolveSingleTrigger ownPhase payer
-  let (restored, _, expected) ← hitTriggerSourceScenario destroyed aura.id strike watcher
+  let (restored, _, expected) ← hitTriggerSourceScenario destroyed strike watcher
   return intellect emerged == some (if qualified then 5 else 4) &&
     intellect outsideTurn == some 4 && otherPhase.pendingTriggers.isEmpty &&
-    suppressed == [observer] && restored.isPerm expected &&
+    suppressed == [observer] && mutedSources.isPerm allSources && restored.isPerm expected &&
     (destroyed.zone (.player payer .permanent)).isEmpty &&
     (destroyed.zone (.player payer .graveyard)).any fun id =>
       (destroyed.cardDefOf? id).any (·.id == aura.id)

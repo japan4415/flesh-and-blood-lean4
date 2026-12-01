@@ -2848,10 +2848,17 @@ private theorem flickDagger_ttr (s : GameState) (controller : PlayerId) (dagger 
         · exact applyDamageWithPrevention_ttr s target .physical 1
             (some (controller, id)) (daggerFlick := true)
 
+/-- Find the one living hero strictly above or below every other living hero. -/
+def uniqueLifeExtreme? (s : GameState) (highest : Bool) : Option PlayerId :=
+  let living := (allPlayers s.playerCount).filter (fun player => s.lifeOf player > 0)
+  let comparison := if highest then Ordering.gt else .lt
+  living.find? fun player => living.all fun other =>
+    player == other || compare (s.lifeOf player) (s.lifeOf other) == comparison
+
 /-- Life-gain restrictions are evaluated with the life totals at the time of the gain. -/
 def lifeGainForbidden (s : GameState) (target : PlayerId) : Bool :=
   s.hasActionPhaseEffect target .cantGainLife ||
-    ((allPlayers s.playerCount).all (fun hero => hero == target || s.lifeOf hero < s.lifeOf target) &&
+    (uniqueLifeExtreme? s true == some target &&
       ((activationArenaZones s).flatMap s.zone).any fun source =>
         (s.obj? source).any (fun obj => !obj.faceDown) &&
         (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
@@ -2894,6 +2901,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let s1 := checkHeroDefeat (s.loseLife target amt)
     (s1, [], [])
+  | .adjustExtremeHeroLife highest delta token =>
+    let frames := (uniqueLifeExtreme? s highest).toList.map fun player =>
+      let change := if delta < 0 then Prim.loseLife .controller (.const (-delta))
+        else .gainLife .controller (.const delta)
+      let reward := token.toList.map fun id => Effect.prim (.createToken .controller id 1)
+      Frame.run player src false env (.prim change :: reward)
+    (s, [], frames)
   | .dealDamage kind pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
@@ -4017,6 +4031,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
+  | adjustExtremeHeroLife _ _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase =>
@@ -4736,6 +4751,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
+  | adjustExtremeHeroLife _ _ _
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩

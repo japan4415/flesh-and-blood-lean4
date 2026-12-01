@@ -78,7 +78,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
 def TargetKind.wfBool (numSlots : Nat) : TargetKind → Bool
   | .weapon p => p.wfBool numSlots
-  | .equipment p => p.wfBool numSlots
+  | .equipment p | .equipmentWithCounter p _ => p.wfBool numSlots
   | .cardInZone p _ => p.wfBool numSlots
   | _ => true
 
@@ -124,6 +124,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .untapPermanents p _ _ _ => p.wfBool numSlots
   | .untapSelected .. => false
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
+  | .adjustExtremeHeroLife _ delta _ => delta != 0
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .discardHandPrefix _ => true
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -300,7 +301,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerDefenderWithPower _ _ => true
-  | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers
+  | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true
 

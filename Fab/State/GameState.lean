@@ -164,7 +164,7 @@ structure LayerInfo where
   /-- Filter and targets of a triggered graveyard shuffle (CR 6.6.6a). -/
   triggerGraveyard : Option (CardFilter × List ObjId) := none
   /-- Controller and equipment declared on a trigger, rechecked on resolution (CR 1.8.9). -/
-  triggerEquipment : Option (PlayerId × ObjId) := none
+  triggerEquipment : Option (PlayerId × ObjId × Option CounterKind) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
   triggerLivingTarget : Option (ObjId × Bool) := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/

@@ -198,6 +198,8 @@ inductive TargetKind where
   | anyWeapon
   /-- An equipment permanent controlled by a player. -/
   | equipment (p : PlayerRef)
+  /-- A controlled equipment permanent with at least one counter of the specified kind. -/
+  | equipmentWithCounter (p : PlayerRef) (counter : CounterKind)
   /-- A defending card on the current chain link. -/
   | defendingCard
   /-- A card defending an attack from this ability's source, even on an earlier link (CR 7.0.5). -/
