@@ -380,6 +380,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
+  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount

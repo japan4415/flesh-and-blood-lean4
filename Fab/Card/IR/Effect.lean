@@ -1285,12 +1285,16 @@ inductive ContinuousMod where
   | setBaseDefense (value : Int)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
+  /-- Modify the defense of cards defending matching attacks controlled by this source's controller. -/
+  | modifyControlledAttackDefenders (attack defender : CardFilter) (delta : Int)
   /-- Change the power of matching cards while they defend this attack. -/
   | modifyMatchingDefendersPower (filter : CardFilter) (delta : Int)
   /-- Change matching opposing cards' power while they are attacking or defending. -/
   | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
+  /-- Ward has the current number of these counters as its value (CR 8.3.21). -/
+  | wardByCounter (kind : CounterKind)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
   | addIntellect (delta : Int)
   /-- Change a hero's base intellect for the duration of the effect. -/

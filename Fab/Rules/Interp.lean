@@ -1981,7 +1981,7 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
       | some chars =>
         if chars.controller != p || chars.abilitiesLost then [] else
           let printed := chars.keywords.filterMap fun
-            | .ward (amount + 1) => some (source, ReplacementAction.wardPrevent (amount + 1))
+            | .ward amount => some (source, ReplacementAction.wardPrevent amount)
             | .arcaneShelter (amount + 1) =>
               if kind == .arcane then some (source, .wardPrevent (amount + 1)) else none
             | _ => none
