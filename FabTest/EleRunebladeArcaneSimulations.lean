@@ -228,8 +228,8 @@ private def growth (cardId : String) (power : Int) (fused shield blocked : Bool)
   [true, false].all fun shield => [true, false].all fun blocked =>
     growth id power fused shield blocked == some true
 
--- Combat damage to an ally still triggers when combat hit abilities are suppressed.
-private def growthAgainstAlly : Option Bool := do
+-- Damage to an ally is a combat hit and follows the same suppression rules as a hero hit.
+private def growthAgainstAlly (suppressed : Bool) : Option Bool := do
   let strike ← FabCards.throughEleDB.find? ⟨"ELE_067_R"⟩
   let ally ← FabCards.throughEleDB.find? ⟨"MON_220"⟩
   let earth := material .earth
@@ -243,15 +243,17 @@ private def growthAgainstAlly : Option Bool := do
   let afterArcane ← resolveTrigger attacking (some payer)
   let link ← afterArcane.combat.bind CombatChain.activeLink?
   let live ← link.attack
-  let suppressed := applyChainLinkMod afterArcane payer live [] .self_ .suppressHitTriggers .thisChainLink
-  let defending ← runActions suppressed passBoth
+  let prepared := if suppressed then
+    applyChainLinkMod afterArcane payer live [] .self_ .suppressHitTriggers .thisChainLink else afterArcane
+  let defending ← runActions prepared passBoth
   let damaged ← runActions defending passBoth
   let current ← damaged.combat.bind CombatChain.activeLink?
-  let resolved ← resolveTrigger damaged
-  return current.hit && current.hitTriggersSuppressed && current.attackRecipient == some (.ally target) &&
+  let resolved ← if suppressed then some damaged else resolveTrigger damaged
+  return current.hit && current.hitTriggersSuppressed == suppressed && current.attackRecipient == some (.ally target) &&
     damaged.lifeOf payer == 30 && damaged.lifeOf opponent == 30 && current.damageDealt == 3 &&
-    linkAttackPower resolved current == 4
+    damaged.pendingTriggers.length == (if suppressed then 0 else 1) &&
+    linkAttackPower resolved current == (if suppressed then 3 else 4)
 
-#guard growthAgainstAlly == some true
+#guard [true, false].all fun suppressed => growthAgainstAlly suppressed == some true
 
 end FabTest.EleRunebladeArcaneSimulations

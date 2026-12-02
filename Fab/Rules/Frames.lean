@@ -2539,20 +2539,17 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           installedHitTriggers withDamage damagedLink ++ permanentAttackSourceHitTriggers withDamage damagedLink ++
           chainAttackActionHitTriggers withDamage damagedLink ++
           delayedTriggers ++
+          ((link.attackSource.or link.attack).toList.flatMap
+            (sourceDamageTriggers s (if damagedLink.targetsHero then some link.defender else none) amount)) ++
           (if damagedLink.targetsHero then
             heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender
             else [])
         else []
-      let damageTriggers := if hit && withDamage.result.isNone then
-        let source := link.attackSource.or link.attack
-        let hero := if damagedLink.targetsHero then some damagedLink.defender else none
-        source.toList.flatMap (sourceDamageTriggers s hero amount) ++
-          (if damagedLink.targetsHero then
-            let controller := (source.bind s.characteristics).map (·.controller)
-            installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
-              ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
-              controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender
-          else [])
+      let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
+        let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
+        installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
+          ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
+          controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }
