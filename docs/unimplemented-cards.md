@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,846 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,841 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -77,9 +77,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_106_R` | UPR106 | Sigil of Permafrost | `todo` |
 | `UPR_107_Y` | UPR107 | Sigil of Permafrost | `todo` |
 | `UPR_108_B` | UPR108 | Sigil of Permafrost | `todo` |
-| `UPR_116_R` | UPR116 | Brain Freeze | `todo` |
-| `UPR_117_Y` | UPR117 | Brain Freeze | `todo` |
-| `UPR_118_B` | UPR118 | Brain Freeze | `todo` |
 | `UPR_125` | UPR125 | Conduit of Frostburn | `todo` |
 | `UPR_126_B` | UPR126 | Frost Hex | `todo` |
 | `UPR_136` | UPR136 | Coronet Peak | `todo` |
@@ -209,7 +206,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_223_B` | DYN223 | Tranquil Passing | `todo` |
 | `DYN_234` | DYN234 | Crown of Dominion | `todo` |
 | `DYN_235` | DYN235 | Ornate Tessen | `todo` |
-| `DYN_240_R` | DYN240 | Imperial Edict | `todo` |
 | `DYN_241_R` | DYN241 | Imperial Ledger | `todo` |
 | `DYN_242_R` | DYN242 | Imperial Warhorn | `todo` |
 
@@ -224,7 +220,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_009` | OUT009 | Scale Peeler | `todo` |
 | `OUT_011` | OUT011 | Redback Shroud | `todo` |
 | `OUT_012_R` | OUT012 | Infiltrate | `todo` |
-| `OUT_013_R` | OUT013 | Shake Down | `todo` |
 | `OUT_049` | OUT049 | Mask of Many Faces | `todo` |
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
 | `OUT_051_B` | OUT051 | Dishonor | `todo` |

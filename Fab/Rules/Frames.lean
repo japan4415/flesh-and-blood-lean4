@@ -717,7 +717,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         nonAttackActionLimitReached s p
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
-      if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
+      if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
@@ -2294,6 +2294,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
     .prim (.inspectAndBottomHandCardThenDraw (.seated p))
   | .prim (.revealHand .defendingHero) => .prim (.revealHand (.seated p))
+  | .prim (.revealHandThenMove .defendingHero filter destination) =>
+    .prim (.revealHandThenMove (.seated p) filter destination)
   | .prim (.revealHandSubset .defendingHero count offTurn followUp) =>
     .prim (.revealHandSubset (.seated p) count offTurn followUp)
   | .prim (.revealAndDiscardHand .defendingHero filter redraw) =>
@@ -4971,7 +4973,7 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
     | some link =>
       if link.defender != player || !link.targetsHero then [] else
       movers.filter fun id =>
-        (s.zone (.player player .deck)).contains id && !s.isCardNameRestricted id &&
+        (s.zone (.player player .deck)).contains id && !s.isCardNameRestricted id (forPlay := true) &&
           linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
             card.defense.isSome &&
               (card.types.contains .block || linkCanAddNonBlockDefense s link) &&

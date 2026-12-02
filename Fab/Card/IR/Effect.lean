@@ -626,10 +626,26 @@ inductive HandRevealFollowUp where
   | attackOrNonAttack
 deriving DecidableEq, Repr
 
+/-- Destination of a card chosen by the effect controller after revealing a hand. -/
+inductive RevealedHandDestination where
+  /-- Return the chosen card face-down to the top of its owner's deck. -/
+  | topOfDeck
+  /-- Banish the chosen card face-up. -/
+  | banished
+deriving DecidableEq, Repr
+
+/-- Scope of the prohibition created by naming a card. -/
+inductive NameRestriction where
+  /-- Prohibit using the named card while this source remains in the arena. -/
+  | whileSourceInArena
+  /-- Prohibit playing the named card until the effect controller's next turn starts. -/
+  | playUntilNextTurn
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
-  /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
-  | restrictNamedCard (name : Option String := none)
+  /-- Name a card and prohibit its use according to the stated scope (CR 8.5.21). -/
+  | restrictNamedCard (name : Option String := none) (scope : NameRestriction := .whileSourceInArena)
   /-- Name a card and remember the declaration for this attack until the combat chain closes. -/
   | nameCardForChain (name : Option String := none)
   /-- Name a card and banish its matches from all opposing graveyards. -/
@@ -848,6 +864,10 @@ inductive Prim where
   | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
   /-- Publicly reveal the indicated player's entire hand (CR 8.5.17). -/
   | revealHand (owner : PlayerRef)
+  /-- Reveal every opposing hero's hand in one instruction. -/
+  | revealOpposingHands
+  /-- Reveal the hand, then select one matching card and move it to the stated destination. -/
+  | revealHandThenMove (p : PlayerRef) (filter : CardFilter) (destination : RevealedHandDestination)
   /-- Require the target to choose cards from hand to reveal, optionally all cards off-turn. -/
   | revealHandSubset (owner : PlayerRef) (count : Nat) (allOffTurn : Bool)
       (followUp : HandRevealFollowUp)
@@ -1512,6 +1532,8 @@ where
     if index == slot then some (.choosePermanentCounterRemoval (.seated hero) kind) else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
+  | .revealHandThenMove (.ownerOfSlot index) filter destination =>
+    if index == slot then some (.revealHandThenMove (.seated hero) filter destination) else none
   | .lookAtHand (.ownerOfSlot index) =>
     if index == slot then some (.lookAtHand (.seated hero)) else none
   | .intimidate (.ownerOfSlot index) =>
