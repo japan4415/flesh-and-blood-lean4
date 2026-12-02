@@ -1143,6 +1143,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
           h.attackCardDefendersThisTurn]
       | sourceAttacking =>
         simp only [activationConditionMet, GameState.isSourceAttacking, h.visibleZones .combatChain rfl, h.combat]
+      | weaponAttackAboveDoubleBase =>
+        have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+        simp only [activationConditionMet, controlsWeaponAttackAboveDoubleBase, h.combat,
+          h.visibleZones .combatChain rfl, hchars, h.attackPower]
       | sourceDefending =>
         simp only [activationConditionMet, GameState.isSourceDefending, h.visibleZones .combatChain rfl, h.combat]
       | sourceInBanished => simp only [activationConditionMet, hbanished]

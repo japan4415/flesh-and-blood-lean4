@@ -256,6 +256,13 @@ theorem sameBoard_preserves {s s' : GameState} (hwf : s.WF) (hok : s.OwnerOk) (h
          GameState.RollbackOk.preserve hrb hc hr hperm,
          hperm, hc⟩
 
+/-- Updating the continuation does not change the board or its rollback snapshot. -/
+private theorem StepPreserves.withPending {s s' : GameState}
+    (preserved : StepPreserves s s') (pending : List Frame) :
+    StepPreserves s { s' with pending } := by
+  exact preserved.trans (sameBoard_preserves (s := s') (s' := { s' with pending })
+    preserved.wf preserved.ownerOk preserved.rollbackOk rfl rfl rfl rfl rfl)
+
 private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (events : List Event) (fromActionOrActivation : Bool := false)
     (before : Option GameState := none) (source : Option (PlayerId × ObjId) := none)
@@ -651,7 +658,7 @@ private theorem confirmShuffleCards_preserves {s : GameState} (hwf : s.WF) (hok 
     (hrb : s.RollbackOk) (p : PlayerId) (selected : List ObjId) (drawSame : Bool)
     (search : Option DeckSearchChoice) (rest : List Frame) :
     StepPreserves s (confirmShuffleCards s p selected drawSame search rest).1 := by
-  let movers := shuffleSelectionMovers search selected
+  let movers := allowedShuffleMovers s p search selected
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
   let faceDown := search.any (·.moveFaceDown)
@@ -1600,8 +1607,11 @@ private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok 
   have hgsp : StepPreserves cleared (processGameStateWithDeaths cleared) :=
     processGameStateWithDeaths_core hclean.wf hclean.ownerOk hclean.rollbackOk
   let triggers := permanentEntryTriggers s info.fromArsenal events
-  exact hclean.trans (hgsp.trans
+  let finished := afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
+  have hfinish : StepPreserves s finished := hclean.trans (hgsp.trans
     (afterPermanentEntry_preserves hgsp.wf hgsp.ownerOk hgsp.rollbackOk triggers rest))
+  change StepPreserves s { finished with pending := resolvedLayerContinuation s info rest finished.pending }
+  exact hfinish.withPending (resolvedLayerContinuation s info rest finished.pending)
 
 private theorem clearCombatStackLayer_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (id : ObjId) :
