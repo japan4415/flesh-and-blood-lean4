@@ -440,20 +440,20 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
     exact paid.trans queued
 
 set_option maxHeartbeats 1200000 in
-private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
+private theorem payActivationSingleHand_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
-    (h : payActivationHand s p layerId payment = some (s', events)) :
+    (h : payActivationSingleHand s p layerId payment = some (s', events)) :
     StepPreserves s s' := by
   cases hdestination : payment.handDestination with
   | none =>
-    unfold payActivationHand at h
+    unfold payActivationSingleHand at h
     rw [hdestination] at h
     dsimp only at h
     cases h
     exact StepPreserves.refl hwf hok hrb
   | some destination =>
-    unfold payActivationHand at h
+    unfold payActivationSingleHand at h
     rw [hdestination] at h
     dsimp only at h
     obtain ⟨info, _, h⟩ := Option.bind_eq_some_iff.mp h
@@ -482,6 +482,29 @@ private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
         exact ⟨GameState.WF.congr before.wf rfl rfl rfl rfl,
           GameState.OwnerOk.congr before.ownerOk rfl rfl,
           before.rollbackOk, before.physIds, before.config⟩
+
+private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payActivationHand s p layerId payment = some (s', events)) :
+    StepPreserves s s' := by
+  unfold payActivationHand at h
+  cases hc : payment.discardHandCost with
+  | none => exact payActivationSingleHand_preserves hwf hok hrb (by simpa only [hc] using h)
+  | some cost =>
+    obtain ⟨filter, count⟩ := cost
+    simp only [hc] at h
+    split at h
+    · cases h
+    · have heq := congrArg Prod.fst (Option.some.inj h)
+      dsimp only at heq
+      subst s'
+      let paid := discardManyObjs s p (selectedActivationDiscards s p layerId)
+      obtain ⟨hw, ho, hp, hcfg, hr⟩ := discardManyObjs_inv p (selectedActivationDiscards s p layerId) hwf hok
+      have paymentOk : StepPreserves s paid.1 :=
+        ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hp, hp, hcfg⟩
+      exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
+        (before := some s))
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
@@ -1178,11 +1201,14 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
               rw [← heq]
               exact finishPowerRevealPayment_preserves hwf hok hrb _ _ _ _
             · split at h
-              · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
-                rw [← heq]
-                exact finishBanishPlayPayment_preserves hwf hok hrb _ _ _ _
               · cases h
-                exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
+                exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+              · split at h
+                · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                  rw [← heq]
+                  exact finishBanishPlayPayment_preserves hwf hok hrb _ _ _ _
+                · cases h
+                  exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
@@ -1321,11 +1347,11 @@ private theorem afterPermanentEntry_preserves {s : GameState} (hwf : s.WF) (hok 
     StepPreserves s (afterPermanentEntry s triggers rest) :=
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
-set_option maxHeartbeats 800000 in
 private theorem beginEndPhase_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (player : PlayerId) (rest : List Frame) :
-    StepPreserves s (beginEndPhase s player rest) :=
-  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    StepPreserves s (beginEndPhase s player rest) := by
+  refine sameBoard_preserves (s' := beginEndPhase s player rest) hwf hok hrb ?_ ?_ ?_ ?_ ?_ <;>
+    simp only [beginEndPhase, GameState.expireEffects]
 
 /-- `gspRun` followed by setting `pending` preserves `StepPreserves`. -/
 theorem gspRun_pending_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
@@ -3141,7 +3167,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         · rfl
         · split
           · rfl
-          · split <;> rfl
+          · split
+            · rfl
+            · split <;> rfl
       | some id => simp [hchoice]
     | chooseOpt p _ others _ _ =>
       cases actor with

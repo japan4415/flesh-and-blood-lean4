@@ -240,6 +240,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   handBanishAlternativeForPlay : s1.handBanishAlternativeForPlay = s2.handBanishAlternativeForPlay
   /-- The observer's own reserved activation selections remain their private information. -/
   ownReservedActivationCard : selectedActivationBottomCard s1 p = selectedActivationBottomCard s2 p
+  /-- The observer's own cards reserved for an activation's discard cost agree. -/
+  ownReservedActivationDiscards : selectedActivationDiscards s1 p = selectedActivationDiscards s2 p
   /-- Same publicly declared filters for optional discard costs. -/
   optionalDiscardForPlay : s1.optionalDiscardForPlay = s2.optionalDiscardForPlay
   /-- Accepted banishment cost of the current play is the same. -/
@@ -1058,8 +1060,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have htokens (token : CardId) :
         tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
       simp only [tokenCreationCount, h.activeEffects, h.cards]
+    have hdiscardCount (filter : CardFilter) :
+        countMatchingInZone s1 p .hand filter = countMatchingInZone s2 p .hand filter := by
+      simp only [countMatchingInZone, zoneOfRef, hh, hfaces]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
-      h.combatResponseRestricted,
+      h.combatResponseRestricted, hdiscardCount,
       hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
@@ -1251,6 +1256,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   have hreserve : canReserveRandomBanishCost s1 q id = canReserveRandomBanishCost s2 q id :=
                     funext (h.canReserveRandomBanishCost_eq id)
                   simp only [canPitchPaymentCard, hasMatchingCardInHand, h.canPitchCard_eq id, hsource,
+                    h.ownReservedActivationDiscards,
                     h.optionalRevealForPlay, h.optionalDiscardForPlay, h.optionalBanishForPlay,
                     h.topDeckAdditionalCostForPlay, h.handBanishAlternativeForPlay,
                     h.fusionRequirementForPlay, fusionMaterials, h.optionalPowerRevealForPlay,
@@ -1275,8 +1281,13 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             · have heq : potentialResourceEnergy s1 payment.payer = potentialResourceEnergy s2 payment.payer := by
                 unfold potentialResourceEnergy pitchableCards
                 rw [hp, h.visibleZones _ (by simp [Zone.isSecretTo]), funext h.canPitchCard_eq]
-                have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-                simp only [hface, GameState.poolOf, h.pools]
+                have henergy : pitchEnergy s1 p = pitchEnergy s2 p := by
+                  funext id
+                  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+                  have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
+                  simp only [pitchEnergy, pitchYield, pitchResourceReplacements, h.cardsEnteredSoulThisTurn,
+                    h.arenaContents_eq, hobj, hface, h.characteristics_eq, GameState.activeFace?, h.cards] <;> rfl
+                simp only [henergy, GameState.poolOf, h.pools]
               have hanswer : canAnswerEffectPayment s1 payment true = canAnswerEffectPayment s2 payment true := by
                 unfold canAnswerEffectPayment
                 rw [heq]
@@ -1401,6 +1412,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
+      ownReservedActivationDiscards := rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
@@ -1493,6 +1505,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
+      ownReservedActivationDiscards := rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,

@@ -353,6 +353,8 @@ structure DeckSearchChoice where
   fusion : Option FusionSelection := none
   /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
   powerReveal : Option PowerRevealSelection := none
+  /-- Activation layer, remaining asset cost, and exact number of cards to reserve for discard. -/
+  activationDiscard : Option (ObjId × AssetCost × Nat) := none
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
   /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
@@ -373,6 +375,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
     else if let some payment := choice.powerReveal then
       decide (payment.minimum ≤ payment.powerOf selected)
+    else if let some (_, _, count) := choice.activationDiscard then
+      selected.length == count
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
     else if let some count := choice.topSelection then

@@ -26,8 +26,37 @@ def GameState.activeFace? (s : GameState) (o : Object) : Option CardFace :=
       | .front => some def_.front
       | .back => def_.back
 
-/-- Pitch card `id` from player `p`'s hand into `p`'s pitch zone, adding the value and kind of its
-active face's printed pitch assets (CR 1.14.3, 2.8.2, 3.14). -/
+/-- Applicable resource replacements from the player's functional arena sources. -/
+def pitchResourceReplacements (s : GameState) (p : PlayerId) (id : ObjId) : List Nat :=
+  if !s.cardsEnteredSoulThisTurn.contains p then [] else
+  match s.characteristics id with
+  | none => []
+  | some pitched =>
+    ((activationArenaZones s).flatMap s.zone).flatMap fun source =>
+      if (s.obj? source).any (fun obj => !obj.faceDown) &&
+          (s.characteristics source).any (fun card => card.controller == p && !card.abilitiesLost) then
+        ((s.objectFace? source).map (·.abilities)).getD [] |>.filterMap fun
+          | .static_ (some .cardEnteredSoulThisTurn) .self_ (.replacePitchWithResources filter bonus) =>
+            if (.matchingAllCards filter : EffectTarget).matches pitched id then some bonus else none
+          | _ => none
+      else []
+
+/-- Resource and chi yield of one pitch, including replacements (CR 1.14.3, 2.8.2). -/
+def pitchYield (s : GameState) (p : PlayerId) (id : ObjId) (asset : PitchAsset) (value : Nat) : Nat × Nat :=
+  match pitchResourceReplacements s p id with
+  | [] => if asset == .chi then (0, value) else (value, 0)
+  | bonuses => (value + bonuses.sum, 0)
+
+/-- Energy available by pitching the active face, including resource replacements. -/
+def pitchEnergy (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
+  (do
+    let object ← s.obj? id
+    let face ← s.activeFace? object
+    let value ← face.pitch
+    let (resources, chi) := pitchYield s p id face.pitchAsset value
+    pure (resources + chi)).getD 0
+
+/-- Pitch card `id` from the player's hand and credit its actual asset yield (CR 1.14.3, 3.14). -/
 def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) :
     Option (GameState × ObjId × List Event) :=
   if id ∈ s.zone (.player p .hand) then
@@ -43,9 +72,7 @@ def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) :
           match moveObj s id (.player p .pitch) .top false with
           | none => none
           | some (s1, id') =>
-            let isChi := face.pitchAsset == .chi
-            let r := if isChi then 0 else v
-            let c := if isChi then v else 0
+            let (r, c) := pitchYield s p id face.pitchAsset v
             let pool' := ((s1.poolOf p).addResources r).addChi c
             let pitchedFace := (s.objectFace? id).getD face
             let s2 := { s1.setPool p pool' with
@@ -134,13 +161,14 @@ theorem pitchOne_ownerOk {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es 
             exact GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hm) rfl rfl
   · cases h
 
-/-- Pitching adds exact pitch value to player `p`'s total energy (`resources + chi`) and leaves
+/-- Pitching adds the card's actual yield to player `p`'s total energy and leaves
 every other player's asset pool unchanged, I8 one step (CR 1.14.3, 2.8). -/
 theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
     {o : Object} {face : CardFace} {v : Nat} {es : List Event}
     (ho : s.obj? id = some o) (hf : s.activeFace? o = some face) (hp : face.pitch = some v)
     (h : pitchOne s p id = some (s', id', es)) :
-    (s'.poolOf p).totalEnergy = (s.poolOf p).totalEnergy + v ∧
+    (s'.poolOf p).totalEnergy =
+      (s.poolOf p).totalEnergy + (pitchYield s p id face.pitchAsset v).1 + (pitchYield s p id face.pitchAsset v).2 ∧
     (∀ q, q ≠ p → s'.poolOf q = s.poolOf q) := by
   unfold pitchOne at h
   split at h
@@ -154,15 +182,15 @@ theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
       obtain ⟨rfl, rfl, rfl⟩ := h
       have hpool1 : ∀ q, s1.poolOf q = s.poolOf q := fun q => by
         simp [GameState.poolOf, hs.pools]
-      let isChi := face.pitchAsset == .chi
-      let pool := ((s1.poolOf p).addResources (if isChi then 0 else v)).addChi (if isChi then v else 0)
+      let assets := pitchYield s p id face.pitchAsset v
+      let pool := ((s1.poolOf p).addResources assets.1).addChi assets.2
       constructor
-      · change ((s1.setPool p pool).poolOf p).totalEnergy = (s.poolOf p).totalEnergy + v
+      · change ((s1.setPool p pool).poolOf p).totalEnergy = (s.poolOf p).totalEnergy + assets.1 + assets.2
         rw [GameState.poolOf_setPool_self]
-        dsimp only [pool, isChi]
+        dsimp only [pool]
         rw [hpool1 p]
-        by_cases chi : face.pitchAsset == .chi <;>
-          simp [chi, AssetPool.totalEnergy, AssetPool.addResources, AssetPool.addChi] <;> omega
+        simp only [AssetPool.totalEnergy, AssetPool.addResources, AssetPool.addChi]
+        omega
       · intro q hqp
         change (s1.setPool p pool).poolOf q = s.poolOf q
         rw [GameState.poolOf_setPool_ne _ hqp, hpool1 q]
