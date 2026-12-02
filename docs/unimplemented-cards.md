@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,750 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,742 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -436,7 +436,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `EVO_000_Y` | EVO000 | Master Cog | `todo` |
 | `EVO_001` | EVO001 | Dash I/O | `todo` |
 | `EVO_002` | EVO002 | Dash, Database | `todo` |
 | `EVO_003` | EVO003 | Symbiosis Shot | `todo` |
@@ -483,18 +482,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_057_R` | EVO057 | Demolition Protocol | `todo` |
 | `EVO_058_Y` | EVO058 | Pulsewave Protocol | `todo` |
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |
-| `EVO_071_Y` | EVO071 | Prismatic Lens | `todo` |
 | `EVO_073_B` | EVO073 | Stasis Cell | `todo` |
 | `EVO_074_R` | EVO074 | Tick Tock Clock | `todo` |
 | `EVO_078_R` | EVO078 | Polarity Reversal Script | `todo` |
 | `EVO_079_Y` | EVO079 | Penetration Script | `todo` |
 | `EVO_080_B` | EVO080 | Security Script | `todo` |
-| `EVO_084_R` | EVO084 | Boom Grenade | `todo` |
-| `EVO_085_Y` | EVO085 | Boom Grenade | `todo` |
-| `EVO_086_B` | EVO086 | Boom Grenade | `todo` |
-| `EVO_090_R` | EVO090 | Hadron Collider | `todo` |
-| `EVO_091_Y` | EVO091 | Hadron Collider | `todo` |
-| `EVO_092_B` | EVO092 | Hadron Collider | `todo` |
 | `EVO_093_R` | EVO093 | Mini Forcefield | `todo` |
 | `EVO_094_Y` | EVO094 | Mini Forcefield | `todo` |
 | `EVO_095_B` | EVO095 | Mini Forcefield | `todo` |

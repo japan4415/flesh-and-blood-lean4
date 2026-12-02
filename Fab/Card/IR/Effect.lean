@@ -221,6 +221,8 @@ inductive Trigger where
   | onAttackActionHit
   /-- When a controlled attack action card with this supertype hits. -/
   | onAttackActionHitWithSupertype (kind : Supertype)
+  /-- A controlled attack action card of this supertype hits a hero. -/
+  | onAttackActionHitHeroWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
   /-- The controller's final result on a die is within this inclusive interval. -/
@@ -823,6 +825,8 @@ inductive Prim where
   | searchDeck (p : PlayerRef) (f : CardFilter) (maxCount : Option Nat) (dst : ZoneRef)
       (reveal : Bool) (playableDuration : Option Duration) (shuffleAfter : Bool := true)
       (exactCost : Option NumExpr := none) (maxCost : Option NumExpr := none)
+  /-- Reveal the top card and recover a matching-color Mechanologist item from banishment. -/
+  | revealTopAndRecoverSameColorItem
   /-- Search for one matching card, optionally bounded by resource cost, and put it on top after shuffling. -/
   | searchDeckToTop (p : PlayerRef) (f : CardFilter) (maxCost : Option NumExpr := none)
       (strictMaximum : Bool := false)
@@ -962,7 +966,7 @@ inductive Prim where
   | clearWeaponCounters (kind : CounterKind) (atNextEndPhase : Bool)
   /-- Choose one matching permanent you control and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
-      (includeStack : Bool := false)
+      (includeStack : Bool := false) (optional : Bool := false)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
@@ -1487,6 +1491,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .ifThen cond yes no =>
     .ifThen cond (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .decompose reward => .decompose (reward.bindPlayedAttack attack bindCurrent)
+  | .bindNumber var value body => .bindNumber var value (body.bindPlayedAttack attack bindCurrent)
+  | .destroyThen object reward => .destroyThen object (reward.bindPlayedAttack attack bindCurrent)
   | .rollDie6 var branches after =>
     .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
   | .bindBanishTopCount p count filter var body onlyIfMatched =>
