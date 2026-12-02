@@ -327,7 +327,7 @@ def selectedBanishPlayCost? (card : CardDef) : Option (Bool × Nat × Option Nat
 /-- A card with a mandatory banishment cost can be announced only when it can be paid. -/
 def hasSelectedBanishPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   (selectedBanishPlayCost? card).all fun (fromSoul, count, _) =>
-    decide (count ≤ (if fromSoul then s.zone (.player p .soul) else s.zone (.player p .graveyard)).length)
+    decide (count ≤ (if fromSoul then s.zone (.player p .soul) else s.faceUpGraveyardContents p).length)
 
 /-- Whether the play permits charging multiple cards with one selection. -/
 def hasRepeatableChargeCost (card : CardDef) : Bool :=
@@ -337,11 +337,15 @@ def hasRepeatableChargeCost (card : CardDef) : Bool :=
 def randomBanishCostZone (p : PlayerId) (fromHand : Bool) : Zone :=
   .player p (if fromHand then .hand else .graveyard)
 
+/-- Random graveyard costs select only public cards even in the presence of Watery Grave. -/
+def randomBanishCostCards (s : GameState) (p : PlayerId) (fromHand : Bool) : List ObjId :=
+  if fromHand then s.zone (.player p .hand) else s.faceUpGraveyardContents p
+
 /-- The cost remains payable after removing the play or pitch card from its zone. -/
 def canReserveRandomBanishCost (s : GameState) (p : PlayerId) (excluded : ObjId)
     (card : CardDef) : Bool :=
   (randomBanishPlayCost? card).all fun (count, fromHand) =>
-    decide (count ≤ ((s.zone (randomBanishCostZone p fromHand)).filter (· != excluded)).length)
+    decide (count ≤ ((randomBanishCostCards s p fromHand).filter (· != excluded)).length)
 
 /-- Test that a required printed face remains in hand after excluding a card. -/
 def hasMatchingCardInHand (s : GameState) (player : PlayerId) (filter : CardFilter)
@@ -1089,7 +1093,7 @@ def cardResolveEffect (c : CardDef) (modeIdx : Option Nat) : Effect :=
 
 /-- Matching targets in the controller's graveyard (CR 1.8.5d). -/
 def graveyardTargetChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : List ObjId :=
-  (s.zone (.player p .graveyard)).filter fun id =>
+  (s.faceUpGraveyardContents p).filter fun id =>
     (s.objectFace? id).any (cardFaceMatches filter)
 
 /-- Before an attack joins the chain, Combo reads its last existing attack (CR 8.3.6). -/
@@ -1210,7 +1214,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
         (graveyardTargetChoices s p filter).length
     else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .banishFromGraveyard filter 1, optional := true, cond := none }], .. } =>
-    let candidates := (s.zone (.player p .graveyard)).filter fun id =>
+    let candidates := (s.faceUpGraveyardContents p).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
     if candidates.isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
     else .chooseGraveyardCost p layerId fromArsenal modeIdx cost candidates
@@ -2039,6 +2043,18 @@ def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × B
       else []
   | _ => []
 
+/-- Watery Grave watches the move from the arena and remembers the new graveyard object (CR 8.3.41). -/
+def wateryGraveTriggers (before after : GameState) : Event → List (PendingTrigger × Bool)
+  | .moved old source origin (.player owner .graveyard) =>
+    if origin.isArena && before.locate old == some origin &&
+        faceUpObjectHasKeyword before .wateryGrave old &&
+        (before.characteristics old).any (!·.abilitiesLost) &&
+        after.locate source == some (.player owner .graveyard) then
+      [({ id := 0, source, controller := owner, sourceLki := captureLki before old owner
+          effect := .prim .concealSourceInGraveyard }, false)]
+    else []
+  | _ => []
+
 /-- Observe actual Disease destruction once for each live printed name, across the whole turn. -/
 def firstDiseaseDestructionTriggers (before after : GameState) (events : List Event) :
     List String × List (PendingTrigger × Bool) :=
@@ -2157,7 +2173,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
   let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
       controlledDestructionTriggers before after events event ++
-      graveyardEntryTriggers after event ++ emptiedCounterTriggers after event ++
+      graveyardEntryTriggers after event ++ wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++
       banishedEntryPowerTriggers before after event))
   { after with
     layerMeta := attackPowerChecksAfterDepartures before after events
@@ -2715,7 +2731,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
       controlledDestructionTriggers prior s events event)).getD [] ++
-      standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++ deckBanishTriggers s event ++
+      standard ++ graveyardEntryTriggers s event ++ wateryGraveTriggers prior s event ++
+      banishedCardTriggers s events event ++ deckBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
       (source.map (fun (_, origin) => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
@@ -4740,7 +4757,8 @@ def powerRevealPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fro
 
 /-- Available cards for this banishment payment, with the printed Scrap restriction when applicable. -/
 def banishPaymentCandidates (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : List ObjId :=
-  let cards := s.zone (.player p payment.source)
+  let cards := if payment.source == .graveyard then s.faceUpGraveyardContents p
+    else s.zone (.player p payment.source)
   if !payment.scrap then cards else cards.filter fun id =>
     (s.obj? id).any (fun card => !card.faceDown && card.kind.isCard) &&
       (s.characteristics id).any (fun chars => chars.types.contains .equipment || chars.subtypes.contains .item)
@@ -6302,7 +6320,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       | none =>
         if let some (count, fromHand) := (s.cardDefOf? layerId).bind randomBanishPlayCost? then
           let source := randomBanishCostZone p fromHand
-          let available := (s1.zone source).length
+          let available := (randomBanishCostCards s1 p fromHand).length
           if count ≤ available then
             let pay := Frame.payRandomBanish p layerId fromArsenal modeIdx count fromHand :: rest
             let next := if 0 < count && count < available then .chanceShuffle source :: pay else pay
@@ -6335,8 +6353,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest discarded
       (discardEvents := events), events)
   | .payRandomBanish p layerId fromArsenal modeIdx count fromHand :: rest =>
-    let source := randomBanishCostZone p fromHand
-    let (paid, events) := banishManyObjs s p false ((s.zone source).take count)
+    let (paid, events) := banishManyObjs s p false ((randomBanishCostCards s p fromHand).take count)
     let recorded := recordBanishPayment paid p layerId events
     let queued := queueRuleEventTriggers recorded events (before := some s)
     some (finishPaidPlay queued p layerId fromArsenal modeIdx rest, events)
