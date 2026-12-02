@@ -1351,6 +1351,7 @@ def banishUntilPower (player : PlayerId) (minimum : Int) : Nat → GameState →
   | remaining + 1, s =>
     let (banished, events) := banishManyObjs s player false ((s.zone (.player player .deck)).take 1)
     let paid := banished.loseLife player 1
+    let events := events ++ [.lifeLost player 1]
     if paid.lifeOf player ≤ 0 then (paid, events, none) else
       let matchCard := events.findSome? fun
         | .banished _ id false _ =>
@@ -3109,7 +3110,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let s1 := checkHeroDefeat (s.loseLife target amt)
-    (s1, [], [])
+    (s1, if amt == 0 then [] else [.lifeLost target amt], [])
   | .copyHeroUntilNextTurn target =>
     let face := (evalObjRef src target).bind fun hero =>
       if s.turnOrder.any (fun player => s.isHeroTarget player hero) then s.copiableObjectFace? hero

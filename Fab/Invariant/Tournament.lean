@@ -432,10 +432,10 @@ private theorem afterPermanentEntry_turn_tournament_result (s : GameState)
   ⟨rfl, rfl, rfl⟩
 
 private theorem beginEndPhase_turn_tournament_result (s : GameState)
-    (player : PlayerId) (rest : List Frame) :
-    (beginEndPhase s player rest).turn = s.turn ∧
-    (beginEndPhase s player rest).tournament = s.tournament ∧
-    (beginEndPhase s player rest).result = s.result := by
+    (player : PlayerId) (rest : List Frame) (lifeLossEvents : List Event) :
+    (beginEndPhase s player rest lifeLossEvents).turn = s.turn ∧
+    (beginEndPhase s player rest lifeLossEvents).tournament = s.tournament ∧
+    (beginEndPhase s player rest lifeLossEvents).result = s.result := by
   simp [beginEndPhase, GameState.expireEffects]
 
 /-- Helper: `gspRun` only ever sets `result` from `none` to `some`, never back to `none`. -/
@@ -1034,11 +1034,13 @@ private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}
 
 private theorem beginEndPhaseWithBloodDebt_ttr (s : GameState) (p : PlayerId) (rest : List Frame) :
     let phaseState := { s with phase := .endPhase }
-    let ended := beginEndPhase (applyBloodDebt phaseState p).1 p rest
+    let debt := applyBloodDebt phaseState p
+    let ended := beginEndPhase debt.1 p rest debt.2
     ended.turn = s.turn ∧ ended.tournament = s.tournament ∧ (ended.result = none → s.result = none) := by
   let phaseState := { s with phase := .endPhase }
   have debt := applyBloodDebt_ttr phaseState p
   have phase := beginEndPhase_turn_tournament_result (applyBloodDebt phaseState p).1 p rest
+    (applyBloodDebt phaseState p).2
   exact ⟨phase.1.trans debt.1, phase.2.1.trans debt.2.1,
     fun hr => debt.2.2 (phase.2.2.symm.trans hr)⟩
 
@@ -1566,7 +1568,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
   · -- endPhaseStart
     rename_i tp rest _
     let debt := applyBloodDebt { s with phase := .endPhase } tp
-    let ending := beginEndPhase debt.1 tp rest
+    let ending := beginEndPhase debt.1 tp rest debt.2
     have hstate : s' = ending := congrArg Prod.fst (Option.some.inj h).symm
     subst hstate
     obtain ⟨hturn, htournament, hresult⟩ := beginEndPhaseWithBloodDebt_ttr s tp rest

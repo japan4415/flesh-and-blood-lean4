@@ -1403,9 +1403,9 @@ private theorem afterPermanentEntry_preserves {s : GameState} (hwf : s.WF) (hok 
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
 private theorem beginEndPhase_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (player : PlayerId) (rest : List Frame) :
-    StepPreserves s (beginEndPhase s player rest) := by
-  refine sameBoard_preserves (s' := beginEndPhase s player rest) hwf hok hrb ?_ ?_ ?_ ?_ ?_ <;>
+    (hrb : s.RollbackOk) (player : PlayerId) (rest : List Frame) (lifeLossEvents : List Event) :
+    StepPreserves s (beginEndPhase s player rest lifeLossEvents) := by
+  refine sameBoard_preserves (s' := beginEndPhase s player rest lifeLossEvents) hwf hok hrb ?_ ?_ ?_ ?_ ?_ <;>
     simp only [beginEndPhase, GameState.expireEffects]
 
 /-- `gspRun` followed by setting `pending` preserves `StepPreserves`. -/
@@ -2091,7 +2091,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     let phaseState := { s with phase := .endPhase }
     have hphase : StepPreserves s phaseState := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     have hbd := applyBloodDebt_inv hphase.wf hphase.ownerOk tp
-    change some (beginEndPhase (applyBloodDebt phaseState tp).1 tp rest, (applyBloodDebt phaseState tp).2) =
+    change some (beginEndPhase (applyBloodDebt phaseState tp).1 tp rest (applyBloodDebt phaseState tp).2,
+       (applyBloodDebt phaseState tp).2) =
       some (s', es) at h
     cases hba : applyBloodDebt phaseState tp with
     | mk sBd esBd =>
@@ -2102,7 +2103,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
       have hrb1 : sBd.RollbackOk := GameState.RollbackOk.preserve hphase.rollbackOk hc1 hr1 hperm1
       have hsp1 : StepPreserves phaseState sBd := ⟨hwf1, hok1, hrb1, hperm1, hc1⟩
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact hphase.trans (hsp1.trans (beginEndPhase_preserves hwf1 hok1 hrb1 tp rest))
+      exact hphase.trans (hsp1.trans (beginEndPhase_preserves hwf1 hok1 hrb1 tp rest esBd))
   · -- endPhaseArsenal
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl

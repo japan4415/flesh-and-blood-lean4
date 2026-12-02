@@ -187,6 +187,8 @@ inductive Trigger where
   | onAttackActionHitWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- The controlling hero loses life during their own turn, including from damage. -/
+  | onControllerLosesLifeDuringOwnTurn
   /-- A controlled source actually dealt positive damage to an opposing hero. -/
   | onControlledSourceDamagesOpponent
   /-- A controlled arena object matching any filter was destroyed. Optionally move the
@@ -202,6 +204,8 @@ inductive Trigger where
   | onPlayAttackOrWeapon
   /-- When the controller plays an attack action card. -/
   | onPlayAttackAction
+  /-- When the first action card of its kind (attack or non-attack) is played from banishment. -/
+  | onFirstActionOfKindPlayedFromBanishment
   /-- When an attack action card you control is the `minLink`-th or higher chain link in a row to hit (Mask of Momentum). -/
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
