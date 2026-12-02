@@ -49,6 +49,10 @@ private def reaction : CardDef :=
       { name := "Test reaction for Spreading Plague", types := [.defenseReaction],
         defense := some 1, cost := some {} } }
 
+private def ally : CardDef :=
+  { id := ⟨"Test ally for Spreading Plague"⟩
+    front := { name := "Test ally for Spreading Plague", types := [.action], subtypes := [.ally], life := some 3 } }
+
 private def addEarlierLink (s : GameState) : Option GameState := do
   let chain ← s.combat
   let current ← chain.activeLink?
@@ -58,10 +62,10 @@ private def addEarlierLink (s : GameState) : Option GameState := do
   let earlier := { current with attack := none, defending := [block] }
   return { s with combat := some { chain with links := [{ current with linkId := ⟨2⟩ }, earlier] } }
 
-private def plague (lateDefense removed : Bool) : Option Bool := do
+private def plague (lateDefense removed : Bool) (againstAlly : Bool := false) : Option Bool := do
   let plagueCard := FabCards.OUT.OUT_014_Y
   let pox := FabCards.OUT.OUT_234
-  let (s, attacker) ← placeInHand (board [plagueCard, pox, attack, helmet, reaction]) payer attack
+  let (s, attacker) ← placeInHand (board [plagueCard, pox, attack, helmet, reaction, ally]) payer attack
   let (s, plagueId) ← placeInHand s payer plagueCard
   let (s, blocker) ← placeInHand s opponent attack
   let (s, armor) ← placeCard s opponent .head helmet
@@ -70,7 +74,13 @@ private def plague (lateDefense removed : Bool) : Option Bool := do
   let ready ← runActions starting ([⟨.player opponent, .defendCard blocker⟩,
     ⟨.player opponent, .defendCard armor⟩, ⟨.player opponent, .defendDone⟩] ++ passBoth)
   let earlier ← addEarlierLink ready
-  let cast ← runActions earlier [⟨.player payer, .playCard plagueId⟩]
+  let recipient ← if againstAlly then do
+    let (s, id) ← placeCard earlier opponent .permanent ally
+    let combat := s.combat.map fun chain =>
+      chain.updateActiveLink fun link => { link with attackRecipient := some (.ally id) }
+    some { s with combat }
+    else some earlier
+  let cast ← runActions recipient [⟨.player payer, .playCard plagueId⟩]
   let updated := if removed then
     let active := (cast.combat.bind CombatChain.activeLink?).toList.flatMap (·.defending)
     let onChain := active.find? fun id => (cast.cardDefOf? id).any (·.id == attack.id)
@@ -89,5 +99,7 @@ private def plague (lateDefense removed : Bool) : Option Bool := do
 
 #guard [false, true].all fun lateDefense => [false, true].all fun removed =>
   plague lateDefense removed == some true
+
+#guard plague false false true == some true
 
 end FabTest.ResolutionCountSimulations
