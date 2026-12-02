@@ -4124,6 +4124,23 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
     let choices := candidates.map fun id => Effect.prim (.putCrankPermanent id ctrl none)
     (s, [], if choices.isEmpty then [] else [Frame.chooseModal ctrl src false env (.nop :: choices)])
+  | .flickerAura filter counter selected =>
+    let candidates := (permanentDestructionChoices s ctrl filter).filter fun id =>
+      id != src && (s.obj? id).any (fun obj => obj.counterCount counter == 0)
+    match selected with
+    | none =>
+      let choices := candidates.map fun id => Effect.prim (.flickerAura filter counter (some id))
+      (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: choices)])
+    | some id =>
+      if !candidates.contains id then (s, [], []) else
+      let (banished, events) := banishManyObjs s ctrl false [id]
+      let follow := if !(s.obj? id).any (·.kind.isCard) then [] else
+        events.filterMap fun
+          | .moved old current _ (.player _ .banished) =>
+            if old == id then some (Frame.run ctrl src false env [.prim (.putCrankPermanent current ctrl (some counter))])
+            else none
+          | _ => none
+      (banished, events, follow)
   | .putCrankPermanent card recipient extraCounter pay =>
     if pay.isNone && physicalCardCanCrank s card recipient extraCounter then
       let choices := [false, true].map fun accept =>
@@ -5863,6 +5880,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       List.Perm.refl _, rfl, rfl⟩
   | acquireBanishedItem _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | flickerAura _ _ selected =>
+    cases selected with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · exact banishManyObjs_inv ctrl false [id] hwf hok
   | lockEquipmentActivations target =>
     unfold execPrim
     dsimp only
@@ -6773,6 +6799,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim
       dsimp only
       split <;> exact ⟨rfl, rfl, fun empty => empty⟩
+  | flickerAura _ _ selected =>
+    cases selected with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, fun empty => empty⟩
+      · obtain ⟨ht, htn, hr⟩ := banishManyObjs_ttr ctrl false [id] s
+        exact ⟨ht, htn, fun none => hr.symm.trans none⟩
   | putCrankPermanent card recipient extra pay =>
     unfold execPrim; dsimp only
     split

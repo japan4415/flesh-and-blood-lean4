@@ -847,10 +847,12 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
       h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
   unfold PendingTrigger.targetChoices
   split
-  · rw [haura]
-  · rw [h.arenaContents_eq, htarget]
-  · rw [h.livingCardChoices_eq]
-  · rw [h.turnOrder, h.heroTargetObject_eq]
+  · simp only [h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq] <;> rfl
+  · split
+    · rw [haura]
+    · rw [h.arenaContents_eq, htarget]
+    · rw [h.livingCardChoices_eq]
+    · rw [h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by

@@ -622,9 +622,70 @@ def OMN_185_Y : CardDef := { calmveil OMN_185_Y_meta 2 with status := .full }
 /-- Calmveil of Volthaven, blue. -/
 def OMN_186_B : CardDef := { calmveil OMN_186_B_meta 1 with status := .full }
 
+/-- Holo effects use one named counter on physical arena objects. -/
+def holoCounter : CounterKind := .named "holo"
+
+/-- Blink the exact Lightning aura and put a holo counter on its returned instance. -/
+def holoFlicker : Effect :=
+  .prim (.flickerAura { subtypes := [.aura], supertypes := [.talent .lightning] } holoCounter)
+
+/-- Flicker Reality can blink another controlled Lightning aura when it leaves. -/
+def OMN_005_B : CardDef := { WTR.draftCard OMN_005_B_meta [
+    .triggered .onLeaveArena false none none { body := holoFlicker } ] with status := .full }
+
+/-- Blink of an Eye can blink an aura after its Fragment event. -/
+def OMN_006_R : CardDef := { onFragment OMN_006_R_meta holoFlicker with status := .full }
+
+/-- A holo counter changes the amount of one Ward shield. -/
+def holoWard (amount : Nat) : Ability := .static_ none .self_ (.wardWithCounter holoCounter amount 1)
+
+/-- This shield has no printed effect beyond its variable Ward. -/
+def holoShield (base : CardDef) (amount : Nat) : CardDef := WTR.draftCard base [holoWard amount]
+
+/-- Holo Shield, red. -/
+def OMN_030_R : CardDef := { holoShield OMN_030_R_meta 4 with status := .full }
+
+/-- Holo Shield, yellow. -/
+def OMN_031_Y : CardDef := { holoShield OMN_031_Y_meta 3 with status := .full }
+
+/-- Holo Shield, blue. -/
+def OMN_032_B : CardDef := { holoShield OMN_032_B_meta 2 with status := .full }
+
+/-- Space Dust's departure declares a hero for one arcane damage. -/
+def corrosiveSpaceDust (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [holoWard amount, .triggered .onLeaveArena false none none {
+    targets := [{ kind := .hero }]
+    body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) }]
+
+/-- Corrosive Space Dust, red. -/
+def OMN_012_R : CardDef := { corrosiveSpaceDust OMN_012_R_meta 4 with status := .full }
+
+/-- Corrosive Space Dust, yellow. -/
+def OMN_013_Y : CardDef := { corrosiveSpaceDust OMN_013_Y_meta 3 with status := .full }
+
+/-- Corrosive Space Dust, blue. -/
+def OMN_014_B : CardDef := { corrosiveSpaceDust OMN_014_B_meta 2 with status := .full }
+
+/-- Auric Shards can declare a public Fragment attack and recheck its holo counter on resolution. -/
+def auricShards (base : CardDef) (amount : Nat) : CardDef :=
+  let power (bonus : Nat) := Effect.grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink
+  WTR.draftCard base [.triggered .onEnterArena false none none {
+    targets := [{ kind := .attackOnChainOrQueue, filter := { keywords := [.fragment] }, minCount := 0 }]
+    body := .ifThen (.sourceCounterLt holoCounter 1) (power 1) (power amount) }]
+
+/-- Auric Shards, red. -/
+def OMN_027_R : CardDef := { auricShards OMN_027_R_meta 4 with status := .full }
+
+/-- Auric Shards, yellow. -/
+def OMN_028_Y : CardDef := { auricShards OMN_028_Y_meta 3 with status := .full }
+
+/-- Auric Shards, blue. -/
+def OMN_029_B : CardDef := { auricShards OMN_029_B_meta 2 with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
   OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,
   OMN_041_R, OMN_042_Y, OMN_043_B,
   OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,

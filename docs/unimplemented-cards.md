@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,499 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,488 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -1399,17 +1399,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_248` | OMN248 | Starfield Veil | `todo` |
 | `OMN_249` | OMN249 | Starfield Carapace | `todo` |
 | `OMN_250` | OMN250 | Starfield Touch | `todo` |
-| `OMN_005_B` | OMN005 | Flicker Reality | `todo` |
-| `OMN_006_R` | OMN006 | Blink of an Eye | `todo` |
-| `OMN_012_R` | OMN012 | Corrosive Space Dust | `todo` |
-| `OMN_013_Y` | OMN013 | Corrosive Space Dust | `todo` |
-| `OMN_014_B` | OMN014 | Corrosive Space Dust | `todo` |
-| `OMN_027_R` | OMN027 | Auric Shards | `todo` |
-| `OMN_028_Y` | OMN028 | Auric Shards | `todo` |
-| `OMN_029_B` | OMN029 | Auric Shards | `todo` |
-| `OMN_030_R` | OMN030 | Holo Shield | `todo` |
-| `OMN_031_Y` | OMN031 | Holo Shield | `todo` |
-| `OMN_032_B` | OMN032 | Holo Shield | `todo` |
 | `OMN_036_B` | OMN036 | Crackle from Afar | `todo` |
 | `OMN_037_B` | OMN037 | Fleeing Starbreeze | `todo` |
 | `OMN_040_B` | OMN040 | Fractal Creation | `todo` |

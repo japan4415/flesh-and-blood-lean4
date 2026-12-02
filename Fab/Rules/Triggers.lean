@@ -60,6 +60,8 @@ structure PendingTrigger where
   graveyardTargets : Option (Nat × CardFilter) := none
   /-- The only eligible active attack for a single attack target. -/
   attackTarget : Option (TargetSpec × ObjId) := none
+  /-- A trigger whose target slot allows zero or one public attack. -/
+  optionalAttackTarget : Option TargetSpec := none
 deriving DecidableEq, Repr
 
 /-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/

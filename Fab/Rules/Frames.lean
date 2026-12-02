@@ -1508,7 +1508,11 @@ def triggerAuraChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : Li
 /-- Legal declarations for a pending trigger. Equipment defending on the chain is in the arena. -/
 def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     List (Option PlayerId × Option ObjId) :=
-  match t.auraTarget, t.equipmentTarget, t.livingTargetOpposingOnly with
+  if let some spec := t.optionalAttackTarget then
+    let attacks := ((s.zone .stack ++ s.zone .combatChain).filter
+      (matchesAttackOnChainOrQueue s · spec.filter)).eraseDups
+    (none, none) :: attacks.map (fun attack => (none, some attack))
+  else match t.auraTarget, t.equipmentTarget, t.livingTargetOpposingOnly with
   | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id)
   | none, some (p, counter), _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
@@ -1563,8 +1567,12 @@ def livingTriggerRestriction? (effect : EffectDef) : Option Bool := do
 /-- A supported trigger whose target is the single active attack (CR 6.6.6a). -/
 def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
   let [spec] := effect.targets | none
-  let .unlessPayResources _ _ (.grant (.obj (.slot 0)) _ _) := effect.body | none
-  if spec == { kind := .anyAttack, filter := spec.filter } then some spec else none
+  match effect.body with
+  | .unlessPayResources _ _ (.grant (.obj (.slot 0)) _ _) =>
+    if spec == { kind := .anyAttack, filter := spec.filter } then some spec else none
+  | .ifThen _ (.grant (.obj (.slot 0)) _ _) (.grant (.obj (.slot 0)) _ _) =>
+    if spec == { kind := .attackOnChainOrQueue, filter := spec.filter, minCount := 0 } then some spec else none
+  | _ => none
 
 /-- Recognize a single equipment target and its optional counter requirement. -/
 def equipmentTriggerCounter? (effect : EffectDef) : Option (Option CounterKind) := do
@@ -1607,13 +1615,13 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
     match ability with
     | .triggered trigger once ordinal cond eff =>
       let spec := attackTriggerSpec? eff
-      let target := spec.bind fun rule =>
+      let target := (spec.filter (·.minCount == 1)).bind fun rule =>
         (s.combat.bind CombatChain.activeLink?).bind fun link =>
           (matchingActiveAttack s link rule).map (rule, ·)
       let supportedModes := eff.modes.isEmpty ||
         (eff.targets.isEmpty && eff.modes.all fun mode => mode.targets.isEmpty && mode.onAttack.isNone)
       if matchesOrdinal ordinal && matchesEvent trigger cond && supportsTriggerTargets eff damageRecipient && supportedModes &&
-          eff.extraCosts.isEmpty && (spec.isNone || target.isSome) then
+          eff.extraCosts.isEmpty && (spec.all (·.minCount == 0) || target.isSome) then
         some ({
           id := 0
           source := source
@@ -1629,6 +1637,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
               damageRecipient.map (fun player => (some player, counter))
           auraTarget := (auraTriggerFilter? eff).bind fun filter => damageRecipient.map (·, filter)
           attackTarget := target
+          optionalAttackTarget := spec.filter (·.minCount == 0)
           livingTargetOpposingOnly := livingTriggerRestriction? eff }, once)
       else none
     | _ => none
@@ -5236,7 +5245,12 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   let remTrigs := s1.pendingTriggers.filter (fun t => t.id != trig.id)
   let living := trig.livingTargetOpposingOnly.bind fun onlyOpposing =>
     equipment.map (·, onlyOpposing)
-  let declared := if trig.effect.needsHeroObjectDeclaration then
+  let selectedAttack := if let some spec := trig.optionalAttackTarget then
+    equipment.map (spec, ·)
+    else trig.attackTarget
+  let declared := if trig.optionalAttackTarget.isSome then
+    some ((selectedAttack.map fun (_, target) => bindCombatCardTarget (some target) true trig.effect).getD .nop)
+  else if trig.effect.needsHeroObjectDeclaration then
     (hero.bind s.heroTargetObject?).map (fun target => Effect.prim (.copyHeroUntilNextTurn (.declared target)))
   else some (trig.declaredEffect hero equipment)
   let info : LayerInfo :=
@@ -5255,14 +5269,15 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
         equipment.map (fun target => (player, target, counter))
       triggerGraveyard := trig.graveyardTargets.map fun (_, filter) => (filter, graveyard)
-      triggerAttackTarget := trig.attackTarget }
+      triggerAttackTarget := selectedAttack }
   let s2 := { s1 with pendingTriggers := remTrigs, layerMeta := s1.layerMeta.insert lid.n info }
   let objectEvent := match living with
     | some (target, _) => [Event.targetedLivingCard lid target]
-    | none => if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
+    | none => if trig.optionalAttackTarget.isSome then []
+      else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
       else (equipment.map (.targetedEquipment lid)).toList
   let events := (hero.map (.targetedHero lid)).toList ++ objectEvent ++ graveyard.map (.targetedGraveyardCard lid) ++
-    (trig.attackTarget.map (fun (_, target) => Event.targetedAttack lid target)).toList
+    (selectedAttack.map (fun (_, target) => Event.targetedAttack lid target)).toList
   some ({ s2 with pending := nextTriggerFrame s2 (p :: rem) ++ rest }, events)
 
 /-- Recheck each declared graveyard target and shuffle only if some remain (CR 1.8.9, 5.3.4b). -/
@@ -6409,7 +6424,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||
               !(info.triggerAttackTarget.all fun (spec, target) =>
-                (s.combat.bind CombatChain.activeLink?).any (fun link => matchingActiveAttack s link spec == some target)) ||
+                if spec.kind == .attackOnChainOrQueue then matchesAttackOnChainOrQueue s target spec.filter
+                else (s.combat.bind CombatChain.activeLink?).any
+                  (fun link => matchingActiveAttack s link spec == some target)) ||
               !(info.triggerLivingTarget.all fun (target, opposingOnly) =>
                 (livingCardChoices s info.controller opposingOnly).contains target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
