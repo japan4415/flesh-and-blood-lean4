@@ -268,19 +268,21 @@ def ARC_035_Y : CardDef :=
             { body := .prim (.preventDamageOnce .controller (.sourceCounterCount .steam)) } ] }
     status := .full }
 
-/-- Hyper Driver (ARC036). -/
-def ARC_036_R : CardDef :=
-  { Meta.ARC_036_R_meta with
-    front := { Meta.ARC_036_R_meta.front with
-      entryCounters := [(.steam, 3)]
+/-- Hyper Driver stores steam and converts it into a resource once per turn when Boost is paid. -/
+def hyperDriver (base : CardDef) (steam : Nat) : CardDef :=
+  { base with
+    front := { base.front with
+      entryCounters := [(.steam, steam)]
       abilities :=
         [ .triggered (.onCountersEmptied .steam) false none none
             { body := .prim (.destroy .self_) }
         , .triggered .onBoost true none none
             { body := .seqL
                 [ .prim (.removeCounter .self_ .steam (.const 1))
-                , .prim (.gainResource .controller (.const 1)) ] } ] }
-    status := .full }
+                , .prim (.gainResource .controller (.const 1)) ] } ] } }
+
+/-- Hyper Driver (ARC036). -/
+def ARC_036_R : CardDef := { hyperDriver Meta.ARC_036_R_meta 3 with status := .full }
 
 /-- Optekal Monocle (ARC037). -/
 def ARC_037_B : CardDef :=

@@ -1075,8 +1075,11 @@ inductive Prim where
   | reload (p : PlayerRef)
   /-- Optionally put one matching card from hand into the arena with an additional entry counter. -/
   | putHandPermanent (p : PlayerRef) (f : CardFilter) (entryCounter : Option CounterKind := none)
+      (maximumCost : Option NumExpr := none)
   /-- A player may move one matching face-up card from their banished zone into the arena. -/
   | putBanishedPermanent (p : PlayerRef) (filter : CardFilter)
+  /-- Put up to the given number of matching public, owned cards into the arena together. -/
+  | putPublicPermanents (p : PlayerRef) (filter : CardFilter) (limit : Nat)
   /-- Put the specific card referenced by a deck-to-banish trigger into the arena. -/
   | installBanishedEventCard (card : Option ObjId := none)
   /-- If the arsenal is empty, optionally put one matching hand card into it face up

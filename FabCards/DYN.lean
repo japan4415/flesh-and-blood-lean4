@@ -1042,11 +1042,46 @@ def DYN_071_R : CardDef :=
       .grant scope (.grantTrigger .onHit none (.prim (.attackHitReward (.damageAnotherAlly none)))) .thisTurn ] })
     with status := .full }
 
+/-- Blessing of Ingenuity recovers any mix of public Hyper Drivers from the two zones. -/
+def blessingOfIngenuity (base : CardDef) (maximum : Nat) : CardDef :=
+  blessing base (.prim (.putPublicPermanents .controller { nameIn := ["Hyper Driver"] } maximum))
+
+/-- Blessing of Ingenuity, red. -/
+def DYN_098_R : CardDef := { blessingOfIngenuity DYN_098_R_meta 3 with status := .full }
+
+/-- Blessing of Ingenuity, yellow. -/
+def DYN_099_Y : CardDef := { blessingOfIngenuity DYN_099_Y_meta 2 with status := .full }
+
+/-- Blessing of Ingenuity, blue. -/
+def DYN_100_B : CardDef := { blessingOfIngenuity DYN_100_B_meta 1 with status := .full }
+
+/-- A hit lets Urgent Delivery deploy an item limited by paid Boosts on the open chain. -/
+def urgentDelivery (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none {
+    body := .prim (.putHandPermanent .controller
+      { subtypes := [.item], supertypes := [.class_ .mechanologist] } none (some .chainBoostCount)) }]
+
+/-- Urgent Delivery, red. -/
+def DYN_107_R : CardDef := { urgentDelivery DYN_107_R_meta with status := .full }
+
+/-- Urgent Delivery, yellow. -/
+def DYN_108_Y : CardDef := { urgentDelivery DYN_108_Y_meta with status := .full }
+
+/-- Urgent Delivery, blue. -/
+def DYN_109_B : CardDef := { urgentDelivery DYN_109_B_meta with status := .full }
+
+/-- Yellow Hyper Driver enters with two steam counters. -/
+def DYN_111_Y : CardDef := { ARC.hyperDriver DYN_111_Y_meta 2 with status := .full }
+
+/-- Blue Hyper Driver enters with one steam counter. -/
+def DYN_112_B : CardDef := { ARC.hyperDriver DYN_112_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
   DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R,
+  DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,

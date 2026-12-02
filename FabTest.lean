@@ -259,6 +259,7 @@ import FabTest.DynastyWeaponsAndTarpit
 import FabTest.GuardianOffhandEffects
 import FabTest.AimRestrictions
 import FabTest.AttackHitRewards
+import FabTest.HyperDriverSupport
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

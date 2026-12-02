@@ -271,7 +271,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishSameNameFromDeckTop p count => p.wfBool numSlots && decide (0 < count)
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
-  | .putHandPermanent p _ _ | .putBanishedPermanent p _ => p.wfBool numSlots
+  | .putHandPermanent p _ _ cap => p.wfBool numSlots && cap.all (·.wfBool numSlots env hasX)
+  | .putBanishedPermanent p _ | .putPublicPermanents p _ _ => p.wfBool numSlots
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots

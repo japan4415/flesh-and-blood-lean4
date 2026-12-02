@@ -5899,10 +5899,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       [.chooseShuffleCards ctrl 1 arrows [] false (some choice)])
   | .putRequiredHandArsenal pref filter powerBonus faceDown =>
     (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false powerBonus faceDown)
-  | .putHandPermanent pref filter entryCounter =>
+  | .putHandPermanent pref filter entryCounter maximumCost =>
     let target := evalPlayerRef s ctrl pref
     let hand := s.zone (.player target .hand)
-    let matching := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+    let cap := maximumCost.map (fun expr => evalNumExpr s ctrl env expr (some src))
+    let matching := hand.filter fun id => (s.objectFace? id).any fun face =>
+      cardFaceMatches filter face &&
+        cap.all (fun maximum => face.cost.any (fun cost => Int.ofNat cost.resources ≤ maximum))
     let choice : DeckSearchChoice :=
       { destination := .player target .permanent, reveal := false, mayFail := true,
         shuffleAfter := false, searchesDeck := false, entryCounter }
@@ -5916,6 +5919,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := .player player .permanent, reveal := false, mayFail := true,
         shuffleAfter := false, searchesDeck := false }
     (s, [], if matching.isEmpty then [] else [.chooseShuffleCards player 1 matching [] false (some choice)])
+  | .putPublicPermanents pref filter limit =>
+    let player := evalPlayerRef s ctrl pref
+    let available := s.faceUpGraveyardContents player ++ (s.zone (.player player .banished))
+    let matching := available.filter fun id =>
+      (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) &&
+        (s.objectFace? id).any (cardFaceMatches filter)
+    let choice : DeckSearchChoice :=
+      { destination := .player player .permanent, reveal := false, mayFail := true,
+        shuffleAfter := false, searchesDeck := false }
+    let count := min limit matching.length
+    (s, [], if count == 0 then [] else [.chooseShuffleCards player count matching [] false (some choice)])
   | .installBanishedEventCard card =>
     let cards := banishedEventCard s ctrl card
     match cards.find? (physicalCardCanCrank s · ctrl) with
@@ -7041,7 +7055,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
         GameState.physIds_reorder valid perm, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | putHandPermanent _ _ _ _ | putBanishedPermanent _ _ | putPublicPermanents _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | installBanishedEventCard card =>
     unfold execPrim; dsimp only
     split
@@ -7938,7 +7952,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · split <;> exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ | reorderDeckPrefix _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-  | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨rfl, rfl, id⟩
+  | putHandPermanent _ _ _ _ | putBanishedPermanent _ _ | putPublicPermanents _ _ _ => exact ⟨rfl, rfl, id⟩
   | installBanishedEventCard card =>
     unfold execPrim; dsimp only
     split

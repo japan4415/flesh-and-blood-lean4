@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,323 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,315 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -118,14 +118,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 | `DYN_093_R` | DYN093 | Plasma Mainline | `todo` |
 | `DYN_094_B` | DYN094 | Powder Keg | `todo` |
-| `DYN_098_R` | DYN098 | Blessing of Ingenuity | `todo` |
-| `DYN_099_Y` | DYN099 | Blessing of Ingenuity | `todo` |
-| `DYN_100_B` | DYN100 | Blessing of Ingenuity | `todo` |
-| `DYN_107_R` | DYN107 | Urgent Delivery | `todo` |
-| `DYN_108_Y` | DYN108 | Urgent Delivery | `todo` |
-| `DYN_109_B` | DYN109 | Urgent Delivery | `todo` |
-| `DYN_111_Y` | DYN111 | Hyper Driver | `todo` |
-| `DYN_112_B` | DYN112 | Hyper Driver | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
 | `DYN_171` | DYN171 | Amethyst Tiara | `todo` |
 | `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
