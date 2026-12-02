@@ -384,6 +384,11 @@ def canLinkTakeDefenseReaction (s : GameState) (link : ChainLink) (p : PlayerId)
     !(fromHand && (activeAttackForbidsHandDefense s ||
       (linkHasKeyword s link .dominate && 1 ≤ link.defendingFromHand.length)))
 
+/-- A hero under attack may activate Defense Reaction abilities during reactions (CR 7.4.2b). -/
+def canActivateDefenseReaction (s : GameState) (p : PlayerId) : Bool :=
+  s.combat.any fun chain =>
+    chain.step == .reaction && chain.activeLink?.any (fun link => link.targetsHero && link.defender == p)
+
 /-- Whether a card play from this zone is prohibited by this attack's defense-reaction restrictions. -/
 def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) (origin : ZoneKind) : Bool :=
   let printed := (link.attack.map (activeAttackPrintedAbilities s)).getD []
@@ -3059,6 +3064,18 @@ def variablePaymentTrigger (s : GameState) (p : PlayerId) (source : ObjId) (from
         graveyardTargets := some (amount, filter) }
   else none
 
+/-- Grant additional abilities to this weapon attack when its own payment matches the printed condition. -/
+def paidWeaponAttackAbilities (s : GameState) (attack : ObjId) : List Ability :=
+  match (s.obj? attack).map Object.kind with
+  | some (ObjectKind.attackProxy weapon _) =>
+    (((s.objectFace? weapon).map (·.abilities)).getD []).filterMap fun
+      | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.grantTrigger kind condition body targets) =>
+        if (s.pitchedForCard attack).any (cardFaceMatches filter) then
+          some (.triggered kind false none condition { body, targets })
+        else none
+      | _ => none
+  | _ => []
+
 /-- Read the announced card's chosen resolution effect and any immediate on-play ability. -/
 def cardAnnouncedArcaneDamage (card : CardDef) (modeIdx : Option Nat) : Bool :=
   let body := card.front.playEffect.bind fun effect =>
@@ -3227,7 +3244,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackKeywords := if isAttack &&
           (hasBoostGoAgain || (grantedGoAgain && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
       attackAbilities :=
-        (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList
+        (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList ++
+          paidWeaponAttackAbilities s layerId
       attackPowerAbilities := ((s.layerMeta.get? layerId.n).map (·.attackPowerAbilities)).getD []
       goAgain := hasGoAgain }
   let (updatedInfo, remainingEffects) := consumeNextAttackEffects s layerId info
@@ -3482,6 +3500,13 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
     (s.obj? id).map (·.controller)
     else none
 
+/-- Check a declared graveyard target against its public location and card filter (CR 1.8). -/
+def matchesActivationGraveyardTarget (s : GameState) (p : PlayerId) (spec : TargetSpec)
+    (id : ObjId) : Bool :=
+  (s.zone (.player p .graveyard)).contains id &&
+    (s.obj? id).any (·.kind.isCard) &&
+    (s.objectFace? id).any (cardFaceMatches spec.filter)
+
 /-- Check an activation's public target (CR 1.8.5, 5.2.2b). -/
 def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (id : ObjId) : Bool :=
   let matchesFace (types : CardType) (subtypes : Option Subtype)
@@ -3510,17 +3535,11 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
   | .cardInZone .controller .banished => matchesBanishedAction s p spec.filter id
+  | .cardInZone .controller .graveyard => matchesActivationGraveyardTarget s p spec id
   | .cardDefendingSource source => source.any (fun attack => matchingDefenderOnAttack s attack id spec.filter)
   | .otherAttackOnChainOrQueue source =>
     source.all (· != id) && matchesAttackOnChainOrQueue s id spec.filter
   | _ => false
-
-/-- Check a declared graveyard target against its public location and card filter (CR 1.8). -/
-def matchesActivationGraveyardTarget (s : GameState) (p : PlayerId) (spec : TargetSpec)
-    (id : ObjId) : Bool :=
-  (s.zone (.player p .graveyard)).contains id &&
-    (s.obj? id).any (·.kind.isCard) &&
-    (s.objectFace? id).any (cardFaceMatches spec.filter)
 
 /-- Identify the two required public targets of a dagger-flicking activation (CR 5.2.2b). -/
 def activationFlickTargets? (effect : EffectDef) : Option (TargetSpec × TargetSpec) :=
@@ -3605,6 +3624,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
   | .prim (.permitBanishedAction (.slot 0)) =>
     if spec.kind == .cardInZone .controller .banished then
       some (.prim (.permitBanishedAction (.declared id)))
+    else none
+  | .prim (.moveCard (.slot 0) .hand .top false) =>
+    if spec.kind == .cardInZone .controller .graveyard then
+      some (.prim (.moveCard (.declared id) .hand .top false))
     else none
   | _ => none
 
@@ -3724,7 +3747,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .instant => !combatResponseRestricted s p
       | .attackReaction =>
         s.combat.any fun cc => cc.step == .reaction && cc.activeLink?.any (fun link => link.attacker == p)
-      | _ => false
+      | .defenseReaction => canActivateDefenseReaction s p && !combatResponseRestricted s p
     let bottomHand := extra == [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }]
     let banishOther := extra == [{ cost := .banishHandCardFaceDown }]
     let discardOther := extra == [{ cost := .discardChoice .any 1 }]
@@ -3825,6 +3848,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
+        isDefenseReaction := speed == .defenseReaction
         tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents
         cureController, handDestination, addCounters, createToken, discardHandCost, banishSoulCost }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
@@ -3854,6 +3878,7 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
             let ids := match effect.targets with
               | [{ kind := .hero, .. }] | [{ kind := .opposingHero, .. }] => activationHeroTargetIds s
               | [{ kind := .cardInZone .controller .banished, .. }] => s.zone (.player p .banished)
+              | [{ kind := .cardInZone .controller .graveyard, .. }] => s.zone (.player p .graveyard)
               | [{ kind := .cardDefendingSource _, .. }] => s.zone .combatChain
               | [{ kind := .attackAboveBasePower, .. }] => attacksAboveBasePower s
               | [{ kind := .anyAttack, .. }] =>
@@ -4055,6 +4080,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     controller := p, goAgain := plan.goAgain && layerCanGainGoAgain stacked layerId p,
     triggerEffect := some plan.body,
     isAttackReactionActivation := plan.payment.isAttackReaction,
+    isDefenseReactionActivation := plan.payment.isDefenseReaction,
     activationTarget := plan.target, activationGraveyardTargets := plan.graveyardTargets,
     activationPayment := some plan.payment }
   let cardCost : Option (ZoneKind × List ObjId × Nat) :=
@@ -4087,6 +4113,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .weapon _ | .anyWeapon => [.targetedWeapon layerId id]
       | .hero | .opposingHero => (activationHeroTarget? s id).toList.map (.targetedHero layerId)
       | .cardInZone .controller .banished => [.targetedBanishedAction layerId id]
+      | .cardInZone .controller .graveyard => [.targetedGraveyardCard layerId id]
       | .cardDefendingSource _ => [.targetedDefendingCard layerId id]
       | .activeAttackingCard => [.targetedCombatCard layerId id]
       | _ => [.targetedAttack layerId id]))
@@ -5317,7 +5344,8 @@ def combatCloseTriggers (s : GameState) (chain : CombatChain) : List (PendingTri
 /-- Attacks and reactions waiting on the stack are cleared before close-time layers (CR 7.7.3). -/
 def isCombatLayerToClear (s : GameState) (id : ObjId) : Bool :=
   match (s.obj? id).map Object.kind with
-  | some (.layer _ _ _ _) => (s.layerMeta.get? id.n).any (·.isAttackReactionActivation)
+  | some (.layer _ _ _ _) =>
+    (s.layerMeta.get? id.n).any (fun info => info.isAttackReactionActivation || info.isDefenseReactionActivation)
   | _ => isAttackLayer s id || (s.objectFace? id).any fun face =>
       face.hasType .attackReaction || face.hasType .defenseReaction
 
@@ -5533,6 +5561,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           { controller := s.active.getD ⟨0⟩ }
         let eff :=
           if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
+              (info.isDefenseReactionActivation && !canActivateDefenseReaction s info.controller) ||
               !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target) ||
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||

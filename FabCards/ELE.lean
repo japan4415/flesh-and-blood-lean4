@@ -204,6 +204,28 @@ def ELE_111 : CardDef :=
       .triggered .onStartOfEndPhase false none none destroy ]
     with status := .full }
 
+/-- The Earth and Ice cards pitched for the same Defense Reaction activate independent effects. -/
+def oldhim (base : CardDef) : CardDef :=
+  let pitched (talent : Talent) := Condition.pitchedForCurrentPlay { supertypes := [.talent talent] }
+  let effect := Effect.seqL [
+    .ifThen (pitched .earth) (.prim (.preventNextDamage .controller (.const 2) .thisTurn)) .nop,
+    .ifThen (pitched .ice) (.prim (.putHandOnDeck .attackingHero .top)) .nop ]
+  WTR.draftCard base [.activated .defenseReaction true { resources := 3 } [] none false { body := effect }]
+
+/-- Oldhim, Grandfather of Eternity. -/
+def ELE_001 : CardDef := { oldhim ELE_001_meta with status := .full }
+
+/-- Oldhim, young hero. -/
+def ELE_002 : CardDef := { oldhim ELE_002_meta with status := .full }
+
+/-- When this attack is paid with Ice, it gains a Frostbite trigger for a successful hero hit. -/
+def ELE_003 : CardDef :=
+  let ice : CardFilter := { supertypes := [.talent .ice] }
+  let hit := Effect.prim (.createToken .defendingHero ELE_111.id 1)
+  { WTR.draftCard ELE_003_meta [
+      .activated .action true { resources := 3 } [] none false { body := .prim .weaponAttack },
+      .static_ (some (.pitchedForCurrentPlay ice)) .self_ (.grantTrigger .onHitHero none hit) ] with status := .full }
+
 /-- Icy Encounter creates Frostbite under the hero hit by the attack. -/
 def icyEncounter (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHitHero false none none {
@@ -414,6 +436,21 @@ def ELE_187_Y : CardDef := { ballLightning ELE_187_Y_meta with status := .full }
 
 /-- Ball Lightning, blue. -/
 def ELE_188_B : CardDef := { ballLightning ELE_188_B_meta with status := .full }
+
+/-- Pulse of Isenloft raises the defense of defending action cards with a matching talent. -/
+def ELE_114_B : CardDef :=
+  let filter : CardFilter :=
+    { types := [.action], anySupertypes := [.talent .earth, .talent .ice, .talent .elemental] }
+  { WTR.draftCard ELE_114_B_meta [] (some {
+      body := .grant (.matchingDefenders filter) (.addDefense (.const 1)) .thisTurn }) with status := .full }
+
+/-- Sacrifice Plume of Evergrowth to recover a declared Earth action or instant. -/
+def ELE_116 : CardDef :=
+  let filter : CardFilter := { anyTypes := [.action, .instant], supertypes := [.talent .earth] }
+  { WTR.draftCard ELE_116_meta [
+      .activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .cardInZone .controller .graveyard, filter }]
+        body := .prim (.moveCard (.slot 0) .hand .top false) } ] with status := .full }
 
 /-- Channel adds a flow counter before choosing whether to keep the aura. -/
 def channelMaintenance (tag : Supertype) : Ability :=
@@ -1157,9 +1194,9 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
+  ELE_001, ELE_002, ELE_003, ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
-  ELE_117_R, ELE_146_B, ELE_175_Y,
+  ELE_114_B, ELE_116, ELE_117_R, ELE_146_B, ELE_175_Y,
   ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,

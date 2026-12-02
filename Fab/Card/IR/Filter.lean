@@ -135,6 +135,8 @@ structure CardFilter where
   anySupertypes : List Supertype := []
   /-- Required functional card types (all listed must be present). -/
   types : List CardType := []
+  /-- Any of these functional card types must be present when non-empty. -/
+  anyTypes : List CardType := []
   /-- Any of these subtypes must be present when non-empty (e.g., club or hammer). -/
   anySubtypes : List Subtype := []
   /-- Required subtypes (all listed must be present). -/

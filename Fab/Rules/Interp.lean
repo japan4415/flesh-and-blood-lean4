@@ -6152,6 +6152,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardCosts filter _, .addCostRes _
         | .nextCardCosts filter _, .subCostRes _ => .cardPlaysBy ctrl filter true
         | .nextDefend filter, .addDefense _ => .nextDefend filter
+        | .matchingDefenders filter, .addDefense _ => .matchingDefenders filter
         | .allAttacks filter, .addPower _
         | .allAttacks filter, .grantAttackAbility _
         | .allAttacks filter, .addCostRes _

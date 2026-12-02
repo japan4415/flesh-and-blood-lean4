@@ -61,6 +61,8 @@ structure ActivationPayment where
   turnArsenalFaceUp : Option (PlayerId × ObjId) := none
   /-- Whether the announced ability is an Attack Reaction (CR 7.4). -/
   isAttackReaction : Bool := false
+  /-- Whether the announced ability is a Defense Reaction (CR 7.4). -/
+  isDefenseReaction : Bool := false
   /-- The activating player and permanent that must be tapped after asset payment. -/
   tapTarget : Option (PlayerId × ObjId) := none
   /-- Banish the source in hand instead of discarding it. -/
@@ -189,6 +191,8 @@ structure LayerInfo where
   triggerDamageOrigin : Option (PlayerId × ObjId) := none
   /-- A paid activation whose attack reaction layer is cleared when combat closes. -/
   isAttackReactionActivation : Bool := false
+  /-- A paid Defense Reaction activation, applicable while the hero is being attacked. -/
+  isDefenseReactionActivation : Bool := false
   /-- Filter and targets of a triggered graveyard shuffle (CR 6.6.6a). -/
   triggerGraveyard : Option (CardFilter × List ObjId) := none
   /-- Controller and equipment declared on a trigger, rechecked on resolution (CR 1.8.9). -/
@@ -1189,7 +1193,12 @@ def declaredCardX (s : GameState) (id : ObjId) : Nat :=
 def pitchedForCard (s : GameState) (id : ObjId) : List CardFace :=
   let paying := (s.layerMeta.get? id.n).map (·.pitchedForPlay)
   let onChain := (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (·.pitchedForPlay)
-  (paying.or onChain).getD []
+  let activation := do
+    let layer ← (s.zone .stack).head?
+    let source ← s.obj? layer
+    let .layer origin _ _ false := source.kind | none
+    if origin == id then (s.layerMeta.get? layer.n).map (·.pitchedForPlay) else none
+  (paying.or onChain |>.or activation).getD []
 
 /-- Whether this exact card was announced from banished, on the stack or its chain link. -/
 def playedCardFromBanished (s : GameState) (id : ObjId) : Bool :=
@@ -1724,6 +1733,8 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
         let link ← s.combat.bind CombatChain.activeLink?
         if link.attack == some attack && link.defending.contains id && o.kind.isCard then
           some { effect with target := .obj id } else none
+      | .matchingDefenders _, _ =>
+        if o.kind.isCard && s.isSourceDefending id then some effect else none
       | .player player, _ =>
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)

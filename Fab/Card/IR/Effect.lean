@@ -398,6 +398,8 @@ inductive ModScope where
   | weaponAndArsenalAttacks
   /-- Cards defending the active attack for the duration of that link. -/
   | defendingCards
+  /-- Cards that match the filter while defending on an open combat chain. -/
+  | matchingDefenders (filter : CardFilter)
   /-- The next weapon attack with the weapon declared in the card's target slot. -/
   | nextTargetedWeaponAttack
 deriving DecidableEq, Repr

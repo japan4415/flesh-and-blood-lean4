@@ -121,26 +121,26 @@ private def candlehold (count : Nat) (swap removed : Bool) : Option Bool := do
 #guard [0, 1, 2].all fun count => [true, false].all fun swap => [true, false].all fun removed =>
   candlehold count swap removed == some true
 
--- ELE114 must pay its reaction cost. The bonus applies to matching
--- action cards already defending and excludes the reaction itself.
+-- ELE114 applies once to each matching action card while it defends.
 private def isenloft (talent : Talent) : Option Bool := do
-  let pulse : CardDef :=
-    { id := ⟨"simulation-pulse-of-defending-talent-cards"⟩
-      front := { name := "Test paid defense reaction Pulse", types := [.defenseReaction], defense := some 6,
-                 keywords := [.legendary], supertypes := [.talent .earth, .talent .ice],
-                 cost := some { resources := 2 } } }
+  let pulse ← FabCards.throughEleDB.find? ⟨"ELE_114_B"⟩
   let opposing := attack "Test attack against a reaction" .lightning
   let arrow := { opposing with front := { opposing.front with power := some 15 } }
-  let qualifying := attack "Test defending card with candidate talent" talent
+  let candidate := attack "Test defending card with candidate talent" talent
+  let qualifying := if talent == .earth then
+      { candidate with front := { candidate.front with supertypes := [.talent .earth, .talent .ice] } }
+    else candidate
   let excluded := attack "Test defending card with excluded talent" .lightning
   let initial := ((board [pulse, arrow, qualifying, excluded]).setPool payer { resources := 2 }).setPool
-    opponent { actionPoints := 1 }
+    opponent { actionPoints := 2 }
   let rival := passBoth.reverse
   let active := { initial with active := some opponent, pending := [.priority opponent 0] }
   let (holding, source) ← placeInHand active opponent arrow
-  let (withPulse, id) ← placeInHand holding payer pulse
+  let (withFollowUp, followUp) ← placeInHand holding opponent arrow
+  let (withPulse, id) ← placeInHand withFollowUp payer pulse
   let (withMatching, first) ← placeInHand withPulse payer qualifying
-  let (ready, second) ← placeInHand withMatching payer excluded
+  let (withExcluded, second) ← placeInHand withMatching payer excluded
+  let (ready, held) ← placeInHand withExcluded payer qualifying
   let defending ← runActions ready (⟨.player opponent, .playCard source⟩ :: (rival ++ rival))
   let play : Action := ⟨.player payer, .playCard id⟩
   let valid := [Talent.earth, .ice, .elemental].contains talent
@@ -149,21 +149,18 @@ private def isenloft (talent : Talent) : Option Bool := do
   let paid ← runActions reaction [play]
   let resolved ← runActions paid passBoth
   let link ← resolved.combat.bind CombatChain.activeLink?
-  let matching := link.defending.filter fun id =>
-    (resolved.objectFace? id).any fun face =>
-      face.hasType .action && [Talent.earth, .ice, .elemental].any (fun t => face.supertypes.contains (.talent t))
-  let effects := matching.zipIdx.map fun (id, index) =>
-    let time := resolved.nextTimestamp + index
-    { id := time, source := id, controller := payer, target := EffectTarget.obj id,
-      op := EffectOp.addDefense 1, duration := Duration.thisTurn, timestamp := ⟨time⟩ : ContinuousEffect }
-  let strengthened := { resolved with activeEffects := effects, nextTimestamp := resolved.nextTimestamp + effects.length }
-  let damage ← runActions strengthened rival
+  let damage ← runActions resolved rival
+  let closed ← runActions damage (rival ++ rival)
+  let nextDefense ← runActions closed (⟨.player opponent, .playCard followUp⟩ :: (rival ++ rival))
+  let later ← runActions nextDefense [⟨.player payer, .defendCard held⟩]
+  let laterLink ← later.combat.bind CombatChain.activeLink?
   return !(legalActions defending).contains play &&
     !(legalActions defending).contains ⟨.player payer, .defendCard id⟩ &&
     (legalActions reaction).contains play && (paid.poolOf payer).resources == 0 &&
-    linkTotalDefense resolved link == 10 && effects.length == (if valid then 1 else 0) &&
-    linkTotalDefense strengthened link == (if valid then 11 else 10) &&
-    linkTotalDefense strengthened.finishTurnEffects link == 10 &&
+    linkTotalDefense resolved link == (if valid then 11 else 10) &&
+    (resolved.characteristics held).any (·.defense == some 2) &&
+    linkTotalDefense resolved.finishTurnEffects link == 10 &&
+    linkTotalDefense later laterLink == (if valid then 3 else 2) &&
     damage.lifeOf payer == (if valid then 26 else 25)
 
 #guard [.earth, .ice, .elemental, .lightning].all fun talent => isenloft talent == some true
