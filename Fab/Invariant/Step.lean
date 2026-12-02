@@ -1238,6 +1238,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · split at h
       · rename_i p _ _ selected _ _ _ id _ _ _ _ _
         have hinv := discardManyObjs_inv p ((id :: selected).reverse) hwf hok
+        unfold finishChosenDiscard at h
         dsimp only at h
         generalize discardManyObjs s p (id :: selected).reverse = outcome at h hinv
         rcases outcome with ⟨discarded, events⟩
