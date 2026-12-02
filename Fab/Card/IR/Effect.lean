@@ -614,6 +614,8 @@ structure SoulEntryReward where
   drawIf : CardFilter
   /-- Create one token when the moved card matches this filter. -/
   tokenIf : Option (CardFilter × CardId) := none
+  /-- A successful move into soul is a Charge made by the receiving player. -/
+  countsAsCharge : Bool := false
 deriving DecidableEq, Repr
 
 /-- A draw instruction while its mandatory replacement effects are being resolved. -/
@@ -716,6 +718,8 @@ inductive Prim where
   | destroyAllArsenals
   /-- Destroy one uniformly selected Item in the arena. -/
   | destroyRandomArenaItem
+  /-- Destroy the source and up to two other Items, then deal damage equal to the number destroyed. -/
+  | destroyItemsForDamage (p : PlayerRef) (selected : List ObjId := []) (confirmed : Bool := false)
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
   /-- Banish one card chosen by the effect's controller from the specified arsenal. -/

@@ -2272,6 +2272,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.createToken (.seated p) token count counters)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.destroyItemsForDamage .defendingHero selected confirmed) =>
+    .prim (.destroyItemsForDamage (.seated p) selected confirmed)
   | .prim (.destroyOneArsenal .defendingHero) => .prim (.destroyOneArsenal (.seated p))
   | .prim (.discardHand .defendingHero) => .prim (.discardHand (.seated p))
   | .prim (.chooseSteamCounterRemoval .defendingHero) =>
@@ -4926,12 +4928,14 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
              .grant .self_ (.grantKeyword keyword) .thisTurn]
           some (.chooseModal p arrow false [] modes none)
       | _ => none
-  let soulReward := (search.bind (·.soulEntryReward)).toList.flatMap fun (source, reward) =>
-    let moved := events.findSome? fun
-      | .moved _ id (.player previousOwner .hand) (.player owner .soul) =>
-        if previousOwner == p && owner == p then entered.objectFace? id else none
-      | _ => none
-    moved.toList.flatMap fun face =>
+  let enteredSoul := events.filterMap fun
+    | .moved _ id (.player previousOwner .hand) (.player owner .soul) =>
+      if previousOwner == p && owner == p then some id else none
+    | _ => none
+  let soulInstruction := search.bind (·.soulEntryReward)
+  let charged := if soulInstruction.any (·.2.countsAsCharge) then enteredSoul else []
+  let soulReward := soulInstruction.toList.flatMap fun (source, reward) =>
+    (enteredSoul.head?.bind entered.objectFace?).toList.flatMap fun face =>
       let token := reward.tokenIf.toList.filterMap fun (filter, token) =>
         if cardFaceMatches filter face then some (Effect.prim (.createToken .controller token 1)) else none
       let effects := token ++ if cardFaceMatches reward.drawIf face then [.prim (.draw .controller (.const 1))] else []
@@ -5081,12 +5085,14 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let finished := { entered with
     combat
     attackCardDefendersThisTurn := actionDefenders
+    chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
-  let recorded := revealed ++ heaves.map Prod.snd ++ events ++ movedToBanished.map (fun (owner, id) =>
+  let recorded := revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
+    movedToBanished.map (fun (owner, id) =>
     .banished owner id false credit)
   let latePhantasm : List (PendingTrigger × Bool) := Id.run do
     let some chain := finished.combat | return []

@@ -832,8 +832,30 @@ def EVO_237_Y : CardDef :=
   { WTR.draftCard EVO_237_Y_meta [.triggered .onAttack false none none {
       body := WTR.drawAndCheckRandomDiscard (.prim .destroyRandomArenaItem) }] with status := .full }
 
+/-- Tick Tock Clock damages its controller on upkeep or the hero hit by a Mechanologist attack. -/
+def EVO_074_R : CardDef :=
+  let base := { EVO_074_R_meta with front := { EVO_074_R_meta.front with entryCounters := [(.steam, 1)] } }
+  let expire := Effect.seqL [
+    .prim (.destroy .self_), .prim (.dealDamage .generic .controller (.const 1)) ]
+  { WTR.draftCard base [
+      .triggered .onStartOfTurn false none none {
+        body := .ifThen (.and_ (.sourceInArena none) (.not_ (.sourceCounterLt .steam 1)))
+          (.chooseOneL [.prim (.removeCounter .self_ .steam (.const 1)), expire]) expire },
+      .triggered (.onAttackActionHitHeroWithSupertype (.class_ .mechanologist)) false none none {
+        body := .prim (.destroyItemsForDamage .defendingHero) }] with status := .full }
+
+/-- Warband of Bellona offers a Charge on the next attack and rewards a yellow card moved by it. -/
+def EVO_247 : CardDef :=
+  let charge := Effect.prim (.putHandCardIntoSoul true {
+    drawIf := { color := some .yellow }, countsAsCharge := true })
+  { WTR.draftCard EVO_247_meta [
+      .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .destroySelf }] none true {
+        body := .grant (.nextAttack .any) (.grantTrigger .onAttack none charge) .thisTurn }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_074_R, EVO_247,
   EVO_237_Y,
   EVO_014, EVO_015, EVO_016, EVO_017,
   EVO_138_R, EVO_155_R, EVO_236_R, EVO_240_B,
