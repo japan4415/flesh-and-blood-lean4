@@ -92,7 +92,8 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
           | .static_ (some condition) .self_ (.addPower (.const delta)) =>
             match condition with
             | .boostBanishedMatches _ | .boostBanishedMatchingThisTurn _
-            | .defendedByAnyCard | .defendedByActionCard | .publicBanishedSupertypeCountGe _ _ =>
+            | .defendedByAnyCard | .defendedByActionCard | .publicBanishedSupertypeCountGe _ _
+            | .playedSupertypeThisTurn _ =>
               if evalCondition s chars.controller id attack.playedFromArsenal condition then total + adjust delta else total
             | _ => total
           | _ => total) 0

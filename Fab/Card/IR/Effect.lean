@@ -221,6 +221,8 @@ inductive Trigger where
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/
   | onAttackActionHit
+  /-- An attack controlled by this object’s controller hits a hero (CR 7.5.3). -/
+  | onControlledAttackHitsHero
   /-- When a controlled attack action card with this supertype hits. -/
   | onAttackActionHitWithSupertype (kind : Supertype)
   /-- A controlled attack action card of this supertype hits a hero. -/
@@ -1513,6 +1515,7 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
     .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
   | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
   | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
+  | .may yes no => .may (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
     .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
   | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)

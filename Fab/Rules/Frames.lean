@@ -2366,6 +2366,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .destroyPermanentChoice (bind chooser) filter optional (yes.bindDefendingHero p) (no.bindDefendingHero p)
       (controller.map bind)
   | .may body done => .may (body.bindDefendingHero p) (done.bindDefendingHero p)
+  | .destroyThen target body => .destroyThen target (body.bindDefendingHero p)
   | other => other
 
 /-- Bind the same defending hero throughout a sequence of hit effects. -/
@@ -2751,9 +2752,10 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
       | .onWeaponAttackHit => isWeapon
       | .onAttackHitWithSubtype subtype => attack.subtypes.contains subtype
       | _ => false
-    let heroHits := if link.targetsHero && isAction then
+    let heroHits := if link.targetsHero then
       (installedCardTriggers s attack.controller fun
-        | .onAttackActionHitHeroWithSupertype kind => attack.supertypes.contains kind
+        | .onControlledAttackHitsHero => true
+        | .onAttackActionHitHeroWithSupertype kind => isAction && attack.supertypes.contains kind
         | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
       else []
     arena ++ heroHits ++ mentors.map fun (trigger, once) =>

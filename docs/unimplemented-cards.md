@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,674 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,661 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -695,20 +695,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `AUR_002` | AUR002 | Star Fall | `todo` |
-| `AUR_005` | AUR005 | Aether Crackers | `todo` |
-| `AUR_007_R` | AUR007 | Crackling | `todo` |
-| `AUR_011_R` | AUR011 | Photon Rush | `todo` |
-| `AUR_012_R` | AUR012 | Static Shock | `todo` |
-| `AUR_013_R` | AUR013 | Harness Lightning | `todo` |
-| `AUR_015_Y` | AUR015 | Crackling | `todo` |
-| `AUR_019_Y` | AUR019 | Static Shock | `todo` |
-| `AUR_020_Y` | AUR020 | Harness Lightning | `todo` |
-| `AUR_022_Y` | AUR022 | Spark Spray | `todo` |
-| `AUR_024_B` | AUR024 | Photon Rush | `todo` |
-| `AUR_025_B` | AUR025 | Spark Spray | `todo` |
-| `TER_001` | TER001 | Terra | `todo` |
 | `TER_002` | TER002 | Redwood Hammer | `todo` |
-| `TER_006` | TER006 | Hard Knuckle | `todo` |
 | `TER_017_Y` | TER017 | Flourish | `todo` |
 | `TER_019_Y` | TER019 | Thrive | `todo` |
 | `TER_024_B` | TER024 | Flourish | `todo` |
