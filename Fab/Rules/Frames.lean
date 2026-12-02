@@ -528,19 +528,6 @@ def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
   if spec != { kind := .livingCard opposingOnly } then none
   else some (livingCardChoices s p opposingOnly)
 
-/-- Match the public properties of a card declared as a combat target (CR 1.8.5a). -/
-def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
-    (announced : Bool := false) : Bool :=
-  (s.obj? id).any (fun obj => !obj.faceDown && obj.kind.isCard) &&
-    match s.objectFace? id, s.characteristics id with
-    | some face, some live =>
-      let effective := { face with
-        name := live.name, types := live.types
-        subtypes := live.subtypes, supertypes := live.supertypes, color := live.color
-        keywords := live.keywords, cost := live.baseCost, power := live.power, defense := live.defense }
-      cardFaceMatches filter (if announced then announcedFace s id effective else effective)
-    | _, _ => false
-
 /-- Check an attack's availability and live printed filter, including earlier links and pending layers. -/
 def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
   let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
@@ -1181,10 +1168,18 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
   | none => pay
   | some card =>
     let targets := cardPlayTargets card modeIdx
-    match cardPlayObjectChoices s p card modeIdx, cardWeaponTargetChoices s p card with
-    | some targets, _ => .choosePlayObject p layerId fromArsenal modeIdx cost targets
-    | none, some weapons => .choosePlayWeapon p layerId fromArsenal modeIdx cost weapons
-    | none, none =>
+    match targets, cardPlayObjectChoices s p card modeIdx, cardWeaponTargetChoices s p card with
+    | [{ kind := .cardInZone .controller .graveyard, minCount := 0, maxCount := some maximum, filter }], _, _ =>
+      let graveyard := Zone.player p .graveyard
+      let eligible := (s.zone graveyard).filter fun id => matchesPublicCombatCard s filter id
+      if maximum == 0 || eligible.isEmpty then pay else
+      let selection : DeckSearchChoice :=
+        { destination := graveyard, reveal := false, mayFail := true, shuffleAfter := false,
+          searchesDeck := false, declareGraveyardTargets := some { layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+      .chooseShuffleCards p maximum eligible [] false (some selection)
+    | _, some targets, _ => .choosePlayObject p layerId fromArsenal modeIdx cost targets
+    | _, none, some weapons => .choosePlayWeapon p layerId fromArsenal modeIdx cost weapons
+    | _, none, none =>
       let body := cardResolveEffect card modeIdx
       let needsPair := targets == [{ kind := .hero }, { kind := .hero }] &&
         match body with
@@ -3270,6 +3265,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackTarget := (s.layerMeta.get? layerId.n).bind (·.attackTarget)
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       playObjectTarget := (s.layerMeta.get? layerId.n).bind (·.playObjectTarget)
+      playGraveyardTargets := ((s.layerMeta.get? layerId.n).map (·.playGraveyardTargets)).getD []
       runeGated := (s.layerMeta.get? layerId.n).any (·.runeGated)
       variableResources := (s.layerMeta.get? layerId.n).bind (·.variableResources)
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
@@ -5170,7 +5166,18 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                   match search.bind (·.chargePayment) with
                   | some (layer, fromArsenal, modeIndex) =>
                     some (finishRepeatedChargePayment s p layer fromArsenal modeIndex selected rest)
-                  | none => some (confirmShuffleCards s p selected drawSame search rest)
+                  | none =>
+                    match search.bind (·.declareGraveyardTargets) with
+                    | some choice =>
+                      let layer := choice.layer
+                      let info := s.layerMeta.getD layer.n { controller := p }
+                      let targets := selected.reverse
+                      let next := cardPaymentFrame s p layer choice.fromArsenal choice.modeIndex choice.cost
+                      some ({ s with
+                        layerMeta := s.layerMeta.insert layer.n { info with playGraveyardTargets := targets }
+                        pending := next :: rest },
+                        targets.map (.targetedGraveyardCard layer))
+                    | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>

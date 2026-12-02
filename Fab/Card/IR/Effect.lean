@@ -637,6 +637,8 @@ inductive Prim where
       (destination : CreatedCardDestination)
   /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
+  /-- Create tokens proportional to the controller's life gap with a higher-life opponent. -/
+  | createTokenForLifeDifference (tokenId : CardId) (multiplier : Nat)
   /-- Create one token per damage actually dealt by the attack that queued this hit trigger. -/
   | createTokenForAttackDamage (p : PlayerRef) (tokenId : CardId)
   /-- Gain life equal to the physical damage of the hit that created this ability. -/
@@ -684,6 +686,8 @@ inductive Prim where
   | putChosenDeckCardOnTop (p : PlayerRef) (id : ObjId)
   /-- Optionally put a matching card from the player's graveyard on top of their deck. -/
   | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter) (putOnBottom : Bool := false)
+  /-- Order live targets of this play on top of the controller's deck. -/
+  | putDeclaredGraveyardOnDeckTop (filter : CardFilter)
   /-- If arsenal is empty, look at up to `count` cards, optionally load one matching
   card face up, then put the rest on the bottom in the chooser's order. -/
   | lookDeckToArsenal (p : PlayerRef) (count : Nat) (f : CardFilter)

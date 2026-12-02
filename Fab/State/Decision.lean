@@ -209,6 +209,18 @@ def FusionRequirement.canComplete (requirement : FusionRequirement) (selected : 
       requirement.canComplete (candidate :: selected) rest || requirement.canComplete selected rest
 termination_by candidates.length
 
+/-- The play waiting for its optional public graveyard targets before asset payment. -/
+structure GraveyardPlayDeclaration where
+  /-- Layer receiving the targets. -/
+  layer : ObjId
+  /-- Whether this layer was played from the arsenal. -/
+  fromArsenal : Bool
+  /-- Mode selected for the play, if any. -/
+  modeIndex : Option Nat
+  /-- Assets required once the declaration is confirmed. -/
+  cost : AssetCost
+deriving DecidableEq, Repr
+
 /-- Fixed play declaration and hand candidates for a pending Fusion reveal. -/
 structure FusionSelection where
   /-- Layer being paid. -/
@@ -362,6 +374,8 @@ structure DeckSearchChoice where
   powerReveal : Option PowerRevealSelection := none
   /-- Activation layer, remaining asset cost, and exact number of cards to reserve. -/
   activationCardCost : Option (ObjId × AssetCost × Nat) := none
+  /-- Confirm public graveyard targets without moving the selected cards. -/
+  declareGraveyardTargets : Option GraveyardPlayDeclaration := none
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
   /-- Finish paying a play by charging the selected hand cards. -/
@@ -373,7 +387,8 @@ deriving DecidableEq, Repr
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
-    choice.reorderTop || choice.counterDistribution.isSome || match choice.bottomSelection with
+    choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
+    match choice.bottomSelection with
     | some (.order _) => true
     | _ => false
 

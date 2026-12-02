@@ -59,12 +59,8 @@ private def volthaven (talent : Talent) (weapon firstTurn : Bool) : Option Bool 
 
 -- ELE113 chooses up to two eligible action cards before payment,
 -- then orders surviving targets on top and banishes the source action.
-private def candlehold (count : Nat) (swap removed : Bool) : Option Bool := do
-  let pulse : CardDef :=
-    { id := ⟨"simulation-pulse-of-two-graveyard-targets"⟩
-      front := { name := "Test two-card graveyard Pulse", types := [.action], defense := some 3,
-                 keywords := [.legendary, .goAgain], supertypes := [.talent .earth, .talent .lightning],
-                 cost := some { actionPoints := 1 }, playEffect := some { body := .prim (.banish .self_ false) } } }
+private def candlehold (count removed : Nat) (swap : Bool) : Option Bool := do
+  let pulse ← FabCards.throughEleDB.find? ⟨"ELE_113_Y"⟩
   let card (name : String) (kind : CardType) (talent : Talent) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [kind], supertypes := [.talent talent] } }
   let earth := card "Test Earth action choice" .action .earth
@@ -78,48 +74,40 @@ private def candlehold (count : Nat) (swap removed : Bool) : Option Bool := do
   let (withOther, c) ← placeCard withLightning payer .graveyard elemental
   let (withWrong, badTalent) ← placeCard withOther payer .graveyard ice
   let (withInstant, badType) ← placeCard withWrong payer .graveyard instant
-  let (ready, top) ← placeCard withInstant payer .deck instant
-  let (announced, events) ← applyFrame ready ⟨.player payer, .playCard source⟩
-  let layer ← (announced.zone .stack).head?
+  let (withHidden, hiddenTarget) ← placeCard withInstant payer .graveyard earth
+  let hidden := updateSingleObject withHidden hiddenTarget (fun object => { object with faceDown := true })
+  let (ready, top) ← placeCard hidden payer .deck instant
   let zone := Zone.player payer .graveyard
-  let eligible (state : GameState) (id : ObjId) :=
-    state.locate id == some zone && (state.objectFace? id).any fun face =>
-      face.hasType .action && [Talent.earth, .lightning, .elemental].any (fun talent => face.supertypes.contains (.talent talent))
-  let choice : DeckSearchChoice :=
-    { destination := zone, reveal := false, mayFail := true, shuffleAfter := false, searchesDeck := false }
-  let staged := { announced with pending := [.chooseShuffleCards payer 2 ((ready.zone zone).filter (eligible ready)) [] false (some choice)] }
+  let staged ← runActions ready [⟨.player payer, .playCard source⟩]
+  let layer ← (staged.zone .stack).head?
   let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
   let want := [a, b].take count
   let selecting ← runActions staged (want.map (fun id => pick (some id)))
   let .chooseShuffleCards _ _ _ picked _ _ :: _ := selecting.pending | none
-  let confirmed ← runActions selecting [pick none]
-  let (paid, _) ← (advance 64 { confirmed with pending := announced.pending } events).toOption
-  let disrupted ← if removed && picked.length == 2 then
-    (moveObj paid a (.player payer .banished) .top false).map Prod.fst else some paid
-  let waiting ← runActions disrupted [⟨.player payer, .pass⟩]
-  let (resolving, _) ← applyFrame waiting ⟨.player opponent, .pass⟩
-  let stillThere := picked.reverse.filter (eligible resolving)
-  let place (id : ObjId) := Effect.prim (.moveCard (.declared id) .deck .top true)
-  let chosenBody := match stillThere with
-    | [first, second] => Effect.chooseOne (.ofList [.seqL [place second, place first], .seqL [place first, place second]])
-    | [only] => place only
-    | _ => .nop
-  let work := Frame.run payer layer false [] [chosenBody]
-  let (ordering, _) ← (advance 64 { resolving with pending := work :: resolving.pending } []).toOption
-  let finished ← if stillThere.length == 2 then
-    runActions ordering [⟨.player payer, .pickMode (if swap then 1 else 0)⟩] else some ordering
+  let (paid, declarations) ← (step 64 selecting (pick none)).toOption
+  let disrupted ← (want.take removed).foldlM (fun state id =>
+    (moveRuleObj state id (.player payer .banished)).map Prod.fst) paid
+  let ordering ← runActions disrupted passBoth
+  let stillThere := want.drop removed
   let order := if swap then stillThere.reverse else stillThere
+  let finished ← if order.length == 2 then
+    runActions ordering ((order.map (fun id => pick (some id))) ++ [pick none]) else some ordering
+  let targets := declarations.filterMap fun
+    | .targetedGraveyardCard source target => if source == layer then some target else none
+    | _ => none
   let expected := order.filterMap ready.cardDefOf? |>.map (·.id)
   let positions := (finished.zone (.player payer .deck)).filterMap finished.cardDefOf? |>.map (·.id)
   return [a, b, c].all (fun id => (legalActions staged).contains (pick (some id))) &&
-    [badTalent, badType].all (fun id => !(legalActions staged).contains (pick (some id))) &&
+    [badTalent, badType, hiddenTarget].all (fun id => !(legalActions staged).contains (pick (some id))) &&
+    targets == want &&
+    (staged.poolOf payer).actionPoints == 3 && (paid.zone zone) == (ready.zone zone) &&
     (picked.reverse == want) && (paid.poolOf payer).actionPoints == 2 &&
     (finished.poolOf payer).actionPoints == 3 && (finished.zone (.player payer .deck)).getLast? == some top &&
     positions == expected ++ [instant.id] &&
     (finished.zone (.player payer .banished)).any (fun id => (finished.cardDefOf? id).any (·.id == pulse.id))
 
-#guard [0, 1, 2].all fun count => [true, false].all fun swap => [true, false].all fun removed =>
-  candlehold count swap removed == some true
+#guard [0, 1, 2].all fun count => [0, 1, 2].all fun removed => [true, false].all fun swap =>
+  candlehold count removed swap == some true
 
 -- ELE114 applies once to each matching action card while it defends.
 private def isenloft (talent : Talent) : Option Bool := do

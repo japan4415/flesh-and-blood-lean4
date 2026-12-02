@@ -1267,8 +1267,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
                   · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
                     rw [← heq]
                     exact finishRepeatedChargePayment_preserves hwf hok hrb _ _ _ _ _ _
-                  · cases h
-                    exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
+                  · split at h
+                    · cases h
+                      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+                    · cases h
+                      exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
@@ -3236,7 +3239,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             · rfl
             · split
               · rfl
-              · split <;> rfl
+              · split
+                · rfl
+                · split <;> rfl
       | some id => simp [hchoice]
     | chooseOpt p _ others _ _ =>
       cases actor with
