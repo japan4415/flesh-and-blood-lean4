@@ -444,6 +444,8 @@ inductive Condition where
   | zoneEmpty (p : PlayerRef) (z : ZoneRef)
   /-- The first hero has fewer cards in hand than the second hero. -/
   | handCountLess (first second : PlayerRef)
+  /-- The controller has exactly this many cards in hand. -/
+  | handCountEq (count : Nat)
   /-- The controller has intimidated another hero this turn (CR 8.5.10a). -/
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/
@@ -518,6 +520,8 @@ inductive Condition where
   | sourceNotHitThisTurn
   /-- The source is still an object in the arena (CR 3.0.5, 3.0.9). -/
   | sourceInArena
+  /-- The controller controls a different face-up permanent matching the filter. -/
+  | controlsOtherPermanent (filter : CardFilter)
   /-- This instance is still face up in its owner's arsenal. -/
   | sourceInFaceUpArsenal
   /-- Source has fewer than `n` counters of kind `k` (Fyendal's Spring Tunic). -/

@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Guardian attacks and class-scoped grants -/
 
@@ -98,18 +100,8 @@ private inductive AuraCase where
 
 -- ELE206–ELE208 distinguish another controlled non-token aura from a
 -- token or opposing aura, then grant the bonus on the next action phase.
-private def embolden (bonus : Int) (otherAura : AuraCase) : Option Bool := do
-  let filter := { CardFilter.attackAction with supertypes := [.class_ .guardian] }
-  let another : CardFilter := { types := [.action], subtypes := [.aura] }
-  let enter := Effect.ifThen (.zoneCountGe .controller .arena another 2) (.prim (.draw .controller (.const 1))) .nop
-  let next := Effect.seqL [.prim (.destroy .self_), .grant (.nextCardPlayed filter) (.addPower (.const bonus)) .thisTurn]
-  let aura : CardDef :=
-    { id := ⟨"simulation-guardian-conditional-aura-entry"⟩
-      front := { name := "Test Guardian aura with entry and next-turn effects", types := [.action], subtypes := [.aura],
-                 cost := some { resources := 4, actionPoints := 1 }, keywords := [.goAgain],
-                 defense := some 3, supertypes := [.class_ .guardian],
-                 abilities := [.triggered .onEnterArena false none none { body := enter },
-                   .triggered .onStartOfActionPhase false none none { body := next }] } }
+private def embolden (cardId : String) (bonus : Int) (otherAura : AuraCase) : Option Bool := do
+  let aura ← FabCards.throughEleDB.find? ⟨cardId⟩
   let marker : CardDef :=
     { id := ⟨"simulation-other-qualifying-aura"⟩
       front := { name := "Test other aura", types := if otherAura == .token then [.token] else [.action], subtypes := [.aura] } }
@@ -143,8 +135,8 @@ private def embolden (bonus : Int) (otherAura : AuraCase) : Option Bool := do
     first == 2 && second == (2 + bonus).toNat && third == 2 &&
     finished.lifeOf opponent == 24 - bonus
 
-#guard [5, 4, 3].all fun bonus => [.absent, .token, .owned, .enemy].all fun aura =>
-  embolden bonus aura == some true
+#guard [("ELE_206_R", 5), ("ELE_207_Y", 4), ("ELE_208_B", 3)].all fun (id, bonus) =>
+  [.absent, .token, .owned, .enemy].all fun aura => embolden id bonus aura == some true
 
 -- ELE209–ELE211 compare the live power with the base attack value.
 -- An elevated attack has both effects; only a successful hit discards.

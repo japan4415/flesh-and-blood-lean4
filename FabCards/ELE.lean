@@ -37,6 +37,20 @@ def ELE_194_B : CardDef := { ELE_194_B_meta with status := .full }
 /-- Rotten Old Buckler uses the standard off-hand defense and Blade Break rules. -/
 def ELE_204 : CardDef := { ELE_204_meta with status := .full }
 
+/-- Replace one hand card with a draw and the chosen deck position. -/
+def ELE_233 : CardDef := { WTR.draftCard ELE_233_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.handCountEq 1)) false {
+      body := .seqL [
+        .prim (.draw .controller (.const 1)),
+        .chooseOneL [.prim (.putHandOnDeck .controller .top), .prim (.putHandOnDeck .controller .bottom)]
+          .controller ] } ] with status := .full }
+
+/-- Deep Blue returns a hand card and destroys itself as costs before giving resources. -/
+def ELE_234 : CardDef := { WTR.draftCard ELE_234_meta [
+    .activated .action false { actionPoints := 1 }
+      [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }] none true {
+        body := .prim (.gainResource .controller (.const 3)) } ] with status := .full }
+
 /-- Cracker Jax boosts the next attack action card. -/
 def ELE_235 : CardDef :=
   { ELE_235_meta with
@@ -206,6 +220,26 @@ def ELE_205_B : CardDef :=
       .grant next (.addPower (.const 1)) .thisTurn,
       .grant next (.grantKeyword .dominate) .thisTurn,
       .grant next (.grantTrigger .onHitHero none hit) .thisTurn ] }) with status := .full }
+
+/-- Embolden draws with another non-token aura and prepares a future Guardian attack action. -/
+def embolden (base : CardDef) (power : Int) : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura], excludeTypes := [.token] }
+  let guardian := { CardFilter.attackAction with supertypes := [.class_ .guardian] }
+  WTR.draftCard base [
+    .triggered .onEnterArena false none none {
+      body := .ifThen (.controlsOtherPermanent aura) (.prim (.draw .controller (.const 1))) .nop },
+    .triggered .onStartOfActionPhase false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.nextCardPlayed guardian) (.addPower (.const power)) .thisTurn ] } ]
+
+/-- Embolden, red. -/
+def ELE_206_R : CardDef := { embolden ELE_206_R_meta 5 with status := .full }
+
+/-- Embolden, yellow. -/
+def ELE_207_Y : CardDef := { embolden ELE_207_Y_meta 4 with status := .full }
+
+/-- Embolden, blue. -/
+def ELE_208_B : CardDef := { embolden ELE_208_B_meta 3 with status := .full }
 
 /-- Materialize a single-talent Fusion as an optional public reveal (CR 8.3.17). -/
 def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Ability)
@@ -643,6 +677,27 @@ def ELE_120_Y : CardDef := { evergreen ELE_120_Y_meta with status := .full }
 /-- Evergreen, blue. -/
 def ELE_121_B : CardDef := { evergreen ELE_121_B_meta with status := .full }
 
+/-- Sow Tomorrow returns a targeted Earth or Elemental action and draws when played from arsenal. -/
+def sowTomorrow (base : CardDef) (minimum : Nat) : CardDef :=
+  let filter : CardFilter := {
+    types := [.action], minCost := some minimum,
+    anySupertypes := [.talent .earth, .talent .elemental] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .cardInZone .controller .graveyard, filter }],
+    body := .seqL [
+      .prim (.moveCard (.slot 0) .deck .bottom true),
+      .prim (.banish .self_ false),
+      .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
+
+/-- Sow Tomorrow, red. -/
+def ELE_140_R : CardDef := { sowTomorrow ELE_140_R_meta 0 with status := .full }
+
+/-- Sow Tomorrow, yellow. -/
+def ELE_141_Y : CardDef := { sowTomorrow ELE_141_Y_meta 1 with status := .full }
+
+/-- Sow Tomorrow, blue. -/
+def ELE_142_B : CardDef := { sowTomorrow ELE_142_B_meta 2 with status := .full }
+
 /-- Offer the targeted hero a payment instead of discarding one of their cards. -/
 def wintersBite (base : CardDef) (cost : Nat) : CardDef :=
   WTR.draftCard base [] (some {
@@ -762,7 +817,7 @@ def ELE_236 : CardDef := { preventAfterTakingDamage ELE_236_meta with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_236,
+  ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,
   ELE_125_R, ELE_126_Y, ELE_127_B, ELE_183_R, ELE_184_Y, ELE_185_B,
   ELE_166_R, ELE_167_Y, ELE_168_B, ELE_225,
   ELE_151_R,ELE_152_Y,ELE_153_B,ELE_163_R,ELE_164_Y,ELE_165_B,

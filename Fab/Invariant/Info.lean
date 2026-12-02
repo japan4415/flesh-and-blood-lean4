@@ -614,8 +614,9 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       unfold GameState.isInfected
       rw [h.visibleZones (.player controller .permanent) rfl, hobj, hface]
-    have hcontrolled : s1.visibleControlledPermanentCount = s2.visibleControlledPermanentCount := by
-      funext controller filter
+    have hcontrolled (controller : PlayerId) (filter : CardFilter) :
+        s1.visibleControlledPermanentCount controller filter =
+          s2.visibleControlledPermanentCount controller filter := by
       have hzone (owner : PlayerId) :
           s1.zone (.player owner .permanent) = s2.zone (.player owner .permanent) :=
         h.visibleZones _ rfl
@@ -1083,6 +1084,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | sourceInBanished => simp only [activationConditionMet, hbanished]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
+      | handCountEq count => simp only [activationConditionMet, hhand]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,
           zoneOfRef, h.visibleZones (.player p .pitch) rfl, hfaces] <;> rfl

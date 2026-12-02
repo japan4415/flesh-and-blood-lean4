@@ -31,10 +31,7 @@ private def activate (source : ObjId) : Action := ⟨.player payer, .activateAbi
 -- ELE233 requires exactly one card before activation and lets the
 -- player choose either card after drawing, and either deck position.
 private def hat (count : Nat) (top returnedDraw : Bool) : Option Bool := do
-  let modes := Effect.chooseOneL [
-    .prim (.putHandOnDeck .controller .top), .prim (.putHandOnDeck .controller .bottom) ]
-  let body := Effect.seqL [.prim (.draw .controller (.const 1)), modes]
-  let gear := equipment "Test hand-size gated hat" .head .instant false body
+  let gear ← FabCards.throughEleDB.find? ⟨"ELE_233"⟩
   let kept := card "Test initial card in hand"
   let revealed := card "Test card drawn by hat"
   let marker := card "Test prior bottom card"
@@ -42,8 +39,8 @@ private def hat (count : Nat) (top returnedDraw : Bool) : Option Bool := do
   let (deck, last) ← placeCard equipped payer .deck marker
   let (held, first) ← placeCard deck payer .deck revealed
   let ready ← (List.replicate count kept).foldlM (fun state c => (placeInHand state payer c).map Prod.fst) held
-  let matchesSize (state : GameState) := (state.zone (.player payer .hand)).length == 1
-  if !matchesSize ready then return count != 1 && ready.locate source == some (.player payer .head) else
+  let legal := (legalActions ready).contains (activate source)
+  if !legal then return count != 1 && (applyFrame ready (activate source)).isNone else
     let paid ← runActions ready [activate source]
     let choosing ← runActions paid passBoth
     let hand := choosing.zone (.player payer .hand)
@@ -54,8 +51,8 @@ private def hat (count : Nat) (top returnedDraw : Bool) : Option Bool := do
     let finished ← runActions placing [⟨.player payer, .handToDeckPick selected⟩]
     let deck := finished.zone (.player payer .deck)
     let ordered := deck.filterMap finished.cardDefOf? |>.map (·.id)
-    return hand.length == 2 && choosing.locate first == none && (paid.locate source).isNone &&
-      !(matchesSize choosing) && (finished.locate last).isSome &&
+    return count == 1 && hand.length == 2 && choosing.locate first == none && (paid.locate source).isNone &&
+      (paid.poolOf payer).actionPoints == 3 && (finished.locate last).isSome &&
       ordered == (if top then [wanted, marker.id] else [marker.id, wanted]) &&
       (finished.zone (.player payer .hand)).length == 1
 
@@ -65,25 +62,22 @@ private def hat (count : Nat) (top returnedDraw : Bool) : Option Bool := do
 -- ELE234 returns a selected hand card as its cost. The equipment
 -- is sacrificed, and the resources are gained only on resolution.
 private def blue : Option Bool := do
-  let gear := equipment "Test resource-generating chest equipment" .chest .action true
-    (.prim (.gainResource .controller (.const 3)))
+  let gear ← FabCards.throughEleDB.find? ⟨"ELE_234"⟩
   let outgoing := card "Test hand card paid as additional cost"
   let kept := card "Test remaining deck marker"
   let (equipped, source) ← placeCard (board [gear, outgoing, kept]) payer .chest gear
   let (decked, top) ← placeCard equipped payer .deck kept
   let (ready, id) ← placeInHand decked payer outgoing
-  let announce (state : GameState) : Option GameState := do
-    if !(state.zone (.player payer .hand)).contains id then none else
-      let (pending, _) ← applyFrame state (activate source)
-      return { pending with pending := .chooseHandToDeck payer .bottom :: pending.pending }
-  let choosing ← announce ready
-  let (paid, events) ← (step 64 choosing ⟨.player payer, .handToDeckPick id⟩).toOption
+  let choosing ← runActions ready [activate source]
+  let (paid, events) ← (step 64 choosing ⟨.player payer, .pickHandCostCard id⟩).toOption
   let resolved ← runActions paid passBoth
   let [_, paidCard] ← some (paid.zone (.player payer .deck)) | none
   let disclosed := events.any fun
     | .revealed .. | .madePublic .. => true
     | _ => false
-  return (announce decked).isNone && (paid.locate source).isNone &&
+  return !(legalActions decked).contains (activate source) && (applyFrame decked (activate source)).isNone &&
+    (legalActions ready).contains (activate source) && (paid.locate source).isNone &&
+    choosing.locate source == some (.player payer .chest) && choosing.locate id == some (.player payer .hand) &&
     (choosing.poolOf payer).actionPoints == 3 && (paid.poolOf payer).actionPoints == 2 &&
     (paid.zone (.player payer .hand)).isEmpty && (paid.zone (.player payer .deck)).head? == some top &&
     (paid.cardDefOf? paidCard).any (·.id == outgoing.id) && !disclosed &&
