@@ -274,6 +274,18 @@ def CardDef.isTwoHanded (c : CardDef) : Bool :=
 def CardDef.isOffHand (c : CardDef) : Bool :=
   c.isEquipment && c.front.hasSubtype .offHand
 
+/-- Whether a card is a quiver that can occupy a weapon zone (CR 8.2.15). -/
+def CardDef.isQuiver (c : CardDef) : Bool :=
+  c.isEquipment && c.front.hasSubtype .quiver
+
+/-- Check the hand requirements of cards sharing the two weapon zones (CR 8.2.1, 8.2.2, 8.2.15). -/
+def weaponZoneCardsFit (cards : List CardDef) : Bool :=
+  cards.length ≤ 2 &&
+    cards.all (fun c => c.isOneHanded || c.isTwoHanded || c.isOffHand || c.isQuiver) &&
+    cards.countP CardDef.isQuiver ≤ 1 &&
+    (cards.find? CardDef.isTwoHanded).all (fun weapon =>
+      cards.length == 1 || (weapon.front.hasSubtype .bow && cards.countP CardDef.isQuiver == 1))
+
 /-- Equipment armor slot for this card (`head`, `chest`, `arms`, or `legs`), if any. -/
 def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=
   if c.isEquipment then

@@ -151,6 +151,8 @@ inductive Trigger where
   | onEquippedOutsideGraveyard
   /-- When this card moves into its owner’s arsenal face up. -/
   | onArsenalFaceUp
+  /-- An arrow was put face up into the controller's arsenal from their deck. -/
+  | onArrowLoadedFromDeck
   /-- An activated ability or action card effect put this card face up from its owner's deck. -/
   | onDeckMoveFaceUp
   /-- When this leaves the arena (CR 3.0.5). -/
@@ -703,10 +705,22 @@ inductive HeldCardMove where
   | banish
 deriving DecidableEq, Repr
 
+/-- Instructions for loading, exposing, or marking arrows in arsenal. -/
+inductive ArsenalArrowEffect where
+  /-- The controller may turn a face-down arrow face up and add an aim counter. -/
+  | turnFaceUp
+  /-- Look at the deck top and optionally load an arrow from hand or that position. -/
+  | loadFromHandOrDeck
+  /-- Put an aim counter on the face-up arrow identified by the loading event. -/
+  | addAim (arrow : Option ObjId := none)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
   | revealDeckTop (effect : DeckTopRevealEffect)
+  /-- Carry out an instruction involving an arrow in arsenal. -/
+  | arsenalArrow (effect : ArsenalArrowEffect)
   /-- Name a card and prohibit its use according to the stated scope (CR 8.5.21). -/
   | restrictNamedCard (name : Option String := none) (scope : NameRestriction := .whileSourceInArena)
   /-- Name a card and remember the declaration for this attack until the combat chain closes. -/

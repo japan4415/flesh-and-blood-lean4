@@ -150,24 +150,13 @@ instance decidableEquipSlotValid (db : CardDB) (slot : EquipSlot) (ocid : Option
   | none => exact isTrue trivial
   | some cid => exact decidableExistsSome (db.find? cid)
 
-/-- Whether the weapon-zone loadout is legal for standard two-weapon-zone heroes:
-up to 2 cards; each is a 1H weapon, 2H weapon, or Off-Hand equipment; if any card is 2H then no
-other weapon/off-hand may be equipped (CR 3.16, 4.1.4). -/
+/-- Whether the loadout fits both weapon zones, including any quiver (CR 4.1.4, 8.2.15). -/
 def WeaponsValid (db : CardDB) (weapons : List CardId) : Prop :=
-  weapons.length ≤ 2 ∧
-  (∀ cid ∈ weapons, ∃ c, db.find? cid = some c ∧
-    (c.isOneHanded = true ∨ c.isTwoHanded = true ∨ c.isOffHand = true)) ∧
-  ((∃ cid ∈ weapons, ∃ c, db.find? cid = some c ∧ c.isTwoHanded = true) →
-    weapons.length = 1)
+  (weapons.mapM db.find?).any weaponZoneCardsFit = true
 
 instance decidableWeaponsValid (db : CardDB) (weapons : List CardId) :
     Decidable (WeaponsValid db weapons) := by
   unfold WeaponsValid
-  haveI : ∀ cid, Decidable (∃ c, db.find? cid = some c ∧
-      (c.isOneHanded = true ∨ c.isTwoHanded = true ∨ c.isOffHand = true)) :=
-    fun cid => decidableExistsSome (db.find? cid)
-  haveI : ∀ cid, Decidable (∃ c, db.find? cid = some c ∧ c.isTwoHanded = true) :=
-    fun cid => decidableExistsSome (db.find? cid)
   infer_instance
 
 /-- Every card placed into the starting main deck must be a deck-card (not Hero / Weapon /

@@ -845,8 +845,34 @@ def DYN_118 : CardDef :=
   { returningAssassinEquipment DYN_118_meta (.prim (.banishTopDeck .defendingHero 1 false)) with
     status := .full }
 
+/-- Sandscour Greatbow loads arrows from hand or deck and marks arrows loaded from the deck. -/
+def DYN_151 : CardDef :=
+  { WTR.draftCard DYN_151_meta [
+    .activated .action true { actionPoints := 1, resources := 1 } [] none true
+      { body := .prim (.arsenalArrow .loadFromHandOrDeck) },
+    .triggered .onArrowLoadedFromDeck false none none
+      { body := .prim (.arsenalArrow (.addAim none)) } ] with status := .full }
+
+/-- Point the Tip strengthens a single declared face-up arsenal arrow for the turn. -/
+def pointTheTip (card : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .cardInZone .controller .arsenal, filter := { subtypes := [.arrow] } }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const power)) .thisTurn,
+      .prim (.addCounter (.slot 0) .aim (.const 1)) ] })
+
+/-- Point the Tip, red. -/
+def DYN_168_R : CardDef := { pointTheTip DYN_168_R_meta 3 with status := .full }
+
+/-- Point the Tip, yellow. -/
+def DYN_169_Y : CardDef := { pointTheTip DYN_169_Y_meta 2 with status := .full }
+
+/-- Point the Tip, blue. -/
+def DYN_170_B : CardDef := { pointTheTip DYN_170_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_151, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
   DYN_162_R, DYN_163_Y, DYN_164_B,
   DYN_085_R, DYN_086_Y, DYN_087_B,

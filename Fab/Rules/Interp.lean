@@ -3173,7 +3173,12 @@ def GameState.hasTwoHandedEquipped (s : GameState) (p : PlayerId) : Bool :=
     | some c => c.isTwoHanded
     | none => false
 
-/-- Find an empty armor zone for a physical equipment card in its owner's graveyard. -/
+/-- Whether this card can occupy a weapon zone with the player's installed loadout. -/
+def GameState.canEquipInWeaponZone (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  ((s.zone (.player p .weapon)).mapM s.cardDefOf?).any fun equipped =>
+    weaponZoneCardsFit (card :: equipped)
+
+/-- Find an empty armor or weapon zone for an equipment card in its owner's graveyard. -/
 def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Option Zone := do
   if s.locate source != some (.player p .graveyard) then none else
     let card ← s.cardDefOf? source
@@ -3183,7 +3188,7 @@ def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Op
       if (s.zone zone).isEmpty then some zone else none
     | none =>
       let hands := Zone.player p .weapon
-      if card.isOffHand && (s.zone hands).length < 2 && !s.hasTwoHandedEquipped p then some hands
+      if card.isEquipment && s.canEquipInWeaponZone p card then some hands
       else none
 
 /-- Find face-up token materials controlled by the player and matching the transform instruction. -/
@@ -5179,6 +5184,31 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward := if count == 0 then [] else tokenPerCard.toList.map fun token =>
       Frame.run ctrl src false env [.prim (.createToken .controller token count)]
     (s1, events, reward)
+  | .arsenalArrow .turnFaceUp =>
+    let eligible (id : ObjId) :=
+      (s.obj? id).any (·.faceDown) && (s.objectFace? id).any (·.hasSubtype .arrow)
+    let turn (id : ObjId) := Effect.seqL [
+      .prim (.chooseArsenalToTurnFaceUp .controller true (some id)),
+      .prim (.arsenalArrow (.addAim (some id))) ]
+    (s, [], arsenalCardChoice s ctrl ctrl src env turn eligible true)
+  | .arsenalArrow .loadFromHandOrDeck =>
+    let top := (s.zone (.player ctrl .deck)).take 1
+    let arrows := (s.zone (.player ctrl .hand) ++ top).filter
+      (fun id => (s.objectFace? id).any (·.hasSubtype .arrow))
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .arsenal, reveal := false, mayFail := true,
+      shuffleAfter := false, searchesDeck := false, viewedCards := some top }
+    let next := if s.hasArsenalSpace ctrl && !arrows.isEmpty then
+      [Frame.chooseShuffleCards ctrl 1 arrows [] false (some choice)]
+      else acknowledgePrivateCards ctrl top
+    (s, [], next)
+  | .arsenalArrow (.addAim arrow) =>
+    let next := arrow.toList.filterMap fun id =>
+      if s.locate id == some (.player ctrl .arsenal) &&
+          matchesPublicArsenalFilter s { subtypes := [.arrow] } id then
+        some (Frame.run ctrl src false env [.prim (.addCounter (.declared id) .aim (.const 1))])
+      else none
+    (s, [], next)
   | .destroyOneArsenal pref filter =>
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
       (fun id => .prim (.destroy (.declared id))) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
@@ -6792,6 +6822,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | arsenalArrow effect => cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
@@ -7728,6 +7759,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
+  | arsenalArrow effect => cases effect <;> exact ⟨rfl, rfl, id⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
@@ -8299,7 +8331,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allMatchingCards filter, _ => .matchingAllCards filter
         | .allOwnedMatchingCards owner filter, _ => .matchingOwnedCard (evalPlayerRef s ctrl owner) filter
         | .paidAttack id, _ => .obj id
-        | .obj (.declared id), .addPower _
+        | .obj (.declared id), .addPower _ =>
+          if s.locate id == some .stack ||
+              (s.locate id == some (.player ctrl .arsenal) && (s.obj? id).any (!·.faceDown)) then
+            .playTrackedCard id
+          else .obj id
         | .obj (.declared id), .addDefense _
         | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
