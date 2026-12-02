@@ -1883,8 +1883,8 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
           printed ++ abilities.filterMap fun
             | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) =>
               some (source, .wardPrevent (amount + 1))
-            | .static_ none .self_ (.preventDamagePerEvent (amount + 1)) =>
-              some (source, .fixedPrevent (amount + 1))
+            | .static_ none .self_ (.preventDamagePerEvent (amount + 1) only) =>
+              if only.all (· == kind) then some (source, .fixedPrevent (amount + 1)) else none
             | .static_ none .self_ (.removeCountersToPreventDamage counter) =>
               let amount := ((s.obj? source).map (·.counterCount counter)).getD 0
               if amount == 0 then none else some (source, .counterPrevent counter amount)

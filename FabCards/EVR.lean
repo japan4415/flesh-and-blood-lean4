@@ -164,6 +164,24 @@ def EVR_092_Y : CardDef :=
 def EVR_093_B : CardDef :=
   { releaseTheTension EVR_093_B_meta 1 with status := .full }
 
+/-- Enter with verse counters, then spend a verse for a Runechant at each action phase. -/
+def runebloodIncantation (base : CardDef) (count : Nat) : CardDef :=
+  let verse := CounterKind.named "verse"
+  let spend := Effect.prim (.removeCounter .self_ verse (.const 1))
+  let reward := Effect.prim (.createToken .controller ARC.ARC_112.id 1)
+  let aura := WTR.draftCard base [.triggered .onStartOfActionPhase false none none {
+    body := .ifThen (.sourceCounterLt verse 1) (.prim (.destroy .self_)) (.seqL [spend, reward]) }]
+  { aura with front := { aura.front with entryCounters := [(verse, count)] } }
+
+/-- Runeblood Incantation, red. -/
+def EVR_107_R : CardDef := { runebloodIncantation EVR_107_R_meta 3 with status := .full }
+
+/-- Runeblood Incantation, yellow. -/
+def EVR_108_Y : CardDef := { runebloodIncantation EVR_108_Y_meta 2 with status := .full }
+
+/-- Runeblood Incantation, blue. -/
+def EVR_109_B : CardDef := { runebloodIncantation EVR_109_B_meta 1 with status := .full }
+
 /-- Drowning Dire benefits from Aura activity and can recover a non-attack action on hit. -/
 def drowningDire (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -234,6 +252,38 @@ def EVR_126_Y : CardDef := { emeritusScolding EVR_126_Y_meta 3 with status := .f
 /-- Emeritus Scolding, blue. -/
 def EVR_127_B : CardDef := { emeritusScolding EVR_127_B_meta 2 with status := .full }
 
+/-- Prevent an amount of arcane damage from each event until the next action phase. -/
+def pyroglyphicProtection (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.preventDamagePerEvent amount (some .arcane)),
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+
+/-- Pyroglyphic Protection, red. -/
+def EVR_131_R : CardDef := { pyroglyphicProtection EVR_131_R_meta 3 with status := .full }
+
+/-- Pyroglyphic Protection, yellow. -/
+def EVR_132_Y : CardDef := { pyroglyphicProtection EVR_132_Y_meta 2 with status := .full }
+
+/-- Pyroglyphic Protection, blue. -/
+def EVR_133_B : CardDef := { pyroglyphicProtection EVR_133_B_meta 1 with status := .full }
+
+/-- Deal arcane damage, then return the resolving card to its owner's deck on an opponent's turn. -/
+def timekeepersWhim (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const amount)),
+      .ifThen .opposingTurn (.prim (.moveCard .self_ .deck .bottom true)) .nop ] })
+
+/-- Timekeeper's Whim, red. -/
+def EVR_134_R : CardDef := { timekeepersWhim EVR_134_R_meta 5 with status := .full }
+
+/-- Timekeeper's Whim, yellow. -/
+def EVR_135_Y : CardDef := { timekeepersWhim EVR_135_Y_meta 4 with status := .full }
+
+/-- Timekeeper's Whim, blue. -/
+def EVR_136_B : CardDef := { timekeepersWhim EVR_136_B_meta 3 with status := .full }
+
 /-- Create a Spectral Shield when a Phantasmal Haze is destroyed. -/
 def phantasmalHaze (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -275,6 +325,12 @@ def EVR_084_B : CardDef :=
 def EVR_103 : CardDef :=
   { WTR.draftCard EVR_103_meta [.activated .action false { actionPoints := 1, resources := 0 }
     [{ cost := .destroySelf }] none true { body := .prim (.createToken .controller ARC.ARC_112.id 2) }] with status := .full }
+
+/-- Clarity Potion can be destroyed at instant speed to Opt 2. -/
+def EVR_182_B : CardDef :=
+  { WTR.draftCard EVR_182_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }]
+      none false { body := .prim (.opt .controller 2) } ] with status := .full }
 
 /-- Healing Potion sacrifices itself to gain two life. -/
 def EVR_183_B : CardDef :=
@@ -395,7 +451,8 @@ def overrides : List CardDef :=
   EVR_060_R, EVR_061_Y, EVR_062_B,
   EVR_066_R,EVR_067_Y,EVR_068_B,EVR_164_R,EVR_165_Y,EVR_166_B,EVR_170_R,EVR_171_Y,EVR_172_B,
   EVR_076_R, EVR_077_Y, EVR_078_B, EVR_079_R, EVR_080_Y, EVR_081_B,
-  EVR_103, EVR_183_B,
+  EVR_103, EVR_107_R, EVR_108_Y, EVR_109_B, EVR_131_R, EVR_132_Y, EVR_133_B,
+  EVR_134_R, EVR_135_Y, EVR_136_B, EVR_182_B, EVR_183_B,
   EVR_082_R, EVR_083_Y, EVR_084_B,
   EVR_147_R, EVR_148_Y, EVR_149_B,
   EVR_125_R, EVR_126_Y, EVR_127_B,
