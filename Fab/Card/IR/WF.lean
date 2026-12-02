@@ -230,6 +230,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .shuffleZone p _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ => p.wfBool numSlots
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
+  | .revealTopForDamageReward _ => true
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true
   | .removeAllCounters o _ => o.wfBool numSlots env

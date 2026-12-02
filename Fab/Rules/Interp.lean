@@ -1672,6 +1672,12 @@ def physicalDamageParticipants (s : GameState) (kind : DamageKind) (amount : Nat
       s.physicalDamageParticipantsThisTurn
   else s.physicalDamageParticipantsThisTurn
 
+/-- Record non-arcane damage after prevention. Arcane damage has its own source history. -/
+def recordNonArcaneDamage (s : GameState) (kind : DamageKind) (amount : Nat)
+    (controller : Option PlayerId) : List (PlayerId × Nat) :=
+  if kind == .arcane || amount == 0 then s.nonArcaneDamageThisTurn
+  else controller.toList.map (·, amount) ++ s.nonArcaneDamageThisTurn
+
 /-- Deduct resolved damage, preserving the source and recipient history. -/
 def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     (amount : Nat) (origin : Option (PlayerId × ObjId)) : GameState :=
@@ -1683,6 +1689,7 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     else insertUnique (origin.map Prod.fst, target) s.heroDamageThisTurn
   { s.loseLife target amount with
     arcaneDamageThisTurn := history
+    nonArcaneDamageThisTurn := recordNonArcaneDamage s kind amount (origin.map Prod.fst)
     heroDamageThisTurn := dealt
     physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (origin.map Prod.fst) (some target) }
 
@@ -3419,6 +3426,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           else s.arcaneDamageThisTurn
         let settled := { hit with
           arcaneDamageThisTurn := history
+          nonArcaneDamageThisTurn := recordNonArcaneDamage s kind amount (some ctrl)
           physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (some ctrl) none
           activeReplacements := keepDamageReplacements hit.activeReplacements damage }
         (settled, [.damageDealtToLivingCard id kind amount], [])
@@ -4544,6 +4552,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let distinct := tokens.eraseDupsBy (fun first second => first.1 == second.1)
     let copies := distinct.map fun (_, id) => Effect.prim (.createToken (.seated target) id 1)
     (s, [], if copies.isEmpty then [] else [.run ctrl src false [] copies])
+  | .revealTopForDamageReward token =>
+    match revealedDeckTop s ctrl with
+    | none => (s, [], [])
+    | some (id, card) =>
+      let effects := if card.front.power.any (fun power => decide (Int.ofNat (s.damageDealtThisTurn ctrl) < power)) then
+        [.run ctrl src false env [.prim (.createToken .controller token 1), .prim (.draw .controller (.const 1))]]
+        else []
+      (s, [.revealed ctrl id card.id], effects)
   | .revealTopToHandIf pref filter attackBonus =>
     let player := evalPlayerRef s ctrl pref
     let revealed := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
@@ -5487,7 +5503,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealTopToArenaIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
-  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ =>
+  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ | revealTopForDamageReward _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | reorderDeckPrefix pref order =>
     unfold execPrim; dsimp only
@@ -6211,7 +6227,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ =>
+  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ | revealTopForDamageReward _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref

@@ -360,6 +360,10 @@ structure BoardSnapshot where
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
+  /-- Positive non-arcane damage points credited to each source controller this turn. -/
+  nonArcaneDamageThisTurn : List (PlayerId × Nat) := []
+  /-- Players who dealt damage with an attack in the damage step this turn. -/
+  combatDamageDealersThisTurn : List PlayerId := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
   /-- Players who dealt or received physical damage during the turn. -/
@@ -524,6 +528,10 @@ structure GameState where
   transcendedThisTurn : List PlayerId := []
   /-- Arcane damage dealt during the current turn after all prevention (CR 6.4-6.5). -/
   arcaneDamageThisTurn : List ArcaneDamage := []
+  /-- Positive non-arcane damage points credited to each source controller this turn. -/
+  nonArcaneDamageThisTurn : List (PlayerId × Nat) := []
+  /-- Players who dealt damage with an attack in the damage step this turn. -/
+  combatDamageDealersThisTurn : List PlayerId := []
   /-- Controllers and hero recipients of resolved positive damage this turn (CR 8.5.3). -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId) := []
   /-- Players who dealt or received physical damage during the turn. -/
@@ -587,6 +595,13 @@ def GameState.hasDealtArcaneDamage (s : GameState) (player : PlayerId) (opposing
   s.arcaneDamageThisTurn.any fun damage =>
     damage.controller == player && damage.amount > 0 &&
       (!opposingHeroOnly || (damage.permanentTarget.isNone && damage.target != player))
+
+/-- Total damage credited to this player, including damage to living permanents (CR 8.5.3). -/
+def GameState.damageDealtThisTurn (s : GameState) (p : PlayerId) : Nat :=
+  let arcane := s.arcaneDamageThisTurn.foldl (fun sum damage =>
+    if damage.controller == p then sum + damage.amount else sum) 0
+  s.nonArcaneDamageThisTurn.foldl (fun sum (controller, amount) =>
+    if controller == p then sum + amount else sum) arcane
 
 /-- Check who was actually dealt damage, independently of other life loss. -/
 def GameState.tookDamage (s : GameState) (hero : PlayerId) : Bool :=
@@ -1027,6 +1042,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardColorsPlayedThisTurn := s.cardColorsPlayedThisTurn
     transcendedThisTurn := s.transcendedThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
+    nonArcaneDamageThisTurn := s.nonArcaneDamageThisTurn
+    combatDamageDealersThisTurn := s.combatDamageDealersThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
     physicalDamageParticipantsThisTurn := s.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
@@ -1102,6 +1119,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardColorsPlayedThisTurn := snap.cardColorsPlayedThisTurn
     transcendedThisTurn := snap.transcendedThisTurn
     arcaneDamageThisTurn := snap.arcaneDamageThisTurn
+    nonArcaneDamageThisTurn := snap.nonArcaneDamageThisTurn
+    combatDamageDealersThisTurn := snap.combatDamageDealersThisTurn
     heroDamageThisTurn := snap.heroDamageThisTurn
     physicalDamageParticipantsThisTurn := snap.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn

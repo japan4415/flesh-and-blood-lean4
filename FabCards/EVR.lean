@@ -936,10 +936,26 @@ def EVR_034_Y : CardDef := { steadfast EVR_034_Y_meta 5 with status := .full }
 /-- Steadfast, blue. -/
 def EVR_035_B : CardDef := { steadfast EVR_035_B_meta 4 with status := .full }
 
+/-- Even Bigger Than That! checks combat damage to play and total damage to resolve. -/
+def evenBiggerThanThat (base : CardDef) (opt : Nat) : CardDef :=
+  let card := WTR.draftCard base [] (some { body := .seqL [
+    .prim (.opt .controller opt), .prim (.revealTopForDamageReward WTR.WTR_225.id)] })
+  { card with front := { card.front with playRequirement := some .dealtPhysicalDamageThisTurn } }
+
+/-- Even Bigger Than That!, red. -/
+def EVR_173_R : CardDef := { evenBiggerThanThat EVR_173_R_meta 3 with status := .full }
+
+/-- Even Bigger Than That!, yellow. -/
+def EVR_174_Y : CardDef := { evenBiggerThanThat EVR_174_Y_meta 2 with status := .full }
+
+/-- Even Bigger Than That!, blue. -/
+def EVR_175_B : CardDef := { evenBiggerThanThat EVR_175_B_meta 1 with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
   EVR_033_R, EVR_034_Y, EVR_035_B,
+  EVR_173_R, EVR_174_Y, EVR_175_B,
   EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
   EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
   EVR_053, EVR_122_B, EVR_178_B,
