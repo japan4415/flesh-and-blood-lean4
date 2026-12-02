@@ -455,6 +455,8 @@ inductive EffectTarget where
   | matchingControlledCard (controller : PlayerId) (filter : CardFilter)
   /-- A matching card, independent of who controls it. -/
   | matchingAllCards (filter : CardFilter)
+  /-- Ownership is checked before matching the card's live characteristics. -/
+  | matchingOwnedCard (owner : PlayerId) (filter : CardFilter)
   /-- Matching cards whose effective controller is an opponent of the given player. -/
   | matchingOpposingCards (controller : PlayerId) (filter : CardFilter)
   /-- Waits for the controller to play an attack action card matching the filter. -/
@@ -507,6 +509,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power
   | .matchingAllCards filter | .matchingDefenders filter => matchesCard filter c.power
+  | .matchingOwnedCard _ _ => false
   | .matchingOpposingCards controller filter => c.controller != controller && matchesCard filter c.power
   | .attackingCards controller filter => controller.all (· == c.controller) && matchesCard filter c.basePower
   | .matching ctrl reqT reqSub reqSup reqMinP reqName =>

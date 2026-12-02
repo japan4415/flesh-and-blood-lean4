@@ -218,6 +218,8 @@ inductive Trigger where
   /-- A controlled arena object matching any filter was destroyed. Optionally move the
   same card from its destination into soul when the trigger resolves. -/
   | onControlledDestroyed (filters : List CardFilter) (toSoul : Option CardFilter := none)
+  /-- The source or a matching permanent its controller controls is destroyed. -/
+  | onSelfOrControlledDestroyed (filter : CardFilter)
   /-- The first destruction this turn of a matching arena card the source's controller controls. -/
   | onFirstControlledDestroyed (filter : CardFilter)
   /-- This is defending a live attack of at least the specified power without the named supertype. -/
@@ -414,6 +416,8 @@ inductive ModScope where
   | allMatching (p : PlayerRef) (f : CardFilter)
   /-- Cards matching the filter regardless of their controller. -/
   | allMatchingCards (f : CardFilter)
+  /-- Cards owned by a given player, regardless of their current controller. -/
+  | allOwnedMatchingCards (p : PlayerRef) (f : CardFilter)
   /-- All arena objects of the given type controlled by player `p` when the effect is generated. -/
   | arenaObjectsOfType (p : PlayerRef) (kind : CardType)
   /-- Player `p`'s hero (Helm of Isen's Peak, Crush Confidence). -/
@@ -606,6 +610,10 @@ inductive Prim where
   | discardHand (p : PlayerRef)
   /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
   | destroyArsenal (p : PlayerRef)
+  /-- Destroy all Runechants the controller controls, including permanents that count as Runechants. -/
+  | destroyControlledRunechants
+  /-- Put the controller's top deck card face down in an available arsenal zone. -/
+  | putTopIntoArsenal
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
   /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/

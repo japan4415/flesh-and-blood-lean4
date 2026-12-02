@@ -1795,22 +1795,27 @@ def controlledDestructionTriggers (before after : GameState) (events : List Even
   let previous := destructionHistory before before (events.takeWhile (· != event))
   let observing := installedCardTriggers before controller (fun
     | .onControlledDestroyed filters _ => filters.any (cardFaceMatches · effective)
+    | .onSelfOrControlledDestroyed _ => true
     | .onFirstControlledDestroyed filter =>
       cardFaceMatches filter effective &&
         !previous.any (fun (owner, card) => owner == controller && cardFaceMatches filter card)
     | _ => false) (includeAttackingAuras := true) (includeDefendingEquipment := true)
-  return observing.map fun (pending, once) =>
+  return observing.filterMap fun (pending, once) => do
+    let printed ← before.objectFace? pending.source
+    let ability ← printed.abilities[pending.abilityIdx]?
+    if (match ability with
+        | .triggered (.onSelfOrControlledDestroyed filter) _ _ _ _ =>
+          pending.source != destroyed && !cardFaceMatches filter effective
+        | _ => false) then none else
     let recovery : Option Effect := do
       let id ← moved
-      let printed ← before.objectFace? pending.source
-      let .triggered (.onControlledDestroyed _ (some filter)) _ _ _ _ ←
-        printed.abilities[pending.abilityIdx]? | none
+      let .triggered (.onControlledDestroyed _ (some filter)) _ _ _ _ := ability | none
       if cardFaceMatches filter effective then
         -- Entering the graveyard created a new, initially public object with zero concealments.
         some (.prim (.putCardIntoSoul (.declared id) (observedConcealments := some 0)))
       else none
     let body := (recovery.map fun move => Effect.seqL [pending.effect, move]).getD pending.effect
-    ({ pending with effect := body }, once)
+    some ({ pending with effect := body }, once)
 
 /-- Collect death abilities from an Ally's public state just before it ceases to exist (CR 8.2.8a). -/
 def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool) :=

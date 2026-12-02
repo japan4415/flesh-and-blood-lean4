@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,030 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,025 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -20,7 +20,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_033_R` | EVR033 | Steadfast | `todo` |
 | `EVR_034_Y` | EVR034 | Steadfast | `todo` |
 | `EVR_035_B` | EVR035 | Steadfast | `todo` |
-| `EVR_037` | EVR037 | Mask of the Pouncing Lynx | `todo` |
 | `EVR_053` | EVR053 | Helm of Sharp Eye | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
@@ -33,7 +32,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_086` | EVR086 | Silver Palms | `todo` |
 | `EVR_104_R` | EVR104 | Runic Reclamation | `todo` |
 | `EVR_105_R` | EVR105 | Swarming Gloomveil | `todo` |
-| `EVR_106_R` | EVR106 | Revel in Runeblood | `todo` |
 | `EVR_120` | EVR120 | Iyslander | `todo` |
 | `EVR_121` | EVR121 | Kraken's Aethervein | `todo` |
 | `EVR_122_B` | EVR122 | Sigil of Parapets | `todo` |
@@ -46,7 +44,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_139_R` | EVR139 | Miraging Metamorph | `todo` |
 | `EVR_140_B` | EVR140 | Shimmers of Silver | `todo` |
-| `EVR_141_B` | EVR141 | Haze Bending | `todo` |
 | `EVR_142_B` | EVR142 | Passing Mirage | `todo` |
 | `EVR_143_B` | EVR143 | Pierce Reality | `todo` |
 | `EVR_156_R` | EVR156 | Bingo | `todo` |
@@ -68,8 +65,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_181_B` | EVR181 | Amulet of Oblation | `todo` |
-| `EVR_186_B` | EVR186 | Potion of Ironhide | `todo` |
-| `EVR_188_B` | EVR188 | Talisman of Balance | `todo` |
 | `EVR_189_B` | EVR189 | Talisman of Cremation | `todo` |
 | `EVR_190_Y` | EVR190 | Talisman of Featherfoot | `todo` |
 | `EVR_191_Y` | EVR191 | Talisman of Recompense | `todo` |

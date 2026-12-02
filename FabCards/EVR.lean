@@ -692,9 +692,48 @@ def EVR_187_B : CardDef :=
     .activated .instant false {} [{ cost := .destroySelf }] none false {
       body := .prim .shuffleHandAndArsenalThenDraw } ] with status := .full }
 
+/-- Mask of the Pouncing Lynx may give itself up to banish a small attack and let the player play it. -/
+def EVR_037 : CardDef :=
+  let filter : CardFilter := { CardFilter.attackAction with maxPower := some 2 }
+  let search := Effect.prim (.searchDeck .controller filter (some 1) .banished true (some .thisTurn))
+  { WTR.draftCard EVR_037_meta [
+    .triggered .onAttackActionHit false none none {
+      body := .ifThen .sourceInArena (.may (.destroyThen .self_ search) .nop) .nop } ] with status := .full }
+
+/-- Revel in Runeblood checks other plays, then schedules destruction of all controlled Runechants. -/
+def EVR_106_R : CardDef :=
+  let runechant := ARC.ARC_112.id
+  let cleanup := Effect.prim .destroyControlledRunechants
+  { WTR.draftCard EVR_106_R_meta [] (some {
+    body := .seqL [
+      .ifThen .attackAndOtherNonAttackActionPlayedThisTurn (.prim (.createToken .controller runechant 4)) .nop,
+      .onPlayerEndPhase .controller cleanup ] }) with status := .full }
+
+/-- Haze Bending creates a Spectral Shield on the first qualifying destruction that it sees each turn. -/
+def EVR_141_B : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura], supertypes := [.class_ .illusionist], excludeTypes := [.token] }
+  { WTR.draftCard EVR_141_B_meta [
+    .triggered (.onSelfOrControlledDestroyed aura) true none none {
+      body := .prim (.createToken .controller FabCards.MON.Meta.MON_104_meta.id 1) } ] with status := .full }
+
+/-- Potion of Ironhide improves the defense of attack action cards its controller owns. -/
+def EVR_186_B : CardDef :=
+  { WTR.draftCard EVR_186_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .grant (.allOwnedMatchingCards .controller .attackAction) (.addDefense (.const 1)) .thisTurn } ]
+    with status := .full }
+
+/-- Talisman of Balance fills an available arsenal slot when the controller is behind. -/
+def EVR_188_B : CardDef :=
+  { WTR.draftCard EVR_188_B_meta [
+    .triggered .onStartOfEndPhase false none none {
+      body := .ifThen .fewerCardsInArsenalThanAnOpponent
+        (.seqL [.prim (.destroy .self_), .prim .putTopIntoArsenal]) .nop } ] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
   EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,
   EVR_002_R, EVR_039_Y, EVR_041_R, EVR_042_Y, EVR_043_B, EVR_144_R, EVR_145_Y, EVR_146_B,
   EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B, EVR_022_B,

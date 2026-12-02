@@ -518,6 +518,10 @@ inductive Condition where
   | nonAttackActionPlayedThisTurn
   /-- The controller has paid for both an attack action card and a non-attack action card this turn. -/
   | attackAndNonAttackActionPlayedThisTurn
+  /-- The controller has played an attack action and a different non-attack action this turn. -/
+  | attackAndOtherNonAttackActionPlayedThisTurn
+  /-- A living opponent has more cards in arsenal than the controller. -/
+  | fewerCardsInArsenalThanAnOpponent
   /-- The controller previously played a card with this name during the current turn. -/
   | cardNamedPlayedThisTurn (name : String)
   /-- The controller has already played another object with this color strip this turn. -/

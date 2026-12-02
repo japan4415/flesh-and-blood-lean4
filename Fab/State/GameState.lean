@@ -1794,6 +1794,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
       | _, .grantOwnedCardHeroClass => none
       | .obj target, .copyFace _ =>
         if target == id && copied.isSome then none else some effect
+      | .matchingOwnedCard owner filter, _ =>
+        if o.owner == owner && o.kind.isCard then
+          some { effect with target := .matchingAllCards filter }
+        else none
       | .matchingControlledCard _ filter, _ =>
         let eligible := o.kind.isCard || (filter.types.contains .weapon && o.kind.cardId?.isSome)
         if !o.faceDown && eligible &&
