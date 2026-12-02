@@ -4326,6 +4326,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
     (s1, events, [])
+  | .banishOneArsenal pref =>
+    let targets := s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)
+    let options := targets.map fun id => Effect.prim (.banish (.declared id) false)
+    let next := match options with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
   | .banishArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (s.zone (.player target .arsenal))
@@ -5694,7 +5702,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
-  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
+  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6491,6 +6499,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
+  | banishOneArsenal _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
@@ -7241,7 +7250,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let chooser := if publicZone then ctrl else player
     let candidates := if zone == .hand || zone == .arsenal || publicZone then
         ((zoneOfRef player zone).map s.zone).getD [] |>.filter fun id =>
-          (!publicZone || (s.obj? id).any (!·.faceDown)) &&
+          (!publicZone || (zone == .graveyard && eligible == .any) || (s.obj? id).any (!·.faceDown)) &&
             (eligible == .any || (s.objectFace? id).any (cardFaceMatches eligible))
       else []
     let follow := if candidates.isEmpty then [] else

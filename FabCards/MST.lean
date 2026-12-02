@@ -492,8 +492,23 @@ def MST_091_B : CardDef :=
   { WTR.draftCard MST_091_B_meta
       [.static_ (some (.playedOtherColorThisTurn .blue)) .self_ (.addDefense (.const 2))] with status := .full }
 
+/-- Gravekeeping may banish one card from the graveyard of the hero attacked. -/
+def gravekeeping (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttackHero false none none {
+    body := .banishChosen .defendingHero .graveyard true .any .nop .nop }]
+
+/-- Gravekeeping, red. -/
+def MST_200_R : CardDef := { gravekeeping MST_200_R_meta with status := .full }
+
+/-- Gravekeeping, yellow. -/
+def MST_201_Y : CardDef := { gravekeeping MST_201_Y_meta with status := .full }
+
+/-- Gravekeeping, blue. -/
+def MST_202_B : CardDef := { gravekeeping MST_202_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 
   MST_078_B, MST_080_B,

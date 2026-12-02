@@ -632,8 +632,22 @@ def HVY_015_B : CardDef :=
       .ifThen (.rolledDieResult 6 6) (.prim (.draw .controller (.const 1))) .nop ]) })
     with status := .full }
 
+/-- Over the Top has Overpower while its attack power exceeds its current base power. -/
+def overTheTop (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.grantKeywordAboveBasePower .overpower)]
+
+/-- Over the Top, red. -/
+def HVY_065_R : CardDef := { overTheTop HVY_065_R_meta with status := .full }
+
+/-- Over the Top, yellow. -/
+def HVY_066_Y : CardDef := { overTheTop HVY_066_Y_meta with status := .full }
+
+/-- Over the Top, blue. -/
+def HVY_067_B : CardDef := { overTheTop HVY_067_B_meta with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_065_R, HVY_066_Y, HVY_067_B,
   HVY_009, HVY_015_B,
   HVY_018_Y, HVY_019_B,
 

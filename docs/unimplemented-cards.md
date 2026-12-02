@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,861 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,846 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -613,9 +613,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
 | `HVY_060_B` | HVY060 | Boast | `todo` |
 | `HVY_061_R` | HVY061 | Trounce | `todo` |
-| `HVY_065_R` | HVY065 | Over the Top | `todo` |
-| `HVY_066_Y` | HVY066 | Over the Top | `todo` |
-| `HVY_067_B` | HVY067 | Over the Top | `todo` |
 | `HVY_068_R` | HVY068 | Stacked in Your Favor | `todo` |
 | `HVY_069_Y` | HVY069 | Stacked in Your Favor | `todo` |
 | `HVY_070_B` | HVY070 | Stacked in Your Favor | `todo` |
@@ -791,9 +788,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_196_B` | MST196 | Blanch | `todo` |
 | `MST_198_R` | MST198 | Emissary of Tides | `todo` |
 | `MST_199_R` | MST199 | Emissary of Wind | `todo` |
-| `MST_200_R` | MST200 | Gravekeeping | `todo` |
-| `MST_201_Y` | MST201 | Gravekeeping | `todo` |
-| `MST_202_B` | MST202 | Gravekeeping | `todo` |
 | `MST_203_R` | MST203 | Battlefront Bastion | `todo` |
 | `MST_204_Y` | MST204 | Battlefront Bastion | `todo` |
 | `MST_205_B` | MST205 | Battlefront Bastion | `todo` |
@@ -986,9 +980,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_032_R` | HNT032 | Mark of the Black Widow | `todo` |
 | `HNT_033_Y` | HNT033 | Mark of the Black Widow | `todo` |
 | `HNT_034_B` | HNT034 | Mark of the Black Widow | `todo` |
-| `HNT_035_R` | HNT035 | Mark of the Funnel Web | `todo` |
-| `HNT_036_Y` | HNT036 | Mark of the Funnel Web | `todo` |
-| `HNT_037_B` | HNT037 | Mark of the Funnel Web | `todo` |
 | `HNT_051_R` | HNT051 | Two Sides to the Blade | `todo` |
 | `HNT_052_R` | HNT052 | Hunted or Hunter | `todo` |
 | `HNT_054` | HNT054 | Cindra, Dracai of Retribution | `todo` |
@@ -1068,12 +1059,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_199_R` | HNT199 | To the Point | `todo` |
 | `HNT_200_Y` | HNT200 | To the Point | `todo` |
 | `HNT_201_B` | HNT201 | To the Point | `todo` |
-| `HNT_205_R` | HNT205 | Incision | `todo` |
-| `HNT_206_Y` | HNT206 | Incision | `todo` |
-| `HNT_207_B` | HNT207 | Incision | `todo` |
-| `HNT_208_R` | HNT208 | Scar Tissue | `todo` |
-| `HNT_209_Y` | HNT209 | Scar Tissue | `todo` |
-| `HNT_210_B` | HNT210 | Scar Tissue | `todo` |
 | `HNT_211_R` | HNT211 | Take a Stab | `todo` |
 | `HNT_212_Y` | HNT212 | Take a Stab | `todo` |
 | `HNT_213_B` | HNT213 | Take a Stab | `todo` |
