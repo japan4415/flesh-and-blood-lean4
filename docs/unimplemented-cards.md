@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,435 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,425 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -144,8 +144,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_113` | DYN113 | Arakni, Huntsman | `todo` |
 | `DYN_114` | DYN114 | Arakni | `todo` |
 | `DYN_115` | DYN115 | Spider's Bite | `todo` |
-| `DYN_117` | DYN117 | Blacktek Whisperers | `todo` |
-| `DYN_118` | DYN118 | Mask of Perdition | `todo` |
 | `DYN_120_R` | DYN120 | Leave No Witnesses | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
 | `DYN_148_R` | DYN148 | Cut to the Chase | `todo` |
@@ -1153,10 +1151,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_109` | PEN109 | Gloves of Erasure | `todo` |
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_136` | PEN136 | Graven Gaslight | `todo` |
-| `PEN_137` | PEN137 | Graven Cowl | `todo` |
-| `PEN_138` | PEN138 | Graven Vestment | `todo` |
-| `PEN_139` | PEN139 | Graven Gloves | `todo` |
-| `PEN_140` | PEN140 | Graven Walkers | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
 | `PEN_152` | PEN152 | Carrion Crown | `todo` |
 | `PEN_153` | PEN153 | Mournful Casket | `todo` |
@@ -1241,11 +1235,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
 | `PEN_129_B` | PEN129 | Shimmering Mirage | `todo` |
 | `PEN_141_R` | PEN141 | Lobotomy | `todo` |
-| `PEN_142_R` | PEN142 | Seeker Kunai | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
-| `PEN_144_R` | PEN144 | Excessive Bloodloss | `todo` |
-| `PEN_145_Y` | PEN145 | Excessive Bloodloss | `todo` |
-| `PEN_146_B` | PEN146 | Excessive Bloodloss | `todo` |
 | `PEN_156_Y` | PEN156 | Boo, Resident Spook | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
 | `PEN_158_Y` | PEN158 | Beneath the Surface | `todo` |

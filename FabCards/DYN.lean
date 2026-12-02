@@ -822,8 +822,32 @@ def DYN_163_Y : CardDef := { hemorrhageBore DYN_163_Y_meta with status := .full 
 /-- Hemorrhage Bore, blue. -/
 def DYN_164_B : CardDef := { hemorrhageBore DYN_164_B_meta with status := .full }
 
+/-- Spend two Silver when the controller starts a turn with this card in their graveyard. -/
+def silverRecovery (continuation : Effect) : Ability :=
+  .triggered .onStartOfTurnInGraveyard false none none {
+    body := .mayDestroyPermanentsToPay .controller { types := [.token], nameIn := ["Silver"] } 2 continuation }
+
+/-- An Assassin attack reaction grants an effect when the selected Assassin attack hits a hero. -/
+def returningAssassinEquipment (base : CardDef) (onHit : Effect) : CardDef :=
+  WTR.draftCard base [
+    silverRecovery (.prim .equipSelfFromGraveyard),
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+      body := .grant (.obj (.slot 0)) (.grantTrigger .onHitHero none onHit) .thisChainLink } ]
+
+/-- Blacktek Whisperers grants Go Again after the selected Assassin attack hits a hero. -/
+def DYN_117 : CardDef :=
+  { returningAssassinEquipment DYN_117_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with
+    status := .full }
+
+/-- Mask of Perdition lets the selected attack banish the defending hero's deck top on a hit. -/
+def DYN_118 : CardDef :=
+  { returningAssassinEquipment DYN_118_meta (.prim (.banishTopDeck .defendingHero 1 false)) with
+    status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_117, DYN_118,
   DYN_162_R, DYN_163_Y, DYN_164_B,
   DYN_085_R, DYN_086_Y, DYN_087_B,
   DYN_026, DYN_234, DYN_235,
