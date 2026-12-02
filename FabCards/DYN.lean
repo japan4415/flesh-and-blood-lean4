@@ -446,6 +446,91 @@ def tempestAurora (base : CardDef) (maximum : Nat) : CardDef :=
   WTR.draftCard base [] (some {
     body := .grant (.player .controller) (.addToNextArcaneCard (.const 1) eligible) .thisTurn })
 
+/-- Reveal the top card and create a token when its color matches. -/
+def coloredLanterns (base : CardDef) (color : ColorStrip) (token : CardId) : CardDef :=
+  let matchesColor : VarId := ⟨0⟩
+  WTR.draftCard base [] (some {
+    body := .bindRevealTopCount .controller 1 { color := some color } matchesColor
+      (.prim (.createTokenAmount .controller token (.varVal matchesColor))) })
+
+/-- Resolve the reward only after this spell has dealt more arcane damage than printed. -/
+def surgeReward (base : CardDef) (amount : Nat) (reward : Effect) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const (Int.ofNat amount))),
+      .ifThen (.sourceDealtArcaneAtLeast (amount + 1)) reward .nop ] })
+
+/-- Swell Tidings creates a Ponder when its damage exceeds five. -/
+def DYN_195_R : CardDef :=
+  { surgeReward DYN_195_R_meta 5 (.prim (.createToken .controller DYN_244.id 1)) with status := .full }
+
+/-- Spectral Prowler and Spectral Rider check for a controlled Spectral Shield at trigger resolution. -/
+def spectralPlayKeyword (base : CardDef) (keyword : KeywordInst) : CardDef :=
+  WTR.draftCard base [.triggered .onPlay false none none {
+    body := .ifThen (.hasDestructionChoice { nameIn := ["Spectral Shield"] })
+      (.grant .self_ (.grantKeyword keyword) .thisChainLink) .nop }]
+
+/-- Sky Fire Lanterns, red. -/
+def DYN_188_R : CardDef :=
+  { coloredLanterns DYN_188_R_meta .red ARC.ARC_112.id with status := .full }
+
+/-- Sky Fire Lanterns, yellow. -/
+def DYN_189_Y : CardDef :=
+  { coloredLanterns DYN_189_Y_meta .yellow ARC.ARC_112.id with status := .full }
+
+/-- Sky Fire Lanterns, blue. -/
+def DYN_190_B : CardDef :=
+  { coloredLanterns DYN_190_B_meta .blue ARC.ARC_112.id with status := .full }
+
+/-- Water Glow Lanterns, red. -/
+def DYN_230_R : CardDef :=
+  { coloredLanterns DYN_230_R_meta .red MON.MON_104.id with status := .full }
+
+/-- Water Glow Lanterns, yellow. -/
+def DYN_231_Y : CardDef :=
+  { coloredLanterns DYN_231_Y_meta .yellow MON.MON_104.id with status := .full }
+
+/-- Water Glow Lanterns, blue. -/
+def DYN_232_B : CardDef :=
+  { coloredLanterns DYN_232_B_meta .blue MON.MON_104.id with status := .full }
+
+/-- Prognosticate, red. -/
+def DYN_203_R : CardDef :=
+  { surgeReward DYN_203_R_meta 3 (.prim (.opt .controller 1)) with status := .full }
+
+/-- Prognosticate, yellow. -/
+def DYN_204_Y : CardDef :=
+  { surgeReward DYN_204_Y_meta 2 (.prim (.opt .controller 1)) with status := .full }
+
+/-- Prognosticate, blue. -/
+def DYN_205_B : CardDef :=
+  { surgeReward DYN_205_B_meta 1 (.prim (.opt .controller 1)) with status := .full }
+
+/-- Spectral Prowler, red. -/
+def DYN_224_R : CardDef :=
+  { spectralPlayKeyword DYN_224_R_meta .goAgain with status := .full }
+
+/-- Spectral Prowler, yellow. -/
+def DYN_225_Y : CardDef :=
+  { spectralPlayKeyword DYN_225_Y_meta .goAgain with status := .full }
+
+/-- Spectral Prowler, blue. -/
+def DYN_226_B : CardDef :=
+  { spectralPlayKeyword DYN_226_B_meta .goAgain with status := .full }
+
+/-- Spectral Rider, red. -/
+def DYN_227_R : CardDef :=
+  { spectralPlayKeyword DYN_227_R_meta .overpower with status := .full }
+
+/-- Spectral Rider, yellow. -/
+def DYN_228_Y : CardDef :=
+  { spectralPlayKeyword DYN_228_Y_meta .overpower with status := .full }
+
+/-- Spectral Rider, blue. -/
+def DYN_229_B : CardDef :=
+  { spectralPlayKeyword DYN_229_B_meta .overpower with status := .full }
+
 /-- Aether Quickening, red. -/
 def DYN_197_R : CardDef :=
   { ARC.surgeGoAgain DYN_197_R_meta 4 with status := .full }
@@ -570,6 +655,10 @@ def overrides : List CardDef := [
   DYN_214,
   DYN_216_R,
   DYN_033_R, DYN_034_Y, DYN_035_B,
+  DYN_195_R, DYN_188_R, DYN_189_Y, DYN_190_B,
+  DYN_230_R, DYN_231_Y, DYN_232_B, DYN_203_R,
+  DYN_204_Y, DYN_205_B, DYN_224_R, DYN_225_Y,
+  DYN_226_B, DYN_227_R, DYN_228_Y, DYN_229_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,

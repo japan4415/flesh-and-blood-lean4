@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,993 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,977 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -264,20 +264,13 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_173_Y` | DYN173 | Cryptic Crossing | `todo` |
 | `DYN_174_R` | DYN174 | Diabolic Ultimatum | `todo` |
 | `DYN_175_B` | DYN175 | Looming Doom | `todo` |
-| `DYN_188_R` | DYN188 | Sky Fire Lanterns | `todo` |
-| `DYN_189_Y` | DYN189 | Sky Fire Lanterns | `todo` |
-| `DYN_190_B` | DYN190 | Sky Fire Lanterns | `todo` |
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
 | `DYN_193` | DYN193 | Seerstone | `todo` |
 | `DYN_194_Y` | DYN194 | Mind Warp | `todo` |
-| `DYN_195_R` | DYN195 | Swell Tidings | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_200_R` | DYN200 | Blessing of Aether | `todo` |
 | `DYN_201_Y` | DYN201 | Blessing of Aether | `todo` |
 | `DYN_202_B` | DYN202 | Blessing of Aether | `todo` |
-| `DYN_203_R` | DYN203 | Prognosticate | `todo` |
-| `DYN_204_Y` | DYN204 | Prognosticate | `todo` |
-| `DYN_205_B` | DYN205 | Prognosticate | `todo` |
 | `DYN_206_R` | DYN206 | Sap | `todo` |
 | `DYN_207_Y` | DYN207 | Sap | `todo` |
 | `DYN_208_B` | DYN208 | Sap | `todo` |
@@ -287,15 +280,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_221_R` | DYN221 | Tranquil Passing | `todo` |
 | `DYN_222_Y` | DYN222 | Tranquil Passing | `todo` |
 | `DYN_223_B` | DYN223 | Tranquil Passing | `todo` |
-| `DYN_224_R` | DYN224 | Spectral Prowler | `todo` |
-| `DYN_225_Y` | DYN225 | Spectral Prowler | `todo` |
-| `DYN_226_B` | DYN226 | Spectral Prowler | `todo` |
-| `DYN_227_R` | DYN227 | Spectral Rider | `todo` |
-| `DYN_228_Y` | DYN228 | Spectral Rider | `todo` |
-| `DYN_229_B` | DYN229 | Spectral Rider | `todo` |
-| `DYN_230_R` | DYN230 | Water Glow Lanterns | `todo` |
-| `DYN_231_Y` | DYN231 | Water Glow Lanterns | `todo` |
-| `DYN_232_B` | DYN232 | Water Glow Lanterns | `todo` |
 | `DYN_234` | DYN234 | Crown of Dominion | `todo` |
 | `DYN_235` | DYN235 | Ornate Tessen | `todo` |
 | `DYN_240_R` | DYN240 | Imperial Edict | `todo` |
