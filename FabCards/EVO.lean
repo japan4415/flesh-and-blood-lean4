@@ -907,8 +907,59 @@ def EVO_053_Y : CardDef :=
     body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink
     }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
 
+/-- A Blade Break Evo which activates once per turn by destroying a card under it. -/
+def evoSubcardAbility (base : CardDef) (slot : EquipSlot) (effect : EffectDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true {} [{ cost := .destroySubcard }] none false effect]
+    (some { body := .prim (.equipEvo slot) })
+
+/-- Evo Command Center gives the next weapon attack a draw trigger on a hit. -/
+def EVO_034_Y : CardDef :=
+  { evoSubcardAbility EVO_034_Y_meta .head {
+    body := .grant (.nextAttack .weaponAttack)
+      (.grantTrigger .onHit none (.prim (.draw .controller (.const 1)))) .thisTurn } with status := .full }
+
+/-- Evo Engine Room reduces the next weapon attack's activation cost. -/
+def EVO_035_Y : CardDef :=
+  { evoSubcardAbility EVO_035_Y_meta .chest {
+    body := .grant (.nextAttack .weaponAttack) (.modifyCost (-1)) .thisTurn } with status := .full }
+
+/-- Evo Smoothbore increases the power of the next weapon attack. -/
+def EVO_036_Y : CardDef :=
+  { evoSubcardAbility EVO_036_Y_meta .arms {
+    body := .grant (.nextAttack .weaponAttack) (.addPower (.const 1)) .thisTurn } with status := .full }
+
+/-- Evo Thruster gives one weapon an additional attack this turn. -/
+def EVO_037_Y : CardDef :=
+  { evoSubcardAbility EVO_037_Y_meta .legs {
+    targets := [{ kind := .anyWeapon }]
+    body := .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn } with status := .full }
+
+/-- Evo Data Mine draws a card before the controller puts a hand card on top of their deck. -/
+def EVO_046_Y : CardDef :=
+  { evoSubcardAbility EVO_046_Y_meta .head { body := .seqL [
+    .prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .top) ]
+    } with status := .full }
+
+/-- Evo Battery Pack adds a steam counter to a controlled Item with Crank. -/
+def EVO_047_Y : CardDef :=
+  { evoSubcardAbility EVO_047_Y_meta .chest {
+    body := .prim (.addCounterToControlledPermanent { subtypes := [.item], keywords := [.crank] } .steam 1 false)
+    } with status := .full }
+
+/-- Evo Cogspitter lets the controller put an eligible low-cost Item directly into the arena. -/
+def EVO_048_Y : CardDef :=
+  { evoSubcardAbility EVO_048_Y_meta .arms {
+    body := .prim (.putHandPermanent .controller { subtypes := [.item], maxCost := some 1 })
+    } with status := .full }
+
+/-- Evo Charging Rods creates a Quicken token. -/
+def EVO_049_Y : CardDef :=
+  { evoSubcardAbility EVO_049_Y_meta .legs {
+    body := .prim (.createToken .controller WTR.WTR_225.id 1) } with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_034_Y, EVO_035_Y, EVO_036_Y, EVO_037_Y, EVO_046_Y, EVO_047_Y, EVO_048_Y, EVO_049_Y,
   EVO_042_R, EVO_043_R, EVO_044_R, EVO_045_R, EVO_050_Y, EVO_051_Y, EVO_052_Y, EVO_053_Y,
   EVO_073_B,
   EVO_074_R, EVO_247,

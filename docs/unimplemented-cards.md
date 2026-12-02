@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,419 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,411 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -405,14 +405,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_031_R` | EVO031 | Evo Atom Breaker | `todo` |
 | `EVO_032_R` | EVO032 | Evo Face Breaker | `todo` |
 | `EVO_033_R` | EVO033 | Evo Mach Breaker | `todo` |
-| `EVO_034_Y` | EVO034 | Evo Command Center | `todo` |
-| `EVO_035_Y` | EVO035 | Evo Engine Room | `todo` |
-| `EVO_036_Y` | EVO036 | Evo Smoothbore | `todo` |
-| `EVO_037_Y` | EVO037 | Evo Thruster | `todo` |
-| `EVO_046_Y` | EVO046 | Evo Data Mine | `todo` |
-| `EVO_047_Y` | EVO047 | Evo Battery Pack | `todo` |
-| `EVO_048_Y` | EVO048 | Evo Cogspitter | `todo` |
-| `EVO_049_Y` | EVO049 | Evo Charging Rods | `todo` |
 | `EVO_057_R` | EVO057 | Demolition Protocol | `todo` |
 | `EVO_058_Y` | EVO058 | Pulsewave Protocol | `todo` |
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |

@@ -324,6 +324,8 @@ deriving DecidableEq, Repr
 inductive ExtraCost where
   /-- Destroy the source permanent (equipment / item activation cost). -/
   | destroySelf
+  /-- Destroy a physical card under the activating permanent (CR 3.0.14). -/
+  | destroySubcard
   /-- Destroy a chosen set of controlled permanents (CR 5.1.5, 5.1.9). -/
   | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/

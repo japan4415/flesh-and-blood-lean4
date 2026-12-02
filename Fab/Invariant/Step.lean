@@ -441,18 +441,33 @@ private theorem payActivationPermanents_preserves {s s' : GameState}
     StepPreserves s s' := by
   unfold payActivationPermanents at h
   split at h
-  · cases h
-    exact StepPreserves.refl hwf hok hrb
-  · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨⟨destroyed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-    have paid := destroySelectedCostPermanents_preserves hwf hok hrb hpay
-    let cures := if payment.cureController.isSome then curedEvents s destroyed selected else []
-    have queued : StepPreserves destroyed
-        (queueRuleEventTriggers destroyed (spent ++ cures) (before := some s)) :=
-      queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk (spent ++ cures)
-        (before := some s)
-    exact paid.trans queued
+  · rename_i id _
+    split at h
+    · cases h
+    · dsimp only at h
+      split at h
+      · cases h
+      · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+        let destroyed := destroyManyObjs s [id]
+        have ⟨wf, owner, ids, config, rollback⟩ := destroyManyObjs_inv [id] hwf hok
+        have paid : StepPreserves s destroyed.1 :=
+          ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+        exact paid.trans
+          (queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk destroyed.2 (before := some s))
+  ·
+    split at h
+    · cases h
+      exact StepPreserves.refl hwf hok hrb
+    · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨destroyed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      have paid := destroySelectedCostPermanents_preserves hwf hok hrb hpay
+      let cures := if payment.cureController.isSome then curedEvents s destroyed selected else []
+      have queued : StepPreserves destroyed
+          (queueRuleEventTriggers destroyed (spent ++ cures) (before := some s)) :=
+        queueRuleEventTriggers_preserves paid.wf paid.ownerOk paid.rollbackOk (spent ++ cures)
+          (before := some s)
+      exact paid.trans queued
 
 set_option maxHeartbeats 1200000 in
 private theorem payActivationSingleHand_preserves {s s' : GameState} {p : PlayerId}

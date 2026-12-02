@@ -242,6 +242,7 @@ public import FabTest.HoloWardSimulations
 public import FabTest.HighSeasArsenalPitchSimulations
 public import FabTest.DaggerStrikeSimulations
 public import FabTest.EvoEquippingSimulations
+import FabTest.EvoSubcardActivations
 public import FabTest.QuickstrikeStarfallSimulations
 public import FabTest.SilverRecoverySimulations
 public import FabTest.CogRewardSimulations
