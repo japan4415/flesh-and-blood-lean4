@@ -621,9 +621,28 @@ def PEN_145_Y : CardDef := { excessiveBloodloss PEN_145_Y_meta with status := .f
 /-- Excessive Bloodloss, blue. -/
 def PEN_146_B : CardDef := { excessiveBloodloss PEN_146_B_meta with status := .full }
 
+/-- Transform a Base and discount later Evo card plays for the same equipment slot. -/
+def evoBetaBase (base : CardDef) (slot : EquipSlot) (part : Subtype) : CardDef :=
+  let matching : CardFilter := { subtypes := [.evo, part] }
+  WTR.draftCard base [.static_ none (.allMatching .controller matching) (.modifyCost (-1))]
+    (some { body := .prim (.equipEvo slot) })
+
+/-- Evo Beta Base Head. -/
+def PEN_068_B : CardDef := { evoBetaBase PEN_068_B_meta .head .head with status := .full }
+
+/-- Evo Beta Base Chest. -/
+def PEN_069_B : CardDef := { evoBetaBase PEN_069_B_meta .chest .chest with status := .full }
+
+/-- Evo Beta Base Arms. -/
+def PEN_070_B : CardDef := { evoBetaBase PEN_070_B_meta .arms .arms with status := .full }
+
+/-- Evo Beta Base Legs. -/
+def PEN_071_B : CardDef := { evoBetaBase PEN_071_B_meta .legs .legs with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,
   PEN_303_R, PEN_304_Y, PEN_305_B,

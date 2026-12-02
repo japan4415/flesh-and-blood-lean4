@@ -3,10 +3,12 @@ module
 import FabCards.EVO
 import FabCards.MST
 import FabCards.OMN
+import FabCards.PEN
 import FabTest.CruSimulationFixtures
 meta import FabCards.EVO
 meta import FabCards.MST
 meta import FabCards.OMN
+meta import FabCards.PEN
 meta import FabTest.CruSimulationFixtures
 
 namespace FabTest.EvoEquippingSimulations
@@ -188,5 +190,110 @@ private def transformDefendingBase : Option Bool := do
     (underlyingEquipment finished opponent .chest).length == 1
 
 #guard transformDefendingBase == some true
+
+private def costlyEvo (id : String) (slot : EquipSlot) (tag : Subtype) : CardDef :=
+  { id := ⟨id⟩
+    front := {
+      name := "Fixture costly Evo", types := [.action, .equipment], subtypes := [.evo, tag]
+      cost := some { actionPoints := 1, resources := 2 }
+      playEffect := some { body := .prim (.equipEvo slot) } } }
+
+private def betaDiscount (card : CardDef) (zone : ZoneKind) (slot : EquipSlot) (tag : Subtype) : Option Bool := do
+  let base := baseFor tag
+  let next := costlyEvo "fixture-next-evo" slot tag
+  let different := costlyEvo "fixture-other-evo" (if slot == .arms then .head else .arms)
+    (if tag == .arms then .head else .arms)
+  let (s, _) ← placeCard (fixture [base, card, next, different]) payer zone base
+  let initial ← cast s card
+  let [top] := initial.zone (.player payer zone) | none
+  let upgraded ← cast initial next
+  let buried := underlyingEquipment upgraded payer slot
+  return (initial.poolOf payer).resources == 15 &&
+    (modifiedCardPlayCost initial payer different).resources == 2 &&
+    (modifiedCardPlayCost initial opponent next).resources == 2 &&
+    (upgraded.poolOf payer).resources == 14 &&
+    (upgraded.locate top).isNone && buried.length == 2 &&
+    buried.any (fun id => (upgraded.cardDefOf? id).any (·.id == card.id)) &&
+    (modifiedCardPlayCost upgraded payer next).resources == 2
+
+#guard [
+  (PEN.PEN_068_B, ZoneKind.head, EquipSlot.head, Subtype.head),
+  (PEN.PEN_069_B, .chest, .chest, .chest),
+  (PEN.PEN_070_B, .arms, .arms, .arms),
+  (PEN.PEN_071_B, .legs, .legs, .legs)
+].all fun (card, zone, slot, tag) => betaDiscount card zone slot tag == some true
+
+private def mechAttack : CardDef :=
+  { attack with id := ⟨"fixture-mech-attack"⟩
+                front := { attack.front with supertypes := [.class_ .mechanologist] } }
+
+private def recallBanished (accept : Bool) : Option Bool := do
+  let card := MST.MST_228_B
+  let base := baseFor .head
+  let (s, _) ← placeCard (fixture [base, card, mechAttack]) payer .head base
+  let (s, oldTop) ← placeCard s payer .deck attack
+  let (s, selected) ← placeCard s payer .banished mechAttack
+  let (s, hidden) ← placeCard s payer .banished mechAttack
+  let (s, wrongClass) ← placeCard s payer .banished attack
+  let (s, theirCard) ← placeCard s opponent .banished mechAttack
+  let s := updateSingleObject s hidden fun object => { object with faceDown := true }
+  let equipped ← cast s card
+  let choice ← resolveSingleTrigger equipped
+  let .chooseShuffleCards _ 1 [candidate] [] false (some options) :: _ := choice.pending | none
+  let picked ← if accept then runActions choice [act (.pickShuffleCard (some selected))] else some choice
+  let done ← runActions picked [act (.pickShuffleCard none)]
+  let deck := done.zone (.player payer .deck)
+  return candidate == selected && options.mayFail && !options.shuffleAfter &&
+    (if accept then deck.length == 2 && deck[1]? == some oldTop &&
+      deck.head?.any (fun id => (done.cardDefOf? id).any (·.id == mechAttack.id))
+     else deck == [oldTop]) &&
+    (done.locate selected).isNone == accept &&
+    (done.zone (.player payer .banished)).contains hidden &&
+    (done.zone (.player payer .banished)).contains wrongClass &&
+    (done.zone (.player opponent .banished)).contains theirCard
+
+#guard [false, true].all fun accept => recallBanished accept == some true
+
+private def speedslip (printedBoost extraCost accept cancel : Bool) : Option Bool := do
+  let card := MST.MST_231_B
+  let base := baseFor .legs
+  let follow : CardDef := { attack with
+    id := ⟨"fixture-speedslip-attack"⟩
+    front := { attack.front with
+      keywords := if printedBoost then [.boost] else []
+      playEffect := if extraCost then
+        some { extraCosts := [{ cost := .payResources 1, optional := true }], body := .nop } else none } }
+  let nonAttackAction : CardDef := {
+    id := ⟨"fixture-speedslip-nonattack"⟩
+    front := { name := "Fixture action", types := [.action], cost := some { actionPoints := 1 } } }
+  let (s, _) ← placeCard (fixture [base, card, mechAttack, follow, nonAttackAction]) payer .legs base
+  let (s, _) ← placeCard s payer .deck mechAttack
+  let (s, _) ← placeCard s payer .deck mechAttack
+  let (s, _) ← placeCard s payer .deck mechAttack
+  let equipped ← cast s card
+  let charged ← resolveSingleTrigger equipped
+  let nonAttack ← cast charged nonAttackAction
+  let (s, id) ← placeInHand nonAttack payer follow
+  let announced ← runActions s [act (.playCard id)]
+  let choice ← if cancel then runActions announced [act .cancelPlay, act (.playCard id)] else some announced
+  let .chooseOptionalPlayCost _ _ _ _ _ (.boost offers) :: _ := choice.pending | none
+  let boostChoices := List.replicate (if printedBoost then 2 else 1) (act (.pickMay accept))
+  let paid ← runActions choice (boostChoices ++ (if extraCost then [act (.pickMay true)] else []))
+  let attacking ← runActions paid passBoth
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let completed ← runActions attacking (passBoth ++ [other .defendDone] ++ passBoth ++ passBoth ++ passBoth)
+  let (withNext, nextId) ← placeInHand completed payer attack
+  let next ← runActions withNext [act (.playCard nextId)]
+  let nextOffersBoost := match next.pending with
+    | .chooseOptionalPlayCost _ _ _ _ _ (.boost _) :: _ => true
+    | _ => false
+  return offers == (if printedBoost then 2 else 1) &&
+    (attacking.zone (.player payer .banished)).length == (if accept then offers else 0) &&
+    linkHasKeyword attacking link .goAgain == accept &&
+    (paid.poolOf payer).resources == (if extraCost then 11 else 12) && !nextOffersBoost
+
+#guard [false, true].all fun printedBoost => [false, true].all fun extraCost =>
+  [false, true].all fun accept => [false, true].all fun cancel =>
+    speedslip printedBoost extraCost accept cancel == some true
 
 end FabTest.EvoEquippingSimulations

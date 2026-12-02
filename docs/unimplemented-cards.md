@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,425 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,419 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -601,8 +601,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_225_B` | MST225 | Visit Goldmane Estate | `todo` |
 | `MST_226_B` | MST226 | Visit the Golden Anvil | `todo` |
 | `MST_227_B` | MST227 | Supercell | `todo` |
-| `MST_228_B` | MST228 | Evo Recall | `todo` |
-| `MST_231_B` | MST231 | Evo Speedslip | `todo` |
 | `MST_232` | MST232 | Longdraw Half-glove | `todo` |
 | `MST_233_R` | MST233 | Murky Water | `todo` |
 | `MST_235_R` | MST235 | Dust from Stillwater Shrine | `todo` |
@@ -1206,10 +1204,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_064_R` | PEN064 | Blast Rig | `todo` |
 | `PEN_065_R` | PEN065 | Speed Demon | `todo` |
 | `PEN_067_B` | PEN067 | Assembly Module | `todo` |
-| `PEN_068_B` | PEN068 | Evo Beta Base Head | `todo` |
-| `PEN_069_B` | PEN069 | Evo Beta Base Chest | `todo` |
-| `PEN_070_B` | PEN070 | Evo Beta Base Arms | `todo` |
-| `PEN_071_B` | PEN071 | Evo Beta Base Legs | `todo` |
 | `PEN_083_R` | PEN083 | Tiger Trap | `todo` |
 | `PEN_084_R` | PEN084 | Rune Snare | `todo` |
 | `PEN_085_R` | PEN085 | Rainbow Goo Trap | `todo` |

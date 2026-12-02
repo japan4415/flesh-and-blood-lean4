@@ -1018,6 +1018,20 @@ def ContinuousEffect.appliesCardPlayCost (effect : ContinuousEffect) (s : GameSt
       link.defender == p && cardFaceMatches filter face)
   | _ => false
 
+/-- Resource adjustments from functional equipped cards that modify matching card plays (CR 5.1.7). -/
+def equippedCardPlayCostModifier (s : GameState) (p : PlayerId) (face : CardFace) : Int :=
+  (s.equippedCardIds p).foldl (fun total source =>
+    if (s.obj? source).any (!·.faceDown) &&
+        (s.characteristics source).any (fun chars => chars.controller == p && !chars.abilitiesLost) then
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      abilities.foldl (fun running ability =>
+        match ability with
+        | .static_ condition (.allMatching .controller filter) (.modifyCost amount) =>
+          if cardFaceMatches filter face && condition.all (evalCondition s p source false) then
+            running + amount else running
+        | _ => running) total
+    else total) 0
+
 /-- Resource adjustments applying to the announced action (CR 5.1.7). -/
 def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     (fromBanished : Bool := false) : Int :=
@@ -1030,6 +1044,7 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       | _ => total
     else total) 0
   Int.ofNat (paymentResourceSurcharge s p) + playCost + cardStaticResourceAdjustment s p card fromBanished +
+  equippedCardPlayCostModifier s p card.front +
   (if card.front.hasType .action then
     let attackSurcharge := if card.front.hasSubtype .attack then nextAttackSurcharge s p else 0
     s.activeEffects.foldl (fun total effect =>
@@ -1155,7 +1170,7 @@ def permanentResourcePaymentFrame (p : PlayerId) (layerId : ObjId) (fromArsenal 
 
 /-- Declare supported variable or additional costs before asset payment (CR 5.1.3, 5.1.6). -/
 def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
-    (modeIdx : Option Nat) (cost : AssetCost) : Frame :=
+    (modeIdx : Option Nat) (cost : AssetCost) (offerBoost : Bool := true) : Frame :=
   let card := s.cardDefOf? layerId
   let face : Option CardFace := card.map (·.front)
   let playEffect : Option EffectDef := face.bind (·.playEffect)
@@ -1165,18 +1180,26 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     if c.front.xCostFactor > 0 && info.variableResources.isNone then
       some (printedXLimit s p c discount info.fromBanished)
     else none
-  let boostOffers := min ((face.map (·.keywords.count .boost)).getD 0) (s.zone (.player p .deck)).length
+  let boostOffers := if !offerBoost then 0 else
+    let granted := (attackLayerFace? s layerId).map (fun (attack, _) =>
+      s.activeEffects.countP fun effect =>
+        effect.controller == p && !effect.waitsForNextTurn && match effect.target, effect.op with
+        | .nextAttackCard filter, .grantKeyword .boost =>
+          !filter.isWeaponAttack && cardFaceMatches filter attack
+        | _, _ => false) |>.getD 0
+    let printed := (face.map (·.keywords.count .boost)).getD 0
+    min (printed + granted) (s.zone (.player p .deck)).length
   let permanentAlternatives := ((playEffect.map (·.permanentsInsteadOfResources)).getD []).filter
     fun (filter, count) => decide (0 < count ∧ count ≤ (permanentDestructionChoices s p filter).length)
   if let some alternate := (s.layerMeta.get? layerId.n).bind (·.runeGateAlternative) then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.runeGate alternate)
   else if let some limit := printedLimit then
     .chooseVariableResources p layerId fromArsenal modeIdx cost limit false
+  else if 0 < boostOffers then
+    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.boost boostOffers)
   else if (face.any (fun face => face.keywords.contains .beatChest)) &&
       hasMatchingCardInHand s p { minPower := some 6 } then
     .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.discardFromHand { minPower := some 6 })
-  else if 0 < boostOffers then
-    .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.boost boostOffers)
   else if !info.runeGated && !permanentAlternatives.isEmpty then
     let alternate := (card.map fun definition =>
       modifiedCardPlayCost s p definition (banishedDiscount := discount) (replaceBaseResources := true)
@@ -5842,6 +5865,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           else permanentResourcePaymentFrame p layerId fromArsenal modeIdx cost adjusted remaining
         | .boost (remaining + 2) =>
           .chooseOptionalPlayCost p layerId fromArsenal modeIdx total (.boost (remaining + 1))
+        | .boost _ => cardPaymentFrame recorded p layerId fromArsenal modeIdx total (offerBoost := false)
         | _ => .playPayCost p layerId fromArsenal modeIdx total
       some ({ recorded with pending := next :: rest }, [])
     else

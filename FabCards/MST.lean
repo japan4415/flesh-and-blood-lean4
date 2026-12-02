@@ -506,6 +506,12 @@ def MST_201_Y : CardDef := { gravekeeping MST_201_Y_meta with status := .full }
 /-- Gravekeeping, blue. -/
 def MST_202_B : CardDef := { gravekeeping MST_202_B_meta with status := .full }
 
+/-- Evo Recall can put a public banished Mechanologist action on top of the deck. -/
+def MST_228_B : CardDef :=
+  { WTR.draftCard MST_228_B_meta [.triggered .onEquipped false none none {
+    body := .prim (.putBanishedCardOnDeckTop .controller { types := [.action], supertypes := [.class_ .mechanologist] })
+    }] (some { body := .prim (.equipEvo .head) }) with status := .full }
+
 /-- Evo Heartdrive discounts the next attack action card played this turn. -/
 def MST_229_B : CardDef :=
   { WTR.draftCard MST_229_B_meta [.triggered .onEquipped false none none {
@@ -519,9 +525,15 @@ def MST_230_B : CardDef :=
     body := .prim (.dealDamageToLiving .generic (.slot 0) (.const 1))
     }] (some { body := .prim (.equipEvo .arms) }) with status := .full }
 
+/-- Evo Speedslip grants one instance of Boost to the next attack action card played this turn. -/
+def MST_231_B : CardDef :=
+  { WTR.draftCard MST_231_B_meta [.triggered .onEquipped false none none {
+    body := .grant (.nextCardPlayed .attackAction) (.grantKeyword .boost) .thisTurn
+    }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  MST_229_B, MST_230_B,
+  MST_228_B, MST_229_B, MST_230_B, MST_231_B,
   MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 
