@@ -704,7 +704,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hdenied : s1.attackKeywordDenied = s2.attackKeywordDenied := by
     funext player keyword
     simp only [GameState.attackKeywordDenied, h.activeEffects]
-  unfold GameState.characteristics
+  unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied]
