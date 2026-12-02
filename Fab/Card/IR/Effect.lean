@@ -229,6 +229,8 @@ inductive Trigger where
   | onAttackActionHitHeroWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- The controller gained positive life during their own turn (CR 2.5). -/
+  | onControllerGainsLifeDuringOwnTurn
   /-- The controller's final result on a die is within this inclusive interval. -/
   | onDieResult (minimum maximum : Nat)
   /-- The controlling hero loses life during their own turn, including from damage. -/
@@ -853,7 +855,7 @@ inductive Prim where
   | putFromAnyGraveyardOnBottom (filter : CardFilter)
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
-      (keywordOnRecovery : Option KeywordInst := none)
+      (keywordOnRecovery : Option KeywordInst := none) (maxCostExclusive : Option NumExpr := none)
   /-- Freeze the specified hero and the equipment they control until the caster's next turn. -/
   | freezeHeroAndEquipment (p : PlayerRef)
   /-- Choose a card to freeze until the effect controller's next turn (CR 8.5.34). -/

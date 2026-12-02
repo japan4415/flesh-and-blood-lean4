@@ -792,8 +792,39 @@ def ROS_017_Y : CardDef :=
 def ROS_018_R : CardDef :=
   { meldWithLife ROS_018_R_meta (arcaneToLiving 4) [{ kind := .livingCard }] with status := .full }
 
+/-- Verdance can turn each gain of life on her turn into one point of arcane damage. -/
+def verdance (base : CardDef) (threshold : Nat) : CardDef :=
+  let earth := Condition.publicBanishedSupertypeCountGe (.talent .earth) threshold
+  WTR.draftCard base [.triggered .onControllerGainsLifeDuringOwnTurn false none (some earth) {
+    targets := [{ kind := .livingCard true }], body := .may (arcaneToLiving 1) .nop }]
+
+/-- Verdance, Thorn of the Rose. -/
+def ROS_013 : CardDef := { verdance ROS_013_meta 8 with status := .full }
+
+/-- Young Verdance. -/
+def ROS_014 : CardDef := { verdance ROS_014_meta 4 with status := .full }
+
+/-- Attach a Shock half to a split card whose left side has no declarations. -/
+def meldWithShock (base : CardDef) (left : Effect) : CardDef :=
+  let shock := { targets := [{ kind := .livingCard }], body := arcaneToLiving 1 : EffectDef }
+  { base with
+    front := { base.front with playEffect := some { body := left } }
+    splitRight := base.splitRight.map fun face => { face with playEffect := some shock } }
+
+/-- Burn Up watches for one later attack to hit a hero. Shock deals immediate damage. -/
+def ROS_012_R : CardDef :=
+  let nextHit := Effect.onAttackHitThisTurn { hitsHero := true }
+    (.prim (.dealDamage .arcane .defendingHero (.const 4)))
+  { meldWithShock ROS_012_R_meta nextHit with status := .full }
+
+/-- Regrowth uses total arcane damage to opposing heroes as a strict base-cost bound. -/
+def ROS_253_B : CardDef :=
+  let recover := Effect.prim (.recoverGraveyardCard .attackAction false none (some .arcaneDamageToOpposingHeroes))
+  { meldWithShock ROS_253_B_meta recover with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_012_R, ROS_013, ROS_014, ROS_253_B,
   ROS_017_Y, ROS_018_R,
   ROS_001, ROS_002, ROS_004_B, ROS_033_R, ROS_130_R, ROS_131_Y, ROS_132_B,
   ROS_101_R, ROS_102_Y, ROS_103_B,

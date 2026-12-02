@@ -170,6 +170,10 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .chargedForPlayCount filter =>
     Int.ofNat ((source.toList.flatMap s.chargedCardsForCard).countP (cardFaceMatches filter))
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
+  | .arcaneDamageToOpposingHeroes =>
+    Int.ofNat (s.arcaneDamageThisTurn.foldl (fun total hit =>
+      if hit.controller == ctrl && hit.target != ctrl && hit.permanentTarget.isNone then total + hit.amount
+      else total) 0)
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .sourceArcaneDamageSince previous =>
     Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
@@ -4739,8 +4743,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         bottomSelection := if putOnBottom then some (.moveToBottom 1) else none }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .recoverGraveyardCard filter mayDecline keywordOnRecovery =>
-    let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
+  | .recoverGraveyardCard filter mayDecline keywordOnRecovery maxCostExclusive =>
+    let maximum := maxCostExclusive.map (fun cap => evalNumExpr s ctrl env cap (some src))
+    let candidates := (s.zone (.player ctrl .graveyard)).filter fun id =>
+      matchesPublicCombatCard s filter id && maximum.all fun cap =>
+        (s.objectFace? id).any fun face => face.cost.any (fun base => decide (Int.ofNat base.resources < cap))
     let choice : DeckSearchChoice := {
       destination := .player ctrl .hand, reveal := false, mayFail := mayDecline,
       shuffleAfter := false, searchesDeck := false,
@@ -6142,7 +6149,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _ | destroyOneArsenal _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _
@@ -7026,7 +7033,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
