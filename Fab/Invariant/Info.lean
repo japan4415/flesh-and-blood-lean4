@@ -680,6 +680,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.copiedObjectFace?, h.activeEffects]
   have hattacking : s1.isSourceAttacking id = s2.isSourceAttacking id := by
     simp only [GameState.isSourceAttacking, h.visibleZones .combatChain rfl, h.combat]
+  have hdefending : s1.isSourceDefending id = s2.isSourceDefending id := by
+    simp only [GameState.isSourceDefending, h.visibleZones .combatChain rfl, h.combat]
   have hlost : s1.ownedEndPhaseKeywordLosses = s2.ownedEndPhaseKeywordLosses := by
     funext owner
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
@@ -688,7 +690,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   unfold GameState.characteristics
   rw [hmaterial, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hlost]
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1028,6 +1030,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hcardTarget (filter : CardFilter) : matchingActiveAttackingCard? s1 filter =
       matchingActiveAttackingCard? s2 filter := by
     simp only [matchingActiveAttackingCard?, h.combat, hchain, hobjects, hfaces, h.characteristics_eq]
+  have hgrave : s1.zone (.player p .graveyard) = s2.zone (.player p .graveyard) :=
+    h.visibleZones _ rfl
+  have hgraveTarget (spec : TargetSpec) (id : ObjId) :
+      matchesActivationGraveyardTarget s1 p spec id = matchesActivationGraveyardTarget s2 p spec id := by
+    simp only [matchesActivationGraveyardTarget, hgrave, hobjects, hfaces]
   have hmatching (spec : TargetSpec) (id : ObjId) :
       matchesActivationTarget s1 p spec id = matchesActivationTarget s2 p spec id := by
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
@@ -1035,7 +1042,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
-      hheroTarget, hbanishedTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq, h.attacksAboveBasePower]
+      hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
+      h.attacksAboveBasePower]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
     simp only [canFlickDagger, h.arenaContents_eq, hobjects, h.characteristics_eq, h.combat]
   have hflick (specs : TargetSpec × TargetSpec) (first second : Option ObjId) :
@@ -1114,12 +1122,6 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     unfold activationPermanentSurcharge
     rw [show controlledPermanentCount s1 p = controlledPermanentCount s2 p from
       funext h.controlledPermanentCount_eq, h.controlledRunechants_eq p]
-  have hgrave : s1.zone (.player p .graveyard) = s2.zone (.player p .graveyard) :=
-    h.visibleZones _ rfl
-  have hgraveTarget (spec : TargetSpec) (id : ObjId) :
-      matchesActivationGraveyardTarget s1 p spec id = matchesActivationGraveyardTarget s2 p spec id := by
-    have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
-    simp only [matchesActivationGraveyardTarget, hgrave, ho, (h.cardDef_face id).2]
   have habilities (id : ObjId) : printedAndGrantedActivations s1 id = printedAndGrantedActivations s2 id := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
@@ -1154,7 +1156,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         countMatchingInZone s1 p .hand filter = countMatchingInZone s2 p .hand filter := by
       simp only [countMatchingInZone, zoneOfRef, hh, hfaces]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
-      h.combatResponseRestricted, hdiscardCount, h.visibleZones (.player p .soul) rfl,
+      h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
+      h.visibleZones (.player p .soul) rfl,
       hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
