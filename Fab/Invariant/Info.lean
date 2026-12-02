@@ -1465,7 +1465,13 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             dsimp only
             by_cases htp : tp = p
             · subst htp
-              rw [h.visibleZones (.player tp .arsenal) (by simp [Zone.isSecretTo]),
+              have hzone := h.visibleZones (.player tp .arsenal) (by simp [Zone.isSecretTo])
+              have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+              have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+              have hspace : s1.hasArsenalSpace tp = s2.hasArsenalSpace tp := by
+                simp only [GameState.hasArsenalSpace, GameState.arsenalCapacity, hzone,
+                  hobj, hface, h.arenaContents_eq, h.characteristics_eq] <;> rfl
+              rw [hspace,
                   h.visibleZones (.player tp .hand) (by simp [Zone.isSecretTo])]
             · have hne : (Actor.player tp == Actor.player p) = false := by simp [htp]
               simp only [List.filter_append, List.filter_cons, List.filter_nil, hne]
@@ -1473,8 +1479,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   List.filter (fun a => a.actor == Actor.player p)
                     (l.map fun id => Action.mk (.player tp) (.arsenalPut id)) = [] := by
                 intro l; induction l with | nil => rfl | cons x xs ih => simp [hne, ih]
-              by_cases he1 : (s1.zone (.player tp .arsenal)).isEmpty = true <;>
-                by_cases he2 : (s2.zone (.player tp .arsenal)).isEmpty = true <;>
+              by_cases he1 : s1.hasArsenalSpace tp = true <;>
+                by_cases he2 : s2.hasArsenalSpace tp = true <;>
                 simp [he1, he2, hnil]
           | choosePitchOrder q =>
             dsimp only

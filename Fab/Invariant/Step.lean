@@ -2153,26 +2153,40 @@ theorem advance_preserves :
       advance n s es = .ok (s', es') → StepPreserves s s'
   | 0, s, s', es, es', hwf, hok, hrb, h => by
     unfold advance at h
-    split at h
-    · split at h
-      · cases h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    | none =>
+      simp only [hchoice] at h
+      split at h
+      · split at h
+        · cases h
+        · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+          exact StepPreserves.refl hwf hok hrb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact StepPreserves.refl hwf hok hrb
-    · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact StepPreserves.refl hwf hok hrb
   | n + 1, s, s', es, es', hwf, hok, hrb, h => by
     unfold advance at h
-    split at h
-    · split at h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    | none =>
+      simp only [hchoice] at h
+      split at h
       · split at h
-        · rename_i s1 es1 hm
-          have h1 := microStep_preserves hwf hok hrb hm
-          exact h1.trans (advance_preserves n h1.wf h1.ownerOk h1.rollbackOk h)
-        · cases h
+        · split at h
+          · rename_i s1 es1 hm
+            have h1 := microStep_preserves hwf hok hrb hm
+            exact h1.trans (advance_preserves n h1.wf h1.ownerOk h1.rollbackOk h)
+          · cases h
+        · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+          exact StepPreserves.refl hwf hok hrb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact StepPreserves.refl hwf hok hrb
-    · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact StepPreserves.refl hwf hok hrb
 
 /-- Full step preservation bundle (I1 + I3 + RollbackOk). -/
 theorem step_preserves {fuel : Nat} {s s' : GameState} {a : Action} {es : List Event}
@@ -2228,25 +2242,33 @@ theorem advance_mono :
     | zero => exact h
     | succ k =>
       unfold advance at h ⊢
-      split at h
-      · split at h
-        · cases h
-        · rename_i hf
-          simpa [hf] using h
-      · exact h
+      cases hchoice : arsenalOverflowChoice? s with
+      | some choice => simpa only [hchoice] using h
+      | none =>
+        simp only [hchoice] at h ⊢
+        split at h
+        · split at h
+          · cases h
+          · rename_i hf
+            simpa [hf] using h
+        · exact h
   | n + 1, m, s, es, r, h, hnm => by
     obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
     unfold advance at h ⊢
-    split at h
-    · split at h
-      · rename_i hf
-        simp only [hf, ite_true] at h ⊢
-        split at h
-        · exact advance_mono n h (by omega)
-        · cases h
-      · rename_i hf
-        simpa [hf] using h
-    · exact h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice => simpa only [hchoice] using h
+    | none =>
+      simp only [hchoice] at h ⊢
+      split at h
+      · split at h
+        · rename_i hf
+          simp only [hf, ite_true] at h ⊢
+          split at h
+          · exact advance_mono n h (by omega)
+          · cases h
+        · rename_i hf
+          simpa [hf] using h
+      · exact h
 
 /-- **I15**: increasing `fuel` preserves a successful `step` result. -/
 theorem step_mono {n m : Nat} {s : GameState} {a : Action} {r : GameState × List Event}
@@ -3490,26 +3512,34 @@ theorem advance_not_internal :
       advance n s es = .error e → e = .fuelExhausted
   | 0, s, es, e, h => by
     unfold advance at h
-    split at h
-    · split at h
-      · simp only [Except.error.injEq] at h; exact h.symm
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice => simp [hchoice] at h
+    | none =>
+      simp only [hchoice] at h
+      split at h
+      · split at h
+        · simp only [Except.error.injEq] at h; exact h.symm
+        · cases h
       · cases h
-    · cases h
   | n + 1, s, es, e, h => by
     unfold advance at h
-    split at h
-    · rename_i f rest hp
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice => simp [hchoice] at h
+    | none =>
+      simp only [hchoice] at h
       split at h
-      · rename_i hw
-        have hm := microStep_isSome hp hw
-        cases hm' : microStep s with
-        | none => rw [hm'] at hm; simp at hm
-        | some res =>
-          obtain ⟨s', es'⟩ := res
-          rw [hm'] at h
-          exact advance_not_internal n s' (es ++ es') e h
+      · rename_i f rest hp
+        split at h
+        · rename_i hw
+          have hm := microStep_isSome hp hw
+          cases hm' : microStep s with
+          | none => rw [hm'] at hm; simp at hm
+          | some res =>
+            obtain ⟨s', es'⟩ := res
+            rw [hm'] at h
+            exact advance_not_internal n s' (es ++ es') e h
+        · cases h
       · cases h
-    · cases h
 
 /-- **I6** (soundness): under `WF` and `OwnerOk`, a legal action never fails for any reason
 other than `fuelExhausted`. -/

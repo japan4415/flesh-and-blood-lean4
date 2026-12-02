@@ -24,22 +24,47 @@ inductive RuleError where
   | internal (msg : String)
 deriving DecidableEq, Repr
 
+/-- Find the next player required to clear an occupied arsenal zone (CR 3.0.10c). -/
+def arsenalOverflowChoice? (s : GameState) : Option (PlayerId × List ObjId) := do
+  if s.result.isSome || (match s.pending.head? with
+    | some (.chooseShuffleCards _ _ _ _ _ search) => search.any (·.clearArsenalOverflow)
+    | _ => false) then none else
+  let order := rotateTurnOrderFrom s.turnOrder (s.active.getD ⟨0⟩)
+  let player ← order.find? fun player =>
+    let count := (s.zone (.player player .arsenal)).length
+    s.lifeOf player > 0 && count > 1 && count > s.arsenalCapacity player
+  some (player, s.zone (.player player .arsenal))
+
+/-- Let the owner clear one card without destroying it. -/
+def arsenalOverflowFrame (choice : PlayerId × List ObjId) : Frame :=
+  let (player, cards) := choice
+  let search : DeckSearchChoice :=
+    { destination := .player player .graveyard, reveal := false, mayFail := false, shuffleAfter := false
+      searchesDeck := false, topSelection := some 1, clearArsenalOverflow := true }
+  .chooseShuffleCards player 1 cards [] false (some search)
+
 /-- Advance automatic work frames one `microStep` at a time up to `fuel` steps (structural
 recursion on `fuel`: design.md §6.1). -/
 def advance : Nat → GameState → List Event → Except RuleError (GameState × List Event)
   | 0, s, es =>
-    match s.pending with
-    | f :: _ => if f.isWork then .error .fuelExhausted else .ok (s, es)
-    | [] => .ok (s, es)
+    match arsenalOverflowChoice? s with
+    | some choice => .ok ({ s with pending := arsenalOverflowFrame choice :: s.pending }, es)
+    | none =>
+      match s.pending with
+      | f :: _ => if f.isWork then .error .fuelExhausted else .ok (s, es)
+      | [] => .ok (s, es)
   | n + 1, s, es =>
-    match s.pending with
-    | f :: _ =>
-      if f.isWork then
-        match microStep s with
-        | some (s', es') => advance n s' (es ++ es')
-        | none => .error (.internal "microStep")
-      else .ok (s, es)
-    | [] => .ok (s, es)
+    match arsenalOverflowChoice? s with
+    | some choice => .ok ({ s with pending := arsenalOverflowFrame choice :: s.pending }, es)
+    | none =>
+      match s.pending with
+      | f :: _ =>
+        if f.isWork then
+          match microStep s with
+          | some (s', es') => advance n s' (es ++ es')
+          | none => .error (.internal "microStep")
+        else .ok (s, es)
+      | [] => .ok (s, es)
 
 /-- Submit one `Action` and advance to the next decision point or end of game (design.md §6.1). -/
 def step (fuel : Nat) (s : GameState) (a : Action) :
@@ -132,7 +157,7 @@ def legalFrameActions (s : GameState) : List Action :=
       [⟨.player p, .optPick true choice⟩, ⟨.player p, .optPick false choice⟩]
   | .chooseArsenal tp :: _ =>
     let puts :=
-      if (s.zone (.player tp .arsenal)).isEmpty then
+      if s.hasArsenalSpace tp then
         (s.zone (.player tp .hand)).map fun id => ⟨.player tp, .arsenalPut id⟩
       else
         []

@@ -134,50 +134,66 @@ theorem advance_idle :
       advance n s es = .ok (s', es') → TopIdle s'
   | 0, s, s', es, es', h => by
     unfold advance at h
-    cases hp : s.pending with
-    | nil =>
-      rw [hp] at h
-      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      simp [TopIdle, hp]
-    | cons f rest =>
-      rw [hp] at h
-      dsimp only at h
-      split at h
-      · cases h
-      · rename_i hnw
+      cases choice
+      rfl
+    | none =>
+      simp only [hchoice] at h
+      cases hp : s.pending with
+      | nil =>
+        rw [hp] at h
         simp only [Except.ok.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, -⟩ := h
-        unfold TopIdle
-        rw [hp]
-        dsimp only
-        cases hw : f.isWork
-        · rfl
-        · exact False.elim (hnw hw)
+        simp [TopIdle, hp]
+      | cons f rest =>
+        rw [hp] at h
+        dsimp only at h
+        split at h
+        · cases h
+        · rename_i hnw
+          simp only [Except.ok.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          unfold TopIdle
+          rw [hp]
+          dsimp only
+          cases hw : f.isWork
+          · rfl
+          · exact False.elim (hnw hw)
   | n + 1, s, s', es, es', h => by
     unfold advance at h
-    cases hp : s.pending with
-    | nil =>
-      rw [hp] at h
-      simp only [Except.ok.injEq, Prod.mk.injEq] at h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      simp [TopIdle, hp]
-    | cons f rest =>
-      rw [hp] at h
-      dsimp only at h
-      split at h
-      · split at h
-        · exact advance_idle n h
-        · cases h
-      · rename_i hnw
+      cases choice
+      rfl
+    | none =>
+      simp only [hchoice] at h
+      cases hp : s.pending with
+      | nil =>
+        rw [hp] at h
         simp only [Except.ok.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, -⟩ := h
-        unfold TopIdle
-        rw [hp]
-        dsimp only
-        cases hw : f.isWork
-        · rfl
-        · exact False.elim (hnw hw)
+        simp [TopIdle, hp]
+      | cons f rest =>
+        rw [hp] at h
+        dsimp only at h
+        split at h
+        · split at h
+          · exact advance_idle n h
+          · cases h
+        · rename_i hnw
+          simp only [Except.ok.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, -⟩ := h
+          unfold TopIdle
+          rw [hp]
+          dsimp only
+          cases hw : f.isWork
+          · rfl
+          · exact False.elim (hnw hw)
 
 /-- `step` always leaves the game in a `TopIdle` state when it succeeds. -/
 theorem step_idle {fuel : Nat} {s s' : GameState} {a : Action} {es : List Event}

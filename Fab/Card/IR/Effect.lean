@@ -683,6 +683,7 @@ inductive Prim where
   /-- Put an arsenal card on the bottom of the deck, then put the new top card face up
   into arsenal. Grant the specified keyword until end of turn if it has the given subtype. -/
   | cycleArsenal (p : PlayerRef) (subtype : Subtype) (keyword : KeywordInst)
+      (selected : Option ObjId := none)
   /-- Choose a matching defending card on the active link to return to its owner's hand (Rout). -/
   | returnDefendingCardToHand (f : CardFilter)
   /-- Return the defending card picked during resolution. -/
@@ -1157,6 +1158,8 @@ inductive ContinuousMod where
   | cantPitchOrPlayBaseCost (cost : Nat)
   /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
   | disableEquipmentActivations
+  /-- This arena card grants another arsenal zone while its controller has a face-up arsenal card. -/
+  | extraArsenalWithFaceUpCard
   /-- Add a separate instant-speed use to each of the player's bow abilities this turn. -/
   | extraBowInstantActivation
   /-- The affected player's attack action cards cannot gain power. -/

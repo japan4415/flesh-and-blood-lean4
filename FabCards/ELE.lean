@@ -1380,6 +1380,13 @@ def ELE_224 : CardDef :=
         body := .ifThen (.dealtLessArcaneThanSourceCounters bind) (.prim (.destroy .self_)) .nop } ]
     with status := .full }
 
+/-- New Horizon grants another arsenal zone and destroys the cards left when the equipment breaks. -/
+def ELE_213 : CardDef :=
+  { WTR.draftCard ELE_213_meta [
+      .static_ none .self_ .extraArsenalWithFaceUpCard,
+      .triggered .onDestroy false none none { body := .prim (.destroyArsenal .controller) } ]
+    with status := .full }
+
 /-- Singeing Steelblade, red, targets a hero with one arcane damage on attack. -/
 def ELE_230_R : CardDef := { MON.arcaneOnAttack ELE_230_R_meta 1 with status := .full }
 
@@ -1402,7 +1409,7 @@ def overrides : List CardDef :=
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
-  ELE_112_R, ELE_224, ELE_227_R, ELE_228_Y, ELE_229_B,
+  ELE_112_R, ELE_213, ELE_224, ELE_227_R, ELE_228_Y, ELE_229_B,
   ELE_093_B,
   ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
   ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,

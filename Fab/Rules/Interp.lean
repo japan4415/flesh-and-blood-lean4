@@ -2476,7 +2476,7 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
   let hand := s.zone (.player player .hand)
   let arsenal := Zone.player player .arsenal
   let matching := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
-  if hand.isEmpty || !(s.zone arsenal).isEmpty || (required && matching.isEmpty) then []
+  if hand.isEmpty || !s.hasArsenalSpace player || (required && matching.isEmpty) then []
   else
     let choice : DeckSearchChoice :=
       { destination := arsenal, reveal := false, mayFail := !required, shuffleAfter := false,
@@ -3779,17 +3779,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .loadEmptyArsenals =>
     let loaded := loadEmptyArsenals s (allPlayers s.playerCount)
     (loaded.1, loaded.2, [])
-  | .cycleArsenal pref subtype keyword =>
+  | .cycleArsenal pref subtype keyword selected =>
     let player := evalPlayerRef s ctrl pref
     let arsenal := Zone.player player .arsenal
     let deck := Zone.player player .deck
-    match s.zone arsenal with
-    | [] => (s, [], [])
-    | stored :: _ =>
+    let options := s.zone arsenal
+    let chosen := selected.or (if options.length == 1 then options.head? else none)
+    match chosen.filter options.contains with
+    | none =>
+      if selected.isSome || options.length < 2 then (s, [], []) else
+        let choice : DeckSearchChoice :=
+          { destination := deck, reveal := false, mayFail := false, shuffleAfter := false
+            searchesDeck := false, topSelection := some 1, cycleArsenal := some (src, subtype, keyword) }
+        (s, [], [.chooseShuffleCards player 1 options [] false (some choice)])
+    | some stored =>
       match moveObj s stored deck .bottom false with
       | none => (s, [], [])
       | some (cycled, bottom) =>
         let events := [Event.moved stored bottom arsenal deck]
+        if !cycled.hasArsenalSpace player then (cycled, events, []) else
         match cycled.zone deck with
         | [] => (cycled, events, [])
         | top :: _ =>
@@ -4373,7 +4381,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let choice : DeckSearchChoice :=
       { destination := arsenal, reveal := false, mayFail := true, shuffleAfter := false
         searchesDeck := false, loadedArrowKeyword := some keyword }
-    (s, [], if !(s.zone arsenal).isEmpty || arrows.isEmpty then [] else
+    (s, [], if !s.hasArsenalSpace ctrl || arrows.isEmpty then [] else
       [.chooseShuffleCards ctrl 1 arrows [] false (some choice)])
   | .putRequiredHandArsenal pref filter powerBonus faceDown =>
     (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false powerBonus faceDown)
@@ -4420,7 +4428,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | [] => (s, [], [])
     | topId :: _ =>
       let revealed := ((s.cardDefOf? topId).map fun card => Event.revealed target topId card.id).toList
-      if (s.objectFace? topId).any (cardFaceMatches f) && (s.zone arsenal).isEmpty then
+      if (s.objectFace? topId).any (cardFaceMatches f) && s.hasArsenalSpace target then
         match moveObj s topId arsenal .top (!withAim) with
         | some (s1, id') =>
           let loaded := if withAim then updateSingleObject s1 id' (·.addCounterVal .aim 1) else s1
@@ -4913,14 +4921,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putCardIntoSoul _ _ _ => exact moveManyObjs_inv _ _ _ _ hwf hok
   | loadEmptyArsenals => exact loadEmptyArsenals_inv (allPlayers s.playerCount) hwf hok
-  | cycleArsenal pref subtype _ =>
+  | cycleArsenal pref subtype _ _ =>
     unfold execPrim
     dsimp only
     let player := evalPlayerRef s ctrl pref
-    cases s.zone (.player player .arsenal) with
-    | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | cons stored _ =>
-      dsimp only
+    split
+    · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · rename_i stored _
       cases hc : moveObj s stored (.player player .deck) .bottom false with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some moved =>
@@ -4930,6 +4937,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         have hokc := moveObj_ownerOk hwf hok hc
         have hpc := moveObj_physIds hwf hc
         have hmc := moveObj_config_rollback hc
+        split
+        · exact ⟨hwfc, hokc, hpc, hmc.1, hmc.2⟩
         cases cycled.zone (.player player .deck) with
         | nil => exact ⟨hwfc, hokc, hpc, hmc.1, hmc.2⟩
         | cons top _ =>
@@ -5632,20 +5641,21 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | loadEmptyArsenals =>
     obtain ⟨turn, tournament, result⟩ := loadEmptyArsenals_ttr (allPlayers s.playerCount) s
     exact ⟨turn, tournament, fun h => result ▸ h⟩
-  | cycleArsenal pref subtype _ =>
+  | cycleArsenal pref subtype _ _ =>
     unfold execPrim
     dsimp only
     let player := evalPlayerRef s ctrl pref
-    cases s.zone (.player player .arsenal) with
-    | nil => exact ⟨rfl, rfl, id⟩
-    | cons stored _ =>
-      dsimp only
+    split
+    · split <;> exact ⟨rfl, rfl, id⟩
+    · rename_i stored _
       cases hc : moveObj s stored (.player player .deck) .bottom false with
       | none => exact ⟨rfl, rfl, id⟩
       | some moved =>
         obtain ⟨cycled, bottom⟩ := moved
         dsimp only
         have hmc := moveObj_ttr_core hc
+        split
+        · exact ⟨hmc.1, hmc.2.1, fun hr => hmc.2.2 ▸ hr⟩
         cases cycled.zone (.player player .deck) with
         | nil => exact ⟨hmc.1, hmc.2.1, fun hr => hmc.2.2 ▸ hr⟩
         | cons top _ =>

@@ -190,7 +190,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandOnDeck p _ => p.wfBool numSlots
   | .putCardIntoSoul card _ observed => card.wfBool numSlots env && observed.isNone
   | .putHandOnTop p count => p.wfBool numSlots && count.wfBool numSlots env hasX
-  | .cycleArsenal p _ _ => p.wfBool numSlots
+  | .cycleArsenal p _ _ _ => p.wfBool numSlots
   | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
   | .putRandomHandCardsOnBottom player count sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
@@ -342,7 +342,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
-  | .extraBowInstantActivation => true
+  | .extraBowInstantActivation | .extraArsenalWithFaceUpCard => true
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ => true

@@ -380,6 +380,10 @@ structure DeckSearchChoice where
   declareGraveyardTargets : Option GraveyardPlayDeclaration := none
   /-- This turn, cards selected into banishment return there if they would enter their owner's graveyard. -/
   rebanishOnGraveyard : Bool := false
+  /-- Select which populated arsenal zone ceases to exist (CR 3.0.10c). -/
+  clearArsenalOverflow : Bool := false
+  /-- Continue an arsenal exchange with the selected card and the original arrow benefit. -/
+  cycleArsenal : Option (ObjId × Subtype × KeywordInst) := none
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
   /-- Finish paying a play by charging the selected hand cards. -/
@@ -390,6 +394,7 @@ deriving DecidableEq, Repr
 
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
+  choice.cycleArsenal.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
     match choice.bottomSelection with
