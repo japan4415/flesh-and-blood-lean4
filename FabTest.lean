@@ -208,6 +208,7 @@ public import FabTest.FragmentSimulations
 public import FabTest.MorePrintedAbilities
 public import FabTest.CrankSimulations
 public import FabTest.PhysicalCrankSimulations
+public import FabTest.EvoCrankTriggerSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

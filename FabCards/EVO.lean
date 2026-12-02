@@ -437,7 +437,7 @@ def scrapCompactor (base : CardDef) : CardDef :=
 /-- Choose a controlled Item with Crank and add a steam counter. -/
 def scrapHarvester (base : CardDef) : CardDef :=
   let item : CardFilter := { subtypes := [.item], keywords := [.crank] }
-  scrapAttack base (.prim (.addCounterToControlledPermanent item .steam 1 false))
+  scrapAttack base (.prim (.addCounterToControlledPermanent item .steam 1 true))
 
 /-- Hydraulic Press, red. -/
 def EVO_102_R : CardDef := { scrapAttack EVO_102_R_meta (.grant .self_ (.grantKeyword .overpower) .thisChainLink) with status := .full }
@@ -553,7 +553,7 @@ def EVO_076_B : CardDef :=
 /-- Steam Canister moves to deck bottom and places a counter on a controlled Crank Item. -/
 def EVO_077_B : CardDef :=
   let item : CardFilter := { subtypes := [.item], keywords := [.crank] }
-  { bottomDeckItem EVO_077_B_meta .instant (.prim (.addCounterToControlledPermanent item .steam 1 false))
+  { bottomDeckItem EVO_077_B_meta .instant (.prim (.addCounterToControlledPermanent item .steam 1 true))
     with status := .full }
 
 /-- Phantasmal Tidemaw grows each time a controlled Illusionist card is destroyed. -/
@@ -613,8 +613,52 @@ def EVO_088_Y : CardDef := { dissolvingShield EVO_088_Y_meta 2 with status := .f
 /-- Dissolving Shield, blue. -/
 def EVO_089_B : CardDef := { dissolvingShield EVO_089_B_meta 1 with status := .full }
 
+/-- Master Cog can add its counter to a Crank item in the arena or on the stack. -/
+def EVO_000_Y : CardDef :=
+  let filter : CardFilter := { subtypes := [.item], keywords := [.crank] }
+  { WTR.draftCard EVO_000_Y_meta [.triggered .onPitch false none none {
+      body := .prim (.addCounterToControlledPermanent filter .steam 1 true true) }] with status := .full }
+
+/-- Prismatic Lens recovers a public banished item matching the revealed top card's color. -/
+def EVO_071_Y : CardDef :=
+  { crankItem EVO_071_Y_meta 1 [.activated .instant true {} [] none false {
+      body := .prim .revealTopAndRecoverSameColorItem }] with status := .full }
+
+/-- Boom Grenade's destruction and damage are independent instructions of the hit trigger. -/
+def boomGrenade (base : CardDef) (damage : Nat) : CardDef :=
+  crankItem base 1 [
+    .triggered (.onAttackActionHitHeroWithSupertype (.class_ .mechanologist)) false none none {
+      body := .seqL [
+        .prim (.destroy .self_), .prim (.dealDamage .generic .defendingHero (.const damage)) ] }]
+
+/-- Boom Grenade, red. -/
+def EVO_084_R : CardDef := { boomGrenade EVO_084_R_meta 4 with status := .full }
+
+/-- Boom Grenade, yellow. -/
+def EVO_085_Y : CardDef := { boomGrenade EVO_085_Y_meta 3 with status := .full }
+
+/-- Boom Grenade, blue. -/
+def EVO_086_B : CardDef := { boomGrenade EVO_086_B_meta 2 with status := .full }
+
+/-- Snapshot steam just before destruction and buff the exact attack whose Boost triggered the item. -/
+def hadronCollider (base : CardDef) (steam : Nat) : CardDef :=
+  let amount : VarId := ⟨0⟩
+  crankItem base steam [.triggered .onBoostAttack false none none {
+    body := .bindNumber amount (.sourceCounterCount .steam)
+      (.destroyThen .self_ (.grant .playedCard (.addPower (.varVal amount)) .thisChainLink)) }]
+
+/-- Hadron Collider, red. -/
+def EVO_090_R : CardDef := { hadronCollider EVO_090_R_meta 4 with status := .full }
+
+/-- Hadron Collider, yellow. -/
+def EVO_091_Y : CardDef := { hadronCollider EVO_091_Y_meta 3 with status := .full }
+
+/-- Hadron Collider, blue. -/
+def EVO_092_B : CardDef := { hadronCollider EVO_092_B_meta 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_000_Y, EVO_071_Y, EVO_084_R, EVO_085_Y, EVO_086_B, EVO_090_R, EVO_091_Y, EVO_092_B,
   EVO_070_B, EVO_072_Y, EVO_081_R, EVO_082_Y, EVO_083_B, EVO_087_R, EVO_088_Y, EVO_089_B,
   EVO_075_B, EVO_076_B, EVO_077_B, EVO_244_B,
   EVO_144_Y, EVO_150_R, EVO_151_Y, EVO_152_B, EVO_239_B, EVO_242_B, EVO_248_R,

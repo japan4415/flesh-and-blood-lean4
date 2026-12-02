@@ -4087,7 +4087,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .tokensPerDisease token amount => .prim (.createToken .controller token (amount * cured.length))
     let extra := if cured.isEmpty then [] else [.run ctrl src false [] [followUp]]
     (after, destroyed ++ cured, extra)
-  | .addCounterToControlledPermanent filter kind amount includeStack =>
+  | .addCounterToControlledPermanent filter kind amount includeStack optional =>
     let zones := if includeStack then .stack :: activationArenaZones s else activationArenaZones s
     let candidates := (zones.flatMap s.zone).filter fun id =>
       (s.obj? id).any (fun obj => !obj.faceDown) &&
@@ -4098,7 +4098,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
               cost := chars.cost, power := chars.power, defense := chars.defense }))
     let options := candidates.map fun id => Effect.prim (.addCounter (.declared id) kind (.const amount))
-    let choices := if options.isEmpty then [] else [.chooseModal ctrl src false env options]
+    let choices := if options.isEmpty then [] else
+      [.chooseModal ctrl src false env (if optional then .nop :: options else options)]
     (s, [], choices)
   | .galvanize reward =>
     let targets := galvanizeTargets s ctrl
@@ -4557,6 +4558,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           if shuffleAfter then [.chanceShuffle (.player target .deck)] else []
         else [.chooseShuffleCards target limit matching [] false (some choice)]
       (s, [], follow)
+  | .revealTopAndRecoverSameColorItem =>
+    let top := revealedDeckTop s ctrl
+    let revealed := top.toList.map fun (id, definition) => Event.revealed ctrl id definition.id
+    let next : Option Frame := do
+      let (id, _) ← top
+      let color ← (s.characteristics id).bind (·.color)
+      let filter : CardFilter := { subtypes := [.item], supertypes := [.class_ .mechanologist], color := some color }
+      let candidates := (s.zone (.player ctrl .banished)).filter (matchesPublicCombatCard s filter ·)
+      if candidates.isEmpty then none else
+        let destination : Zone := .player ctrl .deck
+        let choice : DeckSearchChoice :=
+          { destination, reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false }
+        some (.chooseShuffleCards ctrl 1 candidates [] false (some choice))
+    (s, revealed, next.toList)
   | .searchDeckToTop pref filter bound strict =>
     let player := evalPlayerRef s ctrl pref
     let deck := Zone.player player .deck
@@ -5396,7 +5411,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | resolveFragment _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | addCounterToControlledPermanent _ _ _ _ =>
+  | addCounterToControlledPermanent _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | galvanize _ =>
     unfold execPrim
@@ -6282,7 +6297,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | resolveFragment _ =>
     exact ⟨rfl, rfl, id⟩
-  | addCounterToControlledPermanent _ _ _ _ =>
+  | addCounterToControlledPermanent _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨rfl, rfl, id⟩
   | galvanize _ =>
     unfold execPrim

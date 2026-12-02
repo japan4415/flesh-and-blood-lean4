@@ -2714,7 +2714,12 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
       | .onWeaponAttackHit => isWeapon
       | .onAttackHitWithSubtype subtype => attack.subtypes.contains subtype
       | _ => false
-    arena ++ mentors.map fun (trigger, once) =>
+    let heroHits := if link.targetsHero && isAction then
+      (installedCardTriggers s attack.controller fun
+        | .onAttackActionHitHeroWithSupertype kind => attack.supertypes.contains kind
+        | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
+      else []
+    arena ++ heroHits ++ mentors.map fun (trigger, once) =>
       let effect := (link.attack.map (trigger.effect.bindPlayedAttack ·)).getD trigger.effect
       ({ trigger with effect }, once)
   | none => []

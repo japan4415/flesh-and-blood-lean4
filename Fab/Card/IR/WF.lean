@@ -195,7 +195,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroy o => o.wfBool numSlots env
   | .discardHand p => p.wfBool numSlots
   | .payChannel _ => true
-  | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ => true
+  | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ _ | .revealTopAndRecoverSameColorItem => true
   | .finishGalvanize _ _ => false
   | .banish o _ => o.wfBool numSlots env
   | .moveCard o _ _ _ => o.wfBool numSlots env
