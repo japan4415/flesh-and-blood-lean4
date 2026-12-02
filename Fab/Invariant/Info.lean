@@ -1566,8 +1566,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      /-- Same history of actual attacks by each weapon object. -/
-  weaponSourcesAttackedThisTurn := rfl,
+      weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
@@ -1671,8 +1670,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      /-- Same history of actual attacks by each weapon object. -/
-  weaponSourcesAttackedThisTurn := rfl,
+      weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
