@@ -899,8 +899,13 @@ def ROS_221_R : CardDef := { exposeThenBanishFromArsenal ROS_221_R_meta .attackA
 def ROS_222_R : CardDef := { exposeThenBanishFromArsenal ROS_222_R_meta
     { types := [.instant] } with status := .full }
 
-/-- Card definitions with native behavior in the simulation database. -/
+/-- Dust from the Fertile Fields is the Ash associated with Ouvia. -/
+def ROS_252_R : CardDef :=
+  { UPR.ashMaterial ROS_252_R_meta "Ouvia" with status := .full }
+
+/-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_252_R,
   ROS_120_R, ROS_169_B, ROS_220_R, ROS_221_R, ROS_222_R,
   ROS_248_R,
   ROS_119_Y, ROS_217_R, ROS_244_R,

@@ -3,6 +3,7 @@ module
 public import FabCards.EVO.Meta
 public import FabCards.TCC
 public import FabCards.WTR
+public import FabCards.UPR
 public import FabCards.ARC
 public import FabCards.DTD
 public import FabCards.DYN
@@ -957,8 +958,13 @@ def EVO_049_Y : CardDef :=
   { evoSubcardAbility EVO_049_Y_meta .legs {
     body := .prim (.createToken .controller WTR.WTR_225.id 1) } with status := .full }
 
-/-- Card definitions with native behavior in the simulation database. -/
+/-- Dust from the Chrome Caverns is the Ash associated with Cromai. -/
+def EVO_246_R : CardDef :=
+  { UPR.ashMaterial EVO_246_R_meta "Cromai" with status := .full }
+
+/-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_246_R,
   EVO_034_Y, EVO_035_Y, EVO_036_Y, EVO_037_Y, EVO_046_Y, EVO_047_Y, EVO_048_Y, EVO_049_Y,
   EVO_042_R, EVO_043_R, EVO_044_R, EVO_045_R, EVO_050_Y, EVO_051_Y, EVO_052_Y, EVO_053_Y,
   EVO_073_B,

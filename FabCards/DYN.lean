@@ -5,6 +5,7 @@ public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.EVR
 public import FabCards.MON
+public import FabCards.UPR
 
 @[expose] public section
 
@@ -1120,8 +1121,22 @@ def DYN_201_Y : CardDef := { blessingOfAether DYN_201_Y_meta 2 with status := .f
 /-- Blessing of Aether, blue. -/
 def DYN_202_B : CardDef := { blessingOfAether DYN_202_B_meta 1 with status := .full }
 
+/-- Dust from the Golden Plains is the Ash associated with Themai. -/
+def DYN_002_R : CardDef := { UPR.ashMaterial DYN_002_R_meta "Themai" with status := .full }
+
+/-- Dust from the Red Desert is the Ash associated with Vynserakai. -/
+def DYN_003_R : CardDef := { UPR.ashMaterial DYN_003_R_meta "Vynserakai" with status := .full }
+
+/-- Dust from the Shadow Crypts is the Ash associated with Nekria. -/
+def DYN_004_R : CardDef := { UPR.ashMaterial DYN_004_R_meta "Nekria" with status := .full }
+
+/-- Galvanic Bender increases its top-card's power while used as material. -/
+def DYN_089 : CardDef :=
+  { WTR.draftCard DYN_089_meta [.static_ none .self_ (.materialPower 1)] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_002_R, DYN_003_R, DYN_004_R, DYN_089,
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
   DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R,

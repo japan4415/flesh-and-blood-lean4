@@ -1944,6 +1944,28 @@ def materialKeywords (s : GameState) (object : Object) : List KeywordInst :=
         | .static_ none .self_ (.materialKeyword keyword) => some keyword
         | _ => none
 
+/-- Material abilities on physical sub-cards give their current top-card continuous effects. -/
+def physicalMaterialEffects (s : GameState) (host : ObjId) (object : Object) (name : Unit → String) :
+    List ContinuousEffect :=
+  if object.faceDown then [] else
+    (allPlayers s.playerCount).flatMap fun owner =>
+      (s.zone (.player owner .subcards)).flatMap fun material =>
+        match s.obj? material with
+        | some card =>
+          if card.subCardOf != some host || card.faceDown then [] else
+          let abilities := ((card.kind.cardId?.bind s.cards.find?).map (·.front.abilities)).getD []
+          abilities.filterMap fun ability =>
+            let op : Option EffectOp := match ability with
+              | .static_ none .self_ (.materialKeyword keyword) => some (.grantKeyword keyword)
+              | .static_ none .self_ (.materialKeywordUnlessNamed keyword excluded) =>
+                if name () == excluded then none else some (.grantKeyword keyword)
+              | .static_ none .self_ (.materialPower amount) => some (.addPower amount)
+              | _ => none
+            op.map fun op => {
+              id := material.n, source := material, controller := object.controller, op
+              target := .obj host, duration := .whileSourceInArena, timestamp := card.timestamp }
+        | none => []
+
 /-- Read keyword losses granted to owned cards by a functional hero during the end phase. -/
 def ownedEndPhaseKeywordLosses (s : GameState) (owner : PlayerId) : List KeywordInst :=
   if s.phase != .endPhase || !s.banishedSixPowerThisTurn.contains owner then [] else
@@ -2004,7 +2026,9 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
       | _, _ => some effect) ++ classes ++ s.arenaCombatEffects id
-    let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id
+    let name (_ : Unit) := (evalCharacteristics effects o face id).name
+    let materials := s.physicalMaterialEffects id o name
+    let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords
         else chars.keywords.filter (!lost.contains ·) }

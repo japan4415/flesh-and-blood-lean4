@@ -537,6 +537,26 @@ def UPR_043 : CardDef :=
 def transformAsh (amount : Nat) : Effect :=
   .prim (.transformTokens { subtypes := [.ash] } UPR_042.id amount)
 
+/-- Physical Ash grants Phantasm to top-cards that lack the affinity named on it. -/
+def ashMaterial (base : CardDef) (affinity : String) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.materialKeywordUnlessNamed .phantasm affinity)]
+
+/-- Skittering Sands targets an Ash and only buffs the Aether Ashwing made from it. -/
+def skitteringSands (base : CardDef) (power : Int) : CardDef :=
+  let ashFilter : CardFilter := { subtypes := [.ash] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .permanent .controller, filter := ashFilter }]
+    body := .prim (.transform (.targetedToken ashFilter UPR_042.id (.slot 0) power)) })
+
+/-- Skittering Sands, red. -/
+def UPR_036_R : CardDef := { skitteringSands UPR_036_R_meta 3 with status := .full }
+
+/-- Skittering Sands, yellow. -/
+def UPR_037_Y : CardDef := { skitteringSands UPR_037_Y_meta 2 with status := .full }
+
+/-- Skittering Sands, blue. -/
+def UPR_038_B : CardDef := { skitteringSands UPR_038_B_meta 1 with status := .full }
+
 /-- Invoke a Dragon by selecting an Ash to use as the material for its back face. -/
 def invokeDragon (base : CardDef) (abilities : List Ability) : CardDef :=
   let ash : CardFilter := { subtypes := [.ash] }
@@ -894,7 +914,7 @@ def overrides : List CardDef :=
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003, UPR_014_R, UPR_016_R,
+  UPR_001, UPR_002, UPR_003, UPR_014_R, UPR_016_R, UPR_036_R, UPR_037_Y, UPR_038_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,

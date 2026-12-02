@@ -748,6 +748,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hmaterial : s1.materialKeywords = s2.materialKeywords := by
     funext object
     simp only [GameState.materialKeywords, h.cards]
+  have hphysicalMaterials : s1.physicalMaterialEffects = s2.physicalMaterialEffects := by
+    funext host object name
+    have hobj : s1.obj? = s2.obj? := funext fun item => by simp only [GameState.obj?, h.objects]
+    have hsubcards (owner : PlayerId) : s1.zone (.player owner .subcards) = s2.zone (.player owner .subcards) :=
+      h.visibleZones _ rfl
+    simp only [GameState.physicalMaterialEffects, h.playerCount, hsubcards, hobj, h.cards]
   have hcopied : s1.copiedObjectFace? id = s2.copiedObjectFace? id := by
     simp only [GameState.copiedObjectFace?, h.activeEffects]
   have hattacking : s1.isSourceAttacking id = s2.isSourceAttacking id := by
@@ -763,7 +769,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     funext player keyword
     simp only [GameState.attackKeywordDenied, h.activeEffects]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
-  rw [hmaterial, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
+  rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied]
 

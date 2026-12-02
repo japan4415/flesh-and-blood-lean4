@@ -191,7 +191,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .openBoosters _ => true
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.selectedToken _ _ _ _) => false
-  | .transform (.invocation _ target) => target.wfBool numSlots env
+  | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _) => target.wfBool numSlots env
   | .createToken p _ _ _
   | .attackHitReward (.createToken p _)
   | .attackHitReward (.gainLife p)
@@ -377,7 +377,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
   | .definePower _ | .defineDefense _ | .addPowerWithKeyword _ _ => true
-  | .grantAllyAttack _ _ | .materialKeyword _ => true
+  | .grantAllyAttack _ _ | .materialKeyword _ | .materialKeywordUnlessNamed _ _ | .materialPower _ => true
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX

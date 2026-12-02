@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,297 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,287 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -55,9 +55,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |
 | `UPR_015_R` | UPR015 | Invoke Themai | `todo` |
 | `UPR_017_R` | UPR017 | Invoke Yendurai | `todo` |
-| `UPR_036_R` | UPR036 | Skittering Sands | `todo` |
-| `UPR_037_Y` | UPR037 | Skittering Sands | `todo` |
-| `UPR_038_B` | UPR038 | Skittering Sands | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |
 | `UPR_048_R` | UPR048 | Phoenix Form | `todo` |
@@ -101,15 +98,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `DYN_001` | DYN001 | Emperor, Dracai of Aesir | `todo` |
-| `DYN_002_R` | DYN002 | Dust from the Golden Plains | `todo` |
-| `DYN_003_R` | DYN003 | Dust from the Red Desert | `todo` |
-| `DYN_004_R` | DYN004 | Dust from the Shadow Crypts | `todo` |
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
 | `DYN_029_B` | DYN029 | Never Yield | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
 | `DYN_072_R` | DYN072 | Ironsong Pride | `todo` |
-| `DYN_089` | DYN089 | Galvanic Bender | `todo` |
 | `DYN_090_R` | DYN090 | Pulsewave Harpoon | `todo` |
 | `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
@@ -321,7 +314,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_146_R` | EVO146 | Fabricate | `todo` |
 | `EVO_235` | EVO235 | Shriek Razors | `todo` |
 | `EVO_245_R` | EVO245 | Tome of Imperial Flame | `todo` |
-| `EVO_246_R` | EVO246 | Dust from the Chrome Caverns | `todo` |
 
 ## HVY
 
@@ -498,7 +490,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_227_B` | MST227 | Supercell | `todo` |
 | `MST_232` | MST232 | Longdraw Half-glove | `todo` |
 | `MST_233_R` | MST233 | Murky Water | `todo` |
-| `MST_235_R` | MST235 | Dust from Stillwater Shrine | `todo` |
 | `MST_236_R` | MST236 | Shadowrealm Horror | `todo` |
 | `MST_238` | MST238 | Enigma, New Moon | `todo` |
 
@@ -554,7 +545,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |
 | `ROS_246` | ROS246 | Adaptive Dissolver | `todo` |
 | `ROS_247_B` | ROS247 | Plan for the Worst | `todo` |
-| `ROS_252_R` | ROS252 | Dust from the Fertile Fields | `todo` |
 
 ## HNT
 
