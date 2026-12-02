@@ -323,13 +323,9 @@ private def oakenScenario (choice : DualChoice) (hit swap : Bool) : Option Bool 
 -- ELE006 uses the live life difference and includes Seismic Surges already
 -- controlled at resolution when it searches the deck.
 private def awakeningScenario (life : Int) (fused takeCard : Bool) : Option Bool := do
-  let instant : CardDef :=
-    { id := ⟨"simulation-seismic-search-instant"⟩
-      front := { name := "Test life-difference instant", types := [.instant], cost := some { resources := 2 } } }
+  let instant := FabCards.ELE.ELE_006_B
   let earth := material "Test Earth reveal for instant" [.earth]
-  let surge : CardDef :=
-    { id := ⟨"simulation-existing-seismic-token"⟩
-      front := { name := "Test seismic aura", types := [.token], subtypes := [.aura] } }
+  let surge := FabCards.WTR.WTR_075
   let amount := (30 - life).toNat * if fused then 2 else 1
   let limit := amount + 1
   let atLimit := strike "Test maximum Guardian attack" 5 limit
@@ -337,7 +333,7 @@ private def awakeningScenario (life : Int) (fused takeCard : Bool) : Option Bool
   let tooLarge := strike "Test above-cost Guardian attack" 5 (limit + 1)
   let expensive := { tooLarge with front := { tooLarge.front with supertypes := [.class_ .guardian] } }
   let ordinary := strike "Test below-cost other class" 5 0
-  let initial := (board [instant, earth, surge, attack, expensive, ordinary]).setLife payer life
+  let initial := (board [instant, earth, surge, attack, expensive, ordinary]).setLife payer (life - 1)
   let (held, source) ← placeInHand initial payer instant
   let (withReveal, e) ← placeInHand held payer earth
   let (withToken, prior) ← placeCard withReveal payer .permanent surge
@@ -345,29 +341,43 @@ private def awakeningScenario (life : Int) (fused takeCard : Bool) : Option Bool
   let (withCandidate, chosen) ← placeCard withOpponent payer .deck attack
   let (withLarge, larger) ← placeCard withCandidate payer .deck expensive
   let (ready, wrongClass) ← placeCard withLarge payer .deck ordinary
-  let (paid, es) ← playWithFusion ready payer source [.talent .earth] true (if fused then [e] else [])
+  let (paid, es) ← playSingleFusion ready payer source e fused
   let [layer] ← some (paid.zone .stack) | none
   let info ← paid.layerMeta.get? layer.n
-  let gap := (paid.lifeOf opponent - paid.lifeOf payer).toNat
-  let produced := if info.additionalCostPaid then 2 * gap else gap
-  let (created, _) ← runRule paid payer layer [.prim (.createToken .controller surge.id produced)]
-  let count := (created.zone (.player payer .permanent)).length
-  let filter := { CardFilter.attackAction with supertypes := [.class_ .guardian], maxCost := some count }
-  let (picking, _) ← runRule created payer layer [.prim (.searchDeck .controller filter (some 1) .hand true none)]
+  let picking ← runActions (paid.setLife payer life) passBoth
+  let count := (picking.zone (.player payer .permanent)).length
   let pick (card : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard card⟩
   let selected ← runActions picking ((if takeCard then [pick (some chosen)] else []) ++ [pick none])
   let shuffled ← runActions selected [⟨.chance, .shuffleOrder (selected.zone (.player payer .deck)).reverse⟩]
-  let resolved ← runActions shuffled passBoth
-  return revealed es == (if fused then [e] else []) && produced == amount && info.additionalCostPaid == fused &&
-    created.locate prior == some (.player payer .permanent) &&
-    count == limit && (created.zone (.player opponent .permanent)).length == 1 &&
+  return revealed es == (if fused then [e] else []) && info.additionalCostPaid == fused &&
+    picking.locate prior == some (.player payer .permanent) &&
+    count == limit && (picking.zone (.player opponent .permanent)).length == 1 &&
     (legalActions picking).contains (pick (some chosen)) &&
     !(legalActions picking).contains (pick (some larger)) && !(legalActions picking).contains (pick (some wrongClass)) &&
-    (resolved.poolOf payer).resources == 6 && (resolved.poolOf payer).actionPoints == 1 &&
-    (resolved.zone (.player payer .hand)).length == (if takeCard then 2 else 1) &&
-    (resolved.zone (.player payer .deck)).length == (if takeCard then 2 else 3)
+    (shuffled.poolOf payer).resources == 6 && (shuffled.poolOf payer).actionPoints == 1 &&
+    (shuffled.zone (.player payer .hand)).length == (if takeCard then 2 else 1) &&
+    (shuffled.zone (.player payer .deck)).length == (if takeCard then 2 else 3)
 
 #guard [28, 30, 31].all fun life => [true, false].all fun fused =>
   [true, false].all fun takeCard => awakeningScenario life fused takeCard == some true
+
+private def awakeningMultiplayer (choice : Nat) : Option Bool := do
+  let card := FabCards.ELE.ELE_006_B
+  let surge := FabCards.WTR.WTR_075
+  let third : PlayerId := ⟨2⟩
+  let seats := [payer, opponent, third]
+  let base := board [card, surge]
+  let initial := { base with config := { format := .upf, mode := .upf 3 }, turnOrder := seats }
+  let ready := ((initial.setLife payer 20).setLife opponent 23).setLife third 25
+  let (held, id) ← placeInHand ready payer card
+  let passes := seats.map fun player => Action.mk (.player player) .pass
+  let choosing ← runActions held (⟨.player payer, .playCard id⟩ :: passes)
+  let pick := fun index => Action.mk (.player payer) (.pickMode index)
+  let finished ← runActions choosing [pick choice]
+  return (legalActions choosing).contains (pick 0) && (legalActions choosing).contains (pick 1) &&
+    !(legalActions choosing).contains (pick 2) &&
+    (finished.zone (.player payer .permanent)).length == (if choice == 0 then 3 else 5)
+
+#guard [0, 1].all fun choice => awakeningMultiplayer choice == some true
 
 end FabTest.EleGuardianFusionSimulations

@@ -352,6 +352,17 @@ def damageOnHeroHit (filter : CardFilter) (controllerOnly once : Bool) (amount :
   .onAttackHitThisTurn { filter, hitsHero := true, controllerOnly, once, damageFromAttack := true }
     (.prim (.dealDamage .generic .defendingHero (.const amount)))
 
+/-- Awakening creates Seismic Surges and uses the resulting count to search for an attack. -/
+def ELE_006_B : CardDef :=
+  let tokens := WTR.WTR_075
+  let surgeCount := NumExpr.zoneCountPlus .controller .arena { nameIn := [tokens.front.name], types := [.token] } 0
+  let guardian := { CardFilter.attackAction with supertypes := [.class_ .guardian] }
+  { singleTalentFusion ELE_006_B_meta .earth [] (.seqL [
+      .ifThen (.fusedWith .earth) (.prim (.createTokenForLifeDifference tokens.id 2))
+        (.prim (.createTokenForLifeDifference tokens.id 1)),
+      .prim (.searchDeck .controller guardian (some 1) .hand true none (maxCost := some surgeCount)) ])
+    with status := .full }
+
 /-- Ice Storm strengthens the next arrow and, when fused, rewards each damage event it causes. -/
 def ELE_037_R : CardDef :=
   let next := ModScope.nextAttack { subtypes := [.arrow] }
@@ -450,6 +461,15 @@ def ELE_187_Y : CardDef := { ballLightning ELE_187_Y_meta with status := .full }
 
 /-- Ball Lightning, blue. -/
 def ELE_188_B : CardDef := { ballLightning ELE_188_B_meta with status := .full }
+
+/-- Pulse of Candlehold orders up to two matching graveyard cards on top, then banishes itself. -/
+def ELE_113_Y : CardDef :=
+  let filter : CardFilter :=
+    { types := [.action], anySupertypes := [.talent .lightning, .talent .earth, .talent .elemental] }
+  { WTR.draftCard ELE_113_Y_meta [] (some {
+      targets := [{ kind := .cardInZone .controller .graveyard, filter, minCount := 0, maxCount := some 2 }]
+      body := .seqL [.prim (.putDeclaredGraveyardOnDeckTop filter), .prim (.banish .self_ false)] })
+    with status := .full }
 
 /-- Pulse of Isenloft raises the defense of defending action cards with a matching talent. -/
 def ELE_114_B : CardDef :=
@@ -1237,10 +1257,10 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_001, ELE_002, ELE_003, ELE_037_R,
+  ELE_001, ELE_002, ELE_003, ELE_006_B, ELE_037_R,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
-  ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,
+  ELE_113_Y, ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,
   ELE_147_B, ELE_173, ELE_174, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,

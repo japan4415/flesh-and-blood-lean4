@@ -175,6 +175,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .permitBanishedAction target | .banishCardToPlay target => target.wfBool numSlots env
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
   | .destroy o => o.wfBool numSlots env
   | .discardHand p => p.wfBool numSlots
   | .payChannel _ => true
@@ -202,6 +203,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandCardIntoSoul _ _ => true
   | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
   | .discardInspectedCard _ _ _ => false
+  | .putDeclaredGraveyardOnDeckTop _ => true
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealAndDiscardHand p _ _
