@@ -524,8 +524,8 @@ inductive Condition where
   | activeDefenderSupertype (supertype : Supertype)
   /-- Source weapon has not hit this turn (Dawnblade). -/
   | sourceNotHitThisTurn
-  /-- The source is still an object in the arena (CR 3.0.5, 3.0.9). -/
-  | sourceInArena
+  /-- The source or an explicitly bound object is still in the arena (CR 3.0.5, 3.0.9). -/
+  | sourceInArena (bound : Option ObjId := none)
   /-- The controller controls a different face-up permanent matching the filter. -/
   | controlsOtherPermanent (filter : CardFilter)
   /-- This instance is still face up in its owner's arsenal. -/

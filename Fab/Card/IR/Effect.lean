@@ -228,6 +228,8 @@ inductive Trigger where
   | onDefendTogether (requirements : List DefendingCompanion)
   /-- At least one card in the same defense event matches the filter (CR 7.0.5e). -/
   | onDefendedBy (filter : CardFilter)
+  /-- A matching attack you control is defended by at least one card from hand in the same event. -/
+  | onControlledAttackDefendedFromHand (filter : CardFilter)
   /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
   | onDefendedThreshold (minimum : Nat)
   /-- A card defending this attack has more defense than the attack's power (CR 6.6.5c). -/

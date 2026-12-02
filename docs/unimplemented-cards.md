@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,127 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,124 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -22,7 +22,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_034` | ELE034 | Voltaire, Strike Twice | `todo` |
 | `ELE_035_B` | ELE035 | Frost Lock | `todo` |
 | `ELE_036_Y` | ELE036 | Light it Up | `todo` |
-| `ELE_037_R` | ELE037 | Ice Storm | `todo` |
 | `ELE_041_R` | ELE041 | Snap Shot | `todo` |
 | `ELE_042_Y` | ELE042 | Snap Shot | `todo` |
 | `ELE_043_B` | ELE043 | Snap Shot | `todo` |
@@ -32,8 +31,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_066_B` | ELE066 | Force of Nature | `todo` |
 | `ELE_093_B` | ELE093 | Exposed to the Elements | `todo` |
 | `ELE_113_Y` | ELE113 | Pulse of Candlehold | `todo` |
-| `ELE_147_B` | ELE147 | Blizzard | `todo` |
-| `ELE_174` | ELE174 | Mark of Lightning | `todo` |
 | `ELE_213` | ELE213 | New Horizon | `todo` |
 | `ELE_224` | ELE224 | Spellbound Creepers | `todo` |
 

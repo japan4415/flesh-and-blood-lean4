@@ -183,6 +183,8 @@ structure LayerInfo where
   attackPowerForFewerDefenders : List (Nat × Int × Bool) := []
   /-- Keywords granted to an attack before it enters the combat chain. -/
   attackKeywords : List KeywordInst := []
+  /-- This attack loses and cannot gain Go Again on entering the combat chain. -/
+  attackGoAgainForbidden : Bool := false
   /-- Triggered abilities granted to an attack before it enters the combat chain. -/
   attackAbilities : List Ability := []
   /-- Conditional power modifiers and whether they come from a restricted source. -/
