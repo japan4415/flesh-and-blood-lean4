@@ -1520,7 +1520,8 @@ meta def skullboneCrosswrapScenario : Option Bool := do
   pure (viewZone earlyDefender ready arsenal == .entries [some .faceDown] &&
     viewZone earlyDefender paid arsenal != .entries [some .faceDown] &&
     paid.zone arsenal == [down] && (paid.obj? down).any (fun card => !card.faceDown) &&
-    events.contains (.revealed p down ⟨"WTR_191_R"⟩) &&
+    events.contains (.madePublic p down ⟨"WTR_191_R"⟩) &&
+    !(events.contains (.revealed p down ⟨"WTR_191_R"⟩)) &&
     paid.zone deck == [top, bottom] && player == p && viewedId == top &&
     done.zone deck == [bottom, top] && (done.poolOf p) == (ready.poolOf p) &&
     ((step 64 empty (use none)).isOk == false) &&
