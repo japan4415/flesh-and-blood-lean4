@@ -701,13 +701,13 @@ private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   have heq : (finishBoostedPlay s p layerId fa modeIdx rest).1 = s' := congrArg Prod.fst h
   let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
-  let state := (payDeclaredBoosts p count s).state
-  have fields := payDeclaredBoosts_ttr p count s
+  let state := (payDeclaredBoosts p layerId count s).state
+  have fields := payDeclaredBoosts_ttr p layerId count s
   have finished (board : GameState) (ga : Option Bool) (faces : List CardFace) :
       let next := finishPaidPlay board p layerId fa modeIdx rest none ga faces
       next.turn = board.turn ∧ next.tournament = board.tournament ∧ next.result = board.result := by
     exact ⟨rfl, rfl, rfl⟩
-  have paid := finished state (payDeclaredBoosts p count s).paid (payDeclaredBoosts p count s).faces
+  have paid := finished state (payDeclaredBoosts p layerId count s).paid (payDeclaredBoosts p layerId count s).faces
   rw [← heq]
   exact ⟨paid.1.trans fields.1, paid.2.1.trans fields.2.1, paid.2.2.trans fields.2.2⟩
 

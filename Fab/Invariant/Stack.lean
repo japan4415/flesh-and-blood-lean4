@@ -94,8 +94,8 @@ private theorem finishBoostedPlay_pool (s : GameState) (p : PlayerId) (layerId :
     (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) :
     (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1.poolOf p = s.poolOf p := by
   let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
-  let paid := payDeclaredBoosts p count s
-  have pools : paid.state.pools = s.pools := payDeclaredBoosts_pools p count s
+  let paid := payDeclaredBoosts p layerId count s
+  have pools : paid.state.pools = s.pools := payDeclaredBoosts_pools p layerId count s
   unfold finishBoostedPlay finishPaidPlay
   change paid.state.poolOf p = s.poolOf p
   unfold GameState.poolOf

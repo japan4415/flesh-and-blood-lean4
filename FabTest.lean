@@ -119,6 +119,7 @@ public import FabTest.EvrWeaponWarfareSimulations
 public import FabTest.EvrDrawEventSimulations
 public import FabTest.EvrNamesGraveyardSimulations
 public import FabTest.EvrDrawReplacementSimulations
+public import FabTest.EvrMechanologistItemSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

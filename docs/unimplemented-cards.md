@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,014 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,010 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -21,10 +21,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_053` | EVR053 | Helm of Sharp Eye | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
-| `EVR_069_Y` | EVR069 | Dissolution Sphere | `todo` |
-| `EVR_070_B` | EVR070 | Micro-processor | `todo` |
-| `EVR_071_B` | EVR071 | Signal Jammer | `todo` |
-| `EVR_072_B` | EVR072 | Teklo Pounder | `todo` |
 | `EVR_085` | EVR085 | Genis Wotchuneed | `todo` |
 | `EVR_086` | EVR086 | Silver Palms | `todo` |
 | `EVR_104_R` | EVR104 | Runic Reclamation | `todo` |

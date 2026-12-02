@@ -336,7 +336,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
-  | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount _ => decide (0 < amount)
+  | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount _ | .preventExactDamage amount =>
+    decide (0 < amount)
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
@@ -360,7 +361,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .extraBowActivations count => decide (0 < count)
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
-  | .limitActions _ => true
+  | .limitActions _ | .limitNonAttackActionCards _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _

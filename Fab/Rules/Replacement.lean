@@ -77,6 +77,8 @@ inductive ReplacementAction where
   | fixedPrevent (amt : Nat)
   /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
   | fixedPreventAll
+  /-- Mandatory prevention of an exact amount of damage. -/
+  | exactPrevent (amount : Nat)
   /-- Remove up to the incoming damage amount of one kind of counter from the source. -/
   | counterPrevent (kind : CounterKind) (available : Nat)
   /-- Destroy one eligible permanent per point of incoming damage. -/
@@ -186,6 +188,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
   | .fixedPrevent _, .damage target _ dmg _ | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
+  | .exactPrevent (amount + 1), .damage target _ dmg _ =>
+    e.controller == target && dmg == amount + 1 && !(st.destroyedSources.contains e.source)
   | .counterPrevent _ available, .damage target _ dmg _ =>
     e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < min available dmg)
   | .permanentPrevent candidates, .damage target _ dmg _ =>
@@ -234,7 +238,7 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
       shieldRemainders := (e.id, if st.damagePreventable then amt - dmg else amt) :: stUsed.shieldRemainders }
   | .fixedPrevent amt, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg amt) tag }
-  | .fixedPreventAll, .damage target kind dmg tag =>
+  | .fixedPreventAll, .damage target kind dmg tag | .exactPrevent _, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg dmg) tag }
   | .counterPrevent counter available, .damage target kind dmg tag =>
     let amount := min available dmg
