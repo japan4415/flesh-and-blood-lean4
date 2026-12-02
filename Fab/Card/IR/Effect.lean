@@ -578,6 +578,16 @@ structure DeckBanishPermission where
   filter : CardFilter := .any
 deriving DecidableEq, Repr
 
+/-- A modifier attached to the exact attack action card banished by an effect. -/
+inductive BanishedAttackBonus where
+  /-- Modify the chosen card's power for the rest of the turn. -/
+  | power (amount : Int)
+  /-- Give the chosen card a keyword for the rest of the turn. -/
+  | keyword (keyword : KeywordInst)
+  /-- Reduce the chosen card's resource cost when played from banishment this turn. -/
+  | resourceDiscount (amount : Nat)
+deriving DecidableEq, Repr
+
 /-- Rewards checked independently against a card actually put into soul. -/
 structure SoulEntryReward where
   /-- Draw a card when the moved card matches this filter. -/
@@ -784,6 +794,8 @@ inductive Prim where
   /-- Put a matching card from the player's graveyard at an end of their deck. -/
   | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter) (putOnBottom : Bool := false)
       (mayDecline : Bool := true)
+  /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
+  | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
   /-- Each other living hero puts a matching graveyard card on the bottom of their deck. -/
   | bottomGraveyardCardForEachOtherHero (filter : CardFilter)
   /-- Order live targets of this play on top of the controller's deck. -/
@@ -829,6 +841,10 @@ inductive Prim where
   | banishSameNameFromDeckTop (owner : PlayerRef) (count : Nat)
   /-- Optionally banish an eligible hand card to play as an instant this turn. -/
   | banishHandToPlayAsInstant (p : PlayerRef) (filter : CardFilter) (maxCost : NumExpr)
+  /-- Optionally banish a hand attack below the cost limit and allow playing it this turn. -/
+  | banishHandAttackForPlay (costLimit : NumExpr) (bonus : BanishedAttackBonus)
+  /-- Reveal the top card and, if it is an attack below the cost limit, banish it and allow playing it this turn. -/
+  | revealTopAttackForPlay (costLimit : NumExpr)
   /-- Exile an optional graveyard card, allow an instant-speed play, and redirect its graveyard move. -/
   | banishGraveyardToPlayAsInstant (filter : CardFilter)
   /-- Optionally banish one matching hand card and draw only if the move succeeds. -/

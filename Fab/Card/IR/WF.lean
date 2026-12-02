@@ -218,6 +218,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
   | .discardInspectedCard _ _ _ | .finishHandReveal _ _ _ => false
   | .putDeclaredGraveyardOnDeckTop _ => true
+  | .recoverGraveyardCard _ _ => true
+  | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _ _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _

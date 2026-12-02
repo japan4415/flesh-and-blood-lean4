@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,919 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,904 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -66,24 +66,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_048_R` | UPR048 | Phoenix Form | `todo` |
 | `UPR_049_R` | UPR049 | Spreading Flames | `todo` |
 | `UPR_050_R` | UPR050 | Combustion Point | `todo` |
-| `UPR_051_R` | UPR051 | Engulfing Flamewave | `todo` |
-| `UPR_052_Y` | UPR052 | Engulfing Flamewave | `todo` |
-| `UPR_053_B` | UPR053 | Engulfing Flamewave | `todo` |
-| `UPR_054_R` | UPR054 | Mounting Anger | `todo` |
-| `UPR_055_Y` | UPR055 | Mounting Anger | `todo` |
-| `UPR_056_B` | UPR056 | Mounting Anger | `todo` |
-| `UPR_057_R` | UPR057 | Rise from the Ashes | `todo` |
-| `UPR_058_Y` | UPR058 | Rise from the Ashes | `todo` |
-| `UPR_059_B` | UPR059 | Rise from the Ashes | `todo` |
 | `UPR_060_R` | UPR060 | Brand with Cinderclaw | `todo` |
 | `UPR_061_Y` | UPR061 | Brand with Cinderclaw | `todo` |
 | `UPR_062_B` | UPR062 | Brand with Cinderclaw | `todo` |
-| `UPR_075_R` | UPR075 | Rising Resentment | `todo` |
-| `UPR_076_Y` | UPR076 | Rising Resentment | `todo` |
-| `UPR_077_B` | UPR077 | Rising Resentment | `todo` |
-| `UPR_081_R` | UPR081 | Soaring Strike | `todo` |
-| `UPR_082_Y` | UPR082 | Soaring Strike | `todo` |
-| `UPR_083_B` | UPR083 | Soaring Strike | `todo` |
 | `UPR_084` | UPR084 | Flamescale Furnace | `todo` |
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |

@@ -138,6 +138,7 @@ public import FabTest.ResolutionCountSimulations
 public import FabTest.TccCivicEquipmentSimulations
 public import FabTest.DynastyRandomDiscardSimulations
 public import FabTest.EvoUpgradeAndBoulderDropSimulations
+public import FabTest.UprDraconicBanishSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

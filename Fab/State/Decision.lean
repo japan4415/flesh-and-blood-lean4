@@ -368,6 +368,8 @@ structure DeckSearchChoice where
   banishedActionPairDamage : Option (ObjId × Nat) := none
   /-- Source and conditional power for a selected card that remains in banishment. -/
   banishedAttackPower : Option (ObjId × Talent × Int) := none
+  /-- Source and printed modifier for the exact chosen attack card after it is banished. -/
+  banishedAttackBonus : Option (ObjId × BanishedAttackBonus) := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
   /-- Source destroyed if this selection does not move the full number of pitch cards to deck bottom. -/

@@ -2589,6 +2589,11 @@ def matchingRevealedDeckTop (s : GameState) (player : PlayerId) (filter : CardFi
   (revealedDeckTop s player).toList.filterMap fun (id, _) =>
     if (s.objectFace? id).any (cardFaceMatches filter) then some id else none
 
+/-- The zero or one revealed attack action below a strict resource cost limit. -/
+def topAttackBelowCost (s : GameState) (player : PlayerId) (limit : Int) : List ObjId :=
+  if limit ≤ 0 then [] else matchingRevealedDeckTop s player
+    { CardFilter.attackAction with maxCost := some (limit.toNat - 1) }
+
 /-- Grant instant-speed play to the exact, successfully banished card if it qualifies (CR 5.1.1a). -/
 def grantInstantBanishPermission (s : GameState) (ctrl : PlayerId) (source : ObjId)
     (filter : CardFilter) (events : List Event) : GameState :=
@@ -4373,6 +4378,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         bottomSelection := if putOnBottom then some (.moveToBottom 1) else none }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
+  | .recoverGraveyardCard filter mayDecline =>
+    let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .hand, reveal := false, mayFail := mayDecline,
+      shuffleAfter := false, searchesDeck := false }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .putDeclaredGraveyardOnDeckTop filter =>
     let graveyard := s.zone (.player ctrl .graveyard)
     let declared := ((s.layerMeta.get? src.n).map (·.playGraveyardTargets)).getD []
@@ -4573,6 +4584,32 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         searchesDeck := false }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
+  | .banishHandAttackForPlay limit bonus =>
+    let maximum := evalNumExpr s ctrl env limit (some src)
+    let filter := { CardFilter.attackAction with maxCost := some (maximum.toNat - 1) }
+    let candidates := if maximum ≤ 0 then [] else
+      (s.zone (.player ctrl .hand)).filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+    let discount := match bonus with | .resourceDiscount amount => amount | _ => 0
+    let choice : DeckSearchChoice := {
+      destination := .player ctrl .banished, reveal := false, mayFail := true,
+      shuffleAfter := false, searchesDeck := false, playableDuration := some .thisTurn,
+      banishingPlayer := some ctrl, resourceDiscount := discount, banishedAttackBonus := some (src, bonus) }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
+  | .revealTopAttackForPlay limit =>
+    let maximum := evalNumExpr s ctrl env limit (some src)
+    let revealed := (revealedDeckTop s ctrl).toList.map fun (id, card) => Event.revealed ctrl id card.id
+    let (banished, events) := banishManyObjs s ctrl false (topAttackBelowCost s ctrl maximum)
+    let moved := events.filterMap fun
+      | .banished _ id false _ => some id
+      | _ => none
+    let permissions := moved.zipIdx.map fun (id, index) =>
+      let timestamp := banished.nextTimestamp + index
+      ({ id := timestamp, source := src, controller := ctrl, target := .obj id,
+         op := .allowBanishedPlay none, duration := .thisTurn, timestamp := ⟨timestamp⟩ } : ContinuousEffect)
+    let withPermission := { banished with
+      activeEffects := banished.activeEffects ++ permissions
+      nextTimestamp := banished.nextTimestamp + permissions.length }
+    (withPermission, revealed ++ events, [])
   | .banishGraveyardToPlayAsInstant filter =>
     let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
     let choice : DeckSearchChoice :=
@@ -5471,6 +5508,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact discardManyObjs_inv ctrl _ hwf hok
   | banishDiscardedThenRevealForDraw discarded _ =>
     exact banishManyObjs_inv ctrl false ((s.zone (.player ctrl .graveyard)).filter (· == discarded)) hwf hok
+  | revealTopAttackForPlay limit =>
+    obtain ⟨hwf', hok', hphys, hcfg, hrb⟩ := banishManyObjs_inv ctrl false
+      (topAttackBelowCost s ctrl (evalNumExpr s ctrl env limit (some src))) hwf hok
+    exact ⟨GameState.WF.congr hwf' rfl rfl rfl rfl,
+      GameState.OwnerOk.congr hok' rfl rfl, hphys, hcfg, hrb⟩
   | discardHand pref =>
     exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | discardChoice pref f n =>
@@ -5559,7 +5601,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ _ | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
+  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ | banishHandAttackForPlay _ _
+  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -6223,6 +6266,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishDiscardedThenRevealForDraw discarded _ =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .graveyard)).filter (· == discarded)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | revealTopAttackForPlay limit =>
+    have h := banishManyObjs_ttr ctrl false
+      (topAttackBelowCost s ctrl (evalNumExpr s ctrl env limit (some src))) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardHand pref =>
     let player := evalPlayerRef s ctrl pref
     have h := discardManyObjs_ttr player (s.zone (.player player .hand)) s
@@ -6345,7 +6392,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ _ | putDeclaredGraveyardOnDeckTop _
+  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ | banishHandAttackForPlay _ _
+  | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
