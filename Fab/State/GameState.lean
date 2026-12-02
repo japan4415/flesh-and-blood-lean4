@@ -214,7 +214,7 @@ structure LayerInfo where
   /-- Filter and targets of a triggered graveyard shuffle (CR 6.6.6a). -/
   triggerGraveyard : Option (CardFilter × List ObjId) := none
   /-- Controller and equipment declared on a trigger, rechecked on resolution (CR 1.8.9). -/
-  triggerEquipment : Option (PlayerId × ObjId × Option CounterKind) := none
+  triggerEquipment : Option (Option PlayerId × ObjId × Option CounterKind) := none
   /-- Aura target and controller restriction rechecked when the triggered layer resolves. -/
   triggerAura : Option (PlayerId × CardFilter × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
@@ -1985,11 +1985,17 @@ def isFrozen (s : GameState) (id : ObjId) : Bool :=
   (s.obj? id).isSome && s.activeEffects.any fun effect =>
     effect.target == .obj id && effect.op == .freeze && !effect.waitsForNextTurn
 
-/-- Check whether an equipment's controller is under a restriction on its activations. -/
-def equipmentActivationsDisabled (s : GameState) (chars : DerivedChars) : Bool :=
-  chars.types.contains .equipment && s.activeEffects.any fun effect =>
-    effect.target == .player chars.controller && !effect.waitsForNextTurn &&
-      effect.op == .disableEquipmentActivations
+/-- Whether a resolved effect restricts this exact object. -/
+def hasObjectRestriction (s : GameState) (id : ObjId) (op : EffectOp) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .obj id && effect.op == op && !effect.waitsForNextTurn
+
+/-- Check restrictions tied to the object or to the controller's equipment. -/
+def equipmentActivationsDisabled (s : GameState) (id : ObjId) (chars : DerivedChars) : Bool :=
+  s.hasObjectRestriction id .disableEquipmentActivations ||
+    (chars.types.contains .equipment && s.activeEffects.any fun effect =>
+      effect.target == .player chars.controller && !effect.waitsForNextTurn &&
+        effect.op == .disableEquipmentActivations)
 
 /-- Check the talent of the player's live hero. -/
 def heroHasTalent (s : GameState) (player : PlayerId) (talent : Talent) : Bool :=

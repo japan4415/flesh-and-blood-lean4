@@ -1132,6 +1132,10 @@ inductive Prim where
   | acquireBanishedItem (filter : CardFilter)
   /-- Turn a chosen face-down arsenal card face up and destroy it if it is a defense reaction. -/
   | exposeArsenalDefenseReaction (selected : Option ObjId := none)
+  /-- Lock the target equipment's activations until the end of its controller's next turn. -/
+  | lockEquipmentActivations (equipment : ObjRef)
+  /-- Choose an equipment that cannot defend for the rest of this turn. -/
+  | preventEquipmentDefense (selected : Option ObjId := none)
   /-- Choose a private card for a printed arsenal or hand exchange (CR 8.5.15). -/
   | privateCardMove (mode : PrivateCardMove)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/

@@ -1060,8 +1060,8 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
   have hlimit : weaponAttackLimit s1 s1.activeEffects p wid = weaponAttackLimit s2 s2.activeEffects p wid := by
     simp only [weaponAttackLimit, h.activeEffects, h.characteristics_eq]
   have hdisabled : s1.equipmentActivationsDisabled = s2.equipmentActivationsDisabled := by
-    funext chars
-    simp only [GameState.equipmentActivationsDisabled, h.activeEffects]
+    funext id chars
+    simp only [GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects]
   unfold canAttackWithWeapon
   rw [h.combat, h.phase, h.active, hs, hp, h.weaponAttackCandidateIds_eq, hlimit,
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
@@ -1308,7 +1308,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, hattackOwner, hcures, htokens, hcrank, h.cards,
-      GameState.equipmentActivationsDisabled, h.activeEffects] <;> rfl
+      GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
@@ -1340,6 +1340,7 @@ theorem HiddenEquiv.canDefendWith_eq {p : PlayerId} {s1 s2 : GameState}
   have hambush : hasAmbush s1 id = hasAmbush s2 id := by
     simp only [hasAmbush, h.characteristics_eq id]
   unfold canDefendWith
+  simp only [GameState.hasObjectRestriction, h.activeEffects]
   rw [h.linkCanAddNonBlockDefense_eq link, h.linkAllowsDefender_eq link id]
   rw [hambush, hforbidden, h.characteristics_eq id, h.defendCandidateIds_eq, hh, ha,
     (h.cardDef_face id).2, h.nameRestricted_eq id, h.drewCardThisTurn]

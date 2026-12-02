@@ -49,7 +49,7 @@ structure PendingTrigger where
   /-- When set, this player declares the mode and receives its relative effects. -/
   modalBeneficiary : Option PlayerId := none
   /-- Controller and optional required counter of the equipment this trigger must target. -/
-  equipmentTarget : Option (PlayerId × Option CounterKind) := none
+  equipmentTarget : Option (Option PlayerId × Option CounterKind) := none
   /-- Controller and additional characteristics of the aura this trigger must target. -/
   auraTarget : Option (PlayerId × CardFilter) := none
   /-- One living target, optionally restricted to other heroes and their Allies. -/
@@ -88,6 +88,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   else match t.effect, equipment, t.attackTarget with
   | .prim (.addCounter (.slot 0) kind amount), some id, _ => .prim (.addCounter (.declared id) kind amount)
   | .prim (.destroy (.slot 0)), some id, _ => .prim (.destroy (.declared id))
+  | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
+    .prim (.lockEquipmentActivations (.declared id))
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
   | .unlessPayResources payer cost (.grant (.obj (.slot 0)) mod dur), _, some (_, target) =>
     .unlessPayResources payer cost (.grant (.paidAttack target) mod dur)

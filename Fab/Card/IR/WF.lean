@@ -183,6 +183,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .declareCardCrank _ | .putCrankPermanent _ _ _ _ => false
   | .acquireBanishedItem _ => true
   | .exposeArsenalDefenseReaction selected => selected.isNone
+  | .lockEquipmentActivations target => target.wfBool numSlots env
+  | .preventEquipmentDefense selected => selected.isNone
   | .privateCardMove _ => true
   | .revealDeckTopForDefense _ amount => decide (0 < amount)
   | .revealDeckTopOrBottom p _ => p.wfBool numSlots
