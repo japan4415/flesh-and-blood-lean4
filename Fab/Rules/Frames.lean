@@ -4106,6 +4106,8 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
+  | some (.publicBanishedSupertypeCountGe supertype minimum) =>
+    decide (minimum ≤ s.publicBanishedSupertypeCount p supertype)
   | some (.equippedCountGe filter minimum) =>
     decide (minimum ≤ s.countMatchingEquippedCards p filter)
   | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)

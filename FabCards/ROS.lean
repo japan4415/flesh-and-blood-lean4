@@ -453,10 +453,13 @@ def ROS_214 : CardDef := { ELE.preventAfterTakingDamage ROS_214_meta with status
 def attackDecompose (base : CardDef) (reward : Effect) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none { body := .decompose reward }]
 
+/-- The four-Earth threshold counts only face-up cards in the controller's banished zone. -/
+def fourBanishedEarth : Condition := .publicBanishedSupertypeCountGe (.talent .earth) 4
+
 /-- The attack's bonus tracks face-up Earth cards currently in its controller's banished zone. -/
 def earthBanishAttack (base : CardDef) (fromArsenal : Bool) : CardDef :=
   WTR.draftCard base [
-    .static_ (some (.publicBanishedSupertypeCountGe (.talent .earth) 4)) .self_ (.addPower (.const 4)),
+    .static_ (some fourBanishedEarth) .self_ (.addPower (.const 4)),
     .triggered .onAttack false none none { body := .decompose (.prim (.eachHeroBottomsCard fromArsenal)) }]
 
 /-- Felling of the Crown puts one card from each hero's hand on their deck bottom. -/
@@ -627,8 +630,56 @@ def ROS_251 : CardDef :=
       body := .grant (.player .controller) (.nextCardAsInstant { subtypes := [.aura] }) .thisTurn }]
     with status := .full }
 
+/-- Barkskin checks the Earth threshold when its defense trigger resolves. -/
+def ROS_028 : CardDef :=
+  { WTR.draftCard ROS_028_meta [.triggered .onDefend false none none {
+      body := .ifThen fourBanishedEarth (.prim (.createToken .controller ELE.ELE_109.id 1)) .nop }]
+    with status := .full }
+
+/-- The helm gains a point of defense while its controller meets the Earth threshold. -/
+def ROS_029 : CardDef :=
+  { WTR.draftCard ROS_029_meta [.static_ (some fourBanishedEarth) .self_ (.addDefense (.const 1))]
+    with status := .full }
+
+/-- The Earth threshold is required to pay for the two-point damage shield. -/
+def ROS_030 : CardDef :=
+  { WTR.draftCard ROS_030_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] (some fourBanishedEarth) false {
+        body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) }]
+    with status := .full }
+
+/-- Strength of Four Seasons tracks the threshold dynamically during combat. -/
+def fourSeasons (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some fourBanishedEarth) .self_ (.addPower (.const 4))]
+
+/-- Strength of Four Seasons, red. -/
+def ROS_058_R : CardDef := { fourSeasons ROS_058_R_meta with status := .full }
+
+/-- Strength of Four Seasons, yellow. -/
+def ROS_059_Y : CardDef := { fourSeasons ROS_059_Y_meta with status := .full }
+
+/-- Strength of Four Seasons, blue. -/
+def ROS_060_B : CardDef := { fourSeasons ROS_060_B_meta with status := .full }
+
+/-- Return up to the indicated number of non-attack actions to the deck, then create a Ponder. -/
+def saveTheThought (base : CardDef) (count : Nat) : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.shuffleZoneIntoDeck .controller .graveyard nonAttack (some count) false),
+    .prim (.createToken .controller DYN.DYN_244.id 1) ] })
+
+/-- Save the Thought, red. -/
+def ROS_179_R : CardDef := { saveTheThought ROS_179_R_meta 3 with status := .full }
+
+/-- Save the Thought, yellow. -/
+def ROS_180_Y : CardDef := { saveTheThought ROS_180_Y_meta 2 with status := .full }
+
+/-- Save the Thought, blue. -/
+def ROS_181_B : CardDef := { saveTheThought ROS_181_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_028, ROS_029, ROS_030, ROS_058_R, ROS_059_Y, ROS_060_B, ROS_179_R, ROS_180_Y, ROS_181_B,
   ROS_007, ROS_019, ROS_020, ROS_155_R, ROS_156_Y, ROS_157_B, ROS_164, ROS_218_B, ROS_249, ROS_251,
   ROS_189_R, ROS_190_Y, ROS_191_B,
   ROS_195_R, ROS_196_Y, ROS_197_B, ROS_198_R, ROS_199_Y, ROS_200_B, ROS_201_R, ROS_202_Y, ROS_203_B,

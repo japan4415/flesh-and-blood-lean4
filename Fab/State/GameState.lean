@@ -1554,12 +1554,28 @@ def opposingBanishEntriesAtLeast (s : GameState) (player : PlayerId) (minimum : 
   s.turnOrder.any (fun opponent => opponent != player && s.lifeOf opponent > 0 &&
     minimum ≤ s.cardsEnteredBanishedThisTurn.count opponent)
 
+/-- The public face-up objects in a hero's banished zone. -/
+def faceUpBanishedContents (s : GameState) (player : PlayerId) : List ObjId :=
+  (s.zone (.player player .banished)).filter fun id => (s.obj? id).any (!·.faceDown)
+
+/-- Count face-up cards of the specified supertype in a hero's banished zone. -/
+def publicBanishedSupertypeCount (s : GameState) (player : PlayerId) (supertype : Supertype) : Nat :=
+  (s.faceUpBanishedContents player).countP fun id =>
+    match s.obj? id, s.objectFace? id with
+    | some object, some face =>
+      object.kind.isCard &&
+        (evalCharacteristics s.activeEffects object face id).supertypes.contains supertype
+    | _, _ => false
+
 /-- Check the supported self-scoped static conditions on the live object. -/
 def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     (base : DerivedChars) (condition : Condition) : Bool :=
   match condition with
   | .lessLifeThanOpponent =>
     ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
+  | .publicBanishedSupertypeCountGe supertype minimum =>
+    ((activationArenaZones s).flatMap s.zone).contains id &&
+      decide (minimum ≤ s.publicBanishedSupertypeCount base.controller supertype)
   | .additionalCostPaid => s.additionalCostPaidForCard id
   | .equippedCountGe filter minimum =>
     !base.types.contains .weapon &&
@@ -1694,6 +1710,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
+    | .static_ (some condition@(.publicBanishedSupertypeCountGe _ _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
     | .static_ (some .additionalCostPaid) .self_ (.grantKeyword keyword) =>
       some (Condition.additionalCostPaid, EffectOp.grantKeyword keyword)
     | .static_ (some .additionalCostPaid) .self_ (.addPower (.const amount)) =>

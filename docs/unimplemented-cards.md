@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,689 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,680 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -732,18 +732,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_023_Y` | ROS023 | Null | `todo` |
 | `ROS_024_R` | ROS024 | Comet Storm | `todo` |
 | `ROS_027` | ROS027 | Sanctuary of Aria | `todo` |
-| `ROS_028` | ROS028 | Barkskin of the Millennium Tree | `todo` |
-| `ROS_029` | ROS029 | Helm of Lignum Vitae | `todo` |
-| `ROS_030` | ROS030 | Well Grounded | `todo` |
 | `ROS_033_R` | ROS033 | Channel the Millennium Tree | `todo` |
 | `ROS_034_B` | ROS034 | Earth's Embrace | `todo` |
 | `ROS_035_B` | ROS035 | Seeds of Tomorrow | `todo` |
 | `ROS_039_R` | ROS039 | Summer's Fall | `todo` |
 | `ROS_040_Y` | ROS040 | Summer's Fall | `todo` |
 | `ROS_041_B` | ROS041 | Summer's Fall | `todo` |
-| `ROS_058_R` | ROS058 | Strength of Four Seasons | `todo` |
-| `ROS_059_Y` | ROS059 | Strength of Four Seasons | `todo` |
-| `ROS_060_B` | ROS060 | Strength of Four Seasons | `todo` |
 | `ROS_071` | ROS071 | Lightning Greaves | `todo` |
 | `ROS_072` | ROS072 | Flash of Brilliance | `todo` |
 | `ROS_073` | ROS073 | Twinkle Toes | `todo` |
@@ -784,9 +778,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_173_R` | ROS173 | Glyph Overlay | `todo` |
 | `ROS_174_Y` | ROS174 | Glyph Overlay | `todo` |
 | `ROS_175_B` | ROS175 | Glyph Overlay | `todo` |
-| `ROS_179_R` | ROS179 | Save the Thought | `todo` |
-| `ROS_180_Y` | ROS180 | Save the Thought | `todo` |
-| `ROS_181_B` | ROS181 | Save the Thought | `todo` |
 | `ROS_211` | ROS211 | Arcanite Fortress | `todo` |
 | `ROS_216_R` | ROS216 | Cut Through the Facade | `todo` |
 | `ROS_217_R` | ROS217 | Ten Foot Tall and Bulletproof | `todo` |
