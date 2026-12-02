@@ -572,8 +572,64 @@ def ROS_202_Y : CardDef := { perennialAetherbloom ROS_202_Y_meta 2 with status :
 /-- Perennial Aetherbloom, blue. -/
 def ROS_203_B : CardDef := { perennialAetherbloom ROS_203_B_meta 1 with status := .full }
 
+/-- Aurora, Shooting Star creates an Embodiment after playing a Lightning card. -/
+def ROS_007 : CardDef := { ELE.auroraLightning ROS_007_meta with status := .full }
+
+/-- Oscilio can discard an instant from hand once per turn to draw. -/
+def oscilio (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true {} [{ cost := .discardChoice { types := [.instant] } 1 }] none false {
+      body := .prim (.draw .controller (.const 1)) }]
+
+/-- Oscilio, Constella Intelligence. -/
+def ROS_019 : CardDef := { oscilio ROS_019_meta with status := .full }
+
+/-- Young Oscilio. -/
+def ROS_020 : CardDef := { oscilio ROS_020_meta with status := .full }
+
+/-- Create Runechants only if the controller's chosen aura was destroyed. -/
+def deadwoodDirge (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .destroyPermanentChoice .controller { subtypes := [.aura] } false
+      (.prim (.createToken .controller ARC.runechantToken.id count)) .nop })
+
+/-- Deadwood Dirge, red. -/
+def ROS_155_R : CardDef := { deadwoodDirge ROS_155_R_meta 3 with status := .full }
+
+/-- Deadwood Dirge, yellow. -/
+def ROS_156_Y : CardDef := { deadwoodDirge ROS_156_Y_meta 2 with status := .full }
+
+/-- Deadwood Dirge, blue. -/
+def ROS_157_B : CardDef := { deadwoodDirge ROS_157_B_meta 1 with status := .full }
+
+/-- The cloak can be destroyed for a resource while its controller has a Sigil aura. -/
+def ROS_164 : CardDef :=
+  let sigil : CardFilter := { subtypes := [.aura], nameContains := some "Sigil" }
+  { WTR.draftCard ROS_164_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] (some (.controlledPermanentCountGe sigil 1)) false {
+        body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Move a card from the deck to the graveyard, then shuffle the remaining cards. -/
+def ROS_218_B : CardDef :=
+  { WTR.draftCard ROS_218_B_meta [] (some {
+      body := .prim (.searchDeck .controller .any (some 1) .graveyard false none) }) with status := .full }
+
+/-- Calming Cloak discounts the next aura played this turn. -/
+def ROS_249 : CardDef :=
+  { WTR.draftCard ROS_249_meta [
+      .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+        body := .grant (.nextCardCosts { subtypes := [.aura] } 1) (.modifyCost (-2)) .thisTurn }]
+    with status := .full }
+
+/-- Fluttersteps permit the next aura action to be played at instant speed when destroyed. -/
+def ROS_251 : CardDef :=
+  { WTR.draftCard ROS_251_meta [.triggered .onDestroy false none none {
+      body := .grant (.player .controller) (.nextCardAsInstant { subtypes := [.aura] }) .thisTurn }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_007, ROS_019, ROS_020, ROS_155_R, ROS_156_Y, ROS_157_B, ROS_164, ROS_218_B, ROS_249, ROS_251,
   ROS_189_R, ROS_190_Y, ROS_191_B,
   ROS_195_R, ROS_196_Y, ROS_197_B, ROS_198_R, ROS_199_Y, ROS_200_B, ROS_201_R, ROS_202_Y, ROS_203_B,
   ROS_031_R, ROS_032_Y, ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,

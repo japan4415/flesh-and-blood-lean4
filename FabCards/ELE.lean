@@ -1408,6 +1408,12 @@ def ELE_231_Y : CardDef := { MON.arcaneOnAttack ELE_231_Y_meta 1 with status := 
 /-- Singeing Steelblade, blue. -/
 def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := .full }
 
+/-- Aurora creates an Embodiment of Lightning after playing a Lightning card. -/
+def auroraLightning (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true { resources := 2 } [] (some (.playedSupertypeThisTurn (.talent .lightning))) false {
+      body := .prim (.createToken .controller ELE_110.id 1) }]
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [

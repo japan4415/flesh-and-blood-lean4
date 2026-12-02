@@ -4110,6 +4110,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     decide (minimum ≤ s.countMatchingEquippedCards p filter)
   | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)
   | some (.playedColorThisTurn color) => evalCondition s p source false (.playedColorThisTurn color)
+  | some (.playedSupertypeThisTurn supertype) => s.supertypesPlayedThisTurn.contains (p, supertype)
   | some .opposingTurn => evalCondition s p source false .opposingTurn
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some (.fusedThisTurn talent) => s.hasFusedThisTurn p talent
