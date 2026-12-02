@@ -212,6 +212,8 @@ inductive TargetKind where
   | activeAttackingCard
   /-- A weapon permanent controlled by a player. -/
   | weapon (p : PlayerRef)
+  /-- A public Dagger controlled by the specified player, optionally off the active link. -/
+  | dagger (p : PlayerRef) (offLink : Bool)
   /-- A weapon permanent without a controller requirement. -/
   | anyWeapon
   /-- An equipment permanent controlled by a player. -/

@@ -3422,22 +3422,27 @@ private theorem resolveAttackSubstitution_ttr (s : GameState) (p : PlayerId)
         · exact stays
       · exact stays
 
-/-- Check for a controlled public dagger that does not belong to the active chain link. -/
-def canFlickDagger (s : GameState) (controller : PlayerId) (dagger : ObjId) : Bool :=
+/-- Match a controlled public Dagger, including Dagger attack action cards (CR 2.10). -/
+def controlsDagger (s : GameState) (controller : PlayerId) (dagger : ObjId) (offLink : Bool) : Bool :=
   ((activationArenaZones s).flatMap s.zone).contains dagger &&
     (s.obj? dagger).any (fun obj => !obj.faceDown) &&
     (s.characteristics dagger).any (fun value =>
-      value.controller == controller && value.types.contains .weapon && value.subtypes.contains .dagger) &&
-    !(s.combat.bind CombatChain.activeLink?).any (fun link =>
-      link.attack == some dagger || link.attackSource == some dagger || link.defending.contains dagger)
+      value.controller == controller && value.subtypes.contains .dagger) &&
+    (!offLink || !(s.combat.bind CombatChain.activeLink?).any (fun link =>
+      link.attack == some dagger || link.attackSource == some dagger || link.defending.contains dagger))
+
+/-- Check for a controlled public Dagger off the active chain link. -/
+def canFlickDagger (s : GameState) (controller : PlayerId) (dagger : ObjId) : Bool :=
+  controlsDagger s controller dagger true
 
 /-- Propose physical damage from the exact dagger and destroy it after the outcome. -/
-def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId) :
+def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId)
+    (offLink : Bool) :
     GameState × List Event × List Frame :=
   match dagger with
   | none => (s, [], [])
   | some id =>
-    if !canFlickDagger s controller id then (s, [], [])
+    if !controlsDagger s controller id offLink then (s, [], [])
     else if !s.turnOrder.contains target then
       let destroyed := destroyManyObjs s [id]
       (destroyed.1, destroyed.2, [])
@@ -3450,8 +3455,8 @@ def flickDagger (s : GameState) (controller : PlayerId) (dagger : Option ObjId) 
         (dealt.1, dealt.2, [])
 
 private theorem flickDagger_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId) :
-    let next := (flickDagger s controller dagger target).1
+    (controller : PlayerId) (dagger : Option ObjId) (target : PlayerId) (offLink : Bool) :
+    let next := (flickDagger s controller dagger target offLink).1
     next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧
       next.playRollback = s.playRollback := by
   cases dagger with
@@ -3468,8 +3473,8 @@ private theorem flickDagger_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
             (some (controller, id)) (daggerFlick := true)
 
 private theorem flickDagger_ttr (s : GameState) (controller : PlayerId) (dagger : Option ObjId)
-    (target : PlayerId) :
-    let next := (flickDagger s controller dagger target).1
+    (target : PlayerId) (offLink : Bool) :
+    let next := (flickDagger s controller dagger target offLink).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   cases dagger with
   | none => exact ⟨rfl, rfl, id⟩
@@ -4056,8 +4061,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let follow := found.toList.map fun card =>
       Frame.run ctrl src false env [.prim (.moveCard (.declared card) .hand .top false)]
     (checkHeroDefeat paid, events, follow)
-  | .flickDagger dagger target =>
-    let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
+  | .flickDagger dagger target offLink =>
+    let (next, events, frames) := flickDagger s ctrl (evalObjRef src dagger)
+      (evalPlayerRef s ctrl target) offLink
     (next, events, frames)
   | .substituteAttack attack payment =>
     let (next, events) := resolveAttackSubstitution s ctrl (evalObjRef src attack) payment
@@ -5742,8 +5748,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     (execPrim s ctrl src env p).1.config = s.config ∧
     (execPrim s ctrl src env p).1.playRollback = s.playRollback := by
   cases p with
-  | flickDagger dagger target =>
-    exact flickDagger_inv hwf hok ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
+  | flickDagger dagger target offLink =>
+    exact flickDagger_inv hwf hok ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target) offLink
   | substituteAttack attack payment =>
     exact resolveAttackSubstitution_inv hwf hok ctrl (evalObjRef src attack) payment
   | banishNamedOpposingGraveyardCards name =>
@@ -6735,8 +6741,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (execPrim s ctrl src env p).1.tournament = s.tournament ∧
     ((execPrim s ctrl src env p).1.result = none → s.result = none) := by
   cases p with
-  | flickDagger dagger target =>
-    exact flickDagger_ttr s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
+  | flickDagger dagger target offLink =>
+    exact flickDagger_ttr s ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target) offLink
   | substituteAttack attack payment =>
     obtain ⟨turn, tournament, result⟩ :=
       resolveAttackSubstitution_ttr s ctrl (evalObjRef src attack) payment

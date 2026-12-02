@@ -62,6 +62,8 @@ structure PendingTrigger where
   attackTarget : Option (TargetSpec × ObjId) := none
   /-- A trigger whose target slot allows zero or one public attack. -/
   optionalAttackTarget : Option TargetSpec := none
+  /-- Whether a required Dagger target must be off the active link. -/
+  daggerTarget : Option Bool := none
 deriving DecidableEq, Repr
 
 /-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/
@@ -93,6 +95,9 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
     .prim (.lockEquipmentActivations (.declared id))
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
+  | .seq (.cons (.may (.prim (.flickDagger (.slot 0) target offLink)) .nop)
+      (.cons (.prim (.destroy (.slot 0))) .nil)), some id, _ =>
+    .seqL [.may (.prim (.flickDagger (.declared id) target offLink)) .nop, .prim (.destroy (.declared id))]
   | .unlessPayResources payer cost (.grant (.obj (.slot 0)) mod dur), _, some (_, target) =>
     .unlessPayResources payer cost (.grant (.paidAttack target) mod dur)
   | _, _, _ => (hero.bind t.effect.bindHeroTarget).getD t.effect

@@ -832,6 +832,12 @@ private theorem HiddenEquiv.livingCardChoices_eq {p : PlayerId} {s1 s2 : GameSta
   unfold livingCardChoices
   simp only [h.playerCount, hpermanent, hchain, hhero, hobj, hlife, hpermanentLife]
 
+private theorem HiddenEquiv.controlsDagger_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : controlsDagger s1 = controlsDagger s2 := by
+  funext player id offLink
+  have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
+  simp only [controlsDagger, h.arenaContents_eq, ho, h.characteristics_eq, h.combat]
+
 private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (t : PendingTrigger) :
     t.targetChoices s1 = t.targetChoices s2 := by
@@ -849,10 +855,12 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
   split
   · simp only [h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq] <;> rfl
   · split
-    · rw [haura]
-    · rw [h.arenaContents_eq, htarget]
-    · rw [h.livingCardChoices_eq]
-    · rw [h.turnOrder, h.heroTargetObject_eq]
+    · rw [h.arenaContents_eq, h.controlsDagger_eq]
+    · split
+      · rw [haura]
+      · rw [h.arenaContents_eq, htarget]
+      · rw [h.livingCardChoices_eq]
+      · rw [h.turnOrder, h.heroTargetObject_eq]
 
 private theorem HiddenEquiv.activeAttackPrintedAbilities_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : activeAttackPrintedAbilities s1 = activeAttackPrintedAbilities s2 := by
@@ -1206,10 +1214,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [matchesActivationTarget, hrepeated,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
+      h.controlsDagger_eq,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
       h.attacksAboveBasePower]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
-    simp only [canFlickDagger, h.arenaContents_eq, hobjects, h.characteristics_eq, h.combat]
+    simp only [canFlickDagger, h.controlsDagger_eq]
   have hflick (specs : TargetSpec × TargetSpec) (first second : Option ObjId) :
       activationFlickResolution? s1 p specs first second =
         activationFlickResolution? s2 p specs first second := by

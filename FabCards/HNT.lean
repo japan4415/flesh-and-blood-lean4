@@ -764,8 +764,85 @@ def HNT_152_R : CardDef :=
       .static_ (some .attackingMarkedHero) .self_ (.addPower (.const 2)) ]
     with status := .full }
 
+/-- Declare a controlled Dagger, optionally deal damage with it, then destroy it. -/
+def daggerStrikeTrigger (event : Trigger) (condition : Option Condition) : Ability :=
+  .triggered event false none condition {
+    targets := [{ kind := .dagger .controller false }]
+    body := .seqL [.may (.prim (.flickDagger (.slot 0) .defendingHero false)) .nop,
+      .prim (.destroy (.slot 0))] }
+
+/-- Bite, red. -/
+def HNT_017_R : CardDef :=
+  { WTR.draftCard HNT_017_R_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
+
+/-- Bite, yellow. -/
+def HNT_018_Y : CardDef :=
+  { WTR.draftCard HNT_018_Y_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
+
+/-- Bite, blue. -/
+def HNT_019_B : CardDef :=
+  { WTR.draftCard HNT_019_B_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
+
+/-- Silver Talons, red. -/
+def HNT_080_R : CardDef :=
+  { WTR.draftCard HNT_080_R_meta [daggerStrikeTrigger .onAttackHero (some (.activeDefenderSupertype (.talent .draconic)))] with status := .full }
+
+/-- Silver Talons, yellow. -/
+def HNT_081_Y : CardDef :=
+  { WTR.draftCard HNT_081_Y_meta [daggerStrikeTrigger .onAttackHero (some (.activeDefenderSupertype (.talent .draconic)))] with status := .full }
+
+/-- Silver Talons, blue. -/
+def HNT_082_B : CardDef :=
+  { WTR.draftCard HNT_082_B_meta [daggerStrikeTrigger .onAttackHero (some (.activeDefenderSupertype (.talent .draconic)))] with status := .full }
+
+/-- Throw Yourself at Them, red. -/
+def HNT_188_R : CardDef :=
+  { WTR.draftCard HNT_188_R_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
+
+/-- Throw Yourself at Them, yellow. -/
+def HNT_189_Y : CardDef :=
+  { WTR.draftCard HNT_189_Y_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
+
+/-- Throw Yourself at Them, blue. -/
+def HNT_190_B : CardDef :=
+  { WTR.draftCard HNT_190_B_meta [daggerStrikeTrigger .onAttackHero none] with status := .full }
+
+
+/-- Burning Blade Dance gains Go Again and flicks a Dagger on a hit at two Draconic links. -/
+def HNT_064_R : CardDef :=
+  let threshold := some (Condition.controlledChainLinksGe (.talent .draconic) 2)
+  { WTR.draftCard HNT_064_R_meta [
+    .static_ threshold .self_ (.grantKeyword .goAgain), daggerStrikeTrigger .onHitHero threshold
+    ] with status := .full }
+
+/-- A stance gives each Dagger attack the specified bonus after the controller's next start phase. -/
+def daggerStance (base : CardDef) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.triggered .onStartOfTurn false none none { body := .seqL [
+    .prim (.destroy .self_),
+    .grant (.liveAttacks { subtypes := [.dagger] } true) modifier .thisTurn ] }]
+
+/-- Agility Stance gives Dagger attacks Go Again. -/
+def HNT_125_Y : CardDef :=
+  { daggerStance HNT_125_Y_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Power Stance adds one power to Dagger attacks. -/
+def HNT_127_B : CardDef :=
+  { daggerStance HNT_127_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Wrath of Retribution lowers its own play cost and improves controlled Daggers for the chain. -/
+def HNT_061_R : CardDef :=
+  let weapons : CardFilter := { CardFilter.weaponAttack with subtypes := [.dagger] }
+  let daggers : CardFilter := { subtypes := [.dagger] }
+  { WTR.draftCard HNT_061_R_meta [
+    .static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1)),
+    .triggered .onAttack false none none { body := .seqL [
+      .grant (.allMatching .controller daggers) (.addPower (.const 1)) .thisCombatChain,
+      .grant (.allAttacks weapons) (.modifyCost (-1)) .thisCombatChain ] } ] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_017_R, HNT_018_Y, HNT_019_B, HNT_061_R, HNT_064_R, HNT_080_R, HNT_081_Y, HNT_082_B,
+  HNT_125_Y, HNT_127_B, HNT_188_R, HNT_189_Y, HNT_190_B,
   HNT_032_R, HNT_033_Y, HNT_034_B, HNT_179_R, HNT_180_Y, HNT_181_B, HNT_182_R, HNT_183_Y, HNT_184_B, HNT_134_R, HNT_135_Y, HNT_136_B, HNT_137_R, HNT_138_Y, HNT_139_B, HNT_241_R, HNT_242_Y, HNT_243_B, HNT_152_R,
   HNT_199_R, HNT_200_Y, HNT_201_B,
   HNT_176_R, HNT_177_Y, HNT_178_B,

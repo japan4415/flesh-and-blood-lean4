@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,475 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,462 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -695,9 +695,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_014_Y` | HNT014 | Take Up the Mantle | `todo` |
 | `HNT_015_R` | HNT015 | Tarantula Toxin | `todo` |
 | `HNT_016_B` | HNT016 | Anaphylactic Shock | `todo` |
-| `HNT_017_R` | HNT017 | Bite | `todo` |
-| `HNT_018_Y` | HNT018 | Bite | `todo` |
-| `HNT_019_B` | HNT019 | Bite | `todo` |
 | `HNT_030_R` | HNT030 | Defang the Dragon | `todo` |
 | `HNT_031_R` | HNT031 | Extinguish the Flames | `todo` |
 | `HNT_051_R` | HNT051 | Two Sides to the Blade | `todo` |
@@ -707,15 +704,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_056` | HNT056 | Kunai of Retribution | `todo` |
 | `HNT_057_R` | HNT057 | Blood Runs Deep | `todo` |
 | `HNT_058_R` | HNT058 | Ignite | `todo` |
-| `HNT_061_R` | HNT061 | Wrath of Retribution | `todo` |
-| `HNT_064_R` | HNT064 | Burning Blade Dance | `todo` |
 | `HNT_072_R` | HNT072 | Devotion Never Dies | `todo` |
 | `HNT_073_B` | HNT073 | Prowess of Agility | `todo` |
 | `HNT_075_R` | HNT075 | Art of the Dragon: Fire | `todo` |
 | `HNT_076_R` | HNT076 | Art of the Dragon: Scale | `todo` |
-| `HNT_080_R` | HNT080 | Silver Talons | `todo` |
-| `HNT_081_Y` | HNT081 | Silver Talons | `todo` |
-| `HNT_082_B` | HNT082 | Silver Talons | `todo` |
 | `HNT_098` | HNT098 | Fang, Dracai of Blades | `todo` |
 | `HNT_099` | HNT099 | Fang | `todo` |
 | `HNT_100` | HNT100 | Obsidian Fire Vein | `todo` |
@@ -725,9 +717,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_115` | HNT115 | Kabuto of Imperial Authority | `todo` |
 | `HNT_117_B` | HNT117 | Provoke | `todo` |
 | `HNT_118_Y` | HNT118 | Sharpened Senses | `todo` |
-| `HNT_125_Y` | HNT125 | Agility Stance | `todo` |
 | `HNT_126_R` | HNT126 | Flurry Stance | `todo` |
-| `HNT_127_B` | HNT127 | Power Stance | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
 | `HNT_144` | HNT144 | Vow of Vengeance | `todo` |
 | `HNT_145` | HNT145 | Heart of Vengeance | `todo` |
@@ -752,9 +742,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_185_R` | HNT185 | Poisoned Blade | `todo` |
 | `HNT_186_Y` | HNT186 | Poisoned Blade | `todo` |
 | `HNT_187_B` | HNT187 | Poisoned Blade | `todo` |
-| `HNT_188_R` | HNT188 | Throw Yourself at Them | `todo` |
-| `HNT_189_Y` | HNT189 | Throw Yourself at Them | `todo` |
-| `HNT_190_B` | HNT190 | Throw Yourself at Them | `todo` |
 | `HNT_191_R` | HNT191 | Lair of the Spider | `todo` |
 | `HNT_196` | HNT196 | Starting Point | `todo` |
 | `HNT_197_Y` | HNT197 | Perforate | `todo` |

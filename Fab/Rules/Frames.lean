@@ -1512,6 +1512,9 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     let attacks := ((s.zone .stack ++ s.zone .combatChain).filter
       (matchesAttackOnChainOrQueue s · spec.filter)).eraseDups
     (none, none) :: attacks.map (fun attack => (none, some attack))
+  else if let some offLink := t.daggerTarget then
+    ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
+      fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTargetOpposingOnly with
   | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id)
   | none, some (p, counter), _ =>
@@ -1574,6 +1577,17 @@ def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
     if spec == { kind := .attackOnChainOrQueue, filter := spec.filter, minCount := 0 } then some spec else none
   | _ => none
 
+/-- Check the Dagger declaration for an optional flick followed by mandatory destruction. -/
+def daggerTriggerTarget? (effect : EffectDef) : Option Bool := do
+  let [{ kind := .dagger .controller offLink, minCount := 1, maxCount := some 1, filter := filter }] :=
+    effect.targets | none
+  if filter != .any then none else
+    match effect.body with
+    | .seq (.cons (.may (.prim (.flickDagger (.slot 0) _ restrict)) .nop)
+        (.cons (.prim (.destroy (.slot 0))) .nil)) =>
+      if restrict == offLink then some offLink else none
+    | _ => none
+
 /-- Recognize a single equipment target and its optional counter requirement. -/
 def equipmentTriggerCounter? (effect : EffectDef) : Option (Option CounterKind) := do
   let [spec] := effect.targets | none
@@ -1599,7 +1613,7 @@ def auraTriggerFilter? (effect : EffectDef) : Option CardFilter := do
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerRestriction? effect).isSome || (attackTriggerSpec? effect).isSome ||
-    anyEquipmentTrigger effect ||
+    anyEquipmentTrigger effect || (daggerTriggerTarget? effect).isSome ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
@@ -1638,6 +1652,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           auraTarget := (auraTriggerFilter? eff).bind fun filter => damageRecipient.map (·, filter)
           attackTarget := target
           optionalAttackTarget := spec.filter (·.minCount == 0)
+          daggerTarget := daggerTriggerTarget? eff
           livingTargetOpposingOnly := livingTriggerRestriction? eff }, once)
       else none
     | _ => none
@@ -2339,6 +2354,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishNamedDeckTop .defendingHero token name) =>
     .prim (.banishNamedDeckTop (.seated p) token name)
   | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.flickDagger dagger .defendingHero offLink) => .prim (.flickDagger dagger (.seated p) offLink)
   | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))
   | .prim (.createToken .defendingHero token count counters) =>
     .prim (.createToken (.seated p) token count counters)
@@ -4054,6 +4070,8 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
     ((activationArenaZones s).flatMap s.zone).contains id &&
       matchesFace .weapon none (some (evalPlayerRef s p holder))
   | .anyWeapon => ((activationArenaZones s).flatMap s.zone).contains id && matchesFace .weapon none
+  | .dagger who offLink =>
+    spec.filter == .any && controlsDagger s (evalPlayerRef s p who) id offLink
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
   | .heroWithRepeatedCardPlay =>
@@ -4069,7 +4087,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
 def activationFlickTargets? (effect : EffectDef) : Option (TargetSpec × TargetSpec) :=
   match effect.targets with
   | [weapon, hero] =>
-    if weapon.kind == .weapon .controller && weapon.minCount == 1 && weapon.maxCount == some 1 &&
+    if weapon.kind == .dagger .controller true && weapon.minCount == 1 && weapon.maxCount == some 1 &&
        hero.kind == .hero && hero.minCount == 1 && hero.maxCount == some 1 &&
        effect.body == .prim (.flickDagger (.slot 0) (.ownerOfSlot 1)) then some (weapon, hero)
     else none
@@ -4749,7 +4767,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         let controller := plan.payment.cureController.getD p
         .choosePermanentCost p layerId false none plan.cost count (permanentDestructionChoices s controller filter) []
   let additionalTargets := match plan.body with
-    | .prim (.flickDagger _ (.seated target)) => [Event.targetedHero layerId target]
+    | .prim (.flickDagger _ (.seated target) _) => [Event.targetedHero layerId target]
     | _ => []
   some ({ stacked with
     layerMeta := stacked.layerMeta.insert layerId.n info
@@ -4758,6 +4776,9 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     additionalTargets ++ plan.target.toList.flatMap (fun (spec, id) =>
       match spec.kind with
       | .weapon _ | .anyWeapon => [.targetedWeapon layerId id]
+      | .dagger .. =>
+        if (s.characteristics id).any (·.types.contains .weapon) then [.targetedWeapon layerId id]
+        else [.targetedAttack layerId id]
       | .hero | .opposingHero => (activationHeroTarget? s id).toList.map (.targetedHero layerId)
       | .cardInZone .controller .banished => [.targetedBanishedAction layerId id]
       | .cardInZone .controller .graveyard => [.targetedGraveyardCard layerId id]
@@ -5283,6 +5304,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       triggerAura := trig.auraTarget.bind fun (player, filter) => equipment.map (player, filter, ·)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
         equipment.map (fun target => (player, target, counter))
+      triggerDagger := trig.daggerTarget.bind fun offLink => equipment.map (·, offLink)
       triggerGraveyard := trig.graveyardTargets.map fun (_, filter) => (filter, graveyard)
       triggerAttackTarget := selectedAttack }
   let s2 := { s1 with pendingTriggers := remTrigs, layerMeta := s1.layerMeta.insert lid.n info }
@@ -5290,6 +5312,9 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     | some (target, _) => [Event.targetedLivingCard lid target]
     | none => if trig.optionalAttackTarget.isSome then []
       else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
+      else if trig.daggerTarget.isSome then equipment.toList.map fun id =>
+        if (s.characteristics id).any (·.types.contains .weapon) then .targetedWeapon lid id
+        else .targetedAttack lid id
       else (equipment.map (.targetedEquipment lid)).toList
   let events := (hero.map (.targetedHero lid)).toList ++ objectEvent ++ graveyard.map (.targetedGraveyardCard lid) ++
     (selectedAttack.map (fun (_, target) => Event.targetedAttack lid target)).toList
@@ -6442,6 +6467,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               !(info.triggerAura.all fun (player, filter, target) => (triggerAuraChoices s player filter).contains target) ||
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||
+              !(info.triggerDagger.all fun (target, offLink) =>
+                controlsDagger s info.controller target offLink) ||
               !(info.triggerAttackTarget.all fun (spec, target) =>
                 if spec.kind == .attackOnChainOrQueue then matchesAttackOnChainOrQueue s target spec.filter
                 else (s.combat.bind CombatChain.activeLink?).any

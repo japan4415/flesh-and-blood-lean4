@@ -83,7 +83,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
 
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
 def TargetKind.wfBool (numSlots : Nat) : TargetKind → Bool
-  | .weapon p => p.wfBool numSlots
+  | .weapon p | .dagger p _ => p.wfBool numSlots
   | .equipment p | .equipmentWithCounter p _ | .aura p | .permanent p => p.wfBool numSlots
   | .cardInZone p _ => p.wfBool numSlots
   | _ => true
@@ -199,7 +199,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .privateCardMove _ => true
   | .payUsurp _ => false
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
-  | .flickDagger dagger target => dagger.wfBool numSlots env && target.wfBool numSlots
+  | .flickDagger dagger target _ => dagger.wfBool numSlots env && target.wfBool numSlots
   | .permitBanishedAction target | .banishCardToPlay target => target.wfBool numSlots env
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
