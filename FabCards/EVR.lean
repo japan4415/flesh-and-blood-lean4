@@ -776,9 +776,29 @@ def EVR_020 : CardDef :=
     .triggered .onDrawFromActionCard false none none { body := .prim (.createToken .controller WTR.WTR_075.id 1) } ]
     with status := .full }
 
+/-- Amulet of Echoes makes a hero discard after repeated card names have been played. -/
+def EVR_177_B : CardDef :=
+  { WTR.draftCard EVR_177_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .heroWithRepeatedCardPlay }]
+      body := .prim (.discardChoice (.ownerOfSlot 0) .any (.const 2)) } ] with status := .full }
+
+/-- Amulet of Oblation grants a replacement for the next graveyard move of the target card. -/
+def EVR_181_B : CardDef :=
+  { WTR.draftCard EVR_181_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .cardEnteredGraveyardThisTurn) false {
+      targets := [{ kind := .attackAction }]
+      body := .grant (.obj (.slot 0)) .putOnDeckBottomInsteadOfGraveyard .thisTurn } ] with status := .full }
+
+/-- Talisman of Cremation names a card when its controller pays to play from their banished zone. -/
+def EVR_189_B : CardDef :=
+  { WTR.draftCard EVR_189_B_meta [.triggered .onPlayCardFromBanished false none none {
+    body := .seqL [.prim (.destroy .self_), .prim (.banishNamedOpposingGraveyardCards none)] }] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_177_B, EVR_181_B, EVR_189_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
   EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
   EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,
