@@ -2191,7 +2191,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     have hp0 : (resetAlliesLife s).physIds = s.physIds := resetAlliesLife_physIds s
     let skip := (resetAlliesLife s).untapForbidden
     have hperm : (untapPlayer (resetAlliesLife s) tp skip).physIds.Perm s.physIds := by
-      rw [untapPlayer_physIds, hp0]
+      rw [untapPlayer_physIds (resetAlliesLife s) tp skip, hp0]
     exact ⟨GameState.WF.congr (untapPlayer_wf hwf0 tp skip) rfl rfl rfl rfl,
            GameState.OwnerOk.congr (untapPlayer_ownerOk hok0 tp skip) rfl rfl,
            GameState.RollbackOk.preserve hrb rfl rfl hperm,
