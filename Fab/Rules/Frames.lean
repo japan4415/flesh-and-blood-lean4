@@ -671,7 +671,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
     (mode : MeldMode := .left) : Bool :=
   let fromHand := id ∈ s.zone (.player p .hand)
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
-  if fromHand || fromArsenal || canPlayFromBanished s p id then
+  if !s.isFrozen id && (fromHand || fromArsenal || canPlayFromBanished s p id) then
     match s.baseCardDefOf? id with
     | none => false
     | some registered =>
@@ -4091,7 +4091,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     (fun z => (s.zone z).contains source))
   let fromHand := origin == .player p .hand
   let obj ← s.obj? source
-  if obj.owner.n ≥ s.playerCount || obj.faceDown then none else
+  if obj.owner.n ≥ s.playerCount || obj.faceDown || s.isFrozen source then none else
   let terms ← (do
     let chars ← s.characteristics source
     let (ability, extraUse) ← (activationOptions s source)[index]?

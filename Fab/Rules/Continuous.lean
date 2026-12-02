@@ -192,6 +192,8 @@ inductive EffectOp where
   | cantGainLife
   /-- Player restriction checked when announcing a play from their banished zone. -/
   | cantPlayFromBanished
+  /-- The object cannot be played or have its abilities activated (CR 8.5.34). -/
+  | freeze
   /-- Player restriction removes and prohibits Go Again during the affected action phase. -/
   | cantGainGoAgain
   /-- Prevent power increases on attack action cards controlled by the affected player. -/
@@ -301,7 +303,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
@@ -321,7 +323,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .discountPlayAttackingInfectedHero _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
-  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .cantGainAttackActionPower
+  | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
   | .denyAttackKeyword _
   | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
@@ -378,7 +380,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _

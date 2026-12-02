@@ -588,6 +588,16 @@ inductive BanishedAttackBonus where
   | resourceDiscount (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- Zones and permanent types that a freeze choice can include. -/
+inductive FreezeChoices where
+  /-- One card in the indicated hero's arsenal. -/
+  | arsenal
+  /-- One living Ally controlled by the indicated hero. -/
+  | ally
+  /-- One arsenal card or one controlled Ally, chosen as a single effect. -/
+  | arsenalOrAlly
+deriving DecidableEq, Repr
+
 /-- Rewards checked independently against a card actually put into soul. -/
 structure SoulEntryReward where
   /-- Draw a card when the moved card matches this filter. -/
@@ -797,6 +807,14 @@ inductive Prim where
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
       (keywordOnRecovery : Option KeywordInst := none)
+  /-- Freeze the specified hero and the equipment they control until the caster's next turn. -/
+  | freezeHeroAndEquipment (p : PlayerRef)
+  /-- Choose a card to freeze until the effect controller's next turn (CR 8.5.34). -/
+  | freezeChosenCard (p : PlayerRef) (choices : FreezeChoices) (mayDecline : Bool := false)
+  /-- Resolve a freeze against the exact object chosen by the effect's controller. -/
+  | freezeChosenObject (id : ObjId)
+  /-- Choose one hero and optionally freeze one arsenal card and one Ally of theirs. -/
+  | chooseHeroToFreeze
   /-- Each other living hero puts a matching graveyard card on the bottom of their deck. -/
   | bottomGraveyardCardForEachOtherHero (filter : CardFilter)
   /-- Order live targets of this play on top of the controller's deck. -/
@@ -1496,6 +1514,10 @@ where
     if index == slot then some (.gainLife (.seated hero) amount) else none
   | .draw (.ownerOfSlot index) amount =>
     if index == slot then some (.draw (.seated hero) amount) else none
+  | .freezeHeroAndEquipment (.ownerOfSlot index) =>
+    if index == slot then some (.freezeHeroAndEquipment (.seated hero)) else none
+  | .freezeChosenCard (.ownerOfSlot index) choices mayDecline =>
+    if index == slot then some (.freezeChosenCard (.seated hero) choices mayDecline) else none
   | .loseLife (.ownerOfSlot index) amount =>
     if index == slot then some (.loseLife (.seated hero) amount) else none
   | .discardChoice (.ownerOfSlot index) filter amount =>
