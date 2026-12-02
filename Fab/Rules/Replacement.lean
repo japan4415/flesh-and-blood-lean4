@@ -101,6 +101,8 @@ structure ReplacementEffect where
   action : ReplacementAction
   /-- Whether the affected player may decline this effect; Ward is always mandatory (CR 8.3.21). -/
   optional : Bool := false
+  /-- For a source-specific shield, the exact card whose damage it can prevent. -/
+  onlyDamageSource : Option ObjId := none
 deriving DecidableEq, Repr
 
 /-- Whether `e` is mandatory; Ward is always mandatory even if `optional` were set (CR 8.3.21). -/

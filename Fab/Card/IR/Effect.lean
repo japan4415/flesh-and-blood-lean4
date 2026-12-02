@@ -882,6 +882,9 @@ inductive Prim where
       (onlyKind : Option DamageKind := none)
   /-- Prevent up to `n` damage from the next single event this turn (CR 6.4.10i). -/
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
+  /-- Select a source at resolution and shield the recipient against its damage this turn. -/
+  | shieldDamageFromChosenSource (recipient : PlayerRef) (amount : Nat)
+      (offerLifeToLowest : Bool := false) (selected : Option ObjId := none)
   /-- Prevent all damage from the next damage event to this hero this turn. -/
   | preventAllDamageOnce (p : PlayerRef)
   /-- Each action card the hero plays through the end of their next turn triggers life loss. -/
@@ -1434,6 +1437,8 @@ where
   bindPrimitive : Prim → Option Prim
   | .revealHandSubset (.ownerOfSlot index) count allOffTurn followUp =>
     if index == slot then some (.revealHandSubset (.seated hero) count allOffTurn followUp) else none
+  | .shieldDamageFromChosenSource (.ownerOfSlot index) amount life selected =>
+    if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
   | .lookAtHand (.ownerOfSlot index) =>
