@@ -340,10 +340,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     decide (minimum ≤ s.countMatchingEquippedCards ctrl filter)
   | .controlsOtherPermanent filter => s.visibleControlledPermanentCount ctrl filter (some src) > 0
   | .publicBanishedSupertypeCountGe supertype minimum =>
-    let count := (s.zone (.player ctrl .banished)).countP fun id =>
-      (s.obj? id).any (fun object => object.kind.isCard && !object.faceDown) &&
-        (s.characteristics id).any (·.supertypes.contains supertype)
-    minimum ≤ count
+    minimum ≤ s.publicBanishedSupertypeCount ctrl supertype
   | .zoneCountGe p zr f n =>
     let target := evalPlayerRef s ctrl p
     n ≤ countMatchingInZone s target zr f

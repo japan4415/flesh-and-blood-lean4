@@ -380,6 +380,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   visibleZones : ∀ z : Zone, z.isSecretTo p = false → s1.zone z = s2.zone z
   /-- Same public cards in each arsenal, even though the zone may contain private cards. -/
   faceUpArsenal : ∀ owner, faceUpArsenalContents s1 owner = faceUpArsenalContents s2 owner
+  /-- Same public face-up cards in each hero's banished zone. -/
+  faceUpBanished : ∀ owner, s1.faceUpBanishedContents owner = s2.faceUpBanishedContents owner
   /-- Same deck length for `p` (deck order/contents remain completely secret!). -/
   ownDeckLen : (s1.zone (.player p .deck)).length = (s2.zone (.player p .deck)).length
 
@@ -546,6 +548,14 @@ private theorem HiddenEquiv.installedArenaContents_eq {p : PlayerId} {s1 s2 : Ga
   | nil => rfl
   | cons z zs ih =>
     simp only [List.flatMap_cons, hvisible z (by simp), ih (fun a ha => hvisible a (by simp [ha]))]
+
+private theorem HiddenEquiv.publicBanishedSupertypeCount_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.publicBanishedSupertypeCount = s2.publicBanishedSupertypeCount := by
+  funext player supertype
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  simp only [GameState.publicBanishedSupertypeCount, h.faceUpBanished,
+    hobj, hface, h.activeEffects]
 
 private theorem HiddenEquiv.controlledChainLinkCount_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.controlledChainLinkCount = s2.controlledChainLinkCount := by
@@ -715,7 +725,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
       simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
-        hcontrolled, h.controlledChainLinkCount_eq,
+        hcontrolled, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
@@ -1234,6 +1244,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | sourceInBanished => simp only [activationConditionMet, hbanished]
       | playedColorThisTurn color => simp only [activationConditionMet, evalCondition, h.cardColorsPlayedThisTurn]
       | playedSupertypeThisTurn supertype => simp only [activationConditionMet, h.supertypesPlayedThisTurn]
+      | publicBanishedSupertypeCountGe supertype minimum =>
+        simp only [activationConditionMet, h.publicBanishedSupertypeCount_eq]
       | opposingTurn => simp only [activationConditionMet, evalCondition, h.active]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
@@ -1719,6 +1731,10 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold faceUpArsenalContents GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .deck from by
           intro he; cases he) l] <;> rfl,
+      faceUpBanished := fun owner => by
+        unfold GameState.faceUpBanishedContents GameState.reorder
+        rw [GameState.zone_setZone_ne s (show Zone.player owner .banished ≠ .player q .deck from by
+          intro he; cases he) l] <;> rfl,
       ownDeckLen := by
         by_cases hqp : p = q
         · subst hqp
@@ -1824,6 +1840,10 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       faceUpArsenal := fun owner => by
         unfold faceUpArsenalContents
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .hand from by
+          intro he; cases he) l] <;> rfl,
+      faceUpBanished := fun owner => by
+        unfold GameState.faceUpBanishedContents
+        rw [GameState.zone_setZone_ne s (show Zone.player owner .banished ≠ .player q .hand from by
           intro he; cases he) l] <;> rfl,
       ownDeckLen := by
         have hnez : Zone.player p .deck ≠ Zone.player q .hand := by intro he; cases he
