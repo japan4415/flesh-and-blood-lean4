@@ -120,6 +120,32 @@ private theorem finishBoostedPlay_pending (s : GameState) (p : PlayerId) (layerI
   dsimp only [Prod.fst]
   apply finishPaidPlay_pending
 
+private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
+    {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
+    (pool : AssetPool) (h : cardSelectionPayment? s p layerId fromArsenal modeIdx = none) :
+    cardSelectionPayment? (s.setPool p pool) p layerId fromArsenal modeIdx = none := by
+  unfold cardSelectionPayment? at h ⊢
+  rw [show (s.setPool p pool).fusionRequirementForPlay layerId = s.fusionRequirementForPlay layerId from rfl,
+    show (s.setPool p pool).optionalPowerRevealForPlay layerId = s.optionalPowerRevealForPlay layerId from rfl,
+    show (s.setPool p pool).handBanishAlternativeForPlay layerId = s.handBanishAlternativeForPlay layerId from rfl,
+    show (s.setPool p pool).cardDefOf? layerId = s.cardDefOf? layerId from rfl]
+  cases hfuse : s.fusionRequirementForPlay layerId with
+  | some _ => simp [hfuse] at h
+  | none =>
+    cases hpower : s.optionalPowerRevealForPlay layerId with
+    | some payment =>
+      obtain ⟨filter, minimum⟩ := payment
+      simp [hfuse, hpower] at h
+    | none =>
+      cases hhand : s.handBanishAlternativeForPlay layerId with
+      | true => simp [hfuse, hpower, hhand] at h
+      | false =>
+        cases hbanish : (s.cardDefOf? layerId).bind selectedBanishPlayCost? with
+        | some payment =>
+          obtain ⟨fromSoul, count⟩ := payment
+          simp [hfuse, hpower, hhand, hbanish] at h
+        | none => rfl
+
 set_option maxHeartbeats 2600000 in
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`
 and card payment has no remaining choice or discard to pay,
@@ -171,8 +197,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
       some (s.setPool p pool') from hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
     exact husurp
-  have hselectionPaid : cardSelectionPayment? (s.setPool p pool') p layerId fromArsenal modeIdx = none :=
-    hselection
+  have hselectionPaid := noCardSelection_after_setPool pool' hselection
   simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hselectionPaid, ↓reduceIte]
   have hpriority (empty : Bool) :
       (if empty then [] else [Frame.flushTriggers]) ++ (.priority p 0 :: rest) =
