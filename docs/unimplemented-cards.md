@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,325 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,323 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -107,11 +107,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_003_R` | DYN003 | Dust from the Red Desert | `todo` |
 | `DYN_004_R` | DYN004 | Dust from the Shadow Crypts | `todo` |
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
-| `DYN_028_B` | DYN028 | Buckle | `todo` |
 | `DYN_029_B` | DYN029 | Never Yield | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
-| `DYN_071_R` | DYN071 | Cleave | `todo` |
 | `DYN_072_R` | DYN072 | Ironsong Pride | `todo` |
 | `DYN_088` | DYN088 | Hanabi Blaster | `todo` |
 | `DYN_089` | DYN089 | Galvanic Bender | `todo` |

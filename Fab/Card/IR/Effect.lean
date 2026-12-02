@@ -751,6 +751,20 @@ inductive DeckTopLook where
   | mayBottomBlind
 deriving DecidableEq, Repr
 
+/-- Follow-up effects that use the hit recipient, damage, or both. -/
+inductive AttackHitReward where
+  /-- Create a token for each point of damage dealt. -/
+  | createToken (player : PlayerRef) (token : CardId)
+  /-- Gain life equal to the damage dealt. -/
+  | gainLife (player : PlayerRef)
+  /-- Banish one of the defending hero's top cards per point of damage dealt. -/
+  | banishTopDeck
+  /-- Deal the actual hit damage to an optional different ally of the hit controller. -/
+  | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
+  /-- Destroy equipment with a -1 defense counter controlled by this hero. -/
+  | destroyEquipmentWithDefenseCounter (player : PlayerRef)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -909,10 +923,8 @@ inductive Prim where
   | createTokenForDefendingCards (tokenId : CardId)
   /-- Create tokens proportional to the controller's life gap with a higher-life opponent. -/
   | createTokenForLifeDifference (tokenId : CardId) (multiplier : Nat)
-  /-- Create one token per damage actually dealt by the attack that queued this hit trigger. -/
-  | createTokenForAttackDamage (p : PlayerRef) (tokenId : CardId)
-  /-- Gain life equal to the physical damage of the hit that created this ability. -/
-  | gainLifeForAttackDamage (p : PlayerRef)
+  /-- Resolve a follow-up that observes an actual hit or its damage. -/
+  | attackHitReward (reward : AttackHitReward)
   /-- Destroy object `o` (CR 8.5.5). -/
   | destroy (o : ObjRef)
   /-- Choose and change control of a matching face-up aura, Ally, or item permanent (CR 8.5.35). -/
@@ -1182,8 +1194,6 @@ inductive Prim where
   | wager (attack : ObjRef) (prize : WagerPrize)
   /-- Resolve a wager trigger and apply its prize to the determined winner. -/
   | awardWager (attack : ObjId) (winner other : PlayerId) (prize : WagerPrize)
-  /-- Banish the defender's deck cards equal to the actual damage fixed when the hit trigger queued. -/
-  | banishTopDeckForAttackDamage
   /-- Banish the source attack and all defending cards on its hit link. -/
   | banishAttackAndDefendingCards (link : Option LinkId := none)
   /-- Banish every card still defending on the combat chain. -/
@@ -1278,6 +1288,16 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Create tokens equal to the amount of damage dealt. -/
+abbrev createTokenForAttackDamage (player : PlayerRef) (token : CardId) : Prim :=
+  .attackHitReward (.createToken player token)
+
+/-- Gain life equal to the damage dealt by the hit. -/
+abbrev gainLifeForAttackDamage (player : PlayerRef) : Prim := .attackHitReward (.gainLife player)
+
+/-- Banish the defending hero's top cards equal to the damage dealt by the hit. -/
+abbrev banishTopDeckForAttackDamage : Prim := .attackHitReward .banishTopDeck
 
 /-- Privately look at the top card of the controller's own deck (CR 8.5.11). -/
 abbrev lookAtOwnDeckTop : Prim :=

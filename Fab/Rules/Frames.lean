@@ -2562,7 +2562,7 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
         | .onDealDamageToOpponent => 0 < amount && hero.any (· != chars.controller)
         | _ => false) && condition.all (evalCondition s chars.controller source false)).map fun (trigger, once) =>
         let trigger := match trigger.effect with
-          | .prim (.createTokenForAttackDamage player token) =>
+          | .prim (.attackHitReward (.createToken player token)) =>
             { trigger with effect := .prim (.createToken player token amount) }
           | _ => trigger
         ((hero.map trigger.bindDefendingHero).getD trigger, once)
@@ -2974,6 +2974,16 @@ def chainAttackActionHitTriggers (s : GameState) (link : ChainLink) : List (Pend
           fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
       else []
 
+/-- Capture the recipient and actual damage of the hit at trigger time (CR 6.6.5, 7.5.3). -/
+def bindHitRecipient (link : ChainLink) (trigger : PendingTrigger) : PendingTrigger :=
+  match trigger.effect with
+  | .prim (.attackHitReward (.damageAnotherAlly none)) =>
+    let hit := (link.defender, link.attackRecipient.bind AttackTarget.permanent?, link.damageDealt)
+    { trigger with effect := .prim (.attackHitReward (.damageAnotherAlly (some hit))) }
+  | .prim (.attackHitReward (.destroyEquipmentWithDefenseCounter .defendingHero)) =>
+    { trigger with effect := .prim (.attackHitReward (.destroyEquipmentWithDefenseCounter (.seated link.defender))) }
+  | _ => trigger.bindDefendingHero link.defender
+
 /-- Collect hit triggers on the attacking weapon or Ally, including weapon hit ordinals (CR 6.6.5d). -/
 def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigger × Bool) :=
   match link.attackSource with
@@ -2990,7 +3000,7 @@ def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (
           (trigger == .onHit || (trigger == .onHitHero && link.targetsHero)) &&
             (cond.map (evalCondition s link.attacker source false)).getD true)
         (fun ordinal => ordinal.all (· == count))).map fun (trigger, once) =>
-          (trigger.bindDefendingHero link.defender, once)
+          (bindHitRecipient link trigger, once)
   | none => []
 
 /-- Triggered abilities granted to an attacking card by currently functional arena abilities. -/
@@ -3031,12 +3041,12 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       let trigger := if checkPowerAtResolution then
         { trigger with attackPowerCheck := some (source, linkPowerExceedsBase s link) } else trigger
       match trigger.effect with
-      | .prim (.createTokenForAttackDamage player token) =>
+      | .prim (.attackHitReward (.createToken player token)) =>
         { trigger with effect := .prim (.createToken player token link.damageDealt) }
-      | .prim (.gainLifeForAttackDamage player) =>
+      | .prim (.attackHitReward (.gainLife player)) =>
         let recipient := if player == .defendingHero then .seated link.defender else player
         { trigger with effect := .prim (.gainLife recipient (.const link.damageDealt)) }
-      | .prim .banishTopDeckForAttackDamage =>
+      | .prim (.attackHitReward .banishTopDeck) =>
         { trigger with effect := .prim (.banishTopDeck (.seated link.defender) link.damageDealt false) }
       | .prim (.banishAttackAndDefendingCards none) =>
         { trigger with effect := .prim (.banishAttackAndDefendingCards (some link.linkId)) }
@@ -3047,7 +3057,7 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       | .prim (.sharpen .currentAttack) =>
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }
-      | _ => trigger.bindDefendingHero link.defender
+      | _ => bindHitRecipient link trigger
 
 /-- Collect all delayed observers of this hit and retain observers that can fire again (CR 6.6.3). -/
 def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
