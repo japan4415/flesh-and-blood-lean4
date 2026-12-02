@@ -789,6 +789,8 @@ inductive Prim where
       (destination : CreatedCardDestination)
   /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
+  /-- Make one new token choice per iteration, each as a separate creation event. -/
+  | chooseTokenRepeatedly (tokens : List CardId) (count : NumExpr)
   /-- Create one token under the defending hero's control per live defender on this link. -/
   | createTokenForDefendingCards (tokenId : CardId)
   /-- Create tokens proportional to the controller's life gap with a higher-life opponent. -/
@@ -1347,6 +1349,8 @@ inductive ContinuousMod where
   | mustBeAttackTarget
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
+  /-- Create this many additional copies of each positive aura-token batch. -/
+  | addAuraTokenCreation (amount : Nat)
   /-- For each single die roll by the player, roll an additional die and ignore the lowest. -/
   | extraDieIgnoreLowest
   /-- Increase the arcane damage dealt by the next eligible card played this turn. -/

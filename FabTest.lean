@@ -223,6 +223,7 @@ public import FabTest.RosettaEarthAndThoughtSimulations
 public import FabTest.RosettaArcaneTargetingSimulations
 public import FabTest.FirstStrikeLightningSimulations
 public import FabTest.FirstStrikeWeaponSimulations
+public import FabTest.RosettaEarthAuraSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

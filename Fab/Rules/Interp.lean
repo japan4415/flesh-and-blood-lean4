@@ -100,8 +100,10 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
   match value with
   | .const n => n
-  | .xValue =>
-    Int.ofNat ((source.bind fun id => (s.layerMeta.get? id.n).bind (·.variableResources)).getD 0)
+  | .xValue | .xValuePlus _ =>
+    let declared := (source.bind fun id => (s.layerMeta.get? id.n).bind (·.variableResources)).getD 0
+    let offset := match value with | .xValuePlus offset => offset | _ => 0
+    Int.ofNat (declared + offset)
   | .sourceCounterCount kind =>
     Int.ofNat ((source.map (fun id => effectSourceCounterCount s id kind)).getD 0)
   | .varVal v => lookupVar env v
@@ -807,11 +809,22 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
   let diseaseForbidden := s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .cantCreateDiseaseTokens && !effect.waitsForNextTurn
   if amount == 0 || opponentForbidden || (diseaseForbidden && (s.cards.find? token).any (·.front.hasSubtype .disease)) then 0 else
+    let player := creator.getD p
+    let auraBonus := if (s.cards.find? token).any (·.front.hasSubtype .aura) then
+      (s.zone (.player player .hero)).foldl (fun total id =>
+        if !(s.obj? id).any (!·.faceDown) || !(s.characteristics id).any
+            (fun chars => chars.controller == player && chars.types.contains .hero && !chars.abilitiesLost) then total
+        else (((s.objectFace? id).map (·.abilities)).getD []).foldl (fun total ability =>
+          match ability with
+          | .static_ condition .self_ (.addAuraTokenCreation extra) =>
+            if condition.all (evalCondition s player id false) then total + extra else total
+          | _ => total) total) 0
+      else 0
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
       | .player player, .addTokenCreation id extra =>
         if player == p && id == token && !effect.waitsForNextTurn then total + extra else total
-      | _, _ => total) amount
+      | _, _ => total) (amount + auraBonus)
 
 /-- `createTokens` preserves `WF`. -/
 theorem createTokens_wf (p : PlayerId) (tokId : CardId) :
@@ -4051,6 +4064,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     createTokenBatch s src ctrl target tokId n
+  | .chooseTokenRepeatedly tokens count =>
+    let remaining := clampNonNeg (evalNumExpr s ctrl env count (some src))
+    let choices := tokens.map fun token => Effect.seqL [
+      .prim (.createToken .controller token 1),
+      .prim (.chooseTokenRepeatedly tokens (.const (Int.ofNat (remaining - 1)))) ]
+    let next := if remaining == 0 || choices.isEmpty then [] else [.chooseModal ctrl src false env choices]
+    (s, [], next)
   | .createTokenForDefendingCards token =>
     let frames := (s.combat.bind CombatChain.activeLink?).toList.map fun link =>
       let count := (currentDefendingCards s (some link.linkId)).length
@@ -5495,7 +5515,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src request hwf hok
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
-  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
+  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -6445,7 +6465,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | watchRandomDiscardsForReveal _
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
-  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
+  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>

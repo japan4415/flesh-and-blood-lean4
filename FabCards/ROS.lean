@@ -738,8 +738,54 @@ def ROS_102_Y : CardDef := { secondStrike ROS_102_Y_meta with status := .full }
 /-- Second Strike, blue. -/
 def ROS_103_B : CardDef := { secondStrike ROS_103_B_meta with status := .full }
 
+/-- Florian adds a token to each aura-token batch while the Earth threshold is met. -/
+def florian (base : CardDef) (earth : Nat) : CardDef :=
+  WTR.draftCard base [.static_ (some (.publicBanishedSupertypeCountGe (.talent .earth) earth))
+    .self_ (.addAuraTokenCreation 1)]
+
+/-- Florian, Rotwood Harbinger. -/
+def ROS_001 : CardDef := { florian ROS_001_meta 8 with status := .full }
+
+/-- Young Florian. -/
+def ROS_002 : CardDef := { florian ROS_002_meta 4 with status := .full }
+
+/-- Pay twice X, make X+1 individual token choices, then gain X+1 life. -/
+def ROS_004_B : CardDef :=
+  let times := NumExpr.xValuePlus 1
+  { WTR.draftCard ROS_004_B_meta [] (some { body := .seqL [
+      .prim (.chooseTokenRepeatedly [ARC.runechantToken.id, ELE.ELE_109.id] times),
+      .prim (.gainLife .controller times) ] }) with status := .full }
+
+/-- The Millennium Tree Amps on entry and at the beginning of its controller's action phase. -/
+def ROS_033_R : CardDef :=
+  let amp : EffectDef := { body := .prim (.amp .controller 3) }
+  { WTR.draftCard ROS_033_R_meta [
+      .triggered .onEnterArena false none none amp,
+      .triggered .onStartOfActionPhase false none none amp,
+      ELE.channelMaintenance (.talent .earth) ] with status := .full }
+
+/-- Malefic Incantation spends one verse on the first attack action play each turn. -/
+def maleficIncantation (base : CardDef) (count : Nat) : CardDef :=
+  let verse := CounterKind.named "verse"
+  let aura := WTR.draftCard base [
+    .triggered (.onCountersEmptied verse) false none none { body := .prim (.destroy .self_) },
+    .triggered (.onPlayCard .attackAction) true none none {
+      body := .ifThen (.sourceCounterLt verse 1) .nop (.seqL [
+        .prim (.removeCounter .self_ verse (.const 1)), .prim (.createToken .controller ARC.runechantToken.id 1) ]) }]
+  { aura with front := { aura.front with entryCounters := [(verse, count)] } }
+
+/-- Malefic Incantation, red. -/
+def ROS_130_R : CardDef := { maleficIncantation ROS_130_R_meta 3 with status := .full }
+
+/-- Malefic Incantation, yellow. -/
+def ROS_131_Y : CardDef := { maleficIncantation ROS_131_Y_meta 2 with status := .full }
+
+/-- Malefic Incantation, blue. -/
+def ROS_132_B : CardDef := { maleficIncantation ROS_132_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_001, ROS_002, ROS_004_B, ROS_033_R, ROS_130_R, ROS_131_Y, ROS_132_B,
   ROS_101_R, ROS_102_Y, ROS_103_B,
   ROS_166_B, ROS_167_R, ROS_168_B, ROS_170_R, ROS_171_Y, ROS_172_B,
   ROS_028, ROS_029, ROS_030, ROS_058_R, ROS_059_Y, ROS_060_B, ROS_179_R, ROS_180_Y, ROS_181_B,
