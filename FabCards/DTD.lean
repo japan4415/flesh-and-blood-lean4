@@ -503,8 +503,64 @@ def DTD_070_Y : CardDef := { resoundingCourage DTD_070_Y_meta 2 with status := .
 /-- Resounding Courage, blue. -/
 def DTD_071_B : CardDef := { resoundingCourage DTD_071_B_meta 1 with status := .full }
 
+/-- Eloquence gives the specific non-attack action that triggered it Go Again (CR 8.6.23). -/
+def DTD_233 : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard DTD_233_meta [.triggered (.onPlayCard nonAttack) false none none {
+    body := .seqL [
+      .prim (.destroy .self_), .grant .playedCard (.grantKeyword .goAgain) .thisTurn ] }] with status := .full }
+
+/-- These Shadow actions may be played from banishment and at instant timing after life loss. -/
+def afterLifeLossAction (base : CardDef) (body : Effect) : CardDef :=
+  let card := WTR.draftCard base [.static_ none .self_ .playableFromBanished] (some { body })
+  { card with front := { card.front with instantTiming := some .afterHeroLifeLoss } }
+
+/-- Funeral Moon creates a Runechant. -/
+def DTD_140_R : CardDef :=
+  { afterLifeLossAction DTD_140_R_meta (.prim (.createToken .controller ARC.runechantToken.id 1)) with
+    status := .full }
+
+/-- Requiem for the Damned creates Eloquence. -/
+def DTD_141_R : CardDef :=
+  { afterLifeLossAction DTD_141_R_meta (.prim (.createToken .controller DTD_233.id 1)) with
+    status := .full }
+
+/-- A power increase which is spent only on the next attack paid for with Rune Gate. -/
+def nextRuneGatePower (power : Int) : Effect :=
+  .grant (.nextAttackWithCost .runeGate) (.addPower (.const power)) .thisTurn
+
+/-- Envelop in Darkness creates a Runechant before preparing a Rune Gate attack bonus. -/
+def envelopInDarkness (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.createToken .controller ARC.runechantToken.id 1), nextRuneGatePower power ] })
+
+/-- Envelop in Darkness, red. -/
+def DTD_149_R : CardDef := { envelopInDarkness DTD_149_R_meta 3 with status := .full }
+
+/-- Envelop in Darkness, yellow. -/
+def DTD_150_Y : CardDef := { envelopInDarkness DTD_150_Y_meta 2 with status := .full }
+
+/-- Envelop in Darkness, blue. -/
+def DTD_151_B : CardDef := { envelopInDarkness DTD_151_B_meta 1 with status := .full }
+
+/-- Putrid Stirrings prepares a Rune Gate attack bonus from either play origin. -/
+def putridStirrings (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .playableFromBanished]
+    (some { body := nextRuneGatePower power })
+
+/-- Putrid Stirrings, red. -/
+def DTD_161_R : CardDef := { putridStirrings DTD_161_R_meta 5 with status := .full }
+
+/-- Putrid Stirrings, yellow. -/
+def DTD_162_Y : CardDef := { putridStirrings DTD_162_Y_meta 4 with status := .full }
+
+/-- Putrid Stirrings, blue. -/
+def DTD_163_B : CardDef := { putridStirrings DTD_163_B_meta 3 with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_140_R, DTD_141_R, DTD_149_R, DTD_150_Y, DTD_151_B,
+  DTD_161_R, DTD_162_Y, DTD_163_B, DTD_233,
   DTD_069_R, DTD_070_Y, DTD_071_B,
   DTD_181_R, DTD_182_Y, DTD_183_B, DTD_184_R, DTD_185_Y, DTD_186_B,
   DTD_085_R, DTD_086_Y, DTD_087_B,

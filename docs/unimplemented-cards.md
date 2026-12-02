@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,411 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,401 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -315,15 +315,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_134` | DTD134 | Vynnset | `todo` |
 | `DTD_135` | DTD135 | Flail of Agony | `todo` |
 | `DTD_136` | DTD136 | Grimoire of the Haunt | `todo` |
-| `DTD_140_R` | DTD140 | Funeral Moon | `todo` |
-| `DTD_141_R` | DTD141 | Requiem for the Damned | `todo` |
 | `DTD_142_B` | DTD142 | Oblivion | `todo` |
-| `DTD_149_R` | DTD149 | Envelop in Darkness | `todo` |
-| `DTD_150_Y` | DTD150 | Envelop in Darkness | `todo` |
-| `DTD_151_B` | DTD151 | Envelop in Darkness | `todo` |
-| `DTD_161_R` | DTD161 | Putrid Stirrings | `todo` |
-| `DTD_162_Y` | DTD162 | Putrid Stirrings | `todo` |
-| `DTD_163_B` | DTD163 | Putrid Stirrings | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
 | `DTD_165` | DTD165 | Shroud of Darkness | `todo` |
 | `DTD_166` | DTD166 | Cloak of Darkness | `todo` |
@@ -361,7 +353,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_229_Y` | DTD229 | Hack to Reality | `todo` |
 | `DTD_230_B` | DTD230 | Warmonger's Diplomacy | `todo` |
 | `DTD_231_B` | DTD231 | Poison the Well | `todo` |
-| `DTD_233` | DTD233 | Eloquence | `todo` |
 
 ## TCC
 
@@ -597,7 +588,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_233_R` | MST233 | Murky Water | `todo` |
 | `MST_235_R` | MST235 | Dust from Stillwater Shrine | `todo` |
 | `MST_236_R` | MST236 | Shadowrealm Horror | `todo` |
-| `MST_237_R` | MST237 | Eloquent Eulogy | `todo` |
 | `MST_238` | MST238 | Enigma, New Moon | `todo` |
 
 ## FST

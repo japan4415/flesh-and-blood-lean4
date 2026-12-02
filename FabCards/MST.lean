@@ -4,6 +4,7 @@ public import FabCards.MST.Meta
 public import FabCards.WTR
 public import FabCards.TCC
 public import FabCards.MON
+public import FabCards.DTD
 
 @[expose] public section
 
@@ -531,9 +532,14 @@ def MST_231_B : CardDef :=
     body := .grant (.nextCardPlayed .attackAction) (.grantKeyword .boost) .thisTurn
     }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
 
+/-- Eloquent Eulogy creates Eloquence at combat close if a hero lost life this turn. -/
+def MST_237_R : CardDef :=
+  { WTR.draftCard MST_237_R_meta [.triggered .onChainClose false none (some .heroLostLifeThisTurn) {
+    body := .prim (.createToken .controller DTD.DTD_233.id 1) }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  MST_228_B, MST_229_B, MST_230_B, MST_231_B,
+  MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_237_R,
   MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 
