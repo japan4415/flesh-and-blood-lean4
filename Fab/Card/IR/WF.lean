@@ -163,6 +163,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealTopToSoulOrBottom _ _ => true
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .amp p _ => p.wfBool numSlots
+  | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX

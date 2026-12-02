@@ -1905,6 +1905,15 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
   · -- finishResolve
     rename_i layerId rest _
     dsimp only at h
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      unfold finishMeldRight
+      let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
+      let marked := { s with layerMeta := s.layerMeta.insert layerId.n { info with meldRightResolved := true } }
+      have hMarked : StepPreserves s marked := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      have hSettled := processGameStateWithDeaths_core hMarked.wf hMarked.ownerOk hMarked.rollbackOk
+      exact hMarked.trans (hSettled.trans
+        (afterPermanentEntry_preserves hSettled.wf hSettled.ownerOk hSettled.rollbackOk [] rest))
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId
@@ -3545,7 +3554,9 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
     split
     · split <;> rfl
     · rfl
-  | finishResolve _ => rfl
+  | finishResolve _ =>
+    dsimp only
+    split <;> rfl
   | combatStep cs _ =>
     cases cs with
     | layer => rfl

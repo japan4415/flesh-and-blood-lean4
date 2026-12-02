@@ -344,6 +344,11 @@ theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest
       .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
   unfold microStep at hm
   rw [hp] at hm
+  dsimp only at hm
+  split at hm
+  · simp only [Option.some.injEq, Prod.mk.injEq] at hm
+    obtain ⟨rfl, -⟩ := hm
+    exact Or.inl (afterPermanentEntry_pending _ [] rest)
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
   obtain ⟨rfl, -⟩ := hm
   exact finishResolvedLayer_pending _ layerId _ _ rest

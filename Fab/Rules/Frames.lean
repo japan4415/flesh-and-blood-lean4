@@ -1353,12 +1353,18 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
   match s.cardDefOf? layerId with
   | none => .nop
   | some card =>
+    let melded := (s.obj? layerId).any (·.splitPlay == some .both)
+    let card := if !melded then card else
+      (s.baseCardDefOf? layerId).map (fun original =>
+        let side := if info.meldRightResolved then MeldMode.left else .right
+        { card with front := s.withOwnedHeroClasses layerId (original.declaredSplitFace side) }) |>.getD card
+    let targets := cardPlayTargets card info.modeIdx
     let effect := cardResolveEffect card info.modeIdx
-    if info.weaponTarget.any (fun id => !(cardWeaponTargetChoices s info.controller card).any (·.contains id)) then
+    if melded && targets.isEmpty then effect
+    else if info.weaponTarget.any (fun id => !(cardWeaponTargetChoices s info.controller card).any (·.contains id)) then
       .nop
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
-      let targets := cardPlayTargets card info.modeIdx
       let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
       if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
         let selected := if valid then some target else none
@@ -3377,6 +3383,11 @@ def afterPermanentEntry (s : GameState) (triggers : List PendingTrigger) (rest :
     pendingTriggers := s.pendingTriggers ++ queued
     nextTimestamp := s.nextTimestamp + queued.length
     pending := flush ++ (afterLayerResolution s :: rest) }
+
+/-- Finish only the right side of a melded layer, then resume priority with that layer still on the stack. -/
+def finishMeldRight (s : GameState) (layer : ObjId) (info : LayerInfo) (rest : List Frame) : GameState :=
+  let marked := { s with layerMeta := s.layerMeta.insert layer.n { info with meldRightResolved := true } }
+  afterPermanentEntry (processGameStateWithDeaths marked) [] rest
 
 /-- Keep a graveyard replacement attached as a resolving card becomes a permanent (CR 3.0.9). -/
 def followRebanishingPermanent (effects : List ContinuousEffect) (layer : ObjId) (events : List Event) :
@@ -6363,6 +6374,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := .gameStateProcess :: next }, [])
   | .finishResolve layerId :: rest =>
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
+    if !info.meldRightResolved && (s.zone .stack).contains layerId &&
+        (s.obj? layerId).any (·.splitPlay == some .both) then
+      some (finishMeldRight s layerId info rest, [])
+    else
     let isDefReact := isDefenseReactionLayer s layerId
     let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
     let s1 :=

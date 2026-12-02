@@ -103,6 +103,8 @@ structure LayerInfo where
   fromBanished : Bool := false
   /-- Chosen modal index when the card has play-time `ModeSpec`s (CR 5.1.2a). -/
   modeIdx : Option Nat := none
+  /-- The right side of this melded layer has resolved and the layer is waiting to resolve again. -/
+  meldRightResolved : Bool := false
   /-- Hero declared as a target before paying for a card-layer (CR 5.1.4a). -/
   heroTarget : Option PlayerId := none
   /-- Second hero of an effect that declares two separate hero target slots. -/

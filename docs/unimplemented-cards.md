@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,649 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,647 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -708,8 +708,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_013` | ROS013 | Verdance, Thorn of the Rose | `todo` |
 | `ROS_014` | ROS014 | Verdance | `todo` |
 | `ROS_015` | ROS015 | Staff of Verdant Shoots | `todo` |
-| `ROS_017_Y` | ROS017 | Rampant Growth | `todo` |
-| `ROS_018_R` | ROS018 | Pulsing Aether | `todo` |
 | `ROS_021` | ROS021 | Volzar, the Lightning Rod | `todo` |
 | `ROS_023_Y` | ROS023 | Null | `todo` |
 | `ROS_024_R` | ROS024 | Comet Storm | `todo` |
