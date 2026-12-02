@@ -140,8 +140,8 @@ private def embolden (cardId : String) (bonus : Int) (otherAura : AuraCase) : Op
 
 -- ELE209–ELE211 compare the live power with the base attack value.
 -- An elevated attack has both effects; only a successful hit discards.
-private def thump (power delta : Int) (hit : Bool) : Option Bool := do
-  let card := attack "Test Guardian compare-power attack" power 3 4
+private def thump (cardId : String) (power delta : Int) (hit : Bool) : Option Bool := do
+  let card ← FabCards.throughEleDB.find? ⟨cardId⟩
   let block := attack "Test on-hit guard" 1 (if hit then 1 else 12) 0 false
   let spare := attack "Test later discard or additional defender" 1 1 0 false
   let (held, source) ← placeInHand (board [card, block, spare]) payer card
@@ -153,23 +153,42 @@ private def thump (power delta : Int) (hit : Bool) : Option Bool := do
   let changed := applyChainLinkMod attacking payer live [] .self_ (.addPower (.const delta)) .thisChainLink
   let link ← changed.combat.bind CombatChain.activeLink?
   let improved := linkAttackPower changed link > (link.attackLki.power.getD 0).toNat
-  let armed := if improved then
-      let dominated := applyChainLinkMod changed payer live [] .self_ (.grantKeyword .dominate) .thisChainLink
-      applyChainLinkMod dominated payer live [] .self_
-        (.grantTrigger .onHit none (.prim (.discardChoice .defendingHero .any (.const 1)))) .thisChainLink
-    else changed
-  let defending ← runActions armed passBoth
+  let defending ← runActions changed passBoth
   let current ← defending.combat.bind CombatChain.activeLink?
   let guarded ← runActions defending [⟨.player opponent, .defendCard shield⟩]
   let done ← damage guarded
   let resolved ← if improved && hit then trigger done else some done
-  return improved == (delta > 0) && linkHasKeyword defending current .dominate == improved &&
+  return !linkHasKeyword attacking first .dominate && improved == (delta > 0) &&
+    linkHasKeyword defending current .dominate == improved &&
     (legalActions guarded).contains ⟨.player opponent, .defendCard discard⟩ == !improved &&
     (resolved.locate discard).isNone == (improved && hit) &&
     done.lifeOf opponent == (if hit then 31 - power - delta else 30) &&
     (resolved.poolOf payer).resources == 1
 
-#guard [6, 5, 4].all fun power => [2, 0, -1].all fun delta => [true, false].all fun hit =>
-  thump power delta hit == some true
+#guard [("ELE_209_R", 6), ("ELE_210_Y", 5), ("ELE_211_B", 4)].all fun (id, power) =>
+  [2, 0, -1].all fun delta => [true, false].all fun hit => thump id power delta hit == some true
+
+-- Dominate acquired later restricts the next defense without removing earlier defenders.
+private def thumpAfterBlocking : Option Bool := do
+  let card ← FabCards.throughEleDB.find? ⟨"ELE_209_R"⟩
+  let block := attack "Test existing blocker" 1 1 0 false
+  let (held, source) ← placeInHand (board [card, block]) payer card
+  let (withFirst, first) ← placeInHand held opponent block
+  let (withSecond, second) ← placeInHand withFirst opponent block
+  let (ready, spare) ← placeInHand withSecond opponent block
+  let defending ← begin ready (play source)
+  let initial ← defending.combat.bind CombatChain.activeLink?
+  let live ← initial.attack
+  let guarded ← runActions defending [⟨.player opponent, .defendCard first⟩, ⟨.player opponent, .defendCard second⟩]
+  let raised := applyChainLinkMod guarded payer live [] .self_ (.addPower (.const 2)) .thisChainLink
+  let current ← raised.combat.bind CombatChain.activeLink?
+  let dealt ← damage raised
+  let done ← trigger dealt
+  let another : Action := ⟨.player opponent, .defendCard spare⟩
+  return (legalActions guarded).contains another && !(legalActions raised).contains another &&
+    linkHasKeyword raised current .dominate && current.defendingFromHand.length == 2 &&
+    linkTotalDefense raised current == 2 && done.lifeOf opponent == 24 && (done.locate spare).isNone
+
+#guard thumpAfterBlocking == some true
 
 end FabTest.EleClassGuardianAttackSimulations

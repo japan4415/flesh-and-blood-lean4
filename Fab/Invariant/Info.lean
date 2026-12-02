@@ -778,7 +778,7 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
   unfold linkHasKeyword linkHasKeywordBeforePowerComparison
   rw [h.activeEffects]
   have hne : (kw == .goAgain) = false := by simp [hgo]
-  simp only [hne, Bool.false_and, Bool.or_false]
+  simp only [hne, Bool.false_eq_true, ite_false]
   simp only [hgo, false_and, ↓reduceIte]
   have hmods : linkWeaponAttackModifiers s1 link = linkWeaponAttackModifiers s2 link := by
     simp only [linkWeaponAttackModifiers, h.activeEffects]
@@ -792,6 +792,7 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
     simp only [linkPitchConditionalKeyword, h.activeAttackPrintedAbilities_eq, hpower]
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   rw [hmods, hboost, hpitch, hchars]
+  simp only [linkGrantsKeywordAboveBase, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower]
 
 private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) :
