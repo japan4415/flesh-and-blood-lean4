@@ -1183,7 +1183,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
       some (printedXLimit s p c discount info.fromBanished)
     else none
   let boostOffers := if !offerBoost then 0 else
-    let granted := (attackLayerFace? s layerId).map (fun (attack, _) =>
+    let granted := ((attackLayerFace? s layerId).filter (!·.2)).map (fun (attack, _) =>
       s.activeEffects.countP fun effect =>
         effect.controller == p && !effect.waitsForNextTurn && match effect.target, effect.op with
         | .nextAttackCard filter, .grantKeyword .boost =>

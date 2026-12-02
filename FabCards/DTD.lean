@@ -596,8 +596,14 @@ def DTD_167 : CardDef := { darknessArmor DTD_167_meta with status := .full }
 /-- Dance of Darkness. -/
 def DTD_168 : CardDef := { darknessArmor DTD_168_meta with status := .full }
 
+/-- Dabble in Darkness loses the pitch value of the card it banishes from deck top. -/
+def DTD_169_R : CardDef :=
+  { WTR.draftCard DTD_169_R_meta [.triggered .onAttack false none none {
+    body := .prim (.banishTopForAttackPower (losePitch := true)) }] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_169_R,
   DTD_165, DTD_166, DTD_167, DTD_168,
   DTD_142_B, DTD_171, DTD_193,
   DTD_140_R, DTD_141_R, DTD_149_R, DTD_150_Y, DTD_151_B,

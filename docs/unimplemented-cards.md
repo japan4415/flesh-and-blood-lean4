@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,393 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,386 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -316,7 +316,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_135` | DTD135 | Flail of Agony | `todo` |
 | `DTD_136` | DTD136 | Grimoire of the Haunt | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
-| `DTD_169_R` | DTD169 | Dabble in Darkness | `todo` |
 | `DTD_170_B` | DTD170 | Chains of Mephetis | `todo` |
 | `DTD_172_R` | DTD172 | Hungering Demigon | `todo` |
 | `DTD_173_Y` | DTD173 | Hungering Demigon | `todo` |
@@ -419,7 +418,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_050` | HVY050 | Miller's Grindstone | `todo` |
 | `HVY_051` | HVY051 | Aurum Aegis | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
-| `HVY_055` | HVY055 | Good Time Chapeau | `todo` |
 | `HVY_058_R` | HVY058 | Primed to Fight | `todo` |
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
 | `HVY_060_B` | HVY060 | Boast | `todo` |
@@ -723,7 +721,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_237_B` | HNT237 | Exposed | `todo` |
 | `HNT_238_B` | HNT238 | Put in Context | `todo` |
 | `HNT_239_B` | HNT239 | Nip at the Heels | `todo` |
-| `HNT_240_B` | HNT240 | Trot Along | `todo` |
 | `HNT_244` | HNT244 | Marked | `todo` |
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
@@ -758,7 +755,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_080` | SEA080 | Dead Threads | `todo` |
 | `SEA_082` | SEA082 | Marlynn, Treasure Hunter | `todo` |
 | `SEA_083` | SEA083 | Marlynn | `todo` |
-| `SEA_084` | SEA084 | Hammerhead, Harpoon Cannon | `todo` |
 | `SEA_093` | SEA093 | Goldfin Harpoon | `todo` |
 | `SEA_095` | SEA095 | Sealace Sarong | `todo` |
 | `SEA_123` | SEA123 | Scurv, Stowaway | `todo` |
@@ -849,9 +845,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_203_R` | SEA203 | Money or Your Life? | `todo` |
 | `SEA_204_Y` | SEA204 | Money or Your Life? | `todo` |
 | `SEA_205_B` | SEA205 | Money or Your Life? | `todo` |
-| `SEA_206_R` | SEA206 | Flying High | `todo` |
-| `SEA_207_Y` | SEA207 | Flying High | `todo` |
-| `SEA_208_B` | SEA208 | Flying High | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
 | `SEA_211_B` | SEA211 | Tit for Tat | `todo` |
 | `SEA_216_R` | SEA216 | Blow for a Blow | `todo` |

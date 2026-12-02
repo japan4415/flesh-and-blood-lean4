@@ -606,8 +606,36 @@ def SEA_187_Y : CardDef :=
   { WTR.draftCard SEA_187_Y_meta [.triggered .onSelfDiscard false none none {
       body := .prim (.createToken .controller SEA_245.id 1) }] with status := .full }
 
+/-- The first attack gets Go Again, and gets extra power only if its color matches. -/
+def flyingHigh (base : CardDef) (color : ColorStrip) : CardDef :=
+  let matching := Condition.attackMatchesAtStart { color := some color }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn,
+    .grant (.nextAttack .any) (.conditionalPower matching 1) .thisTurn ] })
+
+/-- Flying High, red. -/
+def SEA_206_R : CardDef := { flyingHigh SEA_206_R_meta .red with status := .full }
+
+/-- Flying High, yellow. -/
+def SEA_207_Y : CardDef := { flyingHigh SEA_207_Y_meta .yellow with status := .full }
+
+/-- Flying High, blue. -/
+def SEA_208_B : CardDef := { flyingHigh SEA_208_B_meta .blue with status := .full }
+
+/-- Hammerhead strengthens the next arrow and grants Overpower to a Harpoon. -/
+def SEA_084 : CardDef :=
+  let arrow := ModScope.nextAttack { types := [.action], subtypes := [.attack, .arrow] }
+  let harpoon := Condition.attackMatchesAtStart { nameContains := some "Harpoon" }
+  { WTR.draftCard SEA_084_meta [
+    .activated .action false { actionPoints := 1, resources := 4 } [{ cost := .tapSource }] none true {
+      body := .seqL [
+        .grant arrow (.addPower (.const 4)) .thisTurn,
+        .grant arrow (.conditionalKeyword harpoon .overpower) .thisTurn ] }
+    ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_084, SEA_206_R, SEA_207_Y, SEA_208_B,
   SEA_130_R, SEA_138_R, SEA_139_Y, SEA_140_B, SEA_141_R, SEA_142_Y, SEA_143_B,
   SEA_198_R, SEA_199_Y, SEA_200_B, SEA_235_R, SEA_236_Y, SEA_237_B,
   SEA_245, SEA_187_Y,
