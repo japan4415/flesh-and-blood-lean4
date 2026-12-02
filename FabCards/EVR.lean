@@ -911,6 +911,18 @@ def EVR_123_R : CardDef :=
         .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 4)),
         .ifThen .opposingTurn bonus .nop ]) }) with status := .full }
 
+/-- Shared rules for Iyslander's young and adult hero cards. -/
+def iyslander (base : CardDef) : CardDef :=
+  let blueAction : CardFilter := { types := [.action], excludeSubtypes := [.attack], color := some .blue }
+  let ice : CardFilter := { supertypes := [.talent .ice] }
+  WTR.draftCard base [
+    .static_ none .self_ (.playArsenalAsInstantOffTurn blueAction),
+    .triggered (.onPlayCard ice) false none (some .opposingTurn) {
+      body := .prim (.createToken .turnPlayer FabCards.ELE.Meta.ELE_111_meta.id 1) } ]
+
+/-- The young Iyslander from Everfest. -/
+def EVR_120 : CardDef := { iyslander EVR_120_meta with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
@@ -918,6 +930,7 @@ def overrides : List CardDef :=
   EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
   EVR_053, EVR_122_B, EVR_178_B,
   EVR_121, EVR_123_R,
+  EVR_120,
   EVR_177_B, EVR_181_B, EVR_189_B,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,

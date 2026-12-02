@@ -944,13 +944,19 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hface : s1.objectFace? = s2.objectFace? := funext fun source => (h.cardDef_face source).2
     simp only [nonAttackActionLimitReached, h.nonAttackActionsThisTurn, h.arenaContents_eq,
       GameState.obj?, h.objects, h.characteristics_eq, hface]
+  have harsenalTiming : heroAllowsArsenalInstant s1 p = heroAllowsArsenalInstant s2 p := by
+    funext card
+    have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+    simp only [heroAllowsArsenalInstant, h.active, h.visibleZones (.player p .hero) rfl,
+      GameState.obj?, h.objects, h.characteristics_eq, hfaces]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
-  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.combatResponseRestricted,
+  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
+    harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     GameState.tookDamage, h.heroDamageThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,

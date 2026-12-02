@@ -329,7 +329,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
-  | .nextMatchingActionGoAgain _ | .addPowerAgainstHeroTalent _ _ => true
+  | .nextMatchingActionGoAgain _ | .addPowerAgainstHeroTalent _ _ | .playArsenalAsInstantOffTurn _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
