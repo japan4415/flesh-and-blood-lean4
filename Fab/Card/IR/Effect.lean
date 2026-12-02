@@ -1239,64 +1239,80 @@ def Effect.seqL (es : List Effect) : Effect :=
 mutual
 
 /-- Bind the single hero target declared for an effect (CR 5.1.4a). -/
-def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
+def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) : Option Effect :=
   match effect with
   | .prim op => (bindPrimitive op).map .prim
-  | .seq effects => (effects.bindHeroTarget hero).map .seq
-  | .bindBanishTopCount (.ownerOfSlot 0) count filter var body onlyIfMatched =>
-    let bound := (body.bindHeroTarget hero).getD body
+  | .seq effects => (effects.bindHeroTarget hero slot).map .seq
+  | .bindBanishTopCount (.ownerOfSlot index) count filter var body onlyIfMatched =>
+    if index != slot then none else
+    let bound := (body.bindHeroTarget hero slot).getD body
     some (.bindBanishTopCount (.seated hero) count filter var bound onlyIfMatched)
-  | .destroyPermanentChoice chooser filter optional yes no (some (.ownerOfSlot 0)) =>
-    let yes := (yes.bindHeroTarget hero).getD yes
-    let no := (no.bindHeroTarget hero).getD no
+  | .destroyPermanentChoice chooser filter optional yes no (some (.ownerOfSlot index)) =>
+    if index != slot then none else
+    let yes := (yes.bindHeroTarget hero slot).getD yes
+    let no := (no.bindHeroTarget hero slot).getD no
     some (.destroyPermanentChoice chooser filter optional yes no (some (.seated hero)))
-  | .unlessPayResources (.ownerOfSlot 0) amount otherwise =>
-    some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero).getD otherwise))
-  | .ifThen (.zoneCountGe (.ownerOfSlot 0) zone filter count) yes no =>
+  | .unlessPayResources (.ownerOfSlot index) amount otherwise =>
+    if index != slot then none else
+    some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero slot).getD otherwise))
+  | .ifThen (.zoneCountGe (.ownerOfSlot index) zone filter count) yes no =>
+    if index != slot then none else
     some (.ifThen (.zoneCountGe (.seated hero) zone filter count)
-      ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
-  | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
+      ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
+  | .ifThen (.heroInGame (.ownerOfSlot index)) yes no =>
+    if index != slot then none else
     some (.ifThen (.heroInGame (.seated hero))
-      ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
-  | .ifThen (.handCountLess first (.ownerOfSlot 0)) yes no =>
+      ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
+  | .ifThen (.handCountLess first (.ownerOfSlot index)) yes no =>
+    if index != slot then none else
     some (.ifThen (.handCountLess first (.seated hero))
-      ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
+      ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
   | .ifThen condition body .nop =>
-    (body.bindHeroTarget hero).map (fun bound => .ifThen condition bound .nop)
+    (body.bindHeroTarget hero slot).map (fun bound => .ifThen condition bound .nop)
   | .ifThen condition .nop body =>
-    (body.bindHeroTarget hero).map (fun bound => .ifThen condition .nop bound)
+    (body.bindHeroTarget hero slot).map (fun bound => .ifThen condition .nop bound)
   | .ifThen condition yes no => do
-    let boundYes ← yes.bindHeroTarget hero
-    let boundNo ← no.bindHeroTarget hero
+    let boundYes ← yes.bindHeroTarget hero slot
+    let boundNo ← no.bindHeroTarget hero slot
     some (.ifThen condition boundYes boundNo)
   | _ => none
 where
   bindPrimitive : Prim → Option Prim
-  | .revealHand (.ownerOfSlot 0) => some (.revealHand (.seated hero))
-  | .intimidate (.ownerOfSlot 0) => some (.intimidate (.seated hero))
-  | .markHero (.ownerOfSlot 0) => some (.markHero (.seated hero))
-  | .gainLife (.ownerOfSlot 0) amount => some (.gainLife (.seated hero) amount)
-  | .loseLife (.ownerOfSlot 0) amount => some (.loseLife (.seated hero) amount)
-  | .discardChoice (.ownerOfSlot 0) filter amount =>
+  | .revealHand (.ownerOfSlot index) =>
+    if index == slot then some (.revealHand (.seated hero)) else none
+  | .intimidate (.ownerOfSlot index) =>
+    if index == slot then some (.intimidate (.seated hero)) else none
+  | .markHero (.ownerOfSlot index) =>
+    if index == slot then some (.markHero (.seated hero)) else none
+  | .gainLife (.ownerOfSlot index) amount =>
+    if index == slot then some (.gainLife (.seated hero) amount) else none
+  | .loseLife (.ownerOfSlot index) amount =>
+    if index == slot then some (.loseLife (.seated hero) amount) else none
+  | .discardChoice (.ownerOfSlot index) filter amount =>
+    if index != slot then none else
     some (.discardChoice (.seated hero) filter amount)
-  | .createToken (.ownerOfSlot 0) token count =>
+  | .createToken (.ownerOfSlot index) token count =>
+    if index != slot then none else
     some (.createToken (.seated hero) token count)
-  | .dealDamage kind (.ownerOfSlot 0) amount =>
+  | .dealDamage kind (.ownerOfSlot index) amount =>
+    if index != slot then none else
     let amount := match amount with
-      | .arcaneDamageDealtTo (.ownerOfSlot 0) => .arcaneDamageDealtTo (.seated hero)
+      | .arcaneDamageDealtTo (.ownerOfSlot i) =>
+        .arcaneDamageDealtTo (if i == slot then .seated hero else .ownerOfSlot i)
       | other => other
     some (.dealDamage kind (.seated hero) amount)
-  | .revealActionPairsForArcane (.ownerOfSlot 0) offset =>
+  | .revealActionPairsForArcane (.ownerOfSlot index) offset =>
+    if index != slot then none else
     some (.revealActionPairsForArcane (.seated hero) offset)
   | _ => none
 
 /-- Bind that same declared hero in every step that uses it. -/
-def EffectList.bindHeroTarget (effects : EffectList) (hero : PlayerId) : Option EffectList :=
+def EffectList.bindHeroTarget (effects : EffectList) (hero : PlayerId) (slot : Nat := 0) : Option EffectList :=
   match effects with
   | .nil => none
   | .cons effect rest =>
-    let first := effect.bindHeroTarget hero
-    let remaining := rest.bindHeroTarget hero
+    let first := effect.bindHeroTarget hero slot
+    let remaining := rest.bindHeroTarget hero slot
     if first.isNone && remaining.isNone then none
     else some (.cons (first.getD effect) (remaining.getD rest))
 

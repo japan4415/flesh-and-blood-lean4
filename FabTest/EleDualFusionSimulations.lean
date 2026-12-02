@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ELE
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ELE
 
 /-! # Tales of Aria optional combinations of two Fusion talents -/
 
@@ -188,9 +190,7 @@ private def flashfreeze (choice : Choice) (funded accept hit : Bool) : Option Bo
 -- ELE093 adds the counter before checking the target hero's equipment.
 -- Payment is offered before the caster selects an eligible permanent.
 private def exposed (choice : Choice) (funded accepts otherZero : Bool) : Option Bool := do
-  let instant : CardDef :=
-    { id := ⟨"simulation-dual-fusion-equipment-counter-destroy"⟩
-      front := { name := "Test two-talent instant", types := [.instant], cost := some { resources := 2 } } }
+  let instant := FabCards.ELE.ELE_093_B
   let e := material "Test Earth selection" [.earth]
   let i := material "Test Ice selection" [.ice]
   let both := material "Test both Earth and Ice" [.earth, .ice]
@@ -208,39 +208,49 @@ private def exposed (choice : Choice) (funded accepts otherZero : Bool) : Option
   let (withNearZero, head) ← placeCard withBoth opponent .head nearZero
   let (withOther, arm) ← placeCard withNearZero opponent .arms other
   let (ready, own) ← placeCard withOther payer .head outsider
-  let (paid, events) ← playWithFusion ready payer source [.talent .earth, .talent .ice] false (choice.cards a b d)
-  let layer ← (paid.zone .stack).head?
+  let announced ← runActions ready [⟨.player payer, .playCard source⟩]
+  let layer ← (announced.zone .stack).head?
+  let (chooseHero, targetEvents) ← (step 64 announced ⟨.player payer, .pickObjectTarget head⟩).toOption
+  let (chooseFusion, heroEvents) ← (step 64 chooseHero ⟨.player payer, .pickHeroTarget opponent⟩).toOption
+  let reveal := choice.cards a b d
+  let deciding ← runActions chooseFusion [⟨.player payer, .pickMay !reveal.isEmpty⟩]
+  let (paid, events) ← if reveal.isEmpty then some (deciding, []) else do
+    let selected ← runActions deciding (reveal.map fun id => ⟨.player payer, .pickShuffleCard (some id)⟩)
+    (step 64 selected ⟨.player payer, .pickShuffleCard none⟩).toOption
   let choseEarth := revealTags paid events .earth
   let choseIce := revealTags paid events .ice
   let waiting ← runActions paid [⟨.player payer, .pass⟩]
-  let (resolving, _) ← applyFrame waiting ⟨.player opponent, .pass⟩
-  let afterCounter := if choseEarth then
-    (execPrim resolving payer layer [] (.addCounter (.declared head) .minusOneDefense (.const 1))).1
-    else resolving
-  let face := afterCounter.characteristics head
-  let offered := choseIce && (afterCounter.poolOf opponent).resources >= 2
-  let payment := Frame.run opponent layer false [] [.may .nop .nop]
-  let ramp ← if offered then
-      ((advance 64 { afterCounter with pending := [payment] } []).toOption).map Prod.fst
-    else some { afterCounter with pending := [] }
-  let approved ← if offered then runActions ramp [⟨.player opponent, .pickMay accepts⟩] else some ramp
-  let spends := offered && accepts
-  let settled ← if spends then spendAssetCost approved opponent { resources := 2 } else some approved
-  let options := [head, arm, own].filter fun id =>
-    (settled.characteristics id).any fun chars => chars.controller == opponent && chars.defense == some 0
-  let chosen := if choseIce && !spends then options.head? else none
-  let picking ← match chosen with
-    | none => some settled
-    | some _ =>
-      let destroy := options.map fun id => Effect.prim (.destroy (.declared id))
-      let modal := Frame.chooseModal payer layer false [] destroy
-      runActions { settled with pending := [modal] } [⟨.player payer, .pickMode 0⟩]
-  let (finished, _) ← (advance 64 { picking with pending := resolving.pending } []).toOption
-  return choseEarth == choice.hasFirst && choseIce == choice.hasSecond &&
+  let (resolving, startEvents) ← (step 64 waiting ⟨.player opponent, .pass⟩).toOption
+  let face := resolving.characteristics head
+  let options := permanentDestructionChoices resolving opponent { types := [.equipment], exactDefense := some 0 }
+  let accept : Action := ⟨.player opponent, .pickMay true⟩
+  let decline : Action := ⟨.player opponent, .pickMay false⟩
+  let spends := choseIce && funded && accepts
+  let (settled, effectEvents) ← if choseIce then
+      (step 64 resolving (if spends then accept else decline)).toOption
+    else some (resolving, [])
+  let discarded := if choseIce && !spends then
+      if options.length > 1 then some arm else options.head?
+    else none
+  let (finished, finalEvents) ← if choseIce && !spends && options.length > 1 then do
+    let .chooseModal controller _ _ _ modes _ :: _ := settled.pending | none
+    let pick := modes.findIdx fun
+      | .finishDestroyPermanentChoice _ _ selected _ _ => selected == arm
+      | _ => false
+    if controller != payer || modes.length != 2 || pick >= modes.length then none
+    else (step 64 settled ⟨.player payer, .pickMode pick⟩).toOption
+    else some (settled, [])
+  let destroyed := (startEvents ++ effectEvents ++ finalEvents).filterMap fun
+    | .destroyed id => some id
+    | _ => none
+  return targetEvents == [.targetedEquipment layer head] && heroEvents == [.targetedHero layer opponent] &&
+    choseEarth == choice.hasFirst && choseIce == choice.hasSecond &&
     (paid.poolOf payer).resources == 1 && face.any (fun c => c.defense == some (if choseEarth then 0 else 1)) &&
-    options == (if choseEarth then [head] else []) ++ (if otherZero then [arm] else []) &&
-    (finished.locate head).isNone == (chosen == some head) &&
-    (finished.locate arm).isNone == (chosen == some arm) && finished.locate own == some (.player payer .head) &&
+    options.length == (if choseEarth then 1 else 0) + (if otherZero then 1 else 0) &&
+    !options.contains own && (legalActions resolving).contains decline == choseIce &&
+    (legalActions resolving).contains accept == (choseIce && funded) &&
+    destroyed == discarded.toList && (finished.locate head).isNone == (discarded == some head) &&
+    (finished.locate arm).isNone == (discarded == some arm) && finished.locate own == some (.player payer .head) &&
     (finished.poolOf opponent).resources == (if funded && !spends then 2 else 0) &&
     (finished.zone .stack).isEmpty && (finished.zone (.player payer .graveyard)).length == 1
 

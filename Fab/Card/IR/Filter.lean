@@ -163,6 +163,8 @@ structure CardFilter where
   maxPower : Option Int := none
   /-- Match a card with no base defense, which is distinct from base defense zero. -/
   missingBaseDefense : Bool := false
+  /-- Match an exact defense value, including zero, when one is specified. -/
+  exactDefense : Option Int := none
   /-- Optional color strip filter. -/
   color : Option ColorStrip := none
   /-- Optional flag requiring a weapon attack (attack-proxy or weapon). -/
@@ -210,6 +212,8 @@ inductive TargetKind where
   | anyWeapon
   /-- An equipment permanent controlled by a player. -/
   | equipment (p : PlayerRef)
+  /-- A public equipment permanent without a controller restriction. -/
+  | anyEquipment
   /-- A controlled equipment permanent with at least one counter of the specified kind. -/
   | equipmentWithCounter (p : PlayerRef) (counter : CounterKind)
   /-- A defending card on the current chain link. -/
