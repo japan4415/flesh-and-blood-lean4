@@ -876,7 +876,7 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   have hlive : liveAttackGrantedKeywords s1 link = liveAttackGrantedKeywords s2 link := by
     simp only [liveAttackGrantedKeywords, liveAttackEffectApplies, h.activeEffects, hchars,
-      h.visibleZones .combatChain rfl]
+      h.visibleZones .combatChain rfl] <;> rfl
   rw [hmods, hboost, hpitch, hlive, hchars]
   simp only [linkGrantsKeywordAboveBase, linkAttackKeywordDenied, GameState.attackKeywordDenied,
     h.activeEffects, hchars, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower] <;> rfl
