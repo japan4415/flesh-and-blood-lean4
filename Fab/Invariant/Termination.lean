@@ -29,7 +29,7 @@ mutual
 (**I12**). -/
 def effectSize : Effect → Nat
   | .nop => 1
-  | .prim _ => 1
+  | .prim _ | .installNextBoostBanishThisTurn _ => 1
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
@@ -83,7 +83,7 @@ theorem todoSize_append (xs ys : List Effect) :
 /-- Whether an `Effect` is a pure automatic IR step that never spawns external sub-frames or
 interactive prompts. -/
 def Effect.isPureAuto : Effect → Bool
-  | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
+  | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
   | .onCombatClose _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamagedByAttackThisTurn _ | .onPlayerEndPhase _ _
   | .onNextTalentFusionThisTurn _ _ | .custom _ _ => true
@@ -120,7 +120,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | grant _ mod dur =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize]
-  | onCombatClose _ | onAttackHitThisTurn _ _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
+  | onCombatClose _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
   | onNextTalentFusionThisTurn _ _ | custom _ _ =>
