@@ -3193,8 +3193,10 @@ def banishedEventCard (s : GameState) (controller : PlayerId) (card : Option Obj
       (s.obj? id).any (fun obj => !obj.faceDown)
 
 /-- Living heroes in clockwise order starting at the controller of a multi-player effect. -/
-def heroEffectOrder (s : GameState) (controller : PlayerId) : List PlayerId :=
-  (rotateTurnOrderFrom s.turnOrder controller).filter fun player => decide (0 < s.lifeOf player)
+def heroEffectOrder (s : GameState) (controller : PlayerId) (includeController : Bool := true) :
+    List PlayerId :=
+  (rotateTurnOrderFrom s.turnOrder controller).filter fun player =>
+    decide (0 < s.lifeOf player) && (includeController || player != controller)
 
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
@@ -3782,16 +3784,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       else .banishChosen (.seated player) zone false .any .nop .nop
     (s, [], [.run ctrl src false env effects])
   | .createTokenForEachHero token includeController =>
-    let players := (heroEffectOrder s ctrl).filter fun player => includeController || player != ctrl
+    let players := heroEffectOrder s ctrl includeController
     let effects := players.map fun player => Effect.prim (.createToken (.seated player) token 1)
     (s, [], [.run ctrl src false [] effects])
   | .eachHeroCreatesToken token =>
     (s, [], (heroEffectOrder s ctrl).map fun player =>
       .run player src false [] [.prim (.createToken .controller token 1)])
-  | .drawForEachHero =>
-    (s, [], (heroEffectOrder s ctrl).map fun player => effectDrawFrame ctrl src player 1)
-  | .gainLifeForEachHero =>
-    let effects := (heroEffectOrder s ctrl).map fun player => Effect.prim (.gainLife (.seated player) (.const 1))
+  | .drawForEachHero includeController =>
+    (s, [], (heroEffectOrder s ctrl includeController).map fun player => effectDrawFrame ctrl src player 1)
+  | .gainLifeForEachHero includeController =>
+    let effects := (heroEffectOrder s ctrl includeController).map fun player =>
+      Effect.prim (.gainLife (.seated player) (.const 1))
+    (s, [], [.run ctrl src false [] effects])
+  | .bottomGraveyardCardForEachOtherHero filter =>
+    let effects := (heroEffectOrder s ctrl false).map fun player =>
+      Effect.prim (.putGraveyardCardOnDeck (.seated player) filter true false)
     (s, [], [.run ctrl src false [] effects])
   | .createTokenForChosenOpponent token =>
     let opponents := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
@@ -4311,12 +4318,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := deck, reveal := true, mayFail := true, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
       else [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .putGraveyardCardOnDeck pref filter putOnBottom =>
+  | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.zone (.player player .graveyard)).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
-      { destination := .player player .deck, reveal := false, mayFail := true,
+      { destination := .player player .deck, reveal := false, mayFail := mayDecline,
         shuffleAfter := false, searchesDeck := false,
         bottomSelection := if putOnBottom then some (.moveToBottom 1) else none }
     (s, [], if candidates.isEmpty then [] else
@@ -4977,7 +4984,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src request hwf hok
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
-  | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
+  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
+  | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
@@ -5504,7 +5512,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
+  | putGraveyardCardOnDeck _ _ _ _ | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -5809,7 +5817,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
-  | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
+  | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
+  | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -6285,7 +6294,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _
+  | putGraveyardCardOnDeck _ _ _ _ | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>

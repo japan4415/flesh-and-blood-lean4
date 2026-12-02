@@ -119,7 +119,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ => false
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
-  | .eachHeroCreatesToken _ | .drawForEachHero | .gainLifeForEachHero => true
+  | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
+  | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards | .banishTopForAttackPower => true
   | .banishAttackAndDefendingCards link => link.isNone
   | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
@@ -216,7 +217,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardInspectedCard _ _ _ | .finishHandReveal _ _ _ => false
   | .putDeclaredGraveyardOnDeckTop _ => true
   | .putChosenDeckCardOnTop p _ | .reload p
-  | .putGraveyardCardOnDeck p _ _
+  | .putGraveyardCardOnDeck p _ _ _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _

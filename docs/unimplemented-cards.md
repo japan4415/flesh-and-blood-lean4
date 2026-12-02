@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,946 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,940 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -512,12 +512,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_058_R` | TCC058 | Interlude | `todo` |
 | `TCC_061_Y` | TCC061 | Encore | `todo` |
 | `TCC_062_Y` | TCC062 | Interlude | `todo` |
-| `TCC_064_B` | TCC064 | Song of Jack-be-Quick | `todo` |
-| `TCC_065_B` | TCC065 | Song of Sweet Nectar | `todo` |
-| `TCC_066_B` | TCC066 | Song of the Rosen Matador | `todo` |
-| `TCC_067_B` | TCC067 | Song of the Shining Knight | `todo` |
-| `TCC_068_B` | TCC068 | Song of the Wandering Mind | `todo` |
-| `TCC_069_B` | TCC069 | Song of Yesteryears | `todo` |
 | `TCC_075_B` | TCC075 | Interlude | `todo` |
 | `TCC_079` | TCC079 | Mask of Three Tails | `todo` |
 | `TCC_080` | TCC080 | Blood Scent | `todo` |

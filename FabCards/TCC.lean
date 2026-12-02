@@ -58,6 +58,32 @@ def TCC_105 : CardDef := { startToken TCC_105_meta
 def TCC_107 : CardDef := { startToken TCC_107_meta
     (.prim (.gainResource .controller (.const 1))) with status := .full }
 
+/-- The Bard's song affects the other heroes in clockwise order (CR 1.9.2c). -/
+def song (base : CardDef) (effect : Prim) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim effect })
+
+/-- Song of Jack-be-Quick gives every other hero a Quicken. -/
+def TCC_064_B : CardDef :=
+  { song TCC_064_B_meta (.createTokenForEachHero WTR.WTR_225.id false) with status := .full }
+
+/-- Song of Sweet Nectar gives every other hero one life. -/
+def TCC_065_B : CardDef := { song TCC_065_B_meta (.gainLifeForEachHero false) with status := .full }
+
+/-- Song of the Rosen Matador gives every other hero a Vigor. -/
+def TCC_066_B : CardDef :=
+  { song TCC_066_B_meta (.createTokenForEachHero TCC_107.id false) with status := .full }
+
+/-- Song of the Shining Knight gives every other hero a Might. -/
+def TCC_067_B : CardDef :=
+  { song TCC_067_B_meta (.createTokenForEachHero TCC_105.id false) with status := .full }
+
+/-- Song of the Wandering Mind gives every other hero a draw. -/
+def TCC_068_B : CardDef := { song TCC_068_B_meta (.drawForEachHero false) with status := .full }
+
+/-- Song of Yesteryears has each other hero return one of their own attacks. -/
+def TCC_069_B : CardDef :=
+  { song TCC_069_B_meta (.bottomGraveyardCardForEachOtherHero .attackAction) with status := .full }
+
 /-- Pouncing Paws can be sacrificed at instant speed to create a playable Tiger. -/
 def TCC_082 : CardDef :=
   { WTR.draftCard TCC_082_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
@@ -149,6 +175,7 @@ def overrides : List CardDef := [
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
+  TCC_064_B, TCC_065_B, TCC_066_B, TCC_067_B, TCC_068_B, TCC_069_B,
   TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
   TCC_082, TCC_098_Y, TCC_102_B, TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
 
