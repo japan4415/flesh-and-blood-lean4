@@ -853,8 +853,21 @@ def EVO_247 : CardDef :=
         body := .grant (.nextAttack .any) (.grantTrigger .onAttack none charge) .thisTurn }]
     with status := .full }
 
+/-- Stasis Cell targets equipment on entering or leaving and can bar another equipment from defending. -/
+def EVO_073_B : CardDef :=
+  let lock : EffectDef := {
+    targets := [{ kind := .anyPermanent, filter := { types := [.equipment] } }]
+    body := .prim (.lockEquipmentActivations (.slot 0)) }
+  { WTR.draftCard EVO_073_B_meta [
+      .triggered .onEnterArena false none none lock,
+      .triggered .onLeaveArena false none none lock,
+      .activated .action false { actionPoints := 1 } [{ cost := .putSelfOnDeckBottom }] none true {
+        body := .prim (.preventEquipmentDefense none) }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_073_B,
   EVO_074_R, EVO_247,
   EVO_237_Y,
   EVO_014, EVO_015, EVO_016, EVO_017,

@@ -1569,6 +1569,20 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
         power := chars.power, defense := chars.baseDefense }
     | _, _, _ => false
 
+/-- Equipment open to inspection in the arena, including on the combat chain. -/
+def arenaEquipment (s : GameState) : List ObjId :=
+  ((activationArenaZones s).flatMap s.zone).eraseDups.filter fun id =>
+    (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.types.contains .equipment)
+
+/-- Register a rule restriction on the specified arena object. -/
+def addEquipmentRestriction (s : GameState) (controller : PlayerId) (source target : ObjId)
+    (op : EffectOp) (expires : Option PlayerId) : GameState :=
+  let effect : ContinuousEffect := {
+    id := s.nextTimestamp, source, controller, target := .obj target, op
+    duration := if expires.isSome then .untilEndOfNextTurn else .thisTurn
+    endAfterTurnOf := expires.map (·, s.turn), timestamp := ⟨s.nextTimestamp⟩ }
+  { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+
 /-- Public equipment, items, and weapons in the arena or on the stack (CR 1.8.5a). -/
 def equipmentItemOrWeaponChoices (s : GameState) : List ObjId :=
   let equipped := (allPlayers s.playerCount).flatMap s.equippedCardIds
@@ -4001,6 +4015,24 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             .grant (.nextAttack CardFilter.weaponAttack) (.addPower (.const 1)) .thisTurn ] else []
         (exposed, [.madePublic object.owner id card.id], [.run ctrl src false env reward])
       | _, _, _ => (s, [], [])
+  | .lockEquipmentActivations target =>
+    match evalObjRef src target with
+    | none => (s, [], [])
+    | some id =>
+      if !(arenaEquipment s).contains id then (s, [], []) else
+      match s.characteristics id with
+      | none => (s, [], [])
+      | some chars =>
+        (addEquipmentRestriction s ctrl src id .disableEquipmentActivations (some chars.controller), [], [])
+  | .preventEquipmentDefense selected =>
+    let candidates := arenaEquipment s
+    match selected with
+    | none =>
+      let choices := candidates.map fun id => Effect.prim (.preventEquipmentDefense (some id))
+      (s, [], if choices.isEmpty then [] else [Frame.chooseModal ctrl src false env choices])
+    | some id =>
+      if candidates.contains id then (addEquipmentRestriction s ctrl src id .preventDefending none, [], [])
+      else (s, [], [])
   | .createTokenAmount pref tokId amount =>
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
@@ -5641,6 +5673,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       List.Perm.refl _, rfl, rfl⟩
   | acquireBanishedItem _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | lockEquipmentActivations target =>
+    unfold execPrim
+    dsimp only
+    split <;> try exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    split <;> try exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | preventEquipmentDefense selected =>
+    cases selected with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putCrankPermanent card recipient extra pay =>
     unfold execPrim; dsimp only
     split
@@ -6533,6 +6582,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | declareCardCrank _ => exact ⟨rfl, rfl, id⟩
   | acquireBanishedItem _ => exact ⟨rfl, rfl, id⟩
+  | lockEquipmentActivations target =>
+    unfold execPrim
+    dsimp only
+    split <;> try exact ⟨rfl, rfl, id⟩
+    split <;> try exact ⟨rfl, rfl, id⟩
+    split <;> exact ⟨rfl, rfl, id⟩
+  | preventEquipmentDefense selected =>
+    cases selected with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, fun empty => empty⟩
   | putCrankPermanent card recipient extra pay =>
     unfold execPrim; dsimp only
     split

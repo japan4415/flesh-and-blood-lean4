@@ -1467,15 +1467,15 @@ def payEffectResources (s : GameState) (payment : EffectResourcePayment) (rest :
     else { s with pending := payment.onDecline :: rest }
 
 /-- Whether a face-up object is controlled equipment with the required counter, if any (CR 1.8.5). -/
-def equipmentControlledBy (s : GameState) (p : PlayerId) (id : ObjId)
+def equipmentControlledBy (s : GameState) (controller : Option PlayerId) (id : ObjId)
     (counter : Option CounterKind) : Bool :=
   (s.obj? id).any (fun o => !o.faceDown && counter.all fun kind => decide (0 < o.counterCount kind)) &&
-    (s.characteristics id).any (fun c => c.controller == p && c.types.contains .equipment)
+    (s.characteristics id).any (fun c => controller.all (· == c.controller) && c.types.contains .equipment)
 
 /-- A target must still be equipment in the arena controlled by the required player (CR 1.8.9, 3.1). -/
-def matchesTriggerEquipment (s : GameState) (p : PlayerId) (id : ObjId)
+def matchesTriggerEquipment (s : GameState) (controller : Option PlayerId) (id : ObjId)
     (counter : Option CounterKind) : Bool :=
-  ((activationArenaZones s).flatMap s.zone).contains id && equipmentControlledBy s p id counter
+  ((activationArenaZones s).flatMap s.zone).contains id && equipmentControlledBy s controller id counter
 
 /-- Face-up aura permanents eligible for a declaration, including auras used as attacks. -/
 def triggerAuraChoices (s : GameState) (p : PlayerId) (filter : CardFilter) : List ObjId :=
@@ -1552,6 +1552,11 @@ def equipmentTriggerCounter? (effect : EffectDef) : Option (Option CounterKind) 
   | .equipmentWithCounter .defendingHero counter, .prim (.destroy (.slot 0)) => some (some counter)
   | _, _ => none
 
+/-- Recognize a targeted activation lock that can affect any equipment in the arena. -/
+def anyEquipmentTrigger (effect : EffectDef) : Bool :=
+  effect.targets == [{ kind := .anyPermanent, filter := { types := [.equipment] } }] &&
+    effect.body == .prim (.lockEquipmentActivations (.slot 0))
+
 /-- Recognize destruction effects targeting one aura controlled by the hero who was hit. -/
 def auraTriggerFilter? (effect : EffectDef) : Option CardFilter := do
   let [spec] := effect.targets | none
@@ -1563,6 +1568,7 @@ def auraTriggerFilter? (effect : EffectDef) : Option CardFilter := do
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerRestriction? effect).isSome || (attackTriggerSpec? effect).isSome ||
+    anyEquipmentTrigger effect ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
@@ -1595,8 +1601,9 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           effect := if eff.modes.isEmpty then eff.body else .nop
           modes := eff.modes.map (·.body)
           requiresOpposingHero := eff.targets == [{ kind := .opposingHero }]
-          equipmentTarget := (equipmentTriggerCounter? eff).bind fun counter =>
-            damageRecipient.map (·, counter)
+          equipmentTarget := if anyEquipmentTrigger eff then some (none, none) else
+            (equipmentTriggerCounter? eff).bind fun counter =>
+              damageRecipient.map (fun player => (some player, counter))
           auraTarget := (auraTriggerFilter? eff).bind fun filter => damageRecipient.map (·, filter)
           attackTarget := target
           livingTargetOpposingOnly := livingTriggerRestriction? eff }, once)
@@ -4284,7 +4291,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | [{ cost := .destroyPermanent filter (n + 1), optional := false, cond := none }] =>
         if n + 1 ≤ (permanentDestructionChoices s p filter).length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
-    if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled chars ||
+    if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled source chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
         limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||

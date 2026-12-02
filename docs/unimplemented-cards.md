@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,713 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,712 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -471,7 +471,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_057_R` | EVO057 | Demolition Protocol | `todo` |
 | `EVO_058_Y` | EVO058 | Pulsewave Protocol | `todo` |
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |
-| `EVO_073_B` | EVO073 | Stasis Cell | `todo` |
 | `EVO_100_B` | EVO100 | Hyper Scrapper | `todo` |
 | `EVO_140_Y` | EVO140 | Moonshot | `todo` |
 | `EVO_143_B` | EVO143 | Meganetic Lockwave | `todo` |

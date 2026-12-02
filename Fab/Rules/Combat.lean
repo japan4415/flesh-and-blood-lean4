@@ -685,7 +685,7 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
 (CR 7.3.2), enforcing Dominate (CR 8.3.4) and Overpower (CR 8.3.26) hooks. -/
 def canDefendWith (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : Bool :=
-  if p != link.defender || !link.targetsHero then
+  if p != link.defender || !link.targetsHero || s.hasObjectRestriction id .preventDefending then
     false
   else if id ∈ defendCandidateIds s p then
     let fromHand := id ∈ s.zone (.player p .hand)
@@ -932,7 +932,7 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
   s.canTakeAction p &&
   (weaponId ∈ weaponAttackCandidateIds s p) &&
   !s.isFrozen weaponId &&
-  !(s.characteristics weaponId).any s.equipmentActivationsDisabled &&
+  !(s.characteristics weaponId).any (s.equipmentActivationsDisabled weaponId) &&
   match weaponAttackCardDef? s weaponId with
   | some c =>
     let uses := ((limitedWeaponAttackIndex? c).map fun index => s.activatedThisTurn.count (weaponId, index)).getD 0
