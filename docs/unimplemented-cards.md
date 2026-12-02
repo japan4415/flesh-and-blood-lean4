@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,299 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,297 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -53,9 +53,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_011_R` | UPR011 | Invoke Kyloria | `todo` |
 | `UPR_012_R` | UPR012 | Invoke Miragai | `todo` |
 | `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |
-| `UPR_014_R` | UPR014 | Invoke Ouvia | `todo` |
 | `UPR_015_R` | UPR015 | Invoke Themai | `todo` |
-| `UPR_016_R` | UPR016 | Invoke Vynserakai | `todo` |
 | `UPR_017_R` | UPR017 | Invoke Yendurai | `todo` |
 | `UPR_036_R` | UPR036 | Skittering Sands | `todo` |
 | `UPR_037_Y` | UPR037 | Skittering Sands | `todo` |

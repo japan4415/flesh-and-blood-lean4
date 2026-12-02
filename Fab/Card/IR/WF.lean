@@ -189,8 +189,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .opt p _ => p.wfBool numSlots
   | .optValue p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .openBoosters _ => true
-  | .transformTokens _ _ _ | .copyFirstDestroyedDiseasesThisTurn => true
-  | .transformSelectedToken _ _ _ _ => false
+  | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
+  | .transform (.selectedToken _ _ _ _) => false
+  | .transform (.invocation _ target) => target.wfBool numSlots env
   | .createToken p _ _ _
   | .attackHitReward (.createToken p _)
   | .attackHitReward (.gainLife p)

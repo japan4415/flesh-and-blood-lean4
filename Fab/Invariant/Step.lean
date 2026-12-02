@@ -1977,7 +1977,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               let isPerm :=
                 match s1.cardDefOf? layerId with
                 | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
-                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally
+                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
+                    c.front.hasSubtype .ash || c.front.hasSubtype .invocation
                 | none => false
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard

@@ -773,6 +773,16 @@ inductive AttackHitReward where
   | destroySourceAndDefendingEquipment (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
+/-- Transform one or more eligible materials into tokens, or use one to resolve an invocation. -/
+inductive Transformation where
+  /-- Choose up to the specified number of materials to transform. -/
+  | chooseTokens (filter : CardFilter) (result : CardId) (count : Nat)
+  /-- Recheck and transform the selected material, then continue the remaining selections. -/
+  | selectedToken (filter : CardFilter) (result : CardId) (selected : ObjId) (remaining : Nat)
+  /-- Resolve a double-faced invocation into the arena with the selected material underneath. -/
+  | invocation (filter : CardFilter) (target : ObjRef)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -916,10 +926,8 @@ inductive Prim where
   | equipWeaponTokens (token : CardId) (limit : Nat := 1)
   /-- Create an independent delayed ability that copies each first Disease destruction this turn. -/
   | copyFirstDestroyedDiseasesThisTurn
-  /-- Choose up to this many matching tokens to transform into independent permanents (CR 8.5.36c). -/
-  | transformTokens (filter : CardFilter) (result : CardId) (count : Nat)
-  /-- Perform one chosen transformation and continue to offer the remaining transformations. -/
-  | transformSelectedToken (filter : CardFilter) (result : CardId) (selected : ObjId) (remaining : Nat)
+  /-- Attach materials to a new permanent (CR 8.5.36). -/
+  | transform (effect : Transformation)
   /-- Produce card objects in a non-arena zone (CR 8.5.40). -/
   | createCard (p : PlayerRef) (card : CardId) (count : NumExpr)
       (destination : CreatedCardDestination)
@@ -1299,6 +1307,10 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Choose matching permanents to transform into the given token. -/
+abbrev transformTokens (filter : CardFilter) (result : CardId) (count : Nat) : Prim :=
+  .transform (.chooseTokens filter result count)
 
 /-- Put one matching face-up card from banishment into the arena. -/
 abbrev putBanishedPermanent (player : PlayerRef) (filter : CardFilter) : Prim :=

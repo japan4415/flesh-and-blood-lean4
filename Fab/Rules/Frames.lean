@@ -1372,6 +1372,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
   | .prim (.destroy (.slot 0)) =>
     (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
+  | .prim (.transform (.invocation filter (.slot 0))) =>
+    (target.map fun id => Effect.prim (.transform (.invocation filter (.declared id)))).getD .nop
   | .prim (.removeSteamCountersAndDamage (.slot 0)) =>
     (target.map fun id => Effect.prim (.removeSteamCountersAndDamage (.declared id))).getD .nop
   | .prim (.addCounter (.slot 0) counter amount) =>
@@ -2866,7 +2868,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       if amount > 0 && s.active == some p && s.result.isNone then
         installedCardTriggers s p (· == .onControllerGainsLifeDuringOwnTurn)
       else []
-    | .moved _ id (.player _ origin) (.player _ .permanent) =>
+    | .moved _ id origin (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
         let observed := controlledPermanentEntryTriggers s id
@@ -6747,7 +6749,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               let isPerm :=
                 match s1.cardDefOf? layerId with
                 | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
-                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally
+                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
+                    c.front.hasSubtype .ash || c.front.hasSubtype .invocation
                 | none => false
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard
