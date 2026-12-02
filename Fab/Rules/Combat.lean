@@ -336,11 +336,23 @@ def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : Ke
         granted == keyword && s.pitchPowerExceedsBase link.attacker attack
       | _ => false
 
+/-- Check whether a continuous effect denies Phantasm on this turn's first attack of a subtype. -/
+def firstAttackPhantasmSuppressed (s : GameState) (link : ChainLink) : Bool :=
+  link.priorAttackSubtypes.any fun prior =>
+    ((activationArenaZones s).flatMap s.zone).any fun source =>
+      (s.obj? source).any (fun obj => !obj.faceDown) &&
+        (s.characteristics source).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
+        (((s.objectFace? source).map (·.abilities)).getD []).any fun
+          | .static_ none .self_ (.suppressPhantasmOnFirstAttack subtype) =>
+            link.attackLki.subtypes.contains subtype && !(prior.any (·.contains subtype))
+          | _ => false
+
 /-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
 def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
   if kw != .goAgain && linkAttackKeywordDenied s link kw then false
-  else if kw == .phantasm && link.attack.any (fun id => s.activeEffects.any (fun effect =>
-      effect.target == .playTrackedCard id && effect.op == .suppressPhantasm && !effect.waitsForNextTurn))
+  else if kw == .phantasm && (firstAttackPhantasmSuppressed s link ||
+      link.attack.any (fun id => s.activeEffects.any (fun effect =>
+        effect.target == .playTrackedCard id && effect.op == .suppressPhantasm && !effect.waitsForNextTurn)))
       then false
   else if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
     let live := link.attack.bind s.characteristics
@@ -489,10 +501,11 @@ def linkPowerAboveBase (s : GameState) (link : ChainLink) (power : Nat) : Bool :
 
 /-- Check whether this attack has a keyword grant that depends on its power exceeding its base. -/
 def linkGrantsKeywordAboveBase (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
-  !linkAttackKeywordDenied s link keyword && link.attack.any fun id =>
-    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
-      | .static_ none .self_ (.grantKeywordAboveBasePower granted) => granted == keyword
-      | _ => false
+  !linkAttackKeywordDenied s link keyword && !(keyword == .phantasm && firstAttackPhantasmSuppressed s link) &&
+    link.attack.any fun id =>
+      (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+        | .static_ none .self_ (.grantKeywordAboveBasePower granted) => granted == keyword
+        | _ => false
 
 /-- Test Go Again that depends on the attack's power or its live defenders' power (CR 6.3.3). -/
 def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=

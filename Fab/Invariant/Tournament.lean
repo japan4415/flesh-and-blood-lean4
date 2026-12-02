@@ -1526,10 +1526,10 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           | some target =>
             rw [ht] at h
             let output := execPrim s link.attacker atkId [] (.dealDamageToLiving .physical (.declared target)
-              (.const (Int.ofNat (linkDamageBeforePrevention s link))))
+              (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
             obtain ⟨turnEq, timeEq, resultEq⟩ := execPrim_ttr_core s link.attacker atkId []
               (.dealDamageToLiving .physical (.declared target)
-                (.const (Int.ofNat (linkDamageBeforePrevention s link))))
+                (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
             obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
             obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr output.1 atkId _ rest
             exact timeLimitBounded_of_eq hb (ht'.trans turnEq) (htn'.trans timeEq) (resultEq ∘ hr')

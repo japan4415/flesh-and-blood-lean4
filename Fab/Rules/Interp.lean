@@ -1877,6 +1877,31 @@ def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
   applyReplacementStage .standard [] effects
     { event := .damage targetController kind amount, damageSource := origin }
 
+/-- The first applicable counter shield printed on the damaged living object. -/
+def livingCounterPrevention (s : GameState) (target : ObjId) (amount : Nat) :
+    Option (CounterKind × Nat) := do
+  let object ← s.obj? target
+  let chars ← s.characteristics target
+  if object.faceDown || chars.abilitiesLost || amount == 0 then none else
+  let face ← s.objectFace? target
+  face.abilities.findSome? fun
+    | .static_ none .self_ (.preventOwnDamageWithCounter counter maximum) =>
+      if maximum > 0 && object.counterCount counter > 0 then some (counter, maximum) else none
+    | _ => none
+
+/-- Record life loss and remove the counter spent by the applied replacement. -/
+def settleLivingDamage (life : Int) (amount : Nat) (shield : Option CounterKind) (object : Object) : Object :=
+  let target := (shield.map (fun counter => object.removeCounterVal counter 1)).getD object
+  { target with life := some (life - Int.ofNat amount) }
+
+@[simp] theorem settleLivingDamage_kind (life : Int) (amount : Nat) (shield : Option CounterKind)
+    (object : Object) : (settleLivingDamage life amount shield object).kind = object.kind := by
+  cases shield <;> simp [settleLivingDamage, Object.removeCounterVal_kind]
+
+@[simp] theorem settleLivingDamage_owner (life : Int) (amount : Nat) (shield : Option CounterKind)
+    (object : Object) : (settleLivingDamage life amount shield object).owner = object.owner := by
+  cases shield <;> simp [settleLivingDamage, Object.removeCounterVal_owner]
+
 /-- Track positive physical damage dealt by a source or received by a hero. -/
 def physicalDamageParticipants (s : GameState) (kind : DamageKind) (amount : Nat)
     (source recipient : Option PlayerId) : List PlayerId :=
@@ -4229,15 +4254,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | none =>
       let (s1, es) := applyDamageWithPrevention s target kind amt (some (ctrl, src))
       (s1, es, [])
-  | .dealDamageToLiving kind ref n =>
+  | .dealDamageToLiving kind ref n preventable =>
     let amount := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
     match (evalObjRef src ref).bind (fun id => (livingPermanent? s id).map (id, ·)) with
     | none => (s, [], [])
     | some (id, controller, life) =>
       if amount == 0 then (s, [], []) else
         let damage := ampDamageToLiving s ctrl src controller kind amount
-        let amount := remainingDamage damage.event
-        let hit := updateSingleObject s id (fun obj => { obj with life := some (life - Int.ofNat amount) })
+        let before := remainingDamage damage.event
+        let shield := livingCounterPrevention s id before
+        let amount := if preventable then before - (shield.map Prod.snd).getD 0 else before
+        let hit := updateSingleObject s id (settleLivingDamage life amount (shield.map Prod.fst))
         let history := if kind == .arcane then
             { controller := ctrl, source := src, target := controller, amount, permanentTarget := some id } ::
               s.arcaneDamageThisTurn
@@ -4247,7 +4274,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           nonArcaneDamageThisTurn := recordNonArcaneDamage s kind amount (some ctrl)
           physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (some ctrl) none
           activeReplacements := keepDamageReplacements hit.activeReplacements damage }
-        (settled, [.damageDealtToLivingCard id kind amount], [])
+        let counterEvents := shield.toList.flatMap (fun (counter, _) => counterRemovalEvents s id counter 1)
+        (settled, counterEvents ++ [.damageDealtToLivingCard id kind amount], [])
   | .amp player amount =>
     let controller := evalPlayerRef s ctrl player
     let modifier : ReplacementEffect :=
@@ -6555,7 +6583,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         (some (ctrl, src))
   | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | dealDamageToLiving kind ref n =>
+  | dealDamageToLiving kind ref n preventable =>
     unfold execPrim
     dsimp only
     split
@@ -6564,11 +6592,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · let base := modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src)))
-        let amount := remainingDamage (ampDamageToLiving s ctrl src owner kind base).event
-        let hurt (obj : Object) := { obj with life := some (life - Int.ofNat amount) }
+        let before := remainingDamage (ampDamageToLiving s ctrl src owner kind base).event
+        let shield := livingCounterPrevention s id before
+        let amount := if preventable then before - (shield.map Prod.snd).getD 0 else before
+        let hurt := settleLivingDamage life amount (shield.map Prod.fst)
         have hw := updateSingleObject_wf hwf id hurt
-        have ho := updateSingleObject_ownerOk hok id (f := hurt) (fun _ => rfl)
-        have hp := updateSingleObject_physIds s id (f := hurt) (fun _ => rfl)
+        have ho := updateSingleObject_ownerOk hok id (f := hurt) (fun _ => by simp [hurt])
+        have hp := updateSingleObject_physIds s id (f := hurt) (fun _ => by simp [hurt])
         have hm := updateSingleObject_meta s id hurt
         have hperm : (updateSingleObject s id hurt).physIds.Perm s.physIds := by rw [hp]
         exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
@@ -7683,7 +7713,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · unfold updateSingleObject
       split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
-  | dealDamageToLiving _ _ _ =>
+  | dealDamageToLiving _ _ _ _ =>
     unfold execPrim
     dsimp only
     split

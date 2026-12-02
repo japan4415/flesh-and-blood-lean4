@@ -1327,10 +1327,10 @@ mutual
 
 /-- Bind a declared living-card target, including a hero, in each conditional branch. -/
 def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → Option Effect
-  | .prim (.dealDamageToLiving kind (.slot 0) amount) =>
+  | .prim (.dealDamageToLiving kind (.slot 0) amount preventable) =>
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
-      | none => .prim (.dealDamageToLiving kind (.declared target) amount))
+      | none => .prim (.dealDamageToLiving kind (.declared target) amount preventable))
   | .prim (.destroyFrozenAlly (.slot 0)) =>
     some (if hero.isSome then .nop else .prim (.destroyFrozenAlly (.declared target)))
   | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
@@ -6850,7 +6850,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         match link.attackRecipient.bind AttackTarget.permanent? with
         | some target =>
           let (damaged, events, _) := execPrim s link.attacker atkId []
-            (.dealDamageToLiving .physical (.declared target) (.const (Int.ofNat amount)))
+            (.dealDamageToLiving .physical (.declared target) (.const (Int.ofNat amount))
+              (linkDamagePreventable s link))
           let dealt := events.findSome? fun
             | .damageDealtToLivingCard _ .physical n => some n
             | _ => none
