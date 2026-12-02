@@ -234,7 +234,7 @@ meta def checkRandomDiscardAttack (cid : CardId) (pitch cost power : Nat) (fromA
     pure (s.zone (zone .hand) == [left] && s.zone (zone .graveyard) == [discarded] &&
       (s.obj? discarded).map (·.kind) == (three.obj? picked).map (·.kind) &&
       events == [.moved picked discarded (zone .hand) (zone .graveyard),
-        .discarded player discarded] &&
+        .discarded player discarded, .discardedAtRandom player discarded] &&
       s.playRollback.isNone && s.activeEffects.isEmpty && s.pending == buffed.pending &&
       (s.layerMeta.get? attackLayer.n).map (·.fromArsenal) == some fromArsenal &&
       (s.layerMeta.get? attackLayer.n).map (·.attackPowerBonus) == some 2)
