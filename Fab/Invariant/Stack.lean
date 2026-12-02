@@ -284,20 +284,58 @@ private theorem afterPermanentEntry_pending (s : GameState) (triggers : List Pen
   by_cases hempty : (s.pendingTriggers ++ queued).isEmpty = true <;>
     simp [afterPermanentEntry, afterLayerResolution, resolvesWithoutPriority, queued, hempty]
 
-/-- **I9**: after a layer resolves, end-phase layers resolve automatically. Otherwise the
-turn-player regains priority with `passCount = 0`. New triggers go on the stack before that next
-frame (CR 4.4.2, 5.3.5, 6.6.6). -/
+private theorem resolvedLayerContinuation_pending (s finished : GameState)
+    (info : LayerInfo) (rest : List Frame)
+    (hp : finished.pending = afterLayerResolution finished :: rest ∨
+      finished.pending = .flushTriggers :: afterLayerResolution finished :: rest) :
+    let next := { finished with pending := resolvedLayerContinuation s info rest finished.pending }
+    (next.pending = afterLayerResolution next :: rest ∨
+      next.pending = .flushTriggers :: afterLayerResolution next :: rest) ∨
+    ∃ attack, next.pending =
+      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+  dsimp only
+  have hnext (pending : List Frame) :
+      afterLayerResolution { finished with pending := pending } = afterLayerResolution finished := rfl
+  rw [hnext]
+  have continuation (close : Option ObjId) :
+      let pending := match close with
+        | none => finished.pending
+        | some attack => Frame.combatStep .close attack :: rest.filter (· != .combatStep .damage attack)
+      (pending = afterLayerResolution finished :: rest ∨
+        pending = .flushTriggers :: afterLayerResolution finished :: rest) ∨
+      ∃ attack, pending = .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+    cases close with
+    | none => exact Or.inl hp
+    | some attack => exact Or.inr ⟨attack, rfl⟩
+  unfold resolvedLayerContinuation
+  exact continuation _
+
+private theorem finishResolvedLayer_pending (s : GameState) (layer : ObjId) (info : LayerInfo)
+    (events : List Event) (rest : List Frame) :
+    let next := finishResolvedLayer s layer info events rest
+    (next.pending = afterLayerResolution next :: rest ∨
+      next.pending = .flushTriggers :: afterLayerResolution next :: rest) ∨
+    ∃ attack, next.pending =
+      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+  unfold finishResolvedLayer
+  apply resolvedLayerContinuation_pending
+  apply afterPermanentEntry_pending
+
+/-- **I9**: a resolved layer resumes priority or automatic resolution, preceded by pending
+triggers. Late Phantasm can instead close the affected combat chain (CR 5.3.5, 6.6.6, 8.3.13). -/
 theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest : List Frame}
     {es : List Event}
     (hp : s.pending = .finishResolve layerId :: rest)
     (hm : microStep s = some (s', es)) :
-    s'.pending = afterLayerResolution s' :: rest ∨
-      s'.pending = .flushTriggers :: afterLayerResolution s' :: rest := by
+    (s'.pending = afterLayerResolution s' :: rest ∨
+      s'.pending = .flushTriggers :: afterLayerResolution s' :: rest) ∨
+    ∃ attack, s'.pending =
+      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
   unfold microStep at hm
   rw [hp] at hm
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
   obtain ⟨rfl, -⟩ := hm
-  exact afterPermanentEntry_pending _ _ _
+  exact finishResolvedLayer_pending _ layerId _ _ rest
 
 /-- **I18** (mandatory prompt for optional choices): `microStep` on `Frame.run` with head
 `Effect.may` always prompts `Frame.chooseMay` rather than deciding silently. -/
