@@ -199,6 +199,10 @@ inductive Trigger where
   | onEachEndPhase
   /-- Whenever a hero reveals one or more cards in a single event (CR 1.9.3). -/
   | onHeroReveals
+  /-- An opponent draws one or more cards as one event during an action phase. -/
+  | onOpponentDrawsInActionPhase
+  /-- The controller draws cards as one event with an action card as the source. -/
+  | onDrawFromActionCard
   /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/

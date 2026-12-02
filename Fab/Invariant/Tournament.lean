@@ -125,23 +125,6 @@ theorem addObject_turn_tournament_result {s s' : GameState} {z : Zone} {o : Obje
     obtain ⟨rfl, rfl⟩ := h; exact ⟨rfl, rfl, rfl⟩
   · cases h
 
-/-- Helper: `drawOne` preserves `turn`, `tournament`, and `result`. -/
-theorem drawOne_turn_tournament_result (s : GameState) (p : PlayerId) :
-    (drawOne s p).1.turn = s.turn ∧ (drawOne s p).1.tournament = s.tournament ∧
-    (drawOne s p).1.result = s.result := by
-  unfold drawOne
-  split
-  · exact ⟨rfl, rfl, rfl⟩
-  · cases s.zone (.player p .deck) with
-    | nil => exact ⟨rfl, rfl, rfl⟩
-    | cons id _ =>
-      dsimp only
-      cases hm : moveObj s id (.player p .hand) .top false with
-      | none => exact ⟨rfl, rfl, rfl⟩
-      | some res =>
-        obtain ⟨next, _⟩ := res
-        exact moveObj_turn_tournament_result (s' := next) hm
-
 /-- Helper: `updateSingleObject` preserves `turn`, `tournament`, and `result`. -/
 theorem updateSingleObject_turn_tournament_result (s : GameState) (id : ObjId)
     (f : Object → Object) :
@@ -576,8 +559,8 @@ theorem timeLimitBounded_gspRun_pending {deadline : Nat} {s s1 : GameState}
 
 private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option (PlayerId × ObjId) := none) :
-    let queued := queueRuleEventTriggers s events fromActionOrActivation before source
+    (source : Option (PlayerId × ObjId) := none) (drawFromActionCard : Bool := false) :
+    let queued := queueRuleEventTriggers s events fromActionOrActivation before source drawFromActionCard
     queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
   unfold queueRuleEventTriggers
   exact ⟨rfl, rfl, rfl⟩
@@ -1571,12 +1554,14 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     rename_i ctrl src fa env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fa env todo rest
+    let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
     let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (before := some s) (source := some (ctrl, src))
+      (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
     have hs' : s' = queued := congrArg Prod.fst h.symm
     subst hs'
     have hi := interpRunStep_ttr s ctrl src fa env todo rest
-    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest) (some s) (some (ctrl, src))
+    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest)
+      (some s) (some (ctrl, src)) actionDraw
     exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
       (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
   · -- optStep 0

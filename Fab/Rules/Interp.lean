@@ -6,6 +6,7 @@ public import Fab.Rules.Add
 public import Fab.Rules.Objects
 public import Fab.Rules.Actions.Banish
 public import Fab.Rules.Actions.Discard
+public import Fab.Rules.Actions.Draw
 
 /-!
 # Effect IR 1-step interpreter and L4 invariants
@@ -3188,6 +3189,70 @@ def ownedCombatCardsMatching (s : GameState) (owner : PlayerId) (filter : CardFi
   (s.zone .combatChain).filter fun id =>
     (s.obj? id).any (·.owner == owner) && matchesPublicCombatCard s filter id
 
+/-- Draw the cards of one instruction as a single event (CR 1.9.3, 8.5.6). -/
+def drawEffectCards (s : GameState) (player : PlayerId) : Nat → GameState × List Event
+  | 0 => (s, [])
+  | count + 1 =>
+    let first := drawOne s player
+    if first.2.isEmpty then first else
+      let rest := drawEffectCards first.1 player count
+      (rest.1, first.2 ++ rest.2)
+
+private theorem drawEffectCards_inv (player : PlayerId) (count : Nat) {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) :
+    (drawEffectCards s player count).1.WF ∧ (drawEffectCards s player count).1.OwnerOk ∧
+      (drawEffectCards s player count).1.physIds.Perm s.physIds ∧
+      (drawEffectCards s player count).1.config = s.config ∧
+      (drawEffectCards s player count).1.playRollback = s.playRollback := by
+  induction count generalizing s with
+  | zero => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | succ count ih =>
+    let first := drawOne s player
+    have wf := drawOne_wf (p := player) hwf
+    have owner := drawOne_ownerOk (p := player) hwf hok
+    have physical := drawOne_physIds (p := player) hwf
+    have fields := drawOne_meta s player
+    simp only [drawEffectCards]
+    split
+    · exact ⟨wf, owner, physical, fields.1, fields.2⟩
+    · obtain ⟨w, o, p, c, r⟩ := ih (s := first.1) wf owner
+      exact ⟨w, o, p.trans physical, c.trans fields.1, r.trans fields.2⟩
+
+/-- Drawing one card preserves the turn, tournament, and result. -/
+theorem drawOne_turn_tournament_result (s : GameState) (player : PlayerId) :
+    (drawOne s player).1.turn = s.turn ∧ (drawOne s player).1.tournament = s.tournament ∧
+      (drawOne s player).1.result = s.result := by
+  unfold drawOne
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · cases s.zone (.player player .deck) with
+    | nil => exact ⟨rfl, rfl, rfl⟩
+    | cons id _ =>
+      dsimp only
+      cases hm : moveObj s id (.player player .hand) .top false with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some res =>
+        obtain ⟨next, _⟩ := res
+        exact moveObj_ttr_core (s' := next) hm
+
+private theorem drawEffectCards_ttr (s : GameState) (player : PlayerId) (count : Nat) :
+    (drawEffectCards s player count).1.turn = s.turn ∧
+      (drawEffectCards s player count).1.tournament = s.tournament ∧
+      (drawEffectCards s player count).1.result = s.result := by
+  induction count generalizing s with
+  | zero => exact ⟨rfl, rfl, rfl⟩
+  | succ count ih =>
+    have first := drawOne_turn_tournament_result s player
+    simp only [drawEffectCards]
+    split
+    · exact first
+    · obtain ⟨t, h, r⟩ := ih (drawOne s player).1
+      exact ⟨t.trans first.1, h.trans first.2.1, r.trans first.2.2⟩
+
+/-- Schedule a card effect's draw instruction while retaining its resolution context. -/
+def effectDrawFrame (controller : PlayerId) (source : ObjId) (recipient : PlayerId) (count : Nat) : Frame :=
+  .run controller source false [] [.prim (.draw (.seated recipient) (.const count))]
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -3196,7 +3261,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .draw pref n =>
     let target := evalPlayerRef s ctrl pref
     let cnt := clampNonNeg (evalNumExpr s ctrl env n (some src))
-    (s, [], [.draw target cnt])
+    let (drawn, events) := drawEffectCards s target cnt
+    (drawn, events, [])
   | .drawOnNextAttackActionHit amount =>
     let delayed : DelayedTrigger :=
       { id := s.nextTimestamp, controller := ctrl, source := src
@@ -3737,7 +3803,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let giving := evalPlayerRef s ctrl previous
     let receiving := evalPlayerRef s ctrl next
     let candidates := transferCandidates s giving receiving filter
-    let fallback := if drawIfUnchanged then [Frame.draw ctrl 1] else []
+    let fallback := if drawIfUnchanged then [effectDrawFrame ctrl src ctrl 1] else []
     match chosen with
     | none =>
       let modes := candidates.map fun id =>
@@ -4200,7 +4266,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
         viewedCards := some hand, bottomSelection := some (.moveToBottom 1),
         drawOnSelection := 1, drawRecipient := some owner }
-    (s, [], if hand.isEmpty then [.draw owner 1] else [.chooseShuffleCards ctrl 1 hand [] false (some choice)])
+    (s, [], if hand.isEmpty then [effectDrawFrame ctrl src owner 1] else [.chooseShuffleCards ctrl 1 hand [] false (some choice)])
   | .putHandCardIntoSoul optional reward =>
     let hand := s.zone (.player ctrl .hand)
     let choice : DeckSearchChoice :=
@@ -4213,7 +4279,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let discarded := events.any fun
       | .discarded _ _ => true
       | _ => false
-    (next, events, if drawForChooser && discarded then [.draw ctrl 1] else [])
+    (next, events, if drawForChooser && discarded then [effectDrawFrame ctrl src ctrl 1] else [])
   | .revealHand pref =>
     let owner := evalPlayerRef s ctrl pref
     let revealed := (s.zone (.player owner .hand)).filterMap fun id =>
@@ -4231,7 +4297,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | _ => false
     let reward : List Frame :=
       if count == 0 then []
-      else if redraw then [.draw owner count]
+      else if redraw then [effectDrawFrame ctrl src owner count]
       else [.run ctrl src false env [.prim (.loseLife (.seated owner) (.const (Int.ofNat count)))]]
     (next, revealed ++ events, reward)
   | .lookDeckToArsenal pref count filter =>
@@ -4641,7 +4707,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let count := events.countP fun
       | .moved _ _ _ dst => dst == deck
       | _ => false
-    (moved, events, [.chanceShuffle deck, .draw ctrl count])
+    (moved, events, [.chanceShuffle deck, effectDrawFrame ctrl src ctrl count])
   | .banishTopDeck pref n fd =>
     let target := evalPlayerRef s ctrl pref
     let picked := (s.zone (.player target .deck)).take n
@@ -4700,7 +4766,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | draw _ _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
+  | draw pref n =>
+    exact drawEffectCards_inv (evalPlayerRef s ctrl pref) (clampNonNeg (evalNumExpr s ctrl env n (some src))) hwf hok
+  | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
@@ -5503,7 +5571,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
-  | crowdRespond _ _ | draw _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
+  | draw pref n =>
+    have h := drawEffectCards_ttr s (evalPlayerRef s ctrl pref) (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | crowdRespond _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
   | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
