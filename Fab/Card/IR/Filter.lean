@@ -466,6 +466,8 @@ inductive Condition where
   | handCountLess (first second : PlayerRef)
   /-- The controller has exactly this many cards in hand. -/
   | handCountEq (count : Nat)
+  /-- The controller has at least this many cards in hand. -/
+  | handCountAtLeast (count : Nat)
   /-- The controller has intimidated another hero this turn (CR 8.5.10a). -/
   | intimidatedOpponentThisTurn
   /-- Controller has strictly less life than an opposing hero (Heart of Fyendal, Scar for a Scar). -/

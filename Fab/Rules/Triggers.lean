@@ -104,6 +104,8 @@ inductive DelayedTriggerWatch where
   | firstDiseaseDestructionThisTurn (turn : Nat)
   /-- Trigger every time the controller pays a boost cost in the specified turn. -/
   | boostThisTurn (turn : Nat)
+  /-- Repeat when the controller declares a weapon attack this turn. -/
+  | weaponAttackThisTurn (turn : Nat)
   /-- Trigger once on the controller's next attack action card hit during the specified turn. -/
   | nextAttackActionHitThisTurn (turn : Nat)
   /-- Observe qualifying hits on this turn, using the printed repeat behavior. -/

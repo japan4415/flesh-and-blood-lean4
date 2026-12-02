@@ -115,6 +115,7 @@ public import FabTest.EvrNinjaSimulations
 public import FabTest.EvrChainCardSimulations
 public import FabTest.EvrComboPotionSimulations
 public import FabTest.EvrArenaEndPhaseSimulations
+public import FabTest.EvrWeaponWarfareSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

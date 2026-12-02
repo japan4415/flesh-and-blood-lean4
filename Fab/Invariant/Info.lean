@@ -1137,7 +1137,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | sourceInBanished => simp only [activationConditionMet, hbanished]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
-      | handCountEq count => simp only [activationConditionMet, hhand]
+      | handCountEq count | handCountAtLeast count => simp only [activationConditionMet, hhand]
       | fusedThisTurn talent => simp only [activationConditionMet, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,

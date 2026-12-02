@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,025 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,021 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -23,7 +23,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_053` | EVR053 | Helm of Sharp Eye | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
-| `EVR_056_R` | EVR056 | Oath of Steel | `todo` |
 | `EVR_069_Y` | EVR069 | Dissolution Sphere | `todo` |
 | `EVR_070_B` | EVR070 | Micro-processor | `todo` |
 | `EVR_071_B` | EVR071 | Signal Jammer | `todo` |
@@ -43,7 +42,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_139_R` | EVR139 | Miraging Metamorph | `todo` |
-| `EVR_140_B` | EVR140 | Shimmers of Silver | `todo` |
 | `EVR_142_B` | EVR142 | Passing Mirage | `todo` |
 | `EVR_143_B` | EVR143 | Pierce Reality | `todo` |
 | `EVR_156_R` | EVR156 | Bingo | `todo` |
@@ -59,7 +57,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_173_R` | EVR173 | Even Bigger Than That! | `todo` |
 | `EVR_174_Y` | EVR174 | Even Bigger Than That! | `todo` |
 | `EVR_175_B` | EVR175 | Even Bigger Than That! | `todo` |
-| `EVR_176_Y` | EVR176 | Amulet of Assertiveness | `todo` |
 | `EVR_177_B` | EVR177 | Amulet of Echoes | `todo` |
 | `EVR_178_B` | EVR178 | Amulet of Havencall | `todo` |
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
@@ -69,7 +66,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_190_Y` | EVR190 | Talisman of Featherfoot | `todo` |
 | `EVR_191_Y` | EVR191 | Talisman of Recompense | `todo` |
 | `EVR_192_B` | EVR192 | Talisman of Tithes | `todo` |
-| `EVR_193_Y` | EVR193 | Talisman of Warfare | `todo` |
 
 ## UPR
 
