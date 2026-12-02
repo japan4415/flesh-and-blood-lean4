@@ -286,6 +286,8 @@ structure BoardSnapshot where
   discardedSixPowerThisTurn : List PlayerId := []
   /-- Controllers of items the rules destroyed during this turn. -/
   itemsDestroyedThisTurn : List PlayerId := []
+  /-- Public faces of arena cards destroyed this turn, with their last known controllers. -/
+  destroyedCardsThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -430,6 +432,8 @@ structure GameState where
   discardedSixPowerThisTurn : List PlayerId := []
   /-- Controllers of items the rules destroyed during this turn. -/
   itemsDestroyedThisTurn : List PlayerId := []
+  /-- Public faces of arena cards destroyed this turn, with their last known controllers. -/
+  destroyedCardsThisTurn : List (PlayerId × CardFace) := []
   /-- Heroes who intimidated another hero in this turn (CR 8.5.10a). -/
   intimidatedOpponentsThisTurn : List PlayerId := []
   /-- Public faces as pitched, retained even if the pitched cards leave that zone. -/
@@ -940,6 +944,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := s.discardedSixPowerThisTurn
     itemsDestroyedThisTurn := s.itemsDestroyedThisTurn
+    destroyedCardsThisTurn := s.destroyedCardsThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := s.pitchedCardFacesThisTurn
     beatenChestThisTurn := s.beatenChestThisTurn
@@ -1005,6 +1010,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
     discardedSixPowerThisTurn := snap.discardedSixPowerThisTurn
     itemsDestroyedThisTurn := snap.itemsDestroyedThisTurn
+    destroyedCardsThisTurn := snap.destroyedCardsThisTurn
     intimidatedOpponentsThisTurn := snap.intimidatedOpponentsThisTurn
     pitchedCardFacesThisTurn := snap.pitchedCardFacesThisTurn
     beatenChestThisTurn := snap.beatenChestThisTurn

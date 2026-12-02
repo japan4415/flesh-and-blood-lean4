@@ -399,4 +399,97 @@ private def phantasmifyScenario (bonus : Int) (strongBlock : Bool) : Option Bool
 #guard phantasmifyScenario 4 true == some true
 #guard phantasmifyScenario 3 false == some true
 
+private def destroyOnChain (state : GameState) (source victim : ObjId) : Option GameState :=
+  let active := state.active.getD payer
+  let ready := { state with pending :=
+    [.run payer source false [] [.prim (.destroy (.declared victim))], .flushTriggers, .priority active 0] }
+  ((advance 64 ready []).toOption).map Prod.fst
+
+-- The first qualifying destruction is recorded even if the equipment is
+-- installed later. An opponent's turn can offer payment but cannot grant AP.
+private def footstepsDestructionScenario (installed activeTurn accept : Bool) : Option Bool := do
+  let attack := herald 6 0 false false
+  let base := table [MON_089, attack]
+  let initial := { base with active := some (if activeTurn then payer else opponent) }
+  let (withFirst, first) ← addObject initial .combatChain
+    { kind := .card ⟨initial.nextId⟩ attack.id, owner := payer, controller := payer, timestamp := ⟨0⟩ } .top
+  let (withSecond, second) ← addObject withFirst .combatChain
+    { kind := .card ⟨withFirst.nextId⟩ attack.id, owner := payer, controller := payer, timestamp := ⟨0⟩ } .top
+  let (ready, source) ← if installed then placeCard withSecond payer .legs MON_089
+    else some (withSecond, first)
+  let firstLost ← destroyOnChain ready source first
+  let answered ← if installed then do
+    let prompt ← resolveSingleTrigger firstLost
+    runActions prompt [⟨.player payer, .pickMay accept⟩]
+    else some firstLost
+  let (equipped, gear) ← if installed then some (answered, source)
+    else placeCard answered payer .legs MON_089
+  let secondLost ← destroyOnChain equipped gear second
+  let offered := installed && accept
+  return firstLost.pendingTriggers.length == (if installed then 1 else 0) &&
+    secondLost.pendingTriggers.isEmpty && (secondLost.zone (.player payer .graveyard)).length == 2 &&
+    (secondLost.poolOf payer).resources == (if offered then 2 else 3) &&
+    (secondLost.poolOf payer).actionPoints == (if offered && activeTurn then 2 else 1)
+
+#guard footstepsDestructionScenario true true true == some true
+#guard footstepsDestructionScenario true true false == some true
+#guard footstepsDestructionScenario true false true == some true
+#guard footstepsDestructionScenario false true true == some true
+
+-- Test the printed 0 defense, paid base defense, counter, and close-time
+-- destruction by resolving the actual defend and combat-close triggers.
+private def footstepsDefenseScenario (power : Int) (illusionist accept counter : Bool)
+    (raisesPower : Bool := false) : Option Bool := do
+  let face := (blocker power 2 illusionist).front
+  let attack : CardDef :=
+    { id := ⟨"simulation-footsteps-attack"⟩
+      front := { face with cost := some { actionPoints := 1 } } }
+  let initial := (table [MON_089, attack]).setPool opponent { resources := 1 }
+  let (equipped, source) ← placeCard initial opponent .legs MON_089
+  let prepared := if counter then updateSingleObject equipped source
+    (fun gear => { gear with minusDefenseCounters := 1 }) else equipped
+  let (ready, threat) ← placeInHand prepared payer attack
+  let defending ← playAttack ready threat
+  let selected ← runActions defending [⟨.player opponent, .defendCard source⟩]
+  let queued ← runActions selected [⟨.player opponent, .defendDone⟩]
+  let qualifiesImmediately := !illusionist && 6 ≤ power
+  let payment ← if qualifiesImmediately then do
+    let delayed ← queued.pendingTriggers.find? fun trigger =>
+      match trigger.effect with | .onCombatClose _ => true | _ => false
+    let defense ← queued.pendingTriggers.find? (·.id != delayed.id)
+    runActions queued ([⟨.player payer, .pickTriggerStart opponent⟩,
+      ⟨.player opponent, .pickTrigger delayed.id⟩, ⟨.player opponent, .pickTrigger defense.id⟩] ++ passBoth)
+    else resolveSingleTrigger queued
+  let paid ← runActions payment [⟨.player opponent, .pickMay accept⟩]
+  let modifyPower (state : GameState) (amount : Int) : Option GameState :=
+    let effect := Effect.grant (.obj .currentAttack) (.addPower (.const amount)) .thisChainLink
+    let work := { state with pending := .run payer source false [] [effect] :: .flushTriggers :: state.pending }
+    ((advance 64 work []).toOption).map Prod.fst
+  let scheduled ← if raisesPower then do
+    let boosted ← modifyPower paid 1
+    let triggered ← resolveSingleTrigger boosted
+    modifyPower triggered (-1)
+    else if qualifiesImmediately then runActions paid passBoth else some paid
+  let breaks := qualifiesImmediately || raisesPower
+  let link ← scheduled.combat.bind CombatChain.activeLink?
+  let damage ← runActions scheduled (passBoth ++ passBoth)
+  let resolved ← runActions damage passBoth
+  let work := { resolved with pending := [.combatStep .close source] }
+  let (closing, _) ← (advance 64 work []).toOption
+  let closed ← if breaks then resolveSingleTrigger closing else some closing
+  let defense := if accept && !counter then 1 else 0
+  return queued.pendingTriggers.length == (if qualifiesImmediately then 2 else 1) &&
+    linkTotalDefense scheduled link == defense && damage.lifeOf opponent == 20 - power + Int.ofNat defense &&
+    (scheduled.poolOf opponent).resources == (if accept then 0 else 1) &&
+    scheduled.delayedTriggers.length == (if breaks then 1 else 0) &&
+    resolved.locate source == some .combatChain && closed.combat.isNone &&
+    (closed.zone (.player opponent .legs)).isEmpty == breaks &&
+    (closed.zone (.player opponent .graveyard)).length == (if breaks then 1 else 0)
+
+#guard footstepsDefenseScenario 5 false true false == some true
+#guard footstepsDefenseScenario 6 false true false == some true
+#guard footstepsDefenseScenario 7 true true true == some true
+#guard footstepsDefenseScenario 5 false false false == some true
+#guard footstepsDefenseScenario 5 false true false true == some true
+
 end FabTest.MonIllusionistSimulations

@@ -295,6 +295,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d => d.wfBool numSlots env hasX
+  | .setBaseDefense _ => true
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
   | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _

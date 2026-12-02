@@ -170,6 +170,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     (hown : o.owner.n < s.playerCount)
     (hbb : c.front.keywords.contains .bladeBreak = true)
     (hnoReplacement : replacesGraveyardWithDeckBottom s id = false)
+    (hnoBanishment : replacesGraveyardWithBanishment s id = false)
     (hnoRemoval : replacesMoveWithRemoval s id (.player o.owner .graveyard) = false) :
     let (s', _) := applyEquipmentWear s id
     (s'.zone (.player o.owner .graveyard)).length = (s.zone (.player o.owner .graveyard)).length + 1 := by
@@ -198,7 +199,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
   subst destination
   have hmove : moveRuleObj s id (.player o.owner .graveyard) .top false =
       moveObj s id (.player o.owner .graveyard) .top false := by
-    simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement, hnoRemoval]
+    simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement, hnoBanishment, hnoRemoval]
   rw [hmove, hm]
   change (moved.zone (.player o.owner .graveyard)).length = _
   simpa only [Pos.insert, List.length_cons] using congrArg List.length spec.zone_dst
@@ -235,7 +236,21 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
           pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
           nextTimestamp := timestamp } id destination .top false =
       ruleMoveParameters { s with combat } id destination .top false := by
-  cases combat <;> rfl
+  let base := { s with combat }
+  let queued : GameState := { base with
+    combat := combat.map (fun (chain : CombatChain) =>
+      { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+    pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
+    nextTimestamp := timestamp }
+  change ruleMoveParameters queued id destination .top false =
+    ruleMoveParameters base id destination .top false
+  have hobj : queued.obj? id = base.obj? id := rfl
+  have hzone : queued.locate id = base.locate id := rfl
+  have hface : queued.objectFace? id = base.objectFace? id := rfl
+  have hchars : queued.characteristics id = base.characteristics id := by
+    cases combat <;> rfl
+  simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
+    replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
 
 set_option maxHeartbeats 1000000 in
 /-- **I12a + I17**: stepping a `.gameStateProcess` frame always reaches a GSP fixed point

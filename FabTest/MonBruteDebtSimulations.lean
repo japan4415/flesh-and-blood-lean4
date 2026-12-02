@@ -212,33 +212,31 @@ private def entryScenario (attack : CardDef) (permissionCard : Bool) : Option Bo
 
 -- MON124 redirects a move that the normal interpreter would send to the
 -- graveyard. Exercise discard and combat close using their original snapshots.
-private def replaceToBanish (before : GameState) (old : ObjId) (events : List Event) : Option GameState := do
-  let owner ← (before.obj? old).map (·.owner)
-  if events.any (fun
-    | .moved fromId _ _ (.player player .graveyard) => fromId == old && player == owner
-    | _ => false) then
-    (banishOne before old false).map Prod.fst
-  else none
-
+-- MON124 replaces the graveyard move both when discarded and at combat close.
 private def markScenario : Option Bool := do
-  let mark := strike "Test graveyard replacement attack" 6 2 (some 3)
+  let mark := FabCards.MON.MON_124_Y
   let (ready, card) ← placeInHand (table [mark]) payer mark
-  let (_, _, discarded) ← discardOne ready payer card
-  let discardedBanish ← replaceToBanish ready card discarded
+  let (discarded, moved, events) ← discardOne ready payer card
+  let discardedBanish := queueRuleEventTriggers discarded events (before := some ready)
   let attacking ← runActions ready (play card :: (passBoth ++ passBoth))
   let link ← attacking.combat.bind CombatChain.activeLink?
   let source ← link.attack
   let hit ← damage attacking
   let resolved ← runActions hit passBoth
-  let close := (closeCombatChainStep resolved).2
-  let attackBanish ← replaceToBanish resolved source close
-  let cleaned ← runEffect attackBanish payer source [.prim .closeCombatChain]
+  let cleaned ← runEffect resolved payer source [.prim .closeCombatChain]
+  let [closedMark] ← some (cleaned.zone (.player payer .banished)) | none
   let lifeAfterDiscard ← atEnd discardedBanish payer
   let lifeAfterCombat ← atEnd cleaned payer
-  return hit.lifeOf opponent == 14 && cleaned.combat.isNone &&
-    (discardedBanish.zone (.player payer .hand)).isEmpty &&
-    (cleaned.zone (.player payer .graveyard)).isEmpty &&
+  return events.contains (.discarded payer moved) &&
+    events.contains (.moved card moved (.player payer .hand) (.player payer .banished)) &&
+    events.contains (.banished payer moved false (some payer)) &&
+    (discardedBanish.zone (.player payer .banished)) == [moved] &&
+    (discardedBanish.obj? moved).any (!·.faceDown) &&
     (discardedBanish.zone (.player payer .graveyard)).isEmpty &&
+    hit.lifeOf opponent == 14 && cleaned.combat.isNone &&
+    (cleaned.cardDefOf? closedMark).any (·.id == mark.id) &&
+    (cleaned.zone (.player payer .graveyard)).isEmpty &&
+    discardedBanish.banishedSixPowerThisTurn.contains payer && cleaned.banishedSixPowerThisTurn.contains payer &&
     lifeAfterDiscard.lifeOf payer == 19 && lifeAfterCombat.lifeOf payer == 19
 
 #guard markScenario == some true
@@ -300,5 +298,21 @@ private def drawDiscardScenario (attack : CardDef) (search qualifies takeCard fr
   drawDiscardScenario attack false true false false == some true &&
   drawDiscardScenario attack false true false true == some true &&
   drawDiscardScenario attack false false false true == some true
+
+-- Redirecting a face-down copy already in banishment exposes the card in place.
+private def beastRecoveryScenario : Option Bool := do
+  let beast := FabCards.MON.MON_124_Y
+  let (withBeast, id) ← placeCard (table [beast]) payer .banished beast
+  let (ready, later) ← placeCard withBeast payer .banished beast
+  let hidden := updateSingleObject ready id (fun card => { card with faceDown := true })
+  let (revealed, events, _) := execPrim hidden payer later [] (.recoverSelectedBanished payer id .none)
+  let (unchanged, again, _) := execPrim revealed payer later [] (.recoverSelectedBanished payer id .none)
+  return events == replacementPublicEvent hidden id (.player payer .banished) && !events.isEmpty &&
+    (revealed.zone (.player payer .banished)) == [later, id] &&
+    (revealed.zone (.player payer .graveyard)).isEmpty &&
+    (revealed.obj? id).any (!·.faceDown) && again.isEmpty &&
+    unchanged.cardsEnteredBanishedThisTurn == ready.cardsEnteredBanishedThisTurn
+
+#guard beastRecoveryScenario == some true
 
 end FabTest.MonBruteDebtSimulations

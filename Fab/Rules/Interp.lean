@@ -982,6 +982,76 @@ theorem checkHeroDefeat_ttr_core (s : GameState) :
       | nil => exact ⟨rfl, rfl, fun h => by cases h⟩
       | cons _ _ => exact ⟨rfl, rfl, id⟩
 
+/-- Check whether a graveyard replacement changes the visibility of an already banished card. -/
+def redirectedBanishmentReveals (s : GameState) (id : ObjId) (src dst : Zone)
+    (pos : Pos) (fd : Bool) : Bool :=
+  let actual := (ruleMoveParameters s id dst pos fd).1
+  match dst, actual with
+  | .player _ .graveyard, .player _ .banished =>
+    actual == src && s.locate id == some src && (s.obj? id).any (·.faceDown)
+  | _, _ => false
+
+/-- Execute a move and its events, or turn a redirected card face up in place if its
+replacement destination is already its zone (CR 3.0.7b). -/
+def applyRuleMove (s : GameState) (id : ObjId) (src dst : Zone) (pos : Pos) (fd : Bool) :
+    Option (GameState × ObjId × List Event) :=
+  match moveRuleObj s id dst pos fd with
+  | some (moved, current) => some (moved, current, ruleMoveEvents s id current src dst)
+  | none =>
+    if redirectedBanishmentReveals s id src dst pos fd then
+      some (updateSingleObject s id (fun object => { object with faceDown := false }),
+        id, replacementPublicEvent s id src)
+    else none
+
+/-- Executing a rule move or turning the card face up preserves board structure. -/
+theorem applyRuleMove_inv {s next : GameState} {id current : ObjId} {src dst : Zone} {pos : Pos}
+    {fd : Bool} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : applyRuleMove s id src dst pos fd = some (next, current, events)) :
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
+      next.config = s.config ∧ next.playRollback = s.playRollback := by
+  unfold applyRuleMove at h
+  cases hm : moveRuleObj s id dst pos fd with
+  | none =>
+    by_cases hb : redirectedBanishmentReveals s id src dst pos fd = true
+    · simp only [hm, hb, ite_true, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨hnext, _, _⟩ := h
+      subst next
+      let expose (o : Object) := { o with faceDown := false }
+      have hphys := updateSingleObject_physIds s id (f := expose) (fun _ => rfl)
+      have fields := updateSingleObject_meta s id expose
+      have perm : (updateSingleObject s id expose).physIds.Perm s.physIds := by rw [hphys]
+      exact ⟨updateSingleObject_wf hwf id expose, updateSingleObject_ownerOk hok id (f := expose) (fun _ => rfl),
+        perm, fields.1, fields.2⟩
+    · simp [hm, hb] at h
+  | some result =>
+    obtain ⟨moved, newId⟩ := result
+    rw [hm] at h
+    cases h
+    have fields := moveObj_config_rollback hm
+    exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
+      moveObj_physIds hwf hm, fields.1, fields.2⟩
+
+/-- Executing a rule move or turning the card face up preserves match fields. -/
+theorem applyRuleMove_ttr {s next : GameState} {id current : ObjId} {src dst : Zone} {pos : Pos}
+    {fd : Bool} {events : List Event}
+    (h : applyRuleMove s id src dst pos fd = some (next, current, events)) :
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold applyRuleMove at h
+  cases hm : moveRuleObj s id dst pos fd with
+  | none =>
+    by_cases hb : redirectedBanishmentReveals s id src dst pos fd = true
+    · simp only [hm, hb, ite_true, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨hnext, _, _⟩ := h
+      subst next
+      unfold updateSingleObject
+      cases s.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
+    · simp [hm, hb] at h
+  | some result =>
+    obtain ⟨moved, newId⟩ := result
+    rw [hm] at h
+    cases h
+    exact moveObj_ttr_core hm
+
 /-- Move a list of objects to `dst` at `pos` with facing `fd`, skipping any object that cannot be
 moved (CR 1.0.1b). -/
 def moveManyObjs (s : GameState) (ids : List ObjId) (dst : Zone) (pos : Pos) (fd : Bool) :
@@ -992,8 +1062,8 @@ def moveManyObjs (s : GameState) (ids : List ObjId) (dst : Zone) (pos : Pos) (fd
     let (s1, es1) :=
       match s.locate id with
       | some srcZ =>
-        match moveRuleObj s id dst pos fd with
-        | some (sm, id') => (sm, ruleMoveEvents s id id' srcZ dst)
+        match applyRuleMove s id srcZ dst pos fd with
+        | some (sm, _, events) => (sm, events)
         | none => (s, [])
       | none => (s, [])
     let (s2, es2) := moveManyObjs s1 rest dst pos fd
@@ -1012,8 +1082,8 @@ theorem moveManyObjs_inv (dst : Zone) (pos : Pos) (fd : Bool) :
     unfold moveManyObjs
     have h1 : let p1 := match s.locate id with
         | some srcZ =>
-          match moveRuleObj s id dst pos fd with
-          | some (sm, id') => (sm, ruleMoveEvents s id id' srcZ dst)
+          match applyRuleMove s id srcZ dst pos fd with
+          | some (sm, _, events) => (sm, events)
           | none => (s, [])
         | none => (s, [])
         p1.1.WF ∧ p1.1.OwnerOk ∧ p1.1.physIds.Perm s.physIds ∧
@@ -1022,12 +1092,11 @@ theorem moveManyObjs_inv (dst : Zone) (pos : Pos) (fd : Bool) :
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       | some srcZ =>
         dsimp only
-        cases hm : moveRuleObj s id dst pos fd with
+        cases hm : applyRuleMove s id srcZ dst pos fd with
         | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
         | some res =>
-          have hmeta := moveObj_config_rollback hm
-          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                 moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+          rcases res with ⟨moved, current, events⟩
+          exact applyRuleMove_inv hwf hok hm
     obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := h1
     obtain ⟨hwf2, hok2, hp2, hc2, hr2⟩ := moveManyObjs_inv dst pos fd rest hwf1 hok1
     exact ⟨hwf2, hok2, hp2.trans hp1, hc2.trans hc1, hr2.trans hr1⟩
@@ -1043,19 +1112,21 @@ theorem moveManyObjs_ttr (dst : Zone) (pos : Pos) (fd : Bool) :
     unfold moveManyObjs
     let p1 := match s.locate id with
       | some srcZ =>
-        match moveRuleObj s id dst pos fd with
-        | some (sm, id') => (sm, ruleMoveEvents s id id' srcZ dst)
+        match applyRuleMove s id srcZ dst pos fd with
+        | some (sm, _, events) => (sm, events)
         | none => (s, [])
       | none => (s, [])
     have h1 : p1.1.turn = s.turn ∧ p1.1.tournament = s.tournament ∧ p1.1.result = s.result := by
       dsimp only [p1]
       cases s.locate id with
       | none => exact ⟨rfl, rfl, rfl⟩
-      | some _ =>
+      | some src =>
         dsimp only
-        cases hm : moveRuleObj s id dst pos fd with
+        cases hm : applyRuleMove s id src dst pos fd with
         | none => exact ⟨rfl, rfl, rfl⟩
-        | some _ => exact moveObj_ttr_core hm
+        | some res =>
+          rcases res with ⟨moved, current, events⟩
+          exact applyRuleMove_ttr hm
     have h2 := moveManyObjs_ttr dst pos fd rest p1.1
     exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
@@ -3573,11 +3644,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | none => (s, [], [])
         | some dstZ =>
           let pos : Pos := match dpos with | .bottom => .bottom | _ => .top
-          match moveRuleObj s oid dstZ pos fd with
-          | some (s1, oid') =>
+          match applyRuleMove s oid srcZ dstZ pos fd with
+          | some (s1, _, events) =>
             let layerMeta := if srcZ == .stack && dstZ != .stack && oid != src then
               s1.layerMeta.erase oid.n else s1.layerMeta
-            ({ s1 with layerMeta }, ruleMoveEvents s oid oid' srcZ dstZ, [])
+            ({ s1 with layerMeta }, events, [])
           | none => (s, [], [])
       | _, _ => (s, [], [])
   | .markHero player =>
@@ -3780,9 +3851,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let away := Zone.player player .banished
     let graveyard := Zone.player player .graveyard
     if s.locate id == some away && (s.obj? id).any (·.kind.isCard) then
-      match moveRuleObj s id graveyard .top false with
+      match applyRuleMove s id away graveyard .top false with
       | none => (s, [], [])
-      | some (after, moved) =>
+      | some (after, moved, events) =>
         let zombie := after.locate moved == some graveyard &&
           (after.objectFace? moved).any (·.hasSubtype .zombie)
         let followUp : List Effect := if zombie then
@@ -3793,7 +3864,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           | .goAgain => [.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn]
           else []
         let frames := if followUp.isEmpty then [] else [.run ctrl src false env followUp]
-        (after, ruleMoveEvents s id moved away graveyard, frames)
+        (after, events, frames)
     else (s, [], [])
   | .concealChosenBanished choice selected =>
     let eligible := selectedBanishedConceal s ctrl choice selected
@@ -4646,12 +4717,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         | some dstZ =>
           dsimp only
           split
-          · rename_i s1 oid' hm
-            have hmeta := moveObj_config_rollback hm
-            have phys := moveObj_physIds hwf hm
-            exact ⟨GameState.WF.congr (moveObj_wf hwf hm) rfl rfl rfl rfl,
-                   GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hm) rfl rfl,
-                   phys, hmeta.1, hmeta.2⟩
+          · rename_i s1 oid' events hm
+            obtain ⟨w, o, phys, config, rollback⟩ := applyRuleMove_inv hwf hok hm
+            exact ⟨GameState.WF.congr w rfl rfl rfl rfl, GameState.OwnerOk.congr o rfl rfl,
+              phys, config, rollback⟩
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | markHero player =>
@@ -4808,9 +4877,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      · rename_i moved newId hm
-        have hmeta := moveObj_config_rollback hm
-        exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
+      · rename_i moved newId events hm
+        exact applyRuleMove_inv hwf hok hm
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | concealChosenBanished choice selected =>
     let ids := selectedBanishedConceal s ctrl choice selected
@@ -5350,8 +5418,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | some dstZ =>
           dsimp only
           split
-          · rename_i s1 oid' hm
-            have h := moveObj_ttr_core hm
+          · rename_i s1 oid' events hm
+            have h := applyRuleMove_ttr hm
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
           · exact ⟨rfl, rfl, id⟩
       · exact ⟨rfl, rfl, id⟩
@@ -5490,8 +5558,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     split
     · split
       · exact ⟨rfl, rfl, id⟩
-      · rename_i moved newId hm
-        have fields := moveObj_ttr_core hm
+      · rename_i moved newId events hm
+        have fields := applyRuleMove_ttr hm
         exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
     · exact ⟨rfl, rfl, id⟩
   | concealChosenBanished choice selected =>
@@ -5862,6 +5930,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
         | _ => none
       | .addDefense d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
+      | .setBaseDefense value => some (.setBaseDefense value)
       | .addIntellect d => some (.addIntellect d)
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
@@ -5970,6 +6039,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&
               (s.obj? src).any (fun card => !card.faceDown)) then .playTrackedCard src else .obj src
+        | .self_, .setBaseDefense _ | .obj .self_, .setBaseDefense _ => .obj src
         | .self_, .grantKeyword _ | .obj .self_, .grantKeyword _
         | .self_, .addDefense _ | .obj .self_, .addDefense _
         | .self_, .grantAttackAbility _ | .obj .self_, .grantAttackAbility _ =>
