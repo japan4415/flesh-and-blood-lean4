@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,110 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,107 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -14,9 +14,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `ELE_000` | ELE000 | Korshem, Crossroad of Elements | `todo` |
-| `ELE_041_R` | ELE041 | Snap Shot | `todo` |
-| `ELE_042_Y` | ELE042 | Snap Shot | `todo` |
-| `ELE_043_B` | ELE043 | Snap Shot | `todo` |
 | `ELE_093_B` | ELE093 | Exposed to the Elements | `todo` |
 | `ELE_213` | ELE213 | New Horizon | `todo` |
 

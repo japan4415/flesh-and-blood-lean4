@@ -1157,6 +1157,8 @@ inductive ContinuousMod where
   | cantPitchOrPlayBaseCost (cost : Nat)
   /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
   | disableEquipmentActivations
+  /-- Add a separate instant-speed use to each of the player's bow abilities this turn. -/
+  | extraBowInstantActivation
   /-- The affected player's attack action cards cannot gain power. -/
   | cantGainAttackActionPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/

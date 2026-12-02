@@ -3797,6 +3797,24 @@ def printedAndGrantedActivations (s : GameState) (target : ObjId) : List Ability
         | _ => none)
   | _, _ => printed
 
+/-- Index printed abilities followed by separate uses granted by each live bow effect (CR 5.2.3). -/
+def activationOptions (s : GameState) (source : ObjId) :
+    List (Ability × Option (Nat × Nat × PlayerId)) :=
+  let base := printedAndGrantedActivations s source
+  let added := if (s.characteristics source).any (·.subtypes.contains .bow) then
+    s.activeEffects.flatMap fun grant =>
+      match grant.target with
+      | .player player =>
+        if grant.op == .extraBowInstantActivation && !grant.waitsForNextTurn then
+          base.zipIdx.filterMap fun (ability, index) =>
+            match ability with
+            | .activated .. => some (ability, some (grant.id, index, player))
+            | _ => none
+        else []
+      | _ => []
+    else []
+  base.map (·, none) ++ added
+
 /-- Read the announced ability and its payable costs from a supported activation zone (CR 1.7.4, 5.2.2). -/
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
@@ -3807,11 +3825,15 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
   if obj.owner.n ≥ s.playerCount || obj.faceDown then none else
   let terms ← (do
     let chars ← s.characteristics source
-    let .activated speed once cost allCosts condition goAgain effect ←
-      (printedAndGrantedActivations s source)[index]? | none
+    let (ability, extraUse) ← (activationOptions s source)[index]?
+    let .activated nativeSpeed once assets allCosts condition goAgain effect := ability | none
+    let speed := if extraUse.isSome then ActivationSpeed.instant else nativeSpeed
+    let cost := if extraUse.isSome then { assets with actionPoints := 0 } else assets
+    let availableGrant := extraUse.all fun (grant, abilityIndex, player) =>
+      player == p && chars.controller == p && !(s.extraBowActivationsUsed.contains (source, grant, abilityIndex))
     let stated := (s.objectFace? source).bind fun face =>
       (face.activationLimits.find? (·.1 == index)).map Prod.snd
-    let limit := stated.or (if once then some 1 else none)
+    let limit := if extraUse.isSome then none else stated.or (if once then some 1 else none)
     if (origin == .player p .banished) != (condition == some .sourceInBanished) then none else
     let isTap (entry : ExtraCostSpec) : Bool :=
       entry.cost == .tapSource || entry.cost == .tapHero
@@ -3883,7 +3905,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | [{ cost := .destroyPermanent filter (n + 1), optional := false, cond := none }] =>
         if n + 1 ≤ (permanentDestructionChoices s p filter).length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
-    if !timely || !canReserveHand || chars.abilitiesLost || s.equipmentActivationsDisabled chars ||
+    if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
         limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
@@ -3921,10 +3943,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, limit.isSome, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+    some (speed, limit.isSome, extraUse.map (fun (grant, index, _) => (grant, index)),
+      cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
       discardHandCost, banishSoulCost))
-  let (speed, tracksUsage, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+  let (speed, tracksUsage, extraBowUse, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
     discardHandCost, banishSoulCost) := terms
   let isAction := speed == .action
@@ -3939,7 +3962,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, tracksTurnUsage := tracksUsage,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, tracksTurnUsage := tracksUsage, extraBowUse,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
@@ -3953,7 +3976,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
 def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × Option ObjId × Option ObjId) :=
   let sources := s.zone (.player p .hand) ++ s.zone (.player p .banished) ++ (activationArenaZones s).flatMap s.zone
   let candidates := sources.flatMap fun source =>
-    (printedAndGrantedActivations s source).zipIdx.flatMap fun (ability, index) =>
+    (activationOptions s source).zipIdx.flatMap fun ((ability, _), index) =>
       match ability with
       | .activated _ _ _ extra _ _ effect =>
         if extra.any (fun entry => entry.cost == .turnArsenalFaceUp ||
@@ -4149,7 +4172,9 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
   let (cardsPaid, cardEvents) ← payActivationCards s p layerId payment
   let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
-  let (paid, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+  let (committed, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
+  let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
+  let paid := { committed with extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed }
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
@@ -5986,6 +6011,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       destroyedDiseaseNamesThisTurn := []
       crowdResponsesThisTurn := []
       activatedThisTurn := []
+      extraBowActivationsUsed := []
       weaponHitsThisTurn := []
       weaponAttacksThisTurn := []
       weaponAttackHitsThisTurn := []
