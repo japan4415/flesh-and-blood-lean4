@@ -2,7 +2,7 @@ module
 
 public import FabCards.UPR.Meta
 public import FabCards.WTR
-public import FabCards.ELE.Meta
+public import FabCards.ELE
 public import FabCards.EVR
 
 @[expose] public section
@@ -56,6 +56,60 @@ def arcaneToLiving (base : CardDef) (amount : Nat) : CardDef :=
     { targets := [{ kind := .livingCard }]
       body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)) }
   { base with front := { base.front with playEffect := some effect } }
+
+/-- Resolve the follow-up only if a fused spell actually damaged its declared hero. -/
+def iceFusionWithHeroDamageReward (base : CardDef) (amount : Nat) (reward : Effect) : CardDef :=
+  ELE.singleTalentFusion base .ice [] (.seqL [
+    .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)),
+    .ifThen (.heroInGame (.ownerOfSlot 0))
+      (.ifThen (.and_ (.fusedWith .ice) .sourceDealtArcaneDamage) reward .nop) .nop ])
+    [{ kind := .livingCard }]
+
+/-- Aether Icevein lets the damaged hero pay two resources to keep their card. -/
+def aetherIcevein (base : CardDef) (amount : Nat) : CardDef :=
+  let hero := PlayerRef.ownerOfSlot 0
+  iceFusionWithHeroDamageReward base amount
+    (.unlessPayResources hero 2 (.prim (.discardChoice hero .any (.const 1))))
+
+/-- Aether Icevein, red. -/
+def UPR_113_R : CardDef := { aetherIcevein UPR_113_R_meta 5 with status := .full }
+
+/-- Aether Icevein, yellow. -/
+def UPR_114_Y : CardDef := { aetherIcevein UPR_114_Y_meta 4 with status := .full }
+
+/-- Aether Icevein, blue. -/
+def UPR_115_B : CardDef := { aetherIcevein UPR_115_B_meta 3 with status := .full }
+
+/-- Polar Cap creates a Frostbite for the hero it damaged when fused. -/
+def polarCap (base : CardDef) (amount : Nat) : CardDef :=
+  iceFusionWithHeroDamageReward base amount (.prim (.createToken (.ownerOfSlot 0) ELE.ELE_111.id 1))
+
+/-- Polar Cap, red. -/
+def UPR_122_R : CardDef := { polarCap UPR_122_R_meta 4 with status := .full }
+
+/-- Polar Cap, yellow. -/
+def UPR_123_Y : CardDef := { polarCap UPR_123_Y_meta 3 with status := .full }
+
+/-- Polar Cap, blue. -/
+def UPR_124_B : CardDef := { polarCap UPR_124_B_meta 2 with status := .full }
+
+/-- Dampen shields only against arcane damage, in the amount its own damage dealt. -/
+def dampen (base : CardDef) (amount : Nat) : CardDef :=
+  let previous : VarId := ⟨0⟩
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .livingCard }]
+    body := .bindNumber previous .sourceArcaneDamage (.seqL [
+      .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)),
+      .prim (.preventNextDamage .controller (.sourceArcaneDamageSince previous) .thisTurn (some .arcane)) ]) })
+
+/-- Dampen, red. -/
+def UPR_170_R : CardDef := { dampen UPR_170_R_meta 4 with status := .full }
+
+/-- Dampen, yellow. -/
+def UPR_171_Y : CardDef := { dampen UPR_171_Y_meta 3 with status := .full }
+
+/-- Dampen, blue. -/
+def UPR_172_B : CardDef := { dampen UPR_172_B_meta 2 with status := .full }
 
 /-- Aether Hail, red. -/
 def UPR_127_R : CardDef := { arcaneToLiving UPR_127_R_meta 4 with status := .full }
@@ -578,6 +632,7 @@ def UPR_083_B : CardDef :=
 def overrides : List CardDef :=
   [
   UPR_102,
+  UPR_113_R, UPR_114_Y, UPR_115_B, UPR_122_R, UPR_123_Y, UPR_124_B, UPR_170_R, UPR_171_Y, UPR_172_B,
   UPR_221_R, UPR_222_Y, UPR_223_B,
   UPR_039_R, UPR_040_Y, UPR_041_B,
   UPR_051_R, UPR_052_Y, UPR_053_B, UPR_054_R, UPR_055_Y, UPR_056_B, UPR_057_R, UPR_058_Y, UPR_059_B,
