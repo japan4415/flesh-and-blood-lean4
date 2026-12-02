@@ -297,6 +297,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onCombatClose body | .onAttackHitThisTurn _ body | .onHeroDamagedByAttackThisTurn body
   | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
+  | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise _ =>
     (zone == .hand || zone == .arsenal || zone == .soul || zone == .graveyard) && p.wfBool numSlots &&

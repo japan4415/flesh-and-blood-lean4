@@ -95,6 +95,8 @@ deriving DecidableEq, Repr
 inductive Trigger where
   /-- When this card is played (CR 5.1). -/
   | onPlay
+  /-- Trigger when this permanent's controller completes a Fusion of the specified talent. -/
+  | onTalentFusion (talent : Talent)
   /-- When the controller plays a card matching a filter. -/
   | onPlayCard (filter : CardFilter)
   /-- The defending card observes its controller playing a matching card. -/
@@ -1167,6 +1169,8 @@ inductive Effect where
   | onCombatClose (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
   | onNextActionCardThisTurn (minCost : Nat) (body : Effect)
+  /-- Trigger on the controller's next Fusion of this talent, declaring a hero target at that time. -/
+  | onNextTalentFusionThisTurn (talent : Talent) (heroEffect : Effect)
   /-- Resolve once when the controller next plays a matching card from banishment this turn. -/
   | onNextBanishedCardThisTurn (filter : CardFilter) (body : Effect)
   /-- Discard the first card in a randomized hand, then execute the branch matching its face. -/

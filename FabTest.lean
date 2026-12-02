@@ -143,6 +143,7 @@ public import FabTest.UprArcaneFusionSimulations
 public import FabTest.UprPhoenixSupportSimulations
 public import FabTest.RevealedHandSimulations
 public import FabTest.UprFreezeSimulations
+public import FabTest.UprFusionTriggerSimulations
 public import FabTest.SeaWateryGraveSimulations
 public import FabTest.DaggerGravekeepingOverpowerSimulations
 public import FabTest.DefendingEquipmentSimulations
