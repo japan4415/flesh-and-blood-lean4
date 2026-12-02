@@ -164,7 +164,7 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
             funext (characteristics_after_setPool s p pool)
           have candidates (selection : BanishPlaySelection) :
               banishPaymentCandidates (s.setPool p pool) p selection = banishPaymentCandidates s p selection := by
-            simp only [banishPaymentCandidates, zones, objects, chars]
+            simp only [banishPaymentCandidates, GameState.faceUpGraveyardContents, zones, objects, chars] <;> rfl
           simp only [hfuse, hpower, hhand, hbanish, hand, faces, banishPaymentFrame?, candidates] at h ⊢
           exact h
 
