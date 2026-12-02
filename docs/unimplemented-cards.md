@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,158 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,151 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -32,9 +32,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_044_R` | ELE044 | Blizzard Bolt | `todo` |
 | `ELE_045_Y` | ELE045 | Blizzard Bolt | `todo` |
 | `ELE_046_B` | ELE046 | Blizzard Bolt | `todo` |
-| `ELE_047_R` | ELE047 | Buzz Bolt | `todo` |
-| `ELE_048_Y` | ELE048 | Buzz Bolt | `todo` |
-| `ELE_049_B` | ELE049 | Buzz Bolt | `todo` |
 | `ELE_050_R` | ELE050 | Chilling Icevein | `todo` |
 | `ELE_051_Y` | ELE051 | Chilling Icevein | `todo` |
 | `ELE_052_B` | ELE052 | Chilling Icevein | `todo` |
@@ -55,15 +52,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_118_B` | ELE118 | Tome of Harvests | `todo` |
 | `ELE_146_B` | ELE146 | Channel Lake Frigid | `todo` |
 | `ELE_147_B` | ELE147 | Blizzard | `todo` |
-| `ELE_173` | ELE173 | Shock Charmers | `todo` |
 | `ELE_174` | ELE174 | Mark of Lightning | `todo` |
 | `ELE_175_Y` | ELE175 | Channel Thunder Steppe | `todo` |
 | `ELE_186_R` | ELE186 | Ball Lightning | `todo` |
 | `ELE_187_Y` | ELE187 | Ball Lightning | `todo` |
 | `ELE_188_B` | ELE188 | Ball Lightning | `todo` |
-| `ELE_198_R` | ELE198 | Electrify | `todo` |
-| `ELE_199_Y` | ELE199 | Electrify | `todo` |
-| `ELE_200_B` | ELE200 | Electrify | `todo` |
 | `ELE_213` | ELE213 | New Horizon | `todo` |
 | `ELE_215_R` | ELE215 | Seek and Destroy | `todo` |
 | `ELE_224` | ELE224 | Spellbound Creepers | `todo` |

@@ -40,6 +40,8 @@ structure PendingTrigger where
   fromArsenal : Bool := false
   /-- Effect body executed when this triggered-layer resolves. -/
   effect : Effect := .nop
+  /-- The damage source specified by the effect, if different from the trigger's source (CR 1.8.1a). -/
+  damageOrigin : Option (PlayerId × ObjId) := none
   /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
   modes : List Effect := []
   /-- Controller and optional required counter of the equipment this trigger must target. -/

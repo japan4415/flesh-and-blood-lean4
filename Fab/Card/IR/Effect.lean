@@ -85,6 +85,8 @@ structure DelayedAttackHit where
   controllerOnly : Bool := true
   /-- Consume this effect on the first matching hit. -/
   once : Bool := true
+  /-- Attribute this delayed damage to the attack that hit. -/
+  damageFromAttack : Bool := false
 deriving DecidableEq, Repr
 
 /-- Trigger condition for a triggered ability (CR 6.6). -/
