@@ -86,7 +86,7 @@ def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardF
   match zoneOfRef p zr with
   | none => 0
   | some z =>
-    ((s.zone z).filter fun id =>
+    ((if zr == .graveyard then s.faceUpGraveyardContents p else s.zone z).filter fun id =>
       match s.objectFace? id with
       | some face => cardFaceMatches f face
       | none => false).length
@@ -1016,6 +1016,10 @@ private theorem untapOne_ttr (s : GameState) (player : PlayerId) (target : Optio
 /-- Turn cards face down without moving them or changing their object identity. -/
 def concealCards (s : GameState) (ids : List ObjId) : GameState :=
   ids.foldl (fun state id => updateSingleObject state id Object.conceal) s
+
+/-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
+def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
+  if s.locate source == some (.player owner .graveyard) then [source] else []
 
 /-- Concealing banished cards preserves the board's structural invariants and rollback data. -/
 theorem concealCards_inv (ids : List ObjId) {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
@@ -4580,6 +4584,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .concealBanished pref =>
     let target := evalPlayerRef s ctrl pref
     (concealCards s (s.zone (.player target .banished)), [], [])
+  | .concealSourceInGraveyard =>
+    (concealCards s (wateryGraveObject s ctrl src), [], [])
   | .destroyControlledRunechants =>
     let (s1, events) := destroyManyObjs s (controlledRunechants s ctrl)
     (s1, events, [])
@@ -4741,7 +4747,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], next)
   | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline =>
     let player := evalPlayerRef s ctrl pref
-    let candidates := (s.zone (.player player .graveyard)).filter fun id =>
+    let candidates := (s.faceUpGraveyardContents player).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
       { destination := .player player .deck, reveal := false, mayFail := mayDecline,
@@ -5468,7 +5474,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s1, es, [])
   | .banishFromGraveyard pref f n =>
     let target := evalPlayerRef s ctrl pref
-    let matching := (s.zone (.player target .graveyard)).filter fun id =>
+    let matching := (s.faceUpGraveyardContents target).filter fun id =>
       match s.objectFace? id with
       | some face => cardFaceMatches f face
       | none => false
@@ -6086,6 +6092,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     let ids := s.zone (.player (evalPlayerRef s ctrl pref) .banished)
     obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
     have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
+    exact ⟨hw, ho, hperm, hc, hr⟩
+  | concealSourceInGraveyard =>
+    obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv (wateryGraveObject s ctrl src) hwf hok
+    have hperm : (concealCards s (wateryGraveObject s ctrl src)).physIds.Perm s.physIds := by rw [hp]
     exact ⟨hw, ho, hperm, hc, hr⟩
   | destroyControlledRunechants =>
     exact destroyManyObjs_inv (controlledRunechants s ctrl) hwf hok
@@ -6937,6 +6947,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | concealBanished pref =>
     obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+  | concealSourceInGraveyard =>
+    obtain ⟨ht, htn, hr⟩ := concealCards_ttr (wateryGraveObject s ctrl src) s
+    exact ⟨ht, htn, fun h => hr.symm.trans h⟩
   | destroyControlledRunechants =>
     have h := destroyManyObjs_ttr (controlledRunechants s ctrl) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
@@ -7184,7 +7197,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishFromGraveyard pref f n =>
     have h := banishManyObjs_ttr (evalPlayerRef s ctrl pref) false
-      (((s.zone (.player (evalPlayerRef s ctrl pref) .graveyard)).filter fun id =>
+      (((s.faceUpGraveyardContents (evalPlayerRef s ctrl pref)).filter fun id =>
           match s.objectFace? id with | some face => cardFaceMatches f face | none => false).take n) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
 
@@ -7842,7 +7855,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let chooser := if publicZone then ctrl else player
     let candidates := if zone == .hand || zone == .arsenal || publicZone then
         ((zoneOfRef player zone).map s.zone).getD [] |>.filter fun id =>
-          (!publicZone || (zone == .graveyard && eligible == .any) || (s.obj? id).any (!·.faceDown)) &&
+          (!publicZone || (s.obj? id).any (!·.faceDown)) &&
             (eligible == .any || (s.objectFace? id).any (cardFaceMatches eligible))
       else []
     let follow := if candidates.isEmpty then [] else

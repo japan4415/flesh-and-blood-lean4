@@ -1334,7 +1334,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       (fun hr => hinv.2.2.symm.trans (observed.2.2.symm.trans (fields.2.2.symm.trans hr)))
   · -- payRandomBanish
     rename_i p layerId fromArsenal modeIdx count fromHand rest _
-    let ids := (s.zone (randomBanishCostZone p fromHand)).take count
+    let ids := (randomBanishCostCards s p fromHand).take count
     have hinv := banishManyObjs_ttr p false ids s
     dsimp only at h
     generalize banishManyObjs s p false ids = paid at h hinv

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,620 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,605 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -930,19 +930,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
-| `SEA_052_Y` | SEA052 | Wailer Humperdinck | `todo` |
 | `SEA_053_R` | SEA053 | Board the Ship | `todo` |
 | `SEA_054_R` | SEA054 | Paddle Faster | `todo` |
 | `SEA_055_R` | SEA055 | Hoist 'Em Up | `todo` |
 | `SEA_059_Y` | SEA059 | Kelpie, Tangled Mess | `todo` |
-| `SEA_060_Y` | SEA060 | Limpit, Hop-a-long | `todo` |
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
-| `SEA_074_Y` | SEA074 | Barnacle | `todo` |
-| `SEA_075_Y` | SEA075 | Chowder, Hearty Cook | `todo` |
-| `SEA_076_Y` | SEA076 | Cutty Shark, Quick Clip | `todo` |
-| `SEA_077_Y` | SEA077 | Riggermortis | `todo` |
-| `SEA_078_Y` | SEA078 | Shelly, Hardened Traveler | `todo` |
-| `SEA_079_Y` | SEA079 | Swabbie | `todo` |
 | `SEA_085_R` | SEA085 | King Kraken Harpoon | `todo` |
 | `SEA_086_R` | SEA086 | King Shark Harpoon | `todo` |
 | `SEA_087_Y` | SEA087 | Big Game Trophy Shot | `todo` |
@@ -995,15 +987,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_178_B` | SEA178 | Mutiny on the Swiftwater | `todo` |
 | `SEA_187_Y` | SEA187 | Sea Legs | `todo` |
 | `SEA_188_Y` | SEA188 | Midas Touch | `todo` |
-| `SEA_189_B` | SEA189 | Amethyst Amulet | `todo` |
-| `SEA_190_B` | SEA190 | Diamond Amulet | `todo` |
 | `SEA_191_B` | SEA191 | Onyx Amulet | `todo` |
-| `SEA_192_B` | SEA192 | Opal Amulet | `todo` |
 | `SEA_193_B` | SEA193 | Pearl Amulet | `todo` |
 | `SEA_194_B` | SEA194 | Platinum Amulet | `todo` |
-| `SEA_195_B` | SEA195 | Pounamu Amulet | `todo` |
-| `SEA_196_B` | SEA196 | Ruby Amulet | `todo` |
-| `SEA_197_B` | SEA197 | Sapphire Amulet | `todo` |
 | `SEA_198_R` | SEA198 | Crash Down the Gates | `todo` |
 | `SEA_199_Y` | SEA199 | Crash Down the Gates | `todo` |
 | `SEA_200_B` | SEA200 | Crash Down the Gates | `todo` |
@@ -1035,7 +1021,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_260_R` | SEA260 | Herald of Sekem | `todo` |
 | `SEA_261_B` | SEA261 | Arcane Compliance | `todo` |
 | `SEA_262_Y` | SEA262 | Anka, Drag Under | `todo` |
-| `SEA_263_Y` | SEA263 | Oysten, Heart of Gold | `todo` |
 | `SEA_264_Y` | SEA264 | Sawbones, Dock Hand | `todo` |
 
 ## MPG

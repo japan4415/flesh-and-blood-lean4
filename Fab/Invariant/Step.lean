@@ -1879,7 +1879,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
         (discardEvents := marked)))
   · -- payRandomBanish
     rename_i p layerId fromArsenal modeIdx count fromHand rest _
-    let ids := (s.zone (randomBanishCostZone p fromHand)).take count
+    let ids := (randomBanishCostCards s p fromHand).take count
     have hinv := banishManyObjs_inv p false ids hwf hok
     dsimp only at h
     generalize banishManyObjs s p false ids = paid at h hinv

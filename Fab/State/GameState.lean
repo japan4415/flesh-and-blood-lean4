@@ -1563,6 +1563,10 @@ def opposingBanishEntriesAtLeast (s : GameState) (player : PlayerId) (minimum : 
 def faceUpBanishedContents (s : GameState) (player : PlayerId) : List ObjId :=
   (s.zone (.player player .banished)).filter fun id => (s.obj? id).any (!·.faceDown)
 
+/-- Objects available to effects that specify cards in the public graveyard (CR 3.0.4e). -/
+def faceUpGraveyardContents (s : GameState) (player : PlayerId) : List ObjId :=
+  (s.zone (.player player .graveyard)).filter fun id => (s.obj? id).any (!·.faceDown)
+
 /-- Count face-up cards of the specified supertype in a hero's banished zone. -/
 def publicBanishedSupertypeCount (s : GameState) (player : PlayerId) (supertype : Supertype) : Nat :=
   (s.faceUpBanishedContents player).countP fun id =>
@@ -1630,7 +1634,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
   | .not_ (.zoneCountGe .controller .graveyard filter count) =>
     ((s.zone .stack).contains id || s.isSourceAttacking id) &&
-      decide ((s.zone (.player base.controller .graveyard)).countP
+      decide ((s.faceUpGraveyardContents base.controller).countP
         (fun card => (s.objectFace? card).any (cardFaceMatches filter)) < count)
   | .hitWithWeaponThisChain subtype =>
     s.combat.any (fun chain => chain.hitWithWeapon base.controller subtype) &&

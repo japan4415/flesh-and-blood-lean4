@@ -456,8 +456,86 @@ def SEA_081 : CardDef := { WTR.draftCard SEA_081_meta [
     .activated .instant false {} [{ cost := .destroySelf }] none false { body := .destroyDeckTop .controller .any .nop }]
   with status := .full }
 
+/-- An ally pays the printed resource cost and taps to attack. -/
+def pirateAttack (resources : Nat) (goAgain : Bool := false) : Ability :=
+  .activated .action false { actionPoints := 1, resources } [{ cost := .tapSource }]
+    none goAgain { body := .prim .allyAttack }
+
+/-- Wailer Humperdinck attacks for six resources. -/
+def SEA_052_Y : CardDef := { WTR.draftCard SEA_052_Y_meta [pirateAttack 6] with status := .full }
+
+/-- Limpit attacks with Go Again. -/
+def SEA_060_Y : CardDef := { WTR.draftCard SEA_060_Y_meta [pirateAttack 1 true] with status := .full }
+
+/-- Barnacle attacks by tapping. -/
+def SEA_074_Y : CardDef := { WTR.draftCard SEA_074_Y_meta [pirateAttack 0] with status := .full }
+
+/-- Chowder taps to attack or to gain life at instant speed. -/
+def SEA_075_Y : CardDef :=
+  { WTR.draftCard SEA_075_Y_meta [
+      pirateAttack 0, .activated .instant false {} [{ cost := .tapSource }] none false {
+        body := .prim (.gainLife .controller (.const 1)) }] with status := .full }
+
+/-- Cutty Shark can also strengthen the next ally attack. -/
+def SEA_076_Y : CardDef :=
+  { WTR.draftCard SEA_076_Y_meta [
+      pirateAttack 1, .activated .action true { actionPoints := 1, resources := 1 } [] none true {
+        body := .grant (.nextAttack { subtypes := [.ally] }) (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Riggermortis attacks for one resource. -/
+def SEA_077_Y : CardDef := { WTR.draftCard SEA_077_Y_meta [pirateAttack 1] with status := .full }
+
+/-- Shelly taps to increase the next attack action card used to defend this turn. -/
+def SEA_078_Y : CardDef :=
+  { WTR.draftCard SEA_078_Y_meta [
+      pirateAttack 3, .activated .instant false {} [{ cost := .tapSource }] none false {
+        body := .grant (.nextDefend .attackAction) (.addDefense (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Swabbie attacks for two resources. -/
+def SEA_079_Y : CardDef := { WTR.draftCard SEA_079_Y_meta [pirateAttack 2] with status := .full }
+
+/-- Oysten creates one Gold when it dies. -/
+def SEA_263_Y : CardDef :=
+  { WTR.draftCard SEA_263_Y_meta [
+      pirateAttack 0, .triggered .onDeath false none none {
+        body := .prim (.createToken .controller DYN.DYN_243.id 1) }] with status := .full }
+
+/-- An amulet destroys itself before resolving the indicated effect. -/
+def wateryAmulet (base : CardDef) (body : Effect) (action : Bool := false) : CardDef :=
+  WTR.draftCard base [ .activated (if action then .action else .instant) false
+    { actionPoints := if action then 1 else 0 } [{ cost := .destroySelf }] none action { body } ]
+
+/-- Amethyst Amulet strengthens the next attack of any kind. -/
+def SEA_189_B : CardDef :=
+  { wateryAmulet SEA_189_B_meta
+      (.grant (.nextAttack .any) (.addPower (.const 2)) .thisTurn) with status := .full }
+
+/-- Diamond Amulet grants one action point. -/
+def SEA_190_B : CardDef :=
+  { wateryAmulet SEA_190_B_meta (.prim (.gainAP .controller (.const 1))) with status := .full }
+
+/-- Opal Amulet opts two. -/
+def SEA_192_B : CardDef :=
+  { wateryAmulet SEA_192_B_meta (.prim (.opt .controller 2)) with status := .full }
+
+/-- Pounamu Amulet gains two life and has Go Again. -/
+def SEA_195_B : CardDef :=
+  { wateryAmulet SEA_195_B_meta (.prim (.gainLife .controller (.const 2))) true with status := .full }
+
+/-- Ruby Amulet grants two resources. -/
+def SEA_196_B : CardDef :=
+  { wateryAmulet SEA_196_B_meta (.prim (.gainResource .controller (.const 2))) with status := .full }
+
+/-- Sapphire Amulet increases the user's hero's Intellect this turn. -/
+def SEA_197_B : CardDef :=
+  { wateryAmulet SEA_197_B_meta (.grant (.hero .controller) (.addIntellect 1) .thisTurn) true with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_052_Y, SEA_060_Y, SEA_074_Y, SEA_075_Y, SEA_076_Y, SEA_077_Y, SEA_078_Y, SEA_079_Y, SEA_263_Y,
+  SEA_189_B, SEA_190_B, SEA_192_B, SEA_195_B, SEA_196_B, SEA_197_B,
   SEA_046, SEA_047_R, SEA_081,
   SEA_062_R, SEA_063_Y, SEA_064_B, SEA_065_R, SEA_066_Y, SEA_067_B,
   SEA_068_R, SEA_069_Y, SEA_070_B, SEA_071_R, SEA_072_Y, SEA_073_B,

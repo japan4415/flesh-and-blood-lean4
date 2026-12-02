@@ -230,6 +230,7 @@ public import FabTest.SharedDefenseAndEquipmentSimulations
 public import FabTest.RosettaHandAndWagerSimulations
 public import FabTest.SharedInstrumentAndEquipmentSimulations
 public import FabTest.LiveAttackModifierSimulations
+public import FabTest.HighSeasWateryGraveSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

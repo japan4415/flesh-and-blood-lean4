@@ -740,6 +740,8 @@ inductive Prim where
   | payChannel (supertype : Supertype)
   /-- Turn face up cards in the indicated player's banished zone face down in place. -/
   | concealBanished (p : PlayerRef)
+  /-- Turn the exact source object of Watery Grave face-down if still in its owner's graveyard. -/
+  | concealSourceInGraveyard
   /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
   | chooseBanishedToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
   /-- Turn the chosen cards face down and create any reward from their previous properties. -/

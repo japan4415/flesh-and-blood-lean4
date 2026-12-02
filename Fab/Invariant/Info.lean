@@ -733,6 +733,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.boostsThisTurn, h.tokensCreatedThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
+        GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
         GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq]
     unfold GameState.conditionalSelfStaticEffects
@@ -930,13 +931,21 @@ private theorem HiddenEquiv.controlledRunechants_eq {p : PlayerId} {s1 s2 : Game
     simp only [isControlledRunechant, hobj, hface, h.characteristics_eq]
   simp only [controlledRunechants, h.arenaContents_eq, hmatches]
 
-/-- Mandatory random payment availability depends on visible zone sizes. -/
+/-- The public members of a graveyard are determined by the shared board. -/
+private theorem HiddenEquiv.faceUpGraveyardContents_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (owner : PlayerId) :
+    s1.faceUpGraveyardContents owner = s2.faceUpGraveyardContents owner := by
+  simp only [GameState.faceUpGraveyardContents, h.visibleZones (.player owner .graveyard) rfl,
+    GameState.obj?, h.objects]
+
+/-- Mandatory random payment availability depends on eligible cards in visible zones. -/
 private theorem HiddenEquiv.canReserveRandomBanishCost_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) (card : CardDef) :
     canReserveRandomBanishCost s1 p id card = canReserveRandomBanishCost s2 p id card := by
   have hz (fromHand : Bool) :
-      s1.zone (randomBanishCostZone p fromHand) = s2.zone (randomBanishCostZone p fromHand) := by
-    cases fromHand <;> apply h.visibleZones <;> simp [randomBanishCostZone, Zone.isSecretTo]
+      randomBanishCostCards s1 p fromHand = randomBanishCostCards s2 p fromHand := by
+    cases fromHand <;> simp [randomBanishCostCards, h.faceUpGraveyardContents_eq,
+      h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo])]
   simp only [canReserveRandomBanishCost, hz]
 
 private theorem HiddenEquiv.isFrozen_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1051,7 +1060,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
-    hnonAttackLimit, hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
+    hnonAttackLimit, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode) (forPlay := true), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
