@@ -262,6 +262,8 @@ structure BoardSnapshot where
   activeReplacements : List ReplacementEffect := []
   /-- Saved Charge history, with one entry per completed Charge. -/
   chargedThisTurn : List PlayerId := []
+  /-- Saved Fusion talents paid for by each player this turn. -/
+  fusedTalentsThisTurn : List (PlayerId × Talent) := []
   /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
   completedContractsThisTurn : List PlayerId := []
   /-- One entry for each card that entered a player's banished zone this turn. -/
@@ -408,6 +410,8 @@ structure GameState where
   activeReplacements : List ReplacementEffect := []
   /-- Who charged their hero's soul this turn, with one entry per completed Charge (CR 8.5.29). -/
   chargedThisTurn : List PlayerId := []
+  /-- The talents that each player revealed to complete Fusion costs this turn (CR 8.3.17). -/
+  fusedTalentsThisTurn : List (PlayerId × Talent) := []
   /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
   completedContractsThisTurn : List PlayerId := []
   /-- Saved per-card banished entries for the current turn. -/
@@ -932,6 +936,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     markedPlayers := s.markedPlayers
     activeReplacements := s.activeReplacements
     chargedThisTurn := s.chargedThisTurn
+    fusedTalentsThisTurn := s.fusedTalentsThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
@@ -998,6 +1003,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     markedPlayers := snap.markedPlayers
     activeReplacements := snap.activeReplacements
     chargedThisTurn := snap.chargedThisTurn
+    fusedTalentsThisTurn := snap.fusedTalentsThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
@@ -1302,6 +1308,10 @@ def fusedTalentsForCard (s : GameState) (id : ObjId) : List Talent :=
 /-- Check a Fusion talent on the stack or the combat chain after payment. -/
 def fusedWith (s : GameState) (id : ObjId) (talent : Talent) : Bool :=
   (s.fusedTalentsForCard id).contains talent
+
+/-- Check completed Fusion costs for a player, including layers that already resolved. -/
+def hasFusedThisTurn (s : GameState) (p : PlayerId) (talent : Option Talent := none) : Bool :=
+  s.fusedTalentsThisTurn.any fun (player, revealed) => player == p && talent.all (· == revealed)
 
 /-- A supported optional play cost was paid for this card on the stack or combat chain. -/
 def additionalCostPaidForCard (s : GameState) (id : ObjId) : Bool :=

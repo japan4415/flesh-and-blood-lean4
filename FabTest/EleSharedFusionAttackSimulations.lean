@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria attacks shared across classes -/
 
@@ -109,13 +111,9 @@ private def invigorate (bonus : Int) (beforeEnd : Bool) : Option Bool := do
 
 -- ELE106–ELE108 use the paid Fusion event as permission for any copy
 -- resolved at instant speed this turn. The action remains normally playable.
-private def rejuvenate (gain : Int) (fused : Bool) : Option Bool := do
-  let heal : CardDef :=
-    { id := ⟨"simulation-fused-this-turn-life-action"⟩
-      front := { name := "Test life gain after Fusion", types := [.action], defense := some 2,
-                 cost := some { actionPoints := 1, resources := 1 },
-                 playEffect := some { body := .prim (.gainLife .controller (.const gain)) } } }
-  let strike := attack "Test earlier Fusion attack" 2 0
+private def rejuvenate (cardId : String) (gain : Int) (fused : Bool) : Option Bool := do
+  let heal ← FabCards.throughEleDB.find? ⟨cardId⟩
+  let strike := withSingleFusionCost (attack "Test earlier Fusion attack" 2 0) .earth
   let earth := material .earth
   let (holding, source) ← placeInHand (board [strike, earth, heal]) payer strike
   let (withEarth, proof) ← placeInHand holding payer earth
@@ -124,27 +122,40 @@ private def rejuvenate (gain : Int) (fused : Bool) : Option Bool := do
   let instant (card : ObjId) : Action := ⟨.player payer, .playCard card true⟩
   let ordinary := Action.mk (.player payer) (.playCard first)
   let fromAction ← runActions ready (ordinary :: passBoth)
-  let (paid, es) ← playWithFusion ready payer source [.talent .earth] true (if fused then [proof] else [])
+  let (paid, es) ← playSingleFusion ready payer source proof fused
   let fusedEvent := es.contains (.revealed payer proof earth.id)
-  let layer ← (paid.zone .stack).head?
   let window ← runActions paid passBoth
-  let permission (state : GameState) : GameState :=
-    if fusedEvent && state.turn == ready.turn then
-      applyChainLinkMod state payer layer [] (.player .controller)
-        (.nextCardAsInstant { nameIn := [heal.front.name] }) .thisTurn
-    else state
-  let eligible := permission window
-  let one ← if fused then runActions eligible (instant first :: passBoth) else some eligible
-  let twice ← if fused then runActions (permission one) (instant second :: passBoth) else some one
-  let beyond := permission { window.finishTurnEffects with turn := window.turn + 1 }
+  let one ← if fused then runActions window (instant first :: passBoth) else some window
+  let twice ← if fused then runActions one (instant second :: passBoth) else some one
+  let (cleaned, _) ← (advance 64 { window with pending := [.endTurnCleanup payer] } []).toOption
+  let beyond := { cleaned with
+    pending := [.priority payer 0], phase := .actionPhase, active := some payer, turn := window.turn + 1 }
   return fusedEvent == fused && (legalActions ready).contains ordinary &&
     !(legalActions ready).contains (instant first) && fromAction.lifeOf payer == 30 + gain &&
-    (legalActions eligible).contains (instant first) == fused &&
-    (legalActions (permission one)).contains (instant second) == fused &&
+    (legalActions window).contains (instant first) == fused &&
+    (legalActions one).contains (instant second) == fused &&
     !(legalActions beyond).contains (instant first) &&
     (twice.poolOf payer).resources == (if fused then 0 else 2) &&
     (twice.poolOf payer).actionPoints == 0 && twice.lifeOf payer == 30 + (if fused then 2 * gain else 0)
 
-#guard [3, 2, 1].all fun gain => [true, false].all fun fused => rejuvenate gain fused == some true
+#guard [("ELE_106_R", 3), ("ELE_107_Y", 2), ("ELE_108_B", 1)].all fun (id, gain) =>
+  [true, false].all fun fused => rejuvenate id gain fused == some true
+
+-- One dual-talent reveal records both completed talents for the paying player.
+private def dualFusionHistory : Option Bool := do
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_092_R"⟩
+  let witness ← FabCards.throughEleDB.find? ⟨"ELE_112_R"⟩
+  let (withSpell, source) ← placeInHand (board [spell, witness]) payer spell
+  let (ready, proof) ← placeInHand withSpell payer witness
+  let choosing ← runActions ready [⟨.player payer, .playCard source⟩, ⟨.player payer, .pickMay true⟩]
+  let selected ← runActions choosing [⟨.player payer, .pickShuffleCard (some proof)⟩]
+  let (paid, events) ← (step 64 selected ⟨.player payer, .pickShuffleCard none⟩).toOption
+  let resolved ← runActions paid passBoth
+  return !choosing.hasFusedThisTurn payer && !selected.hasFusedThisTurn payer &&
+    events.contains (.revealed payer proof witness.id) && resolved.hasFusedThisTurn payer (some .ice) &&
+    resolved.hasFusedThisTurn payer (some .lightning) && !resolved.hasFusedThisTurn payer (some .earth) &&
+    !resolved.hasFusedThisTurn opponent && resolved.locate proof == some (.player payer .hand)
+
+#guard dualFusionHistory == some true
 
 end FabTest.EleSharedFusionAttackSimulations

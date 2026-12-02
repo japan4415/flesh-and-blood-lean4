@@ -653,6 +653,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .offTurn => s.active.any (· != p)
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
         | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
+        | .afterFusion => s.hasFusedThisTurn p
       let hasTimingPermission := printedTiming ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
       let basePower := if registered.splitRight.isSome then c.front.power
@@ -3218,7 +3219,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         remainingEffects.eraseP (fun effect => effect.allowsWeaponAttack p weapon)
       else remainingEffects
     | none => remainingEffects
-  let s := { s with layerMeta := s.layerMeta.insert layerId.n updatedInfo }
+  let fusedTalentsThisTurn := updatedInfo.fusedTalents.foldl
+    (fun seen talent => insertUnique (p, talent) seen) s.fusedTalentsThisTurn
+  let s := { s with layerMeta := s.layerMeta.insert layerId.n updatedInfo, fusedTalentsThisTurn }
   let paidActionCost := card.bind fun definition =>
     if definition.front.hasType .action then
       definition.front.cost.map fun asset =>
@@ -3400,7 +3403,7 @@ structure ActivationPlan where
   /-- Declared graveyard targets and their independent eligibility filters. -/
   graveyardTargets : List (TargetSpec × ObjId)
 
-/-- Public zones that can contain an attack action card targeted by an activation (CR 1.8.5a). -/
+/-- Public zones that can contain an action card targeted by an activation (CR 1.8.5a). -/
 def activationTargetZones (s : GameState) : List Zone :=
   .stack :: activationArenaZones s
 
@@ -3452,6 +3455,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .attackAboveBasePower =>
     (attacksAboveBasePower s).contains id && (spec.filter == .any || matchesAttackOnChainOrQueue s id spec.filter)
   | .attackAction => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action (some .attack)
+  | .actionCard => ((activationTargetZones s).flatMap s.zone).contains id && matchesFace .action none
   | .weapon holder =>
     ((activationArenaZones s).flatMap s.zone).contains id &&
       matchesFace .weapon none (some (evalPlayerRef s p holder))
@@ -3592,6 +3596,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
   | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
+  | some (.fusedThisTurn talent) => s.hasFusedThisTurn p talent
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
   | some (.boostedThisTurn n) => decide (n ≤ s.boostsThisTurn.count p)
@@ -5705,6 +5710,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       pools := ∅
       activeReplacements := []
       chargedThisTurn := []
+      fusedTalentsThisTurn := []
       completedContractsThisTurn := []
       cardsEnteredBanishedThisTurn := []
       cardsEnteredSoulThisTurn := []

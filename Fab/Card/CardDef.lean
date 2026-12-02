@@ -78,6 +78,8 @@ inductive InstantTiming where
   | afterOtherNonAttackAction (supertype : Supertype)
   /-- The announcing player has dealt positive arcane damage to an opposing hero this turn. -/
   | afterArcaneDamageToOpponent
+  /-- The announcing player has completed a Fusion this turn. -/
+  | afterFusion
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split

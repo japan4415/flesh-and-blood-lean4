@@ -62,6 +62,20 @@ def playWithFusion (state : GameState) (player : PlayerId) (id : ObjId)
         layerMeta := revealed.layerMeta.insert layer.n { info with additionalCostPaid := true } }
       (advance 64 paid (events ++ publicEvents)).toOption
 
+/-- Give a fixture a real single-talent Fusion cost, preserving its existing effects. -/
+def withSingleFusionCost (card : CardDef) (talent : Talent) : CardDef :=
+  let effect := card.front.playEffect.getD {}
+  let costed := { effect with extraCosts := [{ cost := .singleFusion talent, optional := true }] }
+  { card with front := { card.front with playEffect := some costed } }
+
+/-- Pay or decline the announced single-talent Fusion through the ordinary play frames. -/
+def playSingleFusion (state : GameState) (player : PlayerId) (card witness : ObjId)
+    (accept : Bool) : Option (GameState × List Event) := do
+  let chosen ← FabTest.CruSimulationFixtures.runActions state
+    [⟨.player player, .playCard card⟩, ⟨.player player, .pickMay accept⟩]
+  if accept then (step 64 chosen ⟨.player player, .pickHandCostCard witness⟩).toOption
+  else some (chosen, [])
+
 end FabTest.EleFusionFixtures
 
 end

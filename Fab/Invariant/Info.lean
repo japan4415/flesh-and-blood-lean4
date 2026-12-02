@@ -117,6 +117,8 @@ structure PlayerView where
   intimidatedOpponentsThisTurn : List PlayerId
   /-- Players who have charged during this turn. -/
   chargedThisTurn : List PlayerId
+  /-- Public Fusion talents for each player on this turn. -/
+  fusedTalentsThisTurn : List (PlayerId × Talent)
   /-- Cheers and boos the audience observed this turn (CR 8.5.57). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse)
   /-- Public token creation by each player on the current turn. -/
@@ -157,6 +159,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     sharpenedThisTurn := s.sharpenedThisTurn
     intimidatedOpponentsThisTurn := s.intimidatedOpponentsThisTurn
     chargedThisTurn := s.chargedThisTurn
+    fusedTalentsThisTurn := s.fusedTalentsThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     tokensCreatedThisTurn := s.tokensCreatedThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
@@ -310,6 +313,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   intimidatedOpponentsThisTurn : s1.intimidatedOpponentsThisTurn = s2.intimidatedOpponentsThisTurn
   /-- Same public history of charging Soul this turn. -/
   chargedThisTurn : s1.chargedThisTurn = s2.chargedThisTurn
+  /-- Same public history of paid Fusion costs this turn. -/
+  fusedTalentsThisTurn : s1.fusedTalentsThisTurn = s2.fusedTalentsThisTurn
   /-- Same public history of paid boost costs this turn. -/
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
   /-- Same public history of paid Boost costs on the open combat chain. -/
@@ -909,7 +914,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.combatResponseRestricted,
-    GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn,
+    GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     GameState.tookDamage, h.heroDamageThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
@@ -1086,6 +1091,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | handCountEq count => simp only [activationConditionMet, hhand]
+      | fusedThisTurn talent => simp only [activationConditionMet, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,
           zoneOfRef, h.visibleZones (.player p .pitch) rfl, hfaces] <;> rfl
@@ -1491,7 +1497,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
-      tournament := rfl, chargedThisTurn := rfl,
+      tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
@@ -1590,7 +1596,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
-      tournament := rfl, chargedThisTurn := rfl,
+      tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,

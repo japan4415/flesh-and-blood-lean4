@@ -467,6 +467,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .additionalCostPaid => s.additionalCostPaidForCard src
   | .fusedWith talent => s.fusedWith src talent
   | .fusedForPlay => !(s.fusedTalentsForCard src).isEmpty
+  | .fusedThisTurn talent => s.hasFusedThisTurn ctrl talent
   | .chosenBanishMatches _ => false
   | .lastDiscardedMatches filter =>
     let discarded := match s.layerMeta.get? src.n with
@@ -5809,7 +5810,7 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
       if kw == .goAgain && !layerCanGainGoAgain s target info.controller then some (target, info)
       else some (target, { info with attackKeywords := insertUnique kw info.attackKeywords })
     | false, _, .thisTurn, .grantKeyword .goAgain =>
-      if scope.isSelf && face.any (·.hasType .action) then
+      if face.any (·.hasType .action) then
         some (target, { info with goAgain := layerCanGainGoAgain s target info.controller })
       else none
     | _, _, _, _ => none

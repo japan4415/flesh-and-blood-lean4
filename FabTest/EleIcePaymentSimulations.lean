@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Ice payment and discard choices -/
 
@@ -204,41 +206,45 @@ private def polar (cost : Nat) (funds : Funds) (arsenal accept : Bool) : Option 
 -- ELE172 requires the named talent in a completed Fusion. Its item is
 -- sacrificed on activation, before either hero makes the payment decision.
 private def amulet (talent : Talent) (fused self accept : Bool) (funds : Funds) : Option Bool := do
-  let item : CardDef :=
-    { id := ⟨"simulation-ice-payment-item"⟩
-      front := { name := "Test Ice Fusion item", types := [.action], subtypes := [.item],
-                 keywords := [.goAgain], supertypes := [.talent .ice],
-                 abilities := [.activated .instant false {} [{ cost := .destroySelf }] none false { body := .nop }] } }
-  let strike := attack "Test preceding Ice or Earth Fusion" 2
+  let item ← FabCards.throughEleDB.find? ⟨"ELE_172_B"⟩
+  let strike := withSingleFusionCost (attack "Test preceding Ice or Earth Fusion" 2) talent
   let witness : CardDef :=
     { id := ⟨"simulation-ice-payment-item-material"⟩
       front := { name := "Test previously disclosed talent", types := [.action], supertypes := [.talent talent] } }
-  let (held, id) ← placeInHand (board [item, strike, witness, fodder, pitching]) payer item
+  let hero : CardDef :=
+    { id := ⟨"simulation-ice-amulet-hero"⟩, front := { name := "Test targetable hero", types := [.hero] } }
+  let (withPayer, payerHero) ← placeCard (board [item, strike, witness, fodder, pitching, hero]) payer .hero hero
+  let (withOpponent, rivalHero) ← placeCard withPayer opponent .hero hero
+  let (held, id) ← placeInHand withOpponent payer item
   let (withStrike, hit) ← placeInHand held payer strike
   let (ready, proof) ← placeInHand withStrike payer witness
   let permanent ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
   let source ← (permanent.zone (.player payer .permanent)).head?
-  let (paid, events) ← playWithFusion permanent payer hit [.talent talent] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion permanent payer hit proof fused
   let defending ← runActions paid (passBoth ++ passBoth)
   let dealt ← damage defending
   let closed ← runActions dealt (passBoth ++ passBoth)
-  let qualifies (state : GameState) := state.turn == ready.turn && talent == .ice &&
-    events.contains (.revealed payer proof witness.id)
-  let later := { closed with turn := closed.turn + 1 }
-  if !qualifies closed then
+  let target := if self then payer else opponent
+  let targetId := if self then payerHero else rivalHero
+  let activate : Action := ⟨.player payer, .activateAbility source 0 (some targetId)⟩
+  if !(legalActions closed).contains activate then
     return !(fused && talent == .ice) && closed.locate source == some (.player payer .permanent)
   else
-    let target := if self then payer else opponent
     let (supplied, pitch) ← placeFunds closed target funds 2 pitching
     let (actions, chosen) ← placeInHand supplied target fodder
-    let activate : Action := ⟨.player payer, .activateAbility source 0 none⟩
     let triggered ← runActions actions [activate]
-    let layer ← (triggered.zone .stack).head?
-    let waiting ← resolutionWindow triggered
-    let (paid, paidInstead) ← payOrDecline waiting target layer 2 accept pitch
-    let done ← if paidInstead then some paid else discardOne paid target layer (some chosen)
-    let (result, _) ← (advance 64 done []).toOption
-    return fused && talent == .ice && !qualifies later && (triggered.locate source).isNone &&
+    let waiting ← runActions triggered passBoth
+    let paidInstead := (legalActions waiting).contains ⟨.player target, .pickMay true⟩ && accept
+    let answered ← match waiting.pending with
+      | .chooseEffectPayment _ :: _ => runActions waiting [⟨.player target, .pickMay paidInstead⟩]
+      | _ => some waiting
+    let paid ← match pitch with
+      | some id => if paidInstead then runActions answered [⟨.player target, .pitchCard id⟩] else some answered
+      | none => some answered
+    let result ← match paid.pending with
+      | .chooseDiscard .. :: _ => runActions paid [⟨.player target, .pickDiscardCard chosen⟩]
+      | _ => some paid
+    return fused && talent == .ice && (triggered.locate source).isNone &&
       ((triggered.zone (.player payer .graveyard)).filterMap triggered.cardDefOf?).any (·.id == item.id) &&
       paidInstead == (funds != .none && accept) && (result.locate chosen).isNone == !paidInstead &&
       (result.zone (.player target .pitch)).length == (if funds == .pitch && accept then 1 else 0)
