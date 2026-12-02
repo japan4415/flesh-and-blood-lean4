@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,200 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,192 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -63,9 +63,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_116` | ELE116 | Plume of Evergrowth | `todo` |
 | `ELE_117_R` | ELE117 | Channel Mount Heroic | `todo` |
 | `ELE_118_B` | ELE118 | Tome of Harvests | `todo` |
-| `ELE_140_R` | ELE140 | Sow Tomorrow | `todo` |
-| `ELE_141_Y` | ELE141 | Sow Tomorrow | `todo` |
-| `ELE_142_B` | ELE142 | Sow Tomorrow | `todo` |
 | `ELE_143_B` | ELE143 | Amulet of Earth | `todo` |
 | `ELE_144` | ELE144 | Heart of Ice | `todo` |
 | `ELE_145` | ELE145 | Coat of Frost | `todo` |
@@ -85,9 +82,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_199_Y` | ELE199 | Electrify | `todo` |
 | `ELE_200_B` | ELE200 | Electrify | `todo` |
 | `ELE_201_B` | ELE201 | Amulet of Lightning | `todo` |
-| `ELE_206_R` | ELE206 | Embolden | `todo` |
-| `ELE_207_Y` | ELE207 | Embolden | `todo` |
-| `ELE_208_B` | ELE208 | Embolden | `todo` |
 | `ELE_209_R` | ELE209 | Thump | `todo` |
 | `ELE_210_Y` | ELE210 | Thump | `todo` |
 | `ELE_211_B` | ELE211 | Thump | `todo` |
@@ -107,8 +101,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_230_R` | ELE230 | Singeing Steelblade | `todo` |
 | `ELE_231_Y` | ELE231 | Singeing Steelblade | `todo` |
 | `ELE_232_B` | ELE232 | Singeing Steelblade | `todo` |
-| `ELE_233` | ELE233 | Ragamuffin's Hat | `todo` |
-| `ELE_234` | ELE234 | Deep Blue | `todo` |
 
 ## EVR
 

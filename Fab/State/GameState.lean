@@ -1231,10 +1231,11 @@ def isInfected (s : GameState) (p : PlayerId) : Bool :=
       (s.objectFace? id).any (fun face => face.hasSubtype .disease)
 
 /-- Count face-up permanents controlled by the player that match a printed filter. -/
-def visibleControlledPermanentCount (s : GameState) (p : PlayerId) (filter : CardFilter) : Nat :=
+def visibleControlledPermanentCount (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (exclude : Option ObjId := none) : Nat :=
   let owningZones := (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)
   owningZones.countP fun id =>
-    (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
+    exclude != some id && (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
       (s.objectFace? id).any (cardFaceMatches filter)
 
 /-- Evaluate the live properties of a chain link's attack or weapon (CR 7.0.3c). -/

@@ -1230,20 +1230,22 @@ end
 
 mutual
 
-/-- Substitute the exact public card chosen for the layer's modifier. -/
-def bindCombatCardTarget (target : ObjId) (attack : Bool) : Effect → Effect
+/-- Bind the chosen public card, skipping effects that depend on an invalid target (CR 1.8.9, 5.3.4b). -/
+def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Effect
   | .grant (.obj (.slot 0)) modifier duration =>
-    .grant (if attack then .paidAttack target else .obj (.declared target)) modifier duration
+    (target.map fun id => Effect.grant (if attack then .paidAttack id else .obj (.declared id))
+      modifier duration).getD .nop
   | .prim (.moveCard (.slot 0) zone position faceDown) =>
-    .prim (.moveCard (.declared target) zone position faceDown)
-  | .prim (.banishCardToPlay (.slot 0)) => .prim (.banishCardToPlay (.declared target))
+    (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
+  | .prim (.banishCardToPlay (.slot 0)) =>
+    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
   | .seq body => .seq (bindCombatCardTargetList target attack body)
   | .ifThen condition result otherwise =>
     .ifThen condition (bindCombatCardTarget target attack result) (bindCombatCardTarget target attack otherwise)
   | other => other
 
 /-- Bind the chosen card to each modifier in the effect sequence. -/
-def bindCombatCardTargetList (target : ObjId) (attack : Bool) : EffectList → EffectList
+def bindCombatCardTargetList (target : Option ObjId) (attack : Bool) : EffectList → EffectList
   | .nil => .nil
   | .cons effect rest =>
     .cons (bindCombatCardTarget target attack effect) (bindCombatCardTargetList target attack rest)
@@ -1259,9 +1261,12 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     if info.weaponTarget.any (fun id => !(cardWeaponTargetChoices s info.controller card).any (·.contains id)) then
       .nop
     else if let some target := info.playObjectTarget then
-      if !(cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) then .nop
-      else if (cardPlayTargets card info.modeIdx).any (isPublicCardTarget ∘ TargetSpec.kind) then
-        bindCombatCardTarget target ((cardPlayTargets card info.modeIdx).any (·.kind == .attackOnChainOrQueue)) effect
+      let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
+      let targets := cardPlayTargets card info.modeIdx
+      if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
+        bindCombatCardTarget (if valid then some target else none)
+          (targets.any (·.kind == .attackOnChainOrQueue)) effect
+      else if !valid then .nop
       else
         let hero := (s.locate target).bind fun
           | .player player .hero => some player
@@ -3626,6 +3631,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some (.zoneCountGe .controller .pitch filter count) =>
     decide (count ≤ countMatchingInZone s p .pitch filter)
   | some (.zoneEmpty .controller .hand) => (s.zone (.player p .hand)).isEmpty
+  | some (.handCountEq count) => (s.zone (.player p .hand)).length == count
   | some _ => false
 
 /-- A player can pay a face-up cost with a face-down card in their arsenal (CR 3.3, 5.2.2b). -/
@@ -3716,7 +3722,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       else if bottomHand then some .deckBottom else none
     let sourceAttacks := s.combat.any (fun chain => chain.links.any (·.attack == some source))
     let canReserveHand := handDestination.isNone || (!(s.zone (.player p .hand)).isEmpty &&
-      (!bottomHand || (origin == .combatChain && sourceAttacks)))
+      (!bottomHand || speed == .action || (origin == .combatChain && sourceAttacks)))
     let destroy := bottomHand || extra == [{ cost := .destroySelf }]
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)

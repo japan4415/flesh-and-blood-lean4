@@ -302,6 +302,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .hasDestructionChoice filter => !(permanentDestructionChoices s ctrl filter).isEmpty
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
+  | .controlsOtherPermanent filter => s.visibleControlledPermanentCount ctrl filter (some src) > 0
   | .zoneCountGe p zr f n =>
     let target := evalPlayerRef s ctrl p
     n ≤ countMatchingInZone s target zr f
@@ -316,6 +317,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .handCountLess first second =>
     decide ((s.zone (.player (evalPlayerRef s ctrl first) .hand)).length <
       (s.zone (.player (evalPlayerRef s ctrl second) .hand)).length)
+  | .handCountEq count => (s.zone (.player ctrl .hand)).length == count
   | .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.contains ctrl
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
