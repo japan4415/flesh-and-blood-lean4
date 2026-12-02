@@ -575,6 +575,10 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hgrave (owner : PlayerId) :
         s1.zone (.player owner .graveyard) = s2.zone (.player owner .graveyard) :=
       h.visibleZones _ rfl
+    have hbanishEntries : s1.opposingBanishEntriesAtLeast = s2.opposingBanishEntriesAtLeast := by
+      funext player minimum
+      simp [GameState.opposingBanishEntriesAtLeast, GameState.lifeOf, h.heroLife,
+        h.turnOrder, h.cardsEnteredBanishedThisTurn]
     have happlies (base : DerivedChars) :
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
@@ -586,7 +590,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
-        GameState.isSourceAttacking, GameState.isSourceDefending, GameState.opposingBanishEntriesAtLeast, h.turnOrder]
+        GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries]
     unfold GameState.conditionalSelfStaticEffects
     rw [h.visibleZones .combatChain rfl, h.combat, h.effectCostBanishedForCard,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
