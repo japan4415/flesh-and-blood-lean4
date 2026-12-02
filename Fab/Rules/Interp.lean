@@ -1578,11 +1578,56 @@ def sourceArcaneDamageReplacements (s : GameState) : List ReplacementEffect :=
           stage := .standard, action := .increaseCardArcaneDamage card amount }
     | _, _ => none
 
-/-- Apply source-side arcane replacements to an event whose target is a living arena card. -/
+/-- Match a specified source using current characteristics, including changes to types or talents. -/
+def matchesDamageCard (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
+  if filter == .any then true else
+    match s.objectFace? id, s.characteristics id with
+    | some face, some live =>
+      let effective := { face with
+        name := live.name, supertypes := live.supertypes, types := live.types,
+        subtypes := live.subtypes, keywords := live.keywords, cost := live.cost,
+        power := live.power, defense := live.baseDefense, color := live.color }
+      cardFaceMatches filter effective
+    | _, _ => false
+
+/-- Construct the event-specific replacements supplied by turn effects or active attacks. -/
+def withMatchingDamageReplacements (s : GameState) (kind : DamageKind)
+    (origin : Option (PlayerId × ObjId)) (base : List ReplacementEffect) : List ReplacementEffect :=
+  match origin with
+  | none => base
+  | some (controller, source) =>
+    let qualifies (restriction : Option DamageKind) (attacksOnly : Bool) :=
+      restriction.all (· == kind) && (!attacksOnly || s.isAttackDamageSource source)
+    let ongoing := s.activeEffects.filterMap fun effect => do
+      let .addDamageFromMatching amount restriction attacksOnly := effect.op | none
+      if effect.waitsForNextTurn || !qualifies restriction attacksOnly then none else
+      let applies := match effect.target with
+        | .matchingCard player filter => player == controller && matchesDamageCard s source filter
+        | .matchingAllCards filter => matchesDamageCard s source filter
+        | _ => false
+      if applies then some (effect.source, effect.controller, amount) else none
+    let attacks := s.combat.toList.flatMap (fun chain => chain.links.filterMap (·.attack))
+    let onChain := attacks.eraseDups.flatMap fun inPlay =>
+      if !(s.zone .combatChain).contains inPlay || !(s.obj? inPlay).any (fun obj => !obj.faceDown) then [] else
+      let printed := ((s.objectFace? inPlay).map (·.abilities)).getD []
+      printed.filterMap fun ability => do
+        let .static_ none (.allMatchingCards filter) (.addDamageFromMatching amount restriction attacksOnly) :=
+          ability | none
+        if !qualifies restriction attacksOnly || !matchesDamageCard s source filter then none else
+        let active ← s.characteristics inPlay
+        if active.abilitiesLost then none else some (inPlay, active.controller, amount)
+    let firstId := base.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
+    base ++ (ongoing ++ onChain).zipIdx.map fun ((id, controller, amount), index) =>
+      { id := firstId + index, source := id, controller, stage := .standard,
+        action := .modifyDamage (Int.ofNat amount), optional := false }
+
+/-- Apply source-side replacements to an event whose target is a living arena card. -/
 def ampDamageToLiving (s : GameState) (controller : PlayerId) (source : ObjId)
     (targetController : PlayerId) (kind : DamageKind) (amount : Nat) : ReplacementState :=
-  applyReplacementStage .standard [] (ampReplacements s controller ++ sourceArcaneDamageReplacements s)
-    { event := .damage targetController kind amount, damageSource := some (controller, source) }
+  let origin := some (controller, source)
+  let effects := withMatchingDamageReplacements s kind origin (ampReplacements s controller ++ sourceArcaneDamageReplacements s)
+  applyReplacementStage .standard [] effects
+    { event := .damage targetController kind amount, damageSource := origin }
 
 /-- Track positive physical damage dealt by a source or received by a hero. -/
 def physicalDamageParticipants (s : GameState) (kind : DamageKind) (amount : Nat)
@@ -1807,8 +1852,8 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
       exact ⟨ht'.trans ht, htn'.trans htn, fun empty => hr (hr'.symm.trans empty)⟩
 
 /-- Mandatory printed prevention from public permanents controlled by the affected player. -/
-def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical) :
-    List ReplacementEffect :=
+def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
+    (origin : Option (PlayerId × ObjId) := none) : List ReplacementEffect :=
   let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
   let shields := sources.flatMap fun source =>
     if !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
@@ -1834,7 +1879,8 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               if runeChants.isEmpty then none else some (source, .permanentPrevent runeChants)
             | _ => none
       | none => []
-  let active := s.activeReplacements ++ (if kind == .arcane then sourceArcaneDamageReplacements s else [])
+  let active := withMatchingDamageReplacements s kind origin
+    (s.activeReplacements ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
   active ++ shields.zipIdx.map fun ((source, action), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
@@ -1846,7 +1892,7 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
     (origin : Option (PlayerId × ObjId) := none) (preventable : Bool := true)
     (daggerFlick : Bool := false) : GameState × List Event :=
   if amt = 0 then (s, [])
-  else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind)
+  else settleDamage s target kind (applyReplacementPipeline [] (activeDamageReplacements s target kind origin)
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
       damageSource := origin, damagePreventable := preventable, daggerFlick })
 
@@ -1953,7 +1999,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
     (daggerFlick : Bool := false) : Option Frame :=
   if amount = 0 then none
   else
-    let replacements := activeDamageReplacements s p kind
+    let replacements := activeDamageReplacements s p kind origin
     let firstAvailableId := replacements.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
     let barriers := if kind == .arcane then arcaneBarrierEffects s p firstAvailableId else []
     let nextId := (barriers.getLast?.map (fun effect => effect.id + 1)).getD firstAvailableId
@@ -6003,6 +6049,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | 0 => none
         | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter)
       | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
+      | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .nextMatchingActionGoAgain supertypes => some (.nextMatchingActionGoAgain supertypes)
       | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)

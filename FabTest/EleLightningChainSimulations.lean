@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Lightning events on an open combat chain -/
 
@@ -73,8 +75,8 @@ private def mark (talent : Talent) (fromHand take : Bool) : Option Bool := do
 -- ELE186–ELE188 increase qualified positive events before prevention.
 -- A second link sees the effect while the first card remains on the chain.
 private def ball (power : Int) (talent : Talent) (block : Bool) : Option Bool := do
-  let base := attack "Test Lightning attack creating a chain replacement" .lightning power 0
-  let ball := { base with front := { base.front with keywords := [.goAgain] } }
+  let ball ← FabCards.throughEleDB.find? ⟨if power == 3 then "ELE_186_R" else
+    if power == 2 then "ELE_187_Y" else "ELE_188_B"⟩
   let next := attack "Test later action on the same chain" talent 2 1
   let wall := attack "Test defense completely covering the first link" .earth 1 9
   let (held, first) ← placeInHand (board [ball, next, wall]) payer ball
@@ -83,30 +85,18 @@ private def ball (power : Int) (talent : Talent) (block : Bool) : Option Bool :=
   let (ready, blockId) ← placeInHand withLast opponent wall
   let incoming ← begin ready first
   let [origin] ← some (incoming.zone .combatChain) | none
-  let replace (state : GameState) (link : ChainLink) : GameState :=
-    if state.locate origin != some .combatChain || !lightning link.attackLki.supertypes then state else
-      let adjustment : ReplacementEffect :=
-        { id := state.nextTimestamp, source := origin, controller := payer,
-          stage := .selfOrIdentity, action := .modifyDamage 1 }
-      { state with activeReplacements := state.activeReplacements ++ [adjustment] }
   let combat (state : GameState) (full : Bool) : Option (GameState × Nat) := do
-    let link ← state.combat.bind CombatChain.activeLink?
     let guarded ← if full then runActions state [⟨.player opponent, .defendCard blockId⟩] else some state
-    let ready ← runActions guarded (⟨.player opponent, .defendDone⟩ :: passBoth ++ [⟨.player payer, .pass⟩])
-    let (waiting, events) ← applyFrame ready ⟨.player opponent, .pass⟩
-    let (dealt, _) ← (advance 64 (replace waiting link) events).toOption
+    let dealt ← runActions guarded (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
     let last ← dealt.combat.bind CombatChain.activeLink?
-    let settled := { dealt with activeReplacements := state.activeReplacements }
-    let window ← runActions settled passBoth
+    let window ← runActions dealt passBoth
     return (window, last.damageDealt)
   let (window, firstDamage) ← combat incoming block
   let follow ← begin window second
   let chain ← follow.combat
   let active ← chain.activeLink?
   let live ← active.attack
-  let marked := replace follow active
-  let (arcane, _, _) := execPrim marked payer live [] (.dealDamage .arcane (.seated opponent) (.const 1))
-  let arcane := { arcane with activeReplacements := [] }
+  let (arcane, _, _) := execPrim follow payer live [] (.dealDamage .arcane (.seated opponent) (.const 1))
   let (openChain, secondDamage) ← combat arcane false
   let ended ← runActions openChain passBoth
   let later ← begin ended third
