@@ -258,7 +258,7 @@ theorem sameBoard_preserves {s s' : GameState} (hwf : s.WF) (hok : s.OwnerOk) (h
 
 private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (events : List Event) (fromActionOrActivation : Bool := false)
-    (before : Option GameState := none) (source : Option ObjId := none) :
+    (before : Option GameState := none) (source : Option (PlayerId × ObjId) := none) :
     StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before source) := by
   unfold queueRuleEventTriggers
   exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -876,8 +876,9 @@ private theorem useDieReroll_preserves {s : GameState} (hwf : s.WF) (hok : s.Own
   obtain ⟨hw, ho, hp, hc, hr⟩ := destroyManyObjs_inv [source] hwf hok
   have removed : StepPreserves s (destroyManyObjs s [source]).1 :=
     ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+  let controller := (dieRerollController? s source).getD batch.controller
   have queued := queueRuleEventTriggers_preserves removed.wf removed.ownerOk removed.rollbackOk
-    (destroyManyObjs s [source]).2 (before := some s) (source := some source)
+    (destroyManyObjs s [source]).2 (before := some s) (source := some (controller, source))
   exact removed.trans (queued.trans (pending_preserves queued.wf queued.ownerOk queued.rollbackOk _))
 
 set_option maxHeartbeats 2600000 in
@@ -1506,7 +1507,7 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
     have hQueued := queueRuleEventTriggers_preserves hdamaged.wf hdamaged.ownerOk hdamaged.rollbackOk events
-      (source := some batch.source)
+      (source := some (batch.controller, batch.source))
     exact hdamaged.trans (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))
   · exact hprepared.trans (pending_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk _)
 
@@ -2067,7 +2068,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
     have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-        (before := some s) (source := some src) :=
+        (before := some s) (source := some (ctrl, src)) :=
       congrArg Prod.fst h.symm
     subst hs'
     have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
@@ -2077,7 +2078,7 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
         interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
         GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
     exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
-      ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some src))
+      ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some (ctrl, src)))
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl

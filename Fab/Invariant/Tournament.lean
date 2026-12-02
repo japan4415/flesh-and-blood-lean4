@@ -575,7 +575,7 @@ theorem timeLimitBounded_gspRun_pending {deadline : Nat} {s s1 : GameState}
 
 private theorem queueRuleEventTriggers_fields (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option ObjId := none) :
+    (source : Option (PlayerId × ObjId) := none) :
     let queued := queueRuleEventTriggers s events fromActionOrActivation before source
     queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result := by
   unfold queueRuleEventTriggers
@@ -900,13 +900,14 @@ private theorem completedArcaneBatch_ttr (state : GameState) (completed : Arcane
     let damaged := checkHeroDefeat losses
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
-    let recorded := queueRuleEventTriggers damaged events (source := some completed.source)
+    let recorded := queueRuleEventTriggers damaged events (source := some (completed.controller, completed.source))
     let next := { recorded with pending := if damaged.result.isSome then [] else rest }
     next.turn = state.turn ∧ next.tournament = state.tournament ∧
       (next.result = none → state.result = none) := by
   intro losses damaged events recorded next
   dsimp only [next]
-  obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events (source := some completed.source)
+  obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
+    (source := some (completed.controller, completed.source))
   obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
   exact ⟨ht.trans hd, htn.trans hdn, fun noneResult => hdr (hr.symm.trans noneResult)⟩
 
@@ -1548,11 +1549,11 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fa env todo rest
     let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (before := some s) (source := some src)
+      (before := some s) (source := some (ctrl, src))
     have hs' : s' = queued := congrArg Prod.fst h.symm
     subst hs'
     have hi := interpRunStep_ttr s ctrl src fa env todo rest
-    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest) (some s) (some src)
+    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest) (some s) (some (ctrl, src))
     exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
       (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
   · -- optStep 0

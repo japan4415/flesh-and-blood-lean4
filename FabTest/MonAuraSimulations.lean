@@ -152,13 +152,13 @@ private def parableScenario (controller : PlayerId) : Option Bool := do
 #guard parableScenario opponent == some true
 
 private inductive AuraLoss where
-  | ownLight | ownUntalented | ownAttack | unrelatedEquipment | token | opponentLight | ordinaryMove | self
+  | ownLight | ownUntalented | ownAttack | unrelatedEquipment | token | opponentLight | borrowedLight | ordinaryMove | self
 deriving DecidableEq
 
 -- MON012 observes destruction of its controller's aura or attack action,
 -- including its own destruction. An ordinary move to graveyard is insufficient.
 private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option Bool := do
-  let permanent := aura "simulation-observing-aura" 4
+  let permanent := FabCards.MON.MON_012_Y
   let light := aura "simulation-destroyed-physical-aura" 0
   let untalented := { light with front := { light.front with supertypes := [.class_ .illusionist] } }
   let plainAttack := attack "simulation-destroyed-attack-action" 4 true
@@ -169,7 +169,7 @@ private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option B
                  supertypes := [.talent .light] } }
   let ward : CardDef :=
     { id := ⟨"simulation-destroyed-token-aura"⟩
-      front := { name := "Test aura token", types := [.token], subtypes := [.aura] } }
+      front := { name := "Test aura token", types := [.token], subtypes := [.aura], supertypes := [.talent .light] } }
   let subject := match kind with
     | .self => permanent
     | .ownAttack => lightAttack
@@ -177,8 +177,11 @@ private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option B
     | .unrelatedEquipment => gear
     | .token => ward
     | _ => light
-  let (installed, source) ← placeCard (table [permanent, subject]) payer .permanent permanent
-  let owner := if kind == .opponentLight then opponent else payer
+  let opening := (table [permanent, subject]).setPool payer { resources := 6, actionPoints := 1 }
+  let (holding, auraId) ← placeInHand opening payer permanent
+  let installed ← runActions holding (play payer auraId :: passBoth)
+  let [source] ← some (installed.zone (.player payer .permanent)) | none
+  let owner := if kind == .opponentLight || kind == .borrowedLight then opponent else payer
   let (ready, victim) ← if kind == .self then some (installed, source)
     else if kind == .token then do
       let created := (execPrim installed payer source [] (.createToken .controller ward.id 1)).1
@@ -192,32 +195,26 @@ private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option B
         let defending ← beginAttack placed id
         let live ← (defending.combat.bind CombatChain.activeLink?).bind (·.attack)
         some (defending, live)
+      else if kind == .borrowedLight then
+        some (updateSingleObject placed id (fun object => { object with controller := payer }), id)
       else some (placed, id)
-  let before ← ready.characteristics victim
   let graveyard := Zone.player owner .graveyard
-  let (lost, graveId) ← if kind == .ordinaryMove then do
-    let (moved, id) ← moveRuleObj ready victim graveyard .top false
-    some (moved, some id)
-    else
-      let (destroyed, events) := if kind == .self then applySpectraClose ready victim
-        else destroyObjToGraveyard ready victim
-      let moved := events.findSome? fun
-        | .moved old new _ destination => if old == victim && destination == graveyard then some new else none
-        | _ => none
-      some (destroyed, moved)
-  let triggers := kind != .ordinaryMove && before.controller == payer &&
-    (before.subtypes.contains .aura || (before.types.contains .action && before.subtypes.contains .attack))
-  let toSoul := triggers && before.supertypes.contains (.talent .light) && graveId.isSome
-  let resolved ← if triggers then do
-    let damage := Effect.prim (.dealDamage .arcane (.seated target) (.const 1))
-    let recovery := if toSoul then graveId.toList.map fun id =>
-        Effect.prim (.moveCard (.declared id) .soul .bottom false) else []
-    let work := { lost with pending := [.run payer source false [] (damage :: recovery)] }
-    ((advance 64 work []).toOption).map Prod.fst
-    else some lost
+  let effect := if kind == .ordinaryMove then Effect.prim (.moveCard (.declared victim) .graveyard .top false)
+    else .prim (.destroy (.declared victim))
+  let work := { ready with pending := [.run payer source false [] [effect], .flushTriggers, .priority payer 0] }
+  let (lost, events) ← (advance 64 work []).toOption
+  let graveId := events.findSome? fun
+    | .moved old new _ destination => if old == victim && destination == graveyard then some new else none
+    | _ => none
   let expectedDamage := kind != .ordinaryMove && kind != .opponentLight && kind != .unrelatedEquipment
-  let expectedSoul := kind == .ownLight || kind == .self || kind == .ownAttack
+  let expectedSoul := kind == .ownLight || kind == .borrowedLight || kind == .self || kind == .ownAttack
+  let resolved ← if expectedDamage then do
+    let [trigger] ← some lost.pendingTriggers | none
+    runActions lost ([⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
+    else some lost
   return (lost.locate victim).isNone && graveId.isSome == (kind != .token) &&
+    lost.pendingTriggers.length == (if expectedDamage then 1 else 0) &&
     ownedCardIn resolved owner .graveyard subject == (!expectedSoul && kind != .token) &&
     ownedCardIn resolved payer .soul subject == expectedSoul &&
     resolved.lifeOf target == (if expectedDamage then 19 else 20) &&
@@ -229,51 +226,81 @@ private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option B
 #guard retributionScenario .unrelatedEquipment opponent == some true
 #guard retributionScenario .token opponent == some true
 #guard retributionScenario .opponentLight opponent == some true
+#guard retributionScenario .borrowedLight opponent == some true
 #guard retributionScenario .ordinaryMove opponent == some true
 #guard retributionScenario .self payer == some true
 
--- MON013 turns actually dealt damage into one separate life loss, and grants
--- Go Again to Illusionist attack actions. Lost life does not feed back as damage.
-private def wrathLoss (state : GameState) (source : ObjId) (actor : PlayerId)
-    (events : List Event) : GameState × List Event :=
-  let hurt := events.any fun
-    | .damageDealt player _ amount => player == opponent && amount > 0
-    | _ => false
-  if actor == payer && hurt && state.result.isNone &&
-      state.locate source == some (.player payer .permanent) then
-    let (lost, logged, _) := execPrim state payer source [] (.loseLife .opposingHero (.const 1))
-    (lost, logged)
-  else (state, [])
+-- Destroying the aura with its own Spectra uses the same destruction observer.
+private def retributionSpectraScenario : Option Bool := do
+  let permanent := FabCards.MON.MON_012_Y
+  let strike := attack "simulation-attack-destroying-retribution" 4 false
+  let opening := { (table [permanent, strike]).setPool opponent { resources := 1, actionPoints := 1 } with
+    active := some opponent, pending := [.priority opponent 0] }
+  let (installed, source) ← placeCard opening payer .permanent permanent
+  let (holding, card) ← placeInHand installed opponent strike
+  let declared ← runActions holding [play opponent card, ⟨.player opponent, .pickObjectTarget source⟩]
+  let [spectra] ← some declared.pendingTriggers | none
+  let stacked ← runActions declared [⟨.player opponent, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger spectra.id⟩]
+  let waiting ← runActions stacked passBoth.reverse
+  let [trigger] ← some waiting.pendingTriggers | none
+  let finish ← runActions waiting [⟨.player opponent, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id (some opponent)⟩]
+  let resolved ← runActions finish (passBoth.reverse ++ passBoth.reverse)
+  return waiting.lifeOf opponent == 20 && resolved.lifeOf opponent == 19 &&
+    resolved.lifeOf payer == 20 && ownedCardIn resolved payer .soul permanent &&
+    !(ownedCardIn resolved payer .graveyard permanent) && resolved.combat.isNone
 
-private def wrathScenario (illusionist hit : Bool) : Option Bool := do
-  let permanent := aura "simulation-damage-watching-aura" 4
-  let strike := attack "simulation-attack-under-aura" 4 illusionist
-  let (installed, source) ← placeCard (table [permanent, strike]) payer .permanent permanent
-  let (ready, attacker) ← placeInHand installed payer strike
-  let defending ← beginAttack ready attacker
-  let live ← (defending.combat.bind CombatChain.activeLink?).bind (·.attack)
-  let granted := if (defending.characteristics live).any (·.supertypes.contains (.class_ .illusionist)) then
-    applyChainLinkMod defending payer source [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
-    else defending
-  let (blocking, _, _) := if hit then (granted, [], []) else
-    execPrim granted opponent live [] (.preventDamageOnce .controller (.const 4))
-  let done ← runActions blocking (⟨.player opponent, .defendDone⟩ :: passBoth)
-  let (damaged, events) ← (step 64 done ⟨.player payer, .pass⟩).toOption
-  let (settled, damagedEvents) ← (step 64 damaged ⟨.player opponent, .pass⟩).toOption
-  let (charged, lifeEvents) := wrathLoss settled source payer (events ++ damagedEvents)
-  let (afterLoss, repeated) := wrathLoss charged source payer lifeEvents
+#guard retributionSpectraScenario == some true
+
+-- MON013 turns actually dealt damage into one separate life loss and grants Go Again
+-- to Illusionist attack actions. The damage source may have left before resolution.
+private def wrathScenario (illusionist hit : Bool) (weapon : Bool := false) : Option Bool := do
+  let permanent := FabCards.MON.MON_013_Y
+  let base := attack "simulation-attack-under-aura" 4 illusionist
+  let strike := if weapon then { base with front := { base.front with
+    types := [.weapon], subtypes := [.sword, .twoHanded], cost := none, defense := none
+    abilities := [.activated .action true {} [] none false { body := .prim .weaponAttack }] } }
+    else base
+  let opening := (table [permanent, strike]).setPool payer { resources := 5, actionPoints := 1 }
+  let (holding, auraId) ← placeInHand opening payer permanent
+  let installed ← runActions holding (play payer auraId :: passBoth)
+  let [source] ← some (installed.zone (.player payer .permanent)) | none
+  let (ready, attacker) ← placeCard installed payer (if weapon then .weapon else .hand) strike
+  let action := if weapon then ⟨.player payer, .attackWeapon attacker⟩ else play payer attacker
+  let defending ← runActions ready (action :: (passBoth ++ passBoth))
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let live ← link.attack
+  let blocking := if hit then defending else
+    (execPrim defending opponent live [] (.preventDamageOnce .controller (.const 4))).1
+  let settled ← dealCombat blocking
+  let afterLoss ← if hit then resolveSingleTrigger settled else some settled
   let finished ← runActions afterLoss passBoth
-  let (arcane, arcaneEvents) := applyDamageWithPrevention finished opponent .arcane 3 (some (payer, live))
-  let (afterArcane, _) := wrathLoss arcane source payer arcaneEvents
-  let (other, _) := wrathLoss arcane source opponent arcaneEvents
+  let closed := (closeCombatChainStep finished).1
+  let spell (controller : PlayerId) (src : ObjId) (damage : Prim) := do
+    ((advance 64 { closed with pending :=
+      [.run controller src false [] [.prim damage], .flushTriggers, .priority payer 0] } []).toOption).map Prod.fst
+  let arcane ← spell payer live (.dealDamage .arcane (.seated opponent) (.const 3))
+  let afterArcane ← resolveSingleTrigger arcane
+  let other ← spell opponent live (.dealDamage .arcane (.seated payer) (.const 3))
+  let own ← spell payer source (.dealDamage .arcane (.seated payer) (.const 3))
+  let both ← spell payer source (.dealArcaneDamageToPair (.seated payer) (.seated opponent) 2)
+  let afterBoth ← resolveSingleTrigger both
+  let getsGoAgain := illusionist && !weapon
   return settled.lifeOf opponent == (if hit then 16 else 20) &&
-    finished.lifeOf opponent == (if hit then 15 else 20) && repeated.isEmpty &&
-    (finished.poolOf payer).actionPoints == (if illusionist then 1 else 0) &&
-    afterArcane.lifeOf opponent == finished.lifeOf opponent - 4 && other.lifeOf opponent == arcane.lifeOf opponent
+    settled.pendingTriggers.length == (if hit then 1 else 0) && afterLoss.pendingTriggers.isEmpty &&
+    finished.lifeOf opponent == (if hit then 15 else 20) &&
+    linkHasKeyword defending link .goAgain == getsGoAgain &&
+    (finished.poolOf payer).actionPoints == (if getsGoAgain then 1 else 0) &&
+    (closed.obj? live).isNone && arcane.lifeOf opponent == finished.lifeOf opponent - 3 &&
+    afterArcane.lifeOf opponent == finished.lifeOf opponent - 4 && afterArcane.pendingTriggers.isEmpty &&
+    afterBoth.lifeOf opponent == finished.lifeOf opponent - 3 && afterBoth.lifeOf payer == 18 &&
+    other.lifeOf payer == 17 && own.lifeOf payer == 17 && other.pendingTriggers.isEmpty && own.pendingTriggers.isEmpty
 
 #guard wrathScenario true true == some true
 #guard wrathScenario true false == some true
 #guard wrathScenario false true == some true
+#guard wrathScenario true true true == some true
 
 -- MON001 and MON002 choose a soul card as an activation cost on either player's turn.
 private def activateWithSoul (state : GameState) (hero costCard : ObjId) : Option GameState := do

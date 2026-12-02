@@ -187,6 +187,11 @@ inductive Trigger where
   | onAttackActionHitWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- A controlled source actually dealt positive damage to an opposing hero. -/
+  | onControlledSourceDamagesOpponent
+  /-- A controlled arena object matching any filter was destroyed. Optionally move the
+  same card from its destination into soul when the trigger resolves. -/
+  | onControlledDestroyed (filters : List CardFilter) (toSoul : Option CardFilter := none)
   /-- When a weapon attack you control hits (Dorinthea, Refraction Bolters). -/
   | onWeaponAttackHit
   /-- When you play an attack action card or activate a weapon attack (Quicken). -/
@@ -619,8 +624,8 @@ inductive Prim where
   | markHero (player : PlayerRef)
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
-  /-- Put the source card into its controller's Soul, optionally with their entire hand. -/
-  | putSelfIntoSoul (includeHand : Bool := false)
+  /-- Put the specified card into the resolving player's soul, optionally with their hand. -/
+  | putCardIntoSoul (card : ObjRef := .self_) (includeHand : Bool := false)
   /-- Put this many cards from hand on top of the deck in a chosen order. -/
   | putHandOnTop (p : PlayerRef) (count : NumExpr)
   /-- Each living hero with an empty arsenal puts their top deck card there face down. -/

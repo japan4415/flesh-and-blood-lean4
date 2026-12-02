@@ -1491,9 +1491,11 @@ def collectCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
 
 /-- Collect relevant abilities on installed arena objects under the player's control (CR 1.7.4, 3.0.14b). -/
 def installedCardTriggers (s : GameState) (p : PlayerId) (matchesEvent : Trigger → Bool)
-    (matchesOrdinal : Option Nat → Bool := Option.isNone) :
+    (matchesOrdinal : Option Nat → Bool := Option.isNone) (includeAttackingAuras : Bool := false) :
     List (PendingTrigger × Bool) :=
-  ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+  let installed := (installedArenaZones s).flatMap s.zone
+  let sources := if includeAttackingAuras then installed ++ installedAurasOnChain s else installed
+  sources.flatMap fun source =>
     if (s.characteristics source).any (fun c => c.controller == p && !c.abilitiesLost) &&
         (s.obj? source).any (fun obj => !obj.faceDown) then
       let abilities := ((s.objectFace? source).map (·.abilities)).getD []
@@ -1674,6 +1676,35 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
               | _, body => body
             ({ pending with effect }, once)
       | _, _ => []
+
+/-- Collect arena observers of a destruction, using the destroyed object's last known
+characteristics and its new object ID if it moved to a graveyard (CR 6.6.5). -/
+def controlledDestructionTriggers (before : GameState) (events : List Event) (event : Event) :
+    List (PendingTrigger × Bool) := Id.run do
+  let .destroyed destroyed := event | return []
+  let some object := before.obj? destroyed | return []
+  let some live := before.characteristics destroyed | return []
+  let some face := before.objectFace? destroyed | return []
+  if object.faceDown || !(before.locate destroyed).any Zone.isArena then return []
+  let effective := { face with
+    name := live.name, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
+    keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost }
+  let moved := if !object.kind.isCard || live.types.contains .token then none else
+    events.findSome? fun
+      | .moved old id _ (.player _ .graveyard) => if old == destroyed then some id else none
+      | _ => none
+  let observing := installedCardTriggers before live.controller (fun
+    | .onControlledDestroyed filters _ => filters.any (cardFaceMatches · effective)
+    | _ => false) (includeAttackingAuras := true)
+  return observing.map fun (pending, once) =>
+    let recovery : Option Effect := do
+      let id ← moved
+      let printed ← before.objectFace? pending.source
+      let .triggered (.onControlledDestroyed _ (some filter)) _ _ _ _ ←
+        printed.abilities[pending.abilityIdx]? | none
+      if cardFaceMatches filter effective then some (.prim (.putCardIntoSoul (.declared id))) else none
+    let body := (recovery.map fun move => Effect.seqL [pending.effect, move]).getD pending.effect
+    ({ pending with effect := body }, once)
 
 /-- Collect death abilities from an Ally's public state just before it ceases to exist (CR 8.2.8a). -/
 def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool) :=
@@ -1878,6 +1909,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
   let (names, copied) := firstDiseaseDestructionTriggers before after events
   let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
+      controlledDestructionTriggers before events event ++
       graveyardEntryTriggers after event ++ emptiedCounterTriggers after event ++
       banishedEntryPowerTriggers before after event))
   { after with
@@ -2104,6 +2136,13 @@ def sourceHeroDamageTriggers (s : GameState) (target : PlayerId) (amount : Nat) 
       | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
   | none => []
 
+/-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
+def controlledDamageTriggers (s : GameState) (controller target : PlayerId) : List (PendingTrigger × Bool) :=
+  if target == controller then [] else
+    (installedCardTriggers s controller (· == .onControlledSourceDamagesOpponent)
+      (includeAttackingAuras := true)).map fun (trigger, once) =>
+      (trigger.bindDefendingHero target, once)
+
 /-- Collect a source card's link-wide abilities for one hit against an opposing hero. -/
 def heroHitOnSourceLinkTriggers (s : GameState) (link : ChainLink) (attacker target : PlayerId) :
     List (PendingTrigger × Bool) :=
@@ -2160,7 +2199,7 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option ObjId := none) : GameState :=
+    (source : Option (PlayerId × ObjId) := none) : GameState :=
   let history := events.foldl (fun players event =>
     match event with
     | .discarded p id =>
@@ -2222,7 +2261,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then
         installedCardTriggers s p (· == .onControllerDamaged) ++
-          source.toList.flatMap (sourceHeroDamageTriggers prior p amount)
+          source.toList.flatMap (fun (controller, id) =>
+            sourceHeroDamageTriggers prior p amount id ++ controlledDamageTriggers s controller p)
       else []
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
@@ -2243,10 +2283,11 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       else []
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | other => if suppressed then [] else hitTriggers other
-    (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event)).getD [] ++
+    (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
+      controlledDestructionTriggers prior events event)).getD [] ++
       standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++ deckBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
-      (source.map (fun origin => sourceBanishTriggers prior s origin event)).getD [] ++
+      (source.map (fun (_, origin) => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
   let queued := queueCombatStateTriggers queued
   { s with
@@ -2445,7 +2486,9 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
             else [])
         else []
       let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
-        installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged)
+        let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
+        installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
+          controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }
@@ -2485,7 +2528,7 @@ def finishArcaneBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
     let events := batch.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (.damageDealt target .arcane amount)
     let damaged := checkHeroDefeat (applyArcaneBatchLosses prepared batch)
-    let queued := queueRuleEventTriggers damaged events (source := some batch.source)
+    let queued := queueRuleEventTriggers damaged events (source := some (batch.controller, batch.source))
     ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
   else
     ({ prepared with pending := nextArcaneBatchFrame prepared batch ++ rest }, preventionEvents)
@@ -2503,7 +2546,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
         let queued := queueArenaDepartures s settled events
         finishCombatDamage queued id (remainingDamage result.event) rest
       | none =>
-        let queued := queueRuleEventTriggers settled events (before := some s) (source := result.damageSource.map Prod.snd)
+        let queued := queueRuleEventTriggers settled events (before := some s) (source := result.damageSource)
         { settled with
           pendingTriggers := queued.pendingTriggers
           nextTimestamp := queued.nextTimestamp
@@ -4450,7 +4493,8 @@ def afterDie6Batch (s : GameState) (batch : Die6Roll) (rolled : List Nat)
 def useDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat) (source : ObjId)
     (remaining : List (PlayerId × ObjId)) (rest : List Frame) : GameState × List Event :=
   let (destroyed, events) := destroyManyObjs s [source]
-  let queued := queueRuleEventTriggers destroyed events (before := some s) (source := some source)
+  let controller := (dieRerollController? s source).getD batch.controller
+  let queued := queueRuleEventTriggers destroyed events (before := some s) (source := some (controller, source))
   let next := if events.contains (.destroyed source) then
     Frame.chanceDie6 batch batch.extraDice [] (some remaining)
   else nextDieReroll queued batch rolled remaining
@@ -5573,7 +5617,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
   | .run ctrl src fromArsenal env todo :: rest =>
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
     some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (before := some s) (source := some src), ran.2)
+      (before := some s) (source := some (ctrl, src)), ran.2)
   | .optStep _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .optStep p (n + 1) :: rest =>

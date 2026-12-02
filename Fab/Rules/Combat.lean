@@ -227,7 +227,13 @@ def linkBoostConditionalKeyword (s : GameState) (link : ChainLink) (kw : Keyword
       | .static_ (some .boostedOnChain) .self_ (.grantKeyword keyword) => keyword == kw
       | _ => false
 
-/-- Check live Go Again granted by the attacking hero or the ally making this attack. -/
+/-- Installed auras that remain in the arena while serving as an attack source. -/
+def installedAurasOnChain (s : GameState) : List ObjId :=
+  let sources := ((s.combat.map (·.links)).getD []).filterMap (·.attackSource)
+  sources.eraseDups.filter fun id =>
+    (s.zone .combatChain).contains id && (s.characteristics id).any (·.subtypes.contains .aura)
+
+/-- Check live Go Again granted by a face-up source in the attacker's arena. -/
 def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
   let source := link.attackSource.or link.attack
   let face := source.bind s.objectFace?
@@ -241,7 +247,7 @@ def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
     cardFaceMatches filter effective
   let allies := link.attackSource.toList.filter fun id =>
     (s.locate id).any Zone.isArena && (s.characteristics id).any (·.subtypes.contains .ally)
-  (s.zone (.player link.attacker .hero) ++ allies).any fun provider =>
+  (((installedArenaZones s).flatMap s.zone) ++ installedAurasOnChain s ++ allies).any fun provider =>
     (s.characteristics provider).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
     (s.obj? provider).any (fun object => !object.faceDown) &&
     ((s.objectFace? provider).map (·.abilities)).any fun abilities =>
