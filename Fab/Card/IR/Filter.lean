@@ -427,6 +427,8 @@ inductive Condition where
   | targetAttackDefendedBy (filter : CardFilter)
   /-- The active link's defending hero is marked. -/
   | activeDefenderMarked
+  /-- The defending hero on the active link has the given current hero name. -/
+  | defendingHeroNamed (name : String)
   /-- At least one card from hand is still defending this source's link (CR 7.0.5). -/
   | sourceDefendedByHandCard
   /-- The combat chain still has a link on which an effect can apply. -/
@@ -551,6 +553,8 @@ inductive Condition where
   | previousAttackNamedThisTurn (name : String)
   /-- The controller has attacked with an attack action card this turn. -/
   | attackedWithActionCardThisTurn
+  /-- The controller attacked with a card of this name during this turn. -/
+  | attackedWithNameThisTurn (name : String)
   /-- The player attacked or defended with an attack action card this turn. -/
   | attackedOrDefendedWithAttackActionThisTurn
   /-- The controller has dealt less total arcane damage than the source's counter count. -/

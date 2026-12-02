@@ -438,6 +438,11 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
           let ownOrReaction := link.attack.any effect.isOwnOrReaction
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
+      | .player player, .addPowerAgainstMarkedHero amount =>
+        if link.targetsHero && player == link.attacker && !effect.waitsForNextTurn && isPlayerMarked s link.defender then
+          let ownOrReaction := link.attack.any effect.isOwnOrReaction
+          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
+        else total
       | _, _ => total) 0
 
 /-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/

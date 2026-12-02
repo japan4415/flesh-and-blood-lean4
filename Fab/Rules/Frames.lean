@@ -2579,6 +2579,26 @@ def declaredWeaponAttackTriggers (s : GameState) : List (PendingTrigger × Bool)
   return pending ++ printed.map fun (trigger, once) =>
     ({ trigger with effect := trigger.effect.bindTriggerAttackSource weapon }, once)
 
+/-- Queue delayed attack effects when the hero was marked as the attack was declared (CR 6.6.5b). -/
+def queueMarkedHeroAttackTriggers (s : GameState) : GameState := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return s
+  let some attack := link.attack | return s
+  if !link.targetsHero || !isPlayerMarked s link.defender then return s
+  let triggered := s.delayedTriggers.filterMap fun trigger =>
+    match trigger.watch with
+    | .attackMarkedHeroThisTurn turn once =>
+      if turn == s.turn && trigger.controller == link.attacker then some (trigger, once) else none
+    | _ => none
+  let pending := triggered.map fun (trigger, _) =>
+    ({ id := trigger.id
+       source := trigger.source
+       controller := trigger.controller
+       sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+       effect := trigger.effect.bindPlayedAttack attack : PendingTrigger }, false)
+  let remaining := s.delayedTriggers.filter fun trigger =>
+    !triggered.any (fun (current, once) => once && current.id == trigger.id)
+  return queueCardTriggers { s with delayedTriggers := remaining } pending
+
 /-- Observe a live weapon attack gaining a keyword, including as it first becomes attacking. -/
 def weaponAttackKeywordGainTriggers (before after : GameState) : List (PendingTrigger × Bool) := Id.run do
   let some chain := after.combat | return []
@@ -4149,6 +4169,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .sourceDefending => s.isSourceDefending source
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
+  | some condition@(.attackedWithNameThisTurn _) => evalCondition s p source false condition
   | some (.rolledDieResult minimum maximum) => s.rolledDieResult p minimum maximum
   | some .attackedOrDefendedWithAttackActionThisTurn =>
     evalCondition s p source false .attackedOrDefendedWithAttackActionThisTurn
@@ -6483,8 +6504,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     else
       let eff := cardLayerEffect s layerId info
       let (entered, atkId, es) := enterAttackStep s layerId info.controller
-      let s1 := queueCardTriggers entered
-        (declaredWeaponAttackTriggers entered ++ weaponAttackKeywordGainTriggers s entered)
+      let s1 := queueMarkedHeroAttackTriggers (queueCardTriggers entered
+        (declaredWeaponAttackTriggers entered ++ weaponAttackKeywordGainTriggers s entered))
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
@@ -6651,7 +6672,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
-        | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn
+        | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
         | .nextTalentFusionThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _

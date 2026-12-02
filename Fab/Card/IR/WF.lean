@@ -136,7 +136,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .untapHero p => p.wfBool numSlots
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
-  | .equipSelfFromGraveyard => true
+  | .equipSelfFromGraveyard | .retrieveWeapon _ => true
   | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount
   | .taxNextDefendingHeroPlay _ amount | .discountCardPlaysOnLink _ amount _ => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
@@ -315,7 +315,8 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindNumber v value cont =>
     value.wfBool numSlots env hasX && cont.wfBool numSlots (v :: env) hasX
   | .onCombatClose body | .onAttackHitThisTurn _ body | .onHeroDamagedByAttackThisTurn body
-  | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
+  | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onAttackMarkedHeroThisTurn _ body
+  | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
@@ -371,7 +372,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addAuraTokenCreation _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _
-  | .addPowerAgainstHeroTalent _ _ | .playArsenalAsInstantOffTurn _ => true
+  | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _
   | .nonBlockDefenseLimit _
