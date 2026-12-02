@@ -276,6 +276,8 @@ inductive EffectOp where
   | disableEquipmentActivations
   /-- Replace the affected card's entry to its owner's graveyard with face-up banishment. -/
   | rebanishOnGraveyard
+  /-- Replace the affected card entering a graveyard with returning to deck bottom. -/
+  | bottomDeckOnGraveyard
   /-- The indicated player has one additional instant-speed use per bow ability. -/
   | extraBowInstantActivation
   /-- Additional uses shared between the activated abilities of an identified bow. -/
@@ -298,7 +300,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
@@ -321,7 +323,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .denyAttackKeyword _
   | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
@@ -375,7 +377,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain

@@ -3026,6 +3026,7 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
           face.hasType .action && !face.hasSubtype .attack &&
             s.nonAttackActionsThisTurn.count p + 1 == ordinal
         | .onPlayArcaneCard => dealsArcane
+        | .onPlayCardFromBanished => (s.layerMeta.get? layerId.n).any (·.fromBanished)
         | .onFirstActionOfKindPlayedFromBanishment =>
           (s.obj? layerId).any (·.kind.isCard) && face.hasType .action &&
             (s.layerMeta.get? layerId.n).any (·.fromBanished) &&
@@ -3715,6 +3716,11 @@ def matchesActivationGraveyardTarget (s : GameState) (p : PlayerId) (spec : Targ
     (s.obj? id).any (fun object => object.kind.isCard && !object.faceDown) &&
     (s.objectFace? id).any (cardFaceMatches spec.filter)
 
+/-- Check whether a hero has completed at least two card plays with the same name this turn. -/
+def heroRepeatedCardName (s : GameState) (hero : PlayerId) : Bool :=
+  s.cardNamesPlayedThisTurn.any fun (player, name) =>
+    player == hero && 2 ≤ s.cardNamesPlayedThisTurn.count (hero, name)
+
 /-- Check an activation's public target (CR 1.8.5, 5.2.2b). -/
 def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (id : ObjId) : Bool :=
   let matchesFace (types : CardType) (subtypes : Option Subtype)
@@ -3742,6 +3748,8 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
   | .anyWeapon => ((activationArenaZones s).flatMap s.zone).contains id && matchesFace .weapon none
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
   | .opposingHero => spec.filter == .any && (activationHeroTarget? s id).any (· != p)
+  | .heroWithRepeatedCardPlay =>
+    spec.filter == .any && (activationHeroTarget? s id).any (heroRepeatedCardName s)
   | .cardInZone .controller .banished => matchesBanishedAction s p spec.filter id
   | .cardInZone .controller .graveyard => matchesActivationGraveyardTarget s p spec id
   | .cardDefendingSource source => source.any (fun attack => matchingDefenderOnAttack s attack id spec.filter)
@@ -3816,6 +3824,9 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .cardDefendingSource _ => some (.grant (.obj (.declared id)) modifier .thisCombatChain)
     | _ => none
+  | .grant (.obj (.slot 0)) .putOnDeckBottomInsteadOfGraveyard .thisTurn =>
+    if spec.kind == .attackAction then some (.grant (.obj (.declared id)) .putOnDeckBottomInsteadOfGraveyard .thisTurn)
+    else none
   | .grant (.obj (.slot 0)) mod duration =>
     let supported : Bool := match mod with
       | .addPower _ | .grantKeyword _ => duration == .thisTurn || duration == .thisChainLink
@@ -3849,7 +3860,7 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
   | [spec], some id =>
     if spec.minCount != 1 || spec.maxCount != some 1 || !matchesActivationTarget s p spec id then none else
     let bound := match spec.kind with
-      | .hero | .opposingHero => (activationHeroTarget? s id).bind effect.body.bindHeroTarget
+      | .hero | .opposingHero | .heroWithRepeatedCardPlay => (activationHeroTarget? s id).bind effect.body.bindHeroTarget
       | _ => bindActivationObjectTarget spec id effect.body
     bound.map (fun resolved => (resolved, some (spec, id)))
   | _, _ => none
@@ -3871,6 +3882,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains p
+  | some .cardEnteredGraveyardThisTurn => s.cardEnteredGraveyardThisTurn
   | some .drewCardThisTurn => s.drewCardThisTurn.contains p
   | some .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
   | some .activeDefenderInfected =>
@@ -4149,7 +4161,8 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
             firstChoices.flatMap fun a => secondChoices.map fun b => (source, index, some a, some b)
           | none =>
             let ids := match effect.targets with
-              | [{ kind := .hero, .. }] | [{ kind := .opposingHero, .. }] => activationHeroTargetIds s
+              | [{ kind := .hero, .. }] | [{ kind := .opposingHero, .. }]
+              | [{ kind := .heroWithRepeatedCardPlay, .. }] => activationHeroTargetIds s
               | [{ kind := .cardInZone .controller .banished, .. }] => s.zone (.player p .banished)
               | [{ kind := .cardInZone .controller .graveyard, .. }] => s.zone (.player p .graveyard)
               | [{ kind := .cardDefendingSource _, .. }] => s.zone .combatChain
@@ -6184,6 +6197,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardsEnteredSoulThisTurn := []
       playedFromBanishmentThisTurn := []
       instantsEnteredGraveyardThisTurn := []
+      cardEnteredGraveyardThisTurn := false
       drewCardThisTurn := []
       boostsThisTurn := []
       boostsOnChain := []

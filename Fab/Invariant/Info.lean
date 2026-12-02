@@ -293,6 +293,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- Same public record of instant cards moving to each hero's graveyard. -/
   instantsEnteredGraveyardThisTurn :
     s1.instantsEnteredGraveyardThisTurn = s2.instantsEnteredGraveyardThisTurn
+  /-- Same public history of a card entering a graveyard this turn. -/
+  cardEnteredGraveyardThisTurn : s1.cardEnteredGraveyardThisTurn = s2.cardEnteredGraveyardThisTurn
   /-- Same public history of Aura plays and creation this turn. -/
   auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
   /-- Same cheers and boos during the current turn. -/
@@ -1077,7 +1079,11 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
-    simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq, hcardTarget,
+    have hrepeated : heroRepeatedCardName s1 = heroRepeatedCardName s2 := by
+      funext hero
+      simp only [heroRepeatedCardName, h.cardNamesPlayedThisTurn]
+    simp only [matchesActivationTarget, hrepeated,
+      h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
       h.attacksAboveBasePower]
@@ -1151,7 +1157,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
             h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
             h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn, h.cardNamesPlayedThisTurn,
             h.drewCardThisTurn,
-            h.instantsEnteredGraveyardThisTurn,
+            h.instantsEnteredGraveyardThisTurn, h.cardEnteredGraveyardThisTurn,
             GameState.hasSharpenedSword, h.sharpenedThisTurn, GameState.defenseReactionPlayedOnLink, h.combat]
   have ha : s1.zone (.player p .arsenal) = s2.zone (.player p .arsenal) :=
     h.visibleZones _ (by simp [Zone.isSecretTo])
@@ -1593,7 +1599,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
-      instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
@@ -1697,7 +1703,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
-      instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,

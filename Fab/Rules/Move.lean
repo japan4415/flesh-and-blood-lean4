@@ -137,6 +137,8 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
             insertUnique player s.instantsEnteredGraveyardThisTurn
           else s.instantsEnteredGraveyardThisTurn
         | _ => s.instantsEnteredGraveyardThisTurn
+      let graveyardThisTurn := s.cardEnteredGraveyardThisTurn ||
+        (o.kind.isCard && (match dst with | .player _ .graveyard => true | _ => false))
       let sixPowerThisTurn := match dst with
         | .player player .banished =>
           if publicDuringMove src o.faceDown faceDown && o.kind.isCard && !s.isSourceAttacking id &&
@@ -152,7 +154,8 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
                 cardsEnteredBanishedThisTurn := banishedThisTurn
                 banishedSixPowerThisTurn := sixPowerThisTurn
                 cardsEnteredSoulThisTurn := soulThisTurn
-                instantsEnteredGraveyardThisTurn := instantsThisTurn }, id')
+                instantsEnteredGraveyardThisTurn := instantsThisTurn
+                cardEnteredGraveyardThisTurn := graveyardThisTurn }, id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
       some ({ s1 with cardsEnteredSoulThisTurn := soulThisTurn }, id)
@@ -166,8 +169,12 @@ def replacesGraveyardWithDeckBottom (s : GameState) (id : ObjId) : Bool :=
       | .replacement .standard (.selfWouldGoToGraveyard .any)
           { body := .prim (.moveCard .self_ .deck .bottom true), .. } => true
       | _ => false
-  hasReplacement && (s.obj? id).any fun obj =>
-    (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)
+  let granted := s.activeEffects.any fun effect =>
+    effect.op == .bottomDeckOnGraveyard && !effect.waitsForNextTurn &&
+      (effect.target == .obj id || effect.target == .playTrackedCard id)
+  (hasReplacement || granted) && (s.obj? id).any fun obj =>
+    (s.characteristics id).any (fun chars =>
+      !chars.abilitiesLost && (granted || chars.controller == obj.owner))
 
 /-- The card replaces entering its controller's graveyard with face-up banishment (CR 3.0.7b). -/
 def replacesGraveyardWithBanishment (s : GameState) (id : ObjId) : Bool :=
@@ -272,7 +279,8 @@ def SameMeta (s s' : GameState) : Prop :=
       cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
       banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
       cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
-      instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } = s
+      instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+      cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } = s
 
 namespace SameMeta
 
@@ -290,7 +298,8 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
          cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
          banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
          cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
-         instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn } :
+         instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+         cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } :
       GameState)) h2
   simp only at this
   rw [← h1]

@@ -338,6 +338,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .fewerCardsInArsenalThanAnOpponent =>
     let own := (s.zone (.player ctrl .arsenal)).length
     s.turnOrder.any fun p => p != ctrl && s.lifeOf p > 0 && own < (s.zone (.player p .arsenal)).length
+  | .cardEnteredGraveyardThisTurn => s.cardEnteredGraveyardThisTurn
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
   | .playedOtherColorThisTurn color =>
     s.playedOtherColorThisTurn ctrl color src
@@ -3253,6 +3254,12 @@ private theorem drawEffectCards_ttr (s : GameState) (player : PlayerId) (count :
 def effectDrawFrame (controller : PlayerId) (source : ObjId) (recipient : PlayerId) (count : Nat) : Frame :=
   .run controller source false [] [.prim (.draw (.seated recipient) (.const count))]
 
+/-- Public cards of the chosen name in opposing graveyards. -/
+def namedOpposingGraveyardCards (s : GameState) (controller : PlayerId) (name : String) : List ObjId :=
+  (s.turnOrder.filter (· != controller)).flatMap fun player =>
+    (s.zone (.player player .graveyard)).filter fun id =>
+      matchesPublicCombatCard s { nameIn := [name] } id
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -3402,6 +3409,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let choices := names.map fun name => Effect.prim (.openBoosters (some name))
     if choices.isEmpty then (s, [], [])
     else (s, [], [.chooseModal ctrl src false env choices])
+  | .banishNamedOpposingGraveyardCards none =>
+    let choices := (knownCardNames s).map fun name => Effect.prim (.banishNamedOpposingGraveyardCards (some name))
+    (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env choices])
+  | .banishNamedOpposingGraveyardCards (some name) =>
+    if !(knownCardNames s).contains name then (s, [], []) else
+    let (moved, events) := banishManyObjs s ctrl false (namedOpposingGraveyardCards s ctrl name)
+    (moved, .namedCard ctrl name :: events, [])
   | .nameCardForChain none =>
     let choices := (knownCardNames s).map fun name => Effect.prim (.nameCardForChain (some name))
     if choices.isEmpty then (s, [], []) else (s, [], [.chooseModal ctrl src false env choices])
@@ -4739,6 +4753,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact flickDagger_inv hwf hok ctrl (evalObjRef src dagger) (evalPlayerRef s ctrl target)
   | substituteAttack attack payment =>
     exact resolveAttackSubstitution_inv hwf hok ctrl (evalObjRef src attack) payment
+  | banishNamedOpposingGraveyardCards name =>
+    cases name with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some name =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · exact banishManyObjs_inv ctrl false (namedOpposingGraveyardCards s ctrl name) hwf hok
   | nameCardForChain name =>
     unfold execPrim; cases name <;> dsimp only
     · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -5549,6 +5572,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     obtain ⟨turn, tournament, result⟩ :=
       resolveAttackSubstitution_ttr s ctrl (evalObjRef src attack) payment
     exact ⟨turn, tournament, fun h => result.symm.trans h⟩
+  | banishNamedOpposingGraveyardCards name =>
+    cases name with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some name =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false (namedOpposingGraveyardCards s ctrl name) s
+        exact ⟨turn, tournament, fun hr => result ▸ hr⟩
   | nameCardForChain name =>
     unfold execPrim; cases name <;> dsimp only
     · split <;> exact ⟨rfl, rfl, id⟩
@@ -6419,6 +6452,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .allowAttackActionDefendFromArsenal => some .allowAttackActionDefendFromArsenal
       | .grantKeyword kw => some (.grantKeyword kw)
       | .suppressPhantasm => some .suppressPhantasm
+      | .putOnDeckBottomInsteadOfGraveyard => some .bottomDeckOnGraveyard
       | .nonBlockDefenseLimit maximum =>
         match scope with
         | .nextCardPlayed _ | .nextAttack _ =>
@@ -6536,7 +6570,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .paidAttack id, _ => .obj id
         | .obj (.declared id), .addPower _
         | .obj (.declared id), .addDefense _
-        | .obj (.declared id), .grantKeyword _ =>
+        | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantAttackAbility _ => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])

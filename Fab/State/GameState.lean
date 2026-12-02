@@ -294,6 +294,8 @@ structure BoardSnapshot where
   playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
   instantsEnteredGraveyardThisTurn : List PlayerId := []
+  /-- Whether a card has entered any graveyard this turn. -/
+  cardEnteredGraveyardThisTurn : Bool := false
   /-- Players who drew at least one card on this turn. -/
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
@@ -456,6 +458,8 @@ structure GameState where
   playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
   instantsEnteredGraveyardThisTurn : List PlayerId := []
+  /-- Whether a card has entered any graveyard this turn. -/
+  cardEnteredGraveyardThisTurn : Bool := false
   /-- Players who drew at least one card on this turn. -/
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
@@ -990,6 +994,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
+    cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn
     drewCardThisTurn := s.drewCardThisTurn
     boostsThisTurn := s.boostsThisTurn
     boostsOnChain := s.boostsOnChain
@@ -1064,6 +1069,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
     playedFromBanishmentThisTurn := snap.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn
+    cardEnteredGraveyardThisTurn := snap.cardEnteredGraveyardThisTurn
     drewCardThisTurn := snap.drewCardThisTurn
     boostsThisTurn := snap.boostsThisTurn
     boostsOnChain := snap.boostsOnChain

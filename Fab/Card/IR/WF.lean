@@ -96,7 +96,7 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 /-- Check whether a `Prim` stays within `numSlots`, `env`, and `hasX`. -/
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
   | .restrictNamedCard name => name.all fun value => !value.isEmpty
-  | .nameCardForChain name => name.isNone
+  | .nameCardForChain name | .banishNamedOpposingGraveyardCards name => name.isNone
   | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
   | .banishNamedDeckTop _ _ (some _) => false
@@ -350,7 +350,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
-  | .halveBasePowerRoundedUp | .denyAttackKeyword _ => true
+  | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations

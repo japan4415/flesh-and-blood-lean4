@@ -192,6 +192,8 @@ inductive TargetKind where
   | hero
   /-- An opposing hero. -/
   | opposingHero
+  /-- A hero who paid for at least two plays with the same card name this turn. -/
+  | heroWithRepeatedCardPlay
   /-- An attack action card on the combat chain or stack. -/
   | attackAction
   /-- A public action card in the arena or a card-layer on the stack. -/
@@ -424,6 +426,8 @@ inductive Condition where
   | playedOtherNonAttackActionThisTurn (supertype : Supertype)
   /-- An instant card was put into the controller's graveyard this turn. -/
   | instantEnteredGraveyardThisTurn
+  /-- A card moved to any graveyard during the current turn. -/
+  | cardEnteredGraveyardThisTurn
   /-- The controller has drawn a card this turn. -/
   | drewCardThisTurn
   /-- True for the source attack when its current link is at least this number. -/

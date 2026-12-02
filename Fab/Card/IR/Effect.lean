@@ -246,6 +246,8 @@ inductive Trigger where
   | onCreateToken (card : CardId)
   /-- When the first action card of its kind (attack or non-attack) is played from banishment. -/
   | onFirstActionOfKindPlayedFromBanishment
+  /-- The controller pays to play any card from their banished zone. -/
+  | onPlayCardFromBanished
   /-- When an attack action card you control is the `minLink`-th or higher chain link in a row to hit (Mask of Momentum). -/
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
@@ -578,6 +580,8 @@ inductive Prim where
   | restrictNamedCard (name : Option String := none)
   /-- Name a card and remember the declaration for this attack until the combat chain closes. -/
   | nameCardForChain (name : Option String := none)
+  /-- Name a card and banish its matches from all opposing graveyards. -/
+  | banishNamedOpposingGraveyardCards (name : Option String := none)
   /-- Banish top cards through the first one that lacks the name chosen by this source. -/
   | banishThroughFirstOtherName (p : PlayerRef)
   /-- Initiate a weapon attack using the source weapon (CR 1.4.3, 7.2). -/
@@ -1200,6 +1204,8 @@ inductive ContinuousMod where
   | grantKeyword (kw : KeywordInst)
   /-- The affected card loses and cannot gain Phantasm. -/
   | suppressPhantasm
+  /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
+  | putOnDeckBottomInsteadOfGraveyard
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/
