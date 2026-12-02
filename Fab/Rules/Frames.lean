@@ -62,6 +62,7 @@ def loadoutEquipDest? (s : GameState) (p : PlayerId) (id : ObjId) : Option Zone 
     match s.cardDefOf? id with
     | none => none
     | some c =>
+      if c.isEvoDeckEquipment then none else
       match c.equipSlot? with
       | some .head =>
         if (s.zone (.player p .head)).isEmpty then some (.player p .head) else none
@@ -1573,6 +1574,7 @@ def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
   match effect.body with
   | .unlessPayResources _ _ (.grant (.obj (.slot 0)) _ _) =>
     if spec == { kind := .anyAttack, filter := spec.filter } then some spec else none
+  | .grant (.obj (.slot 0)) _ _
   | .ifThen _ (.grant (.obj (.slot 0)) _ _) (.grant (.obj (.slot 0)) _ _) =>
     if spec == { kind := .attackOnChainOrQueue, filter := spec.filter, minCount := 0 } then some spec else none
   | _ => none
@@ -2054,16 +2056,6 @@ def queueCombatStateTriggers (s : GameState) : GameState :=
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp }
 
-/-- Complete automatic state checks and queue abilities of Allies removed during those checks. -/
-def processGameStateWithDeaths (s : GameState) : GameState :=
-  let settled := gspRun s
-  let queued := queueCombatStateTriggers (queueCardTriggers settled (allyDeathTriggers s settled))
-  { settled with
-    combat := queued.combat
-    pendingTriggers := queued.pendingTriggers
-    triggeredThisTurn := queued.triggeredThisTurn
-    nextTimestamp := queued.nextTimestamp }
-
 /-- Detect an entry into the graveyard using the destination object (CR 6.6). -/
 def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
   | .moved _ source fromZone (.player owner .graveyard) =>
@@ -2076,6 +2068,18 @@ def graveyardEntryTriggers (s : GameState) : Event → List (PendingTrigger × B
           condition.all (evalCondition s owner source false)
       else []
   | _ => []
+
+/-- Complete state checks and queue abilities from cards cleared during them. -/
+def processGameStateWithDeaths (s : GameState) : GameState :=
+  let cleared := clearOrphanedSubcards s
+  let settled := gspRun cleared.1
+  let deaths := allyDeathTriggers s settled ++ cleared.2.flatMap (graveyardEntryTriggers settled)
+  let queued := queueCombatStateTriggers (queueCardTriggers settled deaths)
+  { settled with
+    combat := queued.combat
+    pendingTriggers := queued.pendingTriggers
+    triggeredThisTurn := queued.triggeredThisTurn
+    nextTimestamp := queued.nextTimestamp }
 
 /-- Watery Grave watches the move from the arena and remembers the new graveyard object (CR 8.3.41). -/
 def wateryGraveTriggers (before after : GameState) : Event → List (PendingTrigger × Bool)
@@ -6309,9 +6313,11 @@ def resolveAttackPowerTest (s : GameState) (source : ObjId) : List Effect → Li
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
   let ran := interpRunStep s ctrl src fromArsenal env (resolveAttackPowerTest s src todo) rest
+  let cleared := clearOrphanedSubcards ran.1
+  let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-  (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), ran.2)
+  (queueRuleEventTriggers cleared.1 events (resolvingActionOrActivation s rest)
+    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), events)
 
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=

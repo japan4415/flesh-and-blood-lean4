@@ -76,7 +76,7 @@ meta def evoHeadDef : CardDef :=
     front :=
       { name := "Evo Steel Soul Tower"
         supertypes := [.class_ .mechanologist]
-        types := [.equipment]
+        types := [.action, .equipment]
         subtypes := [.head, .evo]
         defense := some 2
         keywords := [.evo, .battleworn] } }
@@ -186,7 +186,7 @@ meta def doubleFaceAndMeldTest : Bool :=
 
 -- 2. Evo, Modular, and Cloaked equipment
 meta def equipmentExtTest : Bool :=
-  -- Evo: equip Evo Head on top of Base Head -> Base Head is in underlyingEquipment
+  -- The former Base is a new object stored under the equipped Evo.
   match addObject mkState (.player p0 .head)
       { kind := .card ⟨2⟩ ⟨"EVO_BASE"⟩, owner := p0, controller := p0, timestamp := ⟨0⟩ } .top with
   | none => false
@@ -199,7 +199,9 @@ meta def equipmentExtTest : Bool :=
         match equipEvo s2 p0 evoId .head with
         | some (s3, newEvoId, _) =>
           (s3.zone (.player p0 .head)).head? == some newEvoId &&
-          underlyingEquipment s3 p0 .head == [baseId]
+          (s3.locate baseId).isNone &&
+          (underlyingEquipment s3 p0 .head).any (fun id =>
+            (s3.cardDefOf? id).any (·.id == ⟨"EVO_BASE"⟩))
         | none => false
       -- Modular: head occupied -> loadoutEquipDest? routes Modular equipment to chest!
       match addObject s1 (.player p0 .inventory)

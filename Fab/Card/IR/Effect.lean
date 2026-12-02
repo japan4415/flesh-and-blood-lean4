@@ -721,6 +721,8 @@ inductive Prim where
   | discountCardPlaysOnLink (filter : CardFilter) (amount : Nat) (scope : LinkCardPlayScope)
   /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
   | equipSelfFromGraveyard
+  /-- Transform the equipped Base in this slot into the resolving Evo (CR 8.5.36). -/
+  | equipEvo (slot : EquipSlot)
   /-- Choose a matching weapon in your graveyard and optionally pay one resource to equip it. -/
   | retrieveWeapon (filter : CardFilter)
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/

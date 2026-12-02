@@ -548,14 +548,17 @@ private theorem queueArenaDepartures_fields (before after : GameState) (events :
   unfold queueArenaDepartures
   exact ⟨rfl, rfl, rfl⟩
 
+attribute [local irreducible] processGameStateWithDeaths
+
 private theorem processGameStateWithDeaths_ttr (s : GameState) :
     let next := processGameStateWithDeaths s
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   unfold processGameStateWithDeaths
-  let settled := gspRun s
-  have fields := gspRun_turn_tournament s
-  have result : settled.result = none → s.result = none := gspRun_result_none
-  exact ⟨fields.1, fields.2, result⟩
+  let cleared := (clearOrphanedSubcards s).1
+  have move := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) s
+  have fields := gspRun_turn_tournament cleared
+  exact ⟨fields.1.trans move.1, fields.2.trans move.2.1,
+    fun empty => move.2.2.symm.trans (gspRun_result_none empty)⟩
 
 set_option maxHeartbeats 800000 in
 private theorem timeLimitBounded_processGameStateWithDeaths {deadline : Nat} {s s1 : GameState}
@@ -850,7 +853,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     · subst s'
       exact fields
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 3000000 in
 private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount : Nat)
     (rest : List Frame) :
     let next := finishCombatDamage s attack amount rest
@@ -969,6 +972,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     · split <;> exact ⟨rfl, rfl, id⟩
   | selectPermanent _ _ => exact ⟨rfl, rfl, id⟩
 
+set_option maxHeartbeats 1200000 in
 private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     (info : LayerInfo) (events : List Event) (rest : List Frame) :
     let next := finishResolvedLayer s layer info events rest
@@ -1116,13 +1120,24 @@ private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : 
   let todo := resolveAttackPowerTest s src todo
   let ran := interpRunStep s ctrl src fromArsenal env todo rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-  let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+  let cleared := clearOrphanedSubcards ran.1
+  let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
+  let queued := queueRuleEventTriggers cleared.1 events (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
   have hi := interpRunStep_ttr s ctrl src fromArsenal env todo rest
-  have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest)
+  have hc := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards ran.1) ran.1
+  have hq := queueRuleEventTriggers_fields cleared.1 events (resolvingActionOrActivation s rest)
     (some s) (some (ctrl, src)) actionDraw
-  exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
-    (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
+  exact timeLimitBounded_of_eq (s' := queued) hb
+    (hq.1.trans (hc.1.trans hi.1)) (hq.2.1.trans (hc.2.1.trans hi.2.1))
+    (fun hr => hi.2.2 (hc.2.2.symm.trans (hq.2.2.symm.trans hr)))
+
+private theorem timeLimitBounded_of_output {deadline : Nat} {s : GameState}
+    {events : List Event} {output : GameState × List Event}
+    (h : some output = some (s, events)) (bounded : TimeLimitBounded deadline output.1) :
+    TimeLimitBounded deadline s := by
+  have hs : output.1 = s := congrArg Prod.fst (Option.some.inj h)
+  exact hs ▸ bounded
 
 set_option maxHeartbeats 8500000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
@@ -1541,29 +1556,25 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- combatStep .close
+    rename_i attack rest _
     dsimp only at h
     split at h
-    · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-      obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
-      exact timeLimitBounded_of_eq hb ht hc hr
+    · obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
+      exact timeLimitBounded_of_output h (timeLimitBounded_of_eq hb ht hc hr)
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
       · split at h
-        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-          obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
-          exact timeLimitBounded_of_eq hb ht hc hr
-        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-          obtain ⟨ht, hc, hr⟩ := beginCombatClose_ttr s _ _ _
-          exact timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he)
+        · obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
+          exact timeLimitBounded_of_output h (timeLimitBounded_of_eq hb ht hc hr)
+        · obtain ⟨ht, hc, hr⟩ := beginCombatClose_ttr s _ _ _
+          exact timeLimitBounded_of_output h (timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he))
   · -- finishCombatClose
-    simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-    obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s _
-    exact timeLimitBounded_of_eq hb ht hc hr
+    rename_i rest _
+    obtain ⟨ht, hc, hr⟩ := finishCombatClose_ttr s rest
+    exact timeLimitBounded_of_output h (timeLimitBounded_of_eq hb ht hc hr)
   · -- gameStateProcess
-    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    have hg := processGameStateWithDeaths_ttr s
-    exact timeLimitBounded_of_eq hb hg.1 hg.2.1 hg.2.2
+    exact timeLimitBounded_of_output h (timeLimitBounded_processGameStateWithDeaths hb rfl rfl id _)
   · -- run
     rename_i ctrl src fa env todo rest _
     have hs' : (runEffectWithTriggers s ctrl src fa env todo rest).1 = s' :=

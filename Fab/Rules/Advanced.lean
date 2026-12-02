@@ -18,7 +18,7 @@ Implements Flesh and Blood's Chapter 8-9 advanced card and game mechanics:
      and right-before-left stack resolution order.
 3. **Equipment Extensions**:
    - **Evo** (CR 8.3.28): equip Evo equipment on top of existing Base/Equipment in an armor slot
-     while keeping underlying cards in the slot tail (`underlyingEquipment`).
+     while keeping the replaced Base as a physical sub-card (`underlyingEquipment`).
    - **Modular** (CR 8.3.30): equip into any open armor slot.
    - **Cloaked** (CR 8.3.29): turn face-down Cloaked equipment face-up in the Arena preserving
      exact `ObjId`.
@@ -89,60 +89,6 @@ def isDemiHeroCard (s : GameState) (id : ObjId) : Bool :=
 -- 3. Equipment Extensions: Evo, Modular, Cloaked (CR 8.3.28, 8.3.29, 8.3.30)
 -- ---------------------------------------------------------------------------
 
-/-- Underlying equipment cards currently beneath the topmost Evo in `p`'s armor `slot`
-(CR 8.3.28). -/
-def underlyingEquipment (s : GameState) (p : PlayerId) (slot : EquipSlot) : List ObjId :=
-  (s.zone (equipSlotZone p slot)).drop 1
-
-/-- Whether card `c` is an **Evo** equipment card for `slot` (CR 8.3.28). -/
-def isEvoForSlot (c : CardDef) (slot : EquipSlot) : Bool :=
-  c.isEquipment &&
-  (c.front.hasSubtype .evo || c.front.keywords.contains .evo) &&
-  c.equipSlot? == some slot
-
-/-- **Evo Equip** (CR 8.3.28): move Evo card `evoId` onto the `.top` of `p`'s armor `slot` zone
-over an existing Base/Equipment card, preserving underlying cards in the zone tail. -/
-def equipEvo (s : GameState) (p : PlayerId) (evoId : ObjId) (slot : EquipSlot) :
-    Option (GameState × ObjId × List Event) :=
-  let dst := equipSlotZone p slot
-  match s.locate evoId, s.cardDefOf? evoId with
-  | some srcZ, some c =>
-    if isEvoForSlot c slot && !(s.zone dst).isEmpty then
-      match moveObj s evoId dst .top false with
-      | some (s1, id') => some (s1, id', [.moved evoId id' srcZ dst])
-      | none => none
-    else
-      none
-  | _, _ => none
-
-/-- `equipEvo` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
-theorem equipEvo_inv {s s' : GameState} {p : PlayerId} {evoId id' : ObjId} {slot : EquipSlot}
-    {es : List Event} (hwf : s.WF) (hok : s.OwnerOk)
-    (h : equipEvo s p evoId slot = some (s', id', es)) :
-    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
-    s'.config = s.config ∧ s'.playRollback = s.playRollback := by
-  unfold equipEvo at h
-  dsimp only at h
-  cases hloc : s.locate evoId with
-  | none => rw [hloc] at h; cases h
-  | some srcZ =>
-    cases hc : s.cardDefOf? evoId with
-    | none => rw [hloc, hc] at h; cases h
-    | some c =>
-      rw [hloc, hc] at h
-      dsimp only at h
-      split at h
-      · cases hm : moveObj s evoId (equipSlotZone p slot) .top false with
-        | none => rw [hm] at h; cases h
-        | some res =>
-          obtain ⟨s1, newId⟩ := res
-          rw [hm] at h
-          simp only [Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, rfl, -⟩ := h
-          have hmeta := moveObj_config_rollback hm
-          exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm,
-                 moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
-      · cases h
 
 /-- Whether card `c` is **Modular** equipment (can be equipped in any open armor slot)
 (CR 8.3.30). -/

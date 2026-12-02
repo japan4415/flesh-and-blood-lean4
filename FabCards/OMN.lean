@@ -682,9 +682,16 @@ def OMN_028_Y : CardDef := { auricShards OMN_028_Y_meta 3 with status := .full }
 /-- Auric Shards, blue. -/
 def OMN_029_B : CardDef := { auricShards OMN_029_B_meta 2 with status := .full }
 
+/-- Arcbane Grasp creates Spellbane Aegis when equipped. -/
+def OMN_236_B : CardDef :=
+  { WTR.draftCard OMN_236_B_meta [.triggered .onEquipped false none none {
+    body := .prim (.createToken .controller DYN.DYN_246.id 1)
+    }] (some { body := .prim (.equipEvo .arms) }) with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_236_B,
   OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
   OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,
   OMN_041_R, OMN_042_Y, OMN_043_B,

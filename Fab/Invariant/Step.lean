@@ -82,49 +82,51 @@ theorem loadoutEquipDest?_spec {s : GameState} {p : PlayerId} {id : ObjId} {dst 
     | none => simp only [hc] at h; cases h
     | some c =>
       simp only [hc] at h
-      cases hs : c.equipSlot? with
-      | some slot =>
-        simp only [hs] at h
-        cases slot
-        · dsimp only at h
+      split at h
+      · cases h
+      · cases hs : c.equipSlot? with
+        | some slot =>
+          simp only [hs] at h
+          cases slot
+          · dsimp only at h
+            split at h
+            · simp only [Option.some.injEq] at h; subst h; exact ⟨.head, rfl, rfl⟩
+            · cases h
+          · dsimp only at h
+            split at h
+            · simp only [Option.some.injEq] at h; subst h; exact ⟨.chest, rfl, rfl⟩
+            · cases h
+          · dsimp only at h
+            split at h
+            · simp only [Option.some.injEq] at h; subst h; exact ⟨.arms, rfl, rfl⟩
+            · cases h
+          · dsimp only at h
+            split at h
+            · simp only [Option.some.injEq] at h; subst h; exact ⟨.legs, rfl, rfl⟩
+            · cases h
+        | none =>
+          simp only [hs] at h
           split at h
-          · simp only [Option.some.injEq] at h; subst h; exact ⟨.head, rfl, rfl⟩
-          · cases h
-        · dsimp only at h
-          split at h
-          · simp only [Option.some.injEq] at h; subst h; exact ⟨.chest, rfl, rfl⟩
-          · cases h
-        · dsimp only at h
-          split at h
-          · simp only [Option.some.injEq] at h; subst h; exact ⟨.arms, rfl, rfl⟩
-          · cases h
-        · dsimp only at h
-          split at h
-          · simp only [Option.some.injEq] at h; subst h; exact ⟨.legs, rfl, rfl⟩
-          · cases h
-      | none =>
-        simp only [hs] at h
-        split at h
-        · split at h
-          · simp only [Option.some.injEq] at h; subst h; exact ⟨.weapon, rfl, rfl⟩
-          · cases h
-        · split at h
           · split at h
             · simp only [Option.some.injEq] at h; subst h; exact ⟨.weapon, rfl, rfl⟩
             · cases h
           · split at h
             · split at h
-              · simp only [Option.some.injEq] at h; subst h; exact ⟨.head, rfl, rfl⟩
-              · split at h
-                · simp only [Option.some.injEq] at h; subst h; exact ⟨.chest, rfl, rfl⟩
-                · split at h
-                  · simp only [Option.some.injEq] at h; subst h; exact ⟨.arms, rfl, rfl⟩
-                  · split at h
-                    · simp only [Option.some.injEq] at h; subst h; exact ⟨.legs, rfl, rfl⟩
-                    · cases h
-            · split at h
-              · simp only [Option.some.injEq] at h; subst h; exact ⟨.permanent, rfl, rfl⟩
+              · simp only [Option.some.injEq] at h; subst h; exact ⟨.weapon, rfl, rfl⟩
               · cases h
+            · split at h
+              · split at h
+                · simp only [Option.some.injEq] at h; subst h; exact ⟨.head, rfl, rfl⟩
+                · split at h
+                  · simp only [Option.some.injEq] at h; subst h; exact ⟨.chest, rfl, rfl⟩
+                  · split at h
+                    · simp only [Option.some.injEq] at h; subst h; exact ⟨.arms, rfl, rfl⟩
+                    · split at h
+                      · simp only [Option.some.injEq] at h; subst h; exact ⟨.legs, rfl, rfl⟩
+                      · cases h
+              · split at h
+                · simp only [Option.some.injEq] at h; subst h; exact ⟨.permanent, rfl, rfl⟩
+                · cases h
   · cases h
 
 /-- Helper: `loadoutCanAddDeck` implies `id` is in `p`'s inventory. -/
@@ -1465,14 +1467,23 @@ theorem sameBoard_gspRun_pending_preserves {s s1 : GameState} (hwf : s.WF) (hok 
   have hp1 := sameBoard_preserves hwf hok hrb hc ho hz hn hr
   exact hp1.trans (gspRun_pending_preserves hp1.wf hp1.ownerOk hp1.rollbackOk newPending)
 
+private theorem clearOrphanedSubcards_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) : StepPreserves s (clearOrphanedSubcards s).1 := by
+  obtain ⟨wf, owner, ids, config, rollback⟩ :=
+    moveManyObjs_inv (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf hok
+  exact ⟨wf, owner, GameState.RollbackOk.preserve hrb config rollback ids, ids, config⟩
+
 private theorem processGameStateWithDeaths_core {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) : StepPreserves s (processGameStateWithDeaths s) := by
-  let settled := gspRun s
-  have hm := gspRun_meta s
-  have hp := gspRun_physIds hwf
-  have hSettled : StepPreserves s settled :=
-    ⟨gspRun_wf hwf, gspRun_ownerOk hwf hok,
-      GameState.RollbackOk.preserve hrb hm.1 hm.2 hp, hp, hm.1⟩
+  let cleared := (clearOrphanedSubcards s).1
+  let settled := gspRun cleared
+  have hClear := clearOrphanedSubcards_preserves hwf hok hrb
+  have hm := gspRun_meta cleared
+  have hp := gspRun_physIds hClear.wf
+  have hGsp : StepPreserves cleared settled :=
+    ⟨gspRun_wf hClear.wf, gspRun_ownerOk hClear.wf hClear.ownerOk,
+      GameState.RollbackOk.preserve hClear.rollbackOk hm.1 hm.2 hp, hp, hm.1⟩
+  have hSettled := hClear.trans hGsp
   have hQueued : StepPreserves settled (processGameStateWithDeaths s) := by
     unfold processGameStateWithDeaths
     exact sameBoard_preserves hSettled.wf hSettled.ownerOk hSettled.rollbackOk rfl rfl rfl rfl rfl
@@ -1670,6 +1681,12 @@ private theorem beginCombatClose_preserves {s : GameState}
     (s' := (beginCombatClose s chain triggers rest).1) rfl rfl rfl rfl rfl
   exact hs.trans (hc.trans (ht.trans (queued.trans follow)))
 
+private theorem preservesOfOutput {s s' : GameState} {events : List Event}
+    {output : GameState × List Event} (h : some output = some (s', events))
+    (preserved : StepPreserves s output.1) : StepPreserves s s' := by
+  have hs : output.1 = s' := congrArg Prod.fst (Option.some.inj h)
+  exact hs ▸ preserved
+
 private theorem finishCombatClose_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (rest : List Frame) :
     StepPreserves s (finishCombatClose s rest).1 := by
@@ -1718,11 +1735,14 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
     ⟨interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest,
       interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
       GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
-  exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
-    ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some (ctrl, src))
-    (drawFromActionCard := actionDraw))
+  let cleared := clearOrphanedSubcards ran.1
+  let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
+  have hClear := clearOrphanedSubcards_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
+  exact (hRun.trans hClear).trans (queueRuleEventTriggers_preserves hClear.wf hClear.ownerOk
+    hClear.rollbackOk events (resolvingActionOrActivation s rest) (before := some s)
+    (source := some (ctrl, src)) (drawFromActionCard := actionDraw))
 
-set_option maxHeartbeats 6000000 in
+set_option maxHeartbeats 10500000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -2129,23 +2149,17 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
   · -- combatStep .close
     dsimp only at h
     split at h
-    · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact finishCombatClose_preserves hwf hok hrb _
+    · exact preservesOfOutput h (finishCombatClose_preserves hwf hok hrb _)
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
       · split at h
-        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-          exact finishCombatClose_preserves hwf hok hrb _
-        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-          exact beginCombatClose_preserves hwf hok hrb _ _ _
+        · exact preservesOfOutput h (finishCombatClose_preserves hwf hok hrb _)
+        · exact preservesOfOutput h (beginCombatClose_preserves hwf hok hrb _ _ _)
   · -- finishCombatClose
-    simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact finishCombatClose_preserves hwf hok hrb _
+    exact preservesOfOutput h (finishCombatClose_preserves hwf hok hrb _)
   · -- gameStateProcess
-    dsimp only at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact processGameStateWithDeaths_preserves hwf hok hrb _
+    exact preservesOfOutput h (processGameStateWithDeaths_preserves hwf hok hrb _)
   · -- run (L4!)
     rename_i ctrl src fromArsenal env todo rest _
     have hs' : (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 = s' :=

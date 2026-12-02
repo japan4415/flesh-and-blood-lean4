@@ -57,17 +57,19 @@ inductive ZoneKind where
   | inventory
   /-- Physical cards in externally supplied boosters, outside the game (CR 1.9.1a). -/
   | outside
+  /-- Rule storage for a player's physical sub-cards, which are outside the arena (CR 3.0.14). -/
+  | subcards
 deriving DecidableEq, Repr, Hashable
 
 /-- List of every per-player `ZoneKind`. -/
 def ZoneKind.all : List ZoneKind :=
   [ .hero, .soul, .head, .chest, .arms, .legs, .weapon, .permanent,
-    .deck, .hand, .arsenal, .pitch, .graveyard, .banished, .inventory, .outside ]
+    .deck, .hand, .arsenal, .pitch, .graveyard, .banished, .inventory, .outside, .subcards ]
 
 /-- Slots to which a permanent can be equipped (CR 8.5.41). -/
 def ZoneKind.equipmentSlots : List ZoneKind := [.head, .chest, .arms, .legs, .weapon]
 
-/-- Distinct ordinal below 16 for each `ZoneKind`. -/
+/-- Distinct ordinal below 17 for each `ZoneKind`. -/
 def ZoneKind.idx : ZoneKind → Nat
   | .hero => 0
   | .soul => 1
@@ -85,9 +87,10 @@ def ZoneKind.idx : ZoneKind → Nat
   | .banished => 13
   | .inventory => 14
   | .outside => 15
+  | .subcards => 16
 
-/-- Every `ZoneKind` index is below 16. -/
-theorem ZoneKind.idx_lt (k : ZoneKind) : k.idx < 16 := by
+/-- Every `ZoneKind` index is below 17. -/
+theorem ZoneKind.idx_lt (k : ZoneKind) : k.idx < 17 := by
   cases k <;> decide
 
 /-- Distinct `ZoneKind`s have distinct indices. -/
@@ -97,7 +100,7 @@ theorem ZoneKind.idx_inj {a b : ZoneKind} (h : a.idx = b.idx) : a = b := by
 /-- Whether a per-player zone kind belongs to the Arena (CR 3.0.5). -/
 def ZoneKind.isArena : ZoneKind → Bool
   | .hero | .soul | .head | .chest | .arms | .legs | .weapon | .permanent => true
-  | .deck | .hand | .arsenal | .pitch | .graveyard | .banished | .inventory | .outside => false
+  | .deck | .hand | .arsenal | .pitch | .graveyard | .banished | .inventory | .outside | .subcards => false
 
 /-- Every `ZoneKind` is listed in `ZoneKind.all`. -/
 theorem ZoneKind.mem_all (k : ZoneKind) : k ∈ ZoneKind.all := by
@@ -135,11 +138,11 @@ def normalize (owner : PlayerId) : Zone → Zone
   | .player q k => if k.isArena then .player q k else .player owner k
   | z => z
 
-/-- Numeric key encoding each zone uniquely: `0` and `1` for shared zones, then 16 per seat. -/
+/-- Numeric key encoding each zone uniquely: `0` and `1` for shared zones, then 17 per seat. -/
 def key : Zone → Nat
   | .combatChain => 0
   | .stack => 1
-  | .player p k => 2 + p.n * 16 + k.idx
+  | .player p k => 2 + p.n * 17 + k.idx
 
 /-- Different zones have different numeric keys. -/
 theorem key_inj {a b : Zone} (h : a.key = b.key) : a = b := by
