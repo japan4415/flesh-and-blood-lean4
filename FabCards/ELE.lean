@@ -1,6 +1,7 @@
 module
 
 public import FabCards.ELE.Meta
+public import FabCards.MON
 public import FabCards.WTR
 
 @[expose] public section
@@ -33,6 +34,21 @@ def ELE_193_Y : CardDef := { ELE_193_Y_meta with status := .full }
 
 /-- Blue Heaven's Claws. -/
 def ELE_194_B : CardDef := { ELE_194_B_meta with status := .full }
+
+/-- Pay once per turn to add a separate physical damage trigger if Shock Striker hits a hero. -/
+def shockStriker (base : CardDef) : CardDef :=
+  let hit := Effect.prim (.dealDamage .physical .defendingHero (.const 1))
+  WTR.draftCard base [.activated .instant true { resources := 2 } [] (some .sourceAttacking) false {
+    body := .grant .self_ (.grantTrigger .onHitHero none hit) .thisChainLink }]
+
+/-- Shock Striker, red. -/
+def ELE_195_R : CardDef := { shockStriker ELE_195_R_meta with status := .full }
+
+/-- Shock Striker, yellow. -/
+def ELE_196_Y : CardDef := { shockStriker ELE_196_Y_meta with status := .full }
+
+/-- Shock Striker, blue. -/
+def ELE_197_B : CardDef := { shockStriker ELE_197_B_meta with status := .full }
 
 /-- Rotten Old Buckler uses the standard off-hand defense and Blade Break rules. -/
 def ELE_204 : CardDef := { ELE_204_meta with status := .full }
@@ -90,6 +106,12 @@ def ELE_110 : CardDef :=
   { WTR.draftCard ELE_110_meta [.triggered .onPlayAttackAction false none none { body := .seqL [
       .prim (.destroy .self_), .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink ] }]
     with status := .full }
+
+/-- Pulse of Volthaven buffs the next attack with any of its three eligible talents. -/
+def ELE_112_R : CardDef :=
+  let filter : CardFilter := { anySupertypes := [.talent .lightning, .talent .ice, .talent .elemental] }
+  { WTR.draftCard ELE_112_R_meta [] (some {
+      body := .grant (.nextAttack filter) (.addPower (.const 4)) .thisTurn }) with status := .full }
 
 /-- Earthlore Surge, red. -/
 def ELE_137_R : CardDef := { WTR.nextAttackCardPower ELE_137_R_meta .attackAction 5 with status := .full }
@@ -698,6 +720,17 @@ def ELE_141_Y : CardDef := { sowTomorrow ELE_141_Y_meta 1 with status := .full }
 /-- Sow Tomorrow, blue. -/
 def ELE_142_B : CardDef := { sowTomorrow ELE_142_B_meta 2 with status := .full }
 
+/-- Heart of Ice adds a resource to each opponent's card plays and activations this turn. -/
+def ELE_144 : CardDef := { WTR.draftCard ELE_144_meta [
+    .activated .action true { actionPoints := 1, resources := 1 } [] none true {
+      body := .prim (.taxOpposingPaymentsThisTurn 1) } ] with status := .full }
+
+/-- Coat of Frost is destroyed as a cost to create a Frostbite under the chosen hero's control. -/
+def ELE_145 : CardDef := { WTR.draftCard ELE_145_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+      targets := [{ kind := .hero }]
+      body := .prim (.createToken (.ownerOfSlot 0) ELE_111.id 1) } ] with status := .full }
+
 /-- Offer the targeted hero a payment instead of discarding one of their cards. -/
 def wintersBite (base : CardDef) (cost : Nat) : CardDef :=
   WTR.draftCard base [] (some {
@@ -774,6 +807,20 @@ def ELE_225 : CardDef := { WTR.draftCard ELE_225_meta [
         body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
   with status := .full }
 
+/-- Sigil charges the attacking hero and has extra defense once its controller has dealt arcane damage. -/
+def sigilOfSuffering (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.addDefense (.const 1))]
+    (some { body := .prim (.dealDamage .arcane .attackingHero (.const 1)) })
+
+/-- Sigil of Suffering, red. -/
+def ELE_227_R : CardDef := { sigilOfSuffering ELE_227_R_meta with status := .full }
+
+/-- Sigil of Suffering, yellow. -/
+def ELE_228_Y : CardDef := { sigilOfSuffering ELE_228_Y_meta with status := .full }
+
+/-- Sigil of Suffering, blue. -/
+def ELE_229_B : CardDef := { sigilOfSuffering ELE_229_B_meta with status := .full }
+
 /-- Strengthen the exact attack action card whose printed cost permits Lightning Press. -/
 def lightningPress (card : CardDef) (amount : Int) : CardDef :=
   WTR.draftCard card [] (some {
@@ -814,9 +861,20 @@ def preventAfterTakingDamage (base : CardDef) : CardDef :=
 /-- Runaways sacrifices itself to prevent the next point of damage after taking damage. -/
 def ELE_236 : CardDef := { preventAfterTakingDamage ELE_236_meta with status := .full }
 
+/-- Singeing Steelblade, red, targets a hero with one arcane damage on attack. -/
+def ELE_230_R : CardDef := { MON.arcaneOnAttack ELE_230_R_meta 1 with status := .full }
+
+/-- Singeing Steelblade, yellow. -/
+def ELE_231_Y : CardDef := { MON.arcaneOnAttack ELE_231_Y_meta 1 with status := .full }
+
+/-- Singeing Steelblade, blue. -/
+def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_112_R, ELE_227_R, ELE_228_Y, ELE_229_B,
+  ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
   ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,
   ELE_125_R, ELE_126_Y, ELE_127_B, ELE_183_R, ELE_184_Y, ELE_185_B,
   ELE_166_R, ELE_167_Y, ELE_168_B, ELE_225,

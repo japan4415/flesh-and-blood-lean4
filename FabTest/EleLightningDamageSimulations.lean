@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Lightning damage after an eligible hit -/
 
@@ -107,11 +109,9 @@ private def nextHit (amount : Nat) (equipment arsenal expires : Bool) : Option B
 
 -- ELE195–ELE197 pay for the on-hit ability only while the attack is
 -- an arena object, and record the once-per-turn activation on that source.
-private def shockStriker (power : Int) (accept hits : Bool) : Option Bool := do
-  let effect := Effect.grant .self_ (.grantTrigger .onHit none (extra 1)) .thisChainLink
+private def shockStriker (cardId : String) (power : Int) (accept hits : Bool) : Option Bool := do
   let base := attack "Test Lightning attack with a paid ability" power 1
-  let card := { base with front := { base.front with
-    abilities := [.activated .instant true { resources := 2 } [] none false { body := effect }] } }
+  let card ← FabCards.throughEleDB.find? ⟨cardId⟩
   let wall := { base with id := ⟨"simulation-shock-striker-full-block"⟩
                           front := { base.front with defense := some 9 } }
   let (held, source) ← placeInHand (board [card, wall]) payer card
@@ -135,8 +135,8 @@ private def shockStriker (power : Int) (accept hits : Bool) : Option Bool := do
     es.contains (.damageDealt opponent .physical 1) == (accept && hits) &&
     finished.lifeOf opponent == (if hits then 30 - power - (if accept then 1 else 0) else 30)
 
-#guard [5, 4, 3].all fun power => [true, false].all fun accept => [true, false].all fun hits =>
-  shockStriker power accept hits == some true
+#guard [("ELE_195_R", 5), ("ELE_196_Y", 4), ("ELE_197_B", 3)].all fun (id, power) =>
+  [true, false].all fun accept => [true, false].all fun hits => shockStriker id power accept hits == some true
 
 -- ELE173 can trade the equipment for up to two points of prevention from
 -- one arcane event, with no shield left for the next one.

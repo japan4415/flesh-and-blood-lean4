@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,192 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,180 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -56,7 +56,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_106_R` | ELE106 | Rejuvenate | `todo` |
 | `ELE_107_Y` | ELE107 | Rejuvenate | `todo` |
 | `ELE_108_B` | ELE108 | Rejuvenate | `todo` |
-| `ELE_112_R` | ELE112 | Pulse of Volthaven | `todo` |
 | `ELE_113_Y` | ELE113 | Pulse of Candlehold | `todo` |
 | `ELE_114_B` | ELE114 | Pulse of Isenloft | `todo` |
 | `ELE_115` | ELE115 | Crown of Seeds | `todo` |
@@ -64,8 +63,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_117_R` | ELE117 | Channel Mount Heroic | `todo` |
 | `ELE_118_B` | ELE118 | Tome of Harvests | `todo` |
 | `ELE_143_B` | ELE143 | Amulet of Earth | `todo` |
-| `ELE_144` | ELE144 | Heart of Ice | `todo` |
-| `ELE_145` | ELE145 | Coat of Frost | `todo` |
 | `ELE_146_B` | ELE146 | Channel Lake Frigid | `todo` |
 | `ELE_147_B` | ELE147 | Blizzard | `todo` |
 | `ELE_172_B` | ELE172 | Amulet of Ice | `todo` |
@@ -75,9 +72,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_186_R` | ELE186 | Ball Lightning | `todo` |
 | `ELE_187_Y` | ELE187 | Ball Lightning | `todo` |
 | `ELE_188_B` | ELE188 | Ball Lightning | `todo` |
-| `ELE_195_R` | ELE195 | Shock Striker | `todo` |
-| `ELE_196_Y` | ELE196 | Shock Striker | `todo` |
-| `ELE_197_B` | ELE197 | Shock Striker | `todo` |
 | `ELE_198_R` | ELE198 | Electrify | `todo` |
 | `ELE_199_Y` | ELE199 | Electrify | `todo` |
 | `ELE_200_B` | ELE200 | Electrify | `todo` |
@@ -95,12 +89,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_223` | ELE223 | Duskblade | `todo` |
 | `ELE_224` | ELE224 | Spellbound Creepers | `todo` |
 | `ELE_226_B` | ELE226 | Sting of Sorcery | `todo` |
-| `ELE_227_R` | ELE227 | Sigil of Suffering | `todo` |
-| `ELE_228_Y` | ELE228 | Sigil of Suffering | `todo` |
-| `ELE_229_B` | ELE229 | Sigil of Suffering | `todo` |
-| `ELE_230_R` | ELE230 | Singeing Steelblade | `todo` |
-| `ELE_231_Y` | ELE231 | Singeing Steelblade | `todo` |
-| `ELE_232_B` | ELE232 | Singeing Steelblade | `todo` |
 
 ## EVR
 
