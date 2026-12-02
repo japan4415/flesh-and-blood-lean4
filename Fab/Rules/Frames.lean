@@ -2330,6 +2330,16 @@ def heroDamagedByAttackTriggers (s : GameState) (hero : PlayerId) : List (Pendin
       sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
       effect := trigger.effect.bindDefendingHero hero }, false)
 
+/-- Collect one reveal trigger per revealer in this event batch (CR 1.9.3, 6.6.5a). -/
+def compoundRevealTriggers (s : GameState) (events : List Event) : List (PendingTrigger × Bool) :=
+  let players := (events.filterMap fun
+    | .revealed player _ _ => some player
+    | _ => none).eraseDups
+  if players.isEmpty then [] else
+    let triggers := s.turnOrder.flatMap fun controller => installedCardTriggers s controller (· == .onHeroReveals)
+    players.flatMap fun player =>
+      triggers.map fun (trigger, once) => ({ trigger with modalBeneficiary := some player }, once)
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -2378,7 +2388,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | _ => []
   let suppressed := (s.combat.bind CombatChain.activeLink?).any (·.hitTriggersSuppressed)
   let observed := consumeSuppressedTriggerUses observed suppressed (events.flatMap hitTriggers)
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ (events.flatMap fun event =>
+  let reveals := compoundRevealTriggers prior events
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id
     | .charged p id =>
@@ -4368,7 +4379,8 @@ def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection
   let records := { s with layerMeta := s.layerMeta.insert fusion.layer.n paid }
   let events := selected.reverse.filterMap fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
-  (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
+  let queued := queueCardTriggers records (compoundRevealTriggers s events)
+  (finishPaidPlay queued p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
 
 /-- Reveal the paid cards publicly without moving them, and announce the paid layer. -/
 def finishPowerRevealPayment (s : GameState) (p : PlayerId) (payment : PowerRevealSelection)
@@ -4378,7 +4390,8 @@ def finishPowerRevealPayment (s : GameState) (p : PlayerId) (payment : PowerReve
   let records := { s with layerMeta := s.layerMeta.insert payment.layer.n paid }
   let events := selected.reverse.filterMap fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
-  (finishPaidPlay records p payment.layer payment.fromArsenal payment.modeIndex rest, events)
+  let queued := queueCardTriggers records (compoundRevealTriggers s events)
+  (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, events)
 
 /-- Keep the chosen cost cards in their original zone until the activating hero pays the assets. -/
 def reserveActivationCostCards (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost)
@@ -4658,6 +4671,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
         | some (target, _) => (bindLivingCardTarget target (activationHeroTarget? s target) trig.effect).getD .nop
         | none => declared.getD .nop)
       triggerDamageOrigin := trig.damageOrigin
+      triggerModalBeneficiary := trig.modalBeneficiary
       triggerAttackPowerCheck := trig.attackPowerCheck
       triggerLivingTarget := living
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
@@ -4753,8 +4767,9 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
   | .reveal filter =>
     match revealCostCard? s id filter with
     | some card =>
-      some (finishPaidPlay s p layerId fromArsenal modeIdx rest (revealedHandCost := true),
-        [.revealed p id card])
+      let events := [Event.revealed p id card]
+      let queued := queueCardTriggers s (compoundRevealTriggers s events)
+      some (finishPaidPlay queued p layerId fromArsenal modeIdx rest (revealedHandCost := true), events)
     | none => none
 
 /-- Becoming an attack-target queues Spectra's triggered layer above the paid attack. -/
@@ -5389,7 +5404,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else
       none
   | .chooseTriggerMode p rem trig :: rest, .player q, .pickMode idx =>
-    if p = q then do
+    if trig.modalBeneficiary.getD p = q then do
       let effect ← trig.modes[idx]?
       stackPendingTrigger s p { trig with effect } none none [] rem rest
     else none
@@ -5482,6 +5497,7 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | _ => []
   let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++
+    (phaseState.turnOrder.flatMap fun controller => installedCardTriggers phaseState controller (· == .onEachEndPhase)) ++
     pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp ++ lifeLoss
   let queued := queueCardTriggers phaseState scheduled
   let selected := s.delayedTriggers.partition fun trigger =>
@@ -5788,7 +5804,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               .prim (.substituteAttack attack info.activationBanishedCard)
             | some teff => withGraveyardTargetShuffle s info teff
             | none => cardLayerEffect s topId info
-        let (controller, source) := info.triggerDamageOrigin.getD (info.controller, resolvingSource s topId)
+        let (controller, source) := info.triggerDamageOrigin.getD
+          (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
         some ({ s with
                   pending := .run controller source info.fromArsenal [] [eff] ::
                     .finishResolve topId :: rest },
@@ -6048,6 +6065,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       heroDamageThisTurn := []
       physicalDamageParticipantsThisTurn := []
       lifeGainsThisTurn := []
+      effectResourceGainedThisTurn := false
+      combatStatGainedThisTurn := false
       lifeLostThisTurn := []
       sharpenedThisTurn := []
       attacksThisTurn := []

@@ -502,6 +502,8 @@ inductive Condition where
   | attackedOrDefendedWithAttackActionThisTurn
   /-- The controller has dealt less total arcane damage than the source's counter count. -/
   | dealtLessArcaneThanSourceCounters (counter : CounterKind)
+  /-- No hero gained resources or life from an effect, and no controlled card gained power or defense. -/
+  | noCardEffectGainsThisTurn
   /-- At least one weapon attacked this turn, regardless of controller. -/
   | anyWeaponAttackedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/

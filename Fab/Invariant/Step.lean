@@ -699,8 +699,11 @@ private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok 
   let tags := ((fusion.selectedMaterials selected).flatMap Prod.snd).eraseDups
   let paid := { prior with additionalCostPaid := true, fusedTalents := tags, fusionRequirement := none }
   let records := { s with layerMeta := s.layerMeta.insert fusion.layer.n paid }
-  change StepPreserves s (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
-  have recorded : StepPreserves s records := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  let events := selected.reverse.filterMap fun id =>
+    (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
+  let queued := queueCardTriggers records (compoundRevealTriggers s events)
+  change StepPreserves s (finishPaidPlay queued p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
+  have recorded : StepPreserves s queued := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
     p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
 
@@ -710,8 +713,11 @@ private theorem finishPowerRevealPayment_preserves {s : GameState} (hwf : s.WF) 
   let info := s.layerMeta.getD payment.layer.n { controller := p }
   let paid := { info with additionalCostPaid := true, optionalPowerRevealCost := none }
   let records := { s with layerMeta := s.layerMeta.insert payment.layer.n paid }
-  change StepPreserves s (finishPaidPlay records p payment.layer payment.fromArsenal payment.modeIndex rest)
-  have recorded : StepPreserves s records := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  let events := selected.reverse.filterMap fun id =>
+    (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
+  let queued := queueCardTriggers records (compoundRevealTriggers s events)
+  change StepPreserves s (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest)
+  have recorded : StepPreserves s queued := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
     p payment.layer payment.fromArsenal payment.modeIndex rest)
 
@@ -852,7 +858,10 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     | some card =>
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      exact finishPaidPlay_preserves_board hwf hok p layerId fromArsenal modeIdx rest (revealedHandCost := true)
+      let queued := queueCardTriggers s (compoundRevealTriggers s [.revealed p id card])
+      have added : StepPreserves s queued := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      exact added.trans (finishPaidPlay_preserves_board added.wf added.ownerOk p layerId fromArsenal modeIdx rest
+        (revealedHandCost := true))
 
 private theorem selectedPermanentCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
@@ -2181,7 +2190,9 @@ theorem advance_preserves :
         · split at h
           · rename_i s1 es1 hm
             have h1 := microStep_preserves hwf hok hrb hm
-            exact h1.trans (advance_preserves n h1.wf h1.ownerOk h1.rollbackOk h)
+            have h2 : StepPreserves s1 (recordCombatStatGain s s1 es1) :=
+              sameBoard_preserves h1.wf h1.ownerOk h1.rollbackOk rfl rfl rfl rfl rfl
+            exact h1.trans (h2.trans (advance_preserves n h2.wf h2.ownerOk h2.rollbackOk h))
           · cases h
         · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
           exact StepPreserves.refl hwf hok hrb
@@ -2198,7 +2209,9 @@ theorem step_preserves {fuel : Nat} {s s' : GameState} {a : Action} {es : List E
     split at h
     · rename_i s1 es1 ha
       have h1 := applyAction_preserves hwf hok hrb hl ha
-      exact h1.trans (advance_preserves fuel h1.wf h1.ownerOk h1.rollbackOk h)
+      have h2 : StepPreserves s1 (recordCombatStatGain s s1 es1) :=
+        sameBoard_preserves h1.wf h1.ownerOk h1.rollbackOk rfl rfl rfl rfl rfl
+      exact h1.trans (h2.trans (advance_preserves fuel h2.wf h2.ownerOk h2.rollbackOk h))
     · cases h
   · cases h
 
@@ -3537,7 +3550,7 @@ theorem advance_not_internal :
           | some res =>
             obtain ⟨s', es'⟩ := res
             rw [hm'] at h
-            exact advance_not_internal n s' (es ++ es') e h
+            exact advance_not_internal n (recordCombatStatGain s s' es') (es ++ es') e h
         · cases h
       · cases h
 
@@ -3554,7 +3567,7 @@ theorem step_sound {fuel : Nat} {s : GameState} {a : Action} {e : RuleError}
   | some res =>
     obtain ⟨s1, es1⟩ := res
     rw [ha'] at h
-    exact advance_not_internal fuel s1 es1 e h
+    exact advance_not_internal fuel (recordCombatStatGain s s1 es1) es1 e h
 
 /-- **I4**: under `WF` and `OwnerOk`, `step` never returns `RuleError.internal`. -/
 theorem step_not_internal {fuel : Nat} {s : GameState} {a : Action} {msg : String}

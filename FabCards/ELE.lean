@@ -11,6 +11,18 @@ namespace FabCards.ELE
 open Fab
 open FabCards.ELE.Meta
 
+/-- Each hero's reveal event offers a benefit. The landmark survives a turn with a qualifying gain. -/
+def ELE_000 : CardDef :=
+  { WTR.draftCard ELE_000_meta [
+      .triggered .onHeroReveals false none none { modes := [
+        { body := .prim (.gainResource .controller (.const 1)) },
+        { body := .prim (.gainLife .controller (.const 1)) },
+        { body := .grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn },
+        { body := .grant (.nextDefend { types := [.action] }) (.addDefense (.const 1)) .thisTurn } ] },
+      .triggered .onEachEndPhase false none none {
+        body := .ifThen .noCardEffectGainsThisTurn (.prim (.destroy .self_)) .nop } ]
+    with status := .full }
+
 /-- Attach the arsenal-dependent effect shared by the three print colors. -/
 def lightningSurge (base : CardDef) : CardDef :=
   { base with
@@ -1399,7 +1411,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_031, ELE_032, ELE_033, ELE_034, ELE_035_B, ELE_036_Y, ELE_037_R,
+  ELE_000, ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_031, ELE_032, ELE_033, ELE_034, ELE_035_B, ELE_036_Y, ELE_037_R,
   ELE_041_R, ELE_042_Y, ELE_043_B,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_062, ELE_063, ELE_064_R, ELE_065_Y, ELE_066_B,
