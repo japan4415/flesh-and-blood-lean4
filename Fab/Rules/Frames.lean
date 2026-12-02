@@ -2240,6 +2240,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
     .prim (.inspectAndBottomHandCardThenDraw (.seated p))
   | .prim (.revealHand .defendingHero) => .prim (.revealHand (.seated p))
+  | .prim (.revealHandSubset .defendingHero count offTurn followUp) =>
+    .prim (.revealHandSubset (.seated p) count offTurn followUp)
   | .prim (.revealAndDiscardHand .defendingHero filter redraw) =>
     .prim (.revealAndDiscardHand (.seated p) filter redraw)
   | .prim (.intimidate .defendingHero) => .prim (.intimidate (.seated p))
@@ -4673,7 +4675,11 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else []
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let drawRecipient := (search.bind (·.drawRecipient)).getD p
-  let draw := if !events.isEmpty && drawCount != 0 then [effectDrawFrame p ⟨0⟩ drawRecipient drawCount] else []
+  let (drawController, drawSource) := (search.bind (·.drawSource)).getD (p, ⟨0⟩)
+  let draw := if !events.isEmpty && drawCount != 0 then
+    [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
+  let revealHand := (search.bind (·.revealHandChoice)).toList.map fun (_, controller, source, followUp) =>
+    Frame.run controller source false [] [.prim (.finishHandReveal p selected.reverse followUp)]
   let arrowBonus := (search.bind (·.loadedArrowKeyword)).toList.flatMap fun keyword =>
     events.filterMap fun
       | .moved _ arrow _ (.player owner .arsenal) =>
@@ -4809,7 +4815,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let finished := { entered with
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ pairDamage ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ movedToBanished.map (fun (owner, id) =>

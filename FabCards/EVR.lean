@@ -850,10 +850,31 @@ def EVR_072_B : CardDef :=
           body := .ifThen .sourceInArena (.ifThen (.sourceCounterLt .steam 1) .nop empower) .nop } ] }
     status := .full }
 
+/-- Play Pry on any hero, who chooses which cards to reveal during the caster's turn. -/
+def pry (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .prim (.revealHandSubset (.ownerOfSlot 0) amount true .bottomAndRedraw) })
+
+/-- Pry, red. -/
+def EVR_128_R : CardDef := { pry EVR_128_R_meta 3 with status := .full }
+
+/-- Pry, yellow. -/
+def EVR_129_Y : CardDef := { pry EVR_129_Y_meta 2 with status := .full }
+
+/-- Pry, blue. -/
+def EVR_130_B : CardDef := { pry EVR_130_B_meta 1 with status := .full }
+
+/-- Bingo's hit reward depends on the single card the defending hero reveals. -/
+def EVR_156_R : CardDef :=
+  { WTR.draftCard EVR_156_R_meta [.triggered .onHitHero false none none {
+    body := .prim (.revealHandSubset .defendingHero 1 false .attackOrNonAttack) }] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
   EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
+  EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
   EVR_177_B, EVR_181_B, EVR_189_B,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,

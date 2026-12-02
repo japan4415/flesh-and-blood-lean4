@@ -340,6 +340,10 @@ structure DeckSearchChoice where
   searchesDeck : Bool := true
   /-- Fixed number of cards to draw if the selected cards actually move. -/
   drawOnSelection : Nat := 0
+  /-- Controller and source of a draw triggered by this selection. -/
+  drawSource : Option (PlayerId × ObjId) := none
+  /-- Complete a public reveal after the specified number of hand cards is chosen. -/
+  revealHandChoice : Option (Nat × PlayerId × ObjId × HandRevealFollowUp) := none
   /-- Recipient of a selection's draw when it differs from the chooser. -/
   drawRecipient : Option PlayerId := none
   /-- Source and conditional rewards for a chosen hand card actually moved into soul. -/
@@ -396,7 +400,7 @@ deriving DecidableEq, Repr
 
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.cycleArsenal.isSome || choice.declareHeave ||
+  choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
     match choice.bottomSelection with
@@ -414,6 +418,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       selected.length == count
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
+    else if let some (count, _, _, _) := choice.revealHandChoice then
+      selected.length == count
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with

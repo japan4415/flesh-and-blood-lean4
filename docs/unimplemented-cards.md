@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,010 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,006 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -30,15 +30,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_122_B` | EVR122 | Sigil of Parapets | `todo` |
 | `EVR_123_R` | EVR123 | Aether Wildfire | `todo` |
 | `EVR_124_B` | EVR124 | Scour | `todo` |
-| `EVR_128_R` | EVR128 | Pry | `todo` |
-| `EVR_129_Y` | EVR129 | Pry | `todo` |
-| `EVR_130_B` | EVR130 | Pry | `todo` |
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_139_R` | EVR139 | Miraging Metamorph | `todo` |
 | `EVR_142_B` | EVR142 | Passing Mirage | `todo` |
 | `EVR_143_B` | EVR143 | Pierce Reality | `todo` |
-| `EVR_156_R` | EVR156 | Bingo | `todo` |
 | `EVR_158_B` | EVR158 | Cash Out | `todo` |
 | `EVR_159_R` | EVR159 | Knick Knack Bric-a-brac | `todo` |
 | `EVR_161_R` | EVR161 | Life of the Party | `todo` |

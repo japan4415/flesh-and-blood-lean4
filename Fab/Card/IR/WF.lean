@@ -211,11 +211,11 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots
   | .putHandCardIntoSoul _ _ => true
   | .revealActionPairsForArcane target _ => hasX && target.wfBool numSlots
-  | .discardInspectedCard _ _ _ => false
+  | .discardInspectedCard _ _ _ | .finishHandReveal _ _ _ => false
   | .putDeclaredGraveyardOnDeckTop _ => true
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _
-  | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealAndDiscardHand p _ _
+  | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
   | .revealTopToHandIf p _ _ | .banishTopForInstantIf p _

@@ -592,6 +592,14 @@ structure DrawReplacementRequest where
   chosen : Option ObjId := none
 deriving DecidableEq, Repr
 
+/-- How to follow up after the target has revealed the required cards from their hand. -/
+inductive HandRevealFollowUp where
+  /-- The effect's controller may tuck a revealed card, then the target draws one. -/
+  | bottomAndRedraw
+  /-- Grant this attack Go Again for a revealed attack action, or draw for a non-attack action. -/
+  | attackOrNonAttack
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
@@ -788,6 +796,11 @@ inductive Prim where
   | discardInspectedCard (owner : PlayerId) (card : ObjId) (drawForChooser : Bool)
   /-- Publicly reveal the indicated player's entire hand (CR 8.5.17). -/
   | revealHand (owner : PlayerRef)
+  /-- Require the target to choose cards from hand to reveal, optionally all cards off-turn. -/
+  | revealHandSubset (owner : PlayerRef) (count : Nat) (allOffTurn : Bool)
+      (followUp : HandRevealFollowUp)
+  /-- Resolve the follow-up with only the hand cards chosen for public reveal. -/
+  | finishHandReveal (owner : PlayerId) (chosen : List ObjId) (followUp : HandRevealFollowUp)
   /-- Reveal that hand, discard matching cards, and redraw or lose life per actual discard. -/
   | revealAndDiscardHand (owner : PlayerRef) (filter : CardFilter) (redraw : Bool)
   /-- Privately look at the top card and optionally banish a match to play as an instant this turn.
@@ -1410,6 +1423,8 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   | _ => none
 where
   bindPrimitive : Prim → Option Prim
+  | .revealHandSubset (.ownerOfSlot index) count allOffTurn followUp =>
+    if index == slot then some (.revealHandSubset (.seated hero) count allOffTurn followUp) else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
   | .lookAtHand (.ownerOfSlot index) =>
