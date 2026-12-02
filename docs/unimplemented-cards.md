@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,021 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,019 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -14,8 +14,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
-| `EVR_019` | EVR019 | Valda Brightaxe | `todo` |
-| `EVR_020` | EVR020 | Earthlore Bounty | `todo` |
 | `EVR_023_B` | EVR023 | Nerves of Steel | `todo` |
 | `EVR_033_R` | EVR033 | Steadfast | `todo` |
 | `EVR_034_Y` | EVR034 | Steadfast | `todo` |

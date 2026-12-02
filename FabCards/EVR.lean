@@ -758,10 +758,28 @@ def EVR_193_Y : CardDef :=
   { WTR.draftCard EVR_193_Y_meta [.triggered (.onControlledSourceDamagesOpponentFor 2) false none none {
       body := .seqL [.prim (.destroy .self_), .prim .destroyAllArsenals] }] with status := .full }
 
+/-- Valda turns opposing draws into Seismic Surges and rewards three at her turn start. -/
+def EVR_019 : CardDef :=
+  let surge := WTR.WTR_075.id
+  let condition := Condition.controlledPermanentCountGe { nameIn := ["Seismic Surge"] } 3
+  { WTR.draftCard EVR_019_meta [
+      .triggered .onOpponentDrawsInActionPhase false none none { body := .prim (.createToken .controller surge 1) },
+      .triggered .onStartOfTurn false none none {
+        body := .ifThen condition
+          (.grant (.allOwnedMatchingCards .controller { keywords := [.crush] }) (.grantKeyword .dominate) .thisTurn)
+          .nop } ]
+    with status := .full }
+
+/-- Earthlore Bounty gains Seismic Surges for the cards actually drawn from an action card effect. -/
+def EVR_020 : CardDef :=
+  { WTR.draftCard EVR_020_meta [
+    .triggered .onDrawFromActionCard false none none { body := .prim (.createToken .controller WTR.WTR_075.id 1) } ]
+    with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
-  EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
+  EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
   EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
   EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,
   EVR_002_R, EVR_039_Y, EVR_041_R, EVR_042_Y, EVR_043_B, EVR_144_R, EVR_145_Y, EVR_146_B,

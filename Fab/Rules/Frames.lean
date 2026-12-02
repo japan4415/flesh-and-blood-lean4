@@ -2418,10 +2418,40 @@ def weaponAttackKeywordGainTriggers (before after : GameState) : List (PendingTr
   return triggers.map fun (trigger, once) =>
     ({ trigger with effect := trigger.effect.bindTriggerAttackSource weapon }, once)
 
+/-- Identify the action card that generated the current effect, including a sacrificed item. -/
+def effectFromActionCard (s : GameState) (source : ObjId) (rest : List Frame) : Bool :=
+  let isAction (id : ObjId) := (s.characteristics id).any (·.types.contains .action)
+  match rest.findSome? (fun | .finishResolve id => some id | _ => none) with
+  | none => isAction source
+  | some layer =>
+    if (s.zone .stack).head? != some layer then isAction source else
+    match (s.obj? layer).map Object.kind with
+    | some (.layer _ lki _ _) => lki.any (·.types.contains .action)
+    | _ => isAction layer
+
+/-- Collect one trigger per affected player in a compound draw, using the number actually drawn. -/
+def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard : Bool) :
+    List (PendingTrigger × Bool) :=
+  let drawn := events.filterMap fun
+    | .drawn p _ => some p
+    | _ => none
+  drawn.eraseDups.flatMap fun player =>
+    let count := drawn.count player
+    let self := if fromActionCard then installedCardTriggers s player (· == .onDrawFromActionCard) else []
+    let others := if s.phase == .actionPhase then
+      (s.turnOrder.filter (· != player)).flatMap fun controller =>
+        installedCardTriggers s controller (· == .onOpponentDrawsInActionPhase)
+      else []
+    (self ++ others).map fun (trigger, once) =>
+      let effect := match trigger.effect with
+        | .prim (.createToken recipient token _) => .prim (.createToken recipient token count)
+        | other => other
+      ({ trigger with effect }, once)
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
-    (source : Option (PlayerId × ObjId) := none) : GameState :=
+    (source : Option (PlayerId × ObjId) := none) (drawFromActionCard : Bool := false) : GameState :=
   let history := events.foldl (fun players event =>
     match event with
     | .discarded p id =>
@@ -2467,7 +2497,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let suppressed := (s.combat.bind CombatChain.activeLink?).any (·.hitTriggersSuppressed)
   let observed := consumeSuppressedTriggerUses observed suppressed (events.flatMap hitTriggers)
   let reveals := compoundRevealTriggers prior events
-  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ (events.flatMap fun event =>
+  let draws := compoundDrawTriggers prior events drawFromActionCard
+  let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id
     | .dieRolled p result => installedCardTriggers s p fun
@@ -4606,7 +4637,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else []
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let drawRecipient := (search.bind (·.drawRecipient)).getD p
-  let draw := if !events.isEmpty && drawCount != 0 then [.draw drawRecipient drawCount] else []
+  let draw := if !events.isEmpty && drawCount != 0 then [effectDrawFrame p ⟨0⟩ drawRecipient drawCount] else []
   let arrowBonus := (search.bind (·.loadedArrowKeyword)).toList.flatMap fun keyword =>
     events.filterMap fun
       | .moved _ arrow _ (.player owner .arsenal) =>
@@ -6109,8 +6140,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some ({ s1 with pending := if s1.result.isSome then [] else flush ++ rest }, [])
   | .run ctrl src fromArsenal env todo :: rest =>
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
+    let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
     some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (before := some s) (source := some (ctrl, src)), ran.2)
+      (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), ran.2)
   | .optStep _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .optStep p (n + 1) :: rest =>
