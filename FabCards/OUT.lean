@@ -25,7 +25,7 @@ def OUT_002 : CardDef := { swapStealthAttack OUT_002_meta with status := .full }
 /-- Flick Knives targets a controlled dagger off this link and independently targets a hero. -/
 def OUT_139 : CardDef :=
   { WTR.draftCard OUT_139_meta [.activated .attackReaction true {} [] none false {
-      targets := [{ kind := .weapon .controller, filter := { subtypes := [.dagger] } }, { kind := .hero }]
+      targets := [{ kind := .dagger .controller true }, { kind := .hero }]
       body := .prim (.flickDagger (.slot 0) (.ownerOfSlot 1)) }] with status := .full }
 
 /-- Prevent defense reactions from being played to this attack. -/

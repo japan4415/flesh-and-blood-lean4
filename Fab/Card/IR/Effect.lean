@@ -1192,8 +1192,8 @@ inductive Prim where
   | payUsurp (rune : ObjId)
   /-- Turn the reserved payment face up and substitute an eligible attack on the active link (CR 7.0.4a). -/
   | substituteAttack (oldAttack : ObjRef) (paidCard : Option ObjId := none)
-  /-- A controlled dagger off the active link deals damage, may hit, and is then destroyed. -/
-  | flickDagger (dagger : ObjRef) (target : PlayerRef)
+  /-- A controlled Dagger deals damage, may hit, and is then destroyed. -/
+  | flickDagger (dagger : ObjRef) (target : PlayerRef) (offLink : Bool := true)
   /-- Permit the controller to play the declared banished action this turn. -/
   | permitBanishedAction (card : ObjRef)
   /-- Banish the chosen card face up and allow play of the resulting object this turn. -/
