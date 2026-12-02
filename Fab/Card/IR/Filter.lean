@@ -216,6 +216,10 @@ inductive TargetKind where
   | equipment (p : PlayerRef)
   /-- A public equipment permanent without a controller restriction. -/
   | anyEquipment
+  /-- A public equipment, item, or weapon in the arena or on the stack. -/
+  | equipmentItemOrWeapon
+  /-- A public permanent without a controller requirement. -/
+  | anyPermanent
   /-- A face-up aura permanent controlled by a player. -/
   | aura (p : PlayerRef)
   /-- A public non-hero permanent controlled by the specified player. -/
@@ -569,6 +573,8 @@ inductive Condition where
   | sourceDealtArcaneDamage
   /-- Source dealt at least this much actual arcane damage. -/
   | sourceDealtArcaneAtLeast (amount : Nat)
+  /-- The X declared for the resolving card or layer meets the given minimum. -/
+  | xValueAtLeast (minimum : Nat)
   /-- Source is defending a weapon attack (Steelblade Shunt). -/
   | defendingWeaponAttack
   /-- The source defends an attack action card with the specified cost property. -/

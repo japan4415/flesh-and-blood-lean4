@@ -588,7 +588,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
-  | .cardInZone .controller .graveyard | .permanent _ => true
+  | .cardInZone .controller .graveyard | .permanent _ | .anyPermanent | .equipmentItemOrWeapon => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -603,6 +603,12 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
+  else if spec.kind == .anyPermanent then
+    some ((destructionCandidates s spec.filter).filter fun id =>
+      (s.characteristics id).any (fun chars => !chars.types.contains .hero))
+  else if spec.kind == .equipmentItemOrWeapon then
+    some ((equipmentItemOrWeaponChoices s).filter fun id =>
+      matchesPublicCombatCard s spec.filter id (includeTokens := true))
   else if let .permanent holder := spec.kind then
     some (permanentDestructionChoices s (evalPlayerRef s p holder) spec.filter)
   else if let some candidates := combatCardTargetCandidates s spec.kind then
@@ -1319,6 +1325,10 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
   | .prim (.banishCardToPlay (.slot 0)) =>
     (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
+  | .prim (.destroy (.slot 0)) =>
+    (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
+  | .prim (.removeSteamCountersAndDamage (.slot 0)) =>
+    (target.map fun id => Effect.prim (.removeSteamCountersAndDamage (.declared id))).getD .nop
   | .prim (.addCounter (.slot 0) counter amount) =>
     (target.map fun id => Effect.prim (.addCounter (.declared id) counter amount)).getD .nop
   | .seq body => .seq (bindCombatCardTargetList target attack body)
@@ -2238,6 +2248,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
   | .prim (.discardHand .defendingHero) => .prim (.discardHand (.seated p))
+  | .prim (.chooseSteamCounterRemoval .defendingHero) =>
+    .prim (.chooseSteamCounterRemoval (.seated p))
   | .onPlayerEndPhase who body =>
     .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))

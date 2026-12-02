@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,797 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,790 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -519,26 +519,19 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_138_R` | EVO138 | Heist | `todo` |
 | `EVO_140_Y` | EVO140 | Moonshot | `todo` |
 | `EVO_143_B` | EVO143 | Meganetic Lockwave | `todo` |
-| `EVO_144_Y` | EVO144 | System Failure | `todo` |
 | `EVO_145_Y` | EVO145 | System Reset | `todo` |
 | `EVO_146_R` | EVO146 | Fabricate | `todo` |
-| `EVO_150_R` | EVO150 | Spring a Leak | `todo` |
-| `EVO_151_Y` | EVO151 | Spring a Leak | `todo` |
-| `EVO_152_B` | EVO152 | Spring a Leak | `todo` |
 | `EVO_155_R` | EVO155 | Smash and Grab | `todo` |
 | `EVO_234` | EVO234 | Hyper Driver | `todo` |
 | `EVO_235` | EVO235 | Shriek Razors | `todo` |
 | `EVO_236_R` | EVO236 | Already Dead | `todo` |
 | `EVO_237_Y` | EVO237 | Smashing Performance | `todo` |
-| `EVO_239_B` | EVO239 | Wax Off | `todo` |
 | `EVO_240_B` | EVO240 | Emboldened Blade | `todo` |
-| `EVO_242_B` | EVO242 | Sonata Fantasmia | `todo` |
 | `EVO_243_B` | EVO243 | Contest the Mindfield | `todo` |
 | `EVO_244_B` | EVO244 | Phantom Tidemaw | `todo` |
 | `EVO_245_R` | EVO245 | Tome of Imperial Flame | `todo` |
 | `EVO_246_R` | EVO246 | Dust from the Chrome Caverns | `todo` |
 | `EVO_247` | EVO247 | Warband of Bellona | `todo` |
-| `EVO_248_R` | EVO248 | Slay | `todo` |
 
 ## HVY
 
