@@ -554,6 +554,8 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
 
 /-- Public combat card candidates for the supplied target specification. -/
 def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List ObjId)
+  | .anyEquipment => some (((activationArenaZones s).flatMap s.zone).filter fun id =>
+      (s.characteristics id).any (·.types.contains .equipment))
   | .combatCard => some (s.zone .stack ++ s.zone .combatChain)
   | .attackingOrDefendingCard => some (((s.combat.map (·.links)).getD []).flatMap
       (fun link => link.attackingCard?.toList ++ link.defending) |>.filter (s.zone .combatChain).contains)
@@ -566,14 +568,17 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
-  | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue
+  | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
   | .cardInZone .controller .graveyard => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
 def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
-  let [spec] := cardPlayTargets card modeIdx | none
+  let spec ← match cardPlayTargets card modeIdx with
+    | [spec] => some spec
+    | [spec@{ kind := .anyEquipment, .. }, { kind := .hero, .. }] => some spec
+    | _ => none
   if spec.minCount != 1 || spec.maxCount != some 1 then none
   else if spec.kind == .attackOnChainOrQueue then
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
@@ -1246,6 +1251,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
   | .prim (.banishCardToPlay (.slot 0)) =>
     (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
+  | .prim (.addCounter (.slot 0) counter amount) =>
+    (target.map fun id => Effect.prim (.addCounter (.declared id) counter amount)).getD .nop
   | .seq body => .seq (bindCombatCardTargetList target attack body)
   | .ifThen condition result otherwise =>
     .ifThen condition (bindCombatCardTarget target attack result) (bindCombatCardTarget target attack otherwise)
@@ -1278,7 +1285,11 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
           let payer := if targetsAttack then selected.bind (declaredAttackController? s) else none
           (payer.map fun player => Effect.unlessPayResources (.seated player) amount
             (bindCombatCardTarget selected targetsAttack declined)).getD .nop
-        | _ => bindCombatCardTarget selected targetsAttack effect
+        | _ =>
+          let bound := bindCombatCardTarget selected targetsAttack effect
+          if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
+            (info.heroTarget.bind (fun hero => bound.bindHeroTarget hero 1)).getD bound
+          else bound
       else if !valid then .nop
       else
         let hero := (s.locate target).bind fun
@@ -5027,7 +5038,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if p = q ∧ hero ∈ cardPlayHeroChoices s p layerId modeIdx then
       let info := s.layerMeta.getD layerId.n { controller := p }
       let targets := ((s.cardDefOf? layerId).map (cardPlayTargets · modeIdx)).getD []
-      let needSecond := targets.length == 2 && info.heroTarget.isNone
+      let needSecond := targets == [{ kind := .hero }, { kind := .hero }] && info.heroTarget.isNone
       let declared := if info.heroTarget.isNone then { info with heroTarget := some hero }
         else { info with secondHeroTarget := some hero }
       let next : Frame := if needSecond then .choosePlayHero p layerId fromArsenal modeIdx cost
@@ -5069,6 +5080,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | [{ kind := .combatCard, .. }] | [{ kind := .attackingOrDefendingCard, .. }] =>
           Event.targetedCombatCard layerId id
         | [{ kind := .cardInZone .controller .graveyard, .. }] => Event.targetedGraveyardCard layerId id
+        | { kind := .anyEquipment, .. } :: _ => Event.targetedEquipment layerId id
         | _ => Event.targetedLivingCard layerId id
       let discount := (card.bind (·.front.playEffect)).bind (·.resourceDiscountForObjectTarget)
       let payment := match discount with
@@ -5076,9 +5088,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           if matchesPublicCombatCard s filter id then { cost with resources := cost.resources - amount }
           else cost
         | none => cost
+      let next := if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
+          Frame.choosePlayHero p layerId fromArsenal modeIdx payment
+        else cardPaymentFrame s p layerId fromArsenal modeIdx payment
       some ({ s with
         layerMeta := s.layerMeta.insert layerId.n { info with playObjectTarget := some id }
-        pending := cardPaymentFrame s p layerId fromArsenal modeIdx payment :: rest }, [event])
+        pending := next :: rest }, [event])
     else none
   | .choosePlayObject p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none

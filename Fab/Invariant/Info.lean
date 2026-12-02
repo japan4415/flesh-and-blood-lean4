@@ -892,7 +892,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by
     funext kind
     cases kind <;> simp only [combatCardTargetCandidates, h.combat, hs,
-      h.visibleZones .combatChain rfl, hmatching]
+      h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq]
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
     simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs,

@@ -250,7 +250,8 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
     match s.obj? id, s.objectFace? id, s.characteristics id with
     | some object, some face, some chars =>
       !object.faceDown && chars.controller == player && !chars.types.contains .hero &&
-        cardFaceMatches filter { face with
+        filter.exactDefense.all (fun value => chars.defense == some value) &&
+        cardFaceMatches { filter with exactDefense := none } { face with
           name := chars.name, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power }
     | _, _, _ => false

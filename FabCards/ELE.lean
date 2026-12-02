@@ -1068,6 +1068,20 @@ def ELE_092_R : CardDef :=
       .ifThen (.fusedWith .lightning) (.grant scope (.grantTrigger .onHitHero none shock) .thisTurn) .nop ] })
     with status := .full }
 
+/-- Earth Fusion lowers the declared equipment's defense. Ice Fusion threatens an equipment
+with zero defense controlled by the independently declared hero. -/
+def ELE_093_B : CardDef :=
+  let hero := PlayerRef.ownerOfSlot 1
+  let equipment : CardFilter := { types := [.equipment], exactDefense := some 0 }
+  let destroy := Effect.destroyPermanentChoice .controller equipment false .nop .nop (some hero)
+  { WTR.draftCard ELE_093_B_meta [] (some {
+    targets := [{ kind := .anyEquipment }, { kind := .hero }]
+    extraCosts := [{ cost := .fusion { talents := [.earth, .ice], requiresAll := false }, optional := true }]
+    body := .seqL [
+      .ifThen (.fusedWith .earth) (.prim (.addCounter (.slot 0) .minusOneDefense (.const 1))) .nop,
+      .ifThen (.fusedWith .ice) (.ifThen (.heroInGame hero) (.unlessPayResources hero 2 destroy) .nop) .nop ] })
+    with status := .full }
+
 /-- Oaken Old gains its attack bonuses only after satisfying both Fusion talents. -/
 def ELE_005_R : CardDef :=
   { WTR.draftCard ELE_005_R_meta [
@@ -1389,6 +1403,7 @@ def overrides : List CardDef :=
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
   ELE_112_R, ELE_224, ELE_227_R, ELE_228_Y, ELE_229_B,
+  ELE_093_B,
   ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
   ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,
   ELE_125_R, ELE_126_Y, ELE_127_B, ELE_183_R, ELE_184_Y, ELE_185_B,
