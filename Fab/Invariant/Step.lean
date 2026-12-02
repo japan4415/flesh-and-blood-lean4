@@ -2501,8 +2501,9 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       · rintro ⟨⟨_, hcan⟩, rfl⟩
         exact ⟨rfl, hcan⟩
       · rintro ⟨rfl, hcan⟩
-        have hpitch : canPitchCard s p _ = true := (Bool.and_eq_true.mp hcan).1
-        exact ⟨⟨mem_hand_of_canPitchCard hpitch, hcan⟩, rfl⟩
+        have eligibility := hcan
+        simp only [canPitchForEffect, Bool.and_eq_true] at eligibility
+        exact ⟨⟨mem_hand_of_canPitchCard eligibility.1, hcan⟩, rfl⟩
     | chooseOptionalPlayCost p _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer, eq_comm]
       rename_i choice
@@ -3106,7 +3107,8 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       cases actor <;> cases kind <;> try exact False.elim hlf
       obtain ⟨rfl, hcan⟩ := hlf
       simp only [hcan, and_self, ↓reduceIte]
-      have hcard : canPitchCard s p _ = true := (Bool.and_eq_true.mp hcan).1
+      simp only [canPitchForEffect, Bool.and_eq_true] at hcan
+      have hcard := hcan.1
       have hm := mem_hand_of_canPitchCard hcard
       have hpitch := pitchOne_isSome hwf hok (player_lt_of_mem_zone hwf hm) hcard
       split <;> simp_all
