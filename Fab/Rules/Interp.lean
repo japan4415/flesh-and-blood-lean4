@@ -425,6 +425,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     decide (minimum ≤ (s.effectCostBanishedForCard src).countP (cardFaceMatches filter))
   | .sourceDealtArcaneDamage => decide (0 < s.arcaneDamageFrom src)
   | .sourceDealtArcaneAtLeast amount => decide (amount ≤ s.arcaneDamageFrom src)
+  | .xValueAtLeast minimum => (s.layerMeta.get? src.n).any fun info =>
+    minimum ≤ info.variableResources.getD 0
   | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
   | .attackReactionUsedOnLink =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.attacker == ctrl && link.attackReactionUsed)
@@ -1573,6 +1575,15 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
         supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
         power := chars.power, defense := chars.baseDefense }
     | _, _, _ => false
+
+/-- Public equipment, items, and weapons in the arena or on the stack (CR 1.8.5a). -/
+def equipmentItemOrWeaponChoices (s : GameState) : List ObjId :=
+  let equipped := (allPlayers s.playerCount).flatMap (equippedCardIds s)
+  let items := destructionCandidates s { subtypes := [.item] }
+  (equipped ++ items ++ s.zone .stack).eraseDups.filter fun id =>
+    (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome) &&
+      (s.characteristics id).any fun c =>
+        c.types.contains .equipment || c.types.contains .weapon || c.subtypes.contains .item
 
 /-- `destroyManyObjs` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem destroyManyObjs_inv :
@@ -4227,6 +4238,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some oid =>
       let amount := clampNonNeg (evalNumExpr s ctrl env n (some src))
       (updateSingleObject s oid (fun o => o.removeCounterVal k amount), counterRemovalEvents s oid k amount, [])
+  | .chooseSteamCounterRemoval player =>
+    let target := evalPlayerRef s ctrl player
+    let candidates := (equipmentItemOrWeaponChoices s).filter fun id =>
+      (s.characteristics id).any (·.controller == target)
+    let options := candidates.map fun id => Effect.prim (.removeAllCounters (.declared id) .steam)
+    let pending := match options with
+      | [] => []
+      | [only] => [Frame.run ctrl src false env [only]]
+      | _ => [Frame.chooseModal ctrl src false env options]
+    (s, [], pending)
+  | .removeSteamCountersAndDamage ref =>
+    let next : Option (List Effect) := do
+      let id ← evalObjRef src ref
+      let object ← s.obj? id
+      let controller ← (s.characteristics id).map (·.controller)
+      let clear := Effect.prim (.removeAllCounters (.declared id) .steam)
+      let damage := Effect.prim (.dealDamage .generic (.seated controller) (.const 2))
+      some (if 2 ≤ object.counterCount .steam then [clear, damage] else [clear])
+    (s, [], next.toList.map (Frame.run ctrl src false env))
   | .choosePermanentCounterRemoval player kind =>
     let target := evalPlayerRef s ctrl player
     let candidates := (destructionCandidates s .any).filter fun id =>
@@ -5907,7 +5937,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     dsimp only
     split <;> exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
-  | choosePermanentCounterRemoval _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ | removeSteamCountersAndDamage _ =>
+    exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
     exact moveManyObjs_inv (.player target .deck) .top true (s.zone (.player target .hand)) hwf hok
@@ -6645,7 +6676,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putPitchOnTop =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | choosePermanentCounterRemoval _ _ => exact ⟨rfl, rfl, id⟩
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ | removeSteamCountersAndDamage _ =>
+    exact ⟨rfl, rfl, id⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
     have h := moveManyObjs_ttr (.player target .deck) .top true (s.zone (.player target .hand)) s

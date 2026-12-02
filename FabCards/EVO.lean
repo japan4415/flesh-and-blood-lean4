@@ -6,6 +6,7 @@ public import FabCards.WTR
 public import FabCards.ARC
 public import FabCards.DTD
 public import FabCards.DYN
+public import FabCards.CRU
 
 @[expose] public section
 
@@ -492,8 +493,52 @@ def EVO_136_Y : CardDef := { scrapAttack EVO_136_Y_meta (.prim (.gainResource .c
 /-- Scrap Prospector, blue. -/
 def EVO_137_B : CardDef := { scrapAttack EVO_137_B_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
 
+/-- System Failure checks the actual steam counters on its declared target. -/
+def EVO_144_Y : CardDef :=
+  { WTR.draftCard EVO_144_Y_meta [] (some {
+      targets := [{ kind := .equipmentItemOrWeapon }]
+      body := .prim (.removeSteamCountersAndDamage (.slot 0)) }) with status := .full }
+
+/-- Spring a Leak chooses a card controlled by the hit hero at resolution. -/
+def springALeak (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none {
+    body := .prim (.chooseSteamCounterRemoval .defendingHero) }]
+
+/-- Spring a Leak, red. -/
+def EVO_150_R : CardDef := { springALeak EVO_150_R_meta with status := .full }
+
+/-- Spring a Leak, yellow. -/
+def EVO_151_Y : CardDef := { springALeak EVO_151_Y_meta with status := .full }
+
+/-- Spring a Leak, blue. -/
+def EVO_152_B : CardDef := { springALeak EVO_152_B_meta with status := .full }
+
+/-- Wax Off checks that its own controller played a card named Wax On this turn. -/
+def EVO_239_B : CardDef :=
+  { WTR.draftCard EVO_239_B_meta [] (some {
+      body := .ifThen (.cardNamedPlayedThisTurn "Wax On")
+        (.prim (.createToken .controller CRU.CRU_075.id 1)) .nop }) with status := .full }
+
+/-- Sonata Fantasmia creates X Runechants and discards three random cards only at X ≥ 6. -/
+def EVO_242_B : CardDef :=
+  let target := PlayerRef.ownerOfSlot 0
+  { WTR.draftCard EVO_242_B_meta [] (some {
+      targets := [{ kind := .hero }]
+      body := .seqL [
+        .prim (.createTokenAmount .controller ARC.ARC_112.id .xValue),
+        .ifThen (.xValueAtLeast 6)
+          (.ifThen (.heroInGame target) (.prim (.discardRandom target (.const 3))) .nop) .nop ] })
+    with status := .full }
+
+/-- Slay can destroy a face-up Angel Ally, including an Angel token. -/
+def EVO_248_R : CardDef :=
+  { WTR.draftCard EVO_248_R_meta [] (some {
+      targets := [{ kind := .anyPermanent, filter := { subtypes := [.angel, .ally] } }]
+      body := .prim (.destroy (.slot 0)) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_144_Y, EVO_150_R, EVO_151_Y, EVO_152_B, EVO_239_B, EVO_242_B, EVO_248_R,
   EVO_101_R, EVO_102_R, EVO_103_Y, EVO_104_B, EVO_108_R, EVO_109_Y,
   EVO_110_B, EVO_126_R, EVO_127_Y, EVO_128_B, EVO_129_R, EVO_130_Y,
   EVO_131_B, EVO_132_R, EVO_133_Y, EVO_134_B, EVO_135_R, EVO_136_Y,

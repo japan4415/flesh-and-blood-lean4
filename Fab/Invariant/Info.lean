@@ -846,17 +846,38 @@ private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 :
     linkCanAddNonBlockDefense s1 link = linkCanAddNonBlockDefense s2 link := by
   simp only [linkCanAddNonBlockDefense, h.activeAttackPrintedAbilities_eq, h.characteristics_eq]
 
+private theorem HiddenEquiv.equippedCardIds_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) :
+    equippedCardIds s1 player = equippedCardIds s2 player := by
+  simp only [equippedCardIds, h.combat, h.visibleZones .combatChain rfl,
+    ZoneKind.equipmentSlots, List.flatMap_cons, List.flatMap_nil,
+    h.visibleZones (.player player .head) rfl, h.visibleZones (.player player .chest) rfl,
+    h.visibleZones (.player player .arms) rfl, h.visibleZones (.player player .legs) rfl,
+    h.visibleZones (.player player .weapon) rfl]
+
 private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (filter : CardFilter) :
     countMatchingEquippedCards s1 player filter = countMatchingEquippedCards s2 player filter := by
   have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
   have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [countMatchingEquippedCards, equippedCardIds, h.combat, h.visibleZones .combatChain rfl,
-    ZoneKind.equipmentSlots, List.flatMap_cons, List.flatMap_nil, hobj, hface, hchars,
-    h.visibleZones (.player player .head) rfl, h.visibleZones (.player player .chest) rfl,
-    h.visibleZones (.player player .arms) rfl, h.visibleZones (.player player .legs) rfl,
-    h.visibleZones (.player player .weapon) rfl]
+  simp only [countMatchingEquippedCards, h.equippedCardIds_eq, hobj, hface, hchars]
+
+private theorem HiddenEquiv.destructionCandidates_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (filter : CardFilter) :
+    destructionCandidates s1 filter = destructionCandidates s2 filter := by
+  have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  simp only [destructionCandidates, h.installedArenaContents_eq,
+    h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
+
+private theorem HiddenEquiv.equipmentItemOrWeaponChoices_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) :
+    equipmentItemOrWeaponChoices s1 = equipmentItemOrWeaponChoices s2 := by
+  have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+  have hequip : equippedCardIds s1 = equippedCardIds s2 := funext h.equippedCardIds_eq
+  simp only [equipmentItemOrWeaponChoices, hobj, h.destructionCandidates_eq, hequip,
+    h.visibleZones .stack rfl, h.playerCount, h.characteristics_eq]
 
 private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) (id : ObjId) :
@@ -957,6 +978,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
     simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs, hpermanentChoices,
+      h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       h.visibleZones (.player p .graveyard) rfl]
   have hdiscard (card : CardDef) :

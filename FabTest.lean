@@ -149,6 +149,7 @@ public import FabTest.SeaWateryGraveSimulations
 public import FabTest.DaggerGravekeepingOverpowerSimulations
 public import FabTest.DefendingEquipmentSimulations
 public import FabTest.EvoScrapSimulations
+public import FabTest.EvoSteamAndTargetSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

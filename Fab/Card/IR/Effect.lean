@@ -960,6 +960,10 @@ inductive Prim where
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
   | removeAllCounters (o : ObjRef) (k : CounterKind)
+  /-- Choose one equipment, item, or weapon of this hero and remove all its steam counters. -/
+  | chooseSteamCounterRemoval (p : PlayerRef)
+  /-- Clear a target's steam counters and deal 2 generic damage to its controller if at least two are removed. -/
+  | removeSteamCountersAndDamage (target : ObjRef)
   /-- The effect controller may remove one counter from a permanent controlled by this player. -/
   | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
@@ -1560,6 +1564,8 @@ where
     if index == slot then some (.freezeChosenCard (.seated hero) choices mayDecline) else none
   | .loseLife (.ownerOfSlot index) amount =>
     if index == slot then some (.loseLife (.seated hero) amount) else none
+  | .discardRandom (.ownerOfSlot index) amount =>
+    if index == slot then some (.discardRandom (.seated hero) amount) else none
   | .discardChoice (.ownerOfSlot index) filter amount =>
     if index != slot then none else
     some (.discardChoice (.seated hero) filter amount)
