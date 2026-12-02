@@ -3361,7 +3361,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           else ({ layer with attackAbilities := ability :: layer.attackAbilities }, remaining)
         | .addCostRes _ | .subCostRes _ =>
           match effect.target with
-          | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ =>
+          | .nextAttackCard _ | .nextAttackBy _ | .nextWeaponAttack _ | .nextAttack _ =>
             (layer, if paidPlay then rest else effect :: rest)
           | _ => (layer, effect :: rest)
         | _ => (layer, effect :: rest)
@@ -8122,6 +8122,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttack filter, .addPower _
         | .nextAttack filter, .grantKeyword _
         | .nextAttack filter, .grantAttackAbility _
+        | .nextAttack filter, .addCostRes _
+        | .nextAttack filter, .subCostRes _
         | .nextAttack filter, .addPowerIfFewerDefenders _ _
         | .nextAttacks filter _, .addPower _
         | .nextAttacks filter _, .grantAttackAbility _ => .nextAttack filter

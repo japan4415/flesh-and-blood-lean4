@@ -715,15 +715,28 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold payActivationPermanents at h
   split at h
-  · cases h
-    exact ⟨rfl, rfl, rfl⟩
-  · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨⟨destroyed, spent⟩, paid, h⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-    have done := destroySelectedCostPermanents_ttr (s := s) (s' := destroyed) (events := spent) paid
-    let recorded := spent ++ if payment.cureController.isSome then curedEvents s destroyed selected else []
-    have queued := queueRuleEventTriggers_fields destroyed recorded (before := some s)
-    exact ⟨queued.1.trans done.1, queued.2.1.trans done.2.1, queued.2.2.trans done.2.2⟩
+  · rename_i id _
+    split at h
+    · cases h
+    · dsimp only at h
+      split at h
+      · cases h
+      · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+        let destroyed := destroyManyObjs s [id]
+        have paid := destroyManyObjs_ttr [id] s
+        have queued := queueRuleEventTriggers_fields destroyed.1 destroyed.2 (before := some s)
+        exact ⟨queued.1.trans paid.1, queued.2.1.trans paid.2.1, queued.2.2.trans paid.2.2⟩
+  ·
+    split at h
+    · cases h
+      exact ⟨rfl, rfl, rfl⟩
+    · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨destroyed, spent⟩, paid, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      have done := destroySelectedCostPermanents_ttr (s := s) (s' := destroyed) (events := spent) paid
+      let recorded := spent ++ if payment.cureController.isSome then curedEvents s destroyed selected else []
+      have queued := queueRuleEventTriggers_fields destroyed recorded (before := some s)
+      exact ⟨queued.1.trans done.1, queued.2.1.trans done.2.1, queued.2.2.trans done.2.2⟩
 
 private theorem payActivationSingleHand_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}

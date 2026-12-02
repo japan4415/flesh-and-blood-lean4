@@ -75,6 +75,8 @@ structure ActivationPayment where
   banishHandSource : Bool := false
   /-- Controlled permanents required to pay for this activation. -/
   destroyPermanents : Option (CardFilter × Nat) := none
+  /-- Physical sub-card reserved to pay the activation cost. -/
+  destroySubcard : Option ObjId := none
   /-- If present, the required permanent destruction is a Cure of this opponent's Disease. -/
   cureController : Option PlayerId := none
   /-- Destination of an additional card reserved from the payer's hand. -/
