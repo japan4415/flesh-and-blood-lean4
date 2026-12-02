@@ -536,8 +536,35 @@ def EVO_248_R : CardDef :=
       targets := [{ kind := .anyPermanent, filter := { subtypes := [.angel, .ally] } }]
       body := .prim (.destroy (.slot 0)) }) with status := .full }
 
+/-- Activate a reusable Item by moving it to the bottom of its owner's deck. -/
+def bottomDeckItem (base : CardDef) (speed : ActivationSpeed) (body : Effect) : CardDef :=
+  WTR.draftCard base [.activated speed false {} [{ cost := .putSelfOnDeckBottom }] none false { body }]
+
+/-- Fuel Injector converts the installed Item into a single resource at instant speed. -/
+def EVO_075_B : CardDef :=
+  { bottomDeckItem EVO_075_B_meta .instant (.prim (.gainResource .controller (.const 1)))
+    with status := .full }
+
+/-- Medkit spends an action and the installed Item to gain 2 life. -/
+def EVO_076_B : CardDef :=
+  { bottomDeckItem EVO_076_B_meta .action (.prim (.gainLife .controller (.const 2)))
+    with status := .full }
+
+/-- Steam Canister moves to deck bottom and places a counter on a controlled Crank Item. -/
+def EVO_077_B : CardDef :=
+  let item : CardFilter := { subtypes := [.item], keywords := [.crank] }
+  { bottomDeckItem EVO_077_B_meta .instant (.prim (.addCounterToControlledPermanent item .steam 1 false))
+    with status := .full }
+
+/-- Phantasmal Tidemaw grows each time a controlled Illusionist card is destroyed. -/
+def EVO_244_B : CardDef :=
+  let illusionist : CardFilter := { supertypes := [.class_ .illusionist] }
+  { WTR.draftCard EVO_244_B_meta [.triggered (.onControlledDestroyed [illusionist]) false none none {
+      body := .prim (.addCounter .self_ .plusOnePower (.const 1)) }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_075_B, EVO_076_B, EVO_077_B, EVO_244_B,
   EVO_144_Y, EVO_150_R, EVO_151_Y, EVO_152_B, EVO_239_B, EVO_242_B, EVO_248_R,
   EVO_101_R, EVO_102_R, EVO_103_Y, EVO_104_B, EVO_108_R, EVO_109_Y,
   EVO_110_B, EVO_126_R, EVO_127_Y, EVO_128_B, EVO_129_R, EVO_130_Y,

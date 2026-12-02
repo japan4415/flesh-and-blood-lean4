@@ -4182,6 +4182,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let canReserveHand := handDestination.isNone || (!(s.zone (.player p .hand)).isEmpty &&
       (!bottomHand || speed == .action || (origin == .combatChain && sourceAttacks)))
     let destroy := bottomHand || extra == [{ cost := .destroySelf }]
+    let bottomSource := extra == [{ cost := .putSelfOnDeckBottom }] &&
+      origin.isArena && obj.kind.isCard && (s.baseCardDefOf? source).any CardDef.isDeckCard
     let removeCounters := match extra with
       | [{ cost := .removeCounters kind n, optional := false, cond := none }] => some (kind, n)
       | _ => none
@@ -4216,7 +4218,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
         !tap.all (canPayTapCost s p) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
-          destroy || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
+          destroy || bottomSource || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome || createToken.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
@@ -4249,10 +4251,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
-      cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+      cost, destroy, bottomSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
       discardHandCost, banishSoulCost))
-  let (speed, tracksUsage, extraBowUse, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, removeCounters, arsenalCard,
+    bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
     discardHandCost, banishSoulCost) := terms
   let isAction := speed == .action
@@ -4267,7 +4270,8 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, tracksTurnUsage := tracksUsage, extraBowUse,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource,
+        tracksTurnUsage := tracksUsage, extraBowUse,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
@@ -4356,7 +4360,7 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
       let (paid, events) := payHandSource s p payment.source payment.banishHandSource
       if events.isEmpty then none else some (queueRuleEventTriggers paid events (before := some s), events)
     | _ =>
-      if !payment.destroySource then
+      if !payment.destroySource && !payment.bottomSource then
         match payment.removeCounters with
         | none =>
           match payment.addCounters with
@@ -4371,10 +4375,12 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
             some (queueRuleEventTriggers paid events, events)
           else none
       else
-        let graveyard := Zone.player payment.owner .graveyard
-        let (paid, spent) ← moveRuleObj s payment.source graveyard .top false
-        let destroyed := if paid.locate spent == some graveyard then [Event.destroyed payment.source] else []
-        let events := ruleMoveEvents s payment.source spent payment.origin graveyard ++ destroyed
+        let destination := Zone.player payment.owner (if payment.bottomSource then .deck else .graveyard)
+        let position := if payment.bottomSource then Pos.bottom else .top
+        let (paid, spent) ← moveRuleObj s payment.source destination position payment.bottomSource
+        let destroyed := if !payment.bottomSource && paid.locate spent == some destination then
+          [Event.destroyed payment.source] else []
+        let events := ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
         some (queueArenaDepartures s paid events, events)
 
 /-- Pay the declared effect costs atomically, including a required tap (CR 5.2.2b, 8.5.55). -/
