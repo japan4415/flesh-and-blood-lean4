@@ -1972,7 +1972,12 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
               | some res =>
                 have moved := moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
-                have crank := settleCardCrank_inv moved.wf moved.ownerOk info.controller res.2 _
+                let isPermanent := match s1.cardDefOf? layerId with
+                  | some card => card.front.hasSubtype .aura || card.front.hasSubtype .item ||
+                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally
+                  | none => false
+                let payCrank := isPermanent && info.crankOnEntry
+                have crank := settleCardCrank_inv moved.wf moved.ownerOk info.controller res.2 payCrank
                 obtain ⟨w, o, p, c, r⟩ := crank
                 exact moved.trans ⟨w, o, GameState.RollbackOk.preserve moved.rollbackOk c r p, p, c⟩
       · exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk

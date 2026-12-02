@@ -1422,7 +1422,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               | none => exact ⟨rfl, rfl, rfl⟩
               | some res =>
                 obtain ⟨mt, mn, mr⟩ := moveObj_turn_tournament_result hm
-                obtain ⟨ct, cn, cr⟩ := settleCardCrank_ttr res.1 info.controller res.2 _
+                let isPermanent := match s1.cardDefOf? layerId with
+                  | some card => card.front.hasSubtype .aura || card.front.hasSubtype .item ||
+                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally
+                  | none => false
+                let payCrank := isPermanent && info.crankOnEntry
+                obtain ⟨ct, cn, cr⟩ := settleCardCrank_ttr res.1 info.controller res.2 payCrank
                 exact ⟨ct.trans mt, cn.trans mn, cr.trans mr⟩
       · exact ⟨rfl, rfl, rfl⟩
     let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
