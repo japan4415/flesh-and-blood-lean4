@@ -312,13 +312,14 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
-  | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower => true
+  | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower
+  | .forbidResponsesUnlessDefendedByEqualPower => true
   | .grantTrigger _ cond body targets =>
     let slots := if targets.isEmpty then numSlots else targets.length
     targets.all (TargetSpec.wfBool slots) &&
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
-  | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _
+  | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _ => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots

@@ -119,24 +119,17 @@ private def genesisScenario (light illusionist accept hasCard : Bool) : Option B
 #guard genesisScenario true true false true == some true
 #guard genesisScenario true true true false == some true
 
--- MON011 changes the effective power of opposing attack action cards only
--- while attacking or defending. Supply that aura scope to the layer evaluator.
-private def applyParable (s : GameState) (source : ObjId) (controller : PlayerId)
-    (link : ChainLink) : GameState :=
-  let targets := (link.attack.toList ++ link.defending).filter fun id =>
-    (s.characteristics id).any fun card =>
-      card.controller != controller && card.types.contains .action && card.subtypes.contains .attack
-  let debuff : ContinuousEffect :=
-    { id := s.nextTimestamp, source, controller, target := .objects targets, op := .subPower 1
-      duration := .whileSourceInArena, timestamp := ⟨s.nextTimestamp⟩ }
-  { s with activeEffects := debuff :: s.activeEffects, nextTimestamp := s.nextTimestamp + 1 }
-
+-- MON011 reduces opposing attack action power only during combat participation.
 private def parableScenario (controller : PlayerId) : Option Bool := do
   let friendly := controller == payer
-  let permanent := aura "simulation-power-reducing-aura" 4
+  let permanent := FabCards.MON.MON_011_Y
   let strike := attack "simulation-power-reduction-attack" 7 true (if friendly then [.phantasm] else [])
   let block := attack "simulation-power-reduction-block" 6 false
-  let (installed, source) ← placeCard (table [permanent, strike, block]) controller .permanent permanent
+  let base := (table [permanent, strike, block]).setPool payer { resources := 5, actionPoints := 1 }
+  let (withAura, spell) ← placeInHand base controller permanent
+  let priority ← if friendly then some withAura else runActions withAura [⟨.player payer, .pass⟩]
+  let installed ← runActions priority (play controller spell :: (if friendly then passBoth else passBoth.reverse))
+  let [source] ← some (installed.zone (.player controller .permanent)) | none
   let (holding, attacker) ← placeInHand installed payer strike
   let (ready, defender) ← placeInHand holding opponent block
   let defending ← if friendly then beginAttack ready attacker else
@@ -144,15 +137,15 @@ private def parableScenario (controller : PlayerId) : Option Bool := do
   let blocked ← runActions defending [⟨.player opponent, .defendCard defender⟩]
   let link ← blocked.combat.bind CombatChain.activeLink?
   let [blocker] ← some link.defending | none
-  let adjusted := applyParable blocked source controller link
-  let defenderView ← adjusted.characteristics blocker
-  let hit ← dealCombat adjusted
+  let defenderView ← blocked.characteristics blocker
+  let hit ← dealCombat blocked
   let closed := (closeCombatChainStep hit).1
   let [spentBlocker] ← some (closed.zone (.player opponent .graveyard)) | none
   return (ready.characteristics defender).bind (·.power) == some 6 &&
     defenderView.power == some (if friendly then 5 else 6) && defenderView.basePower == some 6 &&
-    defenderView.defense == some 2 && linkAttackPower adjusted link == (if friendly then 7 else 6) &&
-    !phantasmTriggered adjusted link && hit.lifeOf opponent == (if friendly then 15 else 16) &&
+    (installed.characteristics source).any (·.keywords.contains .spectra) &&
+    defenderView.defense == some 2 && linkAttackPower blocked link == (if friendly then 7 else 6) &&
+    !phantasmTriggered blocked link && hit.lifeOf opponent == (if friendly then 15 else 16) &&
     (closed.characteristics spentBlocker).bind (·.power) == some 6 && closed.combat.isNone
 
 #guard parableScenario payer == some true

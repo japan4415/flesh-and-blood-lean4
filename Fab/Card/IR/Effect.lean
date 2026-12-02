@@ -263,6 +263,8 @@ inductive ExtraCost where
   | createToken (token : CardId)
   /-- Reveal a card from hand matching `f` (Demolition Crew, Flock of the Feather Walkers). -/
   | revealHandCard (f : CardFilter)
+  /-- Reveal matching hand cards whose combined power meets the given threshold. -/
+  | revealHandCardsForPower (filter : CardFilter) (minimum : Nat)
   /-- Reveal the hand cards chosen for a multi-talent Fusion (CR 8.3.17). -/
   | fusion (requirement : FusionRequirement)
   /-- An optional one-talent Fusion that reveals exactly one card (CR 8.3.17). -/
@@ -972,6 +974,8 @@ inductive ContinuousMod where
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Gain Go Again unless a defending card's power equals or exceeds this attack's. -/
   | goAgainUnlessDefendedByEqualPower
+  /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
+  | forbidResponsesUnlessDefendedByEqualPower
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
   | definePower (value : PropertyValue)
   /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/
@@ -984,6 +988,8 @@ inductive ContinuousMod where
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
   /-- Change the power of matching cards while they defend this attack. -/
   | modifyMatchingDefendersPower (filter : CardFilter) (delta : Int)
+  /-- Change matching opposing cards' power while they are attacking or defending. -/
+  | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/

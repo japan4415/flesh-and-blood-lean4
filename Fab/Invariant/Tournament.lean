@@ -2047,9 +2047,14 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
           · split at h
             · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
               rw [← heq]
-              exact finishBanishPlayPayment_ttr s _ _ _ _
-            · cases h
-              exact confirmShuffleCards_ttr s _ _ _ _ _
+              unfold finishPowerRevealPayment
+              exact finishPaidPlay_ttr _ _ _ _ _ _
+            · split at h
+              · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                rw [← heq]
+                exact finishBanishPlayPayment_ttr s _ _ _ _
+              · cases h
+                exact confirmShuffleCards_ttr s _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick

@@ -353,6 +353,11 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkPowerAgainstHeroTalent s link)
 
+/-- Whether a card still defending this attack has at least the specified power. -/
+def linkHasDefenderWithPowerAtLeast (s : GameState) (link : ChainLink) (power : Nat) : Bool :=
+  link.defending.any fun id => (s.zone .combatChain).contains id &&
+    (objEffectivePower s id).any (fun defender => decide (power ≤ clampNonNeg defender))
+
 /-- Test Go Again that depends on the attack and its live defenders' power (CR 6.3.3). -/
 def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=
   link.attack.any fun id =>
@@ -360,9 +365,7 @@ def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit
       | .static_ none .self_ .goAgainUnlessDefendedByEqualPower => true
       | _ => false) &&
     !attackCannotGainGoAgain s link &&
-    let value := power ()
-    !link.defending.any (fun defender => (s.zone .combatChain).contains defender &&
-      (objEffectivePower s defender).any (fun defendingPower => decide (value ≤ clampNonNeg defendingPower)))
+    !linkHasDefenderWithPowerAtLeast s link (power ())
 
 /-- Check a keyword of the live attack or of its last known information (CR 3.5.4b, 6.3.2). -/
 def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
@@ -375,6 +378,16 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
   if linkPowerConditionalGoAgain s link (fun _ => before) && !linkHasKeywordBeforePowerComparison s link .goAgain then
     linkAttackPowerWithGoAgain s link true
   else before
+
+/-- An attack on an open link can restrict responses by that link's original defending hero. -/
+def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=
+  s.combat.any fun chain => chain.links.any fun link =>
+    link.defender == player && link.attack.any (fun source =>
+      (s.zone .combatChain).contains source &&
+      (activeAttackPrintedAbilities s source ++ link.grantedAbilities).any (fun
+        | .static_ none .self_ .forbidResponsesUnlessDefendedByEqualPower => true
+        | _ => false)) &&
+      !linkHasDefenderWithPowerAtLeast s link (linkAttackPower s link)
 
 /-- Preserve available Go Again when an effect moves the attack off its link (CR 3.5.4b). -/
 def combatWithDepartingAttackGoAgain (before after : GameState) (events : List Event) : Option CombatChain :=

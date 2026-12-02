@@ -648,6 +648,17 @@ private theorem finishFusionPayment_preserves {s : GameState} (hwf : s.WF) (hok 
   exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
     p fusion.layer fusion.fromArsenal fusion.modeIndex rest)
 
+private theorem finishPowerRevealPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (p : PlayerId) (payment : PowerRevealSelection) (selected : List ObjId)
+    (rest : List Frame) : StepPreserves s (finishPowerRevealPayment s p payment selected rest).1 := by
+  let info := s.layerMeta.getD payment.layer.n { controller := p }
+  let paid := { info with additionalCostPaid := true, optionalPowerRevealCost := none }
+  let records := { s with layerMeta := s.layerMeta.insert payment.layer.n paid }
+  change StepPreserves s (finishPaidPlay records p payment.layer payment.fromArsenal payment.modeIndex rest)
+  have recorded : StepPreserves s records := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+  exact recorded.trans (finishPaidPlay_preserves_board recorded.wf recorded.ownerOk
+    p payment.layer payment.fromArsenal payment.modeIndex rest)
+
 private theorem finishBanishPlayPayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (p : PlayerId) (payment : BanishPlaySelection) (selected : List ObjId)
     (rest : List Frame) : StepPreserves s (finishBanishPlayPayment s p payment selected rest).1 := by
@@ -1165,9 +1176,13 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
           · split at h
             · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
               rw [← heq]
-              exact finishBanishPlayPayment_preserves hwf hok hrb _ _ _ _
-            · cases h
-              exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
+              exact finishPowerRevealPayment_preserves hwf hok hrb _ _ _ _
+            · split at h
+              · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                rw [← heq]
+                exact finishBanishPlayPayment_preserves hwf hok hrb _ _ _ _
+              · cases h
+                exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
@@ -3122,7 +3137,11 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       cases choice with
       | none =>
         simp only [hchoice, ↓reduceIte]
-        split <;> first | rfl | split <;> rfl
+        split
+        · rfl
+        · split
+          · rfl
+          · split <;> rfl
       | some id => simp [hchoice]
     | chooseOpt p _ others _ _ =>
       cases actor with

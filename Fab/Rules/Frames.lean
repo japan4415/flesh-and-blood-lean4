@@ -295,6 +295,13 @@ def fusionMaterials (s : GameState) (p : PlayerId) (requirement : FusionRequirem
       let tags := (requirement.talents.eraseDups).filter fun tag => face.supertypes.contains (.talent tag)
       if tags.isEmpty then none else some (id, tags)
 
+/-- Eligible hand cards with live power for a reveal cost, ignoring a possible pitch. -/
+def powerRevealMaterials (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (excluded : Option ObjId := none) : List (ObjId × Nat) :=
+  (s.zone (.player p .hand)).filterMap fun id => do
+    if excluded == some id || !(s.objectFace? id).any (cardFaceMatches filter) then none
+    else (s.characteristics id).map fun card => (id, (card.power.getD 0).toNat)
+
 /-- Mandatory random banishment that is paid after the card's asset-costs (CR 5.1.7, 5.1.8). -/
 def randomBanishPlayCost? (card : CardDef) : Option (Nat × Bool) :=
   match card.front.playEffect with
@@ -339,6 +346,8 @@ def canPitchPaymentCard (s : GameState) (p : PlayerId) (layerId id : ObjId) : Bo
       (s.cardDefOf? layerId).all (canReserveRandomBanishCost s p id) &&
       (s.fusionRequirementForPlay layerId).all
         (fun wanted => wanted.canComplete [] (fusionMaterials s p wanted (some id))) &&
+      (s.optionalPowerRevealForPlay layerId).all (fun (filter, minimum) =>
+        decide (minimum ≤ availableRevealPower (powerRevealMaterials s p filter (some id)))) &&
       (s.optionalRevealForPlay layerId).all (fun filter =>
         (s.zone (.player p .hand)).any fun remaining =>
           remaining != id && (s.objectFace? remaining).any (cardFaceMatches filter)) &&
@@ -620,12 +629,14 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         else (s.characteristics id).bind (·.basePower)
       let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
         basePower.any (s.prohibitsAttackActionPower p)
+      let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
+          (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
-          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower ||
+          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedResponse ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
@@ -1081,6 +1092,10 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
     else .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost .putHandCardOnDeckTop
   | some { extraCosts := [{ cost := .revealHandCard filter, optional := true, cond := none }], .. } =>
     revealPaymentFrame s p layerId fromArsenal modeIdx cost filter
+  | some { extraCosts := [{ cost := .revealHandCardsForPower filter minimum, optional := true, cond := none }], .. } =>
+    if minimum ≤ availableRevealPower (powerRevealMaterials s p filter) then
+      .chooseOptionalPlayCost p layerId fromArsenal modeIdx cost (.revealHandPower filter minimum)
+    else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .singleFusion talent, optional := true, cond := none }], .. } =>
     revealPaymentFrame s p layerId fromArsenal modeIdx cost { supertypes := [.talent talent] }
   | some { extraCosts := [{ cost := .fusion requirement, optional := true, cond := none }], .. } =>
@@ -3431,6 +3446,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
   | some .tookDamageThisTurn => s.tookDamage p
   | some .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains p
+  | some .sourceAttacking => s.isSourceAttacking source
   | some .sourceDefending => s.isSourceDefending source
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
@@ -3522,7 +3538,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         s.phase == .actionPhase && s.active == some p &&
           (s.combat.isNone || (allyAttack && canContinue)) &&
           (s.zone .stack).isEmpty && s.canTakeAction p
-      | .instant => true
+      | .instant => !combatResponseRestricted s p
       | .attackReaction =>
         s.combat.any fun cc => cc.step == .reaction && cc.activeLink?.any (fun link => link.attacker == p)
       | _ => false
@@ -3879,6 +3895,18 @@ def fusionPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArse
         shuffleAfter := false, searchesDeck := false, fusion := some fuse }
     some (.chooseShuffleCards p requirement.talents.eraseDups.length candidates [] false (some selection))
 
+/-- Open the player's combined-power reveal once the asset costs have been paid. -/
+def powerRevealPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fromArsenal : Bool)
+    (modeIndex : Option Nat) (filter : CardFilter) (minimum : Nat) : Option Frame :=
+  let materials := powerRevealMaterials s p filter
+  let payment : PowerRevealSelection := { layer, fromArsenal, modeIndex, minimum, materials }
+  let candidates := materials.map Prod.fst
+  if availableRevealPower materials < minimum then none else
+    let selection : DeckSearchChoice :=
+      { destination := .player p .hand, reveal := true, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, powerReveal := some payment }
+    some (.chooseShuffleCards p candidates.length candidates [] false (some selection))
+
 /-- Open a required banishment selection after paying the asset portion of the cost. -/
 def banishPaymentFrame? (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : Option Frame :=
   let candidates := s.zone (.player p payment.source)
@@ -3894,6 +3922,8 @@ def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromAr
     (modeIndex : Option Nat) : Option (Option Frame) :=
   if let some requirement := s.fusionRequirementForPlay layer then
     some (fusionPaymentFrame? s p layer fromArsenal modeIndex requirement)
+  else if let some (filter, minimum) := s.optionalPowerRevealForPlay layer then
+    some (powerRevealPaymentFrame? s p layer fromArsenal modeIndex filter minimum)
   else if s.handBanishAlternativeForPlay layer then
     some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand⟩)
   else if let some (fromSoul, count) := (s.cardDefOf? layer).bind selectedBanishPlayCost? then
@@ -3911,6 +3941,16 @@ def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection
   let events := selected.reverse.filterMap fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
   (finishPaidPlay records p fusion.layer fusion.fromArsenal fusion.modeIndex rest, events)
+
+/-- Reveal the paid cards publicly without moving them, and announce the paid layer. -/
+def finishPowerRevealPayment (s : GameState) (p : PlayerId) (payment : PowerRevealSelection)
+    (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
+  let info := s.layerMeta.getD payment.layer.n { controller := p }
+  let paid := { info with additionalCostPaid := true, optionalPowerRevealCost := none }
+  let records := { s with layerMeta := s.layerMeta.insert payment.layer.n paid }
+  let events := selected.reverse.filterMap fun id =>
+    (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)
+  (finishPaidPlay records p payment.layer payment.fromArsenal payment.modeIndex rest, events)
 
 /-- Record the public face of each card actually banished to pay this layer's cost. -/
 def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event)
@@ -4576,7 +4616,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             { modifiedCardPlayCost s p card n (d + 1) (fromBanished := info.fromBanished) with
               actionPoints := cost.actionPoints }
           | _, _ => { cost with resources := cost.resources + n }
-        | .boost _ | .charge | .revealFromHand _ | .fusion _ | .discardFromHand _ | .banishFromHand _
+        | .boost _ | .charge | .revealFromHand _ | .revealHandPower _ _ | .fusion _ | .discardFromHand _ | .banishFromHand _
         | .putHandCardOnDeckTop => cost
         | .handCardInsteadOfResources adjusted | .banishHandInsteadOfResources adjusted | .runeGate adjusted
         | .permanentsInsteadOfResources adjusted _ _ _ => if accept then adjusted else cost
@@ -4585,6 +4625,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | .boost _ => { info with boostsChosen := info.boostsChosen + if accept then 1 else 0 }
         | .charge => { info with chargeChosen := accept }
         | .revealFromHand filter => { info with optionalRevealCost := if accept then some filter else none }
+        | .revealHandPower filter minimum =>
+          { info with optionalPowerRevealCost := if accept then some (filter, minimum) else none }
         | .discardFromHand filter => { info with optionalDiscardCost := if accept then some filter else none }
         | .banishFromHand filter => { info with optionalBanishCost := if accept then some filter else none }
         | .putHandCardOnDeckTop => { info with payTopDeckAdditionalCost := accept }
@@ -4744,9 +4786,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           match search.bind (·.fusion) with
           | some fusion => some (finishFusionPayment s p fusion selected rest)
           | none =>
-            match search.bind (·.banishPayment) with
-            | some payment => some (finishBanishPlayPayment s p payment selected rest)
-            | none => some (confirmShuffleCards s p selected drawSame search rest)
+            match search.bind (·.powerReveal) with
+            | some payment => some (finishPowerRevealPayment s p payment selected rest)
+            | none =>
+              match search.bind (·.banishPayment) with
+              | some payment => some (finishBanishPlayPayment s p payment selected rest)
+              | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>
