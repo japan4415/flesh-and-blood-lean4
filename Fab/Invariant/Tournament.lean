@@ -1636,8 +1636,8 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
           | some res =>
             obtain ⟨s1, es1⟩ := res
             rw [hm] at h
-            exact advance_preserves_timeLimit n (s := recordCombatStatGain s s1 es1)
-              (microStep_preserves_timeLimit hb hm) h
+            have hb1 : TimeLimitBounded deadline s1 := microStep_preserves_timeLimit hb hm
+            exact advance_preserves_timeLimit n (s := recordCombatStatGain s s1 es1) hb1 h
         · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
