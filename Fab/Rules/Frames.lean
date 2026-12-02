@@ -2617,6 +2617,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let observed := consumeSuppressedTriggerUses observed suppressed (events.flatMap hitTriggers)
   let reveals := compoundRevealTriggers prior events
   let draws := compoundDrawTriggers prior events drawFromActionCard
+  let arsenalFaceUp (owner : PlayerId) (id : ObjId) :=
+    if (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (!·.abilitiesLost) then
+      let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+      matchingCardTriggers s id owner false abilities fun trigger cond =>
+        trigger == .onArsenalFaceUp && cond.all (evalCondition s owner id false)
+    else []
   let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
@@ -2658,12 +2664,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false))
       | none => []
     | .moved _ id _ (.player owner .arsenal) =>
-      if (s.obj? id).any (fun card => !card.faceDown) &&
-          (s.characteristics id).any (fun chars => !chars.abilitiesLost) then
-        let abilities := ((s.objectFace? id).map (·.abilities)).getD []
-        matchingCardTriggers s id owner false abilities fun trigger cond =>
-          trigger == .onArsenalFaceUp &&
-            (cond.map (evalCondition s owner id false)).getD true
+      arsenalFaceUp owner id
+    | .madePublic owner id _ =>
+      if prior.locate id == some (.player owner .arsenal) && (prior.obj? id).any (·.faceDown) then
+        arsenalFaceUp owner id
       else []
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
@@ -2820,6 +2824,8 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         { trigger with effect := .prim (.banishAttackAndDefendingCards (some link.linkId)) }
       | .prim (.destroyHitLinkDefenders none) =>
         { trigger with effect := .prim (.destroyHitLinkDefenders (some link.linkId)) }
+      | .prim (.banishTopAndLinkDefender none none none) =>
+        { trigger with effect := .prim (.banishTopAndLinkDefender (some link.defender) (some link.linkId)) }
       | .prim (.sharpen .currentAttack) =>
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }

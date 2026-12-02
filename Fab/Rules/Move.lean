@@ -113,7 +113,10 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
     if src = dst ∨ ¬ dst.Valid s.playerCount then none
     else if Zone.crosses src dst then
       let id' : ObjId := ⟨s.nextId⟩
-      let entry := if dst.isArena then arenaEntryCounters s id o.owner else []
+      let controller := match dst with
+        | .player player .permanent => player
+        | _ => o.owner
+      let entry := if dst.isArena then arenaEntryCounters s id controller else []
       let aim := o.counterCount .aim
       -- A face-up layer keeps its counters when it becomes an arena object (CR 3.0.9).
       let inherited : List (CounterKind × Nat) :=
@@ -124,7 +127,8 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         else if (dst == .stack || dst.isArena) && aim > 0 then [(.aim, aim)]
         else []
       let counters := inherited ++ entry
-      let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters counters
+      let reset := o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown
+      let o' := { reset with controller }.withEntryCounters counters
       let banishedThisTurn := match dst with
         | .player player .banished =>
           if o.kind.isCard then

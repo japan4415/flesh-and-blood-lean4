@@ -124,6 +124,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .bottomGraveyardCardForEachOtherHero _ => true
   | .banishAllDefendingCards | .banishTopForAttackPower => true
   | .banishAttackAndDefendingCards link | .destroyHitLinkDefenders link => link.isNone
+  | .banishTopAndLinkDefender hero link selected => hero.isNone && link.isNone && selected.isNone
   | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck
   | .createTokenForChosenOpponent _ | .equipWeaponTokens _ _ => true
   | .chooseOpposingTokens tokens _ => !tokens.isEmpty
@@ -179,6 +180,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
   | .finishTokenEntry _ _ _ _ _ => false
   | .declareCardCrank _ | .putCrankPermanent _ _ _ _ => false
+  | .acquireBanishedItem _ => true
+  | .exposeArsenalDefenseReaction selected => selected.isNone
   | .privateCardMove _ => true
   | .revealDeckTopForDefense _ amount => decide (0 < amount)
   | .revealDeckTopOrBottom p _ => p.wfBool numSlots

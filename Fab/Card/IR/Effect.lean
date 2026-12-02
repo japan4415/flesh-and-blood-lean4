@@ -1057,6 +1057,9 @@ inductive Prim where
   | banishAllDefendingCards
   /-- Destroy cards still defending the combat link that caused this hit. -/
   | destroyHitLinkDefenders (link : Option LinkId := none)
+  /-- Banish the hit hero's top card and a chosen defender on the same link. -/
+  | banishTopAndLinkDefender (hero : Option PlayerId := none) (link : Option LinkId := none)
+      (selected : Option ObjId := none)
   /-- Banish the controller's top card and give the source attack its banished card's base power. -/
   | banishTopForAttackPower
   /-- Create the named token for each living hero, optionally skipping the controller. -/
@@ -1115,6 +1118,10 @@ inductive Prim where
   /-- Complete or ask for Crank before a card is put into the arena by an effect. -/
   | putCrankPermanent (card : ObjId) (recipient : PlayerId) (extraCounter : Option CounterKind)
       (pay : Option Bool := none)
+  /-- The controller may take a matching face-up item from any banished zone. -/
+  | acquireBanishedItem (filter : CardFilter)
+  /-- Turn a chosen face-down arsenal card face up and destroy it if it is a defense reaction. -/
+  | exposeArsenalDefenseReaction (selected : Option ObjId := none)
   /-- Choose a private card for a printed arsenal or hand exchange (CR 8.5.15). -/
   | privateCardMove (mode : PrivateCardMove)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
