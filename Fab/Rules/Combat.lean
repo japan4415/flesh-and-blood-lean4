@@ -1587,6 +1587,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     weaponAttackersThisTurn := if lki.types.contains .weapon then
       insertUnique attacker s2.weaponAttackersThisTurn else s2.weaponAttackersThisTurn
     weaponAttacksThisTurn := weaponHistory.toList ++ s2.weaponAttacksThisTurn
+    weaponSourcesAttackedThisTurn := if weaponAttack.isSome then srcWeapon?.toList ++ s2.weaponSourcesAttackedThisTurn
+      else s2.weaponSourcesAttackedThisTurn
     attackCardAttackersThisTurn := if srcWeapon?.isNone && lki.types.contains .action &&
         lki.subtypes.contains .attack then
       insertUnique attacker s2.attackCardAttackersThisTurn else s2.attackCardAttackersThisTurn

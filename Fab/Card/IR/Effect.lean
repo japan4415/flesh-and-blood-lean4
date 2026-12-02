@@ -226,6 +226,8 @@ inductive Trigger where
   | onWeaponAttackHit
   /-- An attack of the given subtype controlled by the ability's controller hit. -/
   | onAttackHitWithSubtype (subtype : Subtype)
+  /-- A matching weapon attack gains the indicated keyword. -/
+  | onWeaponAttackGainsKeyword (filter : CardFilter) (keyword : KeywordInst)
   /-- When you play an attack action card or activate a weapon attack (Quicken). -/
   | onPlayAttackOrWeapon
   /-- When the controller plays an attack action card. -/

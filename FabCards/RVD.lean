@@ -122,8 +122,23 @@ def DVR_007 : CardDef :=
         MON.creditMentorLessons (.const 1) 2 { nameIn := ["Glistening Steelblade"] } ] } ]
     with status := .full }
 
+/-- Dorinthea can attack with Resplendent again after its first Go Again gain each turn. -/
+def DVR_001 : CardDef :=
+  let resplendent : CardFilter := { CardFilter.weaponAttack with nameIn := ["Dawnblade, Resplendent"] }
+  { WTR.draftCard DVR_001_meta [
+    .triggered (.onWeaponAttackGainsKeyword resplendent .goAgain) true none none {
+      body := .grant .triggerAttackSource .additionalWeaponAttack .thisTurn } ] with status := .full }
+
+/-- Resplendent earns power when it attacks for the second time that turn. -/
+def DVR_002 : CardDef :=
+  { WTR.draftCard DVR_002_meta [
+    WTR.weaponAttackAbility 1,
+    .triggered .onAttack false none (some (.sourceWeaponAttackCount 2)) {
+      body := .grant .self_ (.addPower (.const 1)) .thisTurn } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DVR_001, DVR_002,
   RVD_013_R, DVR_008_Y, DVR_014_R, DVR_023_B,
   RVD_007, DVR_007,
   RVD_009_R,
