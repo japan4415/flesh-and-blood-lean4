@@ -79,6 +79,41 @@ def plunge (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onHit false none none {
     body := .grant (.nextAttack dagger) (.addPower (.const 1)) .thisTurn }]
 
+/-- A turn-long bonus on the controller's dagger weapons. -/
+def daggerTurnPower : Effect :=
+  .grant (.allMatching .controller { types := [.weapon], subtypes := [.dagger] }) (.addPower (.const 1)) .thisTurn
+
+/-- Blade Cuff trades the equipment for a turn-long dagger bonus. -/
+def OUT_141 : CardDef :=
+  { WTR.draftCard OUT_141_meta [
+    .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .destroySelf }]
+      none true { body := daggerTurnPower }] with status := .full }
+
+/-- Stab Wound counts each dagger hit on this chain, including individual flicks. -/
+def OUT_142_B : CardDef :=
+  { WTR.draftCard OUT_142_B_meta [.triggered .onHitHero false none none {
+    body := .prim (.loseLife .defendingHero (.weaponHitsOnChain .dagger)) }] with status := .full }
+
+/-- Knives Out strengthens daggers even if the current attack has a different source. -/
+def OUT_144_B : CardDef :=
+  { WTR.draftCard OUT_144_B_meta [] (some { body := daggerTurnPower }) with status := .full }
+
+/-- Short and Sharp declares one of two distinct attack targets. -/
+def shortAndSharp (base : CardDef) (power : Int) : CardDef :=
+  let bonus := Effect.grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink
+  WTR.draftCard base [] (some { modes := [
+    { targets := [{ kind := .weaponAttack, filter := { subtypes := [.dagger] } }], body := bonus },
+    { targets := [{ kind := .attackAction, filter := { maxPower := some 2 } }], body := bonus }] })
+
+/-- Short and Sharp, red. -/
+def OUT_154_R : CardDef := { shortAndSharp OUT_154_R_meta 3 with status := .full }
+
+/-- Short and Sharp, yellow. -/
+def OUT_155_Y : CardDef := { shortAndSharp OUT_155_Y_meta 2 with status := .full }
+
+/-- Short and Sharp, blue. -/
+def OUT_156_B : CardDef := { shortAndSharp OUT_156_B_meta 1 with status := .full }
+
 /-- Plunge, red. -/
 def OUT_151_R : CardDef := { plunge OUT_151_R_meta with status := .full }
 
@@ -553,6 +588,7 @@ def overrides : List CardDef := [
   OUT_024_R, OUT_025_Y, OUT_026_B, OUT_036_R, OUT_037_Y, OUT_038_B, OUT_039_R, OUT_040_Y, OUT_041_B,
   OUT_015_R, OUT_016_Y, OUT_017_B, OUT_027_R, OUT_028_Y, OUT_029_B,
   OUT_042_R, OUT_043_Y, OUT_044_B, OUT_054_B, OUT_151_R, OUT_152_Y, OUT_153_B,
+  OUT_141, OUT_142_B, OUT_144_B, OUT_154_R, OUT_155_Y, OUT_156_B,
   OUT_112_R, OUT_113_R, OUT_114_R, OUT_165_R, OUT_166_Y, OUT_167_B,
   OUT_171_R, OUT_172_R, OUT_173_R, OUT_175, OUT_176, OUT_177, OUT_178,
   OUT_180, OUT_181, OUT_189_R, OUT_190_Y, OUT_191_B,

@@ -302,6 +302,8 @@ inductive NumExpr where
   | chainHits
   /-- Count attack links that hit on the open combat chain. -/
   | attackHitsOnChain
+  /-- Count hits by weapons of this subtype on the current chain, including flicked daggers. -/
+  | weaponHitsOnChain (subtype : Subtype)
   /-- Count the controller's weapon attacks that actually hit this turn. -/
   | weaponAttackHitsThisTurn
   /-- Paid Boost costs by the controller on this combat chain. -/
