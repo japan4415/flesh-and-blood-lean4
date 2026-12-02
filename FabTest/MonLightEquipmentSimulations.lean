@@ -105,43 +105,41 @@ private def glistenScenario (limit first second : Nat) : Option Bool := do
 
 -- MON075–MON077 use the opponent's current-turn banishment events while this
 -- card is defending, even if cards have already moved out of banished.
-private def beliefScenario (power : Int) (additional : Nat) : Option Bool := do
+private def beliefScenario (guard : CardDef) (additional : Nat) (opponentBanished : Bool) : Option Bool := do
   let attack := strike "simulation-testing-defense" 6 3
-  let base := strike "simulation-conditional-defense" power 2
-  let guard := { base with front := { base.front with cost := some { resources := 2, actionPoints := 1 } } }
+  let recipient := if opponentBanished then payer else opponent
   let (holding, id) ← placeInHand (table [attack, guard]) payer attack
   let (withGuard, defender) ← placeInHand holding opponent guard
+  let (withReserve, reserve) ← placeInHand withGuard opponent guard
   let (withCards, toBanish) ← (List.range (2 + additional)).foldlM (fun (state, ids) _ => do
-    let (s, next) ← placeCard state payer .graveyard attack
-    some (s, next :: ids)) (withGuard, [])
+    let (s, next) ← placeCard state recipient .graveyard attack
+    some (s, next :: ids)) (withReserve, [])
   let defending ← beginAttack withCards id
   let blocked ← runActions defending [⟨.player opponent, .defendCard defender⟩]
   let link ← activeLink blocked
-  let [defendingId] ← some link.defending | none
   let (banished, events) ← toBanish.foldlM (fun (state, history) selected => do
     let (moved, _, logged) ← banishOne state selected true
     some (moved, history ++ logged)) (blocked, [])
-  let first ← (banished.zone (.player payer .banished)).head?
-  let (movedOut, _) ← moveRuleObj banished first (.player payer .graveyard) .top false
+  let first ← (banished.zone (.player recipient .banished)).head?
+  let (movedOut, _) ← moveRuleObj banished first (.player recipient .graveyard) .top false
   let count := events.countP fun
-    | .banished recipient _ _ _ => recipient == payer
+    | .banished player _ _ _ => player == recipient
     | _ => false
-  let adjusted := if count >= 3 then installEffect movedOut defendingId defendingId opponent (.addDefense 2) .thisChainLink
-    else movedOut
-  let damaged ← finishDamage adjusted
-  let defense := if additional == 0 then 2 else 4
+  let damaged ← finishDamage movedOut
+  let defense := if additional > 0 && opponentBanished then 4 else 2
   return objEffectiveDefense withCards defender == some 2 && linkTotalDefense blocked link == 2 &&
-    count == 2 + additional && (movedOut.zone (.player payer .banished)).length == count - 1 &&
-    linkTotalDefense adjusted link == defense && damaged.lifeOf opponent == 14 + Int.ofNat defense
+    count == 2 + additional && movedOut.cardsEnteredBanishedThisTurn.count recipient == count &&
+    (movedOut.zone (.player recipient .banished)).length == count - 1 &&
+    objEffectiveDefense movedOut reserve == some 2 &&
+    linkTotalDefense movedOut link == defense && damaged.lifeOf opponent == 14 + Int.ofNat defense
 
-#guard beliefScenario 5 1 == some true
-#guard beliefScenario 4 0 == some true
-#guard beliefScenario 3 2 == some true
+#guard [FabCards.MON.MON_075_R, FabCards.MON.MON_076_Y, FabCards.MON.MON_077_B].all fun card =>
+  [0, 1, 2].all fun additional => [true, false].all fun rival =>
+    beliefScenario card additional rival == some true
 
 -- MON084–MON086 announce the attacking or defending attack action before
 -- discounting the instant. Negative power is retained until combat reads it.
-private def beamScenario (loss : Nat) (shadow onDefense : Bool) : Option Bool := do
-  let spell := instant "simulation-shadow-discount-instant" 1
+private def beamScenario (spell : CardDef) (loss : Nat) (shadow onDefense : Bool) : Option Bool := do
   let attacker := strike "simulation-beam-attacking-card" 1 3 (shadow && !onDefense)
   let defender := strike "simulation-beam-defending-card" 1 1 (shadow && onDefense)
   let (withAttack, attackId) ← placeInHand (table [spell, attacker, defender]) payer attacker
@@ -153,26 +151,51 @@ private def beamScenario (loss : Nat) (shadow onDefense : Bool) : Option Bool :=
   let source ← link.attack
   let [guard] ← some link.defending | none
   let target := if onDefense then guard else source
-  let targetFace ← blocked.objectFace? target
-  let (onStack, _) ← applyFrame blocked (play payer spellId)
-  let .playPayCost player layer fromArsenal mode cost :: rest := onStack.pending | none
-  let discount := if targetFace.supertypes.contains (.talent .shadow) then 1 else 0
-  let payable := Frame.playPayCost player layer fromArsenal mode { cost with resources := cost.resources - discount }
-  let declaring := { onStack with pending := payable :: rest }
-  let paid ← ((advance 64 declaring []).toOption).map Prod.fst
+  let declaring ← runActions blocked [play payer spellId]
+  let choose (id : ObjId) : Action := ⟨.player payer, .pickObjectTarget id⟩
+  let (paid, events) ← (step 64 declaring (choose target)).toOption
+  let [layer] := paid.zone .stack | none
   let resolved ← runActions paid passBoth
-  let modified := installEffect resolved layer target payer (.subPower loss) .thisChainLink
-  let boosted := installEffect modified layer target payer (.addPower 3) .thisChainLink
-  return (paid.poolOf payer).resources == (if shadow then 6 else 5) &&
-    (modified.characteristics target).bind (·.power) == some (1 - Int.ofNat loss) &&
+  let boosted := installEffect resolved layer target payer (.addPower 3) .thisChainLink
+  return !canPlayCard ready payer spellId &&
+    (legalActions declaring).contains (choose source) && (legalActions declaring).contains (choose guard) &&
+    events.contains (.targetedCombatCard layer target) &&
+    (declaring.poolOf payer).resources == 6 && (paid.poolOf payer).resources == (if shadow then 6 else 5) &&
+    (resolved.characteristics target).bind (·.power) == some (1 - Int.ofNat loss) &&
     (boosted.characteristics target).bind (·.power) == some (4 - Int.ofNat loss) &&
-    linkTotalDefense modified link == 1 &&
-    linkAttackPower modified link == (if onDefense then 1 else 1 - loss) &&
+    linkTotalDefense resolved link == 1 &&
+    linkAttackPower resolved link == (if onDefense then 1 else 1 - loss) &&
     cardIn resolved payer .graveyard spell
 
-#guard beamScenario 3 true false == some true
-#guard beamScenario 2 false true == some true
-#guard beamScenario 1 true true == some true
+#guard [(FabCards.MON.MON_084_R, 3), (FabCards.MON.MON_085_Y, 2), (FabCards.MON.MON_086_B, 1)].all
+  fun (spell, loss) => [true, false].all fun shadow => [true, false].all fun defender =>
+    beamScenario spell loss shadow defender == some true
+
+-- An earlier attack still on the open combat chain remains a legal target.
+private def beamEarlierLinkScenario : Option Bool := do
+  let spell := FabCards.MON.MON_084_R
+  let base := strike "simulation-beam-earlier-link" 4 2 true
+  let first := { base with front := { base.front with keywords := [.goAgain] } }
+  let second := strike "simulation-beam-active-link" 2 2
+  let (withFirst, firstId) ← placeInHand (table [spell, first, second]) payer first
+  let (withSecond, secondId) ← placeInHand withFirst payer second
+  let (ready, spellId) ← placeInHand withSecond payer spell
+  let attacking ← beginAttack ready firstId
+  let earlier ← activeLink attacking
+  let previous ← earlier.attack
+  let damaged ← finishDamage attacking
+  let resolvedFirst ← runActions damaged passBoth
+  let next ← beginAttack resolvedFirst secondId
+  let active ← activeLink next
+  let reaction ← runActions next [⟨.player opponent, .defendDone⟩]
+  let declared ← runActions reaction [play payer spellId]
+  let target : Action := ⟨.player payer, .pickObjectTarget previous⟩
+  let resolved ← runActions declared (target :: passBoth)
+  return (legalActions declared).contains target &&
+    (resolved.characteristics previous).bind (·.power) == some 1 &&
+    linkAttackPower resolved active == 2 && (resolved.poolOf payer).resources == 6
+
+#guard beamEarlierLinkScenario == some true
 
 -- MON087 looks at the opposing hero's talent and the life totals on
 -- resolution. The damage bonus is independent from the caster's life total.

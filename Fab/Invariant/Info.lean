@@ -586,7 +586,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
-        GameState.isSourceAttacking, GameState.isSourceDefending]
+        GameState.isSourceAttacking, GameState.isSourceDefending, GameState.opposingBanishEntriesAtLeast, h.turnOrder]
     unfold GameState.conditionalSelfStaticEffects
     rw [h.visibleZones .combatChain rfl, h.combat, h.effectCostBanishedForCard,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
@@ -622,14 +622,14 @@ private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : Game
 
 /-- Legal reaction targets are independent of hidden zones. -/
 theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (card : CardDef) (modeIdx : Option Nat) :
-    hasRequiredAttackTarget s1 card modeIdx = hasRequiredAttackTarget s2 card modeIdx := by
-  simp only [hasRequiredAttackTarget, h.combat, h.matchingActiveAttack_eq]
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) (card : CardDef) (modeIdx : Option Nat) :
+    hasRequiredAttackTarget s1 player card modeIdx = hasRequiredAttackTarget s2 player card modeIdx := by
+  simp only [hasRequiredAttackTarget, attackTargetEnabled, h.chargedThisTurn, h.combat, h.matchingActiveAttack_eq]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPickCardMode`. -/
 theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (layerId : ObjId) (idx : Nat) :
-    canPickCardMode s1 layerId idx = canPickCardMode s2 layerId idx := by
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
+    canPickCardMode s1 player layerId idx = canPickCardMode s2 player layerId idx := by
   simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq]
 
 private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1219,10 +1219,10 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
               cases (defendingOptions s1 defender).2 <;>
                 cases (defendingOptions s2 defender).2 <;>
                 simp [List.filter_append, hne, hnil]
-          | chooseMode _ layerId _ _ _ =>
+          | chooseMode player layerId _ _ _ =>
             dsimp only
-            rw [show canPickCardMode s1 layerId = canPickCardMode s2 layerId from
-              funext (h.canPickCardMode_eq layerId)]
+            rw [show canPickCardMode s1 player layerId = canPickCardMode s2 player layerId from
+              funext (h.canPickCardMode_eq player layerId)]
           | choosePlayHero _ layerId _ _ _ =>
             dsimp only
             simp only [cardPlayHeroChoices, (h.cardDef_face layerId).1, h.turnOrder]

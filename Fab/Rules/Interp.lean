@@ -513,6 +513,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .hitWithWeaponThisChain subtype => s.combat.any (fun chain => chain.hitWithWeapon ctrl subtype)
   | .completedContractThisTurn => s.completedContractsThisTurn.contains ctrl
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
+  | .opposingBanishEntriesAtLeast minimum => s.opposingBanishEntriesAtLeast ctrl minimum
   | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
   | .createdTokenThisTurn card => s.tokensCreatedThisTurn.contains (ctrl, card)
@@ -608,8 +609,7 @@ def finishCreatedCard (s : GameState) (owner : PlayerId) (source id : ObjId)
       [{ base (.playTrackedCard id) (.addPower power) with id := next, timestamp := ⟨next⟩ }]
     let effects := grants ++ strength
     { s with
-      cardsEnteredBanishedThisTurn := if s.cardsEnteredBanishedThisTurn.contains owner then
-        s.cardsEnteredBanishedThisTurn else owner :: s.cardsEnteredBanishedThisTurn
+      cardsEnteredBanishedThisTurn := owner :: s.cardsEnteredBanishedThisTurn
       activeEffects := s.activeEffects ++ effects
       nextTimestamp := first + effects.length }
 

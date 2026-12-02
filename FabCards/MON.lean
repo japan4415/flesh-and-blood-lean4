@@ -60,6 +60,52 @@ def MON_231_R : CardDef := { WTR.draftCard MON_231_R_meta [] (some {
   body := .seqL [.prim (.revealActionPairsForArcane (.ownerOfSlot 0) 3),
     .prim (.shuffleZone .controller .deck), .prim (.banish .self_ false)] }) with status := .full }
 
+/-- Courageous Steelhand selects an attack only if its player had charged by declaration. -/
+def courageousSteelhand (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack }]
+    attackTargetRequiresCharge := true
+    body := .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink })
+
+/-- Courageous Steelhand, red. -/
+def MON_057_R : CardDef := { courageousSteelhand MON_057_R_meta 3 with status := .full }
+
+/-- Courageous Steelhand, yellow. -/
+def MON_058_Y : CardDef := { courageousSteelhand MON_058_Y_meta 2 with status := .full }
+
+/-- Courageous Steelhand, blue. -/
+def MON_059_B : CardDef := { courageousSteelhand MON_059_B_meta 1 with status := .full }
+
+/-- Blinding Beam reduces the selected combat card's power through the current chain. -/
+def blindingBeam (base : CardDef) (loss : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackingOrDefendingCard, filter := .attackAction }]
+    resourceDiscountForObjectTarget := some ({ supertypes := [.talent .shadow] }, 1)
+    body := .grant (.obj (.slot 0)) (.addPower (.const (-loss))) .thisCombatChain })
+
+/-- Blinding Beam, red. -/
+def MON_084_R : CardDef := { blindingBeam MON_084_R_meta 3 with status := .full }
+
+/-- Blinding Beam, yellow. -/
+def MON_085_Y : CardDef := { blindingBeam MON_085_Y_meta 2 with status := .full }
+
+/-- Blinding Beam, blue. -/
+def MON_086_B : CardDef := { blindingBeam MON_086_B_meta 1 with status := .full }
+
+/-- Impenetrable Belief counts prior banished entries even after those cards leave the zone. -/
+def impenetrableBelief (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.and_ .sourceDefending (.opposingBanishEntriesAtLeast 3))) .self_ (.addDefense (.const 2)) ]
+
+/-- Impenetrable Belief, red. -/
+def MON_075_R : CardDef := { impenetrableBelief MON_075_R_meta with status := .full }
+
+/-- Impenetrable Belief, yellow. -/
+def MON_076_Y : CardDef := { impenetrableBelief MON_076_Y_meta with status := .full }
+
+/-- Impenetrable Belief, blue. -/
+def MON_077_B : CardDef := { impenetrableBelief MON_077_B_meta with status := .full }
+
 /-- Enigma Chimera, red. -/
 def MON_098_R : CardDef := { MON_098_R_meta with status := .full }
 
@@ -1401,7 +1447,8 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 def overrides : List CardDef :=
   [
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
-  MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y, MON_068_B,
+  MON_057_R, MON_058_Y, MON_059_B, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
+  MON_068_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,

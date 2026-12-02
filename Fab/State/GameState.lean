@@ -254,7 +254,7 @@ structure BoardSnapshot where
   chargedThisTurn : List PlayerId := []
   /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
   completedContractsThisTurn : List PlayerId := []
-  /-- Players who had a card enter their banished zone this turn. -/
+  /-- One entry for each card that entered a player's banished zone this turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
@@ -398,7 +398,7 @@ structure GameState where
   chargedThisTurn : List PlayerId := []
   /-- Players who have completed at least one Contract this turn (CR 8.5.39). -/
   completedContractsThisTurn : List PlayerId := []
-  /-- Players who had a card enter their banished zone this turn. -/
+  /-- Saved per-card banished entries for the current turn. -/
   cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
@@ -1256,6 +1256,11 @@ def isSourceDefending (s : GameState) (id : ObjId) : Bool :=
   (s.zone .combatChain).contains id && s.combat.any fun chain =>
     chain.links.any (fun link => link.defending.contains id)
 
+/-- Whether one opposing hero has received enough banished entries during the current turn. -/
+def opposingBanishEntriesAtLeast (s : GameState) (player : PlayerId) (minimum : Nat) : Bool :=
+  s.turnOrder.any (fun opponent => opponent != player && s.lifeOf opponent > 0 &&
+    minimum ≤ s.cardsEnteredBanishedThisTurn.count opponent)
+
 /-- Check the supported self-scoped static conditions on the live object. -/
 def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     (base : DerivedChars) (condition : Condition) : Bool :=
@@ -1280,6 +1285,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .playedFromBanished => s.playedCardFromBanished id
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
+  | .and_ .sourceDefending (.opposingBanishEntriesAtLeast minimum) =>
+    s.isSourceDefending id && s.opposingBanishEntriesAtLeast base.controller minimum
   | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype id supertype
   | .controlledChainLinksGe supertype minimum =>
     ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
@@ -1461,6 +1468,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addDefense (.const amount)) =>
       some (condition, .addDefense amount)
+    | .static_ (some condition@(.and_ .sourceDefending (.opposingBanishEntriesAtLeast _)))
+        .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .drewCardThisTurn) .self_ (.addPower (.const amount)) =>

@@ -41,7 +41,7 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
   | .defendPick defender :: _, .player q, .defendDone =>
     q = defender ∧ (defendingOptions s defender).2 = true
   | .chooseMode p layerId _ modeCount _ :: _, .player q, .pickMode idx =>
-    q = p ∧ idx < modeCount ∧ canPickCardMode s layerId idx = true
+    q = p ∧ idx < modeCount ∧ canPickCardMode s p layerId idx = true
   | .chooseMode p _ _ _ _ :: _, .player q, .cancelPlay =>
     q = p
   | .chooseAttackRecipient p _ candidates :: _, .player q, action =>
