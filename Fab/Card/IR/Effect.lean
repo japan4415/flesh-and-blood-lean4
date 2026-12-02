@@ -143,6 +143,8 @@ inductive Trigger where
   | onLeaveCombatChain
   /-- When this enters the arena (CR 3.0.5). -/
   | onEnterArena
+  /-- This card has just been equipped to an equipment or weapon zone (CR 8.5.41). -/
+  | onEquipped
   /-- When this card moves into its owner’s arsenal face up. -/
   | onArsenalFaceUp
   /-- An activated ability or action card effect put this card face up from its owner's deck. -/
@@ -956,6 +958,8 @@ inductive Prim where
   If `drawSame`, they then draw that many cards (Remembrance, Hope Merchant's Hood). -/
   | shuffleZoneIntoDeck (p : PlayerRef) (src : ZoneRef) (f : CardFilter)
       (maxCount : Option Nat) (drawSame : Bool)
+  /-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
+  | shuffleOneBanishedCard (filter : CardFilter)
   /-- Reveal the top card of `p`'s deck; if it matches `f`, put it into `p`'s arsenal (Nature's Path Pilgrimage). -/
   | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/

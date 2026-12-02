@@ -2561,6 +2561,16 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
         | other => other
       ({ trigger with effect }, once)
 
+/-- Collect the functional abilities of an object that has just been equipped (CR 8.5.41). -/
+def equippedObjectTriggers (s : GameState) (player : PlayerId) (id : ObjId) :
+    List (PendingTrigger × Bool) :=
+  if (s.obj? id).any (!·.faceDown) &&
+      (s.characteristics id).any (fun chars => chars.controller == player && !chars.abilitiesLost) then
+    let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+    matchingCardTriggers s id player false abilities fun trigger condition =>
+      trigger == .onEquipped && condition.all (evalCondition s player id false)
+  else []
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -2668,6 +2678,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .madePublic owner id _ =>
       if prior.locate id == some (.player owner .arsenal) && (prior.obj? id).any (·.faceDown) then
         arsenalFaceUp owner id
+      else []
+    | .moved _ id origin (.player controller slot) =>
+      if origin != .combatChain && ZoneKind.equipmentSlots.contains slot then
+        equippedObjectTriggers s controller id
       else []
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
@@ -6140,8 +6154,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let s1 := revealAllLoadouts s
     some ({ s1 with pending := rest }, [])
   | .openingDraws :: rest =>
+    let equipped := s.turnOrder.flatMap fun p => (s.equippedCardIds p).flatMap fun id =>
+      (equippedObjectTriggers s p id).map fun (trigger, _) => Frame.run p id false [] [trigger.effect]
     let draws := s.turnOrder.map fun p => Frame.draw p (s.intellectOf p)
-    some ({ s with pending := draws ++ rest }, [])
+    some ({ s with pending := equipped ++ draws ++ rest }, [])
   | .draw _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .draw p (n + 1) :: rest =>

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,720 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,716 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -444,10 +444,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_010_R` | EVO010 | Singularity | `todo` |
 | `EVO_011` | EVO011 | Hyper-X3 | `todo` |
 | `EVO_013` | EVO013 | Adaptive Plating | `todo` |
-| `EVO_014` | EVO014 | Cogwerx Base Head | `todo` |
-| `EVO_015` | EVO015 | Cogwerx Base Chest | `todo` |
-| `EVO_016` | EVO016 | Cogwerx Base Arms | `todo` |
-| `EVO_017` | EVO017 | Cogwerx Base Legs | `todo` |
 | `EVO_026_B` | EVO026 | Evo Steel Soul Memory | `todo` |
 | `EVO_027_B` | EVO027 | Evo Steel Soul Processor | `todo` |
 | `EVO_028_B` | EVO028 | Evo Steel Soul Controller | `todo` |
