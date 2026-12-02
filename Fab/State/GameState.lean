@@ -1770,8 +1770,8 @@ def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) :
   s.activeEffects.any fun effect =>
     effect.target == .player p && effect.op == .denyAttackKeyword keyword && !effect.waitsForNextTurn
 
-/-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
-def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
+/-- Derive an object's characteristics before applying restrictions on its current attack. -/
+def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Option DerivedChars :=
   match s.obj? id, s.declaredCardDefOf? id with
   | some o, some c =>
     let face := match o.faceState with
@@ -1810,13 +1810,18 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords
         else chars.keywords.filter (!lost.contains ·) }
-    let chars := if s.combat.any (fun chain => chain.links.any (·.attack == some id)) then
-        { chars with keywords := chars.keywords.filter (!s.attackKeywordDenied chars.controller ·) }
-      else chars
     if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars
   | _, _ => none
+
+/-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
+def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
+  let chars := s.characteristicsBeforeAttackKeywordDenial id
+  if s.combat.any (fun chain => chain.links.any (·.attack == some id)) then
+    chars.map fun live =>
+      { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
+  else chars
 
 /-- The player's number of arsenal zones, including live grants from arena cards (CR 3.3). -/
 def arsenalCapacity (s : GameState) (p : PlayerId) : Nat :=

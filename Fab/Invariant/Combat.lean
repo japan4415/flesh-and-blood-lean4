@@ -247,8 +247,16 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
   have hobj : queued.obj? id = base.obj? id := rfl
   have hzone : queued.locate id = base.locate id := rfl
   have hface : queued.objectFace? id = base.objectFace? id := rfl
-  have hchars : queued.characteristics id = base.characteristics id := by
+  have hcore : queued.characteristicsBeforeAttackKeywordDenial id =
+      base.characteristicsBeforeAttackKeywordDenial id := by
     cases combat <;> rfl
+  have hactive : queued.combat.any (fun chain => chain.links.any (·.attack == some id)) =
+      base.combat.any (fun chain => chain.links.any (·.attack == some id)) := by
+    cases combat <;> rfl
+  have hdenied : queued.attackKeywordDenied = base.attackKeywordDenied := rfl
+  have hchars : queued.characteristics id = base.characteristics id := by
+    unfold GameState.characteristics
+    rw [hcore, hactive, hdenied]
   simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
     replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
 
