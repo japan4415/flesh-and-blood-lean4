@@ -1103,6 +1103,8 @@ inductive Prim where
   | gainLifeForEachHero (includeController : Bool := true)
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
   | createTokenForChosenOpponent (token : CardId)
+  /-- The designated hero chooses a token, then creates it under their own control. -/
+  | chooseTokenToCreate (p : PlayerRef) (tokens : List CardId)
   /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/
   | chooseOpposingTokens (tokens : List CardId) (createUnchosen : Bool)
   /-- Continue collecting opponents' choices, then create rewards in seating order. -/
@@ -1669,6 +1671,8 @@ where
     some (.createToken (.seated hero) token count counters)
   | .createTokenAmount (.ownerOfSlot index) token amount =>
     if index == slot then some (.createTokenAmount (.seated hero) token amount) else none
+  | .chooseTokenToCreate (.ownerOfSlot index) tokens =>
+    if index == slot then some (.chooseTokenToCreate (.seated hero) tokens) else none
   | .dealDamage kind (.ownerOfSlot index) amount =>
     if index != slot then none else
     let amount := match amount with

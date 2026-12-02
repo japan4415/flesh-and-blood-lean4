@@ -4221,6 +4221,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [choice] => [.run ctrl src false env [choice]]
       | _ => [.chooseModal ctrl src false env choices]
     (s, [], pending)
+  | .chooseTokenToCreate pref tokens =>
+    let recipient := evalPlayerRef s ctrl pref
+    let options := tokens.map fun token => Effect.prim (.createToken .controller token 1)
+    (s, [], if options.isEmpty then [] else [.chooseModal recipient src false [] options])
   | .chooseOpposingTokens tokens createUnchosen =>
     let opponents := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player =>
       player != ctrl && decide (0 < s.lifeOf player)
@@ -5640,7 +5644,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
-  | ampAmount _ _
+  | ampAmount _ _ | chooseTokenToCreate _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -6578,7 +6582,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
-  | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
+  | chooseTokenToCreate _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
