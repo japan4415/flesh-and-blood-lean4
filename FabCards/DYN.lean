@@ -145,6 +145,33 @@ def DYN_244 : CardDef := { WTR.draftCard DYN_244_meta [
 /-- Spellbane Aegis uses printed Spellvoid. -/
 def DYN_246 : CardDef := { DYN_246_meta with status := .full }
 
+/-- Puncture gives a qualifying weapon attack both power and Piercing 1. -/
+def puncture (base : CardDef) (power : Int) : CardDef :=
+  let target := ModScope.obj (.slot 0)
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .weaponAttack, filter := { anySubtypes := [.sword, .dagger] } }]
+    body := .seqL [.grant target (.addPower (.const power)) .thisChainLink,
+      .grant target (.grantKeyword (.piercing 1)) .thisChainLink] })
+
+/-- Puncture, red. -/
+def DYN_079_R : CardDef := { puncture DYN_079_R_meta 3 with status := .full }
+
+/-- Puncture, yellow. -/
+def DYN_080_Y : CardDef := { puncture DYN_080_Y_meta 2 with status := .full }
+
+/-- Puncture, blue. -/
+def DYN_081_B : CardDef := { puncture DYN_081_B_meta 1 with status := .full }
+
+/-- Tearing Shuko boosts the next Crouching Tiger its controller plays this turn. -/
+def DYN_046 : CardDef :=
+  { WTR.draftCard DYN_046_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .grant (.nextCardPlayed { nameIn := ["Crouching Tiger"] }) (.addPower (.const 2)) .thisTurn }] with status := .full }
+
+/-- Pay Day checks contract completions when it resolves. -/
+def DYN_123_B : CardDef :=
+  { WTR.draftCard DYN_123_B_meta [] (some {
+    body := .ifThen .completedContractThisTurn (.prim (.createToken .controller FabCards.EVR.EVR_195.id 4)) .nop }) with status := .full }
+
 /-- Grant Go Again and the color-specific Piercing value to the next sword or dagger attack. -/
 def precisionPress (base : CardDef) (piercing : Nat) : CardDef :=
   let scope := ModScope.nextAttack { CardFilter.weaponAttack with anySubtypes := [.sword, .dagger] }
@@ -659,6 +686,7 @@ def overrides : List CardDef := [
   DYN_230_R, DYN_231_Y, DYN_232_B, DYN_203_R,
   DYN_204_Y, DYN_205_B, DYN_224_R, DYN_225_Y,
   DYN_226_B, DYN_227_R, DYN_228_Y, DYN_229_B,
+  DYN_079_R, DYN_080_Y, DYN_081_B, DYN_046, DYN_123_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,

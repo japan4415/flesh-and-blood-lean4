@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,964 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,959 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -192,16 +192,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_043_Y` | DYN043 | Withstand | `todo` |
 | `DYN_044_B` | DYN044 | Withstand | `todo` |
 | `DYN_045` | DYN045 | Blazen Yoroi | `todo` |
-| `DYN_046` | DYN046 | Tearing Shuko | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_067` | DYN067 | Jubeel, Spellbane | `todo` |
 | `DYN_068` | DYN068 | Merciless Battleaxe | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
 | `DYN_071_R` | DYN071 | Cleave | `todo` |
 | `DYN_072_R` | DYN072 | Ironsong Pride | `todo` |
-| `DYN_079_R` | DYN079 | Puncture | `todo` |
-| `DYN_080_Y` | DYN080 | Puncture | `todo` |
-| `DYN_081_B` | DYN081 | Puncture | `todo` |
 | `DYN_085_R` | DYN085 | Visit the Imperial Forge | `todo` |
 | `DYN_086_Y` | DYN086 | Visit the Imperial Forge | `todo` |
 | `DYN_087_B` | DYN087 | Visit the Imperial Forge | `todo` |
@@ -230,7 +226,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_118` | DYN118 | Mask of Perdition | `todo` |
 | `DYN_120_R` | DYN120 | Leave No Witnesses | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
-| `DYN_123_B` | DYN123 | Pay Day | `todo` |
 | `DYN_130_R` | DYN130 | Shred | `todo` |
 | `DYN_131_Y` | DYN131 | Shred | `todo` |
 | `DYN_132_B` | DYN132 | Shred | `todo` |
