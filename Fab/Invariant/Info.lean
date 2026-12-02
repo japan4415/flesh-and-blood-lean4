@@ -621,12 +621,18 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         change (faceUpArsenalContents s1 owner).flatMap _ ++ _ = (faceUpArsenalContents s2 owner).flatMap _ ++ _
         rw [h.faceUpArsenal, hsource]
   have hstatic : s1.arenaCombatEffects id = s2.arenaCombatEffects id := by
+    have hgroup (arena : List ObjId) :
+        s1.controlledAttackDefenderEffects arena id = s2.controlledAttackDefenderEffects arena id := by
+      have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+      simp only [GameState.controlledAttackDefenderEffects, hobj, h.copiableObjectFace_eq,
+        h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq, h.combat, h.activeEffects,
+        h.visibleZones .combatChain rfl]
     have haura : s1.auraWeaponEffects id = s2.auraWeaponEffects id := by
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       simp only [GameState.auraWeaponEffects, h.auraWeaponGrant_eq, hobj]
     unfold GameState.arenaCombatEffects
-    simp only [h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
-      h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura]
+    simp only [hgroup, h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
+      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura]
     simp only [hsource]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op

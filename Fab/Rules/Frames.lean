@@ -2763,13 +2763,26 @@ def permanentAttackSourceHitTriggers (s : GameState) (link : ChainLink) : List (
           (trigger.bindDefendingHero link.defender, once)
   | none => []
 
+/-- Triggered abilities granted to an attacking card by currently functional arena abilities. -/
+def installedAttackTriggerGrants (s : GameState) (attack : ObjId) (controller : PlayerId) : List Ability :=
+  if !(s.characteristics attack).any (fun chars => !chars.abilitiesLost) then [] else
+    ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+      if !(s.obj? source).any (fun object => !object.faceDown) ||
+          !(s.characteristics source).any (fun chars => chars.controller == controller && !chars.abilitiesLost) then []
+      else ((s.objectFace? source).map (·.abilities) |>.getD []).filterMap fun
+        | .static_ none (.allMatching .controller filter) (.grantTrigger trigger condition body targets) =>
+          if matchesPublicCombatCard s filter attack then some (.triggered trigger false none condition { body, targets })
+          else none
+        | _ => none
+
 /-- Collect printed and granted hit and Crush triggers (CR 6.6, 7.5.5, 8.4.2). -/
 def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigger :=
   match link.attack with
   | none => []
   | some source =>
     let printed := activeAttackPrintedAbilities s source
-    let abilities := printed ++ link.grantedAbilities ++ grantedAttackAbilities s source
+    let abilities := printed ++ link.grantedAbilities ++ grantedAttackAbilities s source ++
+      installedAttackTriggerGrants s source link.attacker
     let triggers := collectCardTriggers s source link.attacker false abilities
       (damageRecipient := some link.defender) fun trigger cond =>
         let matchesEvent := match trigger with
@@ -3054,18 +3067,6 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
         let count := (s.effectCostBanishedForCard source).countP (cardFaceMatches filter)
         { trigger with effect := .prim (.gainResource recipient (.const (Int.ofNat count))) }
       | _ => trigger
-
-/-- Triggered abilities granted to an attacking card by currently functional arena abilities. -/
-def installedAttackTriggerGrants (s : GameState) (attack : ObjId) (controller : PlayerId) : List Ability :=
-  if !(s.characteristics attack).any (fun chars => !chars.abilitiesLost) then [] else
-    ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
-      if !(s.obj? source).any (fun object => !object.faceDown) ||
-          !(s.characteristics source).any (fun chars => chars.controller == controller && !chars.abilitiesLost) then []
-      else ((s.objectFace? source).map (·.abilities) |>.getD []).filterMap fun
-        | .static_ none (.allMatching .controller filter) (.grantTrigger trigger condition body targets) =>
-          if matchesPublicCombatCard s filter attack then some (.triggered trigger false none condition { body, targets })
-          else none
-        | _ => none
 
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)

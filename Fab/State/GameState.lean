@@ -1166,6 +1166,10 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if inArsenal then none else some (fun player => (.matchingCard player filter, .addDefense bonus))
       | .static_ none (.allMatching .controller filter) (.addDefenseWhileDefending bonus) =>
         if !inArsenal && defending then some (fun player => (.matchingCard player filter, .addDefense bonus)) else none
+      | .static_ none (.allMatching .controller filter) (.grantKeyword keyword) =>
+        if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .grantKeyword keyword))
+      | .static_ none .self_ (.wardByCounter kind) =>
+        if inArsenal then none else some (fun _ => (.obj source, .grantKeyword (.ward (obj.counterCount kind))))
       | .static_ (some .sourceAttacking) (.matchingDefenders filter) (.addDefense (.const delta)) =>
         if !inArsenal && defending && (s.zone .combatChain).contains source &&
             s.combat.any (fun chain => chain.links.any (·.attack == some source)) then
@@ -1209,6 +1213,38 @@ def defendingAgainstPowerEffects (s : GameState) (id : ObjId) : List ContinuousE
             op, timestamp := obj.timestamp, duration := .whileSourceInArena }
       | _, _ => []
 
+/-- Match the public card being defended and the live arena sources that modify its defenders. -/
+def controlledAttackDefenderEffects (s : GameState) (arena : List ObjId) (id : ObjId) :
+    List ContinuousEffect :=
+  ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    if !link.defending.contains id || link.attackSource.isSome then [] else
+    let attacked := link.attack.bind fun attack => do
+      if !(s.zone .combatChain).contains attack then none else
+      let obj ← s.obj? attack
+      let printed ← s.copiableObjectFace? attack
+      if obj.faceDown || !obj.kind.isCard then none else
+      let face := s.withOwnedHeroClasses attack (s.propertyStaticFace obj printed attack)
+      let live := evalCharacteristics s.activeEffects obj face attack
+      some (live.controller, { face with
+        name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+        keywords := live.keywords, power := live.power, defense := live.defense, cost := live.baseCost })
+    match attacked with
+    | none => []
+    | some (controller, attack) =>
+      arena.flatMap fun source =>
+        match s.obj? source, s.copiableObjectFace? source with
+        | some obj, some face =>
+          let sourceChars := evalCharacteristics s.activeEffects obj face source
+          if obj.faceDown || sourceChars.abilitiesLost || sourceChars.controller != controller then []
+          else face.abilities.filterMap fun
+            | .static_ none .self_ (.modifyControlledAttackDefenders filter defender delta) =>
+              if cardFaceMatches filter attack then some {
+                id := 0, source, controller, timestamp := obj.timestamp
+                target := .matchingAllCards defender, op := .addDefense delta, duration := .whileSourceInArena }
+              else none
+            | _ => none
+        | _, _ => []
+
 /-- Read the active printed weapon grant for an aura, using characteristics before this grant. -/
 def auraWeaponGrant? (s : GameState) (id : ObjId) : Option (ObjId × Int × Nat × Bool) := do
   if s.phase != .actionPhase then none else
@@ -1245,7 +1281,7 @@ def auraWeaponEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
 def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
-  if !arena.contains id then [] else
+  if !arena.contains id && !(s.zone .stack).contains id then [] else
   let defending := s.combat.any (fun chain => chain.links.any (fun link => link.defending.contains id))
   let attacking := s.combat.any (fun chain => chain.links.any (fun link => link.attack == some id))
   let participating := (s.zone .combatChain).contains id && (attacking || defending)
@@ -1253,7 +1289,7 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
     (allPlayers s.playerCount).flatMap (fun owner => s.zone (.player owner .arsenal)) else []
   let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
     arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++
-    s.defendingAgainstPowerEffects id ++ s.auraWeaponEffects id
+    s.defendingAgainstPowerEffects id ++ s.controlledAttackDefenderEffects arena id ++ s.auraWeaponEffects id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }

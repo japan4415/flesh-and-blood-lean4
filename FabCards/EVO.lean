@@ -656,8 +656,63 @@ def EVO_091_Y : CardDef := { hadronCollider EVO_091_Y_meta 3 with status := .ful
 /-- Hadron Collider, blue. -/
 def EVO_092_B : CardDef := { hadronCollider EVO_092_B_meta 2 with status := .full }
 
+/-- Match Mechanologist attack action cards in the stack or arena. -/
+def mechanologistAttackActions : CardFilter :=
+  { CardFilter.attackAction with supertypes := [.class_ .mechanologist] }
+
+/-- Polarity Reversal Script reduces the defense of action cards on the qualifying link. -/
+def EVO_078_R : CardDef :=
+  { crankItem EVO_078_R_meta 1 [
+      .static_ none .self_ (.modifyControlledAttackDefenders mechanologistAttackActions { types := [.action] } (-1))
+    ] with status := .full }
+
+/-- Penetration Script increases the power of controlled Mechanologist attack action cards. -/
+def EVO_079_Y : CardDef :=
+  { crankItem EVO_079_Y_meta 1 [
+      .static_ none (.allMatching .controller mechanologistAttackActions) (.addPower (.const 1))
+    ] with status := .full }
+
+/-- Security Script increases the defense of controlled Mechanologist attack action cards. -/
+def EVO_080_B : CardDef :=
+  { crankItem EVO_080_B_meta 1 [
+      .static_ none (.allMatching .controller mechanologistAttackActions) (.addDefense (.const 1))
+    ] with status := .full }
+
+/-- Mini Forcefield's Ward follows its steam counters. -/
+def miniForcefield (base : CardDef) (steam : Nat) : CardDef :=
+  crankItem base steam [.static_ none .self_ (.wardByCounter .steam)]
+
+/-- Mini Forcefield, red. -/
+def EVO_093_R : CardDef := { miniForcefield EVO_093_R_meta 4 with status := .full }
+
+/-- Mini Forcefield, yellow. -/
+def EVO_094_Y : CardDef := { miniForcefield EVO_094_Y_meta 3 with status := .full }
+
+/-- Mini Forcefield, blue. -/
+def EVO_095_B : CardDef := { miniForcefield EVO_095_B_meta 2 with status := .full }
+
+/-- Overload Script grants overpower to controlled Mechanologist attack action cards. -/
+def EVO_096_R : CardDef :=
+  { crankItem EVO_096_R_meta 1 [
+      .static_ none (.allMatching .controller mechanologistAttackActions) (.grantKeyword .overpower)
+    ] with status := .full }
+
+/-- MHz Script grants go again to controlled Mechanologist attack action cards. -/
+def EVO_097_Y : CardDef :=
+  { crankItem EVO_097_Y_meta 1 [
+      .static_ none (.allMatching .controller mechanologistAttackActions) (.grantKeyword .goAgain)
+    ] with status := .full }
+
+/-- Autosave Script grants a hit trigger that returns the attacking card to its owner's deck. -/
+def EVO_098_B : CardDef :=
+  { crankItem EVO_098_B_meta 1 [
+      .static_ none (.allMatching .controller mechanologistAttackActions)
+        (.grantTrigger .onHit none (.prim (.moveCard .self_ .deck .bottom true)))
+    ] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_078_R, EVO_079_Y, EVO_080_B, EVO_093_R, EVO_094_Y, EVO_095_B, EVO_096_R, EVO_097_Y, EVO_098_B,
   EVO_000_Y, EVO_071_Y, EVO_084_R, EVO_085_Y, EVO_086_B, EVO_090_R, EVO_091_Y, EVO_092_B,
   EVO_070_B, EVO_072_Y, EVO_081_R, EVO_082_Y, EVO_083_B, EVO_087_R, EVO_088_Y, EVO_089_B,
   EVO_075_B, EVO_076_B, EVO_077_B, EVO_244_B,

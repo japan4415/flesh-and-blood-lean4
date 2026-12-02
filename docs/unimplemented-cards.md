@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,742 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,733 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -484,15 +484,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |
 | `EVO_073_B` | EVO073 | Stasis Cell | `todo` |
 | `EVO_074_R` | EVO074 | Tick Tock Clock | `todo` |
-| `EVO_078_R` | EVO078 | Polarity Reversal Script | `todo` |
-| `EVO_079_Y` | EVO079 | Penetration Script | `todo` |
-| `EVO_080_B` | EVO080 | Security Script | `todo` |
-| `EVO_093_R` | EVO093 | Mini Forcefield | `todo` |
-| `EVO_094_Y` | EVO094 | Mini Forcefield | `todo` |
-| `EVO_095_B` | EVO095 | Mini Forcefield | `todo` |
-| `EVO_096_R` | EVO096 | Overload Script | `todo` |
-| `EVO_097_Y` | EVO097 | MHz Script | `todo` |
-| `EVO_098_B` | EVO098 | Autosave Script | `todo` |
 | `EVO_100_B` | EVO100 | Hyper Scrapper | `todo` |
 | `EVO_138_R` | EVO138 | Heist | `todo` |
 | `EVO_140_Y` | EVO140 | Moonshot | `todo` |
