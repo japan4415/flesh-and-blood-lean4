@@ -250,6 +250,7 @@ import FabTest.ShadowBanishPrevention
 import FabTest.PreparedAttackModifiers
 import FabTest.AimedArrowEffects
 import FabTest.ArsenalAimSimulations
+import FabTest.RangerArsenalSupport
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
