@@ -646,6 +646,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .playedBloodDebtAtLeast count => decide (count ≤ s.bloodDebtCardsPlayedThisTurn.count p)
         | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
         | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
+        | .weaponAttacksAtLeast count => count ≤ s.weaponAttacksThisTurn.countP (fun (player, _) => player == p)
         | .outsideHand => !fromHand
         | .arsenalOnly => fromArsenal
         | .damagedThisTurn => s.tookDamage p
@@ -6105,6 +6106,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       sharpenedThisTurn := []
       attacksThisTurn := []
       attackNamesThisTurn := []
+      attackSubtypesThisTurn := []
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []

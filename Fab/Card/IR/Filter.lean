@@ -534,6 +534,8 @@ inductive Condition where
   | sourceDealtArcaneAtLeast (amount : Nat)
   /-- Source is defending a weapon attack (Steelblade Shunt). -/
   | defendingWeaponAttack
+  /-- The source defends an attack action card with the specified cost property. -/
+  | defendingAttackActionCost (resources : Nat)
   /-- The source is defending against an attack with this subtype (CR 7.0.5c). -/
   | defendingAttackSubtype (subtype : Subtype)
   /-- The hero defending the current attack has this supertype (CR 7.2.3b). -/

@@ -239,6 +239,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
+  /-- The number and subtypes of weapon attacks are public. -/
+  weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
   /-- Same players defended with an attack action card this turn. -/
@@ -667,7 +669,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have happlies (base : DerivedChars) :
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
-      simp only [GameState.conditionalSelfStaticApplies, hcontrolled, h.controlledChainLinkCount_eq,
+      simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
+        hcontrolled, h.controlledChainLinkCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
@@ -926,6 +929,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
+    h.weaponAttacksThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
@@ -1536,6 +1540,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      weaponAttacksThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
@@ -1637,6 +1642,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      weaponAttacksThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,

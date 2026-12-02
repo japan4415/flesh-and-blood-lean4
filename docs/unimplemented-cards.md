@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,084 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,074 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -36,19 +36,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_047_R` | EVR047 | Twin Twisters | `todo` |
 | `EVR_048_Y` | EVR048 | Twin Twisters | `todo` |
 | `EVR_049_B` | EVR049 | Twin Twisters | `todo` |
-| `EVR_050_R` | EVR050 | Wax On | `todo` |
-| `EVR_051_Y` | EVR051 | Wax On | `todo` |
-| `EVR_052_B` | EVR052 | Wax On | `todo` |
 | `EVR_053` | EVR053 | Helm of Sharp Eye | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
 | `EVR_056_R` | EVR056 | Oath of Steel | `todo` |
-| `EVR_057_R` | EVR057 | Slice and Dice | `todo` |
-| `EVR_058_Y` | EVR058 | Slice and Dice | `todo` |
-| `EVR_059_B` | EVR059 | Slice and Dice | `todo` |
-| `EVR_063_R` | EVR063 | In the Swing | `todo` |
-| `EVR_064_Y` | EVR064 | In the Swing | `todo` |
-| `EVR_065_B` | EVR065 | In the Swing | `todo` |
 | `EVR_069_Y` | EVR069 | Dissolution Sphere | `todo` |
 | `EVR_070_B` | EVR070 | Micro-processor | `todo` |
 | `EVR_071_B` | EVR071 | Signal Jammer | `todo` |
@@ -60,7 +51,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_086` | EVR086 | Silver Palms | `todo` |
 | `EVR_087` | EVR087 | Dreadbore | `todo` |
 | `EVR_089_B` | EVR089 | Tri-shot | `todo` |
-| `EVR_090_Y` | EVR090 | Rain Razors | `todo` |
 | `EVR_094_R` | EVR094 | Fatigue Shot | `todo` |
 | `EVR_095_Y` | EVR095 | Fatigue Shot | `todo` |
 | `EVR_096_B` | EVR096 | Fatigue Shot | `todo` |

@@ -370,6 +370,8 @@ structure BoardSnapshot where
   attacksThisTurn : List PlayerId := []
   /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
   attackNamesThisTurn : List String := []
+  /-- Controller and subtypes captured at each attack declaration in this turn. -/
+  attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -526,6 +528,8 @@ structure GameState where
   attacksThisTurn : List PlayerId := []
   /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
   attackNamesThisTurn : List String := []
+  /-- Controller and subtypes captured at each attack declaration in this turn. -/
+  attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -1016,6 +1020,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
     attackNamesThisTurn := s.attackNamesThisTurn
+    attackSubtypesThisTurn := s.attackSubtypesThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
@@ -1087,6 +1092,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
     attackNamesThisTurn := snap.attackNamesThisTurn
+    attackSubtypesThisTurn := snap.attackSubtypesThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
@@ -1403,6 +1409,14 @@ def isSourceDefending (s : GameState) (id : ObjId) : Bool :=
   (s.zone .combatChain).contains id && s.combat.any fun chain =>
     chain.links.any (fun link => link.defending.contains id)
 
+/-- Check the cost property of the attack action defended by this card (CR 2.2). -/
+def defendsAttackActionCost (s : GameState) (id : ObjId) (resources : Nat) : Bool :=
+  s.combat.any fun chain => chain.links.any fun link =>
+    link.defending.contains id && link.attackSource.isNone &&
+      (link.attack.bind s.objectFace?).any fun face =>
+        face.types.contains .action && face.subtypes.contains .attack &&
+          face.cost.any (fun cost => cost.resources + face.xCostFactor * link.declaredX == resources)
+
 /-- Whether one opposing hero has received enough banished entries during the current turn. -/
 def opposingBanishEntriesAtLeast (s : GameState) (player : PlayerId) (minimum : Nat) : Bool :=
   s.turnOrder.any (fun opponent => opponent != player && s.lifeOf opponent > 0 &&
@@ -1421,6 +1435,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .defendingWeaponAttack =>
     s.combat.any fun chain =>
       chain.links.any (fun link => link.defending.contains id && link.attackLki.types.contains .weapon)
+  | .defendingAttackActionCost resources => s.defendsAttackActionCost id resources
   | .playedFromArsenal =>
     s.stackPlayFromArsenal id || s.combat.any fun chain =>
       chain.links.any (fun link => link.attack == some id && link.playedFromArsenal)
@@ -1545,6 +1560,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (Condition.additionalCostPaid, EffectOp.addPower amount)
     | .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const amount)) =>
       some (Condition.defendingWeaponAttack, EffectOp.addDefense amount)
+    | .static_ (some condition@(.defendingAttackActionCost _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.playedInstantCardOnLink _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedInstantCardOnLink _)) .self_ (.addDefense (.const amount)) =>
