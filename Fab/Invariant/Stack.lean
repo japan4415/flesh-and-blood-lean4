@@ -257,15 +257,17 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
     (hp : s.pending = .resolveStack :: rest)
     (hstack : s.zone .stack = topId :: below)
     (hna : isAttackLayer s topId = false) :
-    ∃ ctrl fa eff,
+    let info := s.layerMeta.getD topId.n { controller := s.active.getD ⟨0⟩ }
+    let (controller, source) := info.triggerDamageOrigin.getD (info.controller, resolvingSource s topId)
+    ∃ eff,
       microStep s = some ({ s with
-        pending := .run ctrl (resolvingSource s topId) fa [] [eff] :: .finishResolve topId :: rest }, []) := by
+        pending := .run controller source info.fromArsenal [] [eff] :: .finishResolve topId :: rest }, []) := by
   unfold microStep
   rw [hp]
   dsimp only
   rw [hstack]
   simp only [hna, Bool.false_eq_true, ↓reduceIte]
-  exact ⟨_, _, _, rfl⟩
+  exact ⟨_, rfl⟩
 
 private theorem afterPermanentEntry_pending (s : GameState) (triggers : List PendingTrigger)
     (rest : List Frame) :
