@@ -735,7 +735,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
-        GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq]
+        GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq] <;> rfl
     unfold GameState.conditionalSelfStaticEffects
     rw [h.visibleZones .combatChain rfl, h.combat, h.effectCostBanishedForCard,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
@@ -1061,7 +1061,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
     hnonAttackLimit, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
-    h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
+    h.characteristics_eq,
     h.nameRestricted_eq id (some mode) (forPlay := true), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
     GameState.obj?, h.objects] <;> rfl
@@ -1332,7 +1332,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         hobj, hface, h.characteristics_eq]
     have hdiscardCount (filter : CardFilter) :
         countMatchingInZone s1 p .hand filter = countMatchingInZone s2 p .hand filter := by
-      simp only [countMatchingInZone, zoneOfRef, hh, hfaces]
+      simp only [countMatchingInZone, zoneOfRef, hh, hfaces] <;> rfl
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
