@@ -884,8 +884,47 @@ def DYN_169_Y : CardDef := { pointTheTip DYN_169_Y_meta 2 with status := .full }
 /-- Point the Tip, blue. -/
 def DYN_170_B : CardDef := { pointTheTip DYN_170_B_meta 1 with status := .full }
 
+/-- Arakni observes paid plays with Contract and may inspect an opposing deck. -/
+def arakniContractHero (hero : CardDef) : CardDef :=
+  WTR.draftCard hero [.triggered .onPlayContractCard false none none {
+    targets := [{ kind := .opposingHero }]
+    body := .prim (.lookAtDeckTop (.ownerOfSlot 0) .mayLookAndMayBottom) }]
+
+/-- Arakni, Huntsman. -/
+def DYN_113 : CardDef := { arakniContractHero DYN_113_meta with status := .full }
+
+/-- Arakni. -/
+def DYN_114 : CardDef := { arakniContractHero DYN_114_meta with status := .full }
+
+/-- Cut to the Chase strengthens a Contract attack and inspects the defending hero's deck. -/
+def cutToTheChase (card : CardDef) (power : Int) : CardDef :=
+  let contractAttack := { CardFilter.attackAction with supertypes := [.class_ .assassin], requiresContract := true }
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .attackOnChainOrQueue, filter := contractAttack }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const power)) .thisTurn,
+      .prim (.lookAtDeckTop .defendingHero .lookThenMayBottom) ] })
+
+/-- Cut to the Chase, red. -/
+def DYN_148_R : CardDef := { cutToTheChase DYN_148_R_meta 3 with status := .full }
+
+/-- Cut to the Chase, yellow. -/
+def DYN_149_Y : CardDef := { cutToTheChase DYN_149_Y_meta 2 with status := .full }
+
+/-- Cut to the Chase, blue. -/
+def DYN_150_B : CardDef := { cutToTheChase DYN_150_B_meta 1 with status := .full }
+
+/-- Seerstone lets its controller inspect and optionally bottom the top card before Ponder. -/
+def DYN_193 : CardDef :=
+  { WTR.draftCard DYN_193_meta [
+    .activated .action false { actionPoints := 1, resources := 3 } [] none false
+      { body := .seqL [
+        .prim (.lookAtDeckTop .controller .lookThenMayBottom),
+        .prim (.createToken .controller DYN_244.id 1) ] } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_113, DYN_114, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_151, DYN_152, DYN_153_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
   DYN_162_R, DYN_163_Y, DYN_164_B,

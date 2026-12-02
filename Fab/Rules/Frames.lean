@@ -561,7 +561,7 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
       name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
       cost := live.baseCost, power := live.power, defense := live.defense }
     let keywords := live.keywords ++ ((link.map (·.grantedKeywords)).getD [])
-    matching && filter.keywords.all keywords.contains
+    matching && filter.keywords.all keywords.contains && (!filter.requiresContract || !live.abilitiesLost)
   | _, _ => false)
 
 /-- Controller of the declared attack itself, including an attack in the queue. -/
@@ -3365,6 +3365,9 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
             s.nonAttackActionsThisTurn.count p + 1 == ordinal
         | .onPlayArcaneCard => dealsArcane
         | .onPlayCardFromBanished => (s.layerMeta.get? layerId.n).any (·.fromBanished)
+        | .onPlayContractCard =>
+          face.hasContract && (s.obj? layerId).any (·.kind.isCard) &&
+            (s.characteristics layerId).any (!·.abilitiesLost)
         | .onFirstActionOfKindPlayedFromBanishment =>
           (s.obj? layerId).any (·.kind.isCard) && face.hasType .action &&
             (s.layerMeta.get? layerId.n).any (·.fromBanished) &&
@@ -5185,6 +5188,9 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
         [.chooseShuffleCards p remaining.length remaining [] false (some choice)]
     | some (.order _) =>
       [.run p ⟨0⟩ false [] [.prim (.putChosenDeckCardsOnBottom (.seated p) selected.reverse)]]
+    | some (.viewedTop owner) =>
+      if selected.isEmpty then [] else
+        [.run p ⟨0⟩ false [] [.prim (.putChosenDeckCardsOnBottom (.seated owner) selected)]]
     | some (.moveToBottom _) | some (.moveUpToBottom _) | none => []
   let movedToBanished := events.filterMap fun
     | .moved _ id _ (.player owner .banished) => some (owner, id)

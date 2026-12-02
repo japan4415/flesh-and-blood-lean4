@@ -274,6 +274,8 @@ inductive Trigger where
   | onFirstActionOfKindPlayedFromBanishment
   /-- The controller pays to play any card from their banished zone. -/
   | onPlayCardFromBanished
+  /-- When the controller plays a card with a Contract ability. -/
+  | onPlayContractCard
   /-- When an attack action card you control is the `minLink`-th or higher chain link in a row to hit (Mask of Momentum). -/
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
@@ -725,6 +727,18 @@ inductive ArsenalEffect where
   | bottomOneCard
 deriving DecidableEq, Repr
 
+/-- Choices offered when an effect reads the top card of a deck. -/
+inductive DeckTopLook where
+  /-- Only the controller of the effect sees the top card. -/
+  | look
+  /-- Look at the card, then decide whether to bottom it. -/
+  | lookThenMayBottom
+  /-- Decide independently whether to look at the card and whether to bottom it. -/
+  | mayLookAndMayBottom
+  /-- Decide whether to bottom the card without looking at it. -/
+  | mayBottomBlind
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -962,7 +976,7 @@ inductive Prim where
   /-- Privately look at up to `count` cards, place one on top and order the others on the bottom. -/
   | lookDeckToTopAndBottom (p : PlayerRef) (count : Nat)
   /-- The effect's controller privately looks at the top card of the specified deck (CR 8.5.11). -/
-  | lookAtDeckTop (owner : PlayerRef)
+  | lookAtDeckTop (owner : PlayerRef) (mode : DeckTopLook := .look)
   /-- Privately inspect every card in the selected player's hand. -/
   | lookAtHand (owner : PlayerRef)
   /-- Optionally select one face-down arsenal or equipment card to look at privately. -/
@@ -1754,8 +1768,8 @@ where
     if index == slot then some (.revealHand (.seated hero)) else none
   | .revealHandThenMove (.ownerOfSlot index) filter destination =>
     if index == slot then some (.revealHandThenMove (.seated hero) filter destination) else none
-  | .lookAtDeckTop (.ownerOfSlot index) =>
-    if index == slot then some (.lookAtDeckTop (.seated hero)) else none
+  | .lookAtDeckTop (.ownerOfSlot index) mode =>
+    if index == slot then some (.lookAtDeckTop (.seated hero) mode) else none
   | .lookAtHand (.ownerOfSlot index) =>
     if index == slot then some (.lookAtHand (.seated hero)) else none
   | .intimidate (.ownerOfSlot index) =>

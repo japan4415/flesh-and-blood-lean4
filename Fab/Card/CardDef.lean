@@ -165,6 +165,14 @@ def CardFace.containsNameWords (face : CardFace) (part : String) : Bool :=
     let complete := " " ++ String.intercalate " " (CardFace.nameWords name) ++ " "
     (complete.splitOn phrase).length > 1
 
+/-- Whether this face has an ability that rewards completing a Contract. -/
+def CardFace.hasContract (face : CardFace) : Bool :=
+  face.abilities.any fun
+    | .triggered (.onCompleteBanishContract _) _ _ _ _
+    | .triggered (.onCompleteHitContract _) _ _ _ _
+    | .triggered .onCompleteDiseaseCreationContract _ _ _ _ => true
+    | _ => false
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
@@ -179,6 +187,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   (!f.requiresSpecialization || face.keywords.any (fun
     | .specialization _ => true
     | _ => false)) &&
+  (!f.requiresContract || face.hasContract) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
   f.nameContains.all face.containsNameWords &&
   (!f.missingBaseDefense || face.defense.isNone) &&

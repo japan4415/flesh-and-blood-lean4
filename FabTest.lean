@@ -252,6 +252,7 @@ import FabTest.AimedArrowEffects
 import FabTest.ArsenalAimSimulations
 import FabTest.RangerArsenalSupport
 import FabTest.ArsenalAttackSupport
+import FabTest.ContractDeckTop
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
