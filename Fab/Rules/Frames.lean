@@ -3247,6 +3247,19 @@ def followRebanishingPermanent (effects : List ContinuousEffect) (layer : ObjId)
   | some permanent => effects.map fun effect =>
     if effect.op == .rebanishOnGraveyard then effect.followPlayedCard layer permanent else effect
 
+/-- A late Phantasm trigger closes its chain if its attack has left the arena. -/
+def resolvedLayerContinuation (s : GameState) (info : LayerInfo) (rest pending : List Frame) : List Frame :=
+  let close : Option ObjId := do
+    let .prim (.reactionPhantasm attack) ← info.triggerEffect | none
+    let chain ← s.combat
+    let link ← chain.activeLink?
+    if link.attack == some attack && chain.step == .reaction && s.locate attack != some Zone.combatChain then
+      some attack else none
+  match close with
+  | none => pending
+  | some attack => Frame.combatStep .close attack ::
+    rest.filter (fun frame => frame != Frame.combatStep .damage attack)
+
 /-- Queue abilities from a resolving card's new zone before returning priority (CR 5.3.2, 6.6.6). -/
 def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
     (events : List Event) (rest : List Frame) : GameState :=
@@ -3257,17 +3270,7 @@ def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
     layerMeta := queued.layerMeta.erase layerId.n
     activeEffects := followRebanishingPermanent queued.activeEffects layerId events }
   let finished := afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
-  let close : Option ObjId := do
-    let .prim (.reactionPhantasm attack) ← info.triggerEffect | none
-    let chain ← s.combat
-    let link ← chain.activeLink?
-    if link.attack == some attack && chain.step == .reaction && s.locate attack != some Zone.combatChain then
-      some attack else none
-  let pending := match close with
-    | none => finished.pending
-    | some attack => Frame.combatStep .close attack ::
-      rest.filter (fun frame => frame != Frame.combatStep .damage attack)
-  { finished with pending }
+  { finished with pending := resolvedLayerContinuation s info rest finished.pending }
 
 /-- Read the supported single, required hand-card cost (CR 5.1.9). -/
 def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
