@@ -1347,11 +1347,11 @@ private theorem afterPermanentEntry_preserves {s : GameState} (hwf : s.WF) (hok 
     StepPreserves s (afterPermanentEntry s triggers rest) :=
   sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
-set_option maxHeartbeats 800000 in
 private theorem beginEndPhase_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (player : PlayerId) (rest : List Frame) :
-    StepPreserves s (beginEndPhase s player rest) :=
-  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    StepPreserves s (beginEndPhase s player rest) := by
+  refine sameBoard_preserves (s' := beginEndPhase s player rest) hwf hok hrb ?_ ?_ ?_ ?_ ?_ <;>
+    simp only [beginEndPhase, GameState.expireEffects]
 
 /-- `gspRun` followed by setting `pending` preserves `StepPreserves`. -/
 theorem gspRun_pending_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
