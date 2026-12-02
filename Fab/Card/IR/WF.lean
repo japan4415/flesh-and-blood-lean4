@@ -225,7 +225,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
   | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
-  | .revealOpposingHands => true
+  | .revealOpposingHands | .putFromAnyGraveyardOnBottom _ => true
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _ _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandThenMove p _ _

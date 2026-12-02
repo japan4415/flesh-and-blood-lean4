@@ -824,6 +824,8 @@ inductive Prim where
   /-- Put a matching card from the player's graveyard at an end of their deck. -/
   | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter) (putOnBottom : Bool := false)
       (mayDecline : Bool := true)
+  /-- Choose a matching card in any graveyard and put it on the bottom of its owner's deck. -/
+  | putFromAnyGraveyardOnBottom (filter : CardFilter)
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
       (keywordOnRecovery : Option KeywordInst := none)
