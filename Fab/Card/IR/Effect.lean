@@ -830,6 +830,9 @@ inductive Prim where
       (attackBonus : Option (Int × KeywordInst) := none)
   /-- Reveal the top card and put it into the player's arena if it matches. -/
   | revealTopToArenaIf (p : PlayerRef) (filter : CardFilter)
+  /-- Reveal the controller’s top card. If its power exceeds their damage dealt this turn,
+  create the specified token and draw a card. -/
+  | revealTopForDamageReward (token : CardId)
   /-- Reveal the top card, moving a match into soul for life and otherwise putting it on the bottom. -/
   | revealTopToSoulOrBottom (filter : CardFilter) (life : Nat)
   /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/

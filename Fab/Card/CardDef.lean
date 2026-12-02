@@ -68,6 +68,8 @@ inductive PlayRequirement where
   | arsenalOnly
   /-- The announcing hero has been dealt positive damage this turn. -/
   | damagedThisTurn
+  /-- The announcing player has dealt damage in a combat damage step this turn. -/
+  | dealtPhysicalDamageThisTurn
   /-- A card matching this filter was pitched before the play is announced. -/
   | pitchedMatchingThisTurn (filter : CardFilter)
 deriving DecidableEq, Repr

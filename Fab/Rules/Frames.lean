@@ -686,6 +686,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .outsideHand => !fromHand
         | .arsenalOnly => fromArsenal
         | .damagedThisTurn => s.tookDamage p
+        | .dealtPhysicalDamageThisTurn => s.combatDamageDealersThisTurn.contains p
         | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn p filter
       -- An arrow can only be played from arsenal while its player controls a bow (CR 8.2.6).
       let arrowAllowed :=
@@ -2769,6 +2770,8 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let selected := delayedAttackHitTriggers s damagedLink
       let withDamage := { s with
         combat := some cc'
+        combatDamageDealersThisTurn := if hit then insertUnique link.attacker s.combatDamageDealersThisTurn
+          else s.combatDamageDealersThisTurn
         weaponHitsThisTurn := weaponHit.toList ++ s.weaponHitsThisTurn
         weaponAttackHitsThisTurn := if weaponHit.isSome then
           link.attacker :: s.weaponAttackHitsThisTurn else s.weaponAttackHitsThisTurn
@@ -6358,6 +6361,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardColorsPlayedThisTurn := []
       transcendedThisTurn := []
       arcaneDamageThisTurn := []
+      nonArcaneDamageThisTurn := []
+      combatDamageDealersThisTurn := []
       heroDamageThisTurn := []
       physicalDamageParticipantsThisTurn := []
       lifeGainsThisTurn := []

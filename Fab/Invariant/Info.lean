@@ -99,6 +99,10 @@ structure PlayerView where
   weaponHitsThisTurn : List ObjId
   /-- Public arcane damage events from the current turn. -/
   arcaneDamageThisTurn : List ArcaneDamage
+  /-- Non-arcane damage credited to each player this turn. -/
+  nonArcaneDamageThisTurn : List (PlayerId × Nat)
+  /-- Players who dealt damage with an attack this turn. -/
+  combatDamageDealersThisTurn : List PlayerId
   /-- Public damage sources and hero recipients this turn. -/
   heroDamageThisTurn : List (Option PlayerId × PlayerId)
   /-- Heroes whose public life total decreased during the current turn. -/
@@ -156,6 +160,8 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     attackPower := activeAttackPower? s
     weaponHitsThisTurn := s.weaponHitsThisTurn
     arcaneDamageThisTurn := s.arcaneDamageThisTurn
+    nonArcaneDamageThisTurn := s.nonArcaneDamageThisTurn
+    combatDamageDealersThisTurn := s.combatDamageDealersThisTurn
     heroDamageThisTurn := s.heroDamageThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     sharpenedThisTurn := s.sharpenedThisTurn
@@ -318,6 +324,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponHitsThisTurn : s1.weaponHitsThisTurn = s2.weaponHitsThisTurn
   /-- Same public arcane damage history. -/
   arcaneDamageThisTurn : s1.arcaneDamageThisTurn = s2.arcaneDamageThisTurn
+  /-- Same players and amounts of non-arcane damage dealt this turn. -/
+  nonArcaneDamageThisTurn : s1.nonArcaneDamageThisTurn = s2.nonArcaneDamageThisTurn
+  /-- Same players dealt damage with an attack in the damage step this turn. -/
+  combatDamageDealersThisTurn : s1.combatDamageDealersThisTurn = s2.combatDamageDealersThisTurn
   /-- The same heroes have been dealt damage by the same controllers so far this turn. -/
   heroDamageThisTurn : s1.heroDamageThisTurn = s2.heroDamageThisTurn
   /-- Players who dealt or received physical damage this turn agree. -/
@@ -958,7 +968,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
     harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
-    GameState.tookDamage, h.heroDamageThisTurn,
+    GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
@@ -1579,6 +1589,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
+      nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
@@ -1683,6 +1694,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
+      nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
