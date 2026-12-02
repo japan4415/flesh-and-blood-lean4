@@ -4687,6 +4687,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       ({ s with
           activeReplacements := s.activeReplacements ++ [re]
           nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .reactionPhantasm _ => (s, [], [])
   | .closeCombatChain =>
     (s, [], [.combatStep .close src])
   | .preventAllDamageOnce pref =>
@@ -4896,7 +4897,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src _ hwf hok
   | finishDraw request =>
     exact finishDrawEffect_inv ctrl src request hwf hok
-  | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
+  | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
@@ -5719,7 +5720,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
-  | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
+  | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected =>

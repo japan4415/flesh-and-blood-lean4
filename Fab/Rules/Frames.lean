@@ -3247,7 +3247,18 @@ def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
   let cleared := { queued with
     layerMeta := queued.layerMeta.erase layerId.n
     activeEffects := followRebanishingPermanent queued.activeEffects layerId events }
-  afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
+  let finished := afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
+  let close : Option ObjId := do
+    let .prim (.reactionPhantasm attack) ← info.triggerEffect | none
+    let chain ← s.combat
+    let link ← chain.activeLink?
+    if link.attack == some attack && chain.step == .reaction && s.locate attack != some Zone.combatChain then
+      some attack else none
+  let pending := match close with
+    | none => finished.pending
+    | some attack => Frame.combatStep .close attack ::
+      rest.filter (fun frame => frame != Frame.combatStep .damage attack)
+  { finished with pending }
 
 /-- Read the supported single, required hand-card cost (CR 5.1.9). -/
 def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
@@ -4855,9 +4866,18 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ movedToBanished.map (fun (owner, id) =>
     .banished owner id false credit)
+  let latePhantasm : List (PendingTrigger × Bool) := Id.run do
+    let some chain := finished.combat | return []
+    let some link := chain.activeLink? | return []
+    let some attack := link.attack | return []
+    if chain.step != .reaction || !phantasmTriggered finished { link with defending := defenders } then return []
+    let trigger : PendingTrigger :=
+      { id := 0, source := attack, sourceLki := captureLki finished attack link.attacker,
+        controller := link.attacker, effect := .prim (.reactionPhantasm attack) }
+    return [(trigger, false)]
   let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished p ·)) ++
     attackDefendedTriggers finished defenders
-  let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers)
+  let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers ++ latePhantasm)
   (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest) (before := some s), recorded)
 
 /-- The selected deck card can join the active link only if no rule forbids that defense (CR 7.0.5b). -/
@@ -6054,6 +6074,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             match info.triggerEffect with
             | some (.prim (.substituteAttack attack none)) =>
               .prim (.substituteAttack attack info.activationBanishedCard)
+            | some (.prim (.reactionPhantasm attack)) =>
+              if (s.combat.bind CombatChain.activeLink?).any (fun link =>
+                  link.attack == some attack && phantasmTriggered s link) then
+                .prim (.destroy (.declared attack))
+              else .nop
             | some teff => withGraveyardTargetShuffle s info teff
             | none => cardLayerEffect s topId info
         let (controller, source) := info.triggerDamageOrigin.getD
