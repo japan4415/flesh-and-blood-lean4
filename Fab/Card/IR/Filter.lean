@@ -260,6 +260,8 @@ inductive ObjRef where
   | var (v : VarId)
   /-- The active attack on the current chain link. -/
   | currentAttack
+  /-- The physical source of the attack that caused a delayed hit trigger. -/
+  | triggerAttackSource
   /-- The card discarded as an additional cost or triggering event. -/
   | lastDiscarded
 deriving DecidableEq, Repr

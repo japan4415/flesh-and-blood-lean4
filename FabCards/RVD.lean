@@ -72,8 +72,38 @@ def RVD_009_R : CardDef :=
   { WTR.draftCard RVD_009_R_meta
       [.static_ (some (.intimidatedOpponentThisTurn)) .self_ (.addPower (.const 2))] with status := .full }
 
+/-- Wrecking Ball intimidates the declared hero after discarding a card with at least six power. -/
+def RVD_013_R : CardDef :=
+  { WTR.draftCard RVD_013_R_meta [
+    .triggered .onAttack false none none {
+      targets := [{ kind := .hero }]
+      body := WTR.drawAndCheckRandomDiscard (.prim (.intimidate (.ownerOfSlot 0))) } ]
+    with status := .full }
+
+/-- Apply a reaction to one declared sword attack. -/
+def swordReaction (card : CardDef) (mod : ContinuousMod) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .anyAttack, filter := { subtypes := [.sword] } }]
+    body := .grant (.obj (.slot 0)) mod .thisChainLink })
+
+/-- Thrust increases the target sword attack's power. -/
+def DVR_014_R : CardDef := { swordReaction DVR_014_R_meta (.addPower (.const 3)) with status := .full }
+
+/-- Blade Flash grants Go Again to the target sword attack. -/
+def DVR_023_B : CardDef := { swordReaction DVR_023_B_meta (.grantKeyword .goAgain) with status := .full }
+
+/-- Glistening Steelblade affects both Dawnblade weapons, including Resplendent. -/
+def DVR_008_Y : CardDef :=
+  let dawnblade : CardFilter := { CardFilter.weaponAttack with nameContains := some "Dawnblade" }
+  let counter := Effect.prim (.addCounter .triggerAttackSource .plusOnePower (.const 1))
+  { WTR.draftCard DVR_008_Y_meta [] (some { body := .seqL [
+    .grant (.nextAttack dawnblade) (.grantKeyword .goAgain) .thisTurn,
+    .onAttackHitThisTurn { filter := dawnblade, hitsHero := true, controllerOnly := false, once := false } counter ] })
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  RVD_013_R, DVR_008_Y, DVR_014_R, DVR_023_B,
   RVD_009_R,
 
   DVR_013_Y,

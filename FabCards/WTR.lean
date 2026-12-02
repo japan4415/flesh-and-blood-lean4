@@ -45,6 +45,13 @@ def weaponAttackAbility (resCost : Nat) : Ability :=
 /-- Helper: filter for cards with power `≥ 6` (Brute threshold). -/
 def power6Filter : CardFilter := { minPower := some 6 }
 
+/-- Draw, then check the actual randomly discarded card for at least six power. -/
+def drawAndCheckRandomDiscard (onSixPower : Effect) : Effect :=
+  .seqL [
+    .prim (.draw .controller (.const 1)),
+    .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
+    .discardTopOfHand .controller power6Filter onSixPower .nop ]
+
 /-- Helper: filter for cards with cost `≥ 3` (Guardian threshold). -/
 def cost3Filter : CardFilter := { minCost := some 3 }
 
