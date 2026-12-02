@@ -490,6 +490,10 @@ inductive Condition where
   | previousAttackNamedThisTurn (name : String)
   /-- The controller has attacked with an attack action card this turn. -/
   | attackedWithActionCardThisTurn
+  /-- The player attacked or defended with an attack action card this turn. -/
+  | attackedOrDefendedWithAttackActionThisTurn
+  /-- The controller has dealt less total arcane damage than the source's counter count. -/
+  | dealtLessArcaneThanSourceCounters (counter : CounterKind)
   /-- At least one weapon attacked this turn, regardless of controller. -/
   | anyWeaponAttackedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/

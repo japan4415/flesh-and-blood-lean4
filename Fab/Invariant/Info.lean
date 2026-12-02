@@ -239,6 +239,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
+  /-- Same attack action card participation during combat this turn. -/
+  attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
+  /-- Same players defended with an attack action card this turn. -/
+  attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
   /-- Same combined-power requirement for each declared layer. -/
@@ -1104,6 +1108,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, GameState.tookDamage, h.heroDamageThisTurn]
       | involvedInPhysicalDamageThisTurn =>
         simp only [activationConditionMet, h.physicalDamageParticipantsThisTurn]
+      | attackedOrDefendedWithAttackActionThisTurn =>
+        simp only [activationConditionMet, evalCondition, h.attackCardAttackersThisTurn,
+          h.attackCardDefendersThisTurn]
       | sourceAttacking =>
         simp only [activationConditionMet, GameState.isSourceAttacking, h.visibleZones .combatChain rfl, h.combat]
       | sourceDefending =>
@@ -1517,6 +1524,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
@@ -1616,6 +1624,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,

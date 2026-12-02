@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ELE
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ELE
 
 /-! # Tales of Aria Runeblade hero triggers -/
 
@@ -18,28 +20,17 @@ private def board (cards : List CardDef) (life : Int) : GameState :=
 private def pay (state : GameState) (id : ObjId) : Option GameState :=
   runActions state [⟨.player payer, .playCard id⟩]
 
-private def execute (state : GameState) (actions : List Action) :
-    Option (GameState × List Event) :=
-  actions.foldlM (fun (state, events) action => do
-    let (next, more) ← (step 64 state action).toOption
-    some (next, events ++ more)) (state, [])
-
 private def token (name : String) : CardDef :=
   { id := ⟨name⟩, front := { name, types := [.token], subtypes := [.aura] } }
 
 private def tokensOf (state : GameState) (definition : CardDef) : Nat :=
   (state.zone (.player payer .permanent)).countP fun id => (state.cardDefOf? id).any (·.id == definition.id)
 
-private def triggerToken (state : GameState) (hero : ObjId) (token : CardDef) (index : Nat) (once : Bool) :
-    Option GameState := do
-  let trigger : PendingTrigger :=
-    { id := 0, source := hero, controller := payer, abilityIdx := index
-      sourceLki := captureLki state hero payer, effect := .prim (.createToken .controller token.id 1) }
-  let queued := queueCardTriggers state [(trigger, once)]
-  if queued.pendingTriggers.isEmpty then return queued else
-    let (starting, _) ← (advance 64 { queued with pending := .flushTriggers :: queued.pending } []).toOption
-    let [waiting] ← some starting.pendingTriggers | none
-    runActions starting ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger waiting.id⟩]
+private def resolveEmbodiment (state : GameState) (hero : ObjId) : Option GameState := do
+  if state.pendingTriggers.isEmpty then return state else
+    let [waiting] ← some state.pendingTriggers | none
+    if waiting.source != hero then none else
+    runActions state ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger waiting.id⟩]
       ++ passBoth)
 
 -- ELE062–ELE063 follow the official erratum. Only the first qualifying
@@ -47,13 +38,9 @@ private def triggerToken (state : GameState) (hero : ObjId) (token : CardDef) (i
 -- non-attack action creates Lightning before its own effect resolves.
 private def briar (adult arcaneFirst : Bool) : Option Bool := do
   let life := if adult then 40 else 20
-  let hero : CardDef :=
-    { id := ⟨"simulation-runeblade-embodiment-hero"⟩
-      front := { name := "Test Runeblade dual-talent hero", types := [.hero],
-                 subtypes := if adult then [] else [.young], life := some life, intellect := some 4,
-                 keywords := [.essence [.talent .earth, .talent .lightning]] } }
-  let earth := token "Test Earth defensive embodiment"
-  let lightning := token "Test Lightning offensive embodiment"
+  let hero := if adult then FabCards.ELE.ELE_062 else FabCards.ELE.ELE_063
+  let earth := { token "Test Earth defensive embodiment" with id := FabCards.ELE.ELE_109.id }
+  let lightning := { token "Test Lightning offensive embodiment" with id := FabCards.ELE.ELE_110.id }
   let action : CardDef :=
     { id := ⟨"simulation-embodiment-non-attack"⟩
       front := { name := "Test unrelated arcane damage action", types := [.action], keywords := [.goAgain],
@@ -76,18 +63,10 @@ private def briar (adult arcaneFirst : Bool) : Option Bool := do
   let (withLast, third) ← placeInHand withNext payer attack
   let (withAfter, tomorrow) ← placeInHand withLast payer attack
   let (ready, wall) ← placeInHand withAfter opponent blocker
-  let registerDamage (state : GameState) (face : CardFace) (events : List Event) : Option GameState := do
-    let eligible := face.hasType .action && face.hasSubtype .attack && events.any fun
-      | .damageDealt target _ amount => target == opponent && amount > 0
-      | _ => false
-    if eligible then triggerToken state heroId earth 0 true else some state
   let utility (state : GameState) (id : ObjId) : Option GameState := do
     let paid ← pay state id
-    let staged ← if paid.nonAttackActionsThisTurn.count payer == 2 then
-        triggerToken paid heroId lightning 1 false
-      else some paid
-    let (resolved, events) ← execute staged passBoth
-    registerDamage resolved action.front events
+    let staged ← resolveEmbodiment paid heroId
+    runActions staged passBoth
   let n1 ← utility ready a
   let n2 ← utility n1 b
   let n3 ← utility n2 c
@@ -97,13 +76,14 @@ private def briar (adult arcaneFirst : Bool) : Option Bool := do
     let current ← runActions paid passBoth
     let live ← (current.combat.bind CombatChain.activeLink?).bind (·.attack)
     let arcane := Frame.run payer live false [] [.prim (.dealDamage .arcane (.seated opponent) (.const 1))]
-    let (charged, events) ← if effectDamage then (advance 64 { current with pending := arcane :: current.pending } []).toOption
+    let (charged, _) ← if effectDamage then
+        (advance 64 { current with pending := arcane :: .flushTriggers :: current.pending } []).toOption
       else some (current, [])
-    let recorded ← registerDamage charged attack.front events
+    let recorded ← resolveEmbodiment charged heroId
     let blocks := if isBlocked then [Action.mk (.player opponent) (.defendCard wall)] else []
-    let (hit, combatEvents) ← execute recorded
+    let hit ← runActions recorded
       (passBoth ++ blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
-    let queued ← registerDamage hit attack.front combatEvents
+    let queued ← resolveEmbodiment hit heroId
     let closed ← runActions queued (passBoth ++ passBoth)
     return (closed, tokensOf recorded earth)
   let (blocked, beforePhysical) ← combat n3 first true arcaneFirst

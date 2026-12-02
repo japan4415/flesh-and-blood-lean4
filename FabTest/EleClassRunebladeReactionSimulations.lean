@@ -96,14 +96,7 @@ private inductive Earlier where
 -- action. Paying adds a counter before the timing permission resolves.
 private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
   let bind := CounterKind.named "bind"
-  let filter : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
-  let timing := Effect.grant (.player .controller) (.nextCardAsInstant filter) .thisTurn
-  let shoes : CardDef :=
-    { id := ⟨"simulation-runeblade-timing-bind-equipment"⟩
-      front := { name := "Test Runeblade timing equipment", types := [.equipment], subtypes := [.legs],
-                 keywords := [.bladeBreak], defense := some 1,
-                 abilities := [.activated .instant true { resources := 1 } [] none false { body := timing },
-                   .triggered .onStartOfEndPhase false none none { body := .nop }] } }
+  let shoes ← FabCards.throughEleDB.find? ⟨"ELE_224"⟩
   let spell : CardDef :=
     { id := ⟨"simulation-runeblade-timing-grants-action-point"⟩
       front := { name := "Test non-attack action played with timing permission", types := [.action],
@@ -122,7 +115,7 @@ private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
       let paid ← runActions ready [⟨.player payer, .playCard former⟩]
       let entry ← runActions paid (passBoth ++ passBoth)
       let closed ← runActions entry (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth ++ passBoth))
-      some (closed, paid.attackActionCardsPlayedThisTurn.contains payer)
+      some (closed, closed.attackCardAttackersThisTurn.contains payer)
     | .defend => do
       let rival := passBoth.reverse
       let entry ← runActions ready (⟨.player opponent, .playCard former⟩ :: (rival ++ rival))
@@ -133,23 +126,19 @@ private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
         | _ => false
       let current ← runActions guarded (⟨.player payer, .defendDone⟩ :: rival ++ [⟨.player opponent, .pass⟩])
       some (current, actual)
-  if !qualifies then return previous == .none && (state.obj? id).any (fun o => o.counterCount bind == 1) else
-    let activated : Action := ⟨.player payer, .activateAbility id 0 none⟩
+  let activated : Action := ⟨.player payer, .activateAbility id 0 none⟩
+  if !qualifies then return previous == .none && !(legalActions state).contains activated &&
+    (state.obj? id).any (fun o => o.counterCount bind == 1) else
     let paid ← runActions state [activated]
-    let counters := updateSingleObject paid id (fun obj => obj.addCounterVal bind 1)
-    let allowed ← runActions counters passBoth
+    let allowed ← runActions paid passBoth
     let cast : Action := ⟨.player payer, .playCard action true⟩
     let reopened := { allowed with pending := [.priority payer 0] }
     let charged ← runActions reopened [cast]
     let result ← runActions charged passBoth
     let ensured := arcane (arcane result id opponent 1) id opponent (if enough then 1 else 0)
     let phase := beginEndPhase { ensured with active := some payer } payer []
-    let check := ensured.arcaneDamageThisTurn.foldl (fun total hit =>
-      if hit.controller == payer then total + hit.amount else total) 0
-    let count := ((ensured.obj? id).map (·.counterCount bind)).getD 0
-    let trigger := phase.pendingTriggers.map fun t =>
-      { t with effect := if check < count then .prim (.destroy .self_) else .nop }
-    let pending := { phase with pendingTriggers := trigger, pending := [.flushTriggers, .resolveStack] }
+    let count := ((paid.obj? id).map (·.counterCount bind)).getD 0
+    let pending := { phase with pending := [.flushTriggers, .resolveStack] }
     let (choosing, _) ← (advance 64 pending []).toOption
     let [layer] ← some choosing.pendingTriggers | none
     let ended ← runActions choosing [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger layer.id⟩]

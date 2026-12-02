@@ -372,6 +372,15 @@ def ELE_006_B : CardDef :=
       .prim (.searchDeck .controller guardian (some 1) .hand true none (maxCost := some surgeCount)) ])
     with status := .full }
 
+/-- Force of Nature draws after empowered attack action hits and can enhance the next attack. -/
+def ELE_066_B : CardDef :=
+  let watch : DelayedAttackHit := { filter := .attackAction, once := false, requirePowerAboveBase := true }
+  let buff := Effect.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn
+  { singleTalentFusion ELE_066_B_meta .earth [] (.seqL [
+      .onAttackHitThisTurn watch (.prim (.draw .controller (.const 1))),
+      .ifThen (.fusedWith .earth) buff .nop ])
+    with status := .full }
+
 /-- Ice Storm strengthens the next arrow and, when fused, rewards each damage event it causes. -/
 def ELE_037_R : CardDef :=
   let next := ModScope.nextAttack { subtypes := [.arrow] }
@@ -816,6 +825,20 @@ def ELE_089_Y : CardDef :=
 /-- Inspire Lightning, blue. -/
 def ELE_090_B : CardDef :=
   { inspireLightning ELE_090_B_meta 1 with status := .full }
+
+/-- Briar's errata limits Earth to the first qualifying damage event each turn. -/
+def briarEmbodiments (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered (.onControlledCardDamagesOpponent .attackAction) true none none {
+      body := .prim (.createToken .controller ELE_109.id 1) },
+    .triggered (.onPlayNthNonAttackAction 2) false none none {
+      body := .prim (.createToken .controller ELE_110.id 1) }]
+
+/-- Briar, Warden of Thorns (adult). -/
+def ELE_062 : CardDef := { briarEmbodiments ELE_062_meta with status := .full }
+
+/-- Briar (young). -/
+def ELE_063 : CardDef := { briarEmbodiments ELE_063_meta with status := .full }
 
 /-- A played Aura reacts to its saved Fusion payment and prepares the next action phase. -/
 def fusedAuraPrep (base : CardDef) (talent : Talent) (power : Nat) (create : EffectDef) : CardDef :=
@@ -1273,6 +1296,18 @@ def preventAfterTakingDamage (base : CardDef) : CardDef :=
 /-- Runaways sacrifices itself to prevent the next point of damage after taking damage. -/
 def ELE_236 : CardDef := { preventAfterTakingDamage ELE_236_meta with status := .full }
 
+/-- Spellbound Creepers lets one non-attack action be played at instant timing. -/
+def ELE_224 : CardDef :=
+  let bind := CounterKind.named "bind"
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  { WTR.draftCard ELE_224_meta [
+      .activated .instant true { resources := 1 } [{ cost := .addCounters bind 1 }]
+        (some .attackedOrDefendedWithAttackActionThisTurn) false {
+          body := .grant (.player .controller) (.nextCardAsInstant nonAttack) .thisTurn },
+      .triggered .onStartOfEndPhase false none none {
+        body := .ifThen (.dealtLessArcaneThanSourceCounters bind) (.prim (.destroy .self_)) .nop } ]
+    with status := .full }
+
 /-- Singeing Steelblade, red, targets a hero with one arcane damage on attack. -/
 def ELE_230_R : CardDef := { MON.arcaneOnAttack ELE_230_R_meta 1 with status := .full }
 
@@ -1287,13 +1322,14 @@ def overrides : List CardDef :=
   [
   ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_035_B, ELE_036_Y, ELE_037_R,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
-  ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
+  ELE_059_R, ELE_060_Y, ELE_061_B, ELE_062, ELE_063, ELE_065_Y, ELE_066_B,
+  ELE_186_R, ELE_187_Y, ELE_188_B,
   ELE_113_Y, ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,
   ELE_147_B, ELE_173, ELE_174, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
-  ELE_112_R, ELE_227_R, ELE_228_Y, ELE_229_B,
+  ELE_112_R, ELE_224, ELE_227_R, ELE_228_Y, ELE_229_B,
   ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
   ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,
   ELE_125_R, ELE_126_Y, ELE_127_B, ELE_183_R, ELE_184_Y, ELE_185_B,

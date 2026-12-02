@@ -193,6 +193,8 @@ structure LayerInfo where
   triggerEffect : Option Effect := none
   /-- The origin of a triggered damage effect that specifies its own damage source (CR 1.8.1a). -/
   triggerDamageOrigin : Option (PlayerId × ObjId) := none
+  /-- Attack and last known result for a delayed comparison before resolving this layer. -/
+  triggerAttackPowerCheck : Option (ObjId × Bool) := none
   /-- A paid activation whose attack reaction layer is cleared when combat closes. -/
   isAttackReactionActivation : Bool := false
   /-- A paid Defense Reaction activation, applicable while the hero is being attacked. -/
@@ -362,6 +364,8 @@ structure BoardSnapshot where
   weaponAttackersThisTurn : List PlayerId := []
   /-- Controllers whose attack action cards have entered the combat chain this turn. -/
   attackCardAttackersThisTurn : List PlayerId := []
+  /-- Players who defended with an attack action card this turn. -/
+  attackCardDefendersThisTurn : List PlayerId := []
   /-- Saved unopened outside-game boosters (CR 1.9.1a). -/
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Saved once-per-turn triggered ability usages `(objId, abilityIdx)`. -/
@@ -510,6 +514,8 @@ structure GameState where
   weaponAttackersThisTurn : List PlayerId := []
   /-- Controllers whose attack action cards have entered the combat chain this turn. -/
   attackCardAttackersThisTurn : List PlayerId := []
+  /-- Players who defended with an attack action card this turn. -/
+  attackCardDefendersThisTurn : List PlayerId := []
   /-- Unopened outside-game boosters, in supplied order, each with its tracked physical cards. -/
   unopenedBoosters : List (PlayerId × List ObjId) := []
   /-- Once-per-turn triggered abilities already triggered this turn (CR 6.6). -/
@@ -992,6 +998,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
+    attackCardDefendersThisTurn := s.attackCardDefendersThisTurn
     unopenedBoosters := s.unopenedBoosters
     sharpenedThisTurn := s.sharpenedThisTurn
     triggeredThisTurn := s.triggeredThisTurn }
@@ -1059,6 +1066,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
+    attackCardDefendersThisTurn := snap.attackCardDefendersThisTurn
     unopenedBoosters := snap.unopenedBoosters
     sharpenedThisTurn := snap.sharpenedThisTurn
     triggeredThisTurn := snap.triggeredThisTurn

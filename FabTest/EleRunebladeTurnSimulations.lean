@@ -17,9 +17,6 @@ private def board (cards : List CardDef) : GameState :=
       turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority payer 0] }
   ((initial.setLife payer 30).setLife opponent 30).setPool payer { actionPoints := 4 }
 
-private def act (state : GameState) (source : ObjId) (body : Effect) : Option GameState :=
-  ((advance 64 { state with pending := .run payer source false [] [body] :: state.pending } []).toOption).map Prod.fst
-
 private def play (id : ObjId) : Action := ⟨.player payer, .playCard id⟩
 
 private def material (talent : Talent) : CardDef :=
@@ -73,12 +70,7 @@ private def wisp (fused shield selfTarget : Bool) : Option Bool := do
 -- ELE066 checks the on-hit comparison against the card's own base
 -- power. The fused power grant also applies to a weapon attack.
 private def force (fused weaponFirst boosted blockFirst : Bool) : Option Bool := do
-  let modifier := Effect.grant (.nextAttack .any) (.addPower (.const 1)) .thisTurn
-  let spell : CardDef :=
-    { id := ⟨"simulation-turn-boosted-attacks-draw-setup"⟩
-      front := { name := "Test empowered-attack setup", types := [.action], keywords := [.goAgain, .specialization "Test Hero"],
-                 cost := some { actionPoints := 1 }, defense := some 3,
-                 playEffect := some { body := .ifThen .additionalCostPaid modifier .nop } } }
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_066_B"⟩
   let earth := material .earth
   let strike : CardDef :=
     { id := ⟨"simulation-turn-boosted-attacks-draw-threat"⟩
@@ -97,7 +89,7 @@ private def force (fused weaponFirst boosted blockFirst : Bool) : Option Bool :=
   let (withLast, third) ← placeInHand withSecond payer strike
   let (withWall, wall) ← placeInHand withLast opponent strike
   let ready ← [earth, earth, earth].foldlM (fun state card => (placeCard state payer .deck card).map Prod.fst) withWall
-  let (paid, _) ← playWithFusion ready payer source [.talent .earth] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion ready payer source proof fused
   let prepared ← runActions paid passBoth
   let observe (state : GameState) (attack : Action) (extra block : Bool) :
       Option (GameState × Nat × Bool) := do
@@ -111,10 +103,14 @@ private def force (fused weaponFirst boosted blockFirst : Bool) : Option Bool :=
     let blocks := if block then [Action.mk (.player opponent) (.defendCard wall)] else []
     let damaged ← runActions defending (blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
     let hit ← damaged.combat.bind CombatChain.activeLink?
-    let increased := linkAttackPower defending incoming > incoming.attackLki.power.getD 0
-    let draw := hit.hit && increased && incoming.attackLki.types.contains .action && state.turn == ready.turn
-    let resolved ← if draw then act damaged live (.prim (.draw .controller (.const 1))) else some damaged
+    let qualifies := hit.hit && incoming.attackLki.types.contains .action && state.turn == ready.turn
+    let resolved ← if qualifies then do
+        let [trigger] ← some damaged.pendingTriggers | none
+        runActions damaged
+          ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+      else if damaged.pendingTriggers.isEmpty then some damaged else none
     let close ← runActions resolved (passBoth ++ passBoth)
+    let draw := (resolved.zone (.player payer .deck)).length < (damaged.zone (.player payer .deck)).length
     return (close, linkAttackPower defending incoming, draw)
   let primary := if weaponFirst then (⟨.player payer, .attackWeapon weaponId⟩ : Action) else play first
   let (afterFirst, firstPower, drawnFirst) ← observe prepared primary boosted blockFirst
@@ -129,5 +125,36 @@ private def force (fused weaponFirst boosted blockFirst : Bool) : Option Bool :=
 #guard [true, false].all fun fused => [true, false].all fun weaponFirst =>
   [true, false].all fun boosted => [true, false].all fun block =>
     force fused weaponFirst boosted block == some true
+
+-- A simultaneous hit ability can raise the attack before the draw resolves.
+private def forceOrdered (buffResolvesFirst : Bool) : Option Bool := do
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_066_B"⟩
+  let strike : CardDef :=
+    { id := ⟨"simulation-force-of-nature-on-hit-buff"⟩
+      front :=
+        { name := "Test strike with its own hit buff", types := [.action], subtypes := [.attack]
+          cost := some { actionPoints := 1 }, power := some 2
+          abilities := [.triggered .onHit false none none {
+            body := .grant .self_ (.addPower (.const 1)) .thisChainLink }] } }
+  let witness := material .earth
+  let (withSpell, base) ← placeInHand (board [spell, strike, witness]) payer spell
+  let (withAttack, id) ← placeInHand withSpell payer strike
+  let (ready, _) ← placeCard withAttack payer .deck witness
+  let paid ← runActions ready [play base]
+  let defending ← runActions paid (passBoth ++ [play id] ++ passBoth ++ passBoth)
+  let (hit, _) ← (step 64 defending ⟨.player opponent, .defendDone⟩).toOption
+  let damaged ← runActions hit (passBoth ++ passBoth)
+  let link ← damaged.combat.bind CombatChain.activeLink?
+  let attack ← link.attack
+  let buff ← damaged.pendingTriggers.find? (·.source == attack)
+  let draw ← damaged.pendingTriggers.find? (·.source != attack)
+  let pick := fun t : PendingTrigger => Action.mk (.player payer) (.pickTrigger t.id)
+  let order := if buffResolvesFirst then [pick draw, pick buff] else [pick buff, pick draw]
+  let finished ← runActions damaged
+    ([⟨.player payer, .pickTriggerStart payer⟩] ++ order ++ passBoth ++ passBoth)
+  return damaged.pendingTriggers.length == 2 && linkAttackPower damaged link == 2 &&
+    (finished.zone (.player payer .deck)).isEmpty == buffResolvesFirst
+
+#guard [true, false].all fun buffFirst => forceOrdered buffFirst == some true
 
 end FabTest.EleRunebladeTurnSimulations
