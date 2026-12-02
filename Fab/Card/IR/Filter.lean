@@ -345,6 +345,8 @@ inductive NumExpr where
   | banishedCount (p : PlayerRef)
   /-- Cards matching the filter that were banished to pay for this play. -/
   | banishedForPlayCount (filter : CardFilter)
+  /-- Scale the number of Scrap payments for this card. -/
+  | scrapCountTimes (factor : Nat)
   /-- Cards matching the filter that were charged to pay for this play. -/
   | chargedForPlayCount (filter : CardFilter)
   /-- Number of non-attack action cards the indicated player paid to play this turn. -/
@@ -461,6 +463,8 @@ inductive Condition where
   | playedFromArsenal
   /-- Optional additional cost was paid (Staunch Response, Regurgitating Slog, Lord of Wind). -/
   | additionalCostPaid
+  /-- This play actually paid at least one Scrap cost. -/
+  | scrappedForPlay
   /-- This layer revealed a card of the specified talent for Fusion (CR 8.3.17d). -/
   | fusedWith (talent : Talent)
   /-- A Fusion cost was paid for this card (CR 8.3.17d). -/

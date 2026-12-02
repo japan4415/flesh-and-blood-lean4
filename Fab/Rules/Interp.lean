@@ -185,6 +185,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .banishedCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .banished)).length
+  | .scrapCountTimes factor =>
+    Int.ofNat (((source.map (s.cardsScrappedForPlay ·)).getD 0) * factor)
   | .banishedForPlayCount filter =>
     Int.ofNat ((source.toList.flatMap s.effectCostBanishedForCard).countP (cardFaceMatches filter))
   | .chargedForPlayCount filter =>
@@ -529,6 +531,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
     | none => false
   | .additionalCostPaid => s.additionalCostPaidForCard src
+  | .scrappedForPlay => decide (0 < s.cardsScrappedForPlay src)
   | .fusedWith talent => s.fusedWith src talent
   | .fusedForPlay => !(s.fusedTalentsForCard src).isEmpty
   | .fusedThisTurn talent => s.hasFusedThisTurn ctrl talent

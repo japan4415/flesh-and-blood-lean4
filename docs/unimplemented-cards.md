@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,816 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,797 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -516,25 +516,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_097_Y` | EVO097 | MHz Script | `todo` |
 | `EVO_098_B` | EVO098 | Autosave Script | `todo` |
 | `EVO_100_B` | EVO100 | Hyper Scrapper | `todo` |
-| `EVO_101_R` | EVO101 | Scrap Trader | `todo` |
-| `EVO_102_R` | EVO102 | Hydraulic Press | `todo` |
-| `EVO_103_Y` | EVO103 | Hydraulic Press | `todo` |
-| `EVO_104_B` | EVO104 | Hydraulic Press | `todo` |
-| `EVO_108_R` | EVO108 | Scrap Hopper | `todo` |
-| `EVO_109_Y` | EVO109 | Scrap Hopper | `todo` |
-| `EVO_110_B` | EVO110 | Scrap Hopper | `todo` |
-| `EVO_126_R` | EVO126 | Junkyard Dogg | `todo` |
-| `EVO_127_Y` | EVO127 | Junkyard Dogg | `todo` |
-| `EVO_128_B` | EVO128 | Junkyard Dogg | `todo` |
-| `EVO_129_R` | EVO129 | Scrap Compactor | `todo` |
-| `EVO_130_Y` | EVO130 | Scrap Compactor | `todo` |
-| `EVO_131_B` | EVO131 | Scrap Compactor | `todo` |
-| `EVO_132_R` | EVO132 | Scrap Harvester | `todo` |
-| `EVO_133_Y` | EVO133 | Scrap Harvester | `todo` |
-| `EVO_134_B` | EVO134 | Scrap Harvester | `todo` |
-| `EVO_135_R` | EVO135 | Scrap Prospector | `todo` |
-| `EVO_136_Y` | EVO136 | Scrap Prospector | `todo` |
-| `EVO_137_B` | EVO137 | Scrap Prospector | `todo` |
 | `EVO_138_R` | EVO138 | Heist | `todo` |
 | `EVO_140_Y` | EVO140 | Moonshot | `todo` |
 | `EVO_143_B` | EVO143 | Meganetic Lockwave | `todo` |

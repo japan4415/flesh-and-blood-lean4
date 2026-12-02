@@ -744,11 +744,13 @@ private theorem finishBanishPlayPayment_preserves {s : GameState} (hwf : s.WF) (
     · obtain ⟨hwf1, hok1, hperm, hcfg, hr⟩ := hinv
       have hPaid : StepPreserves s paid :=
         ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hcfg hr hperm, hperm, hcfg⟩
-      let recorded := recordBanishPayment paid p payment.layer events (!s.handBanishAlternativeForPlay payment.layer)
+      let recorded := recordBanishPayment paid p payment.layer events
+        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap
+      let marked := markScrapPayments payment.scrap p events
       have hRecorded : StepPreserves paid recorded :=
         sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
       have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
-        events (before := some s)
+        marked (before := some s)
       exact hPaid.trans (hRecorded.trans (hQueued.trans (finishPaidPlay_preserves_board hQueued.wf
         hQueued.ownerOk p payment.layer payment.fromArsenal payment.modeIndex rest)))
 

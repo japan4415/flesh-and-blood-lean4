@@ -128,6 +128,8 @@ structure ChainLink where
   chargedCards : List CardFace := []
   /-- Whether the optional additional cost of the attack was paid. -/
   additionalCostPaid : Bool := false
+  /-- Number of Scrap costs actually paid for this play. -/
+  cardsScrapped : Nat := 0
   /-- Talents publicly revealed for this attack's Fusion (CR 8.3.17d). -/
   fusedTalents : List Talent := []
   /-- Color of the card charged as an additional cost of this attack. -/

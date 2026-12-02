@@ -418,8 +418,86 @@ def EVO_214_Y : CardDef := { powerPerEquipmentDefender EVO_214_Y_meta with statu
 /-- Panel Beater, blue. -/
 def EVO_215_B : CardDef := { powerPerEquipmentDefender EVO_215_B_meta with status := .full }
 
+/-- Scrap Trader may pay both printed Scrap costs, then gains resources for each card scrapped. -/
+def EVO_101_R : CardDef :=
+  let base := { EVO_101_R_meta with front := { EVO_101_R_meta.front with keywords := [.scrap, .scrap] } }
+  { WTR.draftCard base [] (some { body := .prim (.gainResource .controller (.scrapCountTimes 2)) })
+    with status := .full }
+
+/-- Run the attack effect only when this play scrapped a card. -/
+def scrapAttack (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none (some .scrappedForPlay) { body }]
+
+/-- Give the next Evo permission to be played at instant speed. -/
+def scrapCompactor (base : CardDef) : CardDef :=
+  scrapAttack base (.grant (.player .controller)
+    (.nextCardAsInstant { subtypes := [.evo] }) .thisTurn)
+
+/-- Choose a controlled Item with Crank and add a steam counter. -/
+def scrapHarvester (base : CardDef) : CardDef :=
+  let item : CardFilter := { subtypes := [.item], keywords := [.crank] }
+  scrapAttack base (.prim (.addCounterToControlledPermanent item .steam 1 false))
+
+/-- Hydraulic Press, red. -/
+def EVO_102_R : CardDef := { scrapAttack EVO_102_R_meta (.grant .self_ (.grantKeyword .overpower) .thisChainLink) with status := .full }
+
+/-- Hydraulic Press, yellow. -/
+def EVO_103_Y : CardDef := { scrapAttack EVO_103_Y_meta (.grant .self_ (.grantKeyword .overpower) .thisChainLink) with status := .full }
+
+/-- Hydraulic Press, blue. -/
+def EVO_104_B : CardDef := { scrapAttack EVO_104_B_meta (.grant .self_ (.grantKeyword .overpower) .thisChainLink) with status := .full }
+
+/-- Scrap Hopper, red. -/
+def EVO_108_R : CardDef := { scrapAttack EVO_108_R_meta (.prim (.createToken .controller WTR.WTR_225.id 1)) with status := .full }
+
+/-- Scrap Hopper, yellow. -/
+def EVO_109_Y : CardDef := { scrapAttack EVO_109_Y_meta (.prim (.createToken .controller WTR.WTR_225.id 1)) with status := .full }
+
+/-- Scrap Hopper, blue. -/
+def EVO_110_B : CardDef := { scrapAttack EVO_110_B_meta (.prim (.createToken .controller WTR.WTR_225.id 1)) with status := .full }
+
+/-- Junkyard Dogg, red. -/
+def EVO_126_R : CardDef := { scrapAttack EVO_126_R_meta (.grant .self_ (.addPower (.const 1)) .thisChainLink) with status := .full }
+
+/-- Junkyard Dogg, yellow. -/
+def EVO_127_Y : CardDef := { scrapAttack EVO_127_Y_meta (.grant .self_ (.addPower (.const 1)) .thisChainLink) with status := .full }
+
+/-- Junkyard Dogg, blue. -/
+def EVO_128_B : CardDef := { scrapAttack EVO_128_B_meta (.grant .self_ (.addPower (.const 1)) .thisChainLink) with status := .full }
+
+/-- Scrap Compactor, red. -/
+def EVO_129_R : CardDef := { scrapCompactor EVO_129_R_meta with status := .full }
+
+/-- Scrap Compactor, yellow. -/
+def EVO_130_Y : CardDef := { scrapCompactor EVO_130_Y_meta with status := .full }
+
+/-- Scrap Compactor, blue. -/
+def EVO_131_B : CardDef := { scrapCompactor EVO_131_B_meta with status := .full }
+
+/-- Scrap Harvester, red. -/
+def EVO_132_R : CardDef := { scrapHarvester EVO_132_R_meta with status := .full }
+
+/-- Scrap Harvester, yellow. -/
+def EVO_133_Y : CardDef := { scrapHarvester EVO_133_Y_meta with status := .full }
+
+/-- Scrap Harvester, blue. -/
+def EVO_134_B : CardDef := { scrapHarvester EVO_134_B_meta with status := .full }
+
+/-- Scrap Prospector, red. -/
+def EVO_135_R : CardDef := { scrapAttack EVO_135_R_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Scrap Prospector, yellow. -/
+def EVO_136_Y : CardDef := { scrapAttack EVO_136_Y_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
+/-- Scrap Prospector, blue. -/
+def EVO_137_B : CardDef := { scrapAttack EVO_137_B_meta (.prim (.gainResource .controller (.const 1))) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_101_R, EVO_102_R, EVO_103_Y, EVO_104_B, EVO_108_R, EVO_109_Y,
+  EVO_110_B, EVO_126_R, EVO_127_Y, EVO_128_B, EVO_129_R, EVO_130_Y,
+  EVO_131_B, EVO_132_R, EVO_133_Y, EVO_134_B, EVO_135_R, EVO_136_Y,
+  EVO_137_B,
   EVO_210_R, EVO_211_Y, EVO_212_B, EVO_213_R, EVO_214_Y, EVO_215_B,
   EVO_153_R, EVO_238_B,
   EVO_060_B, EVO_061_R, EVO_062_Y, EVO_063_B, EVO_068_Y,

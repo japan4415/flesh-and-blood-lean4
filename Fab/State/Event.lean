@@ -55,6 +55,8 @@ inductive Event where
   | charged (player : PlayerId) (obj : ObjId)
   /-- An object was banished to its owner's zone, with the performing player when known (CR 8.5.1). -/
   | banished (owner : PlayerId) (obj : ObjId) (faceDown : Bool) (banisher : Option PlayerId := none)
+  /-- A card was actually banished to pay a Scrap cost (CR 8.3.32). -/
+  | scrapped (player : PlayerId) (card : ObjId)
   /-- The given layer declared a hero as a target (CR 6.6.6a). -/
   | targetedHero (layer : ObjId) (target : PlayerId)
   /-- The given layer declared an attack as a target (CR 5.1.4a). -/
