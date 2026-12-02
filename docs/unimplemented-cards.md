@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,355 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,347 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -193,15 +193,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_068_R` | OUT068 | Be Like Water | `todo` |
 | `OUT_069_Y` | OUT069 | Be Like Water | `todo` |
 | `OUT_070_B` | OUT070 | Be Like Water | `todo` |
-| `OUT_091` | OUT091 | Riptide, Lurker of the Deep | `todo` |
-| `OUT_092` | OUT092 | Riptide | `todo` |
 | `OUT_100_Y` | OUT100 | Amplifying Arrow | `todo` |
 | `OUT_101_R` | OUT101 | Barbed Undertow | `todo` |
 | `OUT_102_B` | OUT102 | Buzzsaw Trap | `todo` |
-| `OUT_103_B` | OUT103 | Collapsing Trap | `todo` |
-| `OUT_104_B` | OUT104 | Spike Pit Trap | `todo` |
 | `OUT_106_Y` | OUT106 | Boulder Trap | `todo` |
-| `OUT_107_Y` | OUT107 | Pendulum Trap | `todo` |
 | `OUT_108_Y` | OUT108 | Tarpit Trap | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
 | `OUT_143_B` | OUT143 | Concealed Blade | `todo` |
@@ -1146,9 +1141,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_086_B` | PEN086 | Courageous Crossing | `todo` |
 | `PEN_087_B` | PEN087 | Frail Swingline | `todo` |
 | `PEN_088_B` | PEN088 | Quickening Sand | `todo` |
-| `PEN_089_R` | PEN089 | Spellbane Trap | `todo` |
-| `PEN_090_Y` | PEN090 | Spellbane Trap | `todo` |
-| `PEN_091_B` | PEN091 | Spellbane Trap | `todo` |
 | `PEN_097_R` | PEN097 | Doomsaying | `todo` |
 | `PEN_098_B` | PEN098 | Sigil of Gravespawning | `todo` |
 | `PEN_099_B` | PEN099 | Sigil of Silphidae | `todo` |

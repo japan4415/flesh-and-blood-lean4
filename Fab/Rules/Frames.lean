@@ -1782,12 +1782,32 @@ def cardPaymentDiscardTriggers (s : GameState) (payer : PlayerId) (card : CardFa
           | _ => false
     | _ => []
 
+/-- Observe the firing of a Trap, even if its triggered layer will ultimately do nothing. -/
+def trapTriggerObservers (s : GameState) (trigger : PendingTrigger) : List (PendingTrigger × Bool) :=
+  if !trigger.sourceLki.subtypes.contains .trap then [] else
+  match s.combat.bind CombatChain.activeLink? with
+  | none => []
+  | some link =>
+    (installedCardTriggers s trigger.controller (· == .onControlledTrapTriggered)).map fun (observer, once) =>
+      match observer.effect with
+      | .prim (.dealDamage kind .attackingHero amount) =>
+        ({ observer with effect := .prim (.dealDamage kind (.seated link.attacker) amount) }, once)
+      | _ => (observer, once)
+
 /-- Queue abilities in event order, consuming a once-per-turn use as soon as it triggers (CR 6.6.5e). -/
 def queueCardTriggers (s : GameState) (candidates : List (PendingTrigger × Bool)) : GameState :=
-  let collected := candidates.foldl (fun (used, pending) (trigger, once) =>
+  let append (used : List (ObjId × Nat)) (pending : List PendingTrigger)
+      (trigger : PendingTrigger) (once : Bool) :=
     let key := (trigger.source, trigger.abilityIdx)
     if once && used.contains key then (used, pending)
-    else (if once then key :: used else used, trigger :: pending)) (s.triggeredThisTurn, [])
+    else (if once then key :: used else used, trigger :: pending)
+  let collected := candidates.foldl (fun (used, pending) (trigger, once) =>
+    if once && used.contains (trigger.source, trigger.abilityIdx) then (used, pending)
+    else
+      let accepted := append used pending trigger once
+      (trapTriggerObservers s trigger).foldl
+        (fun (spent, queued) (observer, limited) => append spent queued observer limited) accepted)
+    (s.triggeredThisTurn, [])
   let triggers := collected.2.reverse.zipIdx.map fun (trigger, idx) =>
     { trigger with id := s.nextTimestamp + idx }
   { s with
@@ -2401,7 +2421,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.destroyOneArsenal .defendingHero filter) => .prim (.destroyOneArsenal (.seated p) filter)
   | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected) =>
     .prim (.chooseArsenalToTurnFaceUp (.seated p) mayDecline selected)
-  | .prim (.discardHand .defendingHero) => .prim (.discardHand (.seated p))
+  | .prim (.discardHand .defendingHero drawFewer) => .prim (.discardHand (.seated p) drawFewer)
   | .prim (.chooseSteamCounterRemoval .defendingHero) =>
     .prim (.chooseSteamCounterRemoval (.seated p))
   | .onPlayerEndPhase who body =>
@@ -3365,6 +3385,8 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
             s.nonAttackActionsThisTurn.count p + 1 == ordinal
         | .onPlayArcaneCard => dealsArcane
         | .onPlayCardFromBanished => (s.layerMeta.get? layerId.n).any (·.fromBanished)
+        | .onPlayCardFromHand =>
+          (s.obj? layerId).any (·.kind.isCard) && (s.layerMeta.get? layerId.n).any (·.fromHand)
         | .onPlayContractCard =>
           face.hasContract && (s.obj? layerId).any (·.kind.isCard) &&
             (s.characteristics layerId).any (!·.abilitiesLost)
@@ -3435,6 +3457,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
       | .onDefendAttack criterion => link.any fun attack =>
         match criterion with
         | .attackerUsedReaction => attack.attackReactionUsed
+        | .attackerDealtArcane => s.hasDealtArcaneDamage attack.attacker false
         | .attackKeyword keyword => linkHasKeyword s attack keyword
         | .attackSupertype supertype =>
           let live := (attack.attackSource.or attack.attack).bind s.characteristics
@@ -3455,6 +3478,10 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
       | .prim (.clash .attackingHero award), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award) }, once)
+      | .prim (.discardHand .attackingHero drawFewer), some attack =>
+        ({ trigger with effect := .prim (.discardHand (.seated attack.attacker) drawFewer) }, once)
+      | .prim (.deckTopToGraveyard .attackingHero count losesLife), some attack =>
+        ({ trigger with effect := .prim (.deckTopToGraveyard (.seated attack.attacker) count losesLife) }, once)
       | .prim (.createToken .attackingHero token count counters), some attack =>
         ({ trigger with effect := .prim (.createToken (.seated attack.attacker) token count counters) }, once)
       | .prim (.banishNamedDeckTop .attackingHero token name), some attack =>
@@ -3789,6 +3816,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let info : LayerInfo :=
     { controller := p
       fromArsenal := fromArsenal
+      fromHand := (s.layerMeta.get? layerId.n).any (·.fromHand)
       faceUpFromArsenal := (s.layerMeta.get? layerId.n).any (·.faceUpFromArsenal)
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       modeIdx := modeIdx
@@ -5657,11 +5685,14 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       | some (board, layerId) =>
         let declaration := if original.any (·.splitRight.isSome) then some mode else none
         let moved := updateSingleObject board layerId (fun obj => { obj with splitPlay := declaration })
+        let fromHand := srcZone == .player p .hand
         let faceUpFromArsenal := fromArsenal && (s.obj? id).any (fun obj => !obj.faceDown)
-        let layerMeta := if discount = 0 && !canGate && !fromBanished && !faceUpFromArsenal then moved.layerMeta else
-          moved.layerMeta.insert layerId.n {
+        let layerMeta := if discount = 0 && !canGate && !fromBanished && !faceUpFromArsenal && !fromHand then
+            moved.layerMeta
+          else moved.layerMeta.insert layerId.n {
             controller := p
             fromBanished
+            fromHand
             faceUpFromArsenal
             banishedResourceDiscount := if mustGate then 0 else discount
             runeGated := mustGate

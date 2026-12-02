@@ -211,7 +211,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishGraveyardToPlayAsInstant _ => true
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
-  | .discardHand p => p.wfBool numSlots
+  | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
   | .payChannel _ => true
   | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ _ | .revealTopAndRecoverSameColorItem => true
   | .finishGalvanize _ _ => false

@@ -99,6 +99,8 @@ structure LayerInfo where
   crankOnEntry : Bool := false
   /-- Whether this card-layer was played from the player's arsenal (Tome of Fyendal, Unmovable). -/
   fromArsenal : Bool := false
+  /-- Whether this card-layer was announced from the player's hand. -/
+  fromHand : Bool := false
   /-- The card was face up just before it was announced from arsenal. -/
   faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/

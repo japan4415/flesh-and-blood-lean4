@@ -775,8 +775,41 @@ def OUT_226_Y : CardDef := { scoutThePeriphery OUT_226_Y_meta 2 with status := .
 /-- Scout the Periphery, blue. -/
 def OUT_227_B : CardDef := { scoutThePeriphery OUT_227_B_meta 1 with status := .full }
 
+/-- Riptide loads a card after a play from hand and punishes the attacker when a Trap triggers. -/
+def riptide (hero : CardDef) : CardDef :=
+  WTR.draftCard hero [
+    .triggered .onPlayCardFromHand false none none
+      { body := .prim (.arsenalEffect .loadHandFaceDown) },
+    .triggered .onControlledTrapTriggered false none none
+      { body := .prim (.dealDamage .generic .attackingHero (.const 1)) } ]
+
+/-- Riptide, Lurker of the Deep. -/
+def OUT_091 : CardDef := { riptide OUT_091_meta with status := .full }
+
+/-- Riptide. -/
+def OUT_092 : CardDef := { riptide OUT_092_meta with status := .full }
+
+/-- Collapsing Trap replaces the attacker's hand with one fewer card when the attack has Go Again. -/
+def OUT_103_B : CardDef :=
+  { WTR.draftCard OUT_103_B_meta [
+    .triggered (.onDefendAttack (.attackKeyword .goAgain)) false none none
+      { body := .prim (.discardHand .attackingHero (some 1)) } ] with status := .full }
+
+/-- Spike Pit Trap puts the top card into the graveyard and counts cards there with its name. -/
+def OUT_104_B : CardDef :=
+  { WTR.draftCard OUT_104_B_meta [
+    .triggered (.onDefendAttack .attackerUsedReaction) false none none
+      { body := .prim (.deckTopToGraveyard .attackingHero 1 true) } ] with status := .full }
+
+/-- Pendulum Trap puts the attacker's top two cards into their graveyard after a reaction. -/
+def OUT_107_Y : CardDef :=
+  { WTR.draftCard OUT_107_Y_meta [
+    .triggered (.onDefendAttack .attackerUsedReaction) false none none
+      { body := .prim (.deckTopToGraveyard .attackingHero 2) } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_091, OUT_092, OUT_103_B, OUT_104_B, OUT_107_Y,
   OUT_184_R, OUT_188_R, OUT_192_R, OUT_193_Y, OUT_194_B, OUT_225_R, OUT_226_Y, OUT_227_B,
   OUT_093, OUT_094, OUT_095, OUT_096, OUT_097, OUT_098, OUT_099,
   OUT_105_R, OUT_109_R, OUT_110_Y, OUT_111_B,

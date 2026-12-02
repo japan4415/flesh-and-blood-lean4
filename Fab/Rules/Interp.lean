@@ -5080,10 +5080,22 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let draw := if revealed.any (fun (_, card) => cardFaceMatches filter card.front) then
       [effectDrawFrame ctrl src ctrl 1] else []
     (banished, events ++ reveals, draw)
-  | .discardHand pref =>
+  | .discardHand pref drawFewer =>
     let player := evalPlayerRef s ctrl pref
     let (discarded, events) := discardManyObjs s player (s.zone (.player player .hand))
-    (discarded, events, [])
+    let count := events.countP fun
+      | .discarded _ _ => true
+      | _ => false
+    let next := drawFewer.toList.map fun fewer => effectDrawFrame ctrl src player (count - fewer)
+    (discarded, events, next)
+  | .deckTopToGraveyard pref count loseLife =>
+    let player := evalPlayerRef s ctrl pref
+    let top := (s.zone (.player player .deck)).take count
+    let (moved, events) := moveManyObjs s top (.player player .graveyard) .top false
+    let name := if loseLife then (top.head?.bind s.objectFace?).map (·.name) else none
+    let next := name.toList.map fun name => Frame.run ctrl src false env [
+      .prim (.loseLife (.seated player) (.zoneCountPlus (.seated player) .graveyard { nameIn := [name] } 0)) ]
+    (moved, events, next)
   | .discardChoice pref f n =>
     let target := evalPlayerRef s ctrl pref
     let cnt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -5215,6 +5227,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       .prim (.chooseArsenalToTurnFaceUp .controller true (some id)),
       .prim (.arsenalEffect (.addAim (some id))) ]
     (s, [], arsenalCardChoice s ctrl ctrl src env turn eligible true)
+  | .arsenalEffect .loadHandFaceDown =>
+    (s, [], handArsenalFrames s ctrl src .any false false none true)
   | .arsenalEffect .loadFromHandOrDeck =>
     let top := (s.zone (.player ctrl .deck)).take 1
     let arrows := (s.zone (.player ctrl .hand) ++ top).filter
@@ -6765,8 +6779,11 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       (topAttackBelowCost s ctrl (evalNumExpr s ctrl env limit (some src))) hwf hok
     exact ⟨GameState.WF.congr hwf' rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok' rfl rfl, hphys, hcfg, hrb⟩
-  | discardHand pref =>
+  | discardHand pref _ =>
     exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
+  | deckTopToGraveyard pref count _ =>
+    let player := evalPlayerRef s ctrl pref
+    exact moveManyObjs_inv (.player player .graveyard) .top false ((s.zone (.player player .deck)).take count) hwf hok
   | discardChoice pref f n =>
     unfold execPrim; dsimp only
     split
@@ -7667,9 +7684,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := banishManyObjs_ttr ctrl false
       (topAttackBelowCost s ctrl (evalNumExpr s ctrl env limit (some src))) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | discardHand pref =>
+  | discardHand pref _ =>
     let player := evalPlayerRef s ctrl pref
     have h := discardManyObjs_ttr player (s.zone (.player player .hand)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | deckTopToGraveyard pref count _ =>
+    let player := evalPlayerRef s ctrl pref
+    have h := moveManyObjs_ttr (.player player .graveyard) .top false ((s.zone (.player player .deck)).take count) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardChoice pref f n =>
     unfold execPrim; dsimp only
