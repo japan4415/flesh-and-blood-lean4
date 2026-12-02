@@ -2114,6 +2114,12 @@ theorem transcendCard_ttr {s s' : GameState} {id id' : ObjId} {es : List Event}
             exact ⟨ht.1.trans preserved.1, ht.2.1.trans preserved.2.1, ht.2.2.trans preserved.2.2⟩
         · cases h
 
+/-- Face-up weapons the player currently controls, including transformed permanents. -/
+def controlledWeapons (s : GameState) (player : PlayerId) : List ObjId :=
+  ((activationArenaZones s).flatMap s.zone).filter fun id =>
+    (s.obj? id).any (fun obj => !obj.faceDown && obj.kind.cardId?.isSome) &&
+      (s.characteristics id).any (fun chars => chars.controller == player && chars.types.contains .weapon)
+
 /-- Record a delayed effect and its source identity at creation (CR 6.6.3). -/
 def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (watch : DelayedTriggerWatch) (body : Effect) : GameState :=
@@ -3703,6 +3709,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some oid =>
       let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
       (updateSingleObject s oid (fun o => o.addCounterVal k amt), [], [])
+  | .distributeWeaponCounters kind maximum =>
+    let candidates := controlledWeapons s ctrl
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .weapon, reveal := false, mayFail := true
+        shuffleAfter := false, searchesDeck := false, counterDistribution := some (src, kind) }
+    (s, [], if candidates.isEmpty || maximum == 0 then []
+      else [.chooseShuffleCards ctrl maximum candidates [] false (some choice)])
+  | .clearWeaponCounters kind true =>
+    (registerDelayedEffect s ctrl src (.playerEndPhase ctrl) (.prim (.clearWeaponCounters kind false)), [], [])
+  | .clearWeaponCounters kind false =>
+    let effects := (controlledWeapons s ctrl).map fun id =>
+      Effect.prim (.removeAllCounters (.declared id) kind)
+    (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
   | .removeCounter oref k n =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -4705,6 +4724,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | sharpenControlled _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | distributeWeaponCounters _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | clearWeaponCounters _ delayed =>
+    cases delayed
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
   | sharpen target =>
     unfold execPrim; dsimp only
     cases sharpenTarget s src target with
@@ -5393,6 +5418,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim; dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | sharpenControlled _ => exact ⟨rfl, rfl, id⟩
+  | distributeWeaponCounters _ _ => exact ⟨rfl, rfl, id⟩
+  | clearWeaponCounters _ delayed =>
+    cases delayed <;> exact ⟨rfl, rfl, id⟩
   | sharpen target =>
     unfold execPrim; dsimp only
     cases sharpenTarget s src target with

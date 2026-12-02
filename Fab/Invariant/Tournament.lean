@@ -858,13 +858,13 @@ private theorem completedArcaneBatch_ttr (state : GameState) (completed : Arcane
     let damaged := checkHeroDefeat losses
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
-    let recorded := queueRuleEventTriggers damaged events
+    let recorded := queueRuleEventTriggers damaged events (source := some completed.source)
     let next := { recorded with pending := if damaged.result.isSome then [] else rest }
     next.turn = state.turn ∧ next.tournament = state.tournament ∧
       (next.result = none → state.result = none) := by
   intro losses damaged events recorded next
   dsimp only [next]
-  obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
+  obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events (source := some completed.source)
   obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
   exact ⟨ht.trans hd, htn.trans hdn, fun noneResult => hdr (hr.symm.trans noneResult)⟩
 

@@ -331,12 +331,14 @@ structure DeckSearchChoice where
   fusion : Option FusionSelection := none
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
+  /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
+  counterDistribution : Option (ObjId × CounterKind) := none
 deriving DecidableEq, Repr
 
-/-- These selections reorder cards in their present deck. -/
+/-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
-    choice.reorderTop || match choice.bottomSelection with
+    choice.reorderTop || choice.counterDistribution.isSome || match choice.bottomSelection with
     | some (.order _) => true
     | _ => false
 
@@ -357,6 +359,7 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
 /-- Keep only choices that can still satisfy the selection's restrictions. -/
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
+  if search.any (·.counterDistribution.isSome) then candidates else
   let remaining := candidates.filter (· != id)
   match search.bind (·.fusion) with
   | some fusion => fusion.continuations (id :: selected) remaining

@@ -1,8 +1,10 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.CRU
 import FabCards.MON
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.CRU
 meta import FabCards.MON
 
 /-! # Monarch Runeblade targeted arcane attacks -/
@@ -64,10 +66,6 @@ private def play (id : ObjId) : Action := ⟨.player payer, .playCard id⟩
 
 private def finishDamage (state : GameState) : Option GameState :=
   runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
-
-private def runEffect (state : GameState) (controller : PlayerId) (source : ObjId) (effects : List Effect) :
-    Option (GameState × List Event) :=
-  (advance 64 { state with pending := .run controller source false [] effects :: state.pending } []).toOption
 
 -- MON231 declares X and its damage recipient before revealing the top X+3.
 private def sonataScenario (x want : Nat) (targetSelf short : Bool) (noMatches : Bool := false) : Option Bool := do
@@ -211,34 +209,39 @@ private def ironweaveScenario (strike : PriorStrike) (nonAttack fromBanished : B
 
 -- MON229 schedules the healing restriction when either damage source
 -- connects, even if the attack itself is fully defended.
-private def scytheScenario (arcaneLands physicalLands : Bool) : Option Bool := do
-  let scythe : CardDef :=
-    { id := ⟨"simulation-next-phase-no-healing-weapon"⟩
-      front := { name := "Test arcane scythe", types := [.weapon], subtypes := [.scythe, .twoHanded],
-                 power := some 3, abilities := [.activated .action true { resources := 3 } [] none false
-                   { body := .prim .weaponAttack }] } }
+private def scytheScenario (arcaneLands physicalLands : Bool) (barrier : Bool := false) : Option Bool := do
+  let scythe := FabCards.MON.MON_229
+  let hood : CardDef :=
+    { id := ⟨"simulation-arcane-barrier-head"⟩
+      front := { name := "Test arcane barrier", types := [.equipment], subtypes := [.head],
+                 keywords := [.arcaneBarrier 1] } }
   let wall : CardDef :=
     { id := ⟨"simulation-arcane-weapon-defender"⟩
       front := { name := "Test physical defender", types := [.action], subtypes := [.attack],
                  defense := some 3 } }
-  let (equipped, source) ← placeCard (table [scythe, wall]) payer .weapon scythe
+  let (equipped, source) ← placeCard (table [scythe, wall, hood]) payer .weapon scythe
   let (holding, wallId) ← placeInHand equipped opponent wall
-  let prepped := if arcaneLands then holding else (execPrim holding opponent wallId []
-    (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1
+  let prepped ← if barrier then
+    (placeCard (holding.setPool opponent { resources := 1 }) opponent .head hood).map Prod.fst
+    else if arcaneLands then some holding else some (execPrim holding opponent wallId []
+      (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1
   let swing : Action := ⟨.player payer, .attackWeapon source⟩
   let attacking ← runActions prepped (swing :: passBoth)
   let link ← attacking.combat.bind CombatChain.activeLink?
-  let arcane := Effect.prim (.dealDamage .arcane (.seated link.defender) (.const 1))
-  let (pinged, events) ← runEffect attacking payer source [arcane]
-  let defending ← runActions pinged passBoth
+  let resolving ← resolveSingleTrigger attacking
+  let pinged ← if barrier then do
+    let .chooseReplacement chooser .prevention [choice] true :: _ := resolving.pending | none
+    runActions resolving [⟨.player chooser, .pickReplacement (if arcaneLands then none else some choice)⟩]
+    else some resolving
+  let response ← if arcaneLands then resolveSingleTrigger pinged else some pinged
+  let defending ← runActions response passBoth
   let blocked ← if physicalLands then some defending
     else runActions defending [⟨.player opponent, .defendCard wallId⟩]
   let damaged ← finishDamage blocked
   let outcome ← damaged.combat.bind CombatChain.activeLink?
-  let dealtArcane := events.contains (.damageDealt opponent .arcane 1)
-  let affected := dealtArcane || outcome.damageDealt > 0
-  let restriction := Effect.grant (.hero (.seated opponent)) .cantGainLife .nextActionPhase
-  let (scheduled, _) ← if affected then runEffect damaged payer source [restriction] else some (damaged, [])
+  let affected := arcaneLands || physicalLands
+  let scheduled ← if physicalLands then resolveSingleTrigger damaged else some damaged
+  let (scheduled, _) := execPrim scheduled payer source [] (.destroy .self_)
   let heal (state : GameState) (target : PlayerId) :=
     execPrim state payer source [] (.gainLife (.seated target) (.const 2))
   let healsNow := (heal scheduled opponent).1.lifeOf opponent == scheduled.lifeOf opponent + 2
@@ -250,8 +253,11 @@ private def scytheScenario (arcaneLands physicalLands : Bool) : Option Bool := d
   let (other, _, _) := heal started payer
   let (ended, _) ← microStep { started with pending := [.endPhaseStart opponent] }
   let after := (heal ended opponent).1
-  return dealtArcane == arcaneLands && outcome.damageDealt == (if physicalLands then 3 else 0) &&
-    linkAttackPower defending link == 3 && (attacking.poolOf payer).resources == 0 &&
+  return pinged.arcaneDamageDealtTo payer opponent == (if arcaneLands then 1 else 0) &&
+    pinged.pendingTriggers.length == (if arcaneLands then 1 else 0) &&
+    damaged.pendingTriggers.length == (if physicalLands then 1 else 0) &&
+    !pinged.hasActionPhaseEffect opponent .cantGainLife && outcome.damageDealt == (if physicalLands then 3 else 0) &&
+    linkAttackPower defending link == 3 && (attacking.poolOf payer).resources == 0 && (scheduled.locate source).isNone &&
     scheduled.lifeOf opponent == 20 - (if arcaneLands then 1 else 0) - (if physicalLands then 3 else 0) &&
     healsNow && started.hasActionPhaseEffect opponent .cantGainLife == affected &&
     during.lifeOf opponent == (started.lifeOf opponent + if affected then 0 else 2) &&
@@ -260,5 +266,46 @@ private def scytheScenario (arcaneLands physicalLands : Bool) : Option Bool := d
 
 #guard [true, false].all fun arcane => [true, false].all fun physical =>
   scytheScenario arcane physical == some true
+
+#guard [true, false].all fun arcane => scytheScenario arcane false true == some true
+
+private def scytheAllyScenario : Option Bool := do
+  let scythe := FabCards.MON.MON_229
+  let ally := FabCards.MON.MON_220
+  let (equipped, source) ← placeCard (table [scythe, ally]) payer .weapon scythe
+  let (ready, target) ← placeCard equipped opponent .permanent ally
+  let attacking ← runActions ready ([⟨.player payer, .attackWeapon source⟩,
+    ⟨.player payer, .pickObjectTarget target⟩] ++ passBoth)
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let damaged ← runActions attacking (passBoth ++ passBoth)
+  let outcome ← damaged.combat.bind CombatChain.activeLink?
+  return link.attackRecipient == some (.ally target) && attacking.pendingTriggers.isEmpty &&
+    damaged.pendingTriggers.isEmpty && damaged.lifeOf opponent == 20 && outcome.damageDealt == 3
+
+#guard scytheAllyScenario == some true
+
+private def scytheTrapScenario (pay : Bool) : Option Bool := do
+  let scythe := FabCards.MON.MON_229
+  let trap := FabCards.CRU.CRU_126_R
+  let (equipped, source) ← placeCard (table [scythe, trap]) payer .weapon scythe
+  let (withTrap, arsenal) ← placeCard equipped opponent .arsenal trap
+  let prepped := (execPrim withTrap opponent arsenal []
+    (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1
+  let boosted := updateSingleObject prepped source (·.addCounterVal .plusOnePower 2)
+  let ready := boosted.setPool payer { resources := 4, actionPoints := 1 }
+  let attacking ← runActions ready (⟨.player payer, .attackWeapon source⟩ :: passBoth)
+  let response ← resolveSingleTrigger attacking
+  let defending ← runActions response passBoth
+  let reacting ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let placed ← runActions reacting ([⟨.player payer, .pass⟩,
+    ⟨.player opponent, .playCard arsenal⟩] ++ passBoth.reverse)
+  let choosing ← resolveSingleTrigger placed
+  let damaged ← runActions choosing (⟨.player payer, .pickMay pay⟩ :: passBoth)
+  let outcome ← damaged.combat.bind CombatChain.activeLink?
+  return outcome.damageDealt == 1 && damaged.lifeOf opponent == 19 &&
+    damaged.pendingTriggers.length == (if pay then 1 else 0) &&
+    damaged.pendingTriggers.all (·.source == source)
+
+#guard [true, false].all fun pay => scytheTrapScenario pay == some true
 
 end FabTest.MonRunebladeArcaneSimulations
