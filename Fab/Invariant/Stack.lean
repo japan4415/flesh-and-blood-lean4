@@ -151,7 +151,12 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
 set_option maxHeartbeats 1800000 in
 private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
     (id : ObjId) : (s.setPool p pool).characteristics id = s.characteristics id := by
-  rfl
+  have hcore : (s.setPool p pool).characteristicsBeforeAttackKeywordDenial id =
+      s.characteristicsBeforeAttackKeywordDenial id := rfl
+  have hcombat : (s.setPool p pool).combat = s.combat := rfl
+  have hdenied : (s.setPool p pool).attackKeywordDenied = s.attackKeywordDenied := rfl
+  unfold GameState.characteristics
+  rw [hcore, hcombat, hdenied]
 
 private theorem usurpPaymentFrame_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
     (layer : ObjId) : usurpPaymentFrame? (s.setPool p pool) p layer = usurpPaymentFrame? s p layer := by
