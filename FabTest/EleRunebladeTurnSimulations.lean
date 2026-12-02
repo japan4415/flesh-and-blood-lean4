@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Runeblade turn-wide grants -/
 
@@ -33,7 +35,7 @@ private def wisp (fused shield selfTarget : Bool) : Option Bool := do
     { id := ⟨name⟩
       front := { name, types := [kind], keywords := [.goAgain], defense := some 2,
                  playEffect := some { body } } }
-  let source := spell "Test arcane-enhancing action" .action (deal 1)
+  let source ← FabCards.throughEleDB.find? ⟨"ELE_065_Y"⟩
   let multi := spell "Test multiple arcane events" .action (.seqL [deal 1, deal 0, deal 1])
   let quick := spell "Test ineligible arcane instant" .instant (deal 1)
   let lightning := material .lightning
@@ -44,28 +46,22 @@ private def wisp (fused shield selfTarget : Bool) : Option Bool := do
   let (ready, later) ← placeInHand withInstant payer multi
   let shielded := if shield then (execPrim ready target id []
     (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1 else ready
-  let (paid, _) ← playWithFusion shielded payer id [.talent .lightning] true (if fused then [proof] else [])
+  let declared ← runActions shielded [play id, ⟨.player payer, .pickHeroTarget target⟩, ⟨.player payer, .pickMay fused⟩]
+  let paid ← if fused then runActions declared [⟨.player payer, .pickHandCostCard proof⟩] else some declared
   let origin ← (paid.zone .stack).head?
   let info ← paid.layerMeta.get? origin.n
-  let bind (state : GameState) (layer : ObjId) (definition : CardDef) :=
-    if info.additionalCostPaid && state.turn == ready.turn && definition.front.hasType .action then
-      let bonus : ContinuousEffect :=
-        { id := state.nextTimestamp, source := origin, controller := payer, target := .obj layer
-          op := .addArcaneDamageFromSource 1, duration := .thisTurn, timestamp := ⟨state.nextTimestamp⟩ }
-      { state with activeEffects := state.activeEffects ++ [bonus], nextTimestamp := state.nextTimestamp + 1 }
-    else state
-  let first ← runActions (bind paid origin source) passBoth
-  let resolve (state : GameState) (id : ObjId) (definition : CardDef) :
+  let first ← runActions paid passBoth
+  let resolve (state : GameState) (id : ObjId) :
       Option (GameState × List Nat) := do
     let paid ← runActions state [play id]
     let layer ← (paid.zone .stack).head?
-    let resolved ← runActions (bind paid layer definition) passBoth
+    let resolved ← runActions paid passBoth
     let amounts := (resolved.arcaneDamageThisTurn.filter (·.source == layer)).map (·.amount)
     return (resolved, amounts)
-  let (withResponse, instantAmounts) ← resolve first response quick
-  let (sameTurn, multiple) ← resolve withResponse next multi
+  let (withResponse, instantAmounts) ← resolve first response
+  let (sameTurn, multiple) ← resolve withResponse next
   let laterTurn := { sameTurn.finishTurnEffects with turn := sameTurn.turn + 1 }
-  let (finished, laterMultiple) ← resolve laterTurn later multi
+  let (finished, laterMultiple) ← resolve laterTurn later
   let actual := (if fused then 2 else 1) - (if shield then 1 else 0)
   return info.additionalCostPaid == fused && first.arcaneDamageFrom origin == actual &&
     instantAmounts == [1] && multiple == (if fused then [2, 2] else [1, 1]) && laterMultiple == [1, 1] &&

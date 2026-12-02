@@ -367,6 +367,45 @@ def ELE_051_Y : CardDef := { chillingIcevein ELE_051_Y_meta with status := .full
 /-- Chilling Icevein, blue. -/
 def ELE_052_B : CardDef := { chillingIcevein ELE_052_B_meta with status := .full }
 
+/-- A fused Frazzle increases each positive damage event from an attack this turn. -/
+def frazzle (base : CardDef) : CardDef :=
+  singleTalentFusion base .lightning [.triggered .onAttack false none none {
+    body := .ifThen (.fusedWith .lightning)
+      (.grant (.allMatchingCards .any) (.addDamageFromMatching 1 (attacksOnly := true)) .thisTurn) .nop }]
+
+/-- Frazzle, red. -/
+def ELE_059_R : CardDef := { frazzle ELE_059_R_meta with status := .full }
+
+/-- Frazzle, yellow. -/
+def ELE_060_Y : CardDef := { frazzle ELE_060_Y_meta with status := .full }
+
+/-- Frazzle, blue. -/
+def ELE_061_B : CardDef := { frazzle ELE_061_B_meta with status := .full }
+
+/-- A fused Flicker Wisp increases damage from controlled action card effects, including its own. -/
+def ELE_065_Y : CardDef :=
+  let actions : CardFilter := { types := [.action] }
+  let bonus := Effect.grant (.allMatching .controller actions) (.addDamageFromMatching 1 (some .arcane)) .thisTurn
+  { singleTalentFusion ELE_065_Y_meta .lightning []
+      (.seqL [
+        .ifThen (.fusedWith .lightning) bonus .nop,
+        .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) ])
+      [{ kind := .hero }] with status := .full }
+
+/-- Ball Lightning increases damage from Lightning or Elemental actions on the same combat chain. -/
+def ballLightning (base : CardDef) : CardDef :=
+  let matching : CardFilter := { types := [.action], anySupertypes := [.talent .lightning, .talent .elemental] }
+  WTR.draftCard base [.static_ none (.allMatchingCards matching) (.addDamageFromMatching 1)]
+
+/-- Ball Lightning, red. -/
+def ELE_186_R : CardDef := { ballLightning ELE_186_R_meta with status := .full }
+
+/-- Ball Lightning, yellow. -/
+def ELE_187_Y : CardDef := { ballLightning ELE_187_Y_meta with status := .full }
+
+/-- Ball Lightning, blue. -/
+def ELE_188_B : CardDef := { ballLightning ELE_188_B_meta with status := .full }
+
 /-- Shock Charmers can prepare multiple separate rewards for the same hit. -/
 def ELE_173 : CardDef :=
   { WTR.draftCard ELE_173_meta [.activated .instant false { resources := 2 } [] none false {
@@ -1086,6 +1125,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 def overrides : List CardDef :=
   [
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
+  ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
   ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,

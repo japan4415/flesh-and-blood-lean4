@@ -194,7 +194,8 @@ private def blizzardBoltStamp : Option Bool := do
 -- ELE059–ELE061 change proposed damage before prevention. Zero proposed
 -- damage is still zero, and a direct effect is not a qualifying attack.
 private def extraDamage (power : Int) (fused blocked shielded : Bool) : Option Bool := do
-  let arrow := attack "Test replacement-triggering arrow" power true
+  let arrow ← FabCards.throughEleDB.find? ⟨if power == 5 then "ELE_059_R" else
+    if power == 4 then "ELE_060_Y" else "ELE_061_B"⟩
   let thenAttack := attack "Test subsequent ordinary attack" 2 false
   let bow : CardDef :=
     { id := ⟨"simulation-damage-replacement-bow"⟩
@@ -210,31 +211,27 @@ private def extraDamage (power : Int) (fused blocked shielded : Bool) : Option B
   let (withSecond, second) ← placeInHand withProof payer thenAttack
   let (withThird, third) ← placeInHand withSecond payer thenAttack
   let (ready, wall) ← placeInHand withThird opponent fullBlock
-  let (paid, _) ← playWithFusion ready payer source [.talent .lightning] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion ready payer source proof fused
   let origin ← (paid.zone .stack).head?
   let fusePaid := (paid.layerMeta.get? origin.n).any (·.additionalCostPaid)
-  let observe (current : GameState) (block : Bool) (shield : Bool) :
+  let observe (defending : GameState) (block : Bool) (shield : Bool) :
       Option (GameState × Nat) := do
-    let defending ← runActions current (passBoth ++ passBoth)
-    let mods : List ReplacementEffect :=
-      (if fusePaid && current.turn == ready.turn then
-        [{ id := 0, source := origin, controller := payer, stage := .selfOrIdentity,
-           action := .modifyDamage 1 }] else []) ++
-      (if shield then [{ id := 1, source := wall, controller := opponent, stage := .prevention,
-                         action := .shieldPrevent 1 (some .physical) }] else [])
+    let shielded := if shield && !block then (execPrim defending opponent wall []
+      (.preventNextDamage .controller (.const 1) .thisTurn (some .physical))).1 else defending
     let blocks := if block then [Action.mk (.player opponent) (.defendCard wall)] else []
-    let reaction ← runActions defending (blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ [⟨.player payer, .pass⟩])
-    let (waiting, _) ← applyFrame reaction ⟨.player opponent, .pass⟩
-    let (damaged, _) ← (advance 64 { waiting with activeReplacements := mods } []).toOption
+    let damaged ← runActions shielded (blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
     let link ← damaged.combat.bind CombatChain.activeLink?
-    let resolved ← runActions { damaged with activeReplacements := [] } (passBoth ++ passBoth)
+    let resolved ← runActions damaged (passBoth ++ passBoth)
     return (resolved, link.damageDealt)
-  let (first, amount) ← observe paid blocked shielded
+  let attacking ← runActions paid passBoth
+  let prepared ← resolveTrigger attacking
+  let defending ← runActions prepared passBoth
+  let (first, amount) ← observe defending blocked shielded
   let (direct, _) := applyDamageWithPrevention first opponent .physical 1
-  let secondPaid ← runActions direct [⟨.player payer, .playCard second⟩]
+  let secondPaid ← runActions direct (⟨.player payer, .playCard second⟩ :: (passBoth ++ passBoth))
   let (next, laterAmount) ← observe secondPaid false false
-  let tomorrow := { next with turn := ready.turn + 1 }
-  let thirdPaid ← runActions tomorrow [⟨.player payer, .playCard third⟩]
+  let tomorrow := { next.finishTurnEffects with turn := ready.turn + 1 }
+  let thirdPaid ← runActions tomorrow (⟨.player payer, .playCard third⟩ :: (passBoth ++ passBoth))
   let (finished, afterExpiry) ← observe thirdPaid false false
   return fusePaid == fused &&
     amount == (if blocked then 0 else (power + (if fused then 1 else 0) - (if shielded then 1 else 0)).toNat) &&

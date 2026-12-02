@@ -226,6 +226,8 @@ inductive EffectOp where
   | addArcaneDamageFromSource (amount : Nat)
   /-- Replace each arcane damage event from the attached layer with a larger one. -/
   | replaceArcaneDamageFromSource (amount : Nat)
+  /-- Replace each matching damage event with a larger one. -/
+  | addDamageFromMatching (amount : Nat) (kind : Option DamageKind) (attacksOnly : Bool)
   /-- Stage 7: set base power `{p}` to `v` (CR 6.3.2g). -/
   | setBasePower (v : Int)
   /-- Stage 7: scale base power, rounding down before modifiers to power (CR 6.3.2, 6.3.3). -/
@@ -282,7 +284,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextMatchingActionGoAgain _ | .suppressPhantasm => .stage6Ability
   | .setBasePower _ | .scaleBasePower _ _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
@@ -306,7 +308,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _
-  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _
+  | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextMatchingActionGoAgain _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
 
@@ -351,7 +354,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
-  | .replaceArcaneDamageFromSource _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
+  | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextMatchingActionGoAgain _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }

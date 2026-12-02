@@ -318,6 +318,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
+  | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower
   | .grantKeywordAboveBasePower _
   | .forbidResponsesUnlessDefendedByEqualPower => true

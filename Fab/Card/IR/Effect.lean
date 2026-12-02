@@ -1067,6 +1067,8 @@ inductive ContinuousMod where
   | extraDieIgnoreLowest
   /-- Increase the arcane damage dealt by the next eligible card played this turn. -/
   | addToNextArcaneCard (amount : NumExpr) (filter : CardFilter := .any)
+  /-- Increase each eligible damage event from a matching source. -/
+  | addDamageFromMatching (amount : Nat) (kind : Option DamageKind := none) (attacksOnly : Bool := false)
   /-- Permit the next matching action card to be played as though it were an instant. -/
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
