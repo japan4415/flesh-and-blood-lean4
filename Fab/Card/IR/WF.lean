@@ -36,7 +36,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .varVal v => env.contains v
   | .handCount p | .controlledEquipment p => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponAttackHitsThisTurn | .chainBoostCount | .turnBoostCount
-  | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
+  | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ => true
   | .allGraveyardsCountPlus _ _ => true
   | .subtractBanishedWithKeyword _ _ => true
   | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v

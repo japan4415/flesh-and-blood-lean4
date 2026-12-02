@@ -310,6 +310,8 @@ inductive NumExpr where
   | opposingHeroCount
   /-- Number of the controller's open chain links with the indicated supertype (CR 7.0.3c). -/
   | chainLinksWithSupertype (supertype : Supertype)
+  /-- Other live cards controlled on the combat chain, matching by base power and cost. -/
+  | otherMatchingChainCards (filter : CardFilter)
   /-- Face-up cards of the named kind controlled on the stack or in the arena. -/
   | controlledCardsNamed (name : String)
   /-- Number of equipment cards controlled by the indicated hero, including chain defenders. -/

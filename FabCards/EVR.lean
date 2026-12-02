@@ -19,6 +19,11 @@ def EVR_000_B : CardDef :=
     .triggered .onPitch false none none {
       body := .prim (.createToken .controller WTR.WTR_075.id 1) }] with status := .full }
 
+/-- Swing Big gives its defender a Quicken when its chain closes without a hit. -/
+def EVR_002_R : CardDef :=
+  { WTR.draftCard EVR_002_R_meta [.triggered .onChainClose false none (some .missedDefendingHeroOnChain) {
+      body := .prim (.createToken .defendingHero WTR.WTR_225.id 1) }] with status := .full }
+
 /-- Ready to Roll adds one die to each of the controller's rolls this turn. -/
 def EVR_003_B : CardDef :=
   { WTR.draftCard EVR_003_B_meta [] (some {
@@ -611,9 +616,41 @@ def EVR_006_Y : CardDef := { highRoller EVR_006_Y_meta 5 with status := .full }
 /-- High Roller, blue. -/
 def EVR_007_B : CardDef := { highRoller EVR_007_B_meta 6 with status := .full }
 
+/-- Spring Tidings draws for other small attack action cards still on the chain. -/
+def EVR_039_Y : CardDef :=
+  let small : CardFilter := { CardFilter.attackAction with maxPower := some 2 }
+  { WTR.draftCard EVR_039_Y_meta [.triggered .onHit false none none {
+      body := .prim (.draw .controller (.otherMatchingChainCards small)) }] with status := .full }
+
+/-- Count all other Hundred Winds still on the chain when the previous attack shares its name. -/
+def hundredWinds (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.prevChainLinkNamed "Hundred Winds")) .self_
+    (.addPower (.otherMatchingChainCards { nameIn := ["Hundred Winds"] }))]
+
+/-- Hundred Winds, red. -/
+def EVR_041_R : CardDef := { hundredWinds EVR_041_R_meta with status := .full }
+/-- Hundred Winds, yellow. -/
+def EVR_042_Y : CardDef := { hundredWinds EVR_042_Y_meta with status := .full }
+/-- Hundred Winds, blue. -/
+def EVR_043_B : CardDef := { hundredWinds EVR_043_B_meta with status := .full }
+
+/-- On destruction, optionally put a zero-cost Illusionist aura from hand into the arena. -/
+def coalescenceMirage (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDestroy false none none {
+    body := .prim (.putHandPermanent .controller {
+      subtypes := [.aura], supertypes := [.class_ .illusionist], maxCost := some 0 }) }]
+
+/-- Coalescence Mirage, red. -/
+def EVR_144_R : CardDef := { coalescenceMirage EVR_144_R_meta with status := .full }
+/-- Coalescence Mirage, yellow. -/
+def EVR_145_Y : CardDef := { coalescenceMirage EVR_145_Y_meta with status := .full }
+/-- Coalescence Mirage, blue. -/
+def EVR_146_B : CardDef := { coalescenceMirage EVR_146_B_meta with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_002_R, EVR_039_Y, EVR_041_R, EVR_042_Y, EVR_043_B, EVR_144_R, EVR_145_Y, EVR_146_B,
   EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B, EVR_022_B,
   EVR_073_R, EVR_074_Y, EVR_075_B, EVR_157_R, EVR_184_B,
   EVR_050_R, EVR_051_Y, EVR_052_B, EVR_057_R, EVR_058_Y, EVR_059_B,
