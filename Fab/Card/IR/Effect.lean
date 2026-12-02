@@ -947,6 +947,8 @@ inductive Effect where
   | onBoostThisTurn (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
   | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
+  /-- Observe each damage event from an attack to a hero this turn. -/
+  | onHeroDamagedByAttackThisTurn (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
   | onCombatClose (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/

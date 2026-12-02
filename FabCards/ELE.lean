@@ -335,6 +335,38 @@ def ELE_048_Y : CardDef := { buzzBolt ELE_048_Y_meta with status := .full }
 /-- Buzz Bolt, blue. -/
 def ELE_049_B : CardDef := { buzzBolt ELE_049_B_meta with status := .full }
 
+/-- A fused arrow can observe every attack's damage to a hero for the rest of the turn. -/
+def iceArrowDamageWatch (base : CardDef) (body : Effect) : CardDef :=
+  singleTalentFusion base .ice [.triggered .onAttack false none none {
+    body := .ifThen (.fusedWith .ice) (.onHeroDamagedByAttackThisTurn body) .nop }]
+
+/-- Each damage event observed by Blizzard Bolt gives the damaged hero one Frostbite. -/
+def blizzardBolt (base : CardDef) : CardDef :=
+  iceArrowDamageWatch base (.prim (.createToken .defendingHero ELE_111.id 1))
+
+/-- Blizzard Bolt, red. -/
+def ELE_044_R : CardDef := { blizzardBolt ELE_044_R_meta with status := .full }
+
+/-- Blizzard Bolt, yellow. -/
+def ELE_045_Y : CardDef := { blizzardBolt ELE_045_Y_meta with status := .full }
+
+/-- Blizzard Bolt, blue. -/
+def ELE_046_B : CardDef := { blizzardBolt ELE_046_B_meta with status := .full }
+
+/-- Each hero damaged under Chilling Icevein may pay instead of discarding. -/
+def chillingIcevein (base : CardDef) : CardDef :=
+  iceArrowDamageWatch base (.unlessPayResources .defendingHero 1
+    (.prim (.discardChoice .defendingHero .any (.const 1))))
+
+/-- Chilling Icevein, red. -/
+def ELE_050_R : CardDef := { chillingIcevein ELE_050_R_meta with status := .full }
+
+/-- Chilling Icevein, yellow. -/
+def ELE_051_Y : CardDef := { chillingIcevein ELE_051_Y_meta with status := .full }
+
+/-- Chilling Icevein, blue. -/
+def ELE_052_B : CardDef := { chillingIcevein ELE_052_B_meta with status := .full }
+
 /-- Shock Charmers can prepare multiple separate rewards for the same hit. -/
 def ELE_173 : CardDef :=
   { WTR.draftCard ELE_173_meta [.activated .instant false { resources := 2 } [] none false {
@@ -1053,7 +1085,8 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_047_R, ELE_048_Y, ELE_049_B, ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
+  ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
+  ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
