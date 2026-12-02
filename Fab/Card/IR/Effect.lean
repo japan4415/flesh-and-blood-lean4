@@ -624,8 +624,10 @@ inductive Prim where
   | markHero (player : PlayerRef)
   /-- Player `p` puts a chosen card from hand to deck position `pos` (Sink Below, Stroke of Foresight). -/
   | putHandOnDeck (p : PlayerRef) (pos : DeckPos)
-  /-- Put the specified card into the resolving player's soul, optionally with their hand. -/
+  /-- Put a public card into the resolving player's soul, optionally with their hand.
+  A tracked card must still have the recorded number of concealments (CR 3.0.9). -/
   | putCardIntoSoul (card : ObjRef := .self_) (includeHand : Bool := false)
+      (observedConcealments : Option Nat := none)
   /-- Put this many cards from hand on top of the deck in a chosen order. -/
   | putHandOnTop (p : PlayerRef) (count : NumExpr)
   /-- Each living hero with an empty arsenal puts their top deck card there face down. -/

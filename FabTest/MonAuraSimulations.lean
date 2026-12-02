@@ -153,6 +153,8 @@ private def parableScenario (controller : PlayerId) : Option Bool := do
 
 private inductive AuraLoss where
   | ownLight | ownUntalented | ownAttack | unrelatedEquipment | token | opponentLight | borrowedLight | ordinaryMove | self
+  | concealedBeforeResolution | movedBeforeResolution
+  | concealedThenRevealed
 deriving DecidableEq
 
 -- MON012 observes destruction of its controller's aura or attack action,
@@ -210,12 +212,25 @@ private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option B
   let expectedSoul := kind == .ownLight || kind == .borrowedLight || kind == .self || kind == .ownAttack
   let resolved ← if expectedDamage then do
     let [trigger] ← some lost.pendingTriggers | none
-    runActions lost ([⟨.player payer, .pickTriggerStart payer⟩,
-      ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
+    let stacked ← runActions lost [⟨.player payer, .pickTriggerStart payer⟩,
+      ⟨.player payer, .pickTrigger trigger.id (some target)⟩]
+    let intervened ← if kind == .concealedBeforeResolution || kind == .concealedThenRevealed then do
+      let id ← graveId
+      let concealed := concealCards stacked [id]
+      if kind == .concealedThenRevealed then
+        some (updateSingleObject concealed id (fun object => { object with faceDown := false }))
+      else some concealed
+      else if kind == .movedBeforeResolution then do
+        let id ← graveId
+        (moveRuleObj stacked id (.player owner .hand) .top true).map Prod.fst
+      else some stacked
+    runActions intervened passBoth
     else some lost
   return (lost.locate victim).isNone && graveId.isSome == (kind != .token) &&
     lost.pendingTriggers.length == (if expectedDamage then 1 else 0) &&
-    ownedCardIn resolved owner .graveyard subject == (!expectedSoul && kind != .token) &&
+    ownedCardIn resolved owner .graveyard subject ==
+      (!expectedSoul && kind != .token && kind != .movedBeforeResolution) &&
+    ownedCardIn resolved owner .hand subject == (kind == .movedBeforeResolution) &&
     ownedCardIn resolved payer .soul subject == expectedSoul &&
     resolved.lifeOf target == (if expectedDamage then 19 else 20) &&
     resolved.lifeOf (if target == payer then opponent else payer) == 20
@@ -229,6 +244,9 @@ private def retributionScenario (kind : AuraLoss) (target : PlayerId) : Option B
 #guard retributionScenario .borrowedLight opponent == some true
 #guard retributionScenario .ordinaryMove opponent == some true
 #guard retributionScenario .self payer == some true
+#guard retributionScenario .concealedBeforeResolution opponent == some true
+#guard retributionScenario .movedBeforeResolution opponent == some true
+#guard retributionScenario .concealedThenRevealed opponent == some true
 
 -- Destroying the aura with its own Spectra uses the same destruction observer.
 private def retributionSpectraScenario : Option Bool := do

@@ -1679,7 +1679,7 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
 
 /-- Collect arena observers of a destruction, using the destroyed object's last known
 characteristics and its new object ID if it moved to a graveyard (CR 6.6.5). -/
-def controlledDestructionTriggers (before : GameState) (events : List Event) (event : Event) :
+def controlledDestructionTriggers (before after : GameState) (events : List Event) (event : Event) :
     List (PendingTrigger × Bool) := Id.run do
   let .destroyed destroyed := event | return []
   let some object := before.obj? destroyed | return []
@@ -1689,10 +1689,11 @@ def controlledDestructionTriggers (before : GameState) (events : List Event) (ev
   let effective := { face with
     name := live.name, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
     keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost }
-  let moved := if !object.kind.isCard || live.types.contains .token then none else
-    events.findSome? fun
+  let moved := if !object.kind.isCard || live.types.contains .token then none else do
+    let id ← events.findSome? fun
       | .moved old id _ (.player _ .graveyard) => if old == destroyed then some id else none
       | _ => none
+    if (after.obj? id).any (!·.faceDown) then some id else none
   let observing := installedCardTriggers before live.controller (fun
     | .onControlledDestroyed filters _ => filters.any (cardFaceMatches · effective)
     | _ => false) (includeAttackingAuras := true)
@@ -1702,7 +1703,10 @@ def controlledDestructionTriggers (before : GameState) (events : List Event) (ev
       let printed ← before.objectFace? pending.source
       let .triggered (.onControlledDestroyed _ (some filter)) _ _ _ _ ←
         printed.abilities[pending.abilityIdx]? | none
-      if cardFaceMatches filter effective then some (.prim (.putCardIntoSoul (.declared id))) else none
+      if cardFaceMatches filter effective then
+        -- Entering the graveyard created a new, initially public object with zero concealments.
+        some (.prim (.putCardIntoSoul (.declared id) (observedConcealments := some 0)))
+      else none
     let body := (recovery.map fun move => Effect.seqL [pending.effect, move]).getD pending.effect
     ({ pending with effect := body }, once)
 
@@ -1909,7 +1913,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
   let (names, copied) := firstDiseaseDestructionTriggers before after events
   let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
-      controlledDestructionTriggers before events event ++
+      controlledDestructionTriggers before after events event ++
       graveyardEntryTriggers after event ++ emptiedCounterTriggers after event ++
       banishedEntryPowerTriggers before after event))
   { after with
@@ -2284,7 +2288,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
-      controlledDestructionTriggers prior events event)).getD [] ++
+      controlledDestructionTriggers prior s events event)).getD [] ++
       standard ++ graveyardEntryTriggers s event ++ banishedCardTriggers s events event ++ deckBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
       (source.map (fun (_, origin) => sourceBanishTriggers prior s origin event)).getD [] ++

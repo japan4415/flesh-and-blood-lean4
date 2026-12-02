@@ -180,7 +180,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .moveCard o _ _ _ => o.wfBool numSlots env
   | .transcendSelf | .markHero _ => true
   | .putHandOnDeck p _ => p.wfBool numSlots
-  | .putCardIntoSoul card _ => card.wfBool numSlots env
+  | .putCardIntoSoul card _ observed => card.wfBool numSlots env && observed.isNone
   | .putHandOnTop p count => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .cycleArsenal p _ _ => p.wfBool numSlots
   | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
