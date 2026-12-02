@@ -350,6 +350,8 @@ structure DeckSearchChoice where
   entryCounter : Option CounterKind := none
   /-- Source and power bonus for the card selected into arsenal until the end of this turn. -/
   arsenalPowerBonus : Option (ObjId × Int) := none
+  /-- The option alongside +1 power after an arrow was selected into arsenal. -/
+  loadedArrowKeyword : Option KeywordInst := none
   /-- Keep the selected card in its deck and place it on top after any shuffle. -/
   putOnTopAfterShuffle : Bool := false
   /-- Resume a hand or arsenal effect after the chosen card is banished. -/

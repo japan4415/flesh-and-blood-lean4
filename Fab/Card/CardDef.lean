@@ -119,6 +119,8 @@ structure CardFace where
   keywords : List KeywordInst := []
   /-- Printed activated, triggered, static, and replacement abilities (CR 1.7, 6.0). -/
   abilities : List Ability := []
+  /-- Per-turn activation limits keyed by the ability's index on this printed face. -/
+  activationLimits : List (Nat × Nat) := []
   /-- Counters a card receives as it enters the arena (CR 3.0.5, 6.4). -/
   entryCounters : List (CounterKind × Nat) := []
   /-- Optional resolution effect executed when this card is played and resolves (CR 5.3). -/

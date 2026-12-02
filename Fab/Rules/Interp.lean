@@ -4366,6 +4366,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       then [.chooseArsenal player] else [])
   | .putHandArsenal pref filter drawAfter powerBonus =>
     (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter false drawAfter powerBonus)
+  | .loadArrowWithBonus keyword =>
+    let arsenal := Zone.player ctrl .arsenal
+    let arrows := (s.zone (.player ctrl .hand)).filter (fun id => (s.objectFace? id).any (·.hasSubtype .arrow))
+    let choice : DeckSearchChoice :=
+      { destination := arsenal, reveal := false, mayFail := true, shuffleAfter := false
+        searchesDeck := false, loadedArrowKeyword := some keyword }
+    (s, [], if !(s.zone arsenal).isEmpty || arrows.isEmpty then [] else
+      [.chooseShuffleCards ctrl 1 arrows [] false (some choice)])
   | .putRequiredHandArsenal pref filter powerBonus faceDown =>
     (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false powerBonus faceDown)
   | .putHandPermanent pref filter entryCounter =>
@@ -5099,7 +5107,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ =>
+  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
@@ -5791,7 +5799,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨rfl, rfl, id⟩
     | some _ => exact ⟨rfl, rfl, id⟩
-  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ =>
+  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨rfl, rfl, id⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>

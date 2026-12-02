@@ -3809,6 +3809,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let chars ← s.characteristics source
     let .activated speed once cost allCosts condition goAgain effect ←
       (printedAndGrantedActivations s source)[index]? | none
+    let stated := (s.objectFace? source).bind fun face =>
+      (face.activationLimits.find? (·.1 == index)).map Prod.snd
+    let limit := stated.or (if once then some 1 else none)
     if (origin == .player p .banished) != (condition == some .sourceInBanished) then none else
     let isTap (entry : ExtraCostSpec) : Bool :=
       entry.cost == .tapSource || entry.cost == .tapHero
@@ -3883,7 +3886,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     if !timely || !canReserveHand || chars.abilitiesLost || s.equipmentActivationsDisabled chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
-        (once && s.activatedThisTurn.contains (source, index)) ||
+        limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
         !tap.all (canPayTapCost s p) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
           destroy || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
@@ -3918,10 +3921,10 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, once, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+    some (speed, limit.isSome, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
       discardHandCost, banishSoulCost))
-  let (speed, once, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+  let (speed, tracksUsage, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
     discardHandCost, banishSoulCost) := terms
   let isAction := speed == .action
@@ -3936,7 +3939,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, tracksTurnUsage := tracksUsage,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
@@ -4148,7 +4151,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
   let (paidSource, sourceEvents) ← payActivationSource cardsPaid payment
   let (paid, destroyedEvents) ← payActivationPermanents paidSource p layerId payment
   let info := paid.layerMeta.getD layerId.n { controller := p }
-  let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
+  let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
@@ -4443,6 +4446,15 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let drawCount := if drawSame then events.length else (search.map (·.drawOnSelection)).getD 0
   let drawRecipient := (search.bind (·.drawRecipient)).getD p
   let draw := if !events.isEmpty && drawCount != 0 then [.draw drawRecipient drawCount] else []
+  let arrowBonus := (search.bind (·.loadedArrowKeyword)).toList.flatMap fun keyword =>
+    events.filterMap fun
+      | .moved _ arrow _ (.player owner .arsenal) =>
+        if owner != p then none else
+          let modes : List Effect :=
+            [.grant .self_ (.addPower (.const 1)) .thisTurn,
+             .grant .self_ (.grantKeyword keyword) .thisTurn]
+          some (.chooseModal p arrow false [] modes none)
+      | _ => none
   let soulReward := (search.bind (·.soulEntryReward)).toList.flatMap fun (source, reward) =>
     let moved := events.findSome? fun
       | .moved _ id (.player previousOwner .hand) (.player owner .soul) =>
@@ -4566,7 +4578,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let finished := { entered with
     pending := arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ pairDamage ++
-      view ++ discard ++ distribution ++ unpaid ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ events ++ movedToBanished.map (fun (owner, id) =>
@@ -4916,7 +4928,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           let origin ← s.locate wid
           some {
             source := wid, index, origin, owner := weapon.owner, destroySource := false
-            oncePerTurn := false, removeCounters := count.map (·.2), isAction := true
+            tracksTurnUsage := false, removeCounters := count.map (·.2), isAction := true
             addCounters := addCounters.map (·.2)
             tapTarget := tap.map (fun _ => (p, wid)) }
         let layers := payment.elim s1.layerMeta fun cost =>
