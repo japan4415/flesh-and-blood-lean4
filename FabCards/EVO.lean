@@ -779,8 +779,33 @@ def EVO_006 : CardDef :=
         body := .prim (.addCounterToControlledPermanent { subtypes := [.item], keywords := [.crank] } .steam 1 true) }]
     with status := .full }
 
+/-- Heist installs an eligible face-up item from any banished zone under its controller. -/
+def EVO_138_R : CardDef :=
+  { WTR.draftCard EVO_138_R_meta [.triggered .onHitHero false none none {
+      body := .prim (.acquireBanishedItem { subtypes := [.item], maxCost := some 1 }) }] with status := .full }
+
+/-- Smash and Grab gains power and a hit trigger after its controller's second paid Boost. -/
+def EVO_155_R : CardDef :=
+  let boosted := Condition.boostedThisTurn 2
+  { WTR.draftCard EVO_155_R_meta [
+      .static_ (some boosted) .self_ (.addPower (.const 2)),
+      .triggered .onHitHero false none (some boosted) {
+        body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item] }) }]
+    with status := .full }
+
+/-- Already Dead fulfills its Contract for each opposing non-action card banished. -/
+def EVO_236_R : CardDef :=
+  { DYN.banishContract EVO_236_R_meta (.matching { excludeTypes := [.action] })
+      (.banishTopAndLinkDefender none none none) with status := .full }
+
+/-- Emboldened Blade exposes an arsenal card and rewards destroying a defense reaction. -/
+def EVO_240_B : CardDef :=
+  { WTR.draftCard EVO_240_B_meta [] (some {
+      body := .prim (.exposeArsenalDefenseReaction none) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_138_R, EVO_155_R, EVO_236_R, EVO_240_B,
   EVO_004, EVO_005, EVO_006, EVO_234,
   EVO_009, EVO_054_R, EVO_055_R, EVO_056_R, EVO_243_B,
   EVO_078_R, EVO_079_Y, EVO_080_B, EVO_093_R, EVO_094_Y, EVO_095_B, EVO_096_R, EVO_097_Y, EVO_098_B,
