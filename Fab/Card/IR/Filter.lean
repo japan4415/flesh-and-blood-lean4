@@ -667,6 +667,8 @@ inductive Condition where
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
   /-- The controller has at least this many equipped cards matching the filter. -/
   | equippedCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The controller has paid a Crank entry cost this turn. -/
+  | crankedThisTurn
   /-- The hero who controls the active attack has the indicated supertype. -/
   | activeAttackerSupertype (supertype : Supertype)
 deriving DecidableEq, Repr

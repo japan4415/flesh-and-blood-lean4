@@ -748,8 +748,40 @@ def EVO_243_B : CardDef :=
       .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) }]
     with status := .full }
 
+/-- The Hyper Driver token drains one steam counter on the controller's first Boost each turn. -/
+def EVO_234 : CardDef :=
+  { WTR.draftCard EVO_234_meta [
+      .triggered (.onCountersEmptied .steam) false none none { body := .prim (.destroy .self_) },
+      .triggered .onBoost true none none { body := .seqL [
+        .prim (.removeCounter .self_ .steam (.const 1)), .prim (.gainResource .controller (.const 1)) ] }]
+    with status := .full }
+
+/-- Maxx grants Crank to the Hyper Drivers he controls and can create one after Boost. -/
+def maxxHero (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .action true { actionPoints := 1, resources := 2 } [] (some (.boostedThisTurn 1)) false {
+      body := .prim (.createToken .controller EVO_234.id 1 [(.steam, 2)]) },
+    .static_ none (.allMatching .controller { nameIn := ["Hyper Driver"], subtypes := [.item] })
+      (.grantKeyword .crank)]
+
+/-- Maxx 'The Hype' Nitro. -/
+def EVO_004 : CardDef := { maxxHero EVO_004_meta with status := .full }
+
+/-- Maxx Nitro. -/
+def EVO_005 : CardDef := { maxxHero EVO_005_meta with status := .full }
+
+/-- Banksy attacks after Crank and reloads a controlled Crank item on a hero hit. -/
+def EVO_006 : CardDef :=
+  { WTR.draftCard EVO_006_meta [
+      .activated .action true { actionPoints := 1, resources := 1 } [] (some .crankedThisTurn) false
+        { body := .prim .weaponAttack },
+      .triggered .onHitHero false none none {
+        body := .prim (.addCounterToControlledPermanent { subtypes := [.item], keywords := [.crank] } .steam 1 true) }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_004, EVO_005, EVO_006, EVO_234,
   EVO_009, EVO_054_R, EVO_055_R, EVO_056_R, EVO_243_B,
   EVO_078_R, EVO_079_Y, EVO_080_B, EVO_093_R, EVO_094_Y, EVO_095_B, EVO_096_R, EVO_097_Y, EVO_098_B,
   EVO_000_Y, EVO_071_Y, EVO_084_R, EVO_085_Y, EVO_086_B, EVO_090_R, EVO_091_Y, EVO_092_B,

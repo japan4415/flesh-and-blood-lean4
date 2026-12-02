@@ -308,6 +308,8 @@ structure BoardSnapshot where
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
+  /-- Players that paid a Crank entry cost this turn. -/
+  crankedThisTurn : List PlayerId := []
   /-- Paid Boost costs on the open combat chain, including its announced attack. -/
   boostsOnChain : List PlayerId := []
   /-- Public faces and identities of the cards successfully banished for Boost this turn (CR 8.3.9). -/
@@ -476,6 +478,8 @@ structure GameState where
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
+  /-- Players that paid a Crank entry cost this turn. -/
+  crankedThisTurn : List PlayerId := []
   /-- Paid Boost costs on the open combat chain, including its announced attack. -/
   boostsOnChain : List PlayerId := []
   /-- Public faces and identities of the cards successfully banished for Boost this turn (CR 8.3.9). -/
@@ -1020,6 +1024,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn
     drewCardThisTurn := s.drewCardThisTurn
     boostsThisTurn := s.boostsThisTurn
+    crankedThisTurn := s.crankedThisTurn
     boostsOnChain := s.boostsOnChain
     boostBanishedThisTurn := s.boostBanishedThisTurn
     banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
@@ -1097,6 +1102,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardEnteredGraveyardThisTurn := snap.cardEnteredGraveyardThisTurn
     drewCardThisTurn := snap.drewCardThisTurn
     boostsThisTurn := snap.boostsThisTurn
+    crankedThisTurn := snap.crankedThisTurn
     boostsOnChain := snap.boostsOnChain
     boostBanishedThisTurn := snap.boostBanishedThisTurn
     banishedSixPowerThisTurn := snap.banishedSixPowerThisTurn
