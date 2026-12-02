@@ -1244,6 +1244,8 @@ inductive ContinuousMod where
   | allowAnyHeroSpecialization
   /-- Require up to one equipment defender for each of the attacker's Boosts on this chain. -/
   | requireEquipmentDefenseForBoosts
+  /-- Require one equipment if the attacker controls a boosted card on the combat chain. -/
+  | requireEquipmentDefenseAfterBoost
   /-- Only attack or only non-attack action cards can defend this link. -/
   | onlyActionDefenders (attackCards : Bool)
   /-- An attack action card cannot defend with base power above the attacker's link count. -/
@@ -1309,6 +1311,8 @@ where
   bindPrimitive : Prim → Option Prim
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
+  | .lookAtHand (.ownerOfSlot index) =>
+    if index == slot then some (.lookAtHand (.seated hero)) else none
   | .intimidate (.ownerOfSlot index) =>
     if index == slot then some (.intimidate (.seated hero)) else none
   | .markHero (.ownerOfSlot index) =>

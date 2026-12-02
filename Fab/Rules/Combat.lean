@@ -704,12 +704,15 @@ def isControlledEquipment (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 /-- Equipment still required by the live attack before accounting for defense restrictions. -/
 def outstandingEquipmentDefense (s : GameState) (link : ChainLink) (p : PlayerId) : Nat :=
   let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
-  if abilities.any (· == .static_ none .self_ .requireEquipmentDefenseForBoosts) then
-    s.boostsOnChain.count link.attacker - link.defending.countP (fun id =>
-      (s.zone .combatChain).contains id && !link.defendingFromHand.contains id &&
-        isControlledEquipment s p id)
-  else
-    0
+  let perBoost := if abilities.any (· == .static_ none .self_ .requireEquipmentDefenseForBoosts) then
+      s.boostsOnChain.count link.attacker else 0
+  let oneIfBoosted := abilities.any (· == .static_ none .self_ .requireEquipmentDefenseAfterBoost) &&
+    s.combat.any (fun chain => chain.links.any fun prior =>
+      !prior.boostBanishedForPlay.isEmpty && prior.attack.any (fun id =>
+        (s.zone .combatChain).contains id && (s.characteristics id).any (·.controller == link.attacker)))
+  let required := max perBoost (if oneIfBoosted then 1 else 0)
+  required - link.defending.countP (fun id =>
+    (s.zone .combatChain).contains id && !link.defendingFromHand.contains id && isControlledEquipment s p id)
 
 /-- Track the hypothetical declaration for the restrictions that inspect the link's defenders. -/
 def previewDefender (s : GameState) (link : ChainLink) (p : PlayerId) (id : ObjId) : ChainLink :=

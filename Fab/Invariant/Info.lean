@@ -1267,7 +1267,7 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
   | some link =>
     have hneeded : outstandingEquipmentDefense s1 link p = outstandingEquipmentDefense s2 link p := by
       simp only [outstandingEquipmentDefense, h.activeAttackPrintedAbilities_eq, h.boostsOnChain,
-        h.visibleZones .combatChain rfl, hequip]
+        h.visibleZones .combatChain rfl, h.combat, h.characteristics_eq, hequip]
     simp only [defendingOptionsForLink, hneeded, h.defendCandidateIds_eq,
       funext (h.canDefendWith_eq link), hslots, hequip, hpreview, hcapacity]
 

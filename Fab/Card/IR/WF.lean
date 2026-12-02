@@ -323,7 +323,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextMatchingActionGoAgain _ | .addPowerAgainstHeroTalent _ _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
-  | .requireEquipmentDefenseForBoosts
+  | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .forbidHandDefenseAtPowerAtMost _
   | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks

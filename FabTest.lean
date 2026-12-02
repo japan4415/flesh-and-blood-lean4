@@ -110,6 +110,7 @@ public import FabTest.EvrHeaveSimulations
 public import FabTest.EvrAttackOrderSimulations
 public import FabTest.EvrArrowTimingSimulations
 public import FabTest.EvrBowUsesSimulations
+public import FabTest.EvrSharedEffectSimulations
 public import FabTest.EvrNinjaSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
