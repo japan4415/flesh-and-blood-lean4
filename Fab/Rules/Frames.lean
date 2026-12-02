@@ -2580,10 +2580,10 @@ def declaredWeaponAttackTriggers (s : GameState) : List (PendingTrigger × Bool)
     ({ trigger with effect := trigger.effect.bindTriggerAttackSource weapon }, once)
 
 /-- Queue delayed attack effects when the hero was marked as the attack was declared (CR 6.6.5b). -/
-def queueMarkedHeroAttackTriggers (s : GameState) : GameState := Id.run do
-  let some link := s.combat.bind CombatChain.activeLink? | return s
-  let some attack := link.attack | return s
-  if !link.targetsHero || !isPlayerMarked s link.defender then return s
+def markedHeroAttackTriggers (s : GameState) : List (PendingTrigger × Bool) × List Nat := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return ([], [])
+  let some attack := link.attack | return ([], [])
+  if !link.targetsHero || !isPlayerMarked s link.defender then return ([], [])
   let triggered := s.delayedTriggers.filterMap fun trigger =>
     match trigger.watch with
     | .attackMarkedHeroThisTurn turn once =>
@@ -2595,9 +2595,8 @@ def queueMarkedHeroAttackTriggers (s : GameState) : GameState := Id.run do
        controller := trigger.controller
        sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
        effect := trigger.effect.bindPlayedAttack attack : PendingTrigger }, false)
-  let remaining := s.delayedTriggers.filter fun trigger =>
-    !triggered.any (fun (current, once) => once && current.id == trigger.id)
-  return queueCardTriggers { s with delayedTriggers := remaining } pending
+  let spent := triggered.filterMap fun (trigger, once) => if once then some trigger.id else none
+  return (pending, spent)
 
 /-- Observe a live weapon attack gaining a keyword, including as it first becomes attacking. -/
 def weaponAttackKeywordGainTriggers (before after : GameState) : List (PendingTrigger × Bool) := Id.run do
@@ -6504,8 +6503,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     else
       let eff := cardLayerEffect s layerId info
       let (entered, atkId, es) := enterAttackStep s layerId info.controller
-      let s1 := queueMarkedHeroAttackTriggers (queueCardTriggers entered
-        (declaredWeaponAttackTriggers entered ++ weaponAttackKeywordGainTriggers s entered))
+      let marked := markedHeroAttackTriggers entered
+      let waiting := { entered with delayedTriggers := entered.delayedTriggers.filter (!marked.2.contains ·.id) }
+      let s1 := queueCardTriggers waiting
+        (declaredWeaponAttackTriggers entered ++ weaponAttackKeywordGainTriggers s entered ++ marked.1)
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]

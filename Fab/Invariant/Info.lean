@@ -246,6 +246,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   combatResponseRestricted : combatResponseRestricted s1 p = combatResponseRestricted s2 p
   /-- Same public attack targets whose power exceeds base power. -/
   attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
+  /-- Same public participants in the turn's ordered attack history. -/
+  attacksThisTurn : s1.attacksThisTurn = s2.attacksThisTurn
+  /-- Same public names in the turn's ordered attack history. -/
+  attackNamesThisTurn : s1.attackNamesThisTurn = s2.attackNamesThisTurn
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- The number and subtypes of weapon attacks are public. -/
@@ -1249,6 +1253,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, GameState.tookDamage, h.heroDamageThisTurn]
       | involvedInPhysicalDamageThisTurn =>
         simp only [activationConditionMet, h.physicalDamageParticipantsThisTurn]
+      | attackedWithNameThisTurn _ =>
+        simp only [activationConditionMet, evalCondition, h.attacksThisTurn, h.attackNamesThisTurn]
       | attackedOrDefendedWithAttackActionThisTurn =>
         simp only [activationConditionMet, evalCondition, h.attackCardAttackersThisTurn,
           h.attackCardDefendersThisTurn]
@@ -1696,6 +1702,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      attacksThisTurn := rfl, attackNamesThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
@@ -1806,6 +1813,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      attacksThisTurn := rfl, attackNamesThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
