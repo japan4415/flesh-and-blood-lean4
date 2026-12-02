@@ -974,6 +974,14 @@ private theorem HiddenEquiv.isFrozen_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) : s1.isFrozen id = s2.isFrozen id := by
   simp only [GameState.isFrozen, GameState.obj?, h.objects, h.activeEffects]
 
+/-- Arena responses to the active player are independent of hidden zone order. -/
+private theorem HiddenEquiv.opposingAnnouncementsProhibited_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) :
+    opposingAnnouncementsProhibited s1 p = opposingAnnouncementsProhibited s2 p := by
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  simp only [opposingAnnouncementsProhibited, h.active, h.arenaContents_eq, GameState.obj?,
+    h.objects, h.characteristics_eq, hfaces]
+
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPlayCard s p id`. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
@@ -1078,7 +1086,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [heroAllowsArsenalInstant, h.active, h.visibleZones (.player p .hero) rfl,
       GameState.obj?, h.objects, h.characteristics_eq, hfaces]
   unfold canPlayCard
-  simp only [hbanished, h.isFrozen_eq id]
+  simp only [hbanished, h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
@@ -1344,7 +1352,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
     unfold activationPlan?
-    rw [hz]
+    rw [h.opposingAnnouncementsProhibited_eq, hz]
     simp only [List.find?_cons, hh, hbanished, hfind]
     rw [ho, h.isFrozen_eq id, h.characteristics_eq, hoptions id, (h.cardDef_face id).2,
       h.baseCardDef_eq id, hp, h.playerCount,

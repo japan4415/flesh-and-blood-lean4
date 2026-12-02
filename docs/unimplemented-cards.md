@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,285 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,283 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -48,10 +48,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_006_R` | UPR006 | Invoke Dracona Optimai | `todo` |
 | `UPR_007_R` | UPR007 | Invoke Tomeltai | `todo` |
 | `UPR_009_R` | UPR009 | Invoke Azvolai | `todo` |
-| `UPR_011_R` | UPR011 | Invoke Kyloria | `todo` |
 | `UPR_012_R` | UPR012 | Invoke Miragai | `todo` |
 | `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |
-| `UPR_015_R` | UPR015 | Invoke Themai | `todo` |
 | `UPR_017_R` | UPR017 | Invoke Yendurai | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |

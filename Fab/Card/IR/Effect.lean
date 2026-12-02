@@ -1523,6 +1523,8 @@ inductive ContinuousMod where
   | addSupertype (supertype : Supertype)
   /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
   | forbidResponsesUnlessDefendedByEqualPower
+  /-- Opponents cannot play cards or activate abilities during this source's controller's turn. -/
+  | prohibitOpposingAnnouncementsOnYourTurn
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/
   | definePower (value : PropertyValue)
   /-- Define the card's base defense through a property-static ability (CR 5.4.5). -/
