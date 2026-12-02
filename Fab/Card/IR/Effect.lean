@@ -31,6 +31,8 @@ deriving DecidableEq, Repr
 inductive DefendCriterion where
   /-- The attacker played or activated a reaction on the current link. -/
   | attackerUsedReaction
+  /-- The attacking hero dealt arcane damage during this turn. -/
+  | attackerDealtArcane
   /-- The attack has the indicated keyword. -/
   | attackKeyword (keyword : KeywordInst)
   /-- The attack's effective power exceeds its base power. -/
@@ -276,6 +278,10 @@ inductive Trigger where
   | onPlayCardFromBanished
   /-- When the controller plays a card with a Contract ability. -/
   | onPlayContractCard
+  /-- When the controller plays a card from their hand. -/
+  | onPlayCardFromHand
+  /-- A Trap controlled by this ability's controller produced a trigger. -/
+  | onControlledTrapTriggered
   /-- When an attack action card you control is the `minLink`-th or higher chain link in a row to hit (Mask of Momentum). -/
   | onConsecutiveHitLink (minLink : Nat)
   /-- Whenever controller charges their hero's soul (MON: Boltyn). -/
@@ -719,6 +725,8 @@ inductive ArsenalEffect where
   | turnFaceUp
   /-- Look at the deck top and optionally load an arrow from hand or that position. -/
   | loadFromHandOrDeck
+  /-- The controller may put a card from hand face down into their arsenal. -/
+  | loadHandFaceDown
   /-- Put an aim counter on the face-up arrow identified by the loading event. -/
   | addAim (arrow : Option ObjId := none)
   /-- Load the top card of the controller's deck face up if there is an empty arsenal. -/
@@ -800,7 +808,9 @@ inductive Prim where
   /-- Player `p` chooses and discards `n` cards matching `f` from hand. -/
   | discardChoice (p : PlayerRef) (f : CardFilter) (n : NumExpr)
   /-- Discard every card in the affected player's hand. -/
-  | discardHand (p : PlayerRef)
+  | discardHand (p : PlayerRef) (drawFewer : Option Nat := none)
+  /-- Put the deck's top cards into the graveyard, with an optional life loss using the first name. -/
+  | deckTopToGraveyard (p : PlayerRef) (count : Nat) (loseLifeByName : Bool := false)
   /-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
   | destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none)
   /-- The effect's controller chooses and destroys one card in the specified hero's arsenal. -/

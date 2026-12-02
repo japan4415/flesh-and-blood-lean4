@@ -639,9 +639,26 @@ def PEN_070_B : CardDef := { evoBetaBase PEN_070_B_meta .arms .arms with status 
 /-- Evo Beta Base Legs. -/
 def PEN_071_B : CardDef := { evoBetaBase PEN_071_B_meta .legs .legs with status := .full }
 
+/-- Spellbane Trap strengthens an arrow when played and creates a Spellbane Aegis when it defends. -/
+def spellbaneTrap (card : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard card [
+    .triggered (.onDefendAttack .attackerDealtArcane) false none none
+      { body := .prim (.createToken .controller DYN.DYN_246.id 1) } ]
+    (some { body := .grant (.nextAttack { subtypes := [.arrow] }) (.addPower (.const power)) .thisTurn })
+
+/-- Spellbane Trap, red. -/
+def PEN_089_R : CardDef := { spellbaneTrap PEN_089_R_meta 3 with status := .full }
+
+/-- Spellbane Trap, yellow. -/
+def PEN_090_Y : CardDef := { spellbaneTrap PEN_090_Y_meta 2 with status := .full }
+
+/-- Spellbane Trap, blue. -/
+def PEN_091_B : CardDef := { spellbaneTrap PEN_091_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_089_R, PEN_090_Y, PEN_091_B,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,
