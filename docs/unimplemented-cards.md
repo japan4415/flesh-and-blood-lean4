@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,712 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,700 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -795,18 +795,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_179_R` | ROS179 | Save the Thought | `todo` |
 | `ROS_180_Y` | ROS180 | Save the Thought | `todo` |
 | `ROS_181_B` | ROS181 | Save the Thought | `todo` |
-| `ROS_189_R` | ROS189 | Etchings of Arcana | `todo` |
-| `ROS_190_Y` | ROS190 | Etchings of Arcana | `todo` |
-| `ROS_191_B` | ROS191 | Etchings of Arcana | `todo` |
-| `ROS_195_R` | ROS195 | Open the Flood Gates | `todo` |
-| `ROS_196_Y` | ROS196 | Open the Flood Gates | `todo` |
-| `ROS_197_B` | ROS197 | Open the Flood Gates | `todo` |
-| `ROS_198_R` | ROS198 | Overflow the Aetherwell | `todo` |
-| `ROS_199_Y` | ROS199 | Overflow the Aetherwell | `todo` |
-| `ROS_200_B` | ROS200 | Overflow the Aetherwell | `todo` |
-| `ROS_201_R` | ROS201 | Perennial Aetherbloom | `todo` |
-| `ROS_202_Y` | ROS202 | Perennial Aetherbloom | `todo` |
-| `ROS_203_B` | ROS203 | Perennial Aetherbloom | `todo` |
 | `ROS_211` | ROS211 | Arcanite Fortress | `todo` |
 | `ROS_216_R` | ROS216 | Cut Through the Facade | `todo` |
 | `ROS_217_R` | ROS217 | Ten Foot Tall and Bulletproof | `todo` |
