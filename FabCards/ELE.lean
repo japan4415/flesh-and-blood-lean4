@@ -320,6 +320,41 @@ def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Abil
 def fusedAttack (base : CardDef) (talent : Talent) (modifier : ContinuousMod) : CardDef :=
   singleTalentFusion base talent [.static_ (some .additionalCostPaid) .self_ modifier]
 
+/-- A fused Explosive Growth strengthens every attack on the chain for each damage event it causes. -/
+def explosiveGrowth (base : CardDef) : CardDef :=
+  singleTalentFusion base .earth [
+    .triggered .onAttack false none none {
+      targets := [{ kind := .hero }],
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) },
+    .triggered (.onDealDamage 1 false) false none (some (.fusedWith .earth)) {
+      body := .grant .chainAttacks (.addPower (.const 1)) .thisCombatChain } ]
+
+/-- Explosive Growth, red. -/
+def ELE_067_R : CardDef := { explosiveGrowth ELE_067_R_meta with status := .full }
+
+/-- Explosive Growth, yellow. -/
+def ELE_068_Y : CardDef := { explosiveGrowth ELE_068_Y_meta with status := .full }
+
+/-- Explosive Growth, blue. -/
+def ELE_069_B : CardDef := { explosiveGrowth ELE_069_B_meta with status := .full }
+
+/-- Bramble Spark supplies an arcane trigger and, if fused, boosts the same next attack action card. -/
+def brambleSpark (base : CardDef) (power : Int) : CardDef :=
+  let upcoming := ModScope.nextCardPlayed .attackAction
+  let arcane := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))
+  singleTalentFusion base .earth [] (.seqL [
+    .grant upcoming (.grantTrigger .onAttack none arcane [{ kind := .hero }]) .thisTurn,
+    .ifThen (.fusedWith .earth) (.grant upcoming (.addPower (.const power)) .thisTurn) .nop ])
+
+/-- Bramble Spark, red. -/
+def ELE_085_R : CardDef := { brambleSpark ELE_085_R_meta 3 with status := .full }
+
+/-- Bramble Spark, yellow. -/
+def ELE_086_Y : CardDef := { brambleSpark ELE_086_Y_meta 2 with status := .full }
+
+/-- Bramble Spark, blue. -/
+def ELE_087_B : CardDef := { brambleSpark ELE_087_B_meta 1 with status := .full }
+
 /-- A fused defense reaction's power-up follows the card onto the combat chain. -/
 def fusedDefense (base : CardDef) : CardDef :=
   singleTalentFusion base .earth [] (.ifThen .additionalCostPaid
@@ -878,6 +913,14 @@ def ELE_225 : CardDef := { WTR.draftCard ELE_225_meta [
         body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
   with status := .full }
 
+/-- Sting of Sorcery grants an arcane trigger to controlled attack action cards while in the arena. -/
+def ELE_226_B : CardDef :=
+  let damage := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))
+  { WTR.draftCard ELE_226_B_meta [
+      .static_ none (.allMatching .controller .attackAction)
+        (.grantTrigger .onAttack none damage [{ kind := .hero }]),
+      .triggered .onStartOfEndPhase false none none { body := .prim (.destroy .self_) } ] with status := .full }
+
 /-- Sigil charges the attacking hero and has extra defense once its controller has dealt arcane damage. -/
 def sigilOfSuffering (base : CardDef) : CardDef :=
   WTR.draftCard base [.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.addDefense (.const 1))]
@@ -944,6 +987,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
   ELE_112_R, ELE_227_R, ELE_228_Y, ELE_229_B,

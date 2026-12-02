@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,168 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,161 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -46,12 +46,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_064_R` | ELE064 | Blossoming Spellblade | `todo` |
 | `ELE_065_Y` | ELE065 | Flicker Wisp | `todo` |
 | `ELE_066_B` | ELE066 | Force of Nature | `todo` |
-| `ELE_067_R` | ELE067 | Explosive Growth | `todo` |
-| `ELE_068_Y` | ELE068 | Explosive Growth | `todo` |
-| `ELE_069_B` | ELE069 | Explosive Growth | `todo` |
-| `ELE_085_R` | ELE085 | Bramble Spark | `todo` |
-| `ELE_086_Y` | ELE086 | Bramble Spark | `todo` |
-| `ELE_087_B` | ELE087 | Bramble Spark | `todo` |
 | `ELE_093_B` | ELE093 | Exposed to the Elements | `todo` |
 | `ELE_113_Y` | ELE113 | Pulse of Candlehold | `todo` |
 | `ELE_114_B` | ELE114 | Pulse of Isenloft | `todo` |
@@ -76,7 +70,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_222` | ELE222 | Rosetta Thorn | `todo` |
 | `ELE_223` | ELE223 | Duskblade | `todo` |
 | `ELE_224` | ELE224 | Spellbound Creepers | `todo` |
-| `ELE_226_B` | ELE226 | Sting of Sorcery | `todo` |
 
 ## EVR
 

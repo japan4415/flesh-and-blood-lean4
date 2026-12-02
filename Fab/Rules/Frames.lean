@@ -2164,8 +2164,8 @@ def PendingTrigger.bindDefendingHero (trigger : PendingTrigger) (p : PlayerId) :
   { trigger with effect := trigger.effect.bindDefendingHero p
                  modes := trigger.modes.map (·.bindDefendingHero p) }
 
-/-- Collect damage triggers of the object that dealt positive damage to a hero. -/
-def sourceHeroDamageTriggers (s : GameState) (target : PlayerId) (amount : Nat) (source : ObjId) :
+/-- Collect damage triggers from the source, preserving the recipient when it was a hero. -/
+def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat) (source : ObjId) :
     List (PendingTrigger × Bool) :=
   if !(s.locate source).any (fun zone => zone == .stack || (activationArenaZones s).contains zone) ||
       !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
@@ -2173,11 +2173,11 @@ def sourceHeroDamageTriggers (s : GameState) (target : PlayerId) (amount : Nat) 
   | some chars =>
     if chars.abilitiesLost then [] else
     let abilities := ((s.objectFace? source).map (·.abilities)).getD []
-    (matchingCardTriggers s source chars.controller false abilities (damageRecipient := some target)
+    (matchingCardTriggers s source chars.controller false abilities (damageRecipient := hero)
       fun trigger condition => match trigger with
-      | .onDealDamage minimum _ =>
-        amount >= minimum && condition.all (evalCondition s chars.controller source false)
-      | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
+      | .onDealDamage minimum heroOnly =>
+        amount >= minimum && (!heroOnly || hero.isSome) && condition.all (evalCondition s chars.controller source false)
+      | _ => false).map fun (trigger, once) => ((hero.map trigger.bindDefendingHero).getD trigger, once)
   | none => []
 
 /-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
@@ -2315,7 +2315,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
         installedCardTriggers s p (· == .onControllerDamaged) ++
           ownTurnLifeLossTriggers s p amount ++
           source.toList.flatMap (fun (controller, id) =>
-            sourceHeroDamageTriggers prior p amount id ++ controlledDamageTriggers s controller p)
+            sourceDamageTriggers prior (some p) amount id ++ controlledDamageTriggers s controller p)
       else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
@@ -2539,9 +2539,10 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           installedHitTriggers withDamage damagedLink ++ permanentAttackSourceHitTriggers withDamage damagedLink ++
           chainAttackActionHitTriggers withDamage damagedLink ++
           delayedTriggers ++
+          ((link.attackSource.or link.attack).toList.flatMap
+            (sourceDamageTriggers s (if damagedLink.targetsHero then some link.defender else none) amount)) ++
           (if damagedLink.targetsHero then
-            (link.attackSource.or link.attack).toList.flatMap (sourceHeroDamageTriggers s link.defender amount) ++
-              heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender
+            heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender
             else [])
         else []
       let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
@@ -2696,6 +2697,18 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
         { trigger with effect := .prim (.gainResource recipient (.const (Int.ofNat count))) }
       | _ => trigger
 
+/-- Triggered abilities granted to an attacking card by currently functional arena abilities. -/
+def installedAttackTriggerGrants (s : GameState) (attack : ObjId) (controller : PlayerId) : List Ability :=
+  if !(s.characteristics attack).any (fun chars => !chars.abilitiesLost) then [] else
+    ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+      if !(s.obj? source).any (fun object => !object.faceDown) ||
+          !(s.characteristics source).any (fun chars => chars.controller == controller && !chars.abilitiesLost) then []
+      else ((s.objectFace? source).map (·.abilities) |>.getD []).filterMap fun
+        | .static_ none (.allMatching .controller filter) (.grantTrigger trigger condition body targets) =>
+          if matchesPublicCombatCard s filter attack then some (.triggered trigger false none condition { body, targets })
+          else none
+        | _ => none
+
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
     (fromArsenal : Bool) (granted : List Ability := []) : List PendingTrigger :=
@@ -2724,7 +2737,8 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
       bindDefender { trigger with id := s.nextTimestamp + index }
   | _ =>
     let printed := ((s.objectFace? source).map (·.abilities)).getD []
-    (collectCardTriggers s source controller fromArsenal (printed ++ granted) (onAttack source)).map bindDefender
+    let fromArena := installedAttackTriggerGrants s source controller
+    (collectCardTriggers s source controller fromArsenal (printed ++ granted ++ fromArena) (onAttack source)).map bindDefender
 
 /-- Read a single unconditional, mandatory random-discard cost (CR 5.1.8, 5.1.9). -/
 def cardPlayRandomDiscardCost (s : GameState) (layerId : ObjId) : Nat :=
