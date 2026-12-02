@@ -275,6 +275,8 @@ inductive ExtraCost where
   | banishFromGraveyard (f : CardFilter) (n : Nat)
   /-- Banish `n` chosen cards from the payer's Soul. -/
   | banishCardsFromSoul (n : Nat)
+  /-- Banish a positive number of cards chosen from the payer's soul. -/
+  | banishChosenCardsFromSoul
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/
   | removeCounters (k : CounterKind) (n : Nat)
   /-- Put `n` counters of the specified kind on the activation source (CR 5.2.2b). -/
@@ -293,6 +295,8 @@ inductive ExtraCost where
   | banishSelfFromHand
   /-- Charge the player's soul with a chosen hand card (CR 8.5.29). -/
   | chargeHandCard
+  /-- Charge any number of cards from hand for one play. -/
+  | chargeAnyNumber
   /-- Cure one Disease controlled by the opposing hero controlling the declared attack. -/
   | cureOpposingDisease
 deriving DecidableEq, Repr
@@ -341,6 +345,8 @@ inductive ModScope where
   | nextAttackWithCost (kind : AttackCostKind)
   /-- Every attack matching `f` made by controller during the duration. -/
   | allAttacks (f : CardFilter)
+  /-- All live attacks on the current combat chain, including earlier links. -/
+  | chainAttacks
   /-- Apply to the controller's currently attacking cards, matching the filter by base power. -/
   | attackingCards (filter : CardFilter)
   /-- Paid attacks that were face up in arsenal when announced. -/
@@ -632,7 +638,7 @@ inductive Prim where
   and normally shuffle; optionally allow playing the banished card for `playableDuration`. -/
   | searchDeck (p : PlayerRef) (f : CardFilter) (maxCount : Option Nat) (dst : ZoneRef)
       (reveal : Bool) (playableDuration : Option Duration) (shuffleAfter : Bool := true)
-      (exactCost : Option NumExpr := none)
+      (exactCost : Option NumExpr := none) (maxCost : Option NumExpr := none)
   /-- Search for one matching card, optionally bounded by resource cost, and put it on top after shuffling. -/
   | searchDeckToTop (p : PlayerRef) (f : CardFilter) (maxCost : Option NumExpr := none)
   /-- Place a selected object still in its player's deck at the top. -/

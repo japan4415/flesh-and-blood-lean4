@@ -159,6 +159,8 @@ structure LayerInfo where
   chargedColor : Option ColorStrip := none
   /-- A charge payment occurred, including a card without a color. -/
   chargedForPlay : Bool := false
+  /-- The public faces of cards charged as part of paying for the play. -/
+  chargedCards : List CardFace := []
   /-- Face of the last card discarded to pay for this layer (CR 5.1.9). -/
   discardedForPlay : Option CardFace := none
   /-- Face of the card actually banished to pay for this layer's Boost (CR 8.3.9). -/
@@ -1158,6 +1160,11 @@ def effectCostBanishedForCard (s : GameState) (id : ObjId) : List CardFace :=
   let attacking := (s.combat.bind (fun chain => chain.links.find? (·.attack == some id))).map
     (·.effectCostBanished)
   (paid.or attacking).getD []
+
+/-- The public faces of the cards actually charged as this card's play cost. -/
+def chargedCardsForCard (s : GameState) (id : ObjId) : List CardFace :=
+  let paid := (s.layerMeta.get? id.n).map (·.chargedCards)
+  (paid.or ((s.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (·.chargedCards))).getD []
 
 /-- Read the optional Charge color of the exact card on the stack or its chain link. -/
 def chargedColorForCard (s : GameState) (id : ObjId) : Option ColorStrip :=

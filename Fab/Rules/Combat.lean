@@ -323,19 +323,24 @@ def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
         total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
       | _ => total) 0
 
-/-- Power modifiers granted to this card that depend on the talent of the attacked hero. -/
-def linkPowerAgainstHeroTalent (s : GameState) (link : ChainLink) : Int :=
-  if !link.targetsHero || (link.attack.bind s.characteristics).any (·.powerLocked) then 0 else
+/-- Continuous power modifiers evaluated while this attack is on the chain. -/
+def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
+  if ((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) then 0 else
     let allForbidden := attackPowerGainForbidden s link
     let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
+      | .chainAttacks, .addPower amount =>
+        if effect.duration == .thisCombatChain && link.attack.any (s.zone .combatChain).contains then
+          let ownOrReaction := link.attack.any effect.isOwnOrReaction
+          total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
+        else total
       | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>
-        if link.attack == some id && s.heroHasTalent link.defender talent then
+        if link.targetsHero && link.attack == some id && s.heroHasTalent link.defender talent then
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction id)) amount
         else total
       | .player player, .addPowerAgainstHeroTalent talent amount =>
-        if player == link.attacker && !effect.waitsForNextTurn && s.heroHasTalent link.defender talent then
+        if link.targetsHero && player == link.attacker && !effect.waitsForNextTurn && s.heroHasTalent link.defender talent then
           let ownOrReaction := link.attack.any effect.isOwnOrReaction
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
@@ -360,7 +365,7 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
   clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower +
     heroAttackPower s link + attackOriginPower s link + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
-    linkPowerAgainstHeroTalent s link)
+    linkContinuousPower s link)
 
 /-- Whether a card still defending this attack has at least the specified power. -/
 def linkHasDefenderWithPowerAtLeast (s : GameState) (link : ChainLink) (power : Nat) : Bool :=
@@ -1417,6 +1422,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       boostBanishedForPlay := attackInfo.boostBanishedForPlay
       pitchedForPlay := attackInfo.pitchedForPlay
       effectCostBanished := attackInfo.effectCostBanished
+      chargedCards := attackInfo.chargedCards
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
       fusedTalents := attackInfo.fusedTalents

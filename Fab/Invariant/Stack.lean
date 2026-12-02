@@ -142,9 +142,11 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
       | false =>
         cases hbanish : (s.cardDefOf? layerId).bind selectedBanishPlayCost? with
         | some payment =>
-          obtain ⟨fromSoul, count⟩ := payment
+          obtain ⟨fromSoul, minimum, maximum⟩ := payment
           simp [hfuse, hpower, hhand, hbanish] at h
-        | none => rfl
+        | none =>
+          have hand : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
+          simpa [hfuse, hpower, hhand, hbanish, hand] using h
 
 set_option maxHeartbeats 2600000 in
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`

@@ -357,6 +357,8 @@ structure DeckSearchChoice where
   activationCardCost : Option (ObjId × AssetCost × Nat) := none
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
+  /-- Finish paying a play by charging the selected hand cards. -/
+  chargePayment : Option (ObjId × Bool × Option Nat) := none
   /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
   counterDistribution : Option (ObjId × CounterKind) := none
 deriving DecidableEq, Repr

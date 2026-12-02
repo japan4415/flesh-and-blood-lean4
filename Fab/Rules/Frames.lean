@@ -313,19 +313,25 @@ def randomBanishPlayCost? (card : CardDef) : Option (Nat × Bool) :=
     some (count, fromHand)
   | _ => none
 
-/-- The source and size of a mandatory unfiltered banishment cost. -/
-def selectedBanishPlayCost? (card : CardDef) : Option (Bool × Nat) :=
+/-- The source and bounds of a mandatory unfiltered banishment cost. -/
+def selectedBanishPlayCost? (card : CardDef) : Option (Bool × Nat × Option Nat) :=
   match card.front.playEffect with
   | some { extraCosts := [{ cost := .banishCardsFromSoul count, optional := false, cond := none }], .. } =>
-    some (true, count)
+    some (true, count, some count)
+  | some { extraCosts := [{ cost := .banishChosenCardsFromSoul, optional := false, cond := none }], .. } =>
+    some (true, 1, none)
   | some { extraCosts := [{ cost := .banishFromGraveyard filter count, optional := false, cond := none }], .. } =>
-    if filter == CardFilter.any then some (false, count) else none
+    if filter == CardFilter.any then some (false, count, some count) else none
   | _ => none
 
 /-- A card with a mandatory banishment cost can be announced only when it can be paid. -/
 def hasSelectedBanishPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
-  (selectedBanishPlayCost? card).all fun (fromSoul, count) =>
+  (selectedBanishPlayCost? card).all fun (fromSoul, count, _) =>
     decide (count ≤ (if fromSoul then s.zone (.player p .soul) else s.zone (.player p .graveyard)).length)
+
+/-- Whether the play permits charging multiple cards with one selection. -/
+def hasRepeatableChargeCost (card : CardDef) : Bool :=
+  card.front.playEffect.any (·.extraCosts == [{ cost := .chargeAnyNumber, optional := true }])
 
 /-- The player's zone from which a random additional cost selects cards. -/
 def randomBanishCostZone (p : PlayerId) (fromHand : Bool) : Zone :=
@@ -530,6 +536,37 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
       cardFaceMatches filter (if announced then announcedFace s id effective else effective)
     | _, _ => false
 
+/-- Whether object `id` on `Zone.stack` is an Attack layer (Attack Action card or weapon
+`attackProxy`) that enters the Combat Chain on resolution (CR 7.1, 7.2). -/
+def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
+  match s.obj? id with
+  | none => false
+  | some o =>
+    match o.kind with
+    | .attackProxy _ _ => true
+    | .card _ _ | .createdCard _ =>
+      match s.cardDefOf? id with
+      | some c => c.front.hasType .action && c.front.hasSubtype .attack
+      | none => false
+    | _ => false
+
+/-- Check an attack's availability and live printed filter, including earlier links and pending layers. -/
+def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
+  let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
+  let inCombat := (s.zone .combatChain).contains id && link.isSome
+  let inQueue := (s.zone .stack).contains id && isAttackLayer s id
+  let face := match (s.obj? id).map Object.kind with
+    | some (.attackProxy source _) => s.objectFace? source
+    | _ => s.objectFace? id
+  (inCombat || inQueue) && (filter == .any || match face, s.characteristics id with
+  | some face, some live =>
+    let matching := cardFaceMatches { filter with keywords := [] } { face with
+      name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+      cost := live.baseCost, power := live.power, defense := live.defense }
+    let keywords := live.keywords ++ ((link.map (·.grantedKeywords)).getD [])
+    matching && filter.keywords.all keywords.contains
+  | _, _ => false)
+
 /-- Public combat card candidates for the supplied target specification. -/
 def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List ObjId)
   | .combatCard => some (s.zone .stack ++ s.zone .combatChain)
@@ -544,7 +581,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
-  | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _
+  | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue
   | .cardInZone .controller .graveyard => true
   | _ => false
 
@@ -553,6 +590,8 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
   let [spec] := cardPlayTargets card modeIdx | none
   if spec.minCount != 1 || spec.maxCount != some 1 then none
+  else if spec.kind == .attackOnChainOrQueue then
+    some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
   else if let some candidates := combatCardTargetCandidates s spec.kind then
@@ -685,20 +724,6 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         false
   else
     false
-
-/-- Whether object `id` on `Zone.stack` is an Attack layer (Attack Action card or weapon
-`attackProxy`) that enters the Combat Chain on resolution (CR 7.1, 7.2). -/
-def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
-  match s.obj? id with
-  | none => false
-  | some o =>
-    match o.kind with
-    | .attackProxy _ _ => true
-    | .card _ _ | .createdCard _ =>
-      match s.cardDefOf? id with
-      | some c => c.front.hasType .action && c.front.hasSubtype .attack
-      | none => false
-    | _ => false
 
 /-- Whether a face-up arena permanent can be attacked through Spectra (CR 8.3.14a). -/
 def attackableWithSpectra (s : GameState) (id : ObjId) : Bool :=
@@ -1206,20 +1231,22 @@ end
 mutual
 
 /-- Substitute the exact public card chosen for the layer's modifier. -/
-def bindCombatCardTarget (target : ObjId) : Effect → Effect
-  | .grant (.obj (.slot 0)) modifier duration => .grant (.obj (.declared target)) modifier duration
+def bindCombatCardTarget (target : ObjId) (attack : Bool) : Effect → Effect
+  | .grant (.obj (.slot 0)) modifier duration =>
+    .grant (if attack then .paidAttack target else .obj (.declared target)) modifier duration
   | .prim (.moveCard (.slot 0) zone position faceDown) =>
     .prim (.moveCard (.declared target) zone position faceDown)
   | .prim (.banishCardToPlay (.slot 0)) => .prim (.banishCardToPlay (.declared target))
-  | .seq body => .seq (bindCombatCardTargetList target body)
+  | .seq body => .seq (bindCombatCardTargetList target attack body)
   | .ifThen condition result otherwise =>
-    .ifThen condition (bindCombatCardTarget target result) (bindCombatCardTarget target otherwise)
+    .ifThen condition (bindCombatCardTarget target attack result) (bindCombatCardTarget target attack otherwise)
   | other => other
 
 /-- Bind the chosen card to each modifier in the effect sequence. -/
-def bindCombatCardTargetList (target : ObjId) : EffectList → EffectList
+def bindCombatCardTargetList (target : ObjId) (attack : Bool) : EffectList → EffectList
   | .nil => .nil
-  | .cons effect rest => .cons (bindCombatCardTarget target effect) (bindCombatCardTargetList target rest)
+  | .cons effect rest =>
+    .cons (bindCombatCardTarget target attack effect) (bindCombatCardTargetList target attack rest)
 
 end
 
@@ -1234,7 +1261,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     else if let some target := info.playObjectTarget then
       if !(cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target) then .nop
       else if (cardPlayTargets card info.modeIdx).any (isPublicCardTarget ∘ TargetSpec.kind) then
-        bindCombatCardTarget target effect
+        bindCombatCardTarget target ((cardPlayTargets card info.modeIdx).any (·.kind == .attackOnChainOrQueue)) effect
       else
         let hero := (s.locate target).bind fun
           | .player player .hero => some player
@@ -3027,6 +3054,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         (((s.layerMeta.get? layerId.n).map (·.fusedTalents)).getD [])
       chargedColor := (s.layerMeta.get? layerId.n).bind (·.chargedColor)
       chargedForPlay := (s.layerMeta.get? layerId.n).any (·.chargedForPlay)
+      chargedCards := ((s.layerMeta.get? layerId.n).map (·.chargedCards)).getD []
       discardedForPlay := discarded
       boostBanishedForPlay := boostBanished
       pitchedForPlay := ((s.layerMeta.get? layerId.n).map (·.pitchedForPlay)).getD []
@@ -3288,23 +3316,6 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
   linked.orElse fun _ => if (s.zone .stack).contains id && isAttackLayer s id then
     (s.obj? id).map (·.controller)
     else none
-
-/-- Check an attack's availability and live printed filter, including earlier links and pending layers. -/
-def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
-  let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
-  let inCombat := (s.zone .combatChain).contains id && link.isSome
-  let inQueue := (s.zone .stack).contains id && isAttackLayer s id
-  let face := match (s.obj? id).map Object.kind with
-    | some (.attackProxy source _) => s.objectFace? source
-    | _ => s.objectFace? id
-  (inCombat || inQueue) && match face, s.characteristics id with
-  | some face, some live =>
-    let matching := cardFaceMatches { filter with keywords := [] } { face with
-      name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
-      cost := live.baseCost, power := live.power, defense := live.defense }
-    let keywords := live.keywords ++ ((link.map (·.grantedKeywords)).getD [])
-    matching && filter.keywords.all keywords.contains
-  | _, _ => false
 
 /-- Attacks currently above base power on open links or awaiting resolution on the stack. -/
 def attacksAboveBasePower (s : GameState) : List ObjId :=
@@ -3999,9 +4010,16 @@ def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromAr
     some (powerRevealPaymentFrame? s p layer fromArsenal modeIndex filter minimum)
   else if s.handBanishAlternativeForPlay layer then
     some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand⟩)
-  else if let some (fromSoul, count) := (s.cardDefOf? layer).bind selectedBanishPlayCost? then
+  else if let some (fromSoul, minimum, maximum) := (s.cardDefOf? layer).bind selectedBanishPlayCost? then
     let source := if fromSoul then ZoneKind.soul else .graveyard
-    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, count, count, source⟩)
+    let maximum := maximum.getD (s.zone (.player p source)).length
+    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, minimum, maximum, source⟩)
+  else if (s.cardDefOf? layer).any hasRepeatableChargeCost && !(s.zone (.player p .hand)).isEmpty then
+    let hand := s.zone (.player p .hand)
+    let choice : DeckSearchChoice :=
+      { destination := .player p .soul, reveal := false, mayFail := true
+        shuffleAfter := false, searchesDeck := false, chargePayment := some (layer, fromArsenal, modeIndex) }
+    some (some (.chooseShuffleCards p hand.length hand [] false (some choice)))
   else none
 
 /-- Reveal the selected cards and finish the paid layer without moving those cards (CR 8.3.17a). -/
@@ -4053,6 +4071,46 @@ def finishBanishPlayPayment (s : GameState) (p : PlayerId) (payment : BanishPlay
       let recorded := recordBanishPayment paid p payment.layer events (!s.handBanishAlternativeForPlay payment.layer)
       let queued := queueRuleEventTriggers recorded events (before := some s)
       (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, events)
+
+/-- Record each completed Charge and its public card face on the paid layer. -/
+def recordRepeatedCharge (s : GameState) (p : PlayerId) (layer : ObjId) (charged : List ObjId) : GameState :=
+  let info := s.layerMeta.getD layer.n { controller := p }
+  let faces := charged.filterMap s.objectFace?
+  let updated := { info with
+    additionalCostPaid := info.additionalCostPaid || !charged.isEmpty
+    chargedForPlay := !charged.isEmpty
+    chargedColor := faces.getLast?.bind (·.color)
+    chargedCards := faces }
+  { s with
+    layerMeta := s.layerMeta.insert layer.n updated
+    chargedThisTurn := List.replicate charged.length p ++ s.chargedThisTurn }
+
+/-- The cards that successfully moved from hand to soul while paying a Charge cost. -/
+def cardsChargedByMoves (p : PlayerId) (moves : List Event) : List ObjId :=
+  moves.filterMap fun
+    | .moved _ id (.player owner .hand) destination =>
+      if owner == p && destination == .player p .soul then some id else none
+    | _ => none
+
+/-- Keep each Charge event next to its corresponding move. -/
+def chargeEventsForMoves (p : PlayerId) (moves : List Event) : List Event :=
+  moves.flatMap fun
+    | event@(.moved _ id (.player owner .hand) destination) =>
+      if owner == p && destination == .player p .soul then [event, .charged p id] else [event]
+    | event => [event]
+
+/-- Charge selected hand cards before announcing the paid attack. -/
+def finishRepeatedChargePayment (s : GameState) (p : PlayerId) (layer : ObjId) (fromArsenal : Bool)
+    (modeIndex : Option Nat) (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
+  if selected != selected.eraseDups || !selected.all (s.zone (.player p .hand)).contains then
+    (rollbackPlay s rest, [])
+  else
+    let (moved, moves) := moveManyObjs s selected.reverse (.player p .soul) .bottom false
+    let charged := cardsChargedByMoves p moves
+    if charged.length != selected.length then (rollbackPlay s rest, []) else
+      let events := chargeEventsForMoves p moves
+      let paid := queueRuleEventTriggers (recordRepeatedCharge moved p layer charged) events
+      (finishPaidPlay paid p layer fromArsenal modeIndex rest, events)
 
 mutual
 
@@ -4307,7 +4365,8 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
       let outcome := { info with
         additionalCostPaid := true
         chargedForPlay := true
-        chargedColor := (s.objectFace? id).bind (·.color) }
+        chargedColor := (s.objectFace? id).bind (·.color)
+        chargedCards := (moved.objectFace? charged).toList }
       let players := p :: moved.chargedThisTurn
       let paid := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
       some (finishPaidPlay (queueRuleEventTriggers paid events) p layerId fromArsenal modeIdx rest, events)
@@ -4650,6 +4709,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let card := s.cardDefOf? layerId
       let targets := (card.map (cardPlayTargets · modeIdx)).getD []
       let event := match targets with
+        | [{ kind := .attackOnChainOrQueue, .. }] => Event.targetedAttack layerId id
         | [{ kind := .cardDefendingAttack _, .. }] => Event.targetedDefendingCard layerId id
         | [{ kind := .combatCard, .. }] | [{ kind := .attackingOrDefendingCard, .. }] =>
           Event.targetedCombatCard layerId id
@@ -4875,7 +4935,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
               | none =>
                 match search.bind (·.banishPayment) with
                 | some payment => some (finishBanishPlayPayment s p payment selected rest)
-                | none => some (confirmShuffleCards s p selected drawSame search rest)
+                | none =>
+                  match search.bind (·.chargePayment) with
+                  | some (layer, fromArsenal, modeIndex) =>
+                    some (finishRepeatedChargePayment s p layer fromArsenal modeIndex selected rest)
+                  | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none
   | .chooseOpt p cardId others topCount bottomCount :: rest, .player q, .optPick putOnTop selection =>

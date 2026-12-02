@@ -632,6 +632,17 @@ private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : Game
     | none => cases spec.kind <;> simp [(h.cardDef_face attack).2, h.characteristics_eq attack]
     | some source => cases spec.kind <;> simp [(h.cardDef_face source).2, h.characteristics_eq source]
 
+/-- The public combat chain and stack determine which objects are attacks. -/
+private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) (filter : CardFilter) :
+    matchesAttackOnChainOrQueue s1 id filter = matchesAttackOnChainOrQueue s2 id filter := by
+  have hobjects : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have hisAttack : isAttackLayer s1 id = isAttackLayer s2 id := by
+    simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
+  simp only [matchesAttackOnChainOrQueue, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl,
+    h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq]
+
 /-- Legal reaction targets are independent of hidden zones. -/
 theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (card : CardDef) (modeIdx : Option Nat) :
@@ -804,7 +815,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       h.visibleZones .combatChain rfl, hmatching]
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
-    simp only [cardPlayObjectChoices, hchoices, hmatching, hliving,
+    simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs,
+      h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       h.visibleZones (.player p .graveyard) rfl]
   have hdiscard (card : CardDef) :
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
@@ -930,9 +942,6 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [matchingDefenderOnAttack, hchain, h.combat, hobjects, hfaces, h.characteristics_eq]
   have hisAttack (id : ObjId) : isAttackLayer s1 id = isAttackLayer s2 id := by
     simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
-  have hattackTarget (id : ObjId) (filter : CardFilter) :
-      matchesAttackOnChainOrQueue s1 id filter = matchesAttackOnChainOrQueue s2 id filter := by
-    simp only [matchesAttackOnChainOrQueue, hstack, hchain, h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq]
   have hattackOwner : declaredAttackController? s1 = declaredAttackController? s2 := by
     funext id
     simp only [declaredAttackController?, h.combat, hstack, hisAttack, hobjects]
@@ -949,7 +958,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
-      hheroTarget, hbanishedTarget, htargetDefender, hattackTarget, h.attacksAboveBasePower]
+      hheroTarget, hbanishedTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq, h.attacksAboveBasePower]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
     simp only [canFlickDagger, h.arenaContents_eq, hobjects, h.characteristics_eq, h.combat]
   have hflick (specs : TargetSpec × TargetSpec) (first second : Option ObjId) :

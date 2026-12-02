@@ -1648,7 +1648,8 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
       let outcome := { info with
         additionalCostPaid := true
         chargedForPlay := true
-        chargedColor := (s.objectFace? id).bind (·.color) }
+        chargedColor := (s.objectFace? id).bind (·.color)
+        chargedCards := (moved.objectFace? newId).toList }
       let players := p :: moved.chargedThisTurn
       let charged := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
       let queued := queueRuleEventTriggers charged events
@@ -1744,6 +1745,27 @@ private theorem finishBanishPlayPayment_ttr (s : GameState) (p : PlayerId)
       let queued := queueRuleEventTriggers recorded events (before := some s)
       obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events (before := some s)
       obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr queued p payment.layer payment.fromArsenal payment.modeIndex rest
+      exact ⟨pt.trans (ht.trans hinv.1), ptn.trans (htn.trans hinv.2.1), pr.trans (hr.trans hinv.2.2)⟩
+
+private theorem finishRepeatedChargePayment_ttr (s : GameState) (p : PlayerId) (layer : ObjId)
+    (fromArsenal : Bool) (mode : Option Nat) (selected : List ObjId) (rest : List Frame) :
+    let next := (finishRepeatedChargePayment s p layer fromArsenal mode selected rest).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold finishRepeatedChargePayment
+  split
+  · unfold rollbackPlay
+    cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+  · have hinv := moveManyObjs_ttr (.player p .soul) .bottom false selected.reverse s
+    generalize moveManyObjs s selected.reverse (.player p .soul) .bottom false = moved at hinv ⊢
+    rcases moved with ⟨paid, moves⟩
+    dsimp only at hinv ⊢
+    split
+    · unfold rollbackPlay
+      cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+    · let recorded := recordRepeatedCharge paid p layer (cardsChargedByMoves p moves)
+      let events := chargeEventsForMoves p moves
+      obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events
+      obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr (queueRuleEventTriggers recorded events) p layer fromArsenal mode rest
       exact ⟨pt.trans (ht.trans hinv.1), ptn.trans (htn.trans hinv.2.1), pr.trans (hr.trans hinv.2.2)⟩
 
 private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected : List ObjId)
@@ -2098,8 +2120,12 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
                 · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
                   rw [← heq]
                   exact finishBanishPlayPayment_ttr s _ _ _ _
-                · cases h
-                  exact confirmShuffleCards_ttr s _ _ _ _ _
+                · split at h
+                  · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                    rw [← heq]
+                    exact finishRepeatedChargePayment_ttr s _ _ _ _ _ _
+                  · cases h
+                    exact confirmShuffleCards_ttr s _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick

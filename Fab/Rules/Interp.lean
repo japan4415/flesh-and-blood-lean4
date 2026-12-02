@@ -146,6 +146,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (s.zone (.player target .banished)).length
   | .banishedForPlayCount filter =>
     Int.ofNat ((source.toList.flatMap s.effectCostBanishedForCard).countP (cardFaceMatches filter))
+  | .chargedForPlayCount filter =>
+    Int.ofNat ((source.toList.flatMap s.chargedCardsForCard).countP (cardFaceMatches filter))
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .zoneCountPlus pref zone filter base =>
@@ -3838,21 +3840,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               l.removeDefender id isAction
             ({ s1 with combat := cc' }, [.moved id id' .combatChain (.player o.owner .hand)], [])
       else (s, [], [])
-  | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost =>
+  | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost =>
     let target := evalPlayerRef s ctrl pref
     let price := exactCost.map (fun expr => clampNonNeg (evalNumExpr s ctrl env expr (some src)))
+    let filter := match maxCost with
+      | none => f
+      | some bound =>
+        let cap := clampNonNeg (evalNumExpr s ctrl env bound (some src))
+        { f with maxCost := some (min (f.maxCost.getD cap) cap) }
     match zoneOfRef target dstRef with
     | none => (s, [], [])
     | some dstZ =>
       let matching := (s.zone (.player target .deck)).filter fun id =>
         match s.objectFace? id with
-        | some face => cardFaceMatches f face && price.all (fun n => face.cost.any (·.resources == n))
+        | some face => cardFaceMatches filter face && price.all (fun n => face.cost.any (·.resources == n))
         | none => false
       let limit := min (maxCount.getD matching.length) matching.length
       let choice : DeckSearchChoice :=
         { destination := dstZ
           reveal := reveal
-          mayFail := f != CardFilter.any || price.isSome
+          mayFail := filter != CardFilter.any || price.isSome
           shuffleAfter := shuffleAfter
           playableDuration := playable }
       let follow := if maxCount == some 0 || (s.zone (.player target .deck)).isEmpty then
@@ -4848,7 +4855,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
                    GameState.OwnerOk.congr (moveObj_ownerOk hwf hok hm) rfl rfl,
                    hp, hmeta.1, hmeta.2⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | searchDeck pref f maxCount dstRef _ _ _ _ =>
+  | searchDeck pref f maxCount dstRef _ _ _ _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -5521,7 +5528,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             have h := moveObj_ttr_core hm
             exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
       · exact ⟨rfl, rfl, id⟩
-  | searchDeck pref f maxCount dstRef _ _ _ _ =>
+  | searchDeck pref f maxCount dstRef _ _ _ _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨rfl, rfl, id⟩
@@ -5795,7 +5802,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else link
       | _ => link
     let cc' := match scope, mod with
-      | .paidAttack id, .grantKeyword _ =>
+      | .paidAttack id, .grantKeyword _ | .paidAttack id, .addPower _ =>
         { cc with links := cc.links.map fun link => if link.attack == some id then modify link else link }
       | _, _ => cc.updateActiveLink modify
     { s with combat := some cc' }
@@ -5953,6 +5960,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allAttacks filter, .grantAttackAbility _
         | .allAttacks filter, .addCostRes _
         | .allAttacks filter, .subCostRes _ => .allAttacks filter
+        | .chainAttacks, .addPower _ => .chainAttacks
         | .attackingCards filter, .addPower _ => .attackingCards ctrl filter
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
