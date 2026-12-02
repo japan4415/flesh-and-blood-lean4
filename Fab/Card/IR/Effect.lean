@@ -688,6 +688,8 @@ inductive Prim where
   | destroyAllArsenals
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
+  /-- Banish one card chosen by the effect's controller from the specified arsenal. -/
+  | banishOneArsenal (p : PlayerRef)
   /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/
   | returnArsenalToHand (p : PlayerRef)
   /-- Keep the source by putting one matching pitch card on deck bottom per flow counter. -/

@@ -581,8 +581,49 @@ def HNT_153_R : CardDef :=
   { WTR.draftCard HNT_153_R_meta
       [.static_ (some (.createdTokenThisTurn HNT_167.id)) .self_ (.grantKeyword .goAgain)] with status := .full }
 
+/-- Grant power and optionally a hero-hit ability to the chosen dagger attack. -/
+def sharpenDaggerReaction (base : CardDef) (power : Int) (marks : Bool) : CardDef :=
+  let target := ModScope.obj (.slot 0)
+  let bonus := Effect.grant target (.addPower (.const power)) .thisChainLink
+  let mark := Effect.grant target (.grantTrigger .onHitHero none markDefender) .thisChainLink
+  daggerReaction base (if marks then .seqL [bonus, mark] else bonus)
+
+/-- A hit on a marked hero banishes one chosen card from their arsenal. -/
+def markFunnelWeb (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some .attackingMarkedHero) {
+    body := .prim (.banishOneArsenal .defendingHero) }]
+
+/-- Incision, red. -/
+def HNT_205_R : CardDef := { sharpenDaggerReaction HNT_205_R_meta 3 false with status := .full }
+
+/-- Incision, yellow. -/
+def HNT_206_Y : CardDef := { sharpenDaggerReaction HNT_206_Y_meta 2 false with status := .full }
+
+/-- Incision, blue. -/
+def HNT_207_B : CardDef := { sharpenDaggerReaction HNT_207_B_meta 1 false with status := .full }
+
+/-- Scar Tissue, red. -/
+def HNT_208_R : CardDef := { sharpenDaggerReaction HNT_208_R_meta 3 true with status := .full }
+
+/-- Scar Tissue, yellow. -/
+def HNT_209_Y : CardDef := { sharpenDaggerReaction HNT_209_Y_meta 2 true with status := .full }
+
+/-- Scar Tissue, blue. -/
+def HNT_210_B : CardDef := { sharpenDaggerReaction HNT_210_B_meta 1 true with status := .full }
+
+/-- Mark of the Funnel Web, red. -/
+def HNT_035_R : CardDef := { markFunnelWeb HNT_035_R_meta with status := .full }
+
+/-- Mark of the Funnel Web, yellow. -/
+def HNT_036_Y : CardDef := { markFunnelWeb HNT_036_Y_meta with status := .full }
+
+/-- Mark of the Funnel Web, blue. -/
+def HNT_037_B : CardDef := { markFunnelWeb HNT_037_B_meta with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_205_R, HNT_206_Y, HNT_207_B, HNT_208_R, HNT_209_Y, HNT_210_B,
+  HNT_035_R, HNT_036_Y, HNT_037_B,
   HNT_153_R,
 
   HNT_053, HNT_020_R, HNT_021_Y, HNT_022_B, HNT_026_R, HNT_027_Y, HNT_028_B,

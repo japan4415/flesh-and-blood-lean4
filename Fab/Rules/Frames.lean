@@ -2240,6 +2240,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .onPlayerEndPhase who body =>
     .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
+  | .prim (.banishOneArsenal .defendingHero) => .prim (.banishOneArsenal (.seated p))
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))
