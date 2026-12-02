@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Runeblade Fusion and arcane damage -/
 
@@ -25,9 +27,9 @@ private def arcane (target : PlayerId) (amount : Nat) : Effect :=
 private def act (state : GameState) (source : ObjId) (body : Effect) : Option GameState :=
   ((advance 64 { state with pending := .run payer source false [] [body] :: state.pending } []).toOption).map Prod.fst
 
-private def resolveTrigger (state : GameState) : Option GameState := do
+private def resolveTrigger (state : GameState) (target : Option PlayerId := none) : Option GameState := do
   let [trigger] ← some state.pendingTriggers | none
-  runActions state ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+  runActions state ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id target⟩] ++ passBoth)
 
 private def finish (state : GameState) : Option GameState :=
   runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth))
@@ -179,13 +181,9 @@ private def wildwood (power : Int) (fused selfTarget blocked prior : Bool) : Opt
 
 -- ELE067–ELE069 award a separate chain-long increment for positive
 -- arcane and combat damage from the first attack, including its own power.
-private def growth (power : Int) (fused shield blocked : Bool) : Option Bool := do
+private def growth (cardId : String) (power : Int) (fused shield blocked : Bool) : Option Bool := do
   let revealed := material .earth
-  let strike : CardDef :=
-    { id := ⟨"simulation-attack-buffing-the-chain"⟩
-      front := { name := "Test attack advancing chain power", types := [.action], subtypes := [.attack],
-                 cost := some { resources := 1, actionPoints := 1 }, defense := some 3, power := some power,
-                 abilities := [.triggered .onAttack false none none { body := arcane opponent 1 }] } }
+  let strike ← FabCards.throughEleDB.find? ⟨cardId⟩
   let follow : CardDef :=
     { id := ⟨"simulation-next-chain-attack"⟩
       front := { name := "Test later chain link", types := [.action], subtypes := [.attack],
@@ -198,23 +196,19 @@ private def growth (power : Int) (fused shield blocked : Bool) : Option Bool := 
   let (ready, wall) ← placeInHand withLater opponent follow
   let shielded := if shield then (execPrim ready opponent id []
     (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1 else ready
-  let (paid, _) ← playWithFusion shielded payer id [.talent .earth] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion shielded payer id proof fused
   let attacking ← runActions paid passBoth
-  let arcaneHit ← resolveTrigger attacking
+  let arcaneHit ← resolveTrigger attacking (some opponent)
   let first ← arcaneHit.combat.bind CombatChain.activeLink?
   let live ← first.attack
   let arcanePoint := arcaneHit.arcaneDamageFrom live
-  let more (state : GameState) :=
-    applyChainLinkMod state payer live [] (.allAttacks .any) (.addPower (.const 1)) .thisCombatChain
-  let afterArcane := if first.additionalCostPaid && arcanePoint > 0 then
-    applyChainLinkMod (more arcaneHit) payer live [] .self_ (.addPower (.const 1)) .thisChainLink
-    else arcaneHit
+  let afterArcane ← if fused && !shield then resolveTrigger arcaneHit else some arcaneHit
   let defending ← runActions afterArcane passBoth
   let active ← defending.combat.bind CombatChain.activeLink?
   let defended ← if blocked then runActions defending [⟨.player opponent, .defendCard wall⟩] else some defending
   let damaged ← runActions defended (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
   let actual ← damaged.combat.bind CombatChain.activeLink?
-  let lasting := if actual.additionalCostPaid && actual.damageDealt > 0 then more damaged else damaged
+  let lasting ← if fused && !blocked then resolveTrigger damaged else some damaged
   let continuing ← runActions lasting passBoth
   let next ← runActions continuing (⟨.player payer, .playCard same⟩ :: (passBoth ++ passBoth))
   let chain ← next.combat
@@ -224,12 +218,40 @@ private def growth (power : Int) (fused shield blocked : Bool) : Option Bool := 
   let laterLink ← later.combat.bind CombatChain.activeLink?
   let total := (if fused && !shield then 1 else 0) + (if fused && !blocked then 1 else 0)
   return arcanePoint == (if shield then 0 else 1) && first.additionalCostPaid == fused &&
+    arcaneHit.pendingTriggers.length == (if fused && !shield then 1 else 0) &&
+    damaged.pendingTriggers.length == (if fused && !blocked then 1 else 0) &&
     linkAttackPower defending active == power.toNat + (if fused && !shield then 1 else 0) &&
     actual.hit == !blocked && chain.links.length == 2 && linkAttackPower next current == 2 + total &&
     complete.activeEffects.isEmpty && linkAttackPower later laterLink == 2
 
-#guard [3, 2, 1].all fun power => [true, false].all fun fused =>
+#guard [("ELE_067_R", 3), ("ELE_068_Y", 2), ("ELE_069_B", 1)].all fun (id, power) => [true, false].all fun fused =>
   [true, false].all fun shield => [true, false].all fun blocked =>
-    growth power fused shield blocked == some true
+    growth id power fused shield blocked == some true
+
+-- Combat damage to an ally still triggers when combat hit abilities are suppressed.
+private def growthAgainstAlly : Option Bool := do
+  let strike ← FabCards.throughEleDB.find? ⟨"ELE_067_R"⟩
+  let ally ← FabCards.throughEleDB.find? ⟨"MON_220"⟩
+  let earth := material .earth
+  let (holding, source) ← placeInHand (board [strike, ally, earth]) payer strike
+  let (withFusion, proof) ← placeInHand holding payer earth
+  let (ready, target) ← placeCard withFusion opponent .permanent ally
+  let shielded := (execPrim ready payer source [] (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane))).1
+  let paid ← runActions shielded [⟨.player payer, .playCard source⟩, ⟨.player payer, .pickObjectTarget target⟩,
+    ⟨.player payer, .pickMay true⟩, ⟨.player payer, .pickHandCostCard proof⟩]
+  let attacking ← runActions paid passBoth
+  let afterArcane ← resolveTrigger attacking (some payer)
+  let link ← afterArcane.combat.bind CombatChain.activeLink?
+  let live ← link.attack
+  let suppressed := applyChainLinkMod afterArcane payer live [] .self_ .suppressHitTriggers .thisChainLink
+  let defending ← runActions suppressed passBoth
+  let damaged ← runActions defending passBoth
+  let current ← damaged.combat.bind CombatChain.activeLink?
+  let resolved ← resolveTrigger damaged
+  return current.hit && current.hitTriggersSuppressed && current.attackRecipient == some (.ally target) &&
+    damaged.lifeOf payer == 30 && damaged.lifeOf opponent == 30 && current.damageDealt == 3 &&
+    linkAttackPower resolved current == 4
+
+#guard growthAgainstAlly == some true
 
 end FabTest.EleRunebladeArcaneSimulations

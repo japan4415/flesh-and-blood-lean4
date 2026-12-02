@@ -165,11 +165,7 @@ private def creepers (previous : Earlier) (enough : Bool) : Option Bool := do
 private def sting (self : Bool) : Option Bool := do
   let target := if self then payer else opponent
   let area := Zone.player payer .permanent
-  let spell : CardDef :=
-    { id := ⟨"simulation-runeblade-aura-granting-on-attack"⟩
-      front := { name := "Test Runeblade aura granting a temporary attack trigger", types := [.action],
-                 subtypes := [.aura], keywords := [.goAgain], cost := some { actionPoints := 1 }, defense := some 2,
-                 abilities := [.triggered .onStartOfEndPhase false none none { body := .prim (.destroy .self_) }] } }
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_226_B"⟩
   let hit := attack "Test qualifying attack action on aura turn" 2
   let weapon : CardDef :=
     { id := ⟨"simulation-runeblade-aura-excluded-weapon"⟩
@@ -185,18 +181,14 @@ private def sting (self : Bool) : Option Bool := do
   let attackOne (state : GameState) (action : Action) : Option (GameState × Nat) := do
     let paid ← runActions state [action]
     let layer ← (paid.zone .stack).head?
-    let info ← paid.layerMeta.get? layer.n
-    let reward : Ability := .triggered .onAttack false none none
-      { body := .prim (.dealDamage .arcane (.seated target) (.const 1)) }
     let eligible := state.locate aura == some area &&
       (paid.objectFace? layer).any (cardFaceMatches .attackAction)
-    let amended := if eligible then
-      { paid with layerMeta := paid.layerMeta.insert layer.n { info with attackAbilities := [reward] } } else paid
-    let attacking ← runActions amended passBoth
+    let attacking ← runActions paid passBoth
     let fired := attacking.pendingTriggers.length
     let resolved ← if eligible then do
       let [trigger] ← some attacking.pendingTriggers | none
-      runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+      runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
       else some attacking
     let defense ← runActions resolved passBoth
     let closed ← runActions defense (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth ++ passBoth))
