@@ -121,6 +121,8 @@ inductive Trigger where
   | onHitHero
   /-- While above base power, this has a hit trigger, optionally limited to heroes (CR 7.5). -/
   | onHitAboveBasePower (heroOnly : Bool)
+  /-- This hits a hero. Its power must exceed base power only when the trigger resolves. -/
+  | onHitHeroCheckPower
   /-- An opposing hero was hit on the link on which this source is the attacking card. -/
   | onHeroHitOnSourceLink
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
@@ -700,6 +702,8 @@ inductive Prim where
   | discardHand (p : PlayerRef)
   /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
   | destroyArsenal (p : PlayerRef)
+  /-- The effect's controller chooses and destroys one card in the specified hero's arsenal. -/
+  | destroyOneArsenal (p : PlayerRef)
   /-- Destroy all Runechants the controller controls, including permanents that count as Runechants. -/
   | destroyControlledRunechants
   /-- Put the controller's top deck card face down in an available arsenal zone. -/

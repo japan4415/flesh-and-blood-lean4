@@ -444,8 +444,23 @@ def DTD_199 : CardDef :=
       (some (.rolledDieResult 6 6)) false { body := .prim .weaponAttack } ]
     with status := .full }
 
+/-- Blessing of Salvation can use instant timing after the hero's soul receives a card. -/
+def blessingOfSalvation (base : CardDef) (life : Nat) : CardDef :=
+  WTR.draftCard { base with front := { base.front with instantTiming := some .afterCardEnteredSoul } } []
+    (some { body := .prim (.gainLife .controller (.const life)) })
+
+/-- Blessing of Salvation, red. -/
+def DTD_085_R : CardDef := { blessingOfSalvation DTD_085_R_meta 3 with status := .full }
+
+/-- Blessing of Salvation, yellow. -/
+def DTD_086_Y : CardDef := { blessingOfSalvation DTD_086_Y_meta 2 with status := .full }
+
+/-- Blessing of Salvation, blue. -/
+def DTD_087_B : CardDef := { blessingOfSalvation DTD_087_B_meta 1 with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_085_R, DTD_086_Y, DTD_087_B,
   DTD_199,
   DTD_227_R,
   DTD_212_R,

@@ -492,9 +492,25 @@ def ROS_043_Y : CardDef := { rootboundCarapace ROS_043_Y_meta with status := .fu
 /-- Rootbound Carapace, blue. -/
 def ROS_044_B : CardDef := { rootboundCarapace ROS_044_B_meta with status := .full }
 
+/-- Arcane Polarity uses a single gain event with the amount selected by damage history. -/
+def arcanePolarity (base : CardDef) (life : Nat) : CardDef :=
+  let gain (amount : Nat) := Effect.prim (.gainLife .controller (.const amount))
+  WTR.draftCard base [] (some {
+    body := .ifThen .receivedArcaneDamageThisTurn (gain life) (gain 1) })
+
+/-- Arcane Polarity, red. -/
+def ROS_231_R : CardDef := { arcanePolarity ROS_231_R_meta 4 with status := .full }
+
+/-- Arcane Polarity, yellow. -/
+def ROS_232_Y : CardDef := { arcanePolarity ROS_232_Y_meta 3 with status := .full }
+
+/-- Arcane Polarity, blue. -/
+def ROS_233_B : CardDef := { arcanePolarity ROS_233_B_meta 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
   ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,
+  ROS_231_R, ROS_232_Y, ROS_233_B,
   ROS_212, ROS_213, ROS_214,
   ROS_133_B, ROS_182_B, ROS_230_B,
   ROS_176_R, ROS_177_Y, ROS_178_B,

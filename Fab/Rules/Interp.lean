@@ -428,6 +428,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .xValueAtLeast minimum => (s.layerMeta.get? src.n).any fun info =>
     minimum ≤ info.variableResources.getD 0
   | .dealtArcaneDamageThisTurn opposingHeroOnly => s.hasDealtArcaneDamage ctrl opposingHeroOnly
+  | .receivedArcaneDamageThisTurn => s.arcaneDamageThisTurn.any fun damage =>
+    damage.target == ctrl && damage.permanentTarget.isNone && 0 < damage.amount
   | .attackReactionUsedOnLink =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.attacker == ctrl && link.attackReactionUsed)
   | .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
@@ -3457,6 +3459,15 @@ def publicDamageSources (s : GameState) : List ObjId :=
   (((activationArenaZones s).flatMap s.zone) ++ s.zone .stack ++ s.zone .combatChain).eraseDups.filter fun id =>
     (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome)
 
+/-- Choose one card from a hero's arsenal without exposing any face-down identities. -/
+def arsenalCardChoice (s : GameState) (ctrl target : PlayerId) (src : ObjId)
+    (env : List (VarId × Int)) (effect : ObjId → Effect) : List Frame :=
+  let options := (s.zone (.player target .arsenal)).map effect
+  match options with
+  | [] => []
+  | [only] => [.run ctrl src false env [only]]
+  | _ => [.chooseModal ctrl src false env options]
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4368,13 +4379,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
     (s1, events, [])
+  | .destroyOneArsenal pref =>
+    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env fun id =>
+      .prim (.destroy (.declared id))
+    (s, [], next)
   | .banishOneArsenal pref =>
-    let targets := s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)
-    let options := targets.map fun id => Effect.prim (.banish (.declared id) false)
-    let next := match options with
-      | [] => []
-      | [only] => [.run ctrl src false env [only]]
-      | _ => [.chooseModal ctrl src false env options]
+    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env fun id =>
+      .prim (.banish (.declared id) false)
     (s, [], next)
   | .banishArsenal pref =>
     let target := evalPlayerRef s ctrl pref
@@ -5771,7 +5782,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
-  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _
+  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _ | destroyOneArsenal _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6571,7 +6582,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putFromAnyGraveyardOnBottom _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
-  | banishOneArsenal _
+  | banishOneArsenal _ | destroyOneArsenal _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _

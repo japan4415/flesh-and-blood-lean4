@@ -713,6 +713,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
         | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
         | .afterFusion => s.hasFusedThisTurn p
+        | .afterCardEnteredSoul => s.cardsEnteredSoulThisTurn.contains p
       let hasTimingPermission := printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
       let basePower := if registered.splitRight.isSome then c.front.power
@@ -2108,6 +2109,27 @@ def banishedEntryPowerTriggers (before after : GameState) (event : Event) : List
     | _ => false
   | none => []
 
+/-- Save the final power comparison when a checked attack leaves before its trigger resolves. -/
+def attackPowerChecksAfterDepartures (before after : GameState) (events : List Event) :
+    Std.ExtTreeMap Nat LayerInfo :=
+  let departed := events.filterMap fun
+    | .moved id _ .combatChain _ | .destroyed id =>
+      if before.locate id == some .combatChain && after.locate id != some .combatChain then some id else none
+    | _ => none
+  if departed.isEmpty then after.layerMeta else
+  (after.zone .stack).foldl (fun metadata layer =>
+    match metadata.get? layer.n with
+    | some info =>
+      match info.triggerAttackPowerCheck with
+      | some (attack, _) =>
+        if !departed.contains attack then metadata else
+        match before.combat.bind (fun chain => chain.links.find? (·.attack == some attack)) with
+        | some link => metadata.insert layer.n { info with
+            triggerAttackPowerCheck := some (attack, linkPowerExceedsBase before link) }
+        | none => metadata
+      | none => metadata
+    | none => metadata) after.layerMeta
+
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   let (names, copied) := firstDiseaseDestructionTriggers before after events
@@ -2117,6 +2139,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
       graveyardEntryTriggers after event ++ emptiedCounterTriggers after event ++
       banishedEntryPowerTriggers before after event))
   { after with
+    layerMeta := attackPowerChecksAfterDepartures before after events
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
     destroyedCardsThisTurn := destructionHistory before after events
     banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
@@ -2247,6 +2270,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count) => .prim (.createToken (.seated p) token count)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.destroyOneArsenal .defendingHero) => .prim (.destroyOneArsenal (.seated p))
   | .prim (.discardHand .defendingHero) => .prim (.discardHand (.seated p))
   | .prim (.chooseSteamCounterRemoval .defendingHero) =>
     .prim (.chooseSteamCounterRemoval (.seated p))
@@ -2563,6 +2587,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let observed := { s with
     combat := combatWithDepartingAttackGoAgain prior s events
+    layerMeta := attackPowerChecksAfterDepartures prior s events
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
@@ -2645,6 +2670,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let queued := queueCombatStateTriggers (queueCardTriggers queued (weaponAttackKeywordGainTriggers prior queued))
   { s with
     combat := queued.combat
+    layerMeta := observed.layerMeta
     banishedSixPowerThisTurn := observed.banishedSixPowerThisTurn
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := observed.destroyedCardsThisTurn
@@ -2743,7 +2769,7 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       (damageRecipient := some link.defender) fun trigger cond =>
         let matchesEvent := match trigger with
           | .onHit => link.hit
-          | .onHitHero => link.hit && link.targetsHero
+          | .onHitHero | .onHitHeroCheckPower => link.hit && link.targetsHero
           | .onHitAboveBasePower heroOnly =>
             link.hit && (!heroOnly || link.targetsHero) && linkPowerExceedsBase s link
           | .onConsecutiveHitLink minimum => link.hit && minimum ≤ consecutiveChainHits s
@@ -2751,6 +2777,11 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
           | _ => false
         matchesEvent && (cond.map (evalCondition s link.attacker source false)).getD true
     triggers.map fun trigger =>
+      let checkPowerAtResolution := abilities[trigger.abilityIdx]?.any fun
+        | .triggered .onHitHeroCheckPower .. => true
+        | _ => false
+      let trigger := if checkPowerAtResolution then
+        { trigger with attackPowerCheck := some (source, linkPowerExceedsBase s link) } else trigger
       match trigger.effect with
       | .prim (.createTokenForAttackDamage player token) =>
         { trigger with effect := .prim (.createToken player token link.damageDealt) }
@@ -6219,7 +6250,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                 (livingCardChoices s info.controller opposingOnly).contains target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
               !(info.triggerAttackPowerCheck.all fun (attack, known) =>
-                let hit := s.combat.bind fun chain => chain.links.find? (·.attack == some attack)
+                let hit := if s.locate attack != some .combatChain then none else
+                  s.combat.bind fun chain => chain.links.find? (·.attack == some attack)
                 (hit.map (linkPowerExceedsBase s)).getD known) ||
               !(info.triggerOpposingHero.all fun target =>
                 target != info.controller && s.turnOrder.contains target) then

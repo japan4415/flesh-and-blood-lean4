@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,776 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,764 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -327,9 +327,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_082_R` | DTD082 | Lay to Rest | `todo` |
 | `DTD_083_Y` | DTD083 | Lay to Rest | `todo` |
 | `DTD_084_B` | DTD084 | Lay to Rest | `todo` |
-| `DTD_085_R` | DTD085 | Blessing of Salvation | `todo` |
-| `DTD_086_Y` | DTD086 | Blessing of Salvation | `todo` |
-| `DTD_087_B` | DTD087 | Blessing of Salvation | `todo` |
 | `DTD_088_R` | DTD088 | Cleansing Light | `todo` |
 | `DTD_089_Y` | DTD089 | Cleansing Light | `todo` |
 | `DTD_090_B` | DTD090 | Cleansing Light | `todo` |
@@ -556,12 +553,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_068_R` | HVY068 | Stacked in Your Favor | `todo` |
 | `HVY_069_Y` | HVY069 | Stacked in Your Favor | `todo` |
 | `HVY_070_B` | HVY070 | Stacked in Your Favor | `todo` |
-| `HVY_071_R` | HVY071 | Command Respect | `todo` |
-| `HVY_072_Y` | HVY072 | Command Respect | `todo` |
-| `HVY_073_B` | HVY073 | Command Respect | `todo` |
-| `HVY_074_R` | HVY074 | Concuss | `todo` |
-| `HVY_075_Y` | HVY075 | Concuss | `todo` |
-| `HVY_076_B` | HVY076 | Concuss | `todo` |
 | `HVY_090` | HVY090 | Kassai of the Golden Sand | `todo` |
 | `HVY_091` | HVY091 | Kassai | `todo` |
 | `HVY_092` | HVY092 | Olympia, Prized Fighter | `todo` |
@@ -872,9 +863,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_220_R` | ROS220 | Hand Behind the Pen | `todo` |
 | `ROS_221_R` | ROS221 | Smash Up | `todo` |
 | `ROS_222_R` | ROS222 | Tongue Tied | `todo` |
-| `ROS_231_R` | ROS231 | Arcane Polarity | `todo` |
-| `ROS_232_Y` | ROS232 | Arcane Polarity | `todo` |
-| `ROS_233_B` | ROS233 | Arcane Polarity | `todo` |
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |
 | `ROS_244_R` | ROS244 | Drink 'Em Under the Table | `todo` |
 | `ROS_246` | ROS246 | Adaptive Dissolver | `todo` |
