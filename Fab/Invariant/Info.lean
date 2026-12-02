@@ -796,8 +796,15 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
     funext player id counter
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     simp only [equipmentControlledBy, ho, h.characteristics_eq]
+  have haura : triggerAuraChoices s1 = triggerAuraChoices s2 := by
+    funext player filter
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [triggerAuraChoices, destructionCandidates, h.installedArenaContents_eq,
+      h.visibleZones .combatChain rfl, h.combat, hobj, hface, h.characteristics_eq]
   unfold PendingTrigger.targetChoices
   split
+  · rw [haura]
   · rw [h.arenaContents_eq, htarget]
   · rw [h.livingCardChoices_eq]
   · rw [h.turnOrder, h.heroTargetObject_eq]
