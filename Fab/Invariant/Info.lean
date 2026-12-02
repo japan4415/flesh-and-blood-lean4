@@ -1397,7 +1397,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
           | chooseEffectPayment payment =>
             dsimp only
             by_cases hp : payment.payer = p
-            · have heq : potentialResourceEnergy s1 payment.payer = potentialResourceEnergy s2 payment.payer := by
+            · have heq : potentialResourceEnergy s1 payment.payer payment.reservedHandCard =
+                  potentialResourceEnergy s2 payment.payer payment.reservedHandCard := by
                 unfold potentialResourceEnergy pitchableCards
                 rw [hp, h.visibleZones _ (by simp [Zone.isSecretTo]), funext h.canPitchCard_eq]
                 have henergy : pitchEnergy s1 p = pitchEnergy s2 p := by
