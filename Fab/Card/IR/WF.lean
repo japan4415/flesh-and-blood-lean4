@@ -174,10 +174,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .openBoosters _ => true
   | .transformTokens _ _ _ | .copyFirstDestroyedDiseasesThisTurn => true
   | .transformSelectedToken _ _ _ _ => false
-  | .createToken p _ _ | .createTokenForAttackDamage p _ | .gainLifeForAttackDamage p => p.wfBool numSlots
+  | .createToken p _ _ _ | .createTokenForAttackDamage p _ | .gainLifeForAttackDamage p => p.wfBool numSlots
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
-  | .finishTokenEntry _ _ _ _ => false
+  | .finishTokenEntry _ _ _ _ _ => false
   | .declareCardCrank _ | .putCrankPermanent _ _ _ _ => false
   | .privateCardMove _ => true
   | .revealDeckTopForDefense _ amount => decide (0 < amount)

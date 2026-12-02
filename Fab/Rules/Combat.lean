@@ -947,6 +947,8 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
         s.rolledDieResult p minimum maximum
       | some (.activated _ _ _ _ (some (.equippedCountGe filter minimum)) _ _) =>
         decide (minimum ≤ s.countMatchingEquippedCards p filter)
+      | some (.activated _ _ _ _ (some .crankedThisTurn) _ _) =>
+        s.crankedThisTurn.contains p
       | _ => true
     c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
       meetsAttackCondition &&

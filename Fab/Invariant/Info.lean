@@ -342,6 +342,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   fusedTalentsThisTurn : s1.fusedTalentsThisTurn = s2.fusedTalentsThisTurn
   /-- Same public history of paid boost costs this turn. -/
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
+  /-- Same public history of players paying a Crank entry cost. -/
+  crankedThisTurn : s1.crankedThisTurn = s2.crankedThisTurn
   /-- Same public history of paid Boost costs on the open combat chain. -/
   boostsOnChain : s1.boostsOnChain = s2.boostsOnChain
   /-- Same public cards banished for paid Boost costs during the turn. -/
@@ -1065,7 +1067,7 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn]
   rw [h.characteristics_eq, hdisabled, h.isFrozen_eq wid]
-  simp only [GameState.rolledDieResult, h.dieResultsThisTurn, h.countMatchingEquippedCards_eq]
+  simp only [GameState.rolledDieResult, h.dieResultsThisTurn, h.countMatchingEquippedCards_eq, h.crankedThisTurn]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/
 theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1236,6 +1238,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | fusedThisTurn talent => simp only [activationConditionMet, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn]
       | equippedCountGe filter minimum =>
         simp only [activationConditionMet, h.countMatchingEquippedCards_eq]
+      | crankedThisTurn => simp only [activationConditionMet, h.crankedThisTurn]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,
           zoneOfRef, h.visibleZones (.player p .pitch) rfl, hfaces] <;> rfl
@@ -1293,13 +1296,18 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have htokens (token : CardId) :
         tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
       simp only [tokenCreationCount, h.activeEffects, h.cards]
+    have hcrank (token : CardId) : tokenCanCrank s1 p token = tokenCanCrank s2 p token := by
+      have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+      have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
+      simp only [tokenCanCrank, arenaEntryKeywordGranted, h.cards, h.installedArenaContents_eq,
+        hobj, hface, h.characteristics_eq]
     have hdiscardCount (filter : CardFilter) :
         countMatchingInZone s1 p .hand filter = countMatchingInZone s2 p .hand filter := by
       simp only [countMatchingInZone, zoneOfRef, hh, hfaces]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
-      hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards,
+      hhero, htaps, hattackOwner, hcures, htokens, hcrank, h.cards,
       GameState.equipmentActivationsDisabled, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
@@ -1662,7 +1670,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
-      boostsThisTurn := rfl, boostsOnChain := rfl,
+      boostsThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
@@ -1767,7 +1775,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
-      boostsThisTurn := rfl, boostsOnChain := rfl,
+      boostsThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,

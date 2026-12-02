@@ -763,7 +763,7 @@ inductive Prim where
   /-- Name an action card, then open boosters for matching cards (CR 1.9.1a). -/
   | openBoosters (name : Option String := none)
   /-- Create `n` copies of token `tokenId` under player `p`'s control (CR 8.5.2). -/
-  | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat)
+  | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat) (entryCounters : List (CounterKind × Nat) := [])
   /-- Create and equip up to the indicated number of one-handed weapon tokens (CR 8.5.41d). -/
   | equipWeaponTokens (token : CardId) (limit : Nat := 1)
   /-- Create an independent delayed ability that copies each first Disease destruction this turn. -/
@@ -1109,6 +1109,7 @@ inductive Prim where
   | finishGalvanize (reward : GalvanizeReward) (chosen : ObjId)
   /-- Commit an already adjusted token batch with the chosen number of Crank payments. -/
   | finishTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
+      (entryCounters : List (CounterKind × Nat) := [])
   /-- Record an announced Crank payment for the card currently resolving on the stack. -/
   | declareCardCrank (card : ObjId)
   /-- Complete or ask for Crank before a card is put into the arena by an effect. -/
@@ -1604,9 +1605,9 @@ where
   | .discardChoice (.ownerOfSlot index) filter amount =>
     if index != slot then none else
     some (.discardChoice (.seated hero) filter amount)
-  | .createToken (.ownerOfSlot index) token count =>
+  | .createToken (.ownerOfSlot index) token count counters =>
     if index != slot then none else
-    some (.createToken (.seated hero) token count)
+    some (.createToken (.seated hero) token count counters)
   | .createTokenAmount (.ownerOfSlot index) token amount =>
     if index == slot then some (.createTokenAmount (.seated hero) token amount) else none
   | .dealDamage kind (.ownerOfSlot index) amount =>

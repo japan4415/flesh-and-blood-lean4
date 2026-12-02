@@ -1299,7 +1299,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
-  | .prim (.createToken .controller token amount) => some (.prim (.createToken .controller token amount))
+  | .prim (.createToken .controller token amount counters) =>
+    some (.prim (.createToken .controller token amount counters))
   | .prim (.preventNextDamage .controller count duration kind) =>
     some (.prim (.preventNextDamage .controller count duration kind))
   | .nop => some .nop
@@ -2267,7 +2268,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.banishNamedDeckTop (.seated p) token name)
   | .prim (.draw .defendingHero count) => .prim (.draw (.seated p) count)
   | .prim (.markHero .defendingHero) => .prim (.markHero (.seated p))
-  | .prim (.createToken .defendingHero token count) => .prim (.createToken (.seated p) token count)
+  | .prim (.createToken .defendingHero token count counters) =>
+    .prim (.createToken (.seated p) token count counters)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
   | .prim (.destroyOneArsenal .defendingHero) => .prim (.destroyOneArsenal (.seated p))
@@ -2555,7 +2557,7 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
       else []
     (self ++ others).map fun (trigger, once) =>
       let effect := match trigger.effect with
-        | .prim (.createToken recipient token _) => .prim (.createToken recipient token count)
+        | .prim (.createToken recipient token _ counters) => .prim (.createToken recipient token count counters)
         | other => other
       ({ trigger with effect }, once)
 
@@ -2583,6 +2585,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     match event with
     | .tokenCreated creator _ card => insertUnique (creator, card) created
     | _ => created) s.tokensCreatedThisTurn
+  let crankPayments := events.foldl (fun cranked event =>
+    match event with
+    | .cranked player _ => insertUnique player cranked
+    | _ => cranked) s.crankedThisTurn
   let prior := before.getD s
   let itemDestructions := itemDestructionControllers prior events s.itemsDestroyedThisTurn
   let observed := { s with
@@ -2593,6 +2599,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     destroyedCardsThisTurn := destructionHistory prior s events
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := auraActivity
+    crankedThisTurn := crankPayments
     tokensCreatedThisTurn := creations }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let completions := events.flatMap fun event =>
@@ -2677,6 +2684,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     discardedSixPowerThisTurn := history
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := auraActivity
+    crankedThisTurn := crankPayments
     tokensCreatedThisTurn := creations
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
@@ -3256,8 +3264,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
       | .prim (.clash .attackingHero award), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award) }, once)
-      | .prim (.createToken .attackingHero token count), some attack =>
-        ({ trigger with effect := .prim (.createToken (.seated attack.attacker) token count) }, once)
+      | .prim (.createToken .attackingHero token count counters), some attack =>
+        ({ trigger with effect := .prim (.createToken (.seated attack.attacker) token count counters) }, once)
       | .prim (.banishNamedDeckTop .attackingHero token name), some attack =>
         ({ trigger with effect := .prim (.banishNamedDeckTop (.seated attack.attacker) token name) }, once)
       | _, _ => (trigger, once)
@@ -4079,6 +4087,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains p && s.nonAttackActionsThisTurn.contains p
   | some (.boostedThisTurn n) => decide (n ≤ s.boostsThisTurn.count p)
+  | some .crankedThisTurn => s.crankedThisTurn.contains p
   | some (.zoneCountGe .controller .pitch filter count) =>
     decide (count ≤ countMatchingInZone s p .pitch filter)
   | some (.zoneEmpty .controller .hand) => (s.zone (.player p .hand)).isEmpty
@@ -4233,7 +4242,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | _ => none
     let createToken := match extra with
       | [{ cost := .createToken token, optional := false, cond := none }] =>
-        if (s.cards.find? token).any (·.front.hasType .token) && !tokenCanCrank s token &&
+        if (s.cards.find? token).any (·.front.hasType .token) && !tokenCanCrank s p token &&
             0 < tokenCreationCount s p token 1 (some p) then some token else none
       | _ => none
     let turnArsenalFaceUp := extra == [{ cost := .turnArsenalFaceUp }]
@@ -6522,6 +6531,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardEnteredGraveyardThisTurn := false
       drewCardThisTurn := []
       boostsThisTurn := []
+      crankedThisTurn := []
       boostsOnChain := []
       boostBanishedThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
