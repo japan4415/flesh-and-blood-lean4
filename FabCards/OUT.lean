@@ -656,8 +656,36 @@ def OUT_134_Y : CardDef := { widowmaker OUT_134_Y_meta with status := .full }
 /-- Widowmaker, blue. -/
 def OUT_135_B : CardDef := { widowmaker OUT_135_B_meta with status := .full }
 
+/-- The next arrow gains power and weakens defending cards of the chosen color if aimed. -/
+def fletchTail (base : CardDef) (color : ColorStrip) (power : Int) : CardDef :=
+  let arrow := ModScope.nextAttack { subtypes := [.arrow] }
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant arrow (.addPower (.const power)) .thisTurn,
+    .grant arrow (.conditionalDefenderDefense aimed { color := some color } (-1)) .thisTurn ] })
+
+/-- Fletch a Red Tail. -/
+def OUT_109_R : CardDef := { fletchTail OUT_109_R_meta .red 4 with status := .full }
+
+/-- Fletch a Yellow Tail. -/
+def OUT_110_Y : CardDef := { fletchTail OUT_110_Y_meta .yellow 3 with status := .full }
+
+/-- Fletch a Blue Tail. -/
+def OUT_111_B : CardDef := { fletchTail OUT_111_B_meta .blue 2 with status := .full }
+
+/-- Melting Point prepares a stronger arrow with an aimed hit effect against a one-handed weapon. -/
+def OUT_105_R : CardDef :=
+  let arrow := ModScope.nextAttack { subtypes := [.arrow] }
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  let weapon : CardFilter := { types := [.weapon], subtypes := [.oneHanded], exactBasePower := some 1 }
+  let onHit := Effect.destroyPermanentChoice .controller weapon false .nop .nop (some .defendingHero)
+  { WTR.draftCard OUT_105_R_meta [] (some { body := .seqL [
+    .grant arrow (.addPower (.const 4)) .thisTurn,
+    .grant arrow (.grantTrigger .onHitHero (some aimed) onHit) .thisTurn ] }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_105_R, OUT_109_R, OUT_110_Y, OUT_111_B,
   OUT_130_R, OUT_131_Y, OUT_132_B, OUT_133_R, OUT_134_Y, OUT_135_B,
   OUT_198_R, OUT_199_Y, OUT_200_B,
   OUT_228_R, OUT_229_Y, OUT_230_B, OUT_231_R, OUT_232_Y, OUT_233_B,

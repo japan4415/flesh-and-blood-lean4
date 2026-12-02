@@ -1527,6 +1527,8 @@ inductive ContinuousMod where
   | conditionalPower (cond : Condition) (delta : Int)
   /-- Grant a keyword to the prepared attack if its play meets the condition. -/
   | conditionalKeyword (cond : Condition) (keyword : KeywordInst)
+  /-- Give a prepared attack a modifier on matching defenders if the attack meets the condition. -/
+  | conditionalDefenderDefense (cond : Condition) (filter : CardFilter) (delta : Int)
   /-- Affected hero loses all abilities (Crush Confidence). -/
   | loseAllAbilities
   /-- Affected objects lose and cannot gain Go Again (Spinal Crush). -/

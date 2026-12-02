@@ -163,6 +163,8 @@ structure CardFilter where
   minPower : Option Int := none
   /-- Maximum printed or effective power `{p}` (inclusive). -/
   maxPower : Option Int := none
+  /-- Match a card with exactly this base power before power bonuses. -/
+  exactBasePower : Option Int := none
   /-- Match a card with no base defense, which is distinct from base defense zero. -/
   missingBaseDefense : Bool := false
   /-- Match an exact defense value, including zero, when one is specified. -/
