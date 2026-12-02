@@ -232,33 +232,17 @@ private def rayScenario (shadow lower : Bool) : Option Bool := do
 #guard rayScenario true false == some true
 #guard rayScenario false true == some true
 
-private def pitchWithSoulBonus (state : GameState) (source card : ObjId)
-    (history : List Event) : Option GameState := do
-  let movedIntoSoul := history.any fun
-    | .moved _ _ _ (.player player .soul) => player == payer
-    | _ => false
-  let (payment, events) ← applyFrame state ⟨.player payer, .pitchCard card⟩
-  let bonus := events.countP fun
-    | .pitched player id resources _ => player == payer && resources > 0 && movedIntoSoul &&
-      state.locate source == some (.player payer .chest) &&
-      (payment.objectFace? id).any (·.supertypes.contains (.talent .light))
-    | _ => false
-  let funded := payment.setPool payer ((payment.poolOf payer).addResources bonus)
-  ((advance 64 funded []).toOption).map Prod.fst
-
--- MON060 pays the modified pitch amount during payment rather than gaining a
--- resource after the spell resolves. Multiple Light pitches can get the bonus.
-private def vestigeScenario (light addSoul : Bool) : Option Bool := do
-  let armor : CardDef :=
-    { id := ⟨"simulation-light-pitch-chest"⟩
-      front := { name := "Test light chest", types := [.equipment], subtypes := [.chest],
-                 keywords := [.bladeBreak], defense := some 1 } }
+-- MON060 modifies assets as each Light card pays a cost.
+private def vestigeScenario (light addSoul : Bool) (chi : Bool := false) (faceDown : Bool := false) :
+    Option Bool := do
+  let armor := FabCards.MON.MON_060
   let payment : CardDef :=
     { id := ⟨"simulation-pitch-one-card"⟩
       front := { name := "Test pitch card", types := [.action], pitch := some 1, color := some .red,
+                 pitchAsset := if chi then .chi else .resource,
                  supertypes := if light then [.talent .light] else [.generic] } }
   let base := strike "simulation-pay-with-vestige-attack" 4 2
-  let expectedBonus := light && addSoul
+  let expectedBonus := light && addSoul && !faceDown
   let cost := if expectedBonus then 4 else 2
   let attack := { base with front := { base.front with cost := some { resources := cost, actionPoints := 1 } } }
   let honest := (table [armor, attack, payment]).setPool payer { actionPoints := 1 }
@@ -267,23 +251,35 @@ private def vestigeScenario (light addSoul : Bool) : Option Bool := do
   let (one, first) ← placeInHand holding payer payment
   let (two, second) ← placeInHand one payer payment
   let (ready, marker) ← placeCard two payer (if addSoul then .hand else .soul) payment
-  let (prepared, events) ← if addSoul then do
-    let (withSoul, placed, events) ← putIntoSoul ready payer marker
+  let ready := updateSingleObject ready source (fun obj => { obj with faceDown })
+  let prepared ← if addSoul then do
+    let (withSoul, placed, _) ← putIntoSoul ready payer marker
     let (withoutSoul, _, _) ← banishOne withSoul placed false
-    some (withoutSoul, events)
-    else some (ready, [])
+    some withoutSoul
+    else some ready
   let announcing ← runActions prepared [play payer id]
-  let afterOne ← pitchWithSoulBonus announcing source first events
-  let afterTwo ← pitchWithSoulBonus afterOne source second events
-  let cannotOverpitch := (pitchWithSoulBonus afterTwo source second events).isNone
-  return (afterOne.poolOf payer).resources == (if expectedBonus then 2 else 1) &&
-    (afterTwo.poolOf payer).resources == 0 && (afterTwo.poolOf payer).actionPoints == 0 &&
+  let pick (card : ObjId) : Action := ⟨.player payer, .pitchCard card⟩
+  let (afterOne, firstEvents) ← (step 64 announcing (pick first)).toOption
+  let (afterTwo, secondEvents) ← (step 64 afterOne (pick second)).toOption
+  let resources := if expectedBonus then 2 else if chi then 0 else 1
+  let chiPaid := if chi && !expectedBonus then 1 else 0
+  let paid (events : List Event) : Bool := events.any fun
+    | .pitched player _ r c => player == payer && r == resources && c == chiPaid
+    | _ => false
+  return potentialResourceEnergy announcing payer ==
+      ((announcing.zone (.player payer .hand)).length * (resources + chiPaid)) &&
+    (afterOne.poolOf payer).resources == resources && (afterOne.poolOf payer).chi == chiPaid &&
+    paid firstEvents && paid secondEvents &&
+    (afterTwo.poolOf payer).totalEnergy == 0 && (afterTwo.poolOf payer).actionPoints == 0 &&
     (afterTwo.zone (.player payer .pitch)).length == 2 && (afterTwo.zone .stack).length == 1 &&
-    cannotOverpitch && ((soulCount prepared payer == 0) == addSoul)
+    (runActions afterTwo [pick second]).isNone && ((soulCount prepared payer == 0) == addSoul)
 
 #guard vestigeScenario true true == some true
 #guard vestigeScenario true false == some true
 #guard vestigeScenario false true == some true
+#guard vestigeScenario true true true == some true
+#guard vestigeScenario true false true == some true
+#guard vestigeScenario true true false true == some true
 
 private def spellvoid (state : GameState) (source : ObjId) (cap : Nat)
     (kind : DamageKind) (damage : Nat) (accept : Bool) : GameState :=
@@ -617,11 +613,7 @@ private def auraWeaponScenario (iris yellow : Bool) : Option Bool := do
 #guard auraWeaponScenario false false == some true
 #guard auraWeaponScenario true false == some true
 
-private def library : CardDef :=
-  { id := ⟨"simulation-intellect-library"⟩
-    front := { name := "Test landmark", types := [.action], subtypes := [.landmark], keywords := [.legendary]
-               cost := some { resources := 2, actionPoints := 1 }
-               abilities := [.activated .action false {} [] none true { body := .prim (.destroy .self_) }] } }
+private def library : CardDef := FabCards.MON.MON_000
 
 private def yellowFixture : CardDef :=
   { id := ⟨"simulation-yellow-for-library"⟩
@@ -635,7 +627,7 @@ private def castLibrary (state : GameState) : Option (GameState × ObjId) := do
 
 -- MON000 is a permanent Landmark. Each hero is checked independently against
 -- yellow cards in pitch before the end-phase refill.
-private def libraryIntellect (otherYellows : Nat) : Option Bool := do
+private def libraryIntellect (otherYellows : Nat) (ownerTurn : Bool) : Option Bool := do
   let previous := { library with
     id := ⟨"simulation-superseded-landmark"⟩
     front := { library.front with name := "Test older landmark" } }
@@ -648,48 +640,49 @@ private def libraryIntellect (otherYellows : Nat) : Option Bool := do
   let (resolved, source) ← castLibrary seated
   let (first, _) ← placeCard resolved payer .pitch yellowFixture
   let (funded, _) ← placeCard first payer .pitch yellowFixture
-  let ready ← (List.range otherYellows).foldlM (fun state _ =>
+  let pitched ← (List.range otherYellows).foldlM (fun state _ =>
     (placeCard state opponent .pitch yellowFixture).map Prod.fst) funded
-  let effect := Effect.seqL (ready.turnOrder.filterMap fun player =>
-    let yellow := (ready.zone (.player player .pitch)).countP fun id =>
-      (ready.objectFace? id).any (·.color == some .yellow)
-    if yellow >= 2 then some (.grant (.hero (.seated player)) (.addIntellect 1) .thisTurn) else none)
-  let watching := registerDelayedEffect ready payer source (.phase .endPhase) effect
-  let opening ← ((advance 64 { watching with pending := [.endPhaseStart payer] } []).toOption).map Prod.fst
+  let ready ← pitched.turnOrder.foldlM (fun state player =>
+    (List.range 5).foldlM (fun state _ =>
+      (placeCard state player .deck yellowFixture).map Prod.fst) state) pitched
+  let endPlayer := if ownerTurn then payer else opponent
+  let opening ← ((advance 64 { ready with active := some endPlayer, pending := [.endPhaseStart endPlayer] } []).toOption).map Prod.fst
   let [trigger] ← some opening.pendingTriggers | none
-  let endPhase ← runActions opening [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+  let endPhase ← runActions opening [⟨.player endPlayer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
+  let pitchReturn := ready.turnOrder.flatMap fun player =>
+    (ready.zone (.player player .pitch)).map fun id => Action.mk (.player player) (.pitchReturnPick id)
+  let cleaned ← runActions endPhase pitchReturn
   return decide (LegendaryLimitOk ⟨cards⟩ [library.id]) && !decide (LegendaryLimitOk ⟨cards⟩ [library.id, library.id]) &&
     library.front.pitch.isNone && (resolved.poolOf payer).resources == 4 &&
-    cardIn resolved opponent .graveyard previous && arenaLandmarks resolved == [source] &&
+    cardIn resolved opponent .graveyard previous && arenaLandmarks resolved == [source] && trigger.source == source &&
     ready.intellectOf payer == 4 && endPhase.intellectOf payer == 5 && endPhase.refillCount payer == 5 &&
     endPhase.intellectOf opponent == (if otherYellows >= 2 then 5 else 4) &&
-    (endPhase.expireEffects .thisTurn).intellectOf payer == 4
+    cleaned.intellectOf payer == 4 &&
+    (cleaned.zone (.player endPlayer .hand)).length == (if ownerTurn || otherYellows >= 2 then 5 else 4)
 
-#guard libraryIntellect 1 == some true
-#guard libraryIntellect 2 == some true
-
-private def activateLibrary (state : GameState) (source : ObjId) (player : PlayerId)
-    (cards : List ObjId) : Option GameState := do
-  if cards.length != 2 || cards.eraseDups.length != 2 || !cards.all (fun id =>
-      state.locate id == some (.player player .hand) && (state.objectFace? id).any (·.color == some .yellow)) then none
-  else do
-    -- Stage permission for this player to activate a shared Landmark. Its
-    -- ownership is retained for the destruction move.
-    let granted := installEffect state source source player (.setController player) .thisChainLink
-    let (announced, _) ← applyFrame granted ⟨.player player, .activateAbility source 0 none⟩
-    let (paid, ev) := discardManyObjs announced player cards
-    ((advance 64 paid ev).toOption).map Prod.fst
+#guard [true, false].all fun ownTurn =>
+  [1, 2].all fun yellows => libraryIntellect yellows ownTurn == some true
 
 private def libraryDestruction : Option Bool := do
-  let (placed, source) ← castLibrary (table [library, yellowFixture])
-  let (first, one) ← placeInHand placed opponent yellowFixture
+  let red := { yellowFixture with
+    id := ⟨"simulation-red-for-library"⟩, front := { yellowFixture.front with color := some .red } }
+  let (placed, source) ← castLibrary (table [library, yellowFixture, red])
+  let (oneYellow, one) ← placeInHand placed opponent yellowFixture
+  let (first, wrong) ← placeInHand oneYellow opponent red
   let (ready, two) ← placeInHand first opponent yellowFixture
-  let turn := { ready.setPool opponent { actionPoints := 1 } with active := some opponent, pending := [.priority opponent 0] }
-  let paid ← activateLibrary turn source opponent [one, two]
+  let takeTurn (state : GameState) :=
+    { state.setPool opponent { actionPoints := 1 } with active := some opponent, pending := [.priority opponent 0] }
+  let turn := takeTurn ready
+  let activate : Action := ⟨.player opponent, .activateAbility source 1 none⟩
+  let pick (target : Option ObjId) : Action := ⟨.player opponent, .pickShuffleCard target⟩
+  let selecting ← runActions turn [activate]
+  let selectedOne ← runActions selecting [pick (some one)]
+  let selectedBoth ← runActions selectedOne [pick (some two)]
+  let paid ← runActions selectedBoth [pick none]
   let ended ← runActions paid passBoth.reverse
-  return (activateLibrary turn source opponent [one]).isNone &&
-    (activateLibrary turn source opponent [one, one]).isNone &&
-    (activateLibrary turn source opponent [one, two]).isSome &&
+  return (runActions (takeTurn first) [activate]).isNone &&
+    (runActions selecting [pick (some wrong)]).isNone && (runActions selectedOne [pick none]).isNone &&
+    (runActions selectedOne [pick (some one)]).isNone && (selectedBoth.zone (.player opponent .graveyard)).isEmpty &&
     (paid.zone (.player opponent .graveyard)).length == 2 && arenaLandmarks paid == [source] &&
     (paid.poolOf opponent).actionPoints == 0 && (ended.poolOf opponent).actionPoints == 1 &&
     (arenaLandmarks ended).isEmpty && cardIn ended payer .graveyard library

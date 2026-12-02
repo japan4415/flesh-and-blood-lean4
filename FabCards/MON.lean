@@ -9,6 +9,15 @@ namespace FabCards.MON
 
 open Fab FabCards.MON.Meta
 
+/-- Great Library of Solana rewards yellow pitches on each end phase and has a shared activation. -/
+def MON_000 : CardDef :=
+  let yellow : CardFilter := { color := some .yellow }
+  { WTR.draftCard MON_000_meta [
+    .triggered (.onEachEndPhaseWithPitch yellow 2) false none none {
+      body := .grant (.hero .defendingHero) (.addIntellect 1) .thisTurn },
+    .activated .action false {} [{ cost := .discardChoice yellow 2 }] none true {
+      anyHeroMayActivate := true, body := .prim (.destroy .self_) } ] with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -48,6 +57,11 @@ def MON_061 : CardDef := { WTR.draftCard MON_061_meta [
   .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
     body := .prim (.putHandCardIntoSoul false { drawIf := { supertypes := [.talent .light] } }) } ]
   with status := .full }
+
+/-- Vestige of Sol replaces the assets produced by a Light pitch after a card entered soul this turn. -/
+def MON_060 : CardDef := { WTR.draftCard MON_060_meta [
+  .static_ (some .cardEnteredSoulThisTurn) .self_
+    (.replacePitchWithResources { supertypes := [.talent .light] } 1) ] with status := .full }
 
 /-- Phantasmaclasm chooses a card from the defending hero's hand before defense. -/
 def MON_091_R : CardDef := { WTR.draftCard MON_091_R_meta [
@@ -1485,8 +1499,9 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
+  MON_000,
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
-  MON_057_R, MON_058_Y, MON_059_B, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
+  MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,

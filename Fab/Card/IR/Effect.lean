@@ -179,6 +179,8 @@ inductive Trigger where
   | onStartOfActionPhase
   /-- At the beginning of controller's end phase (Dawnblade, Blood Debt). -/
   | onStartOfEndPhase
+  /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
+  | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/
   | onAttackActionHit
   /-- When a controlled attack action card with this supertype hits. -/
@@ -966,6 +968,8 @@ inductive ContinuousMod where
   | modifyPlayCostPerCharge (amount : Int)
   /-- Modify the play cost per counter of this kind on a matching controlled permanent. -/
   | modifyPlayCostPerCounter (filter : CardFilter) (kind : CounterKind) (amount : Int)
+  /-- Pitching a matching card gives its pitch value plus this amount in resources. -/
+  | replacePitchWithResources (filter : CardFilter) (additional : Nat)
   /-- This sub-card gives its top-card the indicated keyword while it remains underneath (CR 8.4.5). -/
   | materialKeyword (keyword : KeywordInst)
   /-- Give a matching ally a once-per-turn attack ability with the specified resource cost. -/
@@ -1260,6 +1264,8 @@ deriving DecidableEq, Repr
 the effect body (CR 5.1.2-5.1.5). When `modes` is non-empty, the player chooses one `ModeSpec`
 before declaring that mode's targets. -/
 structure EffectDef where
+  /-- This activated ability may be used by a hero who does not control its source. -/
+  anyHeroMayActivate : Bool := false
   /-- Optional play-time modal choices, each with its own target slots (CR 5.1.2a). -/
   modes : List ModeSpec := []
   /-- Target slots declared at play/activation time (used when `modes` is empty), referenced via `ObjRef.slot i`. -/

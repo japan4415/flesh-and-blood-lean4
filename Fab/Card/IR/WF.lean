@@ -292,6 +292,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
   | .definePower _ | .defineDefense _ | .addPowerWithKeyword _ _ => true
   | .grantAllyAttack _ _ | .materialKeyword _ => true
+  | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d => d.wfBool numSlots env hasX
   | .addDefenseWhileDefending _ => true

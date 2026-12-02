@@ -744,19 +744,19 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact destroySelectedCostPermanents_ttr (s' := destroyed) paid
 
-private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
+private theorem payActivationSingleHand_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
-    (h : payActivationHand s p layerId payment = some (s', events)) :
+    (h : payActivationSingleHand s p layerId payment = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   cases hdestination : payment.handDestination with
   | none =>
-    unfold payActivationHand at h
+    unfold payActivationSingleHand at h
     rw [hdestination] at h
     dsimp only at h
     cases h
     exact ⟨rfl, rfl, rfl⟩
   | some destination =>
-    unfold payActivationHand at h
+    unfold payActivationSingleHand at h
     rw [hdestination] at h
     dsimp only at h
     obtain ⟨info, _, h⟩ := Option.bind_eq_some_iff.mp h
@@ -778,6 +778,26 @@ private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
         dsimp only at eq
         subst s'
         exact moveObj_turn_tournament_result (s' := moved) hm
+
+private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (h : payActivationHand s p layerId payment = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payActivationHand at h
+  cases hc : payment.discardHandCost with
+  | none => exact payActivationSingleHand_ttr (by simpa only [hc] using h)
+  | some cost =>
+    obtain ⟨filter, count⟩ := cost
+    simp only [hc] at h
+    split at h
+    · cases h
+    · have heq := congrArg Prod.fst (Option.some.inj h)
+      dsimp only at heq
+      subst s'
+      let paid := discardManyObjs s p (selectedActivationDiscards s p layerId)
+      obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p (selectedActivationDiscards s p layerId) s
+      obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
+      exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
@@ -2050,11 +2070,14 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
               unfold finishPowerRevealPayment
               exact finishPaidPlay_ttr _ _ _ _ _ _
             · split at h
-              · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
-                rw [← heq]
-                exact finishBanishPlayPayment_ttr s _ _ _ _
               · cases h
-                exact confirmShuffleCards_ttr s _ _ _ _ _
+                exact ⟨rfl, rfl, rfl⟩
+              · split at h
+                · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                  rw [← heq]
+                  exact finishBanishPlayPayment_ttr s _ _ _ _
+                · cases h
+                  exact confirmShuffleCards_ttr s _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
