@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,397 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,393 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -316,10 +316,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_135` | DTD135 | Flail of Agony | `todo` |
 | `DTD_136` | DTD136 | Grimoire of the Haunt | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
-| `DTD_165` | DTD165 | Shroud of Darkness | `todo` |
-| `DTD_166` | DTD166 | Cloak of Darkness | `todo` |
-| `DTD_167` | DTD167 | Grasp of Darkness | `todo` |
-| `DTD_168` | DTD168 | Dance of Darkness | `todo` |
 | `DTD_169_R` | DTD169 | Dabble in Darkness | `todo` |
 | `DTD_170_B` | DTD170 | Chains of Mephetis | `todo` |
 | `DTD_172_R` | DTD172 | Hungering Demigon | `todo` |

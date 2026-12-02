@@ -1497,6 +1497,8 @@ inductive ContinuousMod where
   | allowAttackActionDefendFromArsenal
   /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
   | destroySelfToPreventDamage (amount : Nat)
+  /-- The affected hero may banish this permanent to prevent part of one damage event. -/
+  | banishSelfToPreventDamage (amount : Nat)
   /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
   | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/

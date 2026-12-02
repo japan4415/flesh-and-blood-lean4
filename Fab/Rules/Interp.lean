@@ -1981,12 +1981,19 @@ private theorem settlePreventionRewards_ttr (s : GameState) (rewards : List (Pla
     have fields := createTokens_ttr player token count s
     exact ⟨ht.trans fields.1, htn.trans fields.2.1, hr.trans fields.2.2⟩
 
+/-- Banish prevention sources under the damaged hero's authority (CR 6.4.10). -/
+def banishDamagePreventionSources (s : GameState) (result : ReplacementState) : GameState × List Event :=
+  match result.event with
+  | .damage target .. => banishManyObjs s target false result.banishedSources
+  | _ => (s, [])
+
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
   let (paid, spent) := removeDamageCounters (damagePreventionBoard s result) result.counterRemovals
   let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
-  let (rewarded, created) := settlePreventionRewards settled result.preventionRewards
-  (rewarded, spent ++ destroyed ++ created)
+  let (banished, moved) := banishDamagePreventionSources settled result
+  let (rewarded, created) := settlePreventionRewards banished result.preventionRewards
+  (rewarded, spent ++ destroyed ++ moved ++ created)
 
 private theorem removeDamageCounters_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (removals : List (ObjId × CounterKind × Nat)) :
@@ -2019,6 +2026,24 @@ private theorem removeDamageCounters_ttr (s : GameState) (removals : List (ObjId
     obtain ⟨ht, htn, hr⟩ := ih updated
     exact ⟨ht.trans unchanged.1, htn.trans unchanged.2.1, hr.trans unchanged.2.2⟩
 
+private theorem banishDamagePreventionSources_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (result : ReplacementState) :
+    let moved := (banishDamagePreventionSources s result).1
+    moved.WF ∧ moved.OwnerOk ∧ moved.physIds.Perm s.physIds ∧ moved.config = s.config ∧
+      moved.playRollback = s.playRollback := by
+  unfold banishDamagePreventionSources
+  cases result.event with
+  | damage target kind amount tag => exact banishManyObjs_inv target false result.banishedSources hwf hok
+  | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+private theorem banishDamagePreventionSources_ttr (s : GameState) (result : ReplacementState) :
+    let moved := (banishDamagePreventionSources s result).1
+    moved.turn = s.turn ∧ moved.tournament = s.tournament ∧ moved.result = s.result := by
+  unfold banishDamagePreventionSources
+  cases result.event with
+  | damage target kind amount tag => exact banishManyObjs_ttr target false result.banishedSources s
+  | _ => exact ⟨rfl, rfl, rfl⟩
+
 /-- Settling prevention costs preserves the structural and rollback invariants. -/
 theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (result : ReplacementState) :
@@ -2030,8 +2055,10 @@ theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk
     (GameState.WF.congr (s2 := board) hwf rfl rfl rfl rfl)
     (GameState.OwnerOk.congr (s2 := board) hok rfl rfl) result.counterRemovals
   obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv result.destroyedSources hw ho
-  obtain ⟨hw'', ho'', hp'', hc'', hr''⟩ := settlePreventionRewards_inv hw' ho' result.preventionRewards
-  exact ⟨hw'', ho'', hp ▸ (hp''.trans hp'), hc''.trans (hc'.trans hc), hr''.trans (hr'.trans hr)⟩
+  obtain ⟨hw'', ho'', hp'', hc'', hr''⟩ := banishDamagePreventionSources_inv hw' ho' result
+  obtain ⟨hwFinal, hoFinal, hpFinal, hcFinal, hrFinal⟩ := settlePreventionRewards_inv hw'' ho'' result.preventionRewards
+  exact ⟨hwFinal, hoFinal, hp ▸ (hpFinal.trans (hp''.trans hp')),
+    hcFinal.trans (hc''.trans (hc'.trans hc)), hrFinal.trans (hr''.trans (hr'.trans hr))⟩
 
 /-- Settling prevention costs preserves turn, tournament, and game result. -/
 theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
@@ -2041,9 +2068,12 @@ theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
   let paid := (removeDamageCounters board result.counterRemovals).1
   obtain ⟨ht, htn, hr⟩ := removeDamageCounters_ttr board result.counterRemovals
   obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr result.destroyedSources paid
-  obtain ⟨ht'', htn'', hr''⟩ :=
-    settlePreventionRewards_ttr (destroyManyObjs paid result.destroyedSources).1 result.preventionRewards
-  exact ⟨ht''.trans (ht'.trans ht), htn''.trans (htn'.trans htn), hr''.trans (hr'.trans hr)⟩
+  let destroyed := (destroyManyObjs paid result.destroyedSources).1
+  let banished := (banishDamagePreventionSources destroyed result).1
+  obtain ⟨ht'', htn'', hr''⟩ := banishDamagePreventionSources_ttr destroyed result
+  obtain ⟨htFinal, htnFinal, hrFinal⟩ := settlePreventionRewards_ttr banished result.preventionRewards
+  exact ⟨htFinal.trans (ht''.trans (ht'.trans ht)), htnFinal.trans (htn''.trans (htn'.trans htn)),
+    hrFinal.trans (hr''.trans (hr'.trans hr))⟩
 
 /-- Commit damage after replacement choices, consuming shields and destroying prevention sources
 before updating life (CR 6.4, 6.5). -/
@@ -2169,7 +2199,7 @@ def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
   | some (.attackProxy source _) | some (.layer source _ _ _) => source
   | _ => id
 
-/-- Mandatory printed prevention from public permanents controlled by the affected player. -/
+/-- Printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
     (origin : Option (PlayerId × ObjId) := none) : List ReplacementEffect :=
   let sources := ((activationArenaZones s).flatMap s.zone).eraseDups
@@ -2187,6 +2217,8 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
           printed ++ abilities.filterMap fun
             | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) =>
               some (source, .wardPrevent (amount + 1))
+            | .static_ none .self_ (.banishSelfToPreventDamage (amount + 1)) =>
+              if (s.obj? source).any (·.kind.isCard) then some (source, .banishPrevent (amount + 1)) else none
             | .static_ none .self_ (.preventDamagePerEvent (amount + 1) only) =>
               if only.all (· == kind) then some (source, .fixedPrevent (amount + 1)) else none
             | .static_ none .self_ (.preventExactDamage (amount + 1)) =>
@@ -2207,7 +2239,7 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
   active ++ shields.zipIdx.map fun ((source, action), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
-      action, optional := false }
+      action, optional := match action with | .banishPrevent _ => true | _ => false }
 
 /-- Apply damage through the four-stage pipeline when there are no prevention choices
 (CR 6.4, 6.5, 7.5). -/
@@ -2349,7 +2381,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       | _ => effect.rewardToken.isSome
     let needsChoice := candidates.any fun effect =>
       match effect.action with
-      | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _ | .permanentPrevent _ => true
+      | .banishPrevent _ | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _
+      | .permanentPrevent _ => true
       | _ => false
     if batch.isSome || !barriers.isEmpty || needsChoice || (canRequireOrder && candidates.length > 1) then
       some (.arcaneDamage p effects damage .offer attack)

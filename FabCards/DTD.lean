@@ -580,8 +580,25 @@ def DTD_171 : CardDef :=
     .static_ (some .playedFromBanished) .self_ (.modifyCost (-2))
     ] (some { body := .prim (.eachHeroBanishesCard true) }) with status := .full }
 
+/-- Shadow equipment that can banish itself to prevent two damage from one event. -/
+def darknessArmor (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.banishSelfToPreventDamage 2)]
+
+/-- Shroud of Darkness. -/
+def DTD_165 : CardDef := { darknessArmor DTD_165_meta with status := .full }
+
+/-- Cloak of Darkness. -/
+def DTD_166 : CardDef := { darknessArmor DTD_166_meta with status := .full }
+
+/-- Grasp of Darkness. -/
+def DTD_167 : CardDef := { darknessArmor DTD_167_meta with status := .full }
+
+/-- Dance of Darkness. -/
+def DTD_168 : CardDef := { darknessArmor DTD_168_meta with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_165, DTD_166, DTD_167, DTD_168,
   DTD_142_B, DTD_171, DTD_193,
   DTD_140_R, DTD_141_R, DTD_149_R, DTD_150_Y, DTD_151_B,
   DTD_161_R, DTD_162_Y, DTD_163_B, DTD_233,
