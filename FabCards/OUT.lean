@@ -730,8 +730,54 @@ def OUT_099 : CardDef :=
       targets := [{ kind := .hero }]
       body := .prim (.lookAtDeckTop (.ownerOfSlot 0)) } ] with status := .full }
 
+/-- Down and Dirty can itself defend from arsenal, including while it is face down there. -/
+def OUT_184_R : CardDef :=
+  { WTR.draftCard OUT_184_R_meta [.static_ none .self_ .mayDefendSelfFromArsenal] with status := .full }
+
+/-- Premeditate prepares an arsenal attack and a Ponder for the first attack action hit. -/
+def OUT_188_R : CardDef :=
+  { WTR.draftCard OUT_188_R_meta [] (some { body := .seqL [
+    .onAttackHitThisTurn { filter := .attackAction } (.prim (.createToken .controller DYN.DYN_244.id 1)),
+    .grant (.nextAttackCardFromArsenal .attackAction) (.addPower (.const 3)) .thisTurn ] })
+    with status := .full }
+
+/-- Create each disease independently if the attacker controls a permanent of that name. -/
+def infectiousHost (card : CardDef) : CardDef :=
+  let transmit (disease : CardDef) :=
+    Effect.ifThen (.zoneCountGe .controller .arena { types := [.token], nameIn := [disease.front.name] } 1)
+      (.prim (.createToken .defendingHero disease.id 1)) .nop
+  WTR.draftCard card [.triggered .onAttackHero false none none
+    { body := .seqL ([OUT_235, OUT_236, OUT_234].map transmit) }]
+
+/-- Infectious Host, red. -/
+def OUT_192_R : CardDef := { infectiousHost OUT_192_R_meta with status := .full }
+
+/-- Infectious Host, yellow. -/
+def OUT_193_Y : CardDef := { infectiousHost OUT_193_Y_meta with status := .full }
+
+/-- Infectious Host, blue. -/
+def OUT_194_B : CardDef := { infectiousHost OUT_194_B_meta with status := .full }
+
+/-- Privately inspect the declared hero's deck top and strengthen the next attack action from arsenal. -/
+def scoutThePeriphery (card : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .prim (.lookAtDeckTop (.ownerOfSlot 0)),
+      .grant (.nextAttackCardFromArsenal .attackAction) (.addPower (.const power)) .thisTurn ] })
+
+/-- Scout the Periphery, red. -/
+def OUT_225_R : CardDef := { scoutThePeriphery OUT_225_R_meta 3 with status := .full }
+
+/-- Scout the Periphery, yellow. -/
+def OUT_226_Y : CardDef := { scoutThePeriphery OUT_226_Y_meta 2 with status := .full }
+
+/-- Scout the Periphery, blue. -/
+def OUT_227_B : CardDef := { scoutThePeriphery OUT_227_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_184_R, OUT_188_R, OUT_192_R, OUT_193_Y, OUT_194_B, OUT_225_R, OUT_226_Y, OUT_227_B,
   OUT_093, OUT_094, OUT_095, OUT_096, OUT_097, OUT_098, OUT_099,
   OUT_105_R, OUT_109_R, OUT_110_Y, OUT_111_B,
   OUT_130_R, OUT_131_Y, OUT_132_B, OUT_133_R, OUT_134_Y, OUT_135_B,

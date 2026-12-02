@@ -3093,11 +3093,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             · exact aux .arms har
             · exact aux .legs hle
             · exact aux .weapon ((List.mem_filter.mp hoff).1)
-            · by_cases harm : canDefendFromArsenal s q
-              · exact aux .arsenal (by simpa [harm] using hars)
-              · have selected : id ∈ s.zone (.player q .arsenal) ∧ hasAmbush s id = true := by
-                  simpa [harm] using hars
-                exact aux .arsenal selected.1
+            · exact aux .arsenal (List.mem_filter.mp hars).1
           obtain ⟨srcZ, hloc, hm⟩ := hloc_and_move
           rw [hloc]
           cases hm' : moveObj s id .combatChain .top false with

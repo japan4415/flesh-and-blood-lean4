@@ -434,6 +434,8 @@ inductive ModScope where
   | targetedWeaponAttacks
   /-- The next card matching `f` played by controller during the duration. -/
   | nextCardPlayed (f : CardFilter)
+  /-- The controller's next attack action card played from their arsenal. -/
+  | nextAttackCardFromArsenal (filter : CardFilter)
   /-- The next attack matching `f` made by controller during the duration. -/
   | nextAttack (f : CardFilter)
   /-- The next `count` matching attacks made by the controller within the duration. -/
@@ -1517,6 +1519,8 @@ inductive ContinuousMod where
   | forbidDefenseReactionsFrom (origin : DefenseReactionOrigin)
   /-- The affected player may defend with attack action cards from arsenal. -/
   | allowAttackActionDefendFromArsenal
+  /-- This attack action card can itself defend from its controller's arsenal. -/
+  | mayDefendSelfFromArsenal
   /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
   | destroySelfToPreventDamage (amount : Nat)
   /-- The affected hero may banish this permanent to prevent part of one damage event. -/

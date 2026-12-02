@@ -477,7 +477,7 @@ inductive EffectTarget where
   /-- Matching cards whose effective controller is an opponent of the given player. -/
   | matchingOpposingCards (controller : PlayerId) (filter : CardFilter)
   /-- Waits for the controller to play an attack action card matching the filter. -/
-  | nextAttackCard (filter : CardFilter)
+  | nextAttackCard (filter : CardFilter) (fromArsenalOnly : Bool := false)
   /-- Waits for the controller to pay for an attack matching the filter, including an attack-proxy. -/
   | nextAttack (filter : CardFilter)
   /-- Wait for a paid attack with the selected extra payment. -/
@@ -524,7 +524,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .obj tid => tid == id
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
-  | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
+  | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attacksTargetingHero _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _
   | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
