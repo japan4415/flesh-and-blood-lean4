@@ -492,6 +492,23 @@ def surgeReward (base : CardDef) (amount : Nat) (reward : Effect) : CardDef :=
 def DYN_195_R : CardDef :=
   { surgeReward DYN_195_R_meta 5 (.prim (.createToken .controller DYN_244.id 1)) with status := .full }
 
+/-- Mind Warp reshuffles the hit hero's hand and reduces the redraw by one. -/
+def DYN_194_Y : CardDef :=
+  { surgeReward DYN_194_Y_meta 2 (.prim (.shuffleHandThenDrawFewer (.ownerOfSlot 0) 1)) with status := .full }
+
+/-- Sap can take one energy counter from a permanent the hit hero controls. -/
+def sap (base : CardDef) (amount : Nat) : CardDef :=
+  surgeReward base amount (.prim (.choosePermanentCounterRemoval (.ownerOfSlot 0) .energy))
+
+/-- Sap, red. -/
+def DYN_206_R : CardDef := { sap DYN_206_R_meta 3 with status := .full }
+
+/-- Sap, yellow. -/
+def DYN_207_Y : CardDef := { sap DYN_207_Y_meta 2 with status := .full }
+
+/-- Sap, blue. -/
+def DYN_208_B : CardDef := { sap DYN_208_B_meta 1 with status := .full }
+
 /-- Spectral Prowler and Spectral Rider check for a controlled Spectral Shield at trigger resolution. -/
 def spectralPlayKeyword (base : CardDef) (keyword : KeywordInst) : CardDef :=
   WTR.draftCard base [.triggered .onPlay false none none {
@@ -687,6 +704,7 @@ def overrides : List CardDef := [
   DYN_204_Y, DYN_205_B, DYN_224_R, DYN_225_Y,
   DYN_226_B, DYN_227_R, DYN_228_Y, DYN_229_B,
   DYN_079_R, DYN_080_Y, DYN_081_B, DYN_046, DYN_123_B,
+  DYN_194_Y, DYN_206_R, DYN_207_Y, DYN_208_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,

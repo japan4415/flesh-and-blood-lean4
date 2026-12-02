@@ -4118,6 +4118,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some oid =>
       let amount := clampNonNeg (evalNumExpr s ctrl env n (some src))
       (updateSingleObject s oid (fun o => o.removeCounterVal k amount), counterRemovalEvents s oid k amount, [])
+  | .choosePermanentCounterRemoval player kind =>
+    let target := evalPlayerRef s ctrl player
+    let candidates := (destructionCandidates s .any).filter fun id =>
+      (s.characteristics id).any (·.controller == target) &&
+        (s.obj? id).any (fun object => 0 < object.counterCount kind)
+    let options := candidates.map fun id => Effect.prim (.removeCounter (.declared id) kind (.const 1))
+    (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false env (options ++ [.nop])])
   | .removeAllCounters oref k =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -4876,6 +4883,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | _ => false
     let order := if count < 2 then [] else [.run ctrl src false env [.prim (.orderDeckTop .controller count)]]
     (moved, events, order)
+  | .shuffleHandThenDrawFewer player reduction =>
+    let target := evalPlayerRef s ctrl player
+    let deck := Zone.player target .deck
+    let (moved, events) := moveManyObjs s (s.zone (.player target .hand)) deck .top true
+    let count := events.countP fun
+      | .moved _ _ _ dst => dst == deck
+      | _ => false
+    (moved, events, [.chanceShuffle deck, effectDrawFrame ctrl src target (count - reduction)])
   | .shuffleHandAndArsenalThenDraw =>
     let deck := Zone.player ctrl .deck
     let held := s.zone (.player ctrl .hand) ++ s.zone (.player ctrl .arsenal)
@@ -5649,6 +5664,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     dsimp only
     split <;> exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
+  | choosePermanentCounterRemoval _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | shuffleHandThenDrawFewer player _ =>
+    let target := evalPlayerRef s ctrl player
+    exact moveManyObjs_inv (.player target .deck) .top true (s.zone (.player target .hand)) hwf hok
   | shuffleOwnedCardsOnChain _ | putPitchOnTop | shuffleHandAndArsenalThenDraw =>
     exact moveManyObjs_inv (.player ctrl .deck) .top true _ hwf hok
   | banishTopDeck _ _ fd =>
@@ -6364,6 +6383,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | putPitchOnTop =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | choosePermanentCounterRemoval _ _ => exact ⟨rfl, rfl, id⟩
+  | shuffleHandThenDrawFewer player _ =>
+    let target := evalPlayerRef s ctrl player
+    have h := moveManyObjs_ttr (.player target .deck) .top true (s.zone (.player target .hand)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | shuffleHandAndArsenalThenDraw =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true
