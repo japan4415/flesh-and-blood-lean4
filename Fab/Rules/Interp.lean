@@ -492,6 +492,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .weaponAttacksThisTurn minimum subtype =>
     minimum ≤ s.weaponAttacksThisTurn.countP (fun (player, subtypes) =>
       player == ctrl && subtype.all subtypes.contains)
+  | .rolledDieResult minimum maximum => s.rolledDieResult ctrl minimum maximum
   | .attackedWithActionCardThisTurn => s.attackCardAttackersThisTurn.contains ctrl
   | .attackedOrDefendedWithAttackActionThisTurn =>
     s.attackCardAttackersThisTurn.contains ctrl || s.attackCardDefendersThisTurn.contains ctrl
@@ -3290,6 +3291,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if s.active == some target && s.phase == .actionPhase then
       (s.setPool target ((s.poolOf target).addActionPoints amt), [], [])
     else (s, [], [])
+  | .recordDieResult value =>
+    ({ s with dieResultsThisTurn := (ctrl, value) :: s.dieResultsThisTurn }, [.dieRolled ctrl value], [])
   | .gainResource pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -4698,7 +4701,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | amp _ _ | gainLife _ _ | gainResource _ _ | gainChi _ _ =>
+  | amp _ _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | recordDieResult _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
            GameState.OwnerOk.congr hok rfl rfl,
            List.Perm.refl _, rfl, rfl⟩
@@ -5405,6 +5408,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | restrictNamedCard name =>
     cases name <;> (unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩)
+  | recordDieResult _ => exact ⟨rfl, rfl, id⟩
   | gainAP _ _ =>
     unfold execPrim
     dsimp only
@@ -6196,6 +6200,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addDefense d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .setBaseDefense value => some (.setBaseDefense value)
       | .addIntellect d => some (.addIntellect d)
+      | .setBaseIntellect value => some (.setBaseIntellect (evalNumExpr s ctrl env value (some src)))
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
       | .extraBowInstantActivation => some .extraBowInstantActivation
@@ -6305,6 +6310,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .attackingCards filter controllerOnly, .addPower _ =>
           .attackingCards (if controllerOnly then some ctrl else none) filter
         | .attackSubtypeOrdinal ordinal subtypes, .addPower _ => .attackSubtypeOrdinal ordinal subtypes
+        | .liveAttacks filter, .addPower _ => .liveAttacks filter
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&
@@ -6336,7 +6342,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)
-        | .hero player, .addIntellect _ =>
+        | .hero player, .addIntellect _ | .hero player, .setBaseIntellect _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))
         | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _ =>
           .matchingControlledCard (evalPlayerRef s ctrl player) filter

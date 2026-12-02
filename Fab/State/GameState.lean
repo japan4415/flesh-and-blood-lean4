@@ -320,6 +320,8 @@ structure BoardSnapshot where
   destroyedDiseaseNamesThisTurn : List String := []
   /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
+  /-- Final die results during this turn. -/
+  dieResultsThisTurn : List (PlayerId × Nat) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
@@ -478,6 +480,8 @@ structure GameState where
   destroyedDiseaseNamesThisTurn : List String := []
   /-- Independent public cheers and boos recorded for each hero this turn (CR 8.5.57a). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
+  /-- Final die results during this turn. -/
+  dieResultsThisTurn : List (PlayerId × Nat) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
   activatedThisTurn : List (ObjId × Nat) := []
   /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
@@ -995,6 +999,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     beatenChestThisTurn := s.beatenChestThisTurn
     destroyedDiseaseNamesThisTurn := s.destroyedDiseaseNamesThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
+    dieResultsThisTurn := s.dieResultsThisTurn
     activatedThisTurn := s.activatedThisTurn
     extraBowActivationsUsed := s.extraBowActivationsUsed
     weaponHitsThisTurn := s.weaponHitsThisTurn
@@ -1067,6 +1072,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     beatenChestThisTurn := snap.beatenChestThisTurn
     destroyedDiseaseNamesThisTurn := snap.destroyedDiseaseNamesThisTurn
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
+    dieResultsThisTurn := snap.dieResultsThisTurn
     activatedThisTurn := snap.activatedThisTurn
     extraBowActivationsUsed := snap.extraBowActivationsUsed
     weaponHitsThisTurn := snap.weaponHitsThisTurn
@@ -1887,6 +1893,10 @@ def lifeAfterHeroCopy (s changed : GameState) (player : PlayerId) (hero : ObjId)
   let oldBase := (s.copiableObjectFace? hero).bind (·.life)
   let newBase := (changed.copiableObjectFace? hero).bind (·.life)
   max 0 (s.lifeOf player + newBase.getD 0 - oldBase.getD 0)
+
+/-- Whether one of this player's settled rolls in the current turn satisfies the interval. -/
+def rolledDieResult (s : GameState) (p : PlayerId) (minimum maximum : Nat) : Bool :=
+  s.dieResultsThisTurn.any fun (player, result) => player == p && decide (minimum ≤ result ∧ result ≤ maximum)
 
 /-- Start effects waiting for this player's next turn, before start-of-turn triggers (CR 4.2.2). -/
 def startTurnEffects (s : GameState) : GameState :=

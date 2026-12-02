@@ -205,6 +205,8 @@ inductive Trigger where
   | onAttackActionHitWithSupertype (kind : Supertype)
   /-- The controlling hero was actually dealt positive damage after prevention. -/
   | onControllerDamaged
+  /-- The controller's final result on a die is within this inclusive interval. -/
+  | onDieResult (minimum maximum : Nat)
   /-- The controlling hero loses life during their own turn, including from damage. -/
   | onControllerLosesLifeDuringOwnTurn
   /-- A controlled source actually dealt positive damage to an opposing hero. -/
@@ -394,6 +396,8 @@ inductive ModScope where
   | attackingCards (filter : CardFilter) (controllerOnly : Bool := true)
   /-- The controller's nth attack matching any listed subtype since the start of the turn. -/
   | attackSubtypeOrdinal (ordinal : Nat) (subtypes : List Subtype)
+  /-- The controller's currently active attacks that match this filter. -/
+  | liveAttacks (filter : CardFilter)
   /-- Paid attacks that were face up in arsenal when announced. -/
   | allFaceUpArsenalAttacks (f : CardFilter)
   /-- The specified attack of this controller in each turn, counting weapons and attack cards. -/
@@ -628,6 +632,8 @@ inductive Prim where
   | adjustExtremeHeroLife (highest : Bool) (delta : Int) (token : Option CardId := none)
   /-- Player `p` gains `n` Action Points (CR 1.14.2). -/
   | gainAP (p : PlayerRef) (n : NumExpr)
+  /-- Record a settled die roll after applying rerolls and ignored results. -/
+  | recordDieResult (result : Nat)
   /-- Player `p` gains `n` Resource Points `{r}` (CR 1.14.2). -/
   | gainResource (p : PlayerRef) (n : NumExpr)
   /-- Player `p` gains `n` Chi Points `{c}` (CR 1.14.2). -/
@@ -1092,6 +1098,8 @@ inductive ContinuousMod where
   | addDefenseWhileDefending (delta : Int)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
   | addIntellect (delta : Int)
+  /-- Change a hero's base intellect for the duration of the effect. -/
+  | setBaseIntellect (value : NumExpr)
   /-- Modify resource cost `{r}` by `delta` (negative reduces, positive increases; Seismic Surge, Cartilage Crush). -/
   | modifyCost (delta : Int)
   /-- Modify this card's play cost per face-up permanent of the given card ID that its player controls. -/

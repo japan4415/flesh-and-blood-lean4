@@ -65,7 +65,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextCardPlayed _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
-  | .allAttacks _ | .chainAttacks | .attackingCards _ _ | .allFaceUpArsenalAttacks _ => true
+  | .allAttacks _ | .chainAttacks | .attackingCards _ _ | .liveAttacks _ | .allFaceUpArsenalAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .attackSubtypeOrdinal n subtypes => decide (0 < n) && !subtypes.isEmpty
   | .nextDefend _ => true
@@ -155,6 +155,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .recordDieResult result => decide (1 ≤ result ∧ result ≤ 6)
   | .gainResource p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .gainChi p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .intimidate p => p.wfBool numSlots
@@ -313,6 +314,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .setBaseDefense _ => true
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
+  | .setBaseIntellect value => value.wfBool numSlots env hasX
   | .modifyCost _ | .addPaymentCost _ | .addOpposingPaymentCost _
   | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _

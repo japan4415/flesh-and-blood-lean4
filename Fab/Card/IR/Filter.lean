@@ -494,6 +494,8 @@ inductive Condition where
   | attackedWithWeaponThisTurn
   /-- Count at least this many weapon attacks made by the controller, optionally by subtype. -/
   | weaponAttacksThisTurn (minimum : Nat) (subtype : Option Subtype := none)
+  /-- The controller rolled a final result in this inclusive interval during this turn. -/
+  | rolledDieResult (minimum maximum : Nat)
   /-- The attack immediately before the current one this turn had this name. -/
   | previousAttackNamedThisTurn (name : String)
   /-- The controller has attacked with an attack action card this turn. -/

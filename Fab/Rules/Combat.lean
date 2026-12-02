@@ -349,6 +349,24 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
             link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal) then
           total + permittedPowerDelta allForbidden amount
         else total
+      | .liveAttacks filter, .addPower amount =>
+        let live := (link.attackSource.or link.attack).bind s.characteristics
+        let original := link.attackLki
+        let types := (live.map (·.types)).getD original.types
+        let supertypes := (live.map (·.supertypes)).getD original.supertypes
+        let subtypes := (live.map (·.subtypes)).getD original.subtypes
+        let face : CardFace :=
+          { name := (live.map (·.name)).getD original.name, types, supertypes, subtypes
+            color := (live.map (·.color)).getD original.color, cost := live.bind (·.baseCost)
+            power := (live.map (·.basePower)).getD original.power
+            defense := (live.map (·.baseDefense)).getD original.defense
+            keywords := (live.map (·.keywords)).getD original.keywords }
+        let controller := (live.map (·.controller)).getD link.attacker
+        if effect.controller == controller && !effect.waitsForNextTurn &&
+            link.attack.any (s.zone .combatChain).contains &&
+            (!filter.isWeaponAttack || types.contains .weapon) && cardFaceMatches filter face then
+          total + permittedPowerDelta allForbidden amount
+        else total
       | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>
         if link.targetsHero && link.attack == some id && s.heroHasTalent link.defender talent then
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction id)) amount
@@ -894,7 +912,13 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
       (s.obj? weaponId).any (fun weapon => decide (n ≤ weapon.counterCount kind))
     let canTap := (weaponAttackTapCost? c).all fun _ =>
       (s.obj? weaponId).any (fun weapon => !weapon.tapped)
+    let canAttackAfterRoll := (weaponAttackSpec? c).all fun (index, _, _) =>
+      match c.front.abilities[index]? with
+      | some (.activated _ _ _ _ (some (.rolledDieResult minimum maximum)) _ _) =>
+        s.rolledDieResult p minimum maximum
+      | _ => true
     c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
+      canAttackAfterRoll &&
       (!weaponNeedsBanishedPlay c || s.playedFromBanishmentThisTurn.contains p) &&
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false

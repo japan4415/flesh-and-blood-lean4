@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,066 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,059 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -13,11 +13,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `EVR_001` | EVR001 | Skull Crushers | `todo` |
 | `EVR_002_R` | EVR002 | Swing Big | `todo` |
-| `EVR_005_R` | EVR005 | High Roller | `todo` |
-| `EVR_006_Y` | EVR006 | High Roller | `todo` |
-| `EVR_007_B` | EVR007 | High Roller | `todo` |
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
 | `EVR_019` | EVR019 | Valda Brightaxe | `todo` |
 | `EVR_020` | EVR020 | Earthlore Bounty | `todo` |
@@ -581,7 +577,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_196_B` | DTD196 | Anthem of Spring | `todo` |
 | `DTD_197_B` | DTD197 | Northern Winds | `todo` |
 | `DTD_198_Y` | DTD198 | Call Down the Lightning | `todo` |
-| `DTD_199` | DTD199 | Rugged Roller | `todo` |
 | `DTD_201_R` | DTD201 | Numbskull | `todo` |
 | `DTD_202_B` | DTD202 | Dig Up Dinner | `todo` |
 | `DTD_203_Y` | DTD203 | Star Struck | `todo` |
@@ -789,11 +784,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_001` | HVY001 | Kayo, Armed and Dangerous | `todo` |
 | `HVY_002` | HVY002 | Kayo | `todo` |
 | `HVY_007` | HVY007 | Mini Meataxe | `todo` |
-| `HVY_009` | HVY009 | Knucklehead | `todo` |
 | `HVY_010` | HVY010 | Monstrous Veil | `todo` |
 | `HVY_012_Y` | HVY012 | Send Packing | `todo` |
 | `HVY_014_R` | HVY014 | Cast Bones | `todo` |
-| `HVY_015_B` | HVY015 | Reckless Charge | `todo` |
 | `HVY_016_R` | HVY016 | No Fear | `todo` |
 | `HVY_045` | HVY045 | Betsy, Skin in the Game | `todo` |
 | `HVY_046` | HVY046 | Betsy | `todo` |
