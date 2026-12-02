@@ -234,6 +234,7 @@ public import FabTest.HighSeasWateryGraveSimulations
 public import FabTest.HighSeasGoldkissSimulations
 public import FabTest.PreventionRewardSimulations
 public import FabTest.ArsenalHitSimulations
+public import FabTest.RoundTheTableAbilitySimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

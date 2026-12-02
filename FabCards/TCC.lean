@@ -4,6 +4,7 @@ public import FabCards.TCC.Meta
 public import FabCards.WTR
 public import FabCards.DYN
 public import FabCards.ARC
+public import FabCards.CRU
 
 @[expose] public section
 
@@ -240,9 +241,34 @@ def TCC_061_Y : CardDef :=
   { WTR.draftCard TCC_061_Y_meta [] (some {
       body := .prim (.recoverGraveyardCard bardAttack false) }) with status := .full }
 
+/-- Melody collects one Copper for each other remaining hero when a Song play trigger resolves. -/
+def TCC_049 : CardDef :=
+  { WTR.draftCard TCC_049_meta [.triggered (.onPlayCard { subtypes := [.song] }) false none none {
+      body := .prim (.createTokenAmount .controller CRU.CRU_197.id .opposingHeroCount) }]
+    with status := .full }
+
+/-- Jinglewood lets the target create their chosen token, and breaks after hitting. -/
+def TCC_050 : CardDef :=
+  { WTR.draftCard TCC_050_meta [
+      .activated .action true { actionPoints := 1, resources := 3 } [] none true {
+        targets := [{ kind := .opposingHero }]
+        body := .seqL [
+          .prim (.chooseTokenToCreate (.ownerOfSlot 0) [TCC_105.id, WTR.WTR_225.id, TCC_107.id]),
+          .prim (.createToken .controller CRU.CRU_197.id 1) ] },
+      .activated .action false { actionPoints := 1 } [] none false { body := .prim .weaponAttack },
+      .triggered .onHit false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- Hammer of Havenhold's power continually depends on the controller's current pitch zone. -/
+def TCC_028 : CardDef :=
+  { WTR.draftCard TCC_028_meta [
+      WTR.weaponAttackAbility 3,
+      .static_ (some (.zoneCountGe .controller .pitch { nameIn := ["Chivalry"] } 1)) .self_ (.addPower (.const 1)) ]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  TCC_052, TCC_053, TCC_054, TCC_061_Y,
+  TCC_028, TCC_049, TCC_050, TCC_052, TCC_053, TCC_054, TCC_061_Y,
   TCC_051,
   TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,
