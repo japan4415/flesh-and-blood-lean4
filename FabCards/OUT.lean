@@ -775,6 +775,15 @@ def OUT_226_Y : CardDef := { scoutThePeriphery OUT_226_Y_meta 2 with status := .
 /-- Scout the Periphery, blue. -/
 def OUT_227_B : CardDef := { scoutThePeriphery OUT_227_B_meta 1 with status := .full }
 
+/-- An aimed Barbed Undertow prohibits the chosen pitch color until the attacker's next turn. -/
+def OUT_101_R : CardDef :=
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  let deny (color : ColorStrip) :=
+    Effect.grant (.player .defendingHero) (.cantPitchColor color) .untilStartOfNextTurn
+  { WTR.draftCard OUT_101_R_meta [
+    .triggered .onHitHero false none (some aimed) { body := .chooseOneL ([.red, .yellow, .blue].map deny) } ]
+    with status := .full }
+
 /-- Nerve Scalpel lowers defense for the first matching group of reaction cards. -/
 def OUT_005 : CardDef :=
   { DYN.defenseDebuffDagger OUT_005_meta { anyTypes := [.attackReaction, .defenseReaction] } with status := .full }
@@ -834,7 +843,7 @@ def OUT_107_Y : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  OUT_005, OUT_007, OUT_009, OUT_106_Y,
+  OUT_005, OUT_007, OUT_009, OUT_101_R, OUT_106_Y,
   OUT_091, OUT_092, OUT_103_B, OUT_104_B, OUT_107_Y, OUT_108_Y,
   OUT_184_R, OUT_188_R, OUT_192_R, OUT_193_Y, OUT_194_B, OUT_225_R, OUT_226_Y, OUT_227_B,
   OUT_093, OUT_094, OUT_095, OUT_096, OUT_097, OUT_098, OUT_099,

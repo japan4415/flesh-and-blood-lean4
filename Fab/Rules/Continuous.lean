@@ -206,6 +206,10 @@ inductive EffectOp where
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- The affected player can pay for this many more actions. -/
   | limitActions (remaining : Nat)
+  /-- Limits how many cards of either action kind the player may play. -/
+  | limitEachActionCardKind (maximum : Nat)
+  /-- A player cannot pitch cards of this color while the restriction is active. -/
+  | cantPitchColor (color : ColorStrip)
   /-- Restrict the player to card plays originating in arsenal. -/
   | onlyPlayFromArsenal
   /-- Increase an eligible player's nonempty creation of this token. -/
@@ -315,7 +319,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
-  | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
+  | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
@@ -335,7 +339,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
   | .denyAttackKeyword _
   | .cantGainOwnOrReactionPower
-  | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
+  | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens | .cantUntapUnless _ => .restrict
@@ -393,7 +397,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
-  | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
+  | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ => c

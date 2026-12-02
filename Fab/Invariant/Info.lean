@@ -1056,6 +1056,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hcost : s1.prohibitsPitchOrPlayCost p = s2.prohibitsPitchOrPlayCost p := by
     funext cost
     simp only [GameState.prohibitsPitchOrPlayCost, h.activeEffects]
+  have hkindLimit : s1.actionCardKindLimitReached p = s2.actionCardKindLimitReached p := by
+    funext attacks
+    simp only [GameState.actionCardKindLimitReached, h.attackActionCardsPlayedThisTurn,
+      h.nonAttackActionsThisTurn, h.phase, h.active, h.activeEffects]
   have hnonAttackLimit : nonAttackActionLimitReached s1 p = nonAttackActionLimitReached s2 p := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun source => (h.cardDef_face source).2
     simp only [nonAttackActionLimitReached, h.nonAttackActionsThisTurn, h.arenaContents_eq,
@@ -1071,7 +1075,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
-  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
+  simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, hkindLimit,
     harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
@@ -1128,7 +1132,7 @@ theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
     funext cost
     simp only [GameState.prohibitsPitchOrPlayCost, h.activeEffects]
   unfold canPitchCard
-  rw [hh, ho, h.nameRestricted_eq id, hcost]
+  rw [hh, ho, h.nameRestricted_eq id, hcost, h.characteristics_eq id, h.activeEffects]
   cases s2.obj? id with
   | none => rfl
   | some o => simp [haf]

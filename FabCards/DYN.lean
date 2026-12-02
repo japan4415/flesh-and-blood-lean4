@@ -199,6 +199,11 @@ def banishContract (base : CardDef) (filter : ContractBanishFilter) (onHit : Pri
 def contractAttack (base : CardDef) (filter : ContractBanishFilter) : CardDef :=
   banishContract base filter (.banishTopDeck .defendingHero 1 false)
 
+/-- Leave No Witnesses banishes the hit hero's deck top and up to one card from their arsenal. -/
+def DYN_120_R : CardDef :=
+  { banishContract DYN_120_R_meta (.matching { color := some .red })
+    (.arsenalEffect (.banishWithDeckTop .defendingHero)) with status := .full }
+
 /-- Eradicate banishes as many cards as its attack damage, rewarding each yellow card. -/
 def DYN_119_Y : CardDef :=
   { banishContract DYN_119_Y_meta (.matching { color := some .yellow }) .banishTopDeckForAttackDamage
@@ -867,6 +872,14 @@ def DYN_153_R : CardDef :=
       { body := .onPlayerEndPhase .controller (.prim (.arsenalEffect .loadDeckTopFaceUp)) } ]
     with status := .full }
 
+/-- An aimed Immobilizing Shot restricts both kinds of action card in the hit hero's next action phase. -/
+def DYN_154_R : CardDef :=
+  let aimed := Condition.not_ (.sourceCounterLt .aim 1)
+  { WTR.draftCard DYN_154_R_meta [
+    .triggered .onHitHero false none (some aimed)
+      { body := .grant (.playerActionsAndAttacks .defendingHero) (.limitEachActionCardKind 1) .nextActionPhase } ]
+    with status := .full }
+
 /-- Point the Tip strengthens a single declared face-up arsenal arrow for the turn. -/
 def pointTheTip (card : CardDef) (power : Int) : CardDef :=
   WTR.draftCard card [] (some {
@@ -1017,7 +1030,7 @@ def overrides : List CardDef := [
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
   DYN_045, DYN_067, DYN_068,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
-  DYN_151, DYN_152, DYN_153_R, DYN_168_R, DYN_169_Y, DYN_170_B,
+  DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
   DYN_162_R, DYN_163_Y, DYN_164_B,
   DYN_085_R, DYN_086_Y, DYN_087_B,

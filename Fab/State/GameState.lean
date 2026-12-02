@@ -1351,6 +1351,16 @@ def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :
   s.phase == .actionPhase && s.active == some p &&
     s.activeEffects.any (fun e => e.duration == .thisActionPhase && e.target == .player p && e.op == op)
 
+/-- Whether another attack or non-attack action card would exceed a limit for this phase. -/
+def actionCardKindLimitReached (s : GameState) (p : PlayerId) (attacks : Bool) : Bool :=
+  let count := (if attacks then s.attackActionCardsPlayedThisTurn else s.nonAttackActionsThisTurn).count p
+  s.phase == .actionPhase && s.active == some p &&
+    s.activeEffects.any (fun effect =>
+      effect.duration == .thisActionPhase && effect.target == .player p &&
+        match effect.op with
+        | .limitEachActionCardKind maximum => decide (maximum ≤ count)
+        | _ => false)
+
 /-- Whether a player still has an action available under the active action-phase effects. -/
 def canTakeAction (s : GameState) (p : PlayerId) : Bool :=
   !s.hasActionPhaseEffect p (.limitActions 0)
