@@ -3504,7 +3504,7 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
 def matchesActivationGraveyardTarget (s : GameState) (p : PlayerId) (spec : TargetSpec)
     (id : ObjId) : Bool :=
   (s.zone (.player p .graveyard)).contains id &&
-    (s.obj? id).any (·.kind.isCard) &&
+    (s.obj? id).any (fun object => object.kind.isCard && !object.faceDown) &&
     (s.objectFace? id).any (cardFaceMatches spec.filter)
 
 /-- Check an activation's public target (CR 1.8.5, 5.2.2b). -/

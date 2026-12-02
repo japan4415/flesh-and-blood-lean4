@@ -86,7 +86,9 @@ private def plume (isInstant usePitch moves : Bool) : Option Bool := do
   let (withEligible, selected) ← placeCard equipped payer .graveyard target
   let (withMismatch, wrong) ← placeCard withEligible payer .graveyard rejected
   let (withWrongType, reaction) ← placeCard withMismatch payer .graveyard wrongType
-  let (withOther, foe) ← placeCard withWrongType opponent .graveyard target
+  let (withHidden, hidden) ← placeCard withWrongType payer .graveyard target
+  let publicTargets := updateSingleObject withHidden hidden (fun object => { object with faceDown := true })
+  let (withOther, foe) ← placeCard publicTargets opponent .graveyard target
   let (ready, pitch) ← placeInHand withOther payer offered
   let activate (id : Option ObjId) : Action := ⟨.player payer, .activateAbility source 0 id⟩
   let (paying, events) ← (step 64 ready (activate (some selected))).toOption
@@ -98,7 +100,7 @@ private def plume (isInstant usePitch moves : Bool) : Option Bool := do
   let hand := (resolved.zone (.player payer .hand)).filter fun id => (resolved.cardDefOf? id).any (·.id == target.id)
   let legal := legalActions ready
   return legal.contains (activate (some selected)) && events.contains (.targetedGraveyardCard layer selected) &&
-    [none, some wrong, some reaction, some foe].all (fun id => !legal.contains (activate id)) &&
+    [none, some wrong, some reaction, some hidden, some foe].all (fun id => !legal.contains (activate id)) &&
     (if usePitch then paying.locate source == some (.player payer .head) else true) &&
     (announced.zone (.player payer .head)).isEmpty && (announced.poolOf payer).resources == 0 &&
     (announced.zone (.player payer .pitch)).length == (if usePitch then 1 else 0) &&
