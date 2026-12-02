@@ -1634,6 +1634,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .playedOtherColorThisTurn color =>
     ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
       s.playedOtherColorThisTurn base.controller color id
+  | .playedSupertypeThisTurn supertype =>
+    s.isSourceAttacking id && s.supertypesPlayedThisTurn.contains (base.controller, supertype)
   | .attackReactionUsedOnLink =>
     (s.combat.bind CombatChain.activeLink?).any (fun link =>
       (link.attack == some id || link.defending.contains id) && link.attackReactionUsed)
@@ -1793,6 +1795,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
     | .static_ (some condition@(.and_ .sourceDefending (.opposingBanishEntriesAtLeast _)))
         .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.playedSupertypeThisTurn _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .drewCardThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.drewCardThisTurn, EffectOp.addPower amount)
