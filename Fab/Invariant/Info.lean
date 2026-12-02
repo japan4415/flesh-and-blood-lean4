@@ -547,6 +547,15 @@ private theorem faceUpArsenalEffects (s : GameState) (defending participating : 
           | some _ => simp [hdown]
         simp [invisible, empty, ih]
 
+private theorem HiddenEquiv.auraWeaponGrant_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.auraWeaponGrant? = s2.auraWeaponGrant? := by
+  funext id
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+  have hweapons (owner : PlayerId) : s1.zone (.player owner .weapon) = s2.zone (.player owner .weapon) :=
+    h.visibleZones _ rfl
+  simp only [GameState.auraWeaponGrant?, hobj, h.copiableObjectFace_eq, h.propertyStaticFace_eq,
+    h.withOwnedHeroClasses_eq, h.phase, h.active, h.playerCount, h.activeEffects, h.arenaContents_eq, hweapons]
+
 set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
@@ -580,9 +589,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         change (faceUpArsenalContents s1 owner).flatMap _ ++ _ = (faceUpArsenalContents s2 owner).flatMap _ ++ _
         rw [h.faceUpArsenal, hsource]
   have hstatic : s1.arenaCombatEffects id = s2.arenaCombatEffects id := by
+    have haura : s1.auraWeaponEffects id = s2.auraWeaponEffects id := by
+      have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+      simp only [GameState.auraWeaponEffects, h.auraWeaponGrant_eq, hobj]
     unfold GameState.arenaCombatEffects
     simp only [h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
-      h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects]
+      h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura]
     simp only [hsource]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op
@@ -910,7 +922,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
 theorem HiddenEquiv.weaponAttackCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : weaponAttackCandidateIds s1 p = weaponAttackCandidateIds s2 p := by
   unfold weaponAttackCandidateIds
-  rw [h.combat, h.visibleZones (.player p .weapon) rfl, h.visibleZones .combatChain rfl]
+  rw [h.combat, h.visibleZones (.player p .weapon) rfl, h.visibleZones .combatChain rfl,
+    h.active, h.arenaContents_eq, h.auraWeaponGrant_eq]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canAttackWithWeapon s p wid`. -/
 theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
@@ -919,9 +932,13 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
   have hwid : s1.obj? wid = s2.obj? wid := by simp [GameState.obj?, h.objects]
+  have hdef : weaponAttackCardDef? s1 wid = weaponAttackCardDef? s2 wid := by
+    simp only [weaponAttackCardDef?, h.ruleCardDef_eq, h.auraWeaponGrant_eq]
+  have hlimit : weaponAttackLimit s1 s1.activeEffects p wid = weaponAttackLimit s2 s2.activeEffects p wid := by
+    simp only [weaponAttackLimit, h.activeEffects, h.characteristics_eq]
   unfold canAttackWithWeapon
-  rw [h.combat, h.phase, h.active, hs, hp, h.weaponAttackCandidateIds_eq,
-      (h.cardDef_face wid).1, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
+  rw [h.combat, h.phase, h.active, hs, hp, h.weaponAttackCandidateIds_eq, hlimit,
+      hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/

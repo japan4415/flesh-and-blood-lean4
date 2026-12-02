@@ -543,75 +543,113 @@ private def footwearRecovery (accept : Bool) : Option Bool := do
 #guard footwearRecovery true == some true
 #guard footwearRecovery false == some true
 
-private def auraWeapon (state : GameState) (id : ObjId) (face : CardDef) : Option (GameState × ObjId) := do
-  if state.phase != .actionPhase || state.active != some payer || state.locate id != some (.player payer .permanent)
-  then none else do
-    let characteristics ← state.characteristics id
-    if characteristics.controller != payer || !characteristics.subtypes.contains .aura ||
-        !characteristics.supertypes.contains (.class_ .illusionist) then none else do
-      let obj ← state.obj? id
-      let .card physical _ := obj.kind | none
-      let changed := updateSingleObject state id (fun card => { card with kind := .card physical face.id })
-      moveObj changed id (.player payer .weapon) .top false
+private def auraFixture : CardDef :=
+  { id := ⟨"simulation-weapon-aura"⟩
+    front := { name := "Test weapon aura", types := [.instant], subtypes := [.aura]
+               supertypes := [.class_ .illusionist], keywords := [.goAgain] } }
 
--- MON003 and MON088 use each aura as a separate weapon source. The supplying
--- weapon never attacks. A yellow pitch is needed for MON003's Go Again.
+-- MON003 and MON088 make each matching aura its own attack source.
 private def auraWeaponScenario (iris yellow : Bool) : Option Bool := do
-  let permanent : CardDef :=
-    { id := ⟨"simulation-weapon-aura"⟩
-      front := { name := "Test weapon aura", types := [.instant], subtypes := [.aura]
-                 supertypes := [.class_ .illusionist] } }
+  let permanent := auraFixture
   let other := { permanent with
     id := ⟨"simulation-ordinary-aura"⟩
     front := { permanent.front with supertypes := [.generic] } }
-  let supplier : CardDef :=
-    { id := ⟨"simulation-aura-conversion-equipment"⟩
-      front := { name := "Test weapon without attack", types := [.weapon], subtypes := [.twoHanded] } }
+  let supplier := if iris then FabCards.MON.MON_088 else FabCards.MON.MON_003
   let pitch : CardDef :=
     { id := ⟨"simulation-aura-pitch"⟩
       front := { name := "Test pitched card", types := [.action]
                  color := if yellow then some .yellow else some .red } }
   let cost := if iris then 3 else 0
   let power := if iris then 4 else 1
-  let converted := { permanent with
-    id := ⟨"simulation-aura-in-weapon-role"⟩
-    front := { permanent.front with
-      types := [.weapon]
-      power := some power
-      abilities := [.activated .action true { resources := cost } [] none false { body := .prim .weaponAttack }] } }
-  let (holding, source) ← placeCard (table [permanent, other, supplier, converted, pitch]) payer .weapon supplier
+  let (holding, source) ← placeCard (table [permanent, other, supplier, pitch]) payer .weapon supplier
   let (withAura, auraId) ← placeCard holding payer .permanent permanent
   let (withSecond, secondId) ← placeCard withAura payer .permanent permanent
   let (withNonIllusion, unrelated) ← placeCard withSecond payer .permanent other
   let (withEnemy, enemy) ← placeCard withNonIllusion opponent .permanent permanent
   let (ready, _) ← placeCard withEnemy payer .pitch pitch
-  let (changed, armed) ← auraWeapon ready auraId converted
-  let (prepared, second) ← auraWeapon changed secondId converted
   let attack := fun id => (⟨.player payer, .attackWeapon id⟩ : Action)
-  let defend ← runActions prepared (attack armed :: (passBoth ++ passBoth))
+  let defend ← runActions ready (attack auraId :: (passBoth ++ passBoth))
   let link ← activeLink defend
-  let yellowInPitch := (defend.zone (.player payer .pitch)).any fun card =>
-    (defend.objectFace? card).any (·.color == some .yellow)
-  let goAgain := iris || yellowInPitch
-  let boosted := if goAgain then
-    applyChainLinkMod defend payer source [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink else defend
-  let dealt ← finishDamage boosted
+  let dealt ← finishDamage defend
   let resolved ← runActions dealt passBoth
-  let next ← runActions resolved (attack second :: (passBoth ++ passBoth))
+  let next ← runActions resolved (attack secondId :: (passBoth ++ passBoth))
   let nextLink ← activeLink next
-  return !canAttackWithWeapon ready payer source && !canAttackWithWeapon ready payer auraId &&
-    (auraWeapon ready unrelated converted).isNone && (auraWeapon ready enemy converted).isNone &&
-    (auraWeapon { ready with active := some opponent } auraId converted).isNone &&
-    decide (ready.physIds.Perm prepared.physIds) &&
-    link.attackSource == some armed && linkAttackPower defend link == power.toNat &&
-    !canAttackWithWeapon resolved payer armed && canAttackWithWeapon resolved payer second &&
+  let closed := (closeCombatChainStep next).1
+  let offTurn := { ready with active := some opponent }
+  return !canAttackWithWeapon ready payer source && canAttackWithWeapon ready payer auraId &&
+    !canAttackWithWeapon ready payer unrelated && !canAttackWithWeapon ready payer enemy &&
+    !canAttackWithWeapon offTurn payer auraId &&
+    (offTurn.characteristics auraId).any (fun chars => !chars.types.contains .weapon) &&
+    (ready.characteristics auraId).any (fun chars => chars.types.contains .weapon && chars.basePower == some power) &&
+    (closed.cardDefOf? auraId).any (·.id == permanent.id) &&
+    closed.locate auraId == some (.player payer .permanent) &&
+    decide (ready.physIds.Perm closed.physIds) &&
+    link.attackSource == some auraId && linkAttackPower defend link == power.toNat &&
+    !canAttackWithWeapon resolved payer auraId && canAttackWithWeapon resolved payer secondId &&
     (resolved.poolOf payer).actionPoints == (if iris || yellow then 2 else 1) &&
-    (resolved.poolOf payer).resources == 6 - cost && nextLink.attackSource == some second &&
+    (resolved.poolOf payer).resources == 6 - cost && nextLink.attackSource == some secondId &&
     (next.poolOf payer).resources == 6 - 2 * cost
 
 #guard auraWeaponScenario false true == some true
 #guard auraWeaponScenario false false == some true
 #guard auraWeaponScenario true false == some true
+
+-- Removing Iris does not remove the attack proxy, but the aura loses the
+-- power Iris supplied. Go Again belongs to the granted attack itself.
+private def irisLeavesScenario : Option Bool := do
+  let iris := FabCards.MON.MON_088
+  let (equipped, source) ← placeCard (table [iris, auraFixture]) payer .weapon iris
+  let (ready, aura) ← placeCard equipped payer .permanent auraFixture
+  let defending ← runActions ready (⟨.player payer, .attackWeapon aura⟩ :: (passBoth ++ passBoth))
+  let before ← activeLink defending
+  let work := { defending with
+    pending := .run payer source false [] [.prim (.destroy .self_)] :: defending.pending }
+  let (disarmed, _) ← (advance 64 work []).toOption
+  let after ← activeLink disarmed
+  let dealt ← finishDamage disarmed
+  let resolved ← runActions dealt passBoth
+  return linkAttackPower defending before == 4 && linkAttackExists disarmed after &&
+    linkAttackPower disarmed after == 0 && linkHasKeyword disarmed after .goAgain &&
+    dealt.lifeOf opponent == 20 && (resolved.poolOf payer).actionPoints == 2
+
+#guard irisLeavesScenario == some true
+
+private def luminarisCardAttackScenario (yellow : Bool) : Option Bool := do
+  let luminaris := FabCards.MON.MON_003
+  let attack : CardDef :=
+    { id := ⟨"simulation-luminaris-action"⟩
+      front := { name := "Test Illusionist attack", types := [.action], subtypes := [.attack],
+                 supertypes := [.class_ .illusionist], cost := some { actionPoints := 1 }, power := some 2 } }
+  let pitch : CardDef :=
+    { id := ⟨"simulation-luminaris-color"⟩
+      front := { name := "Test pitch color", types := [.action], color := some (if yellow then .yellow else .red) } }
+  let (equipped, _) ← placeCard (table [luminaris, attack, pitch]) payer .weapon luminaris
+  let (pitched, _) ← placeCard equipped payer .pitch pitch
+  let (ready, id) ← placeInHand pitched payer attack
+  let defending ← runActions ready (play payer id :: (passBoth ++ passBoth))
+  let link ← activeLink defending
+  return linkHasKeyword defending link .goAgain == yellow
+
+#guard luminarisCardAttackScenario true == some true
+#guard luminarisCardAttackScenario false == some true
+
+-- The weapon grant and ordinary weapon modifiers also affect physical token objects.
+private def irisTokenAscensionScenario : Option Bool := do
+  let iris := FabCards.MON.MON_088
+  let shield := FabCards.MON.MON_104
+  let ascend := FabCards.MON.MON_034_Y
+  let (equipped, source) ← placeCard (table [iris, shield, ascend]) payer .weapon iris
+  let (withToken, _, _) := execPrim equipped payer source [] (.createToken .controller shield.id 1)
+  let [aura] ← some (withToken.zone (.player payer .permanent)) | none
+  let (ready, card) ← placeInHand withToken payer ascend
+  let enhanced ← runActions ready (play payer card :: passBoth)
+  let defending ← runActions enhanced (⟨.player payer, .attackWeapon aura⟩ :: (passBoth ++ passBoth))
+  let link ← activeLink defending
+  return (withToken.obj? aura).any (·.kind == .token shield.id) &&
+    (enhanced.characteristics aura).any (fun chars => chars.basePower == some 4 && chars.power == some 5) &&
+    linkAttackPower defending link == 5 && linkHasKeyword defending link .goAgain
+
+#guard irisTokenAscensionScenario == some true
 
 private def library : CardDef := FabCards.MON.MON_000
 
