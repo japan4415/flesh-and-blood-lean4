@@ -406,8 +406,8 @@ private theorem finishBoostedPlay_preserves {s s' : GameState} {p : PlayerId} {l
   have heq : (finishBoostedPlay s p layerId fromArsenal modeIdx rest).1 = s' := congrArg Prod.fst h
   subst s'
   let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
-  let paid := payDeclaredBoosts p count s
-  obtain ⟨wf, owner, ids, config, _⟩ := payDeclaredBoosts_inv p count hwf hok
+  let paid := payDeclaredBoosts p layerId count s
+  obtain ⟨wf, owner, ids, config, _⟩ := payDeclaredBoosts_inv p layerId count hwf hok
   change StepPreserves s (finishPaidPlay paid.state p layerId fromArsenal modeIdx rest none paid.paid paid.faces)
   have finished := finishPaidPlay_preserves_board (s := paid.state) wf owner p layerId fromArsenal modeIdx rest
     (boostPaid := paid.paid) (boostBanished := paid.faces)

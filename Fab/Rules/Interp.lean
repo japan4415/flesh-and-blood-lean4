@@ -1905,6 +1905,8 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               some (source, .wardPrevent (amount + 1))
             | .static_ none .self_ (.preventDamagePerEvent (amount + 1) only) =>
               if only.all (· == kind) then some (source, .fixedPrevent (amount + 1)) else none
+            | .static_ none .self_ (.preventExactDamage (amount + 1)) =>
+              some (source, .exactPrevent (amount + 1))
             | .static_ none .self_ (.removeCountersToPreventDamage counter) =>
               let amount := ((s.obj? source).map (·.counterCount counter)).getD 0
               if amount == 0 then none else some (source, .counterPrevent counter amount)
@@ -2055,7 +2057,7 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       effect.eligible .prevention { damage with availResources := offeredEnergy }
     let canRequireOrder := candidates.any fun effect =>
       match effect.action with
-      | .fixedPrevent _ | .fixedPreventAll | .wardPrevent _ | .counterPrevent _ _
+      | .fixedPrevent _ | .fixedPreventAll | .exactPrevent _ | .wardPrevent _ | .counterPrevent _ _
       | .shieldPrevent _ (some _) => true
       | _ => false
     let needsChoice := candidates.any fun effect =>

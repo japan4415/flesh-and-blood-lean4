@@ -175,6 +175,8 @@ inductive Trigger where
   | onWinClashRevealing
   /-- Whenever the controller pays the additional cost of Boost (CR 8.3.9). -/
   | onBoost
+  /-- The controller paid Boost for an attack action card, even if it did not gain Go Again. -/
+  | onBoostAttack
   /-- The source card is banished to pay another card's Boost cost (CR 8.3.9). -/
   | onBanishedForBoost
   /-- The source card becomes a new object in its owner's graveyard (CR 6.6). -/
@@ -278,6 +280,8 @@ inductive Trigger where
   | onCompleteHitContract (criterion : ContractHitFilter)
   /-- When the controller finishes paying for any activated ability. -/
   | onActivateAbility
+  /-- A player finished paying one of this object's activated abilities. -/
+  | onSelfActivateAbility
   /-- A distinct Contract of this controller was completed (CR 8.5.39). -/
   | onContractCompleted
   /-- A player fulfilled a Contract to create Diseases for opposing heroes. -/
@@ -1210,6 +1214,8 @@ inductive ContinuousMod where
   | destroySelfToPreventDamage (amount : Nat)
   /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
   | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
+  /-- Prevent a damage event if exactly this amount would reach the controller. -/
+  | preventExactDamage (amount : Nat)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
   /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
@@ -1256,6 +1262,8 @@ inductive ContinuousMod where
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- Limit how many actions the affected player may play or activate. -/
   | limitActions (count : Nat)
+  /-- Limit each hero's played non-attack action cards while this permanent is functional. -/
+  | limitNonAttackActionCards (count : Nat)
   /-- The affected player may only play cards from their arsenal. -/
   | onlyPlayFromArsenal
   /-- Affected player cannot draw cards (Cranial Crush). -/
@@ -1335,6 +1343,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
     .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
   | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
+  | .ifThen cond yes no =>
+    .ifThen cond (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .rollDie6 var branches after =>
     .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
   | .bindBanishTopCount p count filter var body onlyIfMatched =>

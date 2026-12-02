@@ -940,6 +940,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   have hcost : s1.prohibitsPitchOrPlayCost p = s2.prohibitsPitchOrPlayCost p := by
     funext cost
     simp only [GameState.prohibitsPitchOrPlayCost, h.activeEffects]
+  have hnonAttackLimit : nonAttackActionLimitReached s1 p = nonAttackActionLimitReached s2 p := by
+    have hface : s1.objectFace? = s2.objectFace? := funext fun source => (h.cardDef_face source).2
+    simp only [nonAttackActionLimitReached, h.nonAttackActionsThisTurn, h.arenaContents_eq,
+      GameState.obj?, h.objects, h.characteristics_eq, hface]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
@@ -952,7 +956,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
-    hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
+    hnonAttackLimit, hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
     h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,

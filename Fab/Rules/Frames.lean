@@ -638,6 +638,16 @@ def hasArsenalBottomPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card :
     (s.zone (.player p .arsenal)).any (· != id)
   | _ => true
 
+/-- Functional permanents can limit the number of non-attack action cards each hero plays. -/
+def nonAttackActionLimitReached (s : GameState) (p : PlayerId) : Bool :=
+  let count := s.nonAttackActionsThisTurn.count p
+  ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (fun obj => !obj.faceDown) &&
+      (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
+      (((s.objectFace? source).map (·.abilities)).getD []).any fun
+        | .static_ none .self_ (.limitNonAttackActionCards limit) => decide (limit ≤ count)
+        | _ => false
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -690,6 +700,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
         basePower.any (s.prohibitsAttackActionPower p)
       let restrictedCost := c.front.cost.any (s.prohibitsPitchOrPlayCost p)
+      let restrictedNonAttack := c.front.hasType .action && !c.front.hasSubtype .attack &&
+        nonAttackActionLimitReached s p
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
@@ -697,7 +709,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
-          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost || restrictedResponse ||
+          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
+          restrictedResponse || restrictedNonAttack ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
@@ -1565,7 +1578,8 @@ def installedCardTriggers (s : GameState) (p : PlayerId) (matchesEvent : Trigger
     else []
 
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
-def paidActivationTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
+def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none) :
+    List (PendingTrigger × Bool) :=
   let recurring := s.delayedTriggers.filterMap fun trigger =>
     match trigger.watch with
     | .activatedAbilityThroughNextTurn hero _ =>
@@ -1574,7 +1588,9 @@ def paidActivationTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger
                 sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
                 effect := trigger.effect }, false)
     | _ => none
-  installedCardTriggers s p (· == .onActivateAbility) ++ recurring
+  let own := activated.toList.flatMap fun source =>
+    (installedCardTriggers s p (· == .onSelfActivateAbility)).filter (fun (trigger, _) => trigger.source == source)
+  installedCardTriggers s p (· == .onActivateAbility) ++ own ++ recurring
 
 /-- Match the printed abilities of a mentor in its owner's arsenal (Monarch errata). -/
 def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
@@ -3577,7 +3593,7 @@ structure BoostOutcome where
   events : List Event := []
 
 /-- Settle one Boost cost and record its triggers in the state at that event (CR 8.3.9). -/
-def paySingleBoost (s : GameState) (p : PlayerId) : BoostOutcome :=
+def paySingleBoost (s : GameState) (p : PlayerId) (layerId : ObjId) : BoostOutcome :=
   let (boosted, goAgain, events) := applyBoost s p false
   let paid := if events.isEmpty then none else some goAgain
   let banishedId := events.findSome? fun
@@ -3600,52 +3616,59 @@ def paySingleBoost (s : GameState) (p : PlayerId) : BoostOutcome :=
           effect := trigger.effect }
       some (pending, false)
     else none
-  let installed := if paid.isSome then installedCardTriggers boosted p (· == .onBoost) else []
+  let installed := if paid.isSome then
+    let all := installedCardTriggers boosted p (· == .onBoost)
+    let forAttack := if matchesPublicCombatCard boosted .attackAction layerId true then
+      (installedCardTriggers boosted p (· == .onBoostAttack)).map fun (trigger, once) =>
+        ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once)
+      else []
+    all ++ forAttack
+    else []
   let banishment := events.flatMap fun event =>
     banishedCardTriggers boosted events event ++ deckBanishTriggers boosted event
   let queued := queueCardTriggers boosted (delayed ++ installed ++ banishedTriggers ++ banishment)
   { state := queued, paid, faces := boostBanished, events }
 
 /-- Settle each independently declared Boost before the card is considered played. -/
-def payDeclaredBoosts (p : PlayerId) : Nat → GameState → BoostOutcome
+def payDeclaredBoosts (p : PlayerId) (layerId : ObjId) : Nat → GameState → BoostOutcome
   | 0, s => { state := s }
   | n + 1, s =>
-    let first := paySingleBoost s p
-    let later := payDeclaredBoosts p n first.state
+    let first := paySingleBoost s p layerId
+    let later := payDeclaredBoosts p layerId n first.state
     let paid := if first.paid.isNone && later.paid.isNone then none
       else some (first.paid.getD false || later.paid.getD false)
     { state := later.state, paid, faces := first.faces ++ later.faces,
       events := first.events ++ later.events }
 
 /-- Paying one Boost preserves board invariants and the physical card pool. -/
-theorem paySingleBoost_inv {s : GameState} (p : PlayerId) (hwf : s.WF) (hok : s.OwnerOk) :
-    let next := (paySingleBoost s p).state
+theorem paySingleBoost_inv {s : GameState} (p : PlayerId) (layerId : ObjId) (hwf : s.WF) (hok : s.OwnerOk) :
+    let next := (paySingleBoost s p layerId).state
     next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
       next.config = s.config ∧ next.playRollback = s.playRollback := by
   obtain ⟨hw, ho, hp, hc, hr⟩ := applyBoost_inv hwf hok p false
   exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
 
 /-- Paying several Boost costs preserves the same board invariants. -/
-theorem payDeclaredBoosts_inv {s : GameState} (p : PlayerId) (count : Nat)
+theorem payDeclaredBoosts_inv {s : GameState} (p : PlayerId) (layerId : ObjId) (count : Nat)
     (hwf : s.WF) (hok : s.OwnerOk) :
-    let next := (payDeclaredBoosts p count s).state
+    let next := (payDeclaredBoosts p layerId count s).state
     next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
       next.config = s.config ∧ next.playRollback = s.playRollback := by
   induction count generalizing s with
   | zero => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | succ n ih =>
-    obtain ⟨hw, ho, hp, hc, hr⟩ := paySingleBoost_inv p hwf hok
+    obtain ⟨hw, ho, hp, hc, hr⟩ := paySingleBoost_inv p layerId hwf hok
     obtain ⟨hwn, hon, hpn, hcn, hrn⟩ := ih hw ho
     exact ⟨hwn, hon, hpn.trans hp, hcn.trans hc, hrn.trans hr⟩
 
 /-- Paying several Boost costs preserves tournament and outcome metadata. -/
-theorem payDeclaredBoosts_ttr (p : PlayerId) (count : Nat) (s : GameState) :
-    let next := (payDeclaredBoosts p count s).state
+theorem payDeclaredBoosts_ttr (p : PlayerId) (layerId : ObjId) (count : Nat) (s : GameState) :
+    let next := (payDeclaredBoosts p layerId count s).state
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
   induction count generalizing s with
   | zero => exact ⟨rfl, rfl, rfl⟩
   | succ n ih =>
-    let first := (paySingleBoost s p).state
+    let first := (paySingleBoost s p layerId).state
     have singleTurn : first.turn = s.turn := (applyBoost_ttr s p false).1
     have singleTournament : first.tournament = s.tournament := (applyBoost_ttr s p false).2.1
     have singleResult : first.result = s.result := (applyBoost_ttr s p false).2.2
@@ -3653,12 +3676,12 @@ theorem payDeclaredBoosts_ttr (p : PlayerId) (count : Nat) (s : GameState) :
     exact ⟨turn.trans singleTurn, tournament.trans singleTournament, result.trans singleResult⟩
 
 /-- Boost banishments do not change players' asset pools. -/
-theorem payDeclaredBoosts_pools (p : PlayerId) (count : Nat) (s : GameState) :
-    (payDeclaredBoosts p count s).state.pools = s.pools := by
+theorem payDeclaredBoosts_pools (p : PlayerId) (layerId : ObjId) (count : Nat) (s : GameState) :
+    (payDeclaredBoosts p layerId count s).state.pools = s.pools := by
   induction count generalizing s with
   | zero => rfl
   | succ n ih =>
-    let first := (paySingleBoost s p).state
+    let first := (paySingleBoost s p layerId).state
     have single : first.pools = s.pools := applyBoost_pools s p false
     exact (ih first).trans single
 
@@ -3666,7 +3689,7 @@ theorem payDeclaredBoosts_pools (p : PlayerId) (count : Nat) (s : GameState) :
 def finishBoostedPlay (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
     (modeIdx : Option Nat) (rest : List Frame) : GameState × List Event :=
   let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
-  let paid := payDeclaredBoosts p count s
+  let paid := payDeclaredBoosts p layerId count s
   (finishPaidPlay paid.state p layerId fromArsenal modeIdx rest none paid.paid paid.faces, paid.events)
 
 /-- The declarations and payment for a supported activated ability (CR 5.2.2). -/
@@ -4356,7 +4379,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     else if isAttackProxy then
       finishPaidPlay paid p layerId false none rest
     else
-      let queued := queueCardTriggers paid (paidActivationTriggers paid p)
+      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source))
       let resolvedEffect := match payment.turnArsenalFaceUp with
         | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
         | none => info.triggerEffect

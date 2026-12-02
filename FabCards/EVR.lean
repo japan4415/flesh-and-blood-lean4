@@ -807,9 +807,53 @@ def EVR_192_B : CardDef :=
   { WTR.draftCard EVR_192_B_meta [
     .static_ none .self_ (.reduceOpposingActionPhaseDraw 1) ] with status := .full }
 
+/-- The controller may remove a steam counter at the start of their action phase to keep the item. -/
+def maintainSteamItem : Ability :=
+  let destroy := Effect.prim (.destroy .self_)
+  let remove := Effect.prim (.removeCounter .self_ .steam (.const 1))
+  .triggered .onStartOfActionPhase false none none {
+    body := .ifThen (.sourceCounterLt .steam 1) destroy (.chooseOneL [remove, destroy]) }
+
+/-- Dissolution Sphere prevents an event that would deal exactly one damage to its controller. -/
+def EVR_069_Y : CardDef :=
+  { EVR_069_Y_meta with
+    front := { EVR_069_Y_meta.front with entryCounters := [(.steam, 1)], abilities :=
+      [maintainSteamItem, .static_ none .self_ (.preventExactDamage 1)] }
+    status := .full }
+
+/-- Micro-processor tracks each activation separately and restores the first action point spent each turn. -/
+def EVR_070_B : CardDef :=
+  let action (body : Effect) := Ability.activated .action true { actionPoints := 1 } [] none false { body }
+  { WTR.draftCard EVR_070_B_meta [
+      action (.prim (.opt .controller 1)),
+      action (.seqL [.prim (.draw .controller (.const 1)), .prim (.putHandOnDeck .controller .top)]),
+      action (.prim (.banishTopDeck .controller 1 false)),
+      .triggered .onSelfActivateAbility true none none { body := .prim (.gainAP .controller (.const 1)) }] with
+    status := .full }
+
+/-- Signal Jammer applies the same non-attack action card limit to each hero. -/
+def EVR_071_B : CardDef :=
+  { EVR_071_B_meta with
+    front := { EVR_071_B_meta.front with entryCounters := [(.steam, 1)], abilities :=
+      [maintainSteamItem, .static_ none .self_ (.limitNonAttackActionCards 1)] }
+    status := .full }
+
+/-- Teklo Pounder spends at most one steam counter per turn on the exact boosted attack action. -/
+def EVR_072_B : CardDef :=
+  let empower := Effect.seqL [
+    .prim (.removeCounter .self_ .steam (.const 1)),
+    .grant .playedCard (.addPower (.const 2)) .thisChainLink ]
+  { EVR_072_B_meta with
+    front := { EVR_072_B_meta.front with entryCounters := [(.steam, 3)], abilities :=
+      [ .triggered (.onCountersEmptied .steam) false none none { body := .prim (.destroy .self_) },
+        .triggered .onBoostAttack true none none {
+          body := .ifThen .sourceInArena (.ifThen (.sourceCounterLt .steam 1) .nop empower) .nop } ] }
+    status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
   EVR_177_B, EVR_181_B, EVR_189_B,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
