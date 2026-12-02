@@ -57,6 +57,66 @@ def highTide (base : CardDef) (modifier : ContinuousMod) : CardDef :=
   let blue : CardFilter := { color := some .blue }
   WTR.draftCard base [.static_ (some (.zoneCountGe .controller .pitch blue 2)) .self_ modifier]
 
+/-- Conqueror has two live High Tide benefits and rewards each arsenal card it destroys. -/
+def SEA_130_R : CardDef :=
+  let bonus := (highTide SEA_130_R_meta (.addPower (.const 1))).front.abilities
+  let again := (highTide SEA_130_R_meta (.grantKeyword .goAgain)).front.abilities
+  { WTR.draftCard SEA_130_R_meta (bonus ++ again ++ [
+    .triggered .onHitHero false none none { body := .prim (.destroyArsenal .defendingHero (some DYN.DYN_243.id)) }
+    ]) with status := .full }
+
+/-- Turn a public graveyard card face down on a hit, rewarding yellow. -/
+def pilferTheWreck (base : CardDef) : CardDef :=
+  { WTR.draftCard base [.triggered .onHitHero false none none {
+      body := .prim (.concealGraveyardCard .defendingHero { color := some .yellow } DYN.DYN_243.id) }] with
+    status := .full }
+
+/-- Pilfer the Wreck, red. -/
+def SEA_138_R : CardDef := { pilferTheWreck SEA_138_R_meta with status := .full }
+/-- Pilfer the Wreck, yellow. -/
+def SEA_139_Y : CardDef := { pilferTheWreck SEA_139_Y_meta with status := .full }
+/-- Pilfer the Wreck, blue. -/
+def SEA_140_B : CardDef := { pilferTheWreck SEA_140_B_meta with status := .full }
+
+/-- Reveal and pitch a matching blue deck-top card when attacking. -/
+def saltwaterSwell (base : CardDef) : CardDef :=
+  { WTR.draftCard base [.triggered .onAttack false none none {
+      body := .prim (.revealDeckTop (.pitchMatching { color := some .blue })) }] with status := .full }
+
+/-- Saltwater Swell, red. -/
+def SEA_141_R : CardDef := { saltwaterSwell SEA_141_R_meta with status := .full }
+/-- Saltwater Swell, yellow. -/
+def SEA_142_Y : CardDef := { saltwaterSwell SEA_142_Y_meta with status := .full }
+/-- Saltwater Swell, blue. -/
+def SEA_143_B : CardDef := { saltwaterSwell SEA_143_B_meta with status := .full }
+
+/-- Compare live attack power against the revealed top card, then destroy the deck top on a hit. -/
+def crashDownTheGates (base : CardDef) : CardDef :=
+  { WTR.draftCard base [
+      .triggered .onAttackHero false none none { body := .prim (.revealDeckTop (.compareAttackPower .defendingHero 2)) },
+      .triggered .onHitHero false none none { body := .destroyDeckTop .defendingHero {} .nop } ] with
+    status := .full }
+
+/-- Crash Down the Gates, red. -/
+def SEA_198_R : CardDef := { crashDownTheGates SEA_198_R_meta with status := .full }
+/-- Crash Down the Gates, yellow. -/
+def SEA_199_Y : CardDef := { crashDownTheGates SEA_199_Y_meta with status := .full }
+/-- Crash Down the Gates, blue. -/
+def SEA_200_B : CardDef := { crashDownTheGates SEA_200_B_meta with status := .full }
+
+/-- After hitting a Pirate hero, tap that hero or one of their Allies. -/
+def walkThePlank (base : CardDef) : CardDef :=
+  { WTR.draftCard base [
+      .triggered .onHitHero false none (some (.activeDefenderSupertype (.class_ .pirate))) {
+        body := .prim (.tapHeroOrAlly .defendingHero) } ] with status := .full }
+
+/-- Walk the Plank, red. -/
+def SEA_235_R : CardDef := { walkThePlank SEA_235_R_meta with status := .full }
+/-- Walk the Plank, yellow. -/
+def SEA_236_Y : CardDef := { walkThePlank SEA_236_Y_meta with status := .full }
+/-- Walk the Plank, blue. -/
+def SEA_237_B : CardDef := { walkThePlank SEA_237_B_meta with status := .full }
+
 /-- Battalion Barque, red. -/
 def SEA_152_R : CardDef := { highTide SEA_152_R_meta (.addPower (.const 2)) with status := .full }
 
@@ -548,6 +608,8 @@ def SEA_187_Y : CardDef :=
 
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_130_R, SEA_138_R, SEA_139_Y, SEA_140_B, SEA_141_R, SEA_142_Y, SEA_143_B,
+  SEA_198_R, SEA_199_Y, SEA_200_B, SEA_235_R, SEA_236_Y, SEA_237_B,
   SEA_245, SEA_187_Y,
   SEA_052_Y, SEA_060_Y, SEA_074_Y, SEA_075_Y, SEA_076_Y, SEA_077_Y, SEA_078_Y, SEA_079_Y, SEA_263_Y,
   SEA_189_B, SEA_190_B, SEA_192_B, SEA_195_B, SEA_196_B, SEA_197_B,

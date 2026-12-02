@@ -1760,8 +1760,8 @@ def consumeSuppressedTriggerUses (s : GameState) (suppressed : Bool)
   { s with
     triggeredThisTurn := if suppressed then (queueCardTriggers s candidates).triggeredThisTurn else s.triggeredThisTurn }
 
-/-- Queue pitch triggers without interrupting the payment that caused them (CR 6.6.6). -/
-def queuePitchTriggers (s : GameState) (p : PlayerId) (pitched : ObjId) : GameState :=
+/-- Find abilities on the pitched card and controlled permanents that observe the pitch. -/
+def pitchEventTriggers (s : GameState) (p : PlayerId) (pitched : ObjId) : List (PendingTrigger × Bool) :=
   let abilities := ((s.objectFace? pitched).map (·.abilities)).getD []
   let triggers := matchingCardTriggers s pitched p false abilities fun trigger cond =>
     trigger == .onPitch && cond.all (evalCondition s p pitched false)
@@ -1770,7 +1770,11 @@ def queuePitchTriggers (s : GameState) (p : PlayerId) (pitched : ObjId) : GameSt
     | some face => installedCardTriggers s p fun
       | .onControlledPitch filter => cardFaceMatches filter face
       | _ => false
-  queueCardTriggers s (triggers ++ controllerTriggers)
+  triggers ++ controllerTriggers
+
+/-- Queue pitch triggers without interrupting the payment that caused them (CR 6.6.6). -/
+def queuePitchTriggers (s : GameState) (p : PlayerId) (pitched : ObjId) : GameState :=
+  queueCardTriggers s (pitchEventTriggers s p pitched)
 
 /-- Classify the layer whose resolution contains the current effect (CR 5.3, 1.7.4i). -/
 def resolvingActionOrActivation (s : GameState) (rest : List Frame) : Bool :=
@@ -2339,7 +2343,14 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count counters) =>
     .prim (.createToken (.seated p) token count counters)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
-  | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.destroyArsenal .defendingHero token) => .prim (.destroyArsenal (.seated p) token)
+  | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
+    .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
+  | .prim (.concealGraveyardCard .defendingHero filter token selected) =>
+    .prim (.concealGraveyardCard (.seated p) filter token selected)
+  | .prim (.tapHeroOrAlly .defendingHero selected) => .prim (.tapHeroOrAlly (.seated p) selected)
+  | .destroyDeckTop player filter reward =>
+    .destroyDeckTop (if player == .defendingHero then .seated p else player) filter (reward.bindDefendingHero p)
   | .prim (.destroyItemsForDamage .defendingHero selected confirmed) =>
     .prim (.destroyItemsForDamage (.seated p) selected confirmed)
   | .prim (.destroyOneArsenal .defendingHero filter) => .prim (.destroyOneArsenal (.seated p) filter)
@@ -2715,6 +2726,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
+    | .pitched p id _ _ =>
+      if events.any (fun
+        | .moved _ newId (.player _ .deck) (.player owner .pitch) => owner == p && newId == id
+        | _ => false) then pitchEventTriggers observed p id else []
     | .dieRolled p result => installedCardTriggers s p fun
       | .onDieResult minimum maximum => decide (minimum ≤ result ∧ result ≤ maximum)
       | _ => false
@@ -6259,6 +6274,10 @@ def resolveAttackPowerTest (s : GameState) (source : ObjId) : List Effect → Li
         ((link.attackSource.or link.attack).bind s.characteristics).any fun chars =>
           chars.basePower.any fun base => Int.ofNat (linkAttackPower s link) > 2 * base
     .ifThen (if qualifies then .always else .not_ .always) yes no :: more
+  | .prim (.revealDeckTop (.compareAttackPower player bonus none)) :: more =>
+    let link := (s.combat.bind CombatChain.activeLink?).filter fun link =>
+      link.attack == some source && (s.zone .combatChain).contains source
+    .prim (.revealDeckTop (.compareAttackPower player bonus (link.map (linkAttackPower s)))) :: more
   | todo => todo
 
 /-- Run one effect step and record the rule events produced by that step. -/

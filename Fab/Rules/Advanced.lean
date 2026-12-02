@@ -256,10 +256,6 @@ theorem damageAttackTarget_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
 -- 5. Tap / Untap (CR 8.2)
 -- ---------------------------------------------------------------------------
 
-/-- Tap permanent `id` (`tapped := true`) (CR 8.2). -/
-def tapObject (s : GameState) (id : ObjId) : GameState :=
-  updateSingleObject s id fun o => { o with tapped := true }
-
 /-- Untap permanent `id` (`tapped := false`) (CR 8.2). -/
 def untapObject (s : GameState) (id : ObjId) : GameState :=
   updateSingleObject s id fun o => { o with tapped := false }
@@ -272,17 +268,6 @@ def canPayTapCost (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
 /-- Pay a `{t}` (tap) cost on permanent `id` for player `p` (CR 8.2). -/
 def payTapCost (s : GameState) (p : PlayerId) (id : ObjId) : Option GameState :=
   if canPayTapCost s p id then some (tapObject s id) else none
-
-/-- `tapObject` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
-theorem tapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
-    (tapObject s id).WF ∧ (tapObject s id).OwnerOk ∧
-    (tapObject s id).physIds = s.physIds ∧
-    (tapObject s id).config = s.config ∧
-    (tapObject s id).playRollback = s.playRollback := by
-  unfold tapObject
-  have hm := updateSingleObject_meta s id (fun o => { o with tapped := true })
-  exact ⟨updateSingleObject_wf hwf id _, updateSingleObject_ownerOk hok id (fun _ => rfl),
-         updateSingleObject_physIds s id (fun _ => rfl), hm.1, hm.2⟩
 
 /-- `untapObject` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem untapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :

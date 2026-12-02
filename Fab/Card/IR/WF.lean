@@ -102,7 +102,12 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
   | .banishNamedDeckTop _ _ (some _) => false
-  | .revealDeckTopForKeyword _ _ | .revealDeckTopForNextAttack _ _ => true
+  | .revealDeckTop effect =>
+    match effect with
+    | .compareAttackPower p _ power => p.wfBool numSlots && power.isNone
+    | .grantDefenseOrBottom _ amount => decide (0 < amount)
+    | .keepOrBottom p _ => p.wfBool numSlots
+    | _ => true
   | .resolveFragment _ | .resolveDecay => false
   | .weaponAttack | .allyAttack => true
   | .copyHeroUntilNextTurn target => target.wfBool numSlots env
@@ -147,10 +152,12 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardHandPrefix _ _ | .watchRandomDiscardsForReveal _ => true
   | .banishDiscardedThenRevealForDraw _ _ => false
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .destroyArsenal p | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
+  | .destroyArsenal p _ | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
   | .concealBanished p => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
   | .concealSourceInGraveyard => true
+  | .concealGraveyardCard p _ _ selected | .tapHeroOrAlly p selected =>
+    p.wfBool numSlots && selected.isNone
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .destroyItemsForDamage p selected confirmed => p.wfBool numSlots && selected.isEmpty && !confirmed
@@ -161,9 +168,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
-  | .dealArcaneDamageToOpponents _ _ | .revealTopWithArcaneAndBanish _ _ _
+  | .dealArcaneDamageToOpponents _ _
   | .revealSelfInArsenal => true
-  | .revealTopToSoulOrBottom _ _ => true
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .amp p _ => p.wfBool numSlots
   | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
@@ -191,8 +197,6 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .lockEquipmentActivations target => target.wfBool numSlots env
   | .preventEquipmentDefense selected => selected.isNone
   | .privateCardMove _ => true
-  | .revealDeckTopForDefense _ amount => decide (0 < amount)
-  | .revealDeckTopOrBottom p _ => p.wfBool numSlots
   | .payUsurp _ => false
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
   | .flickDagger dagger target => dagger.wfBool numSlots env && target.wfBool numSlots
@@ -262,7 +266,6 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .shuffleZoneIntoDeck p _ _ _ _ => p.wfBool numSlots
   | .shuffleOneBanishedCard _ => true
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
-  | .revealTopForDamageReward _ => true
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .addCounterToAttackWeapon _ count => decide (0 < numSlots ∧ 0 < count)
   | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true

@@ -516,35 +516,6 @@ theorem spendAssetCost_ttr {s s1 : GameState} {p : PlayerId} {cost : AssetCost}
   | none => rw [hp] at h; cases h
   | some _ => rw [hp] at h; simp only [Option.some.injEq] at h; subst h; exact ⟨rfl, rfl, rfl⟩
 
-/-- Helper: `pitchOne` preserves `turn`, `tournament`, and `result`. -/
-theorem pitchOne_ttr {s s1 : GameState} {p : PlayerId} {id id1 : ObjId} {es : List Event}
-    (h : pitchOne s p id = some (s1, id1, es)) :
-    s1.turn = s.turn ∧ s1.tournament = s.tournament ∧ s1.result = s.result := by
-  unfold pitchOne at h
-  split at h
-  · cases ho : s.obj? id with
-    | none => rw [ho] at h; cases h
-    | some o =>
-      rw [ho] at h; dsimp only at h
-      cases hf : s.activeFace? o with
-      | none => rw [hf] at h; cases h
-      | some face =>
-        rw [hf] at h; dsimp only at h
-        cases hp : face.pitch with
-        | none => rw [hp] at h; cases h
-        | some v =>
-          rw [hp] at h; dsimp only at h
-          cases hm : moveObj s id (.player p .pitch) .top false with
-          | none => rw [hm] at h; cases h
-          | some res =>
-            obtain ⟨sm, idm⟩ := res
-            rw [hm] at h; dsimp only at h
-            simp only [Option.some.injEq, Prod.mk.injEq] at h
-            obtain ⟨rfl, -, -⟩ := h
-            have hm' := moveObj_turn_tournament_result hm
-            exact ⟨hm'.1, hm'.2.1, hm'.2.2⟩
-  · cases h
-
 /-- Helper: `rollbackPlay` preserves `turn`, `tournament`, and `result`. -/
 theorem rollbackPlay_ttr (s : GameState) (fallback : List Frame) :
     (rollbackPlay s fallback).turn = s.turn ∧
