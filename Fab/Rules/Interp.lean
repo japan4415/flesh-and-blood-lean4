@@ -3759,11 +3759,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     createTokenBatch s src ctrl target tokId n
   | .createTokenForDefendingCards token =>
-    let frames := (s.combat.bind CombatChain.activeLink?).toList.filterMap fun link =>
-      if link.targetsHero then
-        let count := (currentDefendingCards s (some link.linkId)).length
-        some (Frame.run ctrl src false [] [.prim (.createToken (.seated link.defender) token count)])
-      else none
+    let frames := (s.combat.bind CombatChain.activeLink?).toList.map fun link =>
+      let count := (currentDefendingCards s (some link.linkId)).length
+      Frame.run ctrl src false [] [.prim (.createToken (.seated link.defender) token count)]
     (s, [], frames)
   | .createTokenForLifeDifference token multiplier =>
     let amounts := (rotateTurnOrderFrom s.turnOrder ctrl).filterMap fun player =>
