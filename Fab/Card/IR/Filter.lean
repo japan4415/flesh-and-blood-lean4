@@ -359,6 +359,8 @@ inductive NumExpr where
   | nonAttackCardsPlayedThisTurn (p : PlayerRef)
   /-- Arcane damage dealt by the controller to a hero this turn. -/
   | arcaneDamageDealtTo (p : PlayerRef)
+  /-- Total arcane damage the controller dealt to opposing heroes this turn. -/
+  | arcaneDamageToOpposingHeroes
   /-- Resolved arcane damage dealt by the current effect source this turn. -/
   | sourceArcaneDamage
   /-- Actual arcane damage dealt by this source since the bound total. -/

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,647 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,643 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -704,9 +704,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `ROS_010_Y` | ROS010 | Arc Lightning | `todo` |
 | `ROS_011_Y` | ROS011 | Vaporize | `todo` |
-| `ROS_012_R` | ROS012 | Burn Up | `todo` |
-| `ROS_013` | ROS013 | Verdance, Thorn of the Rose | `todo` |
-| `ROS_014` | ROS014 | Verdance | `todo` |
 | `ROS_015` | ROS015 | Staff of Verdant Shoots | `todo` |
 | `ROS_021` | ROS021 | Volzar, the Lightning Rod | `todo` |
 | `ROS_023_Y` | ROS023 | Null | `todo` |
@@ -758,7 +755,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_247_B` | ROS247 | Plan for the Worst | `todo` |
 | `ROS_248_R` | ROS248 | Unsheathed | `todo` |
 | `ROS_252_R` | ROS252 | Dust from the Fertile Fields | `todo` |
-| `ROS_253_B` | ROS253 | Regrowth | `todo` |
 
 ## HNT
 

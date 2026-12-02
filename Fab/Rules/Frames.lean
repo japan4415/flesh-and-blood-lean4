@@ -1296,6 +1296,10 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     let granted ← bindLivingCardTarget target hero yes
     let otherwise ← bindLivingCardTarget target hero no
     return .ifThen condition granted otherwise
+  | .may yes no => do
+    let granted ← bindLivingCardTarget target hero yes
+    let otherwise ← bindLivingCardTarget target hero no
+    return .may granted otherwise
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
@@ -2682,6 +2686,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
+    | .lifeGained p amount =>
+      if amount > 0 && s.active == some p && s.result.isNone then
+        installedCardTriggers s p (· == .onControllerGainsLifeDuringOwnTurn)
+      else []
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
