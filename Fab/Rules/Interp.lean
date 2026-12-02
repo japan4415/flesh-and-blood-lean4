@@ -2749,7 +2749,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           paidPlay && !isProxy && info.faceUpFromArsenal && cardFaceMatches filter face
         | .playTrackedCard id =>
           paidPlay && id == layerId && (match effect.op with | .grantAttackAbility _ => true | _ => false)
-        | .nextAttackBy _ => true
+        | .nextAttackBy _ =>
+          effect.op != .halveBasePowerRoundedUp || (paidPlay && !isProxy)
         | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
         | .nextAttackWithCost .charge => info.chargedForPlay
         | .nextAttackWithCost .boost => !info.boostBanishedForPlay.isEmpty
@@ -2780,6 +2781,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, remaining)
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining)
         | .suppressPhantasm =>
+          (layer, { effect with target := .playTrackedCard layerId } :: rest)
+        | .halveBasePowerRoundedUp =>
           (layer, { effect with target := .playTrackedCard layerId } :: rest)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
@@ -6144,6 +6147,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .player player, .disableEquipmentActivations =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .disableEquipmentActivations, false)
+      | .player player, .denyAttackKeyword keyword =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .denyAttackKeyword keyword, true)
+      | .firstAttackActionNextTurn player, .halveBasePowerRoundedUp =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .nextAttackBy affected, .halveBasePowerRoundedUp, true)
       | .firstAttackNextTurn player, .addPower delta =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .nextAttackBy affected, .addPower (evalNumExpr s ctrl env delta (some src)), true)
@@ -6184,6 +6193,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
       | .extraBowInstantActivation => some .extraBowInstantActivation
+      | .extraBowActivations count => some (.extraBowActivations count)
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
       | .cantReceiveOpposingTokens => some .cantReceiveOpposingTokens
       | .onlyPlayFromArsenal =>
@@ -6314,6 +6324,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
+        | .obj (.slot 0), .extraBowActivations _ =>
+          (weaponTarget.map EffectTarget.obj).getD (.objects [])
+        | .obj (.declared id), .extraBowActivations _ => .obj id
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)

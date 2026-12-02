@@ -53,7 +53,7 @@ structure ActivationPayment where
   destroySource : Bool
   /-- Whether a successful payment counts toward a per-turn limit. -/
   tracksTurnUsage : Bool
-  /-- Grant timestamp and original index for an extra instant-speed bow activation. -/
+  /-- Grant timestamp and original ability index for an additional bow activation. -/
   extraBowUse : Option (Nat × Nat) := none
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
@@ -1759,6 +1759,11 @@ def ownedEndPhaseKeywordLosses (s : GameState) (owner : PlayerId) : List Keyword
           | _ => none
       | _, _ => []
 
+/-- Whether an active player restriction removes and prohibits this keyword on their attacks. -/
+def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .player p && effect.op == .denyAttackKeyword keyword && !effect.waitsForNextTurn
+
 /-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
 def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
   match s.obj? id, s.declaredCardDefOf? id with
@@ -1799,6 +1804,9 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords
         else chars.keywords.filter (!lost.contains ·) }
+    let chars := if s.combat.any (fun chain => chain.links.any (·.attack == some id)) then
+        { chars with keywords := chars.keywords.filter (!s.attackKeywordDenied chars.controller ·) }
+      else chars
     if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars

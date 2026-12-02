@@ -696,10 +696,13 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
     simp only [GameState.ownedEndPhaseKeywordLosses, h.phase, h.banishedSixPowerThisTurn,
       h.visibleZones (.player owner .hero) rfl, hobj, h.copiableObjectFace_eq, h.activeEffects]
+  have hdenied : s1.attackKeywordDenied = s2.attackKeywordDenied := by
+    funext player keyword
+    simp only [GameState.attackKeywordDenied, h.activeEffects]
   unfold GameState.characteristics
   rw [hmaterial, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost]
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -808,7 +811,8 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
     simp only [linkPitchConditionalKeyword, h.activeAttackPrintedAbilities_eq, hpower]
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   rw [hmods, hboost, hpitch, hchars]
-  simp only [linkGrantsKeywordAboveBase, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower]
+  simp only [linkGrantsKeywordAboveBase, linkAttackKeywordDenied, GameState.attackKeywordDenied,
+    h.activeEffects, hchars, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower] <;> rfl
 
 private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) :
@@ -874,8 +878,10 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.linkHasKeyword_eq_of_ne_goAgain link .dominate (by decide)
   have hdefense (link : ChainLink) (origin : ZoneKind) :
       linkForbidsDefenseReactions s1 link origin = linkForbidsDefenseReactions s2 link origin := by
-    unfold linkForbidsDefenseReactions
-    rw [h.activeAttackPrintedAbilities_eq]
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [linkForbidsDefenseReactions, h.activeAttackPrintedAbilities_eq,
+      arenaForbidsDefenseReactions, hobj, hface, h.characteristics_eq, h.arenaContents_eq]
   have hweapon (card : CardDef) : cardWeaponTargetChoices s1 p card = cardWeaponTargetChoices s2 p card := by
     have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have hface (id : ObjId) : s1.objectFace? id = s2.objectFace? id := (h.cardDef_face id).2

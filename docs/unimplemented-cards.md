@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,074 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,066 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -49,14 +49,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_075_B` | EVR075 | T-Bone | `todo` |
 | `EVR_085` | EVR085 | Genis Wotchuneed | `todo` |
 | `EVR_086` | EVR086 | Silver Palms | `todo` |
-| `EVR_087` | EVR087 | Dreadbore | `todo` |
-| `EVR_089_B` | EVR089 | Tri-shot | `todo` |
-| `EVR_094_R` | EVR094 | Fatigue Shot | `todo` |
-| `EVR_095_Y` | EVR095 | Fatigue Shot | `todo` |
-| `EVR_096_B` | EVR096 | Fatigue Shot | `todo` |
-| `EVR_097_R` | EVR097 | Timidity Point | `todo` |
-| `EVR_098_Y` | EVR098 | Timidity Point | `todo` |
-| `EVR_099_B` | EVR099 | Timidity Point | `todo` |
 | `EVR_104_R` | EVR104 | Runic Reclamation | `todo` |
 | `EVR_105_R` | EVR105 | Swarming Gloomveil | `todo` |
 | `EVR_106_R` | EVR106 | Revel in Runeblood | `todo` |

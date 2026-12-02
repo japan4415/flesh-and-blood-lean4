@@ -389,9 +389,26 @@ def canActivateDefenseReaction (s : GameState) (p : PlayerId) : Bool :=
   s.combat.any fun chain =>
     chain.step == .reaction && chain.activeLink?.any (fun link => link.targetsHero && link.defender == p)
 
+/-- Active arena cards may grant matching attacks a defense-reaction restriction (CR 6.2.3). -/
+def arenaForbidsDefenseReactions (s : GameState) (attack : ObjId) (origin : ZoneKind) : Bool :=
+  ((s.obj? attack).any fun object => object.kind.isCard && !object.faceDown) &&
+  (s.characteristics attack).any fun chars =>
+    !chars.abilitiesLost && ((activationArenaZones s).flatMap s.zone).any fun source =>
+      (s.obj? source).any (!·.faceDown) &&
+        ((s.objectFace? source).map (·.abilities)).any (fun abilities =>
+          abilities.any fun
+            | .static_ none (.allAttacks filter) (.forbidDefenseReactionsFrom zone) =>
+              (if zone == .hand then origin == .hand else origin == .arsenal) &&
+                (s.objectFace? attack).any (fun face => cardFaceMatches filter
+                  { face with types := chars.types, subtypes := chars.subtypes, supertypes := chars.supertypes
+                              power := chars.basePower, cost := chars.baseCost, keywords := chars.keywords })
+            | _ => false) &&
+        (s.characteristics source).any (fun arena => arena.controller == chars.controller && !arena.abilitiesLost)
+
 /-- Whether a card play from this zone is prohibited by this attack's defense-reaction restrictions. -/
 def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) (origin : ZoneKind) : Bool :=
   let printed := (link.attack.map (activeAttackPrintedAbilities s)).getD []
+  link.attack.any (fun attack => arenaForbidsDefenseReactions s attack origin) ||
   (printed ++ link.grantedAbilities).any fun
     | .static_ none .self_ .forbidDefenseReactionsOnAttack => true
     | .static_ (some .playedFromBanished) .self_ .forbidDefenseReactionsOnAttack => link.playedFromBanished
@@ -2181,6 +2198,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .grant (.playerActionsAndAttacks (.seated p)) mod dur
   | .grant (.firstAttackNextTurn .defendingHero) mod dur =>
     .grant (.firstAttackNextTurn (.seated p)) mod dur
+  | .grant (.firstAttackActionNextTurn .defendingHero) mod dur =>
+    .grant (.firstAttackActionNextTurn (.seated p)) mod dur
   | .grant (.firstActionNextTurn .defendingHero) mod dur =>
     .grant (.firstActionNextTurn (.seated p)) mod dur
   | .unlessPayResources .defendingHero amount declined =>
@@ -3830,21 +3849,34 @@ def printedAndGrantedActivations (s : GameState) (target : ObjId) : List Ability
         | _ => none)
   | _, _ => printed
 
+/-- One offered ability indexed against either an individual-use or a shared-use bow grant. -/
+structure BowActivationGrant where
+  /-- Effect identifier for usage accounting. -/
+  id : Nat
+  /-- Index used by the original ability's native activation limit. -/
+  abilityIndex : Nat
+  /-- Player permitted to use this grant. -/
+  controller : PlayerId
+  /-- Shared uses at original timing, or none for an individual instant-speed use. -/
+  sharedLimit : Option Nat := none
+
 /-- Index printed abilities followed by separate uses granted by each live bow effect (CR 5.2.3). -/
 def activationOptions (s : GameState) (source : ObjId) :
-    List (Ability × Option (Nat × Nat × PlayerId)) :=
+    List (Ability × Option BowActivationGrant) :=
   let base := printedAndGrantedActivations s source
+  let copies (grant : ContinuousEffect) (controller : PlayerId) (sharedLimit : Option Nat) :=
+    base.zipIdx.filterMap fun (ability, index) =>
+      match ability with
+      | .activated .. => some (ability, some { id := grant.id, abilityIndex := index, controller, sharedLimit })
+      | _ => none
   let added := if (s.characteristics source).any (·.subtypes.contains .bow) then
     s.activeEffects.flatMap fun grant =>
-      match grant.target with
-      | .player player =>
-        if grant.op == .extraBowInstantActivation && !grant.waitsForNextTurn then
-          base.zipIdx.filterMap fun (ability, index) =>
-            match ability with
-            | .activated .. => some (ability, some (grant.id, index, player))
-            | _ => none
-        else []
-      | _ => []
+      if grant.waitsForNextTurn then [] else
+      match grant.target, grant.op with
+      | .player player, .extraBowInstantActivation => copies grant player none
+      | .obj id, .extraBowActivations count =>
+        if id == source then copies grant grant.controller (some count) else []
+      | _, _ => []
     else []
   base.map (·, none) ++ added
 
@@ -3860,13 +3892,22 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let chars ← s.characteristics source
     let (ability, extraUse) ← (activationOptions s source)[index]?
     let .activated nativeSpeed once assets allCosts condition goAgain effect := ability | none
-    let speed := if extraUse.isSome then ActivationSpeed.instant else nativeSpeed
-    let cost := if extraUse.isSome then { assets with actionPoints := 0 } else assets
-    let availableGrant := extraUse.all fun (grant, abilityIndex, player) =>
-      player == p && chars.controller == p && !(s.extraBowActivationsUsed.contains (source, grant, abilityIndex))
+    let instant := extraUse.any (·.sharedLimit.isNone)
+    let speed := if instant then ActivationSpeed.instant else nativeSpeed
+    let cost := if instant then { assets with actionPoints := 0 } else assets
+    let nativeIndex := (extraUse.map (·.abilityIndex)).getD index
     let stated := (s.objectFace? source).bind fun face =>
-      (face.activationLimits.find? (·.1 == index)).map Prod.snd
-    let limit := if extraUse.isSome then none else stated.or (if once then some 1 else none)
+      (face.activationLimits.find? (·.1 == nativeIndex)).map Prod.snd
+    let nativeLimit := stated.or (if once then some 1 else none)
+    let nativeExhausted := nativeLimit.any fun maximum => maximum ≤ s.activatedThisTurn.count (source, nativeIndex)
+    let availableGrant := extraUse.all fun grant =>
+      grant.controller == p && chars.controller == p &&
+      match grant.sharedLimit with
+      | none => !(s.extraBowActivationsUsed.contains (source, grant.id, grant.abilityIndex))
+      | some maximum =>
+        nativeExhausted && s.extraBowActivationsUsed.countP (fun (id, recorded, _) =>
+          id == source && recorded == grant.id) < maximum
+    let limit := if extraUse.isSome then none else nativeLimit
     if (origin == .player p .banished) != (condition == some .sourceInBanished) then none else
     let isTap (entry : ExtraCostSpec) : Bool :=
       entry.cost == .tapSource || entry.cost == .tapHero
@@ -3976,7 +4017,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, limit.isSome, extraUse.map (fun (grant, index, _) => (grant, index)),
+    some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
       discardHandCost, banishSoulCost))
