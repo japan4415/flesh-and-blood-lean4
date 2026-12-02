@@ -192,6 +192,10 @@ inductive Trigger where
   /-- A controlled arena object matching any filter was destroyed. Optionally move the
   same card from its destination into soul when the trigger resolves. -/
   | onControlledDestroyed (filters : List CardFilter) (toSoul : Option CardFilter := none)
+  /-- The first destruction this turn of a matching arena card the source's controller controls. -/
+  | onFirstControlledDestroyed (filter : CardFilter)
+  /-- This is defending a live attack of at least the specified power without the named supertype. -/
+  | onDefendingAttackAtLeast (minimum : Nat) (excluded : Supertype)
   /-- When a weapon attack you control hits (Dorinthea, Refraction Bolters). -/
   | onWeaponAttackHit
   /-- When you play an attack action card or activate a weapon attack (Quicken). -/
@@ -1001,6 +1005,8 @@ inductive ContinuousMod where
   | addPower (delta : NumExpr)
   /-- Modify defense `{d}` by `delta`. -/
   | addDefense (delta : NumExpr)
+  /-- Set base defense, before defense counters and modifiers (CR 6.3.2g). -/
+  | setBaseDefense (value : Int)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
   /-- Change the power of matching cards while they defend this attack. -/

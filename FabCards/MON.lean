@@ -79,6 +79,24 @@ def MON_013_Y : CardDef :=
       body := .prim (.loseLife .defendingHero (.const 1)) },
     .static_ none (.allAttacks attacks) (.grantKeyword .goAgain) ] with status := .full }
 
+/-- Mark of the Beast replaces an entry into its controller's graveyard with banishment. -/
+def MON_124_Y : CardDef :=
+  { WTR.draftCard MON_124_Y_meta [
+    .replacement .standard (.selfWouldGoToGraveyard .any)
+      { body := .prim (.banish .self_ false) } ] with status := .full }
+
+/-- Phantasmal Footsteps offers action points and temporary defense, and can break at chain close. -/
+def MON_089 : CardDef :=
+  let illusionist := Supertype.class_ .illusionist
+  let attack := { CardFilter.attackAction with supertypes := [illusionist] }
+  { WTR.draftCard MON_089_meta [
+    .triggered (.onFirstControlledDestroyed attack) false none none {
+      body := .mayPayResources .controller 1 (.prim (.gainAP .controller (.const 1))) },
+    .triggered .onDefend false none none {
+      body := .mayPayResources .controller 1 (.grant .self_ (.setBaseDefense 1) .thisTurn) },
+    .triggered (.onDefendingAttackAtLeast 6 illusionist) false none none {
+      body := .onCombatClose (.prim (.destroy .self_)) } ] with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -1560,7 +1578,7 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_000, MON_001, MON_002, MON_012_Y, MON_013_Y, MON_029, MON_030, MON_033_Y, MON_035_Y,
+  MON_000, MON_001, MON_002, MON_012_Y, MON_013_Y, MON_029, MON_030, MON_033_Y, MON_035_Y, MON_089, MON_124_Y,
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,

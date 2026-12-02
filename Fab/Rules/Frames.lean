@@ -1491,10 +1491,14 @@ def collectCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
 
 /-- Collect relevant abilities on installed arena objects under the player's control (CR 1.7.4, 3.0.14b). -/
 def installedCardTriggers (s : GameState) (p : PlayerId) (matchesEvent : Trigger → Bool)
-    (matchesOrdinal : Option Nat → Bool := Option.isNone) (includeAttackingAuras : Bool := false) :
+    (matchesOrdinal : Option Nat → Bool := Option.isNone) (includeAttackingAuras : Bool := false)
+    (includeDefendingEquipment : Bool := false) :
     List (PendingTrigger × Bool) :=
   let installed := (installedArenaZones s).flatMap s.zone
   let sources := if includeAttackingAuras then installed ++ installedAurasOnChain s else installed
+  let sources := if includeDefendingEquipment then sources ++ (s.zone .combatChain).filter (fun id =>
+      (s.characteristics id).any (·.types.contains .equipment))
+    else sources
   sources.flatMap fun source =>
     if (s.characteristics source).any (fun c => c.controller == p && !c.abilitiesLost) &&
         (s.obj? source).any (fun obj => !obj.faceDown) then
@@ -1677,26 +1681,39 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
             ({ pending with effect }, once)
       | _, _ => []
 
+/-- Read the destroyed object's public characteristics immediately before destruction. -/
+def destroyedArenaCard? (before : GameState) (event : Event) : Option (PlayerId × CardFace) := do
+  let .destroyed destroyed := event | none
+  let object ← before.obj? destroyed
+  let live ← before.characteristics destroyed
+  let face ← before.objectFace? destroyed
+  if object.faceDown || !(before.locate destroyed).any Zone.isArena then none else
+  some (live.controller, { face with
+    name := live.name, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
+    keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost })
+
+/-- Keep destruction history even when no ability was functioning when a card was destroyed. -/
+def destructionHistory (before after : GameState) (events : List Event) : List (PlayerId × CardFace) :=
+  events.filterMap (destroyedArenaCard? before) ++ after.destroyedCardsThisTurn
+
 /-- Collect arena observers of a destruction, using the destroyed object's last known
 characteristics and its new object ID if it moved to a graveyard (CR 6.6.5). -/
 def controlledDestructionTriggers (before after : GameState) (events : List Event) (event : Event) :
     List (PendingTrigger × Bool) := Id.run do
   let .destroyed destroyed := event | return []
-  let some object := before.obj? destroyed | return []
-  let some live := before.characteristics destroyed | return []
-  let some face := before.objectFace? destroyed | return []
-  if object.faceDown || !(before.locate destroyed).any Zone.isArena then return []
-  let effective := { face with
-    name := live.name, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
-    keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost }
-  let moved := if !object.kind.isCard || live.types.contains .token then none else do
+  let some (controller, effective) := destroyedArenaCard? before event | return []
+  let moved := if !(before.obj? destroyed).any (·.kind.isCard) || effective.hasType .token then none else do
     let id ← events.findSome? fun
       | .moved old id _ (.player _ .graveyard) => if old == destroyed then some id else none
       | _ => none
     if (after.obj? id).any (!·.faceDown) then some id else none
-  let observing := installedCardTriggers before live.controller (fun
+  let previous := destructionHistory before before (events.takeWhile (· != event))
+  let observing := installedCardTriggers before controller (fun
     | .onControlledDestroyed filters _ => filters.any (cardFaceMatches · effective)
-    | _ => false) (includeAttackingAuras := true)
+    | .onFirstControlledDestroyed filter =>
+      cardFaceMatches filter effective &&
+        !previous.any (fun (owner, card) => owner == controller && cardFaceMatches filter card)
+    | _ => false) (includeAttackingAuras := true) (includeDefendingEquipment := true)
   return observing.map fun (pending, once) =>
     let recovery : Option Effect := do
       let id ← moved
@@ -1748,9 +1765,9 @@ def mirageDefenders (s : GameState) (chain : CombatChain) : List ObjId :=
     if defenders.isEmpty || s.linkHasSupertype link (.class_ .illusionist) || linkAttackPower s link < 6
     then [] else defenders).eraseDups
 
-/-- State-based attack triggers that are currently satisfied (CR 6.6.5c). -/
+/-- State-based combat triggers that are currently satisfied (CR 6.6.5c). -/
 def defendedThresholdTriggers (s : GameState) (chain : CombatChain) : List (PendingTrigger × Bool) :=
-  chain.links.flatMap fun link =>
+  let attackers := chain.links.flatMap fun link =>
     match link.attackSource.or link.attack with
     | none => []
     | some source =>
@@ -1771,6 +1788,20 @@ def defendedThresholdTriggers (s : GameState) (chain : CombatChain) : List (Pend
                 cond.all (evalCondition s chars.controller source link.playedFromArsenal)
             | _ => false
       | none => []
+  let defenders := if chain.step == .close then [] else chain.links.flatMap fun link =>
+    if !linkAttackExists s link then [] else link.defending.flatMap fun source =>
+      if !(s.zone .combatChain).contains source || (s.obj? source).any (·.faceDown) then [] else
+      match s.characteristics source, s.objectFace? source with
+      | some chars, some face =>
+        if chars.abilitiesLost then [] else
+        matchingCardTriggers s source chars.controller false face.abilities fun event condition =>
+          match event with
+          | .onDefendingAttackAtLeast minimum excluded =>
+            !s.linkHasSupertype link excluded && minimum ≤ linkAttackPower s link &&
+              condition.all (evalCondition s chars.controller source false)
+          | _ => false
+      | _, _ => []
+  attackers ++ defenders
 
 /-- Queue newly satisfied combat conditions before the next priority window (CR 6.6.5c). -/
 def queueCombatStateTriggers (s : GameState) : GameState :=
@@ -1918,6 +1949,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
       banishedEntryPowerTriggers before after event))
   { after with
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
+    destroyedCardsThisTurn := destructionHistory before after events
     banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
     destroyedDiseaseNamesThisTurn := names
     triggeredThisTurn := queued.triggeredThisTurn
@@ -2230,6 +2262,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     combat := combatWithDepartingAttackGoAgain prior s events
     banishedSixPowerThisTurn := recordBanishedEntryPowers prior s events
     itemsDestroyedThisTurn := itemDestructions
+    destroyedCardsThisTurn := destructionHistory prior s events
     discardedSixPowerThisTurn := history
     auraActivityThisTurn := auraActivity
     tokensCreatedThisTurn := creations }
@@ -2298,6 +2331,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     combat := queued.combat
     banishedSixPowerThisTurn := observed.banishedSixPowerThisTurn
     itemsDestroyedThisTurn := itemDestructions
+    destroyedCardsThisTurn := observed.destroyedCardsThisTurn
     discardedSixPowerThisTurn := history
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := auraActivity
@@ -2556,6 +2590,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           nextTimestamp := queued.nextTimestamp
           triggeredThisTurn := queued.triggeredThisTurn
           itemsDestroyedThisTurn := queued.itemsDestroyedThisTurn
+          destroyedCardsThisTurn := queued.destroyedCardsThisTurn
           destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
           pending := if settled.result.isSome then [] else rest }
     (finished, events)
@@ -5671,6 +5706,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       banishedSixPowerThisTurn := []
       discardedSixPowerThisTurn := []
       itemsDestroyedThisTurn := []
+      destroyedCardsThisTurn := []
       intimidatedOpponentsThisTurn := []
       pitchedCardFacesThisTurn := []
       beatenChestThisTurn := []

@@ -439,7 +439,7 @@ theorem gspStep_measure_lt {s s' : GameState} (hwf : s.WF) (h : gspStep s = some
               have hchoice := graveyardRuleDestination s id o.owner .top false o ho
               have hnon : dst.isArena = false := by
                 rw [hdst, hchoice.1]
-                rcases hchoice.2 with hdest | hdest | hdest <;> simp [hdest, Zone.isArena, ZoneKind.isArena]
+                rcases hchoice.2 with hdest | hdest | hdest | hdest <;> simp [hdest, Zone.isArena, ZoneKind.isArena]
               have hp_ne (zone : Zone) (eligible : zone ∈ permanentGspZones s.playerCount) : zone ≠ dst := by
                 intro same
                 have live := permanentGspZone_isArena eligible
@@ -673,7 +673,7 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
                   rw [same] at live
                   change destination.isArena = true at live
                   simp [privateZone] at live
-                rcases hchoice.2 with hdst | hdst | hdst
+                rcases hchoice.2 with hdst | hdst | hdst | hdst
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .graveyard
                   have hne := different .graveyard rfl
@@ -685,6 +685,10 @@ theorem settled_of_gspStep_none {s : GameState} (hwf : s.WF)
                 · rw [hdst]
                   have hvalid := Zone.valid_player (hown_seated id o ho) .outside
                   have hne := different .outside rfl
+                  simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
+                · rw [hdst]
+                  have hvalid := Zone.valid_player (hown_seated id o ho) .banished
+                  have hne := different .banished rfl
                   simp [hne, hvalid, Zone.crosses, Zone.isArena, ZoneKind.isArena]
               cases hm : moveRuleObj s id (.player o.owner .graveyard) .top false with
               | none => rw [hm] at hmove_some; simp at hmove_some

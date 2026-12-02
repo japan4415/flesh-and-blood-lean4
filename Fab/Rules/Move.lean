@@ -169,6 +169,16 @@ def replacesGraveyardWithDeckBottom (s : GameState) (id : ObjId) : Bool :=
   hasReplacement && (s.obj? id).any fun obj =>
     (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)
 
+/-- The card replaces entering its controller's graveyard with face-up banishment (CR 3.0.7b). -/
+def replacesGraveyardWithBanishment (s : GameState) (id : ObjId) : Bool :=
+  let hasReplacement := (s.objectFace? id).any fun face =>
+    face.abilities.any fun
+      | .replacement .standard (.selfWouldGoToGraveyard .any)
+          { body := .prim (.banish .self_ false), .. } => true
+      | _ => false
+  hasReplacement && (s.obj? id).any fun obj =>
+    (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)
+
 /-- Ephemeral cards replace a graveyard move. An Incarnate Ally replaces leaving the arena
 instead of dying (CR 8.3.21, 8.3.46). -/
 def replacesMoveWithRemoval (s : GameState) (id : ObjId) (dst : Zone) : Bool :=
@@ -192,6 +202,8 @@ def ruleMoveParameters (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos) (fd
       | .player _ .graveyard =>
         if s.locate id != some proposed && replacesGraveyardWithDeckBottom s id then
           (.player owner .deck, .bottom, true)
+        else if s.locate id != some proposed && replacesGraveyardWithBanishment s id then
+          (.player owner .banished, .top, false)
         else (proposed, pos, fd)
       | _ => (proposed, pos, fd)
   else (proposed, pos, fd)
@@ -219,21 +231,30 @@ def ruleMoveEvents (s : GameState) (id id' : ObjId) (src dst : Zone) : List Even
   let actual := (ruleMoveParameters s id dst .top false).1
   let normalized := ((s.obj? id).map fun obj => Zone.normalize obj.owner actual).getD actual
   let reveal := match dst, actual with
-    | .player _ .graveyard, .player _ .deck | _, .player _ .outside => replacementPublicEvent s id src
+    | .player _ .graveyard, .player _ .deck | .player _ .graveyard, .player _ .banished
+    | _, .player _ .outside => replacementPublicEvent s id src
     | _, _ => []
-  reveal ++ [.moved id id' src normalized]
+  let banished := match dst, normalized with
+    | .player _ .graveyard, .player owner .banished => [Event.banished owner id' false (some owner)]
+    | _, _ => []
+  reveal ++ [.moved id id' src normalized] ++ banished
 
 /-- Clearing a card still goes to a non-arena zone, regardless of a graveyard replacement. -/
 theorem graveyardRuleDestination (s : GameState) (id : ObjId) (p : PlayerId) (pos : Pos) (fd : Bool)
     (o : Object) (ho : s.obj? id = some o) :
     let dst := (ruleMoveParameters s id (.player p .graveyard) pos fd).1
     Zone.normalize o.owner dst = dst ∧
-      (dst = .player o.owner .graveyard ∨ dst = .player o.owner .deck ∨ dst = .player o.owner .outside) := by
+      (dst = .player o.owner .graveyard ∨ dst = .player o.owner .deck ∨
+        dst = .player o.owner .outside ∨ dst = .player o.owner .banished) := by
   let graveyard := Zone.player o.owner .graveyard
   by_cases removed : replacesMoveWithRemoval s id graveyard = true
   · simp [ruleMoveParameters, ho, graveyard, removed, Zone.normalize, ZoneKind.isArena]
-  · by_cases redirected : s.locate id ≠ some graveyard ∧ replacesGraveyardWithDeckBottom s id = true
-    <;> simp [ruleMoveParameters, ho, graveyard, removed, redirected, Zone.normalize, ZoneKind.isArena]
+  · by_cases deck : s.locate id ≠ some graveyard ∧ replacesGraveyardWithDeckBottom s id = true
+    · simp [ruleMoveParameters, ho, graveyard, removed, deck, Zone.normalize, ZoneKind.isArena]
+    · by_cases banished : s.locate id ≠ some graveyard ∧ replacesGraveyardWithBanishment s id = true
+      · have noDeck : replacesGraveyardWithDeckBottom s id ≠ true := fun h => deck ⟨banished.1, h⟩
+        simp [ruleMoveParameters, ho, graveyard, removed, banished, noDeck, Zone.normalize, ZoneKind.isArena]
+      · simp [ruleMoveParameters, ho, graveyard, removed, deck, banished, Zone.normalize, ZoneKind.isArena]
 
 /-- Everything outside zones, objects, counters, pools, hero life, and zone entry history
 is unchanged (config, cards, turn, active, and future metadata fields). -/

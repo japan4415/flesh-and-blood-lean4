@@ -170,6 +170,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     (hown : o.owner.n < s.playerCount)
     (hbb : c.front.keywords.contains .bladeBreak = true)
     (hnoReplacement : replacesGraveyardWithDeckBottom s id = false)
+    (hnoBanishment : replacesGraveyardWithBanishment s id = false)
     (hnoRemoval : replacesMoveWithRemoval s id (.player o.owner .graveyard) = false) :
     let (s', _) := applyEquipmentWear s id
     (s'.zone (.player o.owner .graveyard)).length = (s.zone (.player o.owner .graveyard)).length + 1 := by
@@ -198,7 +199,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
   subst destination
   have hmove : moveRuleObj s id (.player o.owner .graveyard) .top false =
       moveObj s id (.player o.owner .graveyard) .top false := by
-    simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement, hnoRemoval]
+    simp [moveRuleObj, ruleMoveParameters, ho, hnoReplacement, hnoBanishment, hnoRemoval]
   rw [hmove, hm]
   change (moved.zone (.player o.owner .graveyard)).length = _
   simpa only [Pos.insert, List.length_cons] using congrArg List.length spec.zone_dst
