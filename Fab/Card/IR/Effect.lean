@@ -815,6 +815,10 @@ inductive Prim where
   | freezeChosenObject (id : ObjId)
   /-- Choose one hero and optionally freeze one arsenal card and one Ally of theirs. -/
   | chooseHeroToFreeze
+  /-- During resolution, choose and destroy one frozen card in the specified hero's arsenal. -/
+  | destroyFrozenArsenal (player : PlayerRef)
+  /-- Destroy the declared living target if it is still a frozen Ally. -/
+  | destroyFrozenAlly (target : ObjRef)
   /-- Each other living hero puts a matching graveyard card on the bottom of their deck. -/
   | bottomGraveyardCardForEachOtherHero (filter : CardFilter)
   /-- Order live targets of this play on top of the controller's deck. -/
@@ -1516,6 +1520,8 @@ where
     if index == slot then some (.gainLife (.seated hero) amount) else none
   | .draw (.ownerOfSlot index) amount =>
     if index == slot then some (.draw (.seated hero) amount) else none
+  | .destroyFrozenArsenal (.ownerOfSlot index) =>
+    if index == slot then some (.destroyFrozenArsenal (.seated hero)) else none
   | .freezeHeroAndEquipment (.ownerOfSlot index) =>
     if index == slot then some (.freezeHeroAndEquipment (.seated hero)) else none
   | .freezeChosenCard (.ownerOfSlot index) choices mayDecline =>
@@ -1528,11 +1534,15 @@ where
   | .createToken (.ownerOfSlot index) token count =>
     if index != slot then none else
     some (.createToken (.seated hero) token count)
+  | .createTokenAmount (.ownerOfSlot index) token amount =>
+    if index == slot then some (.createTokenAmount (.seated hero) token amount) else none
   | .dealDamage kind (.ownerOfSlot index) amount =>
     if index != slot then none else
     let amount := match amount with
       | .arcaneDamageDealtTo (.ownerOfSlot i) =>
         .arcaneDamageDealtTo (if i == slot then .seated hero else .ownerOfSlot i)
+      | .controlledCardCountPlus (.ownerOfSlot i) filters includeFrozen base =>
+        .controlledCardCountPlus (if i == slot then .seated hero else .ownerOfSlot i) filters includeFrozen base
       | other => other
     some (.dealDamage kind (.seated hero) amount)
   | .revealActionPairsForArcane (.ownerOfSlot index) offset =>

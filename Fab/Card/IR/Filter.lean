@@ -328,6 +328,9 @@ inductive NumExpr where
   | controlledEquipment (player : PlayerRef)
   /-- Count matching cards in a zone and add a printed constant to that count. -/
   | zoneCountPlus (player : PlayerRef) (zone : ZoneRef) (filter : CardFilter) (base : Int)
+  /-- Count distinct controlled cards matching any filter or, when included, frozen. -/
+  | controlledCardCountPlus (player : PlayerRef) (filters : List CardFilter)
+      (includeFrozen : Bool) (base : Int)
   /-- Subtract the number of face-up banished cards with this keyword from the base value. -/
   | subtractBanishedWithKeyword (base : Int) (keyword : KeywordInst)
   /-- Count matching cards across all graveyards and add a printed constant. -/

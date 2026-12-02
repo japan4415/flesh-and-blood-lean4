@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,866 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,861 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -74,14 +74,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_091_R` | UPR091 | Rise Up | `todo` |
 | `UPR_094_R` | UPR094 | Burn Away | `todo` |
 | `UPR_099_R` | UPR099 | Searing Touch | `todo` |
-| `UPR_105_R` | UPR105 | Freezing Point | `todo` |
 | `UPR_106_R` | UPR106 | Sigil of Permafrost | `todo` |
 | `UPR_107_Y` | UPR107 | Sigil of Permafrost | `todo` |
 | `UPR_108_B` | UPR108 | Sigil of Permafrost | `todo` |
-| `UPR_109_B` | UPR109 | Ice Eternal | `todo` |
-| `UPR_110_R` | UPR110 | Succumb to Winter | `todo` |
-| `UPR_111_Y` | UPR111 | Succumb to Winter | `todo` |
-| `UPR_112_B` | UPR112 | Succumb to Winter | `todo` |
 | `UPR_116_R` | UPR116 | Brain Freeze | `todo` |
 | `UPR_117_Y` | UPR117 | Brain Freeze | `todo` |
 | `UPR_118_B` | UPR118 | Brain Freeze | `todo` |

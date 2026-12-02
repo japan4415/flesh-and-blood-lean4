@@ -1142,7 +1142,9 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
   let info := s.layerMeta.getD layerId.n { controller := p }
   let discount := info.banishedResourceDiscount
   let printedLimit := card.bind fun c =>
-    if c.front.xCostFactor > 0 then some (printedXLimit s p c discount info.fromBanished) else none
+    if c.front.xCostFactor > 0 && info.variableResources.isNone then
+      some (printedXLimit s p c discount info.fromBanished)
+    else none
   let boostOffers := min ((face.map (·.keywords.count .boost)).getD 0) (s.zone (.player p .deck)).length
   let permanentAlternatives := ((playEffect.map (·.permanentsInsteadOfResources)).getD []).filter
     fun (filter, count) => decide (0 < count ∧ count ≤ (permanentDestructionChoices s p filter).length)
@@ -1274,6 +1276,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
       | none => .prim (.dealDamageToLiving kind (.declared target) amount))
+  | .prim (.destroyFrozenAlly (.slot 0)) =>
+    some (if hero.isSome then .nop else .prim (.destroyFrozenAlly (.declared target)))
   | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
     match hero with
     | none => bindLivingCardTarget target none no
@@ -5549,9 +5553,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
               info.banishedResourceDiscount (fromBanished := info.fromBanished) with
             actionPoints := cost.actionPoints }
         | _, _ => cost
-      some ({ s with
-        layerMeta := s.layerMeta.insert layerId.n { info with variableResources := amount }
-        pending := .playPayCost p layerId fromArsenal modeIdx total :: rest }, [])
+      let chosen := { s with
+        layerMeta := s.layerMeta.insert layerId.n { info with variableResources := amount } }
+      let next := if optional then .playPayCost p layerId fromArsenal modeIdx total
+        else cardPaymentFrame chosen p layerId fromArsenal modeIdx total
+      some ({ chosen with pending := next :: rest }, [])
     else none
   | .chooseVariableResources p _ _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none

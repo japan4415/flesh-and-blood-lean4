@@ -98,6 +98,45 @@ def UPR_104_R : CardDef :=
   { iceFusionWithHeroDamageReward UPR_104_R_meta 3
       (.prim (.freezeHeroAndEquipment (.ownerOfSlot 0))) with status := .full }
 
+/-- Freezing Point counts the target's Frostbites, Ice afflictions, and frozen cards on resolution. -/
+def UPR_105_R : CardDef :=
+  let hero := PlayerRef.ownerOfSlot 0
+  let frostbite : CardFilter := { nameIn := ["Frostbite"], types := [.token] }
+  let iceAffliction : CardFilter := { supertypes := [.talent .ice], subtypes := [.affliction] }
+  let ordinary := Effect.prim (.dealDamage .arcane hero (.const 5))
+  let fused := Effect.prim (.dealDamage .arcane hero
+    (.controlledCardCountPlus hero [frostbite, iceAffliction] true 5))
+  { ELE.singleTalentFusion UPR_105_R_meta .ice [] (.ifThen (.fusedWith .ice) fused ordinary)
+      [{ kind := .hero }] with status := .full }
+
+/-- Ice Eternal creates X Frostbites and, when fused, counts all those now controlled by its target. -/
+def UPR_109_B : CardDef :=
+  let hero := PlayerRef.ownerOfSlot 0
+  let frostbite : CardFilter := { nameIn := ["Frostbite"], types := [.token] }
+  { ELE.singleTalentFusion UPR_109_B_meta .ice [] (.seqL [
+      .prim (.createTokenAmount hero ELE.ELE_111.id .xValue),
+      .ifThen (.fusedWith .ice)
+        (.prim (.dealDamage .arcane hero (.controlledCardCountPlus hero [frostbite] false 0))) .nop ])
+      [{ kind := .hero }] with status := .full }
+
+/-- Fused Succumb to Winter can destroy its target even when the arcane damage was fully prevented. -/
+def succumbToWinter (base : CardDef) (amount : Nat) : CardDef :=
+  ELE.singleTalentFusion base .ice [] (.seqL [
+    .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)),
+    .ifThen (.fusedWith .ice)
+      (.ifThen (.heroInGame (.ownerOfSlot 0))
+        (.prim (.destroyFrozenArsenal (.ownerOfSlot 0))) (.prim (.destroyFrozenAlly (.slot 0)))) .nop ])
+    [{ kind := .livingCard }]
+
+/-- Succumb to Winter, red. -/
+def UPR_110_R : CardDef := { succumbToWinter UPR_110_R_meta 5 with status := .full }
+
+/-- Succumb to Winter, yellow. -/
+def UPR_111_Y : CardDef := { succumbToWinter UPR_111_Y_meta 4 with status := .full }
+
+/-- Succumb to Winter, blue. -/
+def UPR_112_B : CardDef := { succumbToWinter UPR_112_B_meta 3 with status := .full }
+
 /-- Fused Icebind freezes an arsenal card after damaging its hero. -/
 def icebind (base : CardDef) (amount : Nat) : CardDef :=
   iceFusionWithHeroDamageReward base amount (.prim (.freezeChosenCard (.ownerOfSlot 0) .arsenal))
@@ -709,7 +748,8 @@ def UPR_100_R : CardDef :=
 def overrides : List CardDef :=
   [
   UPR_102,
-  UPR_104_R, UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
+  UPR_104_R, UPR_105_R, UPR_109_B, UPR_110_R, UPR_111_Y, UPR_112_B,
+  UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
   UPR_113_R, UPR_114_Y, UPR_115_B, UPR_122_R, UPR_123_Y, UPR_124_B, UPR_170_R, UPR_171_Y, UPR_172_B,
   UPR_221_R, UPR_222_Y, UPR_223_B,
   UPR_039_R, UPR_040_Y, UPR_041_B,
