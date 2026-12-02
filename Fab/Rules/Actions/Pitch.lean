@@ -241,7 +241,9 @@ def canPitchCard (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind 
       match s.activeFace? o with
       | none => false
       | some face => face.pitch.isSome && !s.isCardNameRestricted id &&
-          !(face.cost.any (s.prohibitsPitchOrPlayCost p))
+          !(face.cost.any (s.prohibitsPitchOrPlayCost p)) &&
+          !((s.characteristics id).bind (·.color)).any (fun color =>
+            s.activeEffects.any (fun e => e.target == .player p && e.op == .cantPitchColor color))
   else
     false
 

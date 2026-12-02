@@ -5266,6 +5266,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .arsenalEffect .bottomOneCard =>
     let bottom (id : ObjId) := Effect.prim (.moveCard (.declared id) .deck .bottom true)
     (s, [], arsenalCardChoice s ctrl ctrl src env bottom)
+  | .arsenalEffect (.banishWithDeckTop who choice) =>
+    let owner := evalPlayerRef s ctrl who
+    let arsenal := s.zone (.player owner .arsenal)
+    match choice with
+    | none =>
+      let effect (selection : Option ObjId) :=
+        Effect.prim (.arsenalEffect (.banishWithDeckTop (.seated owner) (some selection)))
+      let next := if arsenal.isEmpty then [Frame.run ctrl src false env [effect none]] else
+        [.chooseModal ctrl src false env (effect none :: arsenal.map (effect ∘ some))]
+      (s, [], next)
+    | some selection =>
+      let decks := (s.zone (.player owner .deck)).take 1
+      let ids := decks ++ (selection.filter arsenal.contains).toList
+      let (board, events) := banishManyObjs s ctrl false ids
+      (board, events, [])
   | .destroyOneArsenal pref filter =>
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
       (fun id => .prim (.destroy (.declared id))) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
@@ -6910,7 +6925,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | arsenalEffect effect => cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | arsenalEffect effect =>
+    cases effect with
+    | banishWithDeckTop who choice =>
+      cases choice with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some selection =>
+        let owner := evalPlayerRef s ctrl who
+        let ids := (s.zone (.player owner .deck)).take 1 ++
+          (selection.filter (s.zone (.player owner .arsenal)).contains).toList
+        exact banishManyObjs_inv ctrl false ids hwf hok
+    | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
@@ -7851,7 +7876,18 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
-  | arsenalEffect effect => cases effect <;> exact ⟨rfl, rfl, id⟩
+  | arsenalEffect effect =>
+    cases effect with
+    | banishWithDeckTop who choice =>
+      cases choice with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some selection =>
+        let owner := evalPlayerRef s ctrl who
+        let ids := (s.zone (.player owner .deck)).take 1 ++
+          (selection.filter (s.zone (.player owner .arsenal)).contains).toList
+        have preserved := banishManyObjs_ttr ctrl false ids s
+        exact ⟨preserved.1, preserved.2.1, fun result => preserved.2.2 ▸ result⟩
+    | _ => exact ⟨rfl, rfl, id⟩
   | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
@@ -8085,6 +8121,7 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   | .playerActionsAndAttacks player, .prohibitAttackActionBasePowerLE limit =>
     some (player, .prohibitAttackActionBasePowerLE limit)
   | .playerActionsAndAttacks player, .limitActions count => some (player, .limitActions count)
+  | .playerActionsAndAttacks player, .limitEachActionCardKind count => some (player, .limitEachActionCardKind count)
   | _, _ => none
 
 /-- The live attack's controller is subject to a restriction on this keyword. -/
@@ -8184,6 +8221,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _, _ => s
   | .untilStartOfNextTurn, _ =>
     match scope, mod with
+    | .player player, .cantPitchColor color =>
+      let effect : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl
+        target := .player (evalPlayerRef s ctrl player), op := .cantPitchColor color
+        duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | .attacksTargetingHero player, .addPower amount =>
       let effect : ContinuousEffect := {
         id := s.nextTimestamp, source := src, controller := ctrl

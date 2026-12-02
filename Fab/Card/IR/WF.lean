@@ -158,6 +158,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .concealBanished p => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.addAim arrow) => arrow.isNone
+  | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
   | .arsenalEffect _ => true
   | .concealSourceInGraveyard => true
   | .concealGraveyardCard p _ _ selected | .tapHeroOrPermanent p _ selected =>
@@ -419,7 +420,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .extraBowActivations count => decide (0 < count)
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
-  | .limitActions _ | .limitNonAttackActionCards _ => true
+  | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _

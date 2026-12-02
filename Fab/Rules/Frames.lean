@@ -732,8 +732,9 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
         basePower.any (s.prohibitsAttackActionPower p)
       let restrictedCost := c.front.cost.any (s.prohibitsPitchOrPlayCost p)
-      let restrictedNonAttack := c.front.hasType .action && !c.front.hasSubtype .attack &&
-        nonAttackActionLimitReached s p
+      let restrictedActionCards := c.front.hasType .action &&
+        (s.actionCardKindLimitReached p (c.front.hasSubtype .attack) ||
+          (!c.front.hasSubtype .attack && nonAttackActionLimitReached s p))
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) ||
@@ -742,7 +743,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
-          restrictedResponse || restrictedNonAttack ||
+          restrictedResponse || restrictedActionCards ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
@@ -2443,6 +2444,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
   | .prim (.banishOneArsenal .defendingHero filter) => .prim (.banishOneArsenal (.seated p) filter)
+  | .prim (.arsenalEffect (.banishWithDeckTop .defendingHero choice)) =>
+    .prim (.arsenalEffect (.banishWithDeckTop (.seated p) choice))
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))

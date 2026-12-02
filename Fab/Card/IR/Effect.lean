@@ -735,6 +735,8 @@ inductive ArsenalEffect where
   | loadDeckTopFaceUp
   /-- Put one card from the controller's arsenal on the bottom of their deck. -/
   | bottomOneCard
+  /-- Banish a hero's deck top and optionally an arsenal card in the same instruction. -/
+  | banishWithDeckTop (owner : PlayerRef) (choice : Option (Option ObjId) := none)
 deriving DecidableEq, Repr
 
 /-- Choices offered when an effect reads the top card of a deck. -/
@@ -1614,6 +1616,10 @@ inductive ContinuousMod where
   | prohibitAttackActionBasePowerLE (limit : Int)
   /-- Limit how many actions the affected player may play or activate. -/
   | limitActions (count : Nat)
+  /-- The hero may play at most this many attack and this many non-attack action cards. -/
+  | limitEachActionCardKind (maximum : Nat)
+  /-- The hero cannot pitch a card of this color. -/
+  | cantPitchColor (color : ColorStrip)
   /-- Limit each hero's played non-attack action cards while this permanent is functional. -/
   | limitNonAttackActionCards (count : Nat)
   /-- The affected player may only play cards from their arsenal. -/
