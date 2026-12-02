@@ -523,6 +523,8 @@ inductive Condition where
   | weaponHitThisTurn
   /-- The source's controller was actually dealt damage this turn (CR 8.5.3). -/
   | tookDamageThisTurn
+  /-- The controller has dealt positive damage of any kind this turn (CR 8.5.3). -/
+  | dealtDamageThisTurn
   /-- The source attack's controller dealt damage to its defending hero this turn (CR 7.2.3b). -/
   | dealtDamageToDefendingHeroThisTurn
   /-- The controller has attacked with a weapon this turn. -/

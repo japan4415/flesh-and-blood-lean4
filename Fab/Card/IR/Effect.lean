@@ -416,6 +416,8 @@ inductive ModScope where
   | playedCard
   /-- The weapon or permanent that produced the attack whose defend event triggered the effect. -/
   | triggerAttackSource
+  /-- Attacks made with the weapon that has this static ability (CR 1.4.3). -/
+  | sourceWeaponAttacks
   /-- Every attack from the weapon declared in the card's target slot. -/
   | targetedWeaponAttacks
   /-- The next card matching `f` played by controller during the duration. -/

@@ -1,0 +1,95 @@
+module
+
+import FabCards.FST
+import FabCards.ROS
+import FabTest.CruSimulationFixtures
+meta import FabCards.FST
+meta import FabCards.ROS
+meta import FabTest.CruSimulationFixtures
+
+namespace FabTest.FirstStrikeWeaponSimulations
+
+open Fab FabCards FabTest.CruSimulationFixtures
+
+private def lightning : CardDef :=
+  { id := ⟨"fixture-weapon-lightning"⟩
+    front := { name := "Fixture Lightning", types := [.instant], supertypes := [.talent .lightning] } }
+
+private def pitchCard (earth : Bool) : CardDef :=
+  let name := if earth then "Fixture Earth pitch" else "Fixture generic pitch"
+  { id := ⟨name⟩
+    front := {
+      name, types := [.action], pitch := some 3
+      supertypes := if earth then [.talent .earth] else [.generic] } }
+
+private def damageCard (name : String) (body : Effect) : CardDef :=
+  { id := ⟨name⟩, front := { name, types := [.instant], playEffect := some { body } } }
+
+private def board (cards : List CardDef) (resources : Nat := 8) : GameState :=
+  let s : GameState := {
+    config := .ccDuel, cards := ⟨cards⟩, active := some payer, phase := .actionPhase, turn := 5
+    turnOrder := [payer, opponent], pending := [.priority payer 0] }
+  ((s.setLife payer 30).setLife opponent 30).setPool payer { actionPoints := 3, resources }
+
+private def act (kind : ActionKind) : Action := ⟨.player payer, kind⟩
+
+private def play (s : GameState) (id : ObjId) : Option GameState :=
+  runActions s (act (.playCard id) :: passBoth)
+
+private def starFall (boost : Bool) : Option Bool := do
+  let card := FST.AUR_002
+  let (s, weapon) ← placeCard (board [card, lightning]) payer .weapon card
+  let (s, response) ← placeInHand s payer lightning
+  let attacking ← runActions s (act (.attackWeapon weapon) :: passBoth)
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let ready ← if boost then play attacking response else some attacking
+  let defending ← runActions ready passBoth
+  let damage ← runActions defending (⟨.player opponent, .defendDone⟩ :: passBoth ++ passBoth)
+  let result ← runActions damage passBoth
+  let expected := if boost then 2 else 1
+  return linkAttackPower attacking link == 1 && !linkHasKeyword attacking link .goAgain &&
+    objEffectivePower ready weapon == some 1 && linkAttackPower ready link == expected &&
+    linkHasKeyword ready link .goAgain == boost && result.lifeOf opponent == 30 - Int.ofNat expected &&
+    (result.poolOf payer).resources == 7 && (result.poolOf payer).actionPoints == (if boost then 3 else 2)
+
+#guard starFall false == some true
+#guard starFall true == some true
+
+private def redwood (pitchToAttack pitchEarth : Bool) : Option Bool := do
+  let card := FST.TER_002
+  let pitch := pitchCard pitchEarth
+  let (s, weapon) ← placeCard (board [card, pitch] (if pitchToAttack then 0 else 3)) payer .weapon card
+  let (s, candidate) ← placeCard s payer (if pitchToAttack then .hand else .pitch) pitch
+  let announced ← runActions s [act (.attackWeapon weapon)]
+  let paid ← if pitchToAttack then runActions announced [act (.pitchCard candidate)] else some announced
+  let attacking ← runActions paid passBoth
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let pitched ← (attacking.zone (.player payer .pitch)).head?
+  let (moved, _) ← moveObj attacking pitched (.player payer .hand)
+  let expected := if pitchToAttack && pitchEarth then 4 else 3
+  return (paid.poolOf payer).resources == 0 && objEffectivePower attacking weapon == some 3 &&
+    linkAttackPower attacking link == expected && linkAttackPower moved link == expected &&
+    link.pitchedForPlay.any (fun face => face.supertypes.contains (.talent .earth)) == (pitchToAttack && pitchEarth)
+
+#guard [false, true].all fun pitchToAttack => [false, true].all fun pitchEarth =>
+  redwood pitchToAttack pitchEarth == some true
+
+private def secondStrike (card : CardDef) (amount : Nat) (action : CardDef) (qualifies : Bool) : Option Bool := do
+  let (s, casting) ← placeInHand (board [card, action]) payer card
+  let (s, response) ← placeInHand s payer action
+  let triggering ← runActions s (act (.playCard casting) :: passBoth)
+  let [trigger] := triggering.pendingTriggers | none
+  let stacked ← runActions triggering [act (.pickTriggerStart payer), act (.pickTrigger trigger.id)]
+  let ready ← play stacked response
+  let resolved ← runActions ready passBoth
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return (triggering.damageDealtThisTurn payer == 0) &&
+    linkAttackPower resolved link == amount + (if qualifies then 1 else 0) &&
+    linkHasKeyword resolved link .goAgain == qualifies
+
+#guard [(ROS.ROS_101_R, 3), (ROS.ROS_102_Y, 2), (ROS.ROS_103_B, 1)].all fun (card, base) =>
+  let damage := damageCard "Fixture positive damage" (.prim (.dealDamage .generic .opposingHero (.const 1)))
+  let loss := damageCard "Fixture life loss" (.prim (.loseLife .opposingHero (.const 1)))
+  secondStrike card base damage true == some true && secondStrike card base loss false == some true
+
+end FabTest.FirstStrikeWeaponSimulations
