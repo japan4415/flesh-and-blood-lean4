@@ -39,7 +39,7 @@ private def readyMentor (state : GameState) (mentor : CardDef) (count : Nat) (re
     [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
   let (turned, events) ← (step 64 offered ⟨.player payer, .pickMay reveal⟩).toOption
   if (turned.obj? id).any (fun o => o.faceDown == !reveal) &&
-      events.contains (.revealed payer id mentor.id) == reveal then
+      events.contains (.madePublic payer id mentor.id) == reveal then
     some ({ turned with phase := .actionPhase }, id)
   else none
 

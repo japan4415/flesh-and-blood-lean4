@@ -24,6 +24,48 @@ inductive RuleError where
   | internal (msg : String)
 deriving DecidableEq, Repr
 
+/-- The effective and base values of a card's power and defense (CR 2.0.3b). -/
+def combatStatValues (s : GameState) (id : ObjId) : Option (Int × Int) × Option (Int × Int) :=
+  match s.characteristics id with
+  | none => (none, none)
+  | some chars =>
+    let active := s.combat.bind CombatChain.activeLink?
+    let attacking := active.filter (fun link => link.attack == some id || link.attackSource == some id)
+    let defending := s.combat.bind fun chain => chain.links.find? (·.defending.contains id)
+    let power := attacking.map (fun link => Int.ofNat (linkAttackPower s link))
+    let stackBonus := ((s.layerMeta.get? id.n).map (·.attackPowerBonus)).getD 0
+    let powerValues := do
+      let base ← chars.basePower
+      let effective ← power.or (chars.power.map (· + stackBonus))
+      some (max 0 effective, base)
+    let defenseValues := do
+      let base ← chars.baseDefense
+      let effective ← (defending.map (fun link => cardDefenseOnLink s link id)).or chars.defense
+      some (max 0 effective, base)
+    (powerValues, defenseValues)
+
+/-- Detect a controlled card gaining power or defense across one completed rules event. -/
+def recordCombatStatGain (before after : GameState) (events : List Event) : GameState :=
+  let rolledBack := before.playRollback.any fun snapshot => after.nextId == snapshot.nextId
+  let gains := if after.combatStatGainedThisTurn || after.result.isSome || before.turn != after.turn ||
+      rolledBack || (before.pending.head?).any (fun | .endTurnCleanup _ | .endTurnFinish => true | _ => false) then
+    after.combatStatGainedThisTurn
+  else
+    let controlled := after.zone .stack ++ (activationArenaZones after).flatMap after.zone
+    let originals := events.filterMap fun
+      | .moved original current _ _ => some (current, original)
+      | _ => none
+    let increased (old new : Option (Int × Int)) : Bool :=
+      old.any fun (previous, previousBase) => new.any fun (current, currentBase) =>
+        previous < current && previous - previousBase < current - currentBase
+    controlled.any fun id =>
+      if !(after.obj? id).any (fun obj => !obj.faceDown && obj.kind.cardId?.isSome) then false else
+      let original := (originals.lookup id).getD id
+      let prior := combatStatValues before original
+      let current := combatStatValues after id
+      increased prior.1 current.1 || increased prior.2 current.2
+  { after with combatStatGainedThisTurn := gains }
+
 /-- Find the next player required to clear an occupied arsenal zone (CR 3.0.10c). -/
 def arsenalOverflowChoice? (s : GameState) : Option (PlayerId × List ObjId) := do
   if s.result.isSome || (match s.pending.head? with
@@ -61,7 +103,7 @@ def advance : Nat → GameState → List Event → Except RuleError (GameState �
       | f :: _ =>
         if f.isWork then
           match microStep s with
-          | some (s', es') => advance n s' (es ++ es')
+          | some (s', es') => advance n (recordCombatStatGain s s' es') (es ++ es')
           | none => .error (.internal "microStep")
         else .ok (s, es)
       | [] => .ok (s, es)
@@ -71,7 +113,7 @@ def step (fuel : Nat) (s : GameState) (a : Action) :
     Except RuleError (GameState × List Event) :=
   if Legal s a then
     match applyAction s a with
-    | some (s1, es) => advance fuel s1 es
+    | some (s1, es) => advance fuel (recordCombatStatGain s s1 es) es
     | none => .error (.internal "applyAction")
   else
     .error .illegal
@@ -175,7 +217,7 @@ def legalFrameActions (s : GameState) : List Action :=
     (s.pendingTriggers.filter fun t => t.controller == p).flatMap fun t =>
       (t.targetChoices s).map fun target => ⟨.player p, .pickTrigger t.id target.1 target.2⟩
   | .chooseTriggerMode p _ trig :: _ =>
-    (List.range trig.modes.length).map fun idx => ⟨.player p, .pickMode idx⟩
+    (List.range trig.modes.length).map fun idx => ⟨.player (trig.modalBeneficiary.getD p), .pickMode idx⟩
   | .chooseTriggerGraveyard p _ _ _ candidates _ :: _ =>
     candidates.map fun id => ⟨.player p, .pickTriggerGraveyardCard id⟩
   | .chooseReplacement aff _ cands canDecl :: _ =>

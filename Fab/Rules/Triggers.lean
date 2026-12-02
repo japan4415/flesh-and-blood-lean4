@@ -46,6 +46,8 @@ structure PendingTrigger where
   attackPowerCheck : Option (ObjId × Bool) := none
   /-- Untargeted mode choices declared before the trigger is stacked (CR 6.6.6a). -/
   modes : List Effect := []
+  /-- When set, this player declares the mode and receives its relative effects. -/
+  modalBeneficiary : Option PlayerId := none
   /-- Controller and optional required counter of the equipment this trigger must target. -/
   equipmentTarget : Option (PlayerId × Option CounterKind) := none
   /-- One living target, optionally restricted to other heroes and their Allies. -/

@@ -197,6 +197,8 @@ structure LayerInfo where
   triggerEffect : Option Effect := none
   /-- The origin of a triggered damage effect that specifies its own damage source (CR 1.8.1a). -/
   triggerDamageOrigin : Option (PlayerId × ObjId) := none
+  /-- Player receiving the relative effects of a selected triggered mode. -/
+  triggerModalBeneficiary : Option PlayerId := none
   /-- Attack and last known result for a delayed comparison before resolving this layer. -/
   triggerAttackPowerCheck : Option (ObjId × Bool) := none
   /-- A paid activation whose attack reaction layer is cleared when combat closes. -/
@@ -358,6 +360,10 @@ structure BoardSnapshot where
   physicalDamageParticipantsThisTurn : List PlayerId := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
+  /-- A card effect granted at least one resource point this turn. -/
+  effectResourceGainedThisTurn : Bool := false
+  /-- A hero-controlled card's modified power or defense increased this turn. -/
+  combatStatGainedThisTurn : Bool := false
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
   lifeLostThisTurn : List PlayerId := []
   /-- Saved turn attack history, including attacks that did not hit. -/
@@ -510,6 +516,10 @@ structure GameState where
   physicalDamageParticipantsThisTurn : List PlayerId := []
   /-- Each positive gain of life by player during this turn (CR 8.5.8). -/
   lifeGainsThisTurn : List (PlayerId × Nat) := []
+  /-- A card effect granted at least one resource point this turn. -/
+  effectResourceGainedThisTurn : Bool := false
+  /-- A hero-controlled card's modified power or defense increased this turn. -/
+  combatStatGainedThisTurn : Bool := false
   /-- Heroes whose totals actually decreased during the current turn (CR 6.5.2). -/
   lifeLostThisTurn : List PlayerId := []
   /-- Players who attacked this turn, with one entry per attack. -/
@@ -1001,6 +1011,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     heroDamageThisTurn := s.heroDamageThisTurn
     physicalDamageParticipantsThisTurn := s.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := s.lifeGainsThisTurn
+    effectResourceGainedThisTurn := s.effectResourceGainedThisTurn
+    combatStatGainedThisTurn := s.combatStatGainedThisTurn
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
     attackNamesThisTurn := s.attackNamesThisTurn
@@ -1070,6 +1082,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     heroDamageThisTurn := snap.heroDamageThisTurn
     physicalDamageParticipantsThisTurn := snap.physicalDamageParticipantsThisTurn
     lifeGainsThisTurn := snap.lifeGainsThisTurn
+    effectResourceGainedThisTurn := snap.effectResourceGainedThisTurn
+    combatStatGainedThisTurn := snap.combatStatGainedThisTurn
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
     attackNamesThisTurn := snap.attackNamesThisTurn

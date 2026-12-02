@@ -475,6 +475,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .heroInGame who =>
     let hero := evalPlayerRef s ctrl who
     s.turnOrder.contains hero && s.lifeOf hero > 0
+  | .noCardEffectGainsThisTurn =>
+    !s.effectResourceGainedThisTurn && s.lifeGainsThisTurn.isEmpty && !s.combatStatGainedThisTurn
   | .lastDiscardedMatches filter =>
     let discarded := match s.layerMeta.get? src.n with
       | some info => info.discardedForPlay
@@ -3275,7 +3277,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .revealSelfInArsenal =>
     if s.locate src == some (.player ctrl .arsenal) && (s.obj? src).any (·.faceDown) then
       let exposed := updateSingleObject s src (fun object => { object with faceDown := false })
-      let events := (s.cardDefOf? src).toList.map (fun card => .revealed ctrl src card.id)
+      let events := (s.cardDefOf? src).toList.map (fun card => .madePublic ctrl src card.id)
       (exposed, events, [])
     else (s, [], [])
   | .gainAP pref n =>
@@ -3287,7 +3289,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .gainResource pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
-    (s.setPool target ((s.poolOf target).addResources amt), [], [])
+    let changed := s.setPool target ((s.poolOf target).addResources amt)
+    ({ changed with effectResourceGainedThisTurn := s.effectResourceGainedThisTurn || amt > 0 }, [], [])
   | .gainChi pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))

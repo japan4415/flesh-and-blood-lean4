@@ -193,6 +193,10 @@ inductive Trigger where
   | onStartOfActionPhase
   /-- At the beginning of controller's end phase (Dawnblade, Blood Debt). -/
   | onStartOfEndPhase
+  /-- At the start of any player's end phase. -/
+  | onEachEndPhase
+  /-- Whenever a hero reveals one or more cards in a single event (CR 1.9.3). -/
+  | onHeroReveals
   /-- At the start of any end phase, affect each hero with enough matching pitch cards. -/
   | onEachEndPhaseWithPitch (filter : CardFilter) (minimum : Nat)
   /-- When an attack action card you control hits (Katsu). -/

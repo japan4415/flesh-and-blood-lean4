@@ -1636,7 +1636,8 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
           | some res =>
             obtain ⟨s1, es1⟩ := res
             rw [hm] at h
-            exact advance_preserves_timeLimit n (microStep_preserves_timeLimit hb hm) h
+            exact advance_preserves_timeLimit n (s := recordCombatStatGain s s1 es1)
+              (microStep_preserves_timeLimit hb hm) h
         · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
@@ -1725,7 +1726,8 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     | some card =>
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      exact finishPaidPlay_ttr s p layerId fromArsenal modeIdx rest (revealedHandCost := true)
+      exact finishPaidPlay_ttr (queueCardTriggers s (compoundRevealTriggers s [.revealed p id card]))
+        p layerId fromArsenal modeIdx rest (revealedHandCost := true)
 
 private theorem startActivation_turn_tournament_result {s s' : GameState} {p : PlayerId}
     {source : ObjId} {index : Nat} {target secondTarget : Option ObjId} {rest : List Frame} {es : List Event}
@@ -2306,7 +2308,7 @@ theorem step_preserves_timeLimit {deadline fuel : Nat} {s s' : GameState} {a : A
         · -- applyFrame
           have hf := applyFrame_turn_tournament_result ha
           exact timeLimitBounded_of_eq hb hf.1 hf.2.1 (fun hr => hf.2.2 ▸ hr)
-      exact advance_preserves_timeLimit fuel hb1 h
+      exact advance_preserves_timeLimit fuel (s := recordCombatStatGain s s1 es1) hb1 h
   · cases h
 
 /-- Multi-step reachability relation starting from an arbitrary state `s0`. -/
@@ -2329,7 +2331,7 @@ theorem timeExpired_sets_bound {fuel : Nat} {s s1 : GameState} {es : List Event}
     have hb0 : TimeLimitBounded (s.turn + 1) (applyTimeExpired s) := by
       intro _
       exact ⟨1, rfl, Nat.le_refl _⟩
-    exact advance_preserves_timeLimit fuel hb0 h
+    exact advance_preserves_timeLimit fuel (s := recordCombatStatGain s (applyTimeExpired s) []) hb0 h
   · cases h
 
 /-- **I14** (at most 2 turns after time limit — current turn + 1 additional turn):
@@ -2428,7 +2430,7 @@ theorem swiss_accept_draw_ends_game {fuel : Nat} {s : GameState} {p q : PlayerId
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw, recordCombatStatGain]
   · rfl
 
 /-- `Actor.clock` time-expired signal is forbidden in Top Cut and Core-only games (TRP 4). -/
@@ -2472,7 +2474,7 @@ theorem judgeLoopDraw_ends_in_loop_draw {fuel : Nat} {s : GameState}
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw, recordCombatStatGain]
   · rfl
 
 /-- In a `coreOnly` game, `Actor.judge` cannot invoke `judgeLoopDraw` (TRP 4). -/
