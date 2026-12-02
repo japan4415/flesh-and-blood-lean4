@@ -147,6 +147,8 @@ inductive Trigger where
   | onEnterArena
   /-- This card has just been equipped to an equipment or weapon zone (CR 8.5.41). -/
   | onEquipped
+  /-- The card was equipped from a zone other than a graveyard. -/
+  | onEquippedOutsideGraveyard
   /-- When this card moves into its owner’s arsenal face up. -/
   | onArsenalFaceUp
   /-- An activated ability or action card effect put this card face up from its owner's deck. -/

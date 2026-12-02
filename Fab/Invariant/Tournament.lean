@@ -358,7 +358,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
-      have h := banishManyObjs_ttr target false ((s.zone (.player target .deck)).take n) s
+      have h := banishManyObjs_ttr ctrl false ((s.zone (.player target .deck)).take n) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | payDestroyedPermanents player filter count selected _ =>
       simp only [interpRunStep]

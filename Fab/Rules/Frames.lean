@@ -2392,6 +2392,9 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.lookDeckToBanish (.seated p) count filter mayDecline permission)
   | .prim (.banishSameNameFromDeckTop .defendingHero count) =>
     .prim (.banishSameNameFromDeckTop (.seated p) count)
+  | .bindBanishTopCount player count filter bindVar next onlyIfMatched =>
+    .bindBanishTopCount (if player == .defendingHero then .seated p else player) count filter bindVar
+      (next.bindDefendingHero p) onlyIfMatched
   | .banishChosen player zone optional classify yes no eligible =>
     let owner := if player == .defendingHero then PlayerRef.seated p else player
     .banishChosen owner zone optional classify (yes.bindDefendingHero p) (no.bindDefendingHero p) eligible
@@ -2687,13 +2690,14 @@ def compoundDrawTriggers (s : GameState) (events : List Event) (fromActionCard :
       ({ trigger with effect }, once)
 
 /-- Collect the functional abilities of an object that has just been equipped (CR 8.5.41). -/
-def equippedObjectTriggers (s : GameState) (player : PlayerId) (id : ObjId) :
-    List (PendingTrigger × Bool) :=
+def equippedObjectTriggers (s : GameState) (player : PlayerId) (id : ObjId)
+    (fromGraveyard : Bool := false) : List (PendingTrigger × Bool) :=
   if (s.obj? id).any (!·.faceDown) &&
       (s.characteristics id).any (fun chars => chars.controller == player && !chars.abilitiesLost) then
     let abilities := ((s.objectFace? id).map (·.abilities)).getD []
     matchingCardTriggers s id player false abilities fun trigger condition =>
-      trigger == .onEquipped && condition.all (evalCondition s player id false)
+      (trigger == .onEquipped || (trigger == .onEquippedOutsideGraveyard && !fromGraveyard)) &&
+        condition.all (evalCondition s player id false)
   else []
 
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
@@ -2801,7 +2805,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       else []
     | .moved _ id origin (.player controller slot) =>
       if origin != .combatChain && ZoneKind.equipmentSlots.contains slot then
-        equippedObjectTriggers s controller id
+        let fromGraveyard := match origin with
+          | .player _ .graveyard => true
+          | _ => false
+        equippedObjectTriggers s controller id fromGraveyard
       else []
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)

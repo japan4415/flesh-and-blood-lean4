@@ -575,9 +575,56 @@ def PEN_292_Y : CardDef := { hulkUp PEN_292_Y_meta with status := .full }
 /-- Hulk Up, blue. -/
 def PEN_293_B : CardDef := { hulkUp PEN_293_B_meta with status := .full }
 
+/-- Graven armor returns for two Silver and gains a defense counter when equipped elsewhere. -/
+def gravenArmor (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    DYN.silverRecovery (.prim .equipSelfFromGraveyard),
+    .triggered .onEquippedOutsideGraveyard false none none {
+      body := .prim (.addCounter .self_ .minusOneDefense (.const 1)) } ]
+
+/-- Graven Cowl. -/
+def PEN_137 : CardDef := { gravenArmor PEN_137_meta with status := .full }
+
+/-- Graven Vestment. -/
+def PEN_138 : CardDef := { gravenArmor PEN_138_meta with status := .full }
+
+/-- Graven Gloves. -/
+def PEN_139 : CardDef := { gravenArmor PEN_139_meta with status := .full }
+
+/-- Graven Walkers. -/
+def PEN_140 : CardDef := { gravenArmor PEN_140_meta with status := .full }
+
+/-- Seeker Kunai can return as an Item and can be destroyed to strengthen an Assassin attack. -/
+def PEN_142_R : CardDef :=
+  { WTR.draftCard PEN_142_R_meta [
+    DYN.silverRecovery (.prim (.moveCard .self_ .arena .top false)),
+    .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .attackAction, filter := { supertypes := [.class_ .assassin] } }]
+      body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink } ] with status := .full }
+
+/-- Repeat the first deck-top banish once when the first banished card was red. -/
+def excessiveBloodloss (base : CardDef) : CardDef :=
+  let red : CardFilter := { color := some .red }
+  WTR.draftCard base [
+    .triggered (.onCompleteBanishContract (.matching red)) false none none {
+      body := .prim (.createToken .controller EVR.EVR_195.id 1) },
+    .triggered .onHitHero false none none {
+      body := .bindBanishTopCount .defendingHero 1 red ⟨0⟩
+        (.prim (.banishTopDeck .defendingHero 1 false)) true } ]
+
+/-- Excessive Bloodloss, red. -/
+def PEN_144_R : CardDef := { excessiveBloodloss PEN_144_R_meta with status := .full }
+
+/-- Excessive Bloodloss, yellow. -/
+def PEN_145_Y : CardDef := { excessiveBloodloss PEN_145_Y_meta with status := .full }
+
+/-- Excessive Bloodloss, blue. -/
+def PEN_146_B : CardDef := { excessiveBloodloss PEN_146_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,
   PEN_303_R, PEN_304_Y, PEN_305_B,
   PEN_059,
