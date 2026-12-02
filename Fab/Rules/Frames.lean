@@ -2669,11 +2669,16 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
               damagedLink.attack.map (·, linkPowerExceedsBase withDamage damagedLink) else none
             (origin, power)
           | _ => (none, none)
+        let effect := match trigger.effect with
+          | .prim (.addCounter .triggerAttackSource kind amount) =>
+            ((damagedLink.attackSource.or damagedLink.attack).map
+              (fun id => Effect.prim (.addCounter (.declared id) kind amount))).getD .nop
+          | other => other.bindDefendingHero damagedLink.defender
         ({ id := trigger.id, source := trigger.source,
            sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller),
            controller := trigger.controller,
            damageOrigin, attackPowerCheck,
-           effect := trigger.effect.bindDefendingHero damagedLink.defender : PendingTrigger }, false)
+           effect : PendingTrigger }, false)
       let hitTriggers := if hit && withDamage.result.isNone then
         (attackDamageTriggers withDamage damagedLink).map (fun trigger => (trigger, false)) ++
           installedHitTriggers withDamage damagedLink ++ permanentAttackSourceHitTriggers withDamage damagedLink ++

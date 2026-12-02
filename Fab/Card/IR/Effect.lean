@@ -1294,6 +1294,11 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     if index != slot then none else
     some (.ifThen (.heroInGame (.seated hero))
       ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
+  | .discardTopOfHand player filter yes no =>
+    let matched := yes.bindHeroTarget hero slot
+    let unmatched := no.bindHeroTarget hero slot
+    if matched.isNone && unmatched.isNone then none
+    else some (.discardTopOfHand player filter (matched.getD yes) (unmatched.getD no))
   | .ifThen (.handCountLess first (.ownerOfSlot index)) yes no =>
     if index != slot then none else
     some (.ifThen (.handCountLess first (.seated hero))

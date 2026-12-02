@@ -35,10 +35,7 @@ def EVR_004_R : CardDef :=
 def withBruteDiscardTrigger (base : CardDef) (reward : ContinuousMod) : CardDef :=
   WTR.draftCard base [
     .triggered .onAttack false none none {
-      body := .seqL [
-        .prim (.draw .controller (.const 1)),
-        .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
-        .discardTopOfHand .controller WTR.power6Filter (.grant .self_ reward .thisChainLink) .nop ] } ]
+      body := WTR.drawAndCheckRandomDiscard (.grant .self_ reward .thisChainLink) } ]
 
 /-- Red Bare Fangs. -/
 def EVR_008_R : CardDef := { withBruteDiscardTrigger EVR_008_R_meta (.addPower (.const 2)) with status := .full }
