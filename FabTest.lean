@@ -267,6 +267,7 @@ import FabTest.SharedCardRules
 import FabTest.InvocationTransforms
 import FabTest.PhysicalMaterialEffects
 import FabTest.DragonTriggerRules
+import FabTest.DragonControlRules
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

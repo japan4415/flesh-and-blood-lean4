@@ -671,6 +671,15 @@ def heroAllowsArsenalInstant (s : GameState) (player : PlayerId) (card : CardFac
         | .static_ none .self_ (.playArsenalAsInstantOffTurn filter) => cardFaceMatches filter card
         | _ => false
 
+/-- A face-up arena source may prohibit opponents from playing or activating on its controller's turn. -/
+def opposingAnnouncementsProhibited (s : GameState) (p : PlayerId) : Bool :=
+  s.active.any fun active => p != active && ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (fun obj => !obj.faceDown) &&
+      (s.characteristics source).any (fun chars => chars.controller == active && !chars.abilitiesLost) &&
+      (((s.objectFace? source).map (·.abilities)).getD []).any fun
+        | .static_ none .self_ .prohibitOpposingAnnouncementsOnYourTurn => true
+        | _ => false
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -682,7 +691,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
     (mode : MeldMode := .left) : Bool :=
   let fromHand := id ∈ s.zone (.player p .hand)
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
-  if !s.isFrozen id && (fromHand || fromArsenal || canPlayFromBanished s p id) then
+  if !opposingAnnouncementsProhibited s p && !s.isFrozen id &&
+      (fromHand || fromArsenal || canPlayFromBanished s p id) then
     match s.baseCardDefOf? id with
     | none => false
     | some registered =>
@@ -4490,6 +4500,7 @@ def activationSubcardChoices (s : GameState) (source : ObjId) : List ObjId :=
 /-- Read the announced ability and its payable costs from a supported activation zone (CR 1.7.4, 5.2.2). -/
 def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat)
     (target : Option ObjId) (secondTarget : Option ObjId := none) : Option ActivationPlan := do
+  if opposingAnnouncementsProhibited s p then none else
   let origin ← ((.player p .hand :: .player p .banished :: activationArenaZones s).find?
     (fun z => (s.zone z).contains source))
   let fromHand := origin == .player p .hand

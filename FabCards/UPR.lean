@@ -581,11 +581,23 @@ def UPR_010_R : CardDef :=
       .triggered .onAttackOrLeaveArena true none none { body := .prim (.gainAP .controller (.const 1)) } ]
     with status := .full }
 
+/-- Invoke Kyloria, who takes an item when it hits a hero or draws if it cannot. -/
+def UPR_011_R : CardDef :=
+  { invokeDragon UPR_011_R_meta [
+      .triggered .onHitHero false none none {
+        body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item] } true) } ]
+    with status := .full }
+
 /-- Invoke Ouvia, whose Dragon can transform another Ash at entry and at turn start. -/
 def UPR_014_R : CardDef :=
   { invokeDragon UPR_014_R_meta [
       .triggered .onEnterArena false none none { body := transformAsh 1 },
       .triggered .onStartOfTurn false none none { body := transformAsh 1 } ] with status := .full }
+
+/-- Invoke Themai, whose Dragon restricts opposing card plays and activations on its controller's turn. -/
+def UPR_015_R : CardDef :=
+  { invokeDragon UPR_015_R_meta [
+      .static_ none .self_ .prohibitOpposingAnnouncementsOnYourTurn ] with status := .full }
 
 /-- Invoke Vynserakai, whose Dragon deals additional arcane damage when it hits a hero. -/
 def UPR_016_R : CardDef :=
@@ -927,7 +939,8 @@ def overrides : List CardDef :=
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_014_R, UPR_016_R, UPR_036_R, UPR_037_Y, UPR_038_B,
+  UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_011_R, UPR_014_R, UPR_015_R, UPR_016_R,
+  UPR_036_R, UPR_037_Y, UPR_038_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,
