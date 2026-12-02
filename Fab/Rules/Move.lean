@@ -127,7 +127,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
       let o' := (o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown).withEntryCounters counters
       let banishedThisTurn := match dst with
         | .player player .banished =>
-          if o.kind.isCard && !s.cardsEnteredBanishedThisTurn.contains player then
+          if o.kind.isCard then
             player :: s.cardsEnteredBanishedThisTurn
           else s.cardsEnteredBanishedThisTurn
         | _ => s.cardsEnteredBanishedThisTurn

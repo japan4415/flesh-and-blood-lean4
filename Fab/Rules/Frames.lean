@@ -374,22 +374,27 @@ def linkForbidsDefenseReactions (s : GameState) (link : ChainLink) (origin : Zon
     | .static_ none .self_ (.forbidDefenseReactionsFrom .arsenal) => origin == .arsenal
     | _ => false
 
+/-- A charge-dependent single attack target is declared only after the player has charged. -/
+def attackTargetEnabled (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
+  !(card.front.playEffect.any (·.attackTargetRequiresCharge)) || s.chargedThisTurn.contains p
+
 /-- A card or selected mode with a required single-attack target needs a matching active attack. -/
-def hasRequiredAttackTarget (s : GameState) (card : CardDef) (modeIdx : Option Nat) : Bool :=
+def hasRequiredAttackTarget (s : GameState) (p : PlayerId) (card : CardDef) (modeIdx : Option Nat) : Bool :=
   match singleAttackTargetSpec card modeIdx with
   | none => true
   | some spec =>
-    (s.combat.bind CombatChain.activeLink?).any fun link => (matchingActiveAttack s link spec).isSome
+    !attackTargetEnabled s p card ||
+      (s.combat.bind CombatChain.activeLink?).any (fun link => (matchingActiveAttack s link spec).isSome)
 
 /-- A printed play mode is available when its required attack target can be declared. -/
-def canPickCardMode (s : GameState) (layerId : ObjId) (idx : Nat) : Bool :=
-  ((s.cardDefOf? layerId).map fun card => hasRequiredAttackTarget s card (some idx)).getD true
+def canPickCardMode (s : GameState) (p : PlayerId) (layerId : ObjId) (idx : Nat) : Bool :=
+  ((s.cardDefOf? layerId).map fun card => hasRequiredAttackTarget s p card (some idx)).getD true
 
 /-- At least one printed mode must have its required attack target before the card can be played. -/
-def attackReactionCanTarget (s : GameState) (card : CardDef) : Bool :=
+def attackReactionCanTarget (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
   let modeCount := (card.front.playEffect.map (·.modes.length)).getD 0
-  if modeCount = 0 then hasRequiredAttackTarget s card none
-  else (List.range modeCount).any fun idx => hasRequiredAttackTarget s card (some idx)
+  if modeCount = 0 then hasRequiredAttackTarget s p card none
+  else (List.range modeCount).any fun idx => hasRequiredAttackTarget s p card (some idx)
 
 /-- The public weapon permanents matching a card's single required weapon target (CR 1.8.5). -/
 def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Option (List ObjId) := do
@@ -514,6 +519,8 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
 /-- Public combat card candidates for the supplied target specification. -/
 def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List ObjId)
   | .combatCard => some (s.zone .stack ++ s.zone .combatChain)
+  | .attackingOrDefendingCard => some (((s.combat.map (·.links)).getD []).flatMap
+      (fun link => link.attackingCard?.toList ++ link.defending) |>.filter (s.zone .combatChain).contains)
   | .stackCard => some (s.zone .stack)
   | .cardDefendingAttack filter => some ((s.combat.map (·.links)).getD [] |>.flatMap fun link =>
     if (link.attackSource.or link.attack).any (fun id => matchesPublicCombatCard s filter id) then
@@ -523,7 +530,8 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
-  | .combatCard | .stackCard | .cardDefendingAttack _ | .cardInZone .controller .graveyard => true
+  | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _
+  | .cardInZone .controller .graveyard => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -616,7 +624,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
           !canReserveRandomBanishCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
-          !attackReactionCanTarget s c ||
+          !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
@@ -1131,8 +1139,9 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
       if needsPair || needsSingle then .choosePlayHero p layerId fromArsenal modeIdx cost else pay
 
 /-- Bind the unique attack target before payment. Hero targets use their existing choice frame. -/
-def cardAttackTarget? (s : GameState) (layerId : ObjId) (modeIdx : Option Nat) : Option ObjId := do
+def cardAttackTarget? (s : GameState) (p : PlayerId) (layerId : ObjId) (modeIdx : Option Nat) : Option ObjId := do
   let card ← s.cardDefOf? layerId
+  if !attackTargetEnabled s p card then none else
   let spec ← singleAttackTargetSpec card modeIdx
   let link ← s.combat.bind CombatChain.activeLink?
   matchingActiveAttack s link spec
@@ -4352,7 +4361,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         let s1 := { moved with layerMeta }
         let effects := if fromArsenal || fromBanished then s1.activeEffects.map (·.followPlayedCard id layerId)
           else s1.activeEffects
-        let target := if 0 < modes then none else cardAttackTarget? s1 layerId none
+        let target := if 0 < modes then none else cardAttackTarget? s1 p layerId none
         let nextFrame :=
           if 0 < modes then
             Frame.chooseMode p layerId fromArsenal modes cost
@@ -4446,8 +4455,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let selected := { s with layerMeta := s.layerMeta.insert layer.n { info with attackRecipient := some target } }
       return (queueAttackTargetTrigger selected target rest, [])
   | .chooseMode p layerId fromArsenal modeCount cost :: rest, .player q, .pickMode idx =>
-    if p = q ∧ idx < modeCount ∧ canPickCardMode s layerId idx = true then
-      let target := cardAttackTarget? s layerId (some idx)
+    if p = q ∧ idx < modeCount ∧ canPickCardMode s p layerId idx = true then
+      let target := cardAttackTarget? s p layerId (some idx)
       some ({ s with
                 layerMeta := layerMetaWithAttackTarget s p layerId target
                 pending := attackRecipientFrames s p layerId (cardPlayTargetFrame s p layerId fromArsenal (some idx) cost) rest },
@@ -4497,15 +4506,23 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .choosePlayObject p layerId fromArsenal modeIdx cost candidates :: rest, .player q, .pickObjectTarget id =>
     if p = q ∧ id ∈ candidates then
       let info := s.layerMeta.getD layerId.n { controller := p }
-      let targets := ((s.cardDefOf? layerId).map (cardPlayTargets · modeIdx)).getD []
+      let card := s.cardDefOf? layerId
+      let targets := (card.map (cardPlayTargets · modeIdx)).getD []
       let event := match targets with
         | [{ kind := .cardDefendingAttack _, .. }] => Event.targetedDefendingCard layerId id
-        | [{ kind := .combatCard, .. }] => Event.targetedCombatCard layerId id
+        | [{ kind := .combatCard, .. }] | [{ kind := .attackingOrDefendingCard, .. }] =>
+          Event.targetedCombatCard layerId id
         | [{ kind := .cardInZone .controller .graveyard, .. }] => Event.targetedGraveyardCard layerId id
         | _ => Event.targetedLivingCard layerId id
+      let discount := (card.bind (·.front.playEffect)).bind (·.resourceDiscountForObjectTarget)
+      let payment := match discount with
+        | some (filter, amount) =>
+          if matchesPublicCombatCard s filter id then { cost with resources := cost.resources - amount }
+          else cost
+        | none => cost
       some ({ s with
         layerMeta := s.layerMeta.insert layerId.n { info with playObjectTarget := some id }
-        pending := cardPaymentFrame s p layerId fromArsenal modeIdx cost :: rest }, [event])
+        pending := cardPaymentFrame s p layerId fromArsenal modeIdx payment :: rest }, [event])
     else none
   | .choosePlayObject p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none

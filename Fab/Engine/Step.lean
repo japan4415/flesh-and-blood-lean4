@@ -81,7 +81,7 @@ def legalFrameActions (s : GameState) : List Action :=
     (options.1.map fun id => ⟨.player defender, .defendCard id⟩) ++
       ([⟨.player defender, .defendDone⟩].filter fun _ => options.2)
   | .chooseMode p layerId _ modeCount _ :: _ =>
-    (((List.range modeCount).filter (canPickCardMode s layerId)).map fun idx => ⟨.player p, .pickMode idx⟩) ++
+    (((List.range modeCount).filter (canPickCardMode s p layerId)).map fun idx => ⟨.player p, .pickMode idx⟩) ++
       [⟨.player p, .cancelPlay⟩]
   | .chooseAttackRecipient p _ candidates :: _ =>
     candidates.map (fun recipient => ⟨.player p, recipient.selection⟩) ++ [⟨.player p, .cancelPlay⟩]

@@ -1254,6 +1254,10 @@ structure EffectDef where
   modes : List ModeSpec := []
   /-- Target slots declared at play/activation time (used when `modes` is empty), referenced via `ObjRef.slot i`. -/
   targets : List TargetSpec := []
+  /-- Declare the single attack target only if the player has charged this turn. -/
+  attackTargetRequiresCharge : Bool := false
+  /-- Reduce the resource cost if the selected public object matches this filter. -/
+  resourceDiscountForObjectTarget : Option (CardFilter × Nat) := none
   /-- Additional non-asset or optional costs declared at play time. -/
   extraCosts : List ExtraCostSpec := []
   /-- May put a hand card on top of the deck instead of paying this card's base resource cost (CR 5.4.4b). -/

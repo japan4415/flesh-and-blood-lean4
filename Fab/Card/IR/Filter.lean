@@ -208,6 +208,8 @@ inductive TargetKind where
   | cardDefendingSource (source : Option ObjId := none)
   /-- A card on the combat chain or stack, including a defending card (CR 1.8.5a). -/
   | combatCard
+  /-- A card that is attacking or defending on an open combat-chain link. -/
+  | attackingOrDefendingCard
   /-- A physical or created card on the stack (CR 1.8.5a, 8.5.25). -/
   | stackCard
   /-- A card defending an attack that matches the filter on any open link (CR 7.0.5). -/
@@ -384,6 +386,8 @@ inductive Condition where
   | completedContractThisTurn
   /-- A card entered the controller's banished zone at any point on this turn. -/
   | cardEnteredBanishedThisTurn
+  /-- At least one opposing hero received this many cards in banished this turn. -/
+  | opposingBanishEntriesAtLeast (minimum : Nat)
   /-- A card has been put into the controller's hero's Soul during the current turn. -/
   | cardEnteredSoulThisTurn
   /-- This player has played or created an Aura in the current turn. -/

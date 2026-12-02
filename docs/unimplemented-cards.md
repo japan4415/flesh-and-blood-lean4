@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,236 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,227 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -25,19 +25,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_033_Y` | MON033 | Beacon of Victory | `todo` |
 | `MON_034_Y` | MON034 | Lumina Ascension | `todo` |
 | `MON_035_Y` | MON035 | V of the Vanguard | `todo` |
-| `MON_057_R` | MON057 | Courageous Steelhand | `todo` |
-| `MON_058_Y` | MON058 | Courageous Steelhand | `todo` |
-| `MON_059_B` | MON059 | Courageous Steelhand | `todo` |
 | `MON_060` | MON060 | Vestige of Sol | `todo` |
 | `MON_069_R` | MON069 | Glisten | `todo` |
 | `MON_070_Y` | MON070 | Glisten | `todo` |
 | `MON_071_B` | MON071 | Glisten | `todo` |
-| `MON_075_R` | MON075 | Impenetrable Belief | `todo` |
-| `MON_076_Y` | MON076 | Impenetrable Belief | `todo` |
-| `MON_077_B` | MON077 | Impenetrable Belief | `todo` |
-| `MON_084_R` | MON084 | Blinding Beam | `todo` |
-| `MON_085_Y` | MON085 | Blinding Beam | `todo` |
-| `MON_086_B` | MON086 | Blinding Beam | `todo` |
 | `MON_088` | MON088 | Iris of Reality | `todo` |
 | `MON_089` | MON089 | Phantasmal Footsteps | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
