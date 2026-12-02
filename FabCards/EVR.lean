@@ -700,6 +700,12 @@ def EVR_037 : CardDef :=
     .triggered .onAttackActionHit false none none {
       body := .ifThen .sourceInArena (.may (.destroyThen .self_ search) .nop) .nop } ] with status := .full }
 
+/-- Runic Reclamation rewards destroying its declared aura target. -/
+def EVR_104_R : CardDef :=
+  { WTR.draftCard EVR_104_R_meta [.triggered .onHitHero false none none {
+    targets := [{ kind := .aura .defendingHero }]
+    body := .destroyThen (.slot 0) (.prim (.createToken .controller ARC.ARC_112.id 1)) }] with status := .full }
+
 /-- Revel in Runeblood checks other plays, then schedules destruction of all controlled Runechants. -/
 def EVR_106_R : CardDef :=
   let runechant := ARC.ARC_112.id
@@ -956,6 +962,7 @@ def overrides : List CardDef :=
   [
   EVR_033_R, EVR_034_Y, EVR_035_B,
   EVR_173_R, EVR_174_Y, EVR_175_B,
+  EVR_104_R,
   EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
   EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
   EVR_053, EVR_122_B, EVR_178_B,
