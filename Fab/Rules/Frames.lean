@@ -3652,15 +3652,19 @@ def resolvedLayerContinuation (s : GameState) (info : LayerInfo) (rest pending :
   | some attack => Frame.combatStep .close attack ::
     rest.filter (fun frame => frame != Frame.combatStep .damage attack)
 
+/-- Collect the public triggers caused by a resolving card moving to its destination. -/
+def resolvedLayerEventTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
+    List (PendingTrigger × Bool) :=
+  let arenaObservers := events.flatMap fun
+    | .moved _ entering .stack (.player _ .permanent) => controlledPermanentEntryTriggers s entering
+    | _ => []
+  defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s) ++ arenaObservers
+
 /-- Queue abilities from a resolving card's new zone before returning priority (CR 5.3.2, 6.6.6). -/
 def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
     (events : List Event) (rest : List Frame) : GameState :=
   let triggers := permanentEntryTriggers s info.fromArsenal events
-  let arenaObservers := events.flatMap fun
-    | .moved _ entering .stack (.player _ .permanent) => controlledPermanentEntryTriggers s entering
-    | _ => []
-  let queued := queueCardTriggers s
-    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s) ++ arenaObservers)
+  let queued := queueCardTriggers s (resolvedLayerEventTriggers s info events)
   let cleared := { queued with
     layerMeta := queued.layerMeta.erase layerId.n
     activeEffects := followRebanishingPermanent queued.activeEffects layerId events }

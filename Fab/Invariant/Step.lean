@@ -1626,8 +1626,7 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
 private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (id : ObjId) (info : LayerInfo) (events : List Event) (rest : List Frame) :
     StepPreserves s (finishResolvedLayer s id info events rest) := by
-  let queued := queueCardTriggers s
-    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
+  let queued := queueCardTriggers s (resolvedLayerEventTriggers s info events)
   let cleared : GameState := { queued with
     layerMeta := queued.layerMeta.erase id.n
     activeEffects := followRebanishingPermanent queued.activeEffects id events }
