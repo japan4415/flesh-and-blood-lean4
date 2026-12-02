@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,006 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,003 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -18,7 +18,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_033_R` | EVR033 | Steadfast | `todo` |
 | `EVR_034_Y` | EVR034 | Steadfast | `todo` |
 | `EVR_035_B` | EVR035 | Steadfast | `todo` |
-| `EVR_053` | EVR053 | Helm of Sharp Eye | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
 | `EVR_085` | EVR085 | Genis Wotchuneed | `todo` |
@@ -27,7 +26,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_105_R` | EVR105 | Swarming Gloomveil | `todo` |
 | `EVR_120` | EVR120 | Iyslander | `todo` |
 | `EVR_121` | EVR121 | Kraken's Aethervein | `todo` |
-| `EVR_122_B` | EVR122 | Sigil of Parapets | `todo` |
 | `EVR_123_R` | EVR123 | Aether Wildfire | `todo` |
 | `EVR_124_B` | EVR124 | Scour | `todo` |
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
@@ -46,7 +44,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_173_R` | EVR173 | Even Bigger Than That! | `todo` |
 | `EVR_174_Y` | EVR174 | Even Bigger Than That! | `todo` |
 | `EVR_175_B` | EVR175 | Even Bigger Than That! | `todo` |
-| `EVR_178_B` | EVR178 | Amulet of Havencall | `todo` |
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_190_Y` | EVR190 | Talisman of Featherfoot | `todo` |

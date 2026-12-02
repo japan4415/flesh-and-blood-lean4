@@ -3028,6 +3028,20 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
     (attack ++ weapon ++ card).map fun trigger =>
       { trigger with effect := trigger.effect.bindPlayedAttack layerId }
 
+/-- Collect play observers that are functioning as defenders on an open combat chain. -/
+def defendingCardPlayTriggers (s : GameState) (player : PlayerId) (played : ObjId) :
+    List (PendingTrigger × Bool) :=
+  (s.zone .combatChain).flatMap fun id =>
+    if !s.isSourceDefending id || !(s.obj? id).any (fun obj => !obj.faceDown) ||
+        !(s.characteristics id).any (fun card => card.controller == player && !card.abilitiesLost) then []
+    else
+      let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+      matchingCardTriggers s id player false abilities fun trigger condition =>
+        match trigger with
+        | .onPlayCardWhileDefending filter =>
+          matchesPublicCombatCard s filter played true && condition.all (evalCondition s player id false)
+        | _ => false
+
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
 def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
     (dealsArcane : Bool) (playedPower : Unit → Option Int := fun _ => none) :
@@ -3066,7 +3080,8 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
         | .onPlayCard filter => cardFaceMatches filter face
         | .onPlayCardWithPowerAtLeast minimum => (playedPower ()).any (fun value => decide (minimum ≤ value))
         | _ => false
-      arena ++ mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once))
+      arena ++ defendingCardPlayTriggers s p layerId ++
+        mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once))
 
 /-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/
 def fragmentDefendTriggers (s : GameState) (defendingCard : ObjId) :
@@ -3890,6 +3905,14 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
     bound.map (fun resolved => (resolved, some (spec, id)))
   | _, _ => none
 
+/-- Compare the active weapon attack's effective power with twice its live base power. -/
+def controlsWeaponAttackAboveDoubleBase (s : GameState) (player : PlayerId) : Bool :=
+  (s.combat.bind CombatChain.activeLink?).any fun link =>
+    link.attacker == player && link.attack.any (s.zone .combatChain).contains &&
+      (link.attackSource.bind s.characteristics).any fun source =>
+        source.controller == player && source.types.contains .weapon &&
+          (activeAttackPower? s).any (fun power => Int.ofNat power > 2 * source.basePower.getD 0)
+
 /-- Check supported activation requirements using the acting player’s hand and turn state (CR 5.2.2). -/
 def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Option Condition → Bool
   | none => true
@@ -3897,6 +3920,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .tookDamageThisTurn => s.tookDamage p
   | some .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains p
   | some .sourceAttacking => s.isSourceAttacking source
+  | some .weaponAttackAboveDoubleBase => controlsWeaponAttackAboveDoubleBase s p
   | some .sourceDefending => s.isSourceDefending source
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
@@ -4812,23 +4836,52 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let exchange := (search.bind (·.cycleArsenal)).toList.flatMap fun (source, subtype, keyword) =>
     selected.head?.toList.map fun id =>
       Frame.run p source false [] [.prim (.cycleArsenal .controller subtype keyword (some id))]
+  let defenders := events.filterMap fun
+    | .moved _ id (.player owner .deck) .combatChain => if owner == p then some id else none
+    | _ => none
+  let combat := entered.combat.map fun chain => chain.updateActiveLink fun link =>
+    defenders.foldl (fun current id => current.addDefender id false
+      ((entered.objectFace? id).any (·.hasType .action))) link
+  let defenseEffects := (defenders.head?.map (nextDefendEffects entered p ·)).getD entered.activeEffects
+  let actionDefenders := if defenders.any (fun id => matchesPublicCombatCard entered .attackAction id)
+    then insertUnique p entered.attackCardDefendersThisTurn else entered.attackCardDefendersThisTurn
   let finished := { entered with
+    combat
+    attackCardDefendersThisTurn := actionDefenders
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ pairDamage ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ rest
-    activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
+    activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ movedToBanished.map (fun (owner, id) =>
     .banished owner id false credit)
-  let queued := queueCardTriggers finished (heaves.map Prod.fst)
+  let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished p ·)) ++
+    attackDefendedTriggers finished defenders
+  let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers)
   (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest) (before := some s), recorded)
+
+/-- The selected deck card can join the active link only if no rule forbids that defense (CR 7.0.5b). -/
+def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option DeckSearchChoice)
+    (selected : List ObjId) : List ObjId :=
+  let movers := shuffleSelectionMovers search selected
+  if !search.any (fun choice => choice.destination == .combatChain) then movers else
+    match s.combat.bind CombatChain.activeLink? with
+    | some link =>
+      if link.defender != player || !link.targetsHero then [] else
+      movers.filter fun id =>
+        (s.zone (.player player .deck)).contains id && !s.isCardNameRestricted id &&
+          linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
+            card.defense.isSome &&
+              (card.types.contains .block || linkCanAddNonBlockDefense s link) &&
+              (!card.types.contains .action || !linkHasKeyword s link .overpower || link.defendedActionCount == 0))
+    | none => []
 
 /-- Resolve a confirmed search or shuffle selection, then schedule shuffle and draw (CR 8.5.19, 8.5.20b). -/
 def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
     (drawSame : Bool) (search : Option DeckSearchChoice) (rest : List Frame) : GameState × List Event :=
   let destination := (search.map (·.destination)).getD (.player p .deck)
   let position := shuffleSelectionPosition search
-  let movers := shuffleSelectionMovers search selected
+  let movers := allowedShuffleMovers s p search selected
   let moved := moveManyObjs s movers destination position (search.any (·.moveFaceDown))
   let entered := applySelectionEntryCounter moved.1 moved.2 search
   finishShuffleSelection s entered moved.2 p selected drawSame search rest

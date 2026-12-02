@@ -443,6 +443,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
   | .sourceAttacking => s.isSourceAttacking src
+  | .weaponAttackAboveDoubleBase => false
   | .sourceDefending => s.isSourceDefending src
   | .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains ctrl
   | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src

@@ -97,6 +97,8 @@ inductive Trigger where
   | onPlay
   /-- When the controller plays a card matching a filter. -/
   | onPlayCard (filter : CardFilter)
+  /-- The defending card observes its controller playing a matching card. -/
+  | onPlayCardWhileDefending (filter : CardFilter)
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
   | onPlayNthNonAttackAction (ordinal : Nat)
   /-- The controller finished paying to play a card with an arcane damage effect. -/

@@ -870,11 +870,32 @@ def EVR_156_R : CardDef :=
   { WTR.draftCard EVR_156_R_meta [.triggered .onHitHero false none none {
     body := .prim (.revealHandSubset .defendingHero 1 false .attackOrNonAttack) }] with status := .full }
 
+/-- Helm of Sharp Eye opens the banished top card as a play option for the current chain. -/
+def EVR_053 : CardDef :=
+  { WTR.draftCard EVR_053_meta [
+    .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }]
+      (some .weaponAttackAboveDoubleBase) false { body := .prim (.banishTopWithPlayPermission .any .thisCombatChain) }] with
+    status := .full }
+
+/-- Sigil of Parapets observes every Wizard card its controller plays while it is defending. -/
+def EVR_122_B : CardDef :=
+  { WTR.draftCard EVR_122_B_meta [
+    .triggered (.onPlayCardWhileDefending { supertypes := [.class_ .wizard] }) false none none {
+      body := .grant .self_ (.addDefense (.const 2)) .thisCombatChain }] with status := .full }
+
+/-- Amulet of Havencall can add a Rally the Rearguard from the deck to the active chain link. -/
+def EVR_178_B : CardDef :=
+  { WTR.draftCard EVR_178_B_meta [
+    .activated .defenseReaction false {} [{ cost := .destroySelf }] (some (.handCountEq 0)) false {
+      body := .prim (.searchDeck .controller { nameIn := ["Rally the Rearguard"] }
+        (some 1) .combatChain false none) }] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
   EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
   EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
+  EVR_053, EVR_122_B, EVR_178_B,
   EVR_177_B, EVR_181_B, EVR_189_B,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,

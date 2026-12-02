@@ -388,6 +388,8 @@ inductive Condition where
   | sourceAttackingOrDefending
   /-- The source is an attacking object on the open combat chain (CR 7.0.4). -/
   | sourceAttacking
+  /-- Activation requires a controlled weapon attack with power greater than twice its base. -/
+  | weaponAttackAboveDoubleBase
   /-- The source is a defending object on the open combat chain (CR 7.0.5). -/
   | sourceDefending
   /-- The controller dealt or received positive physical damage this turn. -/

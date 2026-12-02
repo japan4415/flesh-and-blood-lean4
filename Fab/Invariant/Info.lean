@@ -1143,6 +1143,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
           h.attackCardDefendersThisTurn]
       | sourceAttacking =>
         simp only [activationConditionMet, GameState.isSourceAttacking, h.visibleZones .combatChain rfl, h.combat]
+      | weaponAttackAboveDoubleBase =>
+        simp only [activationConditionMet, controlsWeaponAttackAboveDoubleBase, h.combat,
+          h.visibleZones .combatChain rfl, h.characteristics_eq, h.attackPower]
       | sourceDefending =>
         simp only [activationConditionMet, GameState.isSourceDefending, h.visibleZones .combatChain rfl, h.combat]
       | sourceInBanished => simp only [activationConditionMet, hbanished]
