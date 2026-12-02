@@ -236,7 +236,21 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
           pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
           nextTimestamp := timestamp } id destination .top false =
       ruleMoveParameters { s with combat } id destination .top false := by
-  cases combat <;> rfl
+  let base := { s with combat }
+  let queued : GameState := { base with
+    combat := combat.map (fun (chain : CombatChain) =>
+      { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
+    pending := pending, pendingTriggers := triggers, triggeredThisTurn := used
+    nextTimestamp := timestamp }
+  change ruleMoveParameters queued id destination .top false =
+    ruleMoveParameters base id destination .top false
+  have hobj : queued.obj? id = base.obj? id := rfl
+  have hzone : queued.locate id = base.locate id := rfl
+  have hface : queued.objectFace? id = base.objectFace? id := rfl
+  have hchars : queued.characteristics id = base.characteristics id := by
+    cases combat <;> rfl
+  simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
+    replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
 
 set_option maxHeartbeats 1000000 in
 /-- **I12a + I17**: stepping a `.gameStateProcess` frame always reaches a GSP fixed point
