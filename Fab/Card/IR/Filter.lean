@@ -567,6 +567,8 @@ inductive Condition where
   | anyWeaponAttackedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/
   | nonAttackActionPlayedThisTurn
+  /-- At least one hero lost life during the current turn. -/
+  | heroLostLifeThisTurn
   /-- The controller has paid for both an attack action card and a non-attack action card this turn. -/
   | attackAndNonAttackActionPlayedThisTurn
   /-- The controller has played an attack action and a different non-attack action this turn. -/

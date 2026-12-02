@@ -328,6 +328,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponHitsThisTurn : s1.weaponHitsThisTurn = s2.weaponHitsThisTurn
   /-- Same public arcane damage history. -/
   arcaneDamageThisTurn : s1.arcaneDamageThisTurn = s2.arcaneDamageThisTurn
+  /-- Same public history of heroes losing life this turn. -/
+  lifeLostThisTurn : s1.lifeLostThisTurn = s2.lifeLostThisTurn
   /-- Same players and amounts of non-arcane damage dealt this turn. -/
   nonArcaneDamageThisTurn : s1.nonArcaneDamageThisTurn = s2.nonArcaneDamageThisTurn
   /-- Same players dealt damage with an attack in the damage step this turn. -/
@@ -1074,7 +1076,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
     harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
-    h.cardsEnteredSoulThisTurn,
+    h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn,
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
@@ -1724,7 +1726,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
-      nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
+      lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
@@ -1835,7 +1837,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
-      nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
+      lifeLostThisTurn := rfl, nonArcaneDamageThisTurn := rfl, combatDamageDealersThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,

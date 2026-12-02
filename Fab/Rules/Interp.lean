@@ -366,6 +366,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     | some z => (s.zone z).isEmpty
     | none => false
   | .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains ctrl
+  | .heroLostLifeThisTurn => !s.lifeLostThisTurn.isEmpty
   | .pitchedForCurrentPlay filter => (s.pitchedForCard src).any (cardFaceMatches filter)
   | .intimidatedOpponentThisTurn => s.intimidatedOpponentsThisTurn.contains ctrl
   | .handCountLess first second =>
@@ -3314,6 +3315,7 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
         | .nextAttackWithCost .charge => info.chargedForPlay
         | .nextAttackWithCost .boost => !info.boostBanishedForPlay.isEmpty
+        | .nextAttackWithCost .runeGate => paidPlay && !isProxy && info.runeGated
         | .nextWeaponAttack weapon =>
           isWeapon && (s.obj? layerId).any fun obj =>
             match obj.kind with

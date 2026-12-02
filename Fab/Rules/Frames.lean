@@ -724,6 +724,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
         | .afterFusion => s.hasFusedThisTurn p
         | .afterCardEnteredSoul => s.cardsEnteredSoulThisTurn.contains p
+        | .afterHeroLifeLoss => !s.lifeLostThisTurn.isEmpty
       let hasTimingPermission := printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
       let basePower := if registered.splitRight.isSome then c.front.power

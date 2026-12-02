@@ -410,6 +410,8 @@ inductive AttackCostKind where
   | charge
   /-- Successfully paid a Boost banishment. -/
   | boost
+  /-- Successfully played from banishment using Rune Gate. -/
+  | runeGate
 deriving DecidableEq, Repr
 
 /-- Scope to which a continuous modification applies (CR 6.2-6.3). -/

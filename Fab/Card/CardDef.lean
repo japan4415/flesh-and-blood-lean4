@@ -92,6 +92,8 @@ inductive InstantTiming where
   | afterFusion
   /-- A card has entered the announcing player's soul this turn. -/
   | afterCardEnteredSoul
+  /-- At least one hero lost life during the current turn. -/
+  | afterHeroLifeLoss
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
