@@ -4071,6 +4071,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     ({ s with
         delayedTriggers := s.delayedTriggers ++ [delayed]
         nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .suppressNextAttackActionHit =>
+    let delayed : DelayedTrigger := {
+      id := s.nextTimestamp, controller := ctrl, source := src
+      sourceLki := some (captureLki s src ctrl)
+      watch := .suppressNextAttackActionHitThisTurn s.turn
+      effect := .nop }
+    ({ s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .gainLife pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := if lifeGainForbidden s target then 0
@@ -6192,7 +6199,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases name <;> (unfold execPrim; dsimp only; split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩)
-  | drawOnNextAttackActionHit _ | watchRandomDiscardsForReveal _ =>
+  | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | crowdRespond _ _ =>
@@ -7218,7 +7225,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | finishDraw request =>
     have h := finishDrawEffect_ttr s ctrl src request
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | crowdRespond _ _ | drawOnNextAttackActionHit _ | watchRandomDiscardsForReveal _
+  | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _

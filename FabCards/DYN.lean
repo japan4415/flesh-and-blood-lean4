@@ -884,6 +884,34 @@ def DYN_169_Y : CardDef := { pointTheTip DYN_169_Y_meta 2 with status := .full }
 /-- Point the Tip, blue. -/
 def DYN_170_B : CardDef := { pointTheTip DYN_170_B_meta 1 with status := .full }
 
+/-- Rok cannot be activated with a card in hand, and its attack damage is unpreventable. -/
+def DYN_005 : CardDef :=
+  { WTR.draftCard DYN_005_meta [
+    .activated .action true { actionPoints := 1, resources := 3 } [] (some (.handCountEq 0)) false
+      { body := .prim .weaponAttack },
+    .static_ none .self_ .forbidDamagePrevention ] with status := .full }
+
+/-- Blazen Yoroi has four more defense when defending on chain link four or later. -/
+def DYN_045 : CardDef :=
+  { WTR.draftCard DYN_045_meta [.static_ (some (.chainLinkAtLeast 4)) .self_ (.addDefense (.const 4))]
+    with status := .full }
+
+/-- Jubeel creates a Spellbane Aegis on a hit if its controller has none at that time. -/
+def DYN_067 : CardDef :=
+  let hasAegis := Condition.zoneCountGe .controller .arena { types := [.token], nameIn := [DYN_246.front.name] } 1
+  { WTR.draftCard DYN_067_meta [
+    WTR.weaponAttackAbility 1,
+    .triggered .onHitHero false none (some (.not_ hasAegis))
+      { body := .prim (.createToken .controller DYN_246.id 1) } ] with status := .full }
+
+/-- Merciless Battleaxe checks its attack's power when its Overpower ability resolves. -/
+def DYN_068 : CardDef :=
+  { WTR.draftCard DYN_068_meta [
+    WTR.weaponAttackAbility 3,
+    .triggered .onAttack false none none
+      { body := .ifThen .sourceAttackAboveDoubleBase
+          (.grant (.obj .currentAttack) (.grantKeyword .overpower) .thisChainLink) .nop } ] with status := .full }
+
 /-- A dagger attack weakens the next matching group of its hit hero's defenders. -/
 def defenseDebuffDagger (card : CardDef) (filter : CardFilter) : CardDef :=
   WTR.draftCard card [
@@ -935,6 +963,7 @@ def DYN_193 : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_005, DYN_045, DYN_067, DYN_068,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_151, DYN_152, DYN_153_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
