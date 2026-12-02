@@ -347,6 +347,15 @@ def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Abil
     extraCosts := [{ cost := .singleFusion talent, optional := true }]
     body, targets })
 
+/-- Endless Winter observes newly defending cards and later paid activations. -/
+def ELE_004_R : CardDef :=
+  { singleTalentFusion ELE_004_R_meta .ice [
+      .triggered .onEachDefendingCard false none (some (.fusedWith .ice)) {
+        body := .prim (.createToken .defendingHero ELE_111.id 1) },
+      .triggered .onHitHero false none none {
+        body := .prim (.tokenForAbilityActivations .defendingHero ELE_111.id) } ]
+    with status := .full }
+
 /-- The attack that hits a hero deals a separate instance of generic damage. -/
 def damageOnHeroHit (filter : CardFilter) (controllerOnly once : Bool) (amount : Nat) : Effect :=
   .onAttackHitThisTurn { filter, hitsHero := true, controllerOnly, once, damageFromAttack := true }
@@ -989,6 +998,25 @@ def ELE_005_R : CardDef :=
       extraCosts := [{ cost := .fusion { talents := [.earth, .ice], requiresAll := true }, optional := true }]
       body := .nop }) with status := .full }
 
+/-- Frost Lock taxes opposing payments and can prohibit zero-base-cost cards after a hit. -/
+def ELE_035_B : CardDef :=
+  let lock := Effect.grant (.player .defendingHero) (.cantPitchOrPlayBaseCost 0) .untilEndOfNextTurn
+  { singleTalentFusion ELE_035_B_meta .ice [
+      .triggered .onAttack false none none { body := .prim (.taxOpposingPaymentsThisTurn 1) },
+      .triggered .onAttack false none (some (.fusedWith .ice)) { body := .seqL [
+        .grant .self_ (.addPower (.const 1)) .thisChainLink,
+        .grant .self_ (.grantTrigger .onHitHero none lock) .thisChainLink ] } ]
+    with status := .full }
+
+/-- Light it Up deals one fused damage event and suppresses the damaged hero's equipment activations. -/
+def ELE_036_Y : CardDef :=
+  let damage := Effect.prim (.dealDamage .generic .defendingHero (.controlledEquipment .defendingHero))
+  let disabled := Effect.grant (.player .defendingHero) .disableEquipmentActivations .untilEndOfNextTurn
+  { singleTalentFusion ELE_036_Y_meta .lightning [
+      .triggered .onHitHero false none (some (.fusedWith .lightning)) { body := damage },
+      .triggered .onDealDamageAtLeastEquipment false none none { body := disabled } ]
+    with status := .full }
+
 /-- A fused arrow makes cards and activated abilities cost every opponent another resource. -/
 def coldWave (base : CardDef) : CardDef :=
   singleTalentFusion base .ice [
@@ -1257,7 +1285,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_001, ELE_002, ELE_003, ELE_006_B, ELE_037_R,
+  ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_035_B, ELE_036_Y, ELE_037_R,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
   ELE_113_Y, ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,

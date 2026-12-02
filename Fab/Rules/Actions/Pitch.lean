@@ -240,7 +240,8 @@ def canPitchCard (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
     | some o =>
       match s.activeFace? o with
       | none => false
-      | some face => face.pitch.isSome && !s.isCardNameRestricted id
+      | some face => face.pitch.isSome && !s.isCardNameRestricted id &&
+          !(face.cost.any (s.prohibitsPitchOrPlayCost p))
   else
     false
 

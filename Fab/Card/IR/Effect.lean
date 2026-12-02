@@ -117,6 +117,8 @@ inductive Trigger where
   | onCrush
   /-- General damage threshold trigger: deals at least `minDmg` damage. -/
   | onDealDamage (minDmg : Nat) (toHero : Bool)
+  /-- Observe a damage event to a hero whose equipment count is at most the damage dealt. -/
+  | onDealDamageAtLeastEquipment
   /-- When this defends (CR 7.3). -/
   | onDefend
   /-- When the combat chain closes (CR 7.7). -/
@@ -228,6 +230,8 @@ inductive Trigger where
   | onDefendTogether (requirements : List DefendingCompanion)
   /-- At least one card in the same defense event matches the filter (CR 7.0.5e). -/
   | onDefendedBy (filter : CardFilter)
+  /-- Trigger once for each defending card newly added to this attack's link. -/
+  | onEachDefendingCard
   /-- A matching attack you control is defended by at least one card from hand in the same event. -/
   | onControlledAttackDefendedFromHand (filter : CardFilter)
   /-- The number of cards defending this attack reaches the specified minimum (CR 6.6.5c). -/
@@ -790,6 +794,8 @@ inductive Prim where
   | preventAllDamageOnce (p : PlayerRef)
   /-- Each action card the hero plays through the end of their next turn triggers life loss. -/
   | loseLifeForActionPlays (p : PlayerRef) (amount : Nat)
+  /-- Create one token under this hero's control after each activation through their next turn. -/
+  | tokenForAbilityActivations (p : PlayerRef) (token : CardId)
   /-- Immediately close the combat chain (Phantasm, Spectra) (CR 7.7). -/
   | closeCombatChain
   /-- Charge: put a card from player `p`'s hand into their hero's Soul (CR 3.9, 8.5). -/
@@ -1135,6 +1141,10 @@ inductive ContinuousMod where
   | loseAllAbilities
   /-- Affected objects lose and cannot gain Go Again (Spinal Crush). -/
   | cantGainGoAgain
+  /-- The affected player cannot pitch or play cards with the given base resource cost. -/
+  | cantPitchOrPlayBaseCost (cost : Nat)
+  /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
+  | disableEquipmentActivations
   /-- The affected player's attack action cards cannot gain power. -/
   | cantGainAttackActionPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/

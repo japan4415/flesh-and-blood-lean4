@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,122 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,119 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -14,13 +14,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `ELE_000` | ELE000 | Korshem, Crossroad of Elements | `todo` |
-| `ELE_004_R` | ELE004 | Endless Winter | `todo` |
 | `ELE_031` | ELE031 | Lexi, Livewire | `todo` |
 | `ELE_032` | ELE032 | Lexi | `todo` |
 | `ELE_033` | ELE033 | Shiver | `todo` |
 | `ELE_034` | ELE034 | Voltaire, Strike Twice | `todo` |
-| `ELE_035_B` | ELE035 | Frost Lock | `todo` |
-| `ELE_036_Y` | ELE036 | Light it Up | `todo` |
 | `ELE_041_R` | ELE041 | Snap Shot | `todo` |
 | `ELE_042_Y` | ELE042 | Snap Shot | `todo` |
 | `ELE_043_B` | ELE043 | Snap Shot | `todo` |

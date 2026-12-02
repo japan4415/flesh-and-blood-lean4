@@ -1755,6 +1755,17 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     else some chars
   | _, _ => none
 
+/-- Count equipment under a player's control, including equipment still defending on a chain. -/
+def controlledEquipmentCount (s : GameState) (p : PlayerId) : Nat :=
+  ((activationArenaZones s).flatMap s.zone).countP fun id =>
+    (s.characteristics id).any (fun chars => chars.types.contains .equipment && chars.controller == p)
+
+/-- Check whether an equipment's controller is under a restriction on its activations. -/
+def equipmentActivationsDisabled (s : GameState) (chars : DerivedChars) : Bool :=
+  chars.types.contains .equipment && s.activeEffects.any fun effect =>
+    effect.target == .player chars.controller && !effect.waitsForNextTurn &&
+      effect.op == .disableEquipmentActivations
+
 /-- Check the talent of the player's live hero. -/
 def heroHasTalent (s : GameState) (player : PlayerId) (talent : Talent) : Bool :=
   (s.zone (.player player .hero)).any fun hero =>
@@ -1780,6 +1791,12 @@ def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option Meld
       ((activationArenaZones s).flatMap s.zone).contains effect.source &&
         names.any (fun exposedName => exposedName.toLower == name.toLower)
     | _ => false
+
+/-- Check the affected player’s base-cost restriction for playing and pitching. -/
+def prohibitsPitchOrPlayCost (s : GameState) (p : PlayerId) (cost : AssetCost) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .player p && !effect.waitsForNextTurn &&
+      effect.op == .cantPitchOrPlayBaseCost cost.resources
 
 /-- Expire all active continuous effects matching duration `dur` (CR 4.4.3, 7.7). -/
 def expireEffects (s : GameState) (dur : Duration) : GameState :=

@@ -132,6 +132,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat (sources.countP fun id =>
       (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) &&
         (s.characteristics id).any (fun chars => chars.name == name && chars.controller == ctrl))
+  | .controlledEquipment player => Int.ofNat (s.controlledEquipmentCount (evalPlayerRef s ctrl player))
   | .halfRoundDown v =>
     let raw := lookupVar env v
     if raw ≤ 0 then 0 else Int.ofNat (raw.toNat / 2)
@@ -4432,6 +4433,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let reward := Effect.prim (.loseLife (.seated target) (.const (Int.ofNat amount)))
     (registerDelayedEffect s ctrl src (.actionCardThroughNextTurn target s.turn) reward, [], [])
+  | .tokenForAbilityActivations pref token =>
+    let target := evalPlayerRef s ctrl pref
+    let reward := Effect.prim (.createToken (.seated target) token 1)
+    (registerDelayedEffect s ctrl src (.activatedAbilityThroughNextTurn target s.turn) reward, [], [])
   | .charge pref =>
     let target := evalPlayerRef s ctrl pref
     match s.zone (.player target .hand) with
@@ -5096,7 +5101,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | putHandOnTop _ _ | orderDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | preventAllDamageOnce _ | loseLifeForActionPlays _ _ =>
+  | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | putRandomHandCardsOnBottom _ _ _ =>
@@ -5807,7 +5812,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
-  | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ =>
+  | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩
   | discountCardPlaysOnLink _ _ _ =>
     simp only [execPrim]
@@ -6062,6 +6067,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .hero player, .cantPlayFromBanished =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .cantPlayFromBanished, false)
+      | .player player, .cantPitchOrPlayBaseCost cost =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .cantPitchOrPlayBaseCost cost, false)
+      | .player player, .disableEquipmentActivations =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .disableEquipmentActivations, false)
       | .firstAttackNextTurn player, .addPower delta =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .nextAttackBy affected, .addPower (evalNumExpr s ctrl env delta (some src)), true)

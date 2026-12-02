@@ -34,7 +34,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .xValue => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _ => true
   | .varVal v => env.contains v
-  | .handCount p => p.wfBool numSlots
+  | .handCount p | .controlledEquipment p => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponAttackHitsThisTurn | .chainBoostCount | .turnBoostCount
   | .chainLinksWithSupertype _ | .controlledCardsNamed _ => true
   | .allGraveyardsCountPlus _ _ => true
@@ -227,6 +227,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim â†’ Boo
   | .preventNextDamage p n _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .preventDamageOnce p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .preventAllDamageOnce p | .loseLifeForActionPlays p _ => p.wfBool numSlots
+  | .tokenForAbilityActivations p _ => p.wfBool numSlots
   | .closeCombatChain => true
   | .charge p => p.wfBool numSlots
   | .banishFromSoul p _ | .banishSoulAndLoseLife p => p.wfBool numSlots
@@ -337,7 +338,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _ => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
-  | .loseAllAbilities => true
+  | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations => true
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ => true

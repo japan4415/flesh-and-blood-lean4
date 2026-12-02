@@ -306,6 +306,8 @@ inductive NumExpr where
   | chainLinksWithSupertype (supertype : Supertype)
   /-- Face-up cards of the named kind controlled on the stack or in the arena. -/
   | controlledCardsNamed (name : String)
+  /-- Number of equipment cards controlled by the indicated hero, including chain defenders. -/
+  | controlledEquipment (player : PlayerRef)
   /-- Count matching cards in a zone and add a printed constant to that count. -/
   | zoneCountPlus (player : PlayerRef) (zone : ZoneRef) (filter : CardFilter) (base : Int)
   /-- Subtract the number of face-up banished cards with this keyword from the base value. -/
