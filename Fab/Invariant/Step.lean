@@ -2059,36 +2059,40 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- combatStep .reaction
+    rename_i atkId rest _
     dsimp only at h
-    cases hact : s.combat.bind CombatChain.activeLink? with
-    | none =>
-      rw [hact] at h; dsimp only at h
-      simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, -⟩ := h
-      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-    | some link =>
-      rw [hact] at h; dsimp only at h
-      split at h
-      · simp only [Option.bind_some] at h
-        cases ha : link.attack with
-        | none =>
-          simp only [ha, Option.map_none, Option.getD_none, Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, -⟩ := h
-          have queued := queueArenaDepartures_preserves hwf hok hrb s []
-          exact queued.trans
-            (sameBoard_preserves queued.wf queued.ownerOk queued.rollbackOk rfl rfl rfl rfl rfl)
-        | some attackId =>
-          simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, -⟩ := h
-          obtain ⟨hw, ho, hp, hc, hr⟩ := destroyObjToGraveyard_inv hwf hok attackId
-          have applied : StepPreserves s (destroyObjToGraveyard s attackId).1 :=
-            ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-          have queued := queueArenaDepartures_preserves hw ho applied.rollbackOk s
-            (destroyObjToGraveyard s attackId).2
-          exact applied.trans (queued.trans
-            (sameBoard_preserves queued.wf queued.ownerOk queued.rollbackOk rfl rfl rfl rfl rfl))
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+    split at h
+    · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      exact closeWithInvalidAttack_preserves atkId rest hwf hok hrb
+    · cases hact : s.combat.bind CombatChain.activeLink? with
+      | none =>
+        rw [hact] at h; dsimp only at h
+        simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+      | some link =>
+        rw [hact] at h; dsimp only at h
+        split at h
+        · simp only [Option.bind_some] at h
+          cases ha : link.attack with
+          | none =>
+            simp only [ha, Option.map_none, Option.getD_none, Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, -⟩ := h
+            have queued := queueArenaDepartures_preserves hwf hok hrb s []
+            exact queued.trans
+              (sameBoard_preserves queued.wf queued.ownerOk queued.rollbackOk rfl rfl rfl rfl rfl)
+          | some attackId =>
+            simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, -⟩ := h
+            obtain ⟨hw, ho, hp, hc, hr⟩ := destroyObjToGraveyard_inv hwf hok attackId
+            have applied : StepPreserves s (destroyObjToGraveyard s attackId).1 :=
+              ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+            have queued := queueArenaDepartures_preserves hw ho applied.rollbackOk s
+              (destroyObjToGraveyard s attackId).2
+            exact applied.trans (queued.trans
+              (sameBoard_preserves queued.wf queued.ownerOk queued.rollbackOk rfl rfl rfl rfl rfl))
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+          exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   · -- combatStep .damage
     rename_i atkId rest _
     dsimp only at h

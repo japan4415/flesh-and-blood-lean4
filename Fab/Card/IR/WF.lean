@@ -155,8 +155,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyArsenal p _ | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
   | .concealBanished p => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
-  | .arsenalArrow (.addAim arrow) => arrow.isNone
-  | .arsenalArrow _ => true
+  | .arsenalEffect (.addAim arrow) => arrow.isNone
+  | .arsenalEffect _ => true
   | .concealSourceInGraveyard => true
   | .concealGraveyardCard p _ _ selected | .tapHeroOrPermanent p _ selected =>
     p.wfBool numSlots && selected.isNone
@@ -234,7 +234,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
   | .searchDeckToTop p _ bound _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
-  | .lookAtOwnDeckTop => true
+  | .lookAtDeckTop player => player.wfBool numSlots
   | .lookAtHand player => player.wfBool numSlots
   | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots
   | .putHandCardIntoSoul _ _ => true
@@ -265,7 +265,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandPermanent p _ _ | .putBanishedPermanent p _ => p.wfBool numSlots
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ => p.wfBool numSlots
-  | .shuffleZoneIntoDeck p _ _ _ _ => p.wfBool numSlots
+  | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
   | .shuffleOneBanishedCard _ => true
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX

@@ -689,18 +689,50 @@ def OUT_093 : CardDef :=
     .activated .instant true { resources := 1 } [] none false
       { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } false) },
     .activated .instant true { resources := 1 } [] none false
-      { body := .prim (.arsenalArrow .turnFaceUp) } ] with status := .full }
+      { body := .prim (.arsenalEffect .turnFaceUp) } ] with status := .full }
 
 /-- Crow's Nest can mark each face-up arrow loaded from the deck for one resource. -/
 def OUT_097 : CardDef :=
   { WTR.draftCard OUT_097_meta [
     .triggered .onArrowLoadedFromDeck false none none
-      { body := .mayPayResources .controller 1 (.prim (.arsenalArrow (.addAim none))) } ]
+      { body := .mayPayResources .controller 1 (.prim (.arsenalEffect (.addAim none))) } ]
     with status := .full }
+
+/-- Trench of Sunken Treasure pays with a face-down arsenal card to gain a resource. -/
+def OUT_094 : CardDef :=
+  { WTR.draftCard OUT_094_meta [
+    .activated .instant true {} [{ cost := .putArsenalCardOnDeckBottom true }] none false
+      { body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
+
+/-- Quiver of Abyssal Depths shuffles up to three differently named arrows into the deck. -/
+def OUT_095 : CardDef :=
+  { WTR.draftCard OUT_095_meta [
+    .activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false
+      { body := .prim (.shuffleZoneIntoDeck .controller .graveyard { subtypes := [.arrow] } (some 3) false true) } ]
+    with status := .full }
+
+/-- Quiver of Rustling Leaves reveals and loads an arrow, destroying itself on a match. -/
+def OUT_096 : CardDef :=
+  { WTR.draftCard OUT_096_meta [
+    .activated .instant false { resources := 3 } [] none false
+      { body := .prim (.revealDeckTop .loadArrowAndDestroySource) } ] with status := .full }
+
+/-- Driftwood Quiver destroys itself to send an arsenal card to the bottom of the deck. -/
+def OUT_098 : CardDef :=
+  { WTR.draftCard OUT_098_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false
+      { body := .prim (.arsenalEffect .bottomOneCard) } ] with status := .full }
+
+/-- Wayfinder's Crest lets its controller look at a chosen hero's deck top when it defends. -/
+def OUT_099 : CardDef :=
+  { WTR.draftCard OUT_099_meta [
+    .triggered .onDefend false none none {
+      targets := [{ kind := .hero }]
+      body := .prim (.lookAtDeckTop (.ownerOfSlot 0)) } ] with status := .full }
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  OUT_093, OUT_097,
+  OUT_093, OUT_094, OUT_095, OUT_096, OUT_097, OUT_098, OUT_099,
   OUT_105_R, OUT_109_R, OUT_110_Y, OUT_111_B,
   OUT_130_R, OUT_131_Y, OUT_132_B, OUT_133_R, OUT_134_Y, OUT_135_B,
   OUT_198_R, OUT_199_Y, OUT_200_B,

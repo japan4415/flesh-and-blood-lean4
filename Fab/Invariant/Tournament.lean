@@ -1475,29 +1475,33 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- combatStep .reaction
+    rename_i atkId rest _
     dsimp only at h
-    cases hact : s.combat.bind CombatChain.activeLink? with
-    | none =>
-      rw [hact] at h; dsimp only at h
-      simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, -⟩ := h
-      exact timeLimitBounded_of_eq hb rfl rfl id
-    | some link =>
-      rw [hact] at h; dsimp only at h
-      split at h
-      · simp only [Option.bind_some] at h
-        cases ha : link.attack with
-        | none =>
-          simp only [ha, Option.map_none, Option.getD_none, Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, -⟩ := h
-          exact timeLimitBounded_of_eq hb rfl rfl id
-        | some attackId =>
-          simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
-          obtain ⟨rfl, -⟩ := h
-          obtain ⟨ht, hc, hr⟩ := destroyObjToGraveyard_ttr s attackId
-          exact timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he)
-      · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+    split at h
+    · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+      exact closeWithInvalidAttack_ttr atkId rest hb
+    · cases hact : s.combat.bind CombatChain.activeLink? with
+      | none =>
+        rw [hact] at h; dsimp only at h
+        simp only [Bool.false_eq_true, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, -⟩ := h
         exact timeLimitBounded_of_eq hb rfl rfl id
+      | some link =>
+        rw [hact] at h; dsimp only at h
+        split at h
+        · simp only [Option.bind_some] at h
+          cases ha : link.attack with
+          | none =>
+            simp only [ha, Option.map_none, Option.getD_none, Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, -⟩ := h
+            exact timeLimitBounded_of_eq hb rfl rfl id
+          | some attackId =>
+            simp only [ha, Option.map_some, Option.getD_some, Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, -⟩ := h
+            obtain ⟨ht, hc, hr⟩ := destroyObjToGraveyard_ttr s attackId
+            exact timeLimitBounded_of_eq hb ht hc (fun he => hr ▸ he)
+        · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+          exact timeLimitBounded_of_eq hb rfl rfl id
   · -- combatStep .damage
     rename_i atkId rest _
     dsimp only at h

@@ -2826,10 +2826,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
           matchesPublicArsenalFilter s { subtypes := [.arrow] } id then
         (installedCardTriggers s owner (· == .onArrowLoadedFromDeck)).map fun (trigger, once) =>
           let effect := match trigger.effect with
-            | .prim (.arsenalArrow (.addAim none)) =>
-              .prim (.arsenalArrow (.addAim (some id)))
-            | .mayPayResources payer amount (.prim (.arsenalArrow (.addAim none))) =>
-              .mayPayResources payer amount (.prim (.arsenalArrow (.addAim (some id))))
+            | .prim (.arsenalEffect (.addAim none)) =>
+              .prim (.arsenalEffect (.addAim (some id)))
+            | .mayPayResources payer amount (.prim (.arsenalEffect (.addAim none))) =>
+              .mayPayResources payer amount (.prim (.arsenalEffect (.addAim (some id))))
             | other => other
           ({ trigger with effect }, once)
         else []
@@ -6684,7 +6684,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       match s.combat.bind CombatChain.activeLink? with
       | some link => phantasmTriggered s link
       | none => false
-    if phantasmHit then
+    if (s.combat.bind CombatChain.activeLink?).any (fun link => !linkAttackExists s link) then
+      some (closeWithInvalidAttack s atkId rest)
+    else if phantasmHit then
       let attack := s.combat.bind CombatChain.activeLink? |>.bind (·.attack)
       let (destroyed, events) := (attack.map (destroyObjToGraveyard s)).getD (s, [])
       let queued := queueArenaDepartures s destroyed events

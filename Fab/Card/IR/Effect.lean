@@ -695,6 +695,10 @@ inductive DeckTopRevealEffect where
   /-- Reveal the controller’s top card. If its power exceeds their damage dealt this turn,
   create the specified token and draw a card. -/
   | rewardDamageDealt (token : CardId)
+  /-- Load the revealed card if it is an arrow, then destroy the effect's source. -/
+  | loadArrowAndDestroySource
+  /-- Damage the attacking hero or ally on a matching reveal; otherwise bottom the revealed card. -/
+  | damageAttackerOrBottom (filter : CardFilter) (damage : Nat)
 deriving DecidableEq, Repr
 
 /-- Destination for a batch of private choices made by all heroes (CR 1.8.6a). -/
@@ -705,22 +709,26 @@ inductive HeldCardMove where
   | banish
 deriving DecidableEq, Repr
 
-/-- Instructions for loading, exposing, or marking arrows in arsenal. -/
-inductive ArsenalArrowEffect where
+/-- Instructions for cards in the arsenal or entering the arsenal. -/
+inductive ArsenalEffect where
   /-- The controller may turn a face-down arrow face up and add an aim counter. -/
   | turnFaceUp
   /-- Look at the deck top and optionally load an arrow from hand or that position. -/
   | loadFromHandOrDeck
   /-- Put an aim counter on the face-up arrow identified by the loading event. -/
   | addAim (arrow : Option ObjId := none)
+  /-- Load the top card of the controller's deck face up if there is an empty arsenal. -/
+  | loadDeckTopFaceUp
+  /-- Put one card from the controller's arsenal on the bottom of their deck. -/
+  | bottomOneCard
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
   | revealDeckTop (effect : DeckTopRevealEffect)
-  /-- Carry out an instruction involving an arrow in arsenal. -/
-  | arsenalArrow (effect : ArsenalArrowEffect)
+  /-- Carry out an instruction involving a card in arsenal or entering the arsenal. -/
+  | arsenalEffect (effect : ArsenalEffect)
   /-- Name a card and prohibit its use according to the stated scope (CR 8.5.21). -/
   | restrictNamedCard (name : Option String := none) (scope : NameRestriction := .whileSourceInArena)
   /-- Name a card and remember the declaration for this attack until the combat chain closes. -/
@@ -951,8 +959,8 @@ inductive Prim where
   | lookDeckToArsenal (p : PlayerRef) (count : Nat) (f : CardFilter)
   /-- Privately look at up to `count` cards, place one on top and order the others on the bottom. -/
   | lookDeckToTopAndBottom (p : PlayerRef) (count : Nat)
-  /-- Privately look at the top card of the controller's deck, leaving it there (CR 8.5.11). -/
-  | lookAtOwnDeckTop
+  /-- The effect's controller privately looks at the top card of the specified deck (CR 8.5.11). -/
+  | lookAtDeckTop (owner : PlayerRef)
   /-- Privately inspect every card in the selected player's hand. -/
   | lookAtHand (owner : PlayerRef)
   /-- Optionally select one face-down arsenal or equipment card to look at privately. -/
@@ -1038,7 +1046,7 @@ inductive Prim where
   /-- Player `p` chooses up to `maxCount` cards matching `f` from `src` to shuffle into their deck.
   If `drawSame`, they then draw that many cards (Remembrance, Hope Merchant's Hood). -/
   | shuffleZoneIntoDeck (p : PlayerRef) (src : ZoneRef) (f : CardFilter)
-      (maxCount : Option Nat) (drawSame : Bool)
+      (maxCount : Option Nat) (drawSame : Bool) (distinctNames : Bool := false)
   /-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
   | shuffleOneBanishedCard (filter : CardFilter)
   /-- Reveal the top card of `p`'s deck; if it matches `f`, put it into `p`'s arsenal (Nature's Path Pilgrimage). -/
@@ -1237,6 +1245,10 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Privately look at the top card of the controller's own deck (CR 8.5.11). -/
+abbrev lookAtOwnDeckTop : Prim :=
+  .lookAtDeckTop .controller
 
 /-- Each hero puts a card from hand or arsenal at the bottom of their deck. -/
 def eachHeroBottomsCard (fromArsenal : Bool := false) : Prim :=
@@ -1742,6 +1754,8 @@ where
     if index == slot then some (.revealHand (.seated hero)) else none
   | .revealHandThenMove (.ownerOfSlot index) filter destination =>
     if index == slot then some (.revealHandThenMove (.seated hero) filter destination) else none
+  | .lookAtDeckTop (.ownerOfSlot index) =>
+    if index == slot then some (.lookAtDeckTop (.seated hero)) else none
   | .lookAtHand (.ownerOfSlot index) =>
     if index == slot then some (.lookAtHand (.seated hero)) else none
   | .intimidate (.ownerOfSlot index) =>

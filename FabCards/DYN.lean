@@ -849,9 +849,23 @@ def DYN_118 : CardDef :=
 def DYN_151 : CardDef :=
   { WTR.draftCard DYN_151_meta [
     .activated .action true { actionPoints := 1, resources := 1 } [] none true
-      { body := .prim (.arsenalArrow .loadFromHandOrDeck) },
+      { body := .prim (.arsenalEffect .loadFromHandOrDeck) },
     .triggered .onArrowLoadedFromDeck false none none
-      { body := .prim (.arsenalArrow (.addAim none)) } ] with status := .full }
+      { body := .prim (.arsenalEffect (.addAim none)) } ] with status := .full }
+
+/-- Hornet's Sting reveals the deck top when defending and damages the attacker on an arrow. -/
+def DYN_152 : CardDef :=
+  { WTR.draftCard DYN_152_meta [
+    .triggered .onDefend false none none
+      { body := .prim (.revealDeckTop (.damageAttackerOrBottom { subtypes := [.arrow] } 1)) } ]
+    with status := .full }
+
+/-- Heat Seeker loads the top card of the deck at the controller's end phase after a hit. -/
+def DYN_153_R : CardDef :=
+  { WTR.draftCard DYN_153_R_meta [
+    .triggered .onHit false none none
+      { body := .onPlayerEndPhase .controller (.prim (.arsenalEffect .loadDeckTopFaceUp)) } ]
+    with status := .full }
 
 /-- Point the Tip strengthens a single declared face-up arsenal arrow for the turn. -/
 def pointTheTip (card : CardDef) (power : Int) : CardDef :=
@@ -872,7 +886,7 @@ def DYN_170_B : CardDef := { pointTheTip DYN_170_B_meta 1 with status := .full }
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_151, DYN_168_R, DYN_169_Y, DYN_170_B,
+  DYN_151, DYN_152, DYN_153_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
   DYN_162_R, DYN_163_Y, DYN_164_B,
   DYN_085_R, DYN_086_Y, DYN_087_B,

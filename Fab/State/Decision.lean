@@ -430,6 +430,8 @@ structure DeckSearchChoice where
   reorderTop : Bool := false
   /-- The looked-at deck's owner and groups of cards that share all their names (CR 9.2.2c). -/
   sameNameDeck : Option (PlayerId × List (List ObjId)) := none
+  /-- Each group shares a card name, and at most one card per group may be selected. -/
+  distinctNameGroups : List (List ObjId) := []
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
   /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
@@ -495,7 +497,9 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
 def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candidates : List ObjId)
     (id : ObjId) : List ObjId :=
   if search.any (·.counterDistribution.isSome) then candidates else
-  let remaining := candidates.filter (· != id)
+  let sameName := (search.map (·.distinctNameGroups)).getD []
+  let remaining := candidates.filter fun candidate =>
+    candidate != id && !sameName.any (fun group => group.contains id && group.contains candidate)
   if let some plan := search.bind (·.decomposing) then
     plan.continuations (id :: selected) remaining
   else match search.bind (·.fusion) with

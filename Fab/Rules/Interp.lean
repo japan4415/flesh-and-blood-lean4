@@ -4316,6 +4316,29 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let banish := if face.any (cardFaceMatches banishMatch) then
             [.may (.prim (.banish (.declared id) false)) .nop] else []
         (s, [.revealed ctrl id card.id], [.run ctrl src false env (damage ++ banish)])
+    | .loadArrowAndDestroySource =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let next := if (s.objectFace? id).any (·.hasSubtype .arrow) then
+          let load := if s.hasArsenalSpace ctrl then
+            [Effect.prim (.moveCard (.declared id) .arsenal .top false)] else []
+          [Frame.run ctrl src false env (load ++ [.prim (.destroy .self_)])]
+          else []
+        (s, [.revealed ctrl id card.id], next)
+    | .damageAttackerOrBottom filter amount =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let effects := if (s.objectFace? id).any (cardFaceMatches filter) then
+          ((s.combat.bind CombatChain.activeLink?).filter (·.defending.contains src)).toList.map fun link =>
+            let source := link.attackSource.filter (fun attacker =>
+              (s.characteristics attacker).any (·.subtypes.contains .ally))
+            match source with
+            | some attacker => Effect.prim (.dealDamageToLiving .generic (.declared attacker) (.const amount))
+            | none => Effect.prim (.dealDamage .generic (.seated link.attacker) (.const amount))
+          else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
+        (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
     | .rewardDamageDealt token =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -5184,14 +5207,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward := if count == 0 then [] else tokenPerCard.toList.map fun token =>
       Frame.run ctrl src false env [.prim (.createToken .controller token count)]
     (s1, events, reward)
-  | .arsenalArrow .turnFaceUp =>
+  | .arsenalEffect .turnFaceUp =>
     let eligible (id : ObjId) :=
       (s.obj? id).any (·.faceDown) && (s.objectFace? id).any (·.hasSubtype .arrow)
     let turn (id : ObjId) := Effect.seqL [
       .prim (.chooseArsenalToTurnFaceUp .controller true (some id)),
-      .prim (.arsenalArrow (.addAim (some id))) ]
+      .prim (.arsenalEffect (.addAim (some id))) ]
     (s, [], arsenalCardChoice s ctrl ctrl src env turn eligible true)
-  | .arsenalArrow .loadFromHandOrDeck =>
+  | .arsenalEffect .loadFromHandOrDeck =>
     let top := (s.zone (.player ctrl .deck)).take 1
     let arrows := (s.zone (.player ctrl .hand) ++ top).filter
       (fun id => (s.objectFace? id).any (·.hasSubtype .arrow))
@@ -5202,13 +5225,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       [Frame.chooseShuffleCards ctrl 1 arrows [] false (some choice)]
       else acknowledgePrivateCards ctrl top
     (s, [], next)
-  | .arsenalArrow (.addAim arrow) =>
+  | .arsenalEffect (.addAim arrow) =>
     let next := arrow.toList.filterMap fun id =>
       if s.locate id == some (.player ctrl .arsenal) &&
           matchesPublicArsenalFilter s { subtypes := [.arrow] } id then
         some (Frame.run ctrl src false env [.prim (.addCounter (.declared id) .aim (.const 1))])
       else none
     (s, [], next)
+  | .arsenalEffect .loadDeckTopFaceUp =>
+    let top := (s.zone (.player ctrl .deck)).head?
+    let next := if s.hasArsenalSpace ctrl then top.toList.map (fun id =>
+      Frame.run ctrl src false env [.prim (.moveCard (.declared id) .arsenal .top false)]) else []
+    (s, [], next)
+  | .arsenalEffect .bottomOneCard =>
+    let bottom (id : ObjId) := Effect.prim (.moveCard (.declared id) .deck .bottom true)
+    (s, [], arsenalCardChoice s ctrl ctrl src env bottom)
   | .destroyOneArsenal pref filter =>
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
       (fun id => .prim (.destroy (.declared id))) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
@@ -5432,8 +5463,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (optDeckOrder (s.zone deck) 0 id true), [], [])
     else (s, [], [])
-  | .lookAtOwnDeckTop =>
-    let deck := Zone.player ctrl .deck
+  | .lookAtDeckTop owner =>
+    let deck := Zone.player (evalPlayerRef s ctrl owner) .deck
     (s, [], acknowledgePrivateCards ctrl ((s.zone deck).take 1))
   | .lookAtHand pref =>
     let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)
@@ -5817,7 +5848,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (moved, events, [])
   | .shuffleZone pref ref =>
     (s, [], ((zoneOfRef (evalPlayerRef s ctrl pref) ref).map Frame.chanceShuffle).toList)
-  | .shuffleZoneIntoDeck pref srcRef f maxCount drawSame =>
+  | .shuffleZoneIntoDeck pref srcRef f maxCount drawSame distinctNames =>
     let target := evalPlayerRef s ctrl pref
     match zoneOfRef target srcRef with
     | none => (s, [], [])
@@ -5827,8 +5858,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | some face => cardFaceMatches f face
         | none => false
       let limit := min (maxCount.getD matching.length) matching.length
-      let follow := if limit = 0 then [.chanceShuffle (.player target .deck)]
-        else [.chooseShuffleCards target limit matching [] drawSame]
+      let deck := Zone.player target .deck
+      let choice : Option DeckSearchChoice := if distinctNames then
+        let named := matching.filterMap fun id => (s.objectFace? id).map (fun face => (id, face.name))
+        let names := (named.map Prod.snd).eraseDups
+        let groups := names.map fun name =>
+          named.filterMap fun (id, n) => if n == name then some id else none
+        some {
+          destination := deck, reveal := false, mayFail := true, shuffleAfter := true
+          moveFaceDown := true, searchesDeck := false, distinctNameGroups := groups }
+        else none
+      let follow := if limit == 0 then [.chanceShuffle deck]
+        else [.chooseShuffleCards target limit matching [] drawSame choice]
       (s, [], follow)
   | .shuffleOneBanishedCard filter =>
     let eligible := (s.zone (.player ctrl .banished)).filter fun id =>
@@ -6192,7 +6233,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | rewardDamageDealt _ =>
+    | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permitBanishedAction _ =>
     unfold execPrim
@@ -6822,8 +6863,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | arsenalArrow effect => cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | arsenalEffect effect => cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | lookAtDeckTop _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
@@ -6915,7 +6956,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
   | shuffleZone _ _ | shuffleOneBanishedCard _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | shuffleZoneIntoDeck pref srcRef f maxCount drawSame =>
+  | shuffleZoneIntoDeck pref srcRef f maxCount drawSame distinctNames =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -7196,7 +7237,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-    | rewardDamageDealt _ =>
+    | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | permitBanishedAction _ =>
     unfold execPrim
@@ -7759,8 +7800,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let ids := matchingRevealedPair s first second ((s.zone (.player player .deck)).take 2)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
-  | arsenalArrow effect => cases effect <;> exact ⟨rfl, rfl, id⟩
-  | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | arsenalEffect effect => cases effect <;> exact ⟨rfl, rfl, id⟩
+  | lookAtDeckTop _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
@@ -7796,7 +7837,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | shuffleZone _ _ | shuffleOneBanishedCard _ => exact ⟨rfl, rfl, id⟩
-  | shuffleZoneIntoDeck pref srcRef f maxCount _ =>
+  | shuffleZoneIntoDeck pref srcRef f maxCount _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with
     | none => exact ⟨rfl, rfl, id⟩
