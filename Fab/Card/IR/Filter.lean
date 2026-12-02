@@ -192,6 +192,8 @@ inductive TargetKind where
   | weaponAttack
   /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
   | anyAttack
+  /-- An attack on any open combat-chain link or on the stack. -/
+  | attackOnChainOrQueue
   /-- An attack on the combat chain or stack whose current power exceeds its base power. -/
   | attackAboveBasePower
   /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/
@@ -314,6 +316,8 @@ inductive NumExpr where
   | banishedCount (p : PlayerRef)
   /-- Cards matching the filter that were banished to pay for this play. -/
   | banishedForPlayCount (filter : CardFilter)
+  /-- Cards matching the filter that were charged to pay for this play. -/
+  | chargedForPlayCount (filter : CardFilter)
   /-- Number of non-attack action cards the indicated player paid to play this turn. -/
   | nonAttackCardsPlayedThisTurn (p : PlayerRef)
   /-- Arcane damage dealt by the controller to a hero this turn. -/

@@ -120,6 +120,8 @@ structure ChainLink where
   pitchedForPlay : List CardFace := []
   /-- Faces of the cards banished to pay for this attack's effect-cost (CR 5.1.8). -/
   effectCostBanished : List CardFace := []
+  /-- The public faces of the cards charged to play this attack. -/
+  chargedCards : List CardFace := []
   /-- Whether the optional additional cost of the attack was paid. -/
   additionalCostPaid : Bool := false
   /-- Talents publicly revealed for this attack's Fusion (CR 8.3.17d). -/

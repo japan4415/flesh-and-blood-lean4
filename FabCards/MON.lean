@@ -45,6 +45,24 @@ def MON_029 : CardDef := { boltyn MON_029_meta with status := .full }
 /-- Boltyn, young. -/
 def MON_030 : CardDef := { boltyn MON_030_meta with status := .full }
 
+/-- Beacon of Victory sets its attack bonus and optional search limit from the soul payment. -/
+def MON_033_Y : CardDef :=
+  let amount := NumExpr.banishedForPlayCount .any
+  { WTR.draftCard MON_033_Y_meta [] (some {
+    extraCosts := [{ cost := .banishChosenCardsFromSoul }]
+    targets := [{ kind := .attackOnChainOrQueue }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower amount) .thisChainLink,
+      .ifThen .chargedThisTurn (.prim (.searchDeck .controller { types := [.action] }
+        (some 1) .hand true none (maxCost := some amount))) .nop ] }) with status := .full }
+
+/-- V of the Vanguard boosts every attack on its chain for each Light card charged for it. -/
+def MON_035_Y : CardDef :=
+  let light := { supertypes := [.talent .light] : CardFilter }
+  { WTR.draftCard MON_035_Y_meta [] (some {
+    extraCosts := [{ cost := .chargeAnyNumber, optional := true }]
+    body := .grant .chainAttacks (.addPower (.chargedForPlayCount light)) .thisCombatChain }) with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -1526,7 +1544,7 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_000, MON_001, MON_002, MON_029, MON_030,
+  MON_000, MON_001, MON_002, MON_029, MON_030, MON_033_Y, MON_035_Y,
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,

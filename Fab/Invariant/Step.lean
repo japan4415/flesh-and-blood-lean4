@@ -730,6 +730,30 @@ private theorem finishBanishPlayPayment_preserves {s : GameState} (hwf : s.WF) (
       exact hPaid.trans (hRecorded.trans (hQueued.trans (finishPaidPlay_preserves_board hQueued.wf
         hQueued.ownerOk p payment.layer payment.fromArsenal payment.modeIndex rest)))
 
+private theorem finishRepeatedChargePayment_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (p : PlayerId) (layer : ObjId) (fromArsenal : Bool) (mode : Option Nat)
+    (selected : List ObjId) (rest : List Frame) :
+    StepPreserves s (finishRepeatedChargePayment s p layer fromArsenal mode selected rest).1 := by
+  unfold finishRepeatedChargePayment
+  split
+  · exact rollbackPlay_preserves hwf hok hrb rest
+  · have hinv := moveManyObjs_inv (.player p .soul) .bottom false selected.reverse hwf hok
+    generalize moveManyObjs s selected.reverse (.player p .soul) .bottom false = moved at hinv ⊢
+    rcases moved with ⟨paid, moves⟩
+    dsimp only at hinv ⊢
+    split
+    · exact rollbackPlay_preserves hwf hok hrb rest
+    · obtain ⟨hw, ho, hp, hc, hr⟩ := hinv
+      have hPaid : StepPreserves s paid :=
+        ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
+      let recorded := recordRepeatedCharge paid p layer (cardsChargedByMoves p moves)
+      have hRecorded : StepPreserves paid recorded :=
+        sameBoard_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk rfl rfl rfl rfl rfl
+      have hQueued := queueRuleEventTriggers_preserves hRecorded.wf hRecorded.ownerOk hRecorded.rollbackOk
+        (chargeEventsForMoves p moves)
+      exact hPaid.trans (hRecorded.trans (hQueued.trans
+        (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layer fromArsenal mode rest)))
+
 set_option maxHeartbeats 1000000 in
 private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     {layerId id : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
@@ -770,7 +794,8 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
       let outcome := { info with
         additionalCostPaid := true
         chargedForPlay := true
-        chargedColor := (s.objectFace? id).bind (·.color) }
+        chargedColor := (s.objectFace? id).bind (·.color)
+        chargedCards := (moved.objectFace? newId).toList }
       let players := p :: moved.chargedThisTurn
       let charged := { moved with chargedThisTurn := players, layerMeta := moved.layerMeta.insert layerId.n outcome }
       have recorded : StepPreserves moved charged :=
@@ -1232,8 +1257,12 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
                 · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
                   rw [← heq]
                   exact finishBanishPlayPayment_preserves hwf hok hrb _ _ _ _
-                · cases h
-                  exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
+                · split at h
+                  · have heq : _ = s' := congrArg Prod.fst (Option.some.inj h)
+                    rw [← heq]
+                    exact finishRepeatedChargePayment_preserves hwf hok hrb _ _ _ _ _ _
+                  · cases h
+                    exact confirmShuffleCards_preserves hwf hok hrb _ _ _ _ _
         · cases h
     · cases h
   · -- chooseOpt optPick
@@ -3194,7 +3223,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           · rfl
           · split
             · rfl
-            · split <;> rfl
+            · split
+              · rfl
+              · split <;> rfl
       | some id => simp [hchoice]
     | chooseOpt p _ others _ _ =>
       cases actor with

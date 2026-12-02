@@ -32,7 +32,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .const _ | .heroesWithLifeLossThisTurn
   | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount => true
   | .xValue => hasX
-  | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ => true
+  | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _ => true
   | .varVal v => env.contains v
   | .handCount p => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponAttackHitsThisTurn | .chainBoostCount | .turnBoostCount
@@ -64,7 +64,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextCardPlayed _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
-  | .allAttacks _ | .attackingCards _ | .allFaceUpArsenalAttacks _ => true
+  | .allAttacks _ | .chainAttacks | .attackingCards _ | .allFaceUpArsenalAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .nextDefend _ => true
   | .allMatching p _ => p.wfBool numSlots
@@ -187,8 +187,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putRandomHandCardsOnBottom player count sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
   | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
-  | .searchDeck p _ _ _ _ _ _ price =>
-    p.wfBool numSlots && price.all (·.wfBool numSlots env hasX)
+  | .searchDeck p _ _ _ _ _ _ price maximum =>
+    p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ => p.wfBool numSlots
   | .loadEmptyArsenals => true
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
