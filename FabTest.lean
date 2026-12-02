@@ -261,6 +261,7 @@ import FabTest.AimRestrictions
 import FabTest.AttackHitRewards
 import FabTest.HyperDriverSupport
 import FabTest.BoostPlayTriggers
+import FabTest.MechanologistEntryAndHits
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
