@@ -905,6 +905,33 @@ def ELE_167_Y : CardDef := { polarBlast ELE_167_Y_meta 2 with status := .full }
 /-- Polar Blast, blue. -/
 def ELE_168_B : CardDef := { polarBlast ELE_168_B_meta 1 with status := .full }
 
+/-- Honing Hood returns every arsenal card, then requires one face-down placement if possible. -/
+def ELE_214 : CardDef :=
+  { WTR.draftCard ELE_214_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .seqL [
+          .prim (.returnArsenalToHand .controller),
+          .prim (.putRequiredHandArsenal .controller .any (faceDown := true)) ] } ] with status := .full }
+
+/-- Rosetta Thorn attacks for one resource and checks both action types when its trigger resolves. -/
+def ELE_222 : CardDef :=
+  { WTR.draftCard ELE_222_meta [
+      .activated .action true { resources := 1 } [] none false { body := .prim .weaponAttack },
+      .triggered .onAttack false none none {
+        targets := [{ kind := .hero }]
+        body := .ifThen .attackAndNonAttackActionPlayedThisTurn
+          (.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 2))) .nop } ] with status := .full }
+
+/-- Duskblade accumulates power counters and loses them unless both action types were played. -/
+def ELE_223 : CardDef :=
+  let both := Condition.attackAndNonAttackActionPlayedThisTurn
+  { WTR.draftCard ELE_223_meta [
+      .activated .action true { resources := 1 } [] none false { body := .prim .weaponAttack },
+      .triggered .onAttack false none none {
+        body := .ifThen both (.prim (.addCounter .self_ .plusOnePower (.const 1))) .nop },
+      .triggered .onStartOfEndPhase false none none {
+        body := .ifThen both .nop (.prim (.removeAllCounters .self_ .plusOnePower)) } ] with status := .full }
+
 /-- Sutcliffe's Suede Hides spend one resource after the controller played a non-attack action. -/
 def ELE_225 : CardDef := { WTR.draftCard ELE_225_meta [
     .activated .attackReaction false { resources := 1 } [{ cost := .destroySelf }]
@@ -994,7 +1021,7 @@ def overrides : List CardDef :=
   ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
   ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,
   ELE_125_R, ELE_126_Y, ELE_127_B, ELE_183_R, ELE_184_Y, ELE_185_B,
-  ELE_166_R, ELE_167_Y, ELE_168_B, ELE_225,
+  ELE_166_R, ELE_167_Y, ELE_168_B, ELE_214, ELE_222, ELE_223, ELE_225,
   ELE_151_R,ELE_152_Y,ELE_153_B,ELE_163_R,ELE_164_Y,ELE_165_B,
   ELE_203,
   ELE_119_R, ELE_120_Y, ELE_121_B,

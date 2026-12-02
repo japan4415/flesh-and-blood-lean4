@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria damage thresholds and equipment ability restrictions -/
 
@@ -111,5 +113,46 @@ private def lightItUp (count damage : Nat) (fused : Bool) : Option Bool := do
 
 #guard [0, 1, 2, 3].all fun count => [0, 1, 2, 4].all fun damage =>
   [true, false].all fun fused => lightItUp count damage fused == some true
+
+-- Honing Hood can be sacrificed on the other player's turn. Returning cards and
+-- making the mandatory face-down placement happen only as its ability resolves.
+private def honingHood (stored : Nat) (hasHand useReturned : Bool) : Option Bool := do
+  let hood ← FabCards.throughEleDB.find? ⟨"ELE_214"⟩
+  let filler (name : String) : CardDef := { id := ⟨name⟩, front := { name, types := [.action] } }
+  let held := filler "Test Honing Hood hand card"
+  let exposed := filler "Test face-up arsenal card"
+  let hidden := filler "Test face-down arsenal card"
+  let arsenal := Zone.player payer .arsenal
+  let hand := Zone.player payer .hand
+  let active := board [hood, held, exposed, hidden]
+  let initial := { active with active := some opponent, pending := [.priority payer 0] }
+  let (equipped, source) ← placeCard initial payer .head hood
+  let withHand ← if hasHand then (placeInHand equipped payer held).map Prod.fst else some equipped
+  let prepared ← ([exposed, hidden].take stored).foldlM (fun state card => do
+    let (added, id) ← placeCard state payer .arsenal card
+    return if card.id == hidden.id then updateSingleObject added id (fun obj => { obj with faceDown := true })
+      else added) withHand
+  let picked : Action := ⟨.player payer, .activateAbility source 0⟩
+  let paid ← runActions prepared [picked]
+  let waiting ← runActions paid passBoth
+  let choices := (waiting.zone hand).filterMap waiting.cardDefOf?
+  let expected := ([exposed, hidden].take stored).map (·.id) ++ (if hasHand then [held.id] else [])
+  let finished ← if stored == 0 && !hasHand then some waiting else do
+    let .chooseShuffleCards _ 1 candidates [] _ _ :: _ := waiting.pending | none
+    let id ← candidates.find? fun id =>
+      (waiting.cardDefOf? id).any (·.id == if stored > 0 && (useReturned || !hasHand) then exposed.id else held.id)
+    runActions waiting [⟨.player payer, .pickShuffleCard (some id)⟩, ⟨.player payer, .pickShuffleCard none⟩]
+  let nowStored := !(stored == 0 && !hasHand)
+  return hood.status == .full && paid.locate source == none && paid.zone arsenal == prepared.zone arsenal &&
+    (paid.zone (.player payer .graveyard)).any (fun id => (paid.cardDefOf? id).any (·.id == hood.id)) &&
+    (waiting.zone arsenal).isEmpty && choices.length == expected.length &&
+    expected.all (fun id => choices.any (·.id == id)) &&
+    !(legalActions waiting).contains ⟨.player payer, .pickShuffleCard none⟩ &&
+    (finished.zone arsenal).length == (if nowStored then 1 else 0) &&
+    (finished.zone arsenal).all (fun id => (finished.obj? id).any (·.faceDown)) &&
+    (finished.zone hand).length == expected.length - (if nowStored then 1 else 0)
+
+#guard [0, 1, 2].all fun stored => [true, false].all fun hasHand =>
+  [true, false].all fun useReturned => honingHood stored hasHand useReturned == some true
 
 end FabTest.EleRangerEquipmentSimulations
