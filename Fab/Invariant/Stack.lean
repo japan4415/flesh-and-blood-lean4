@@ -120,6 +120,17 @@ private theorem finishBoostedPlay_pending (s : GameState) (p : PlayerId) (layerI
   dsimp only [Prod.fst]
   apply finishPaidPlay_pending
 
+set_option maxHeartbeats 1800000 in
+private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
+    (id : ObjId) : (s.setPool p pool).characteristics id = s.characteristics id := by
+  have hcore : (s.setPool p pool).characteristicsBeforeAttackKeywordDenial id =
+      s.characteristicsBeforeAttackKeywordDenial id := rfl
+  have hcombat : (s.setPool p pool).combat = s.combat := rfl
+  have hdenied : (s.setPool p pool).attackKeywordDenied = s.attackKeywordDenied := rfl
+  unfold GameState.characteristics
+  rw [hcore, hcombat, hdenied]
+
+set_option maxHeartbeats 700000 in
 private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
     {layerId : ObjId} {fromArsenal : Bool} {modeIdx : Option Nat}
     (pool : AssetPool) (h : cardSelectionPayment? s p layerId fromArsenal modeIdx = none) :
@@ -146,17 +157,16 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
           simp [hfuse, hpower, hhand, hbanish] at h
         | none =>
           have hand : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
-          simpa [hfuse, hpower, hhand, hbanish, hand] using h
-
-set_option maxHeartbeats 1800000 in
-private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
-    (id : ObjId) : (s.setPool p pool).characteristics id = s.characteristics id := by
-  have hcore : (s.setPool p pool).characteristicsBeforeAttackKeywordDenial id =
-      s.characteristicsBeforeAttackKeywordDenial id := rfl
-  have hcombat : (s.setPool p pool).combat = s.combat := rfl
-  have hdenied : (s.setPool p pool).attackKeywordDenied = s.attackKeywordDenied := rfl
-  unfold GameState.characteristics
-  rw [hcore, hcombat, hdenied]
+          have faces : (s.setPool p pool).objectFace? layerId = s.objectFace? layerId := rfl
+          have zones : (s.setPool p pool).zone = s.zone := rfl
+          have objects : (s.setPool p pool).obj? = s.obj? := rfl
+          have chars : (s.setPool p pool).characteristics = s.characteristics :=
+            funext (characteristics_after_setPool s p pool)
+          have candidates (selection : BanishPlaySelection) :
+              banishPaymentCandidates (s.setPool p pool) p selection = banishPaymentCandidates s p selection := by
+            simp only [banishPaymentCandidates, zones, objects, chars]
+          simp only [hfuse, hpower, hhand, hbanish, hand, faces, banishPaymentFrame?, candidates] at h ⊢
+          exact h
 
 private theorem usurpPaymentFrame_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
     (layer : ObjId) : usurpPaymentFrame? (s.setPool p pool) p layer = usurpPaymentFrame? s p layer := by
