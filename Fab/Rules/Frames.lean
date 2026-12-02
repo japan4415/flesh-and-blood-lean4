@@ -3554,11 +3554,12 @@ def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p 
       effect.controller == p && !filter.isWeaponAttack && cardFaceMatches filter face
     | _, _ => false
 
-/-- Match the source of a paid action against a prepared grant of Go Again. -/
+/-- Check a paid action against a grant of Go Again, including grants to any action. -/
 def ContinuousEffect.appliesMatchingActionGoAgain (effect : ContinuousEffect) (p : PlayerId)
     (supertypes : List Supertype) : Bool :=
   !effect.waitsForNextTurn &&
     match effect.target, effect.op with
+    | .player player, .nextActionGoAgain => player == p
     | .player player, .nextMatchingActionGoAgain matching => player == p && matching.any supertypes.contains
     | _, _ => false
 
@@ -6616,7 +6617,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := .choosePitchOrder p :: rest }, [])
   | .endTurnCleanup tp :: rest =>
     let s0 := resetAlliesLife s
-    let s1 := untapPlayer s0 tp
+    let s1 := untapPlayer s0 tp s0.untapForbidden
     let s2 := { s1 with
       pools := ∅
       activeReplacements := []

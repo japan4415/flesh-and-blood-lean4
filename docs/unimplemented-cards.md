@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,605 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,603 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -903,7 +903,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_125` | SEA125 | Gold-Baited Hook | `todo` |
 | `SEA_179` | SEA179 | Bandana of the Blue Beyond | `todo` |
 | `SEA_184` | SEA184 | Light Fingers | `todo` |
-| `SEA_245` | SEA245 | Goldkiss Rum | `todo` |
 | `SEA_247` | SEA247 | Treasure Island | `todo` |
 | `SEA_255` | SEA255 | Burn Bare | `todo` |
 | `AGB_027_B` | AGB027 | Loot the Arsenal | `todo` |
@@ -985,7 +984,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_176_B` | SEA176 | Mutiny on the Battalion Barque | `todo` |
 | `SEA_177_B` | SEA177 | Mutiny on the Nimbus Sovereign | `todo` |
 | `SEA_178_B` | SEA178 | Mutiny on the Swiftwater | `todo` |
-| `SEA_187_Y` | SEA187 | Sea Legs | `todo` |
 | `SEA_188_Y` | SEA188 | Midas Touch | `todo` |
 | `SEA_191_B` | SEA191 | Onyx Amulet | `todo` |
 | `SEA_193_B` | SEA193 | Pearl Amulet | `todo` |

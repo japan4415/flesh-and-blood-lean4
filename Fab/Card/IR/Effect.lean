@@ -1377,8 +1377,12 @@ inductive ContinuousMod where
   | playArsenalAsInstantOffTurn (filter : CardFilter)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
   | nextNonAttackActionGoAgain
+  /-- Give Go Again to the next action card or activated action paid by this player. -/
+  | nextActionGoAgain
   /-- Grant Go Again to the next action whose source has one of the given supertypes. -/
   | nextMatchingActionGoAgain (supertypes : List Supertype)
+  /-- Prevent an object from untapping unless it has the indicated live supertype. -/
+  | cantUntapUnless (supertype : Supertype)
   /-- Give the affected player's next successfully played card the given supertype. -/
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- Assign the printed base power of the next played card matching the scope. -/
