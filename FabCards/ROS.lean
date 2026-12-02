@@ -519,8 +519,63 @@ def ROS_232_Y : CardDef := { arcanePolarity ROS_232_Y_meta 3 with status := .ful
 /-- Arcane Polarity, blue. -/
 def ROS_233_B : CardDef := { arcanePolarity ROS_233_B_meta 2 with status := .full }
 
+/-- Recover a Sigil aura after the spell deals more arcane damage than printed. -/
+def etchingsOfArcana (base : CardDef) (damage : Nat) : CardDef :=
+  DYN.surgeReward base damage
+    (.prim (.recoverGraveyardCard { subtypes := [.aura], nameContains := some "Sigil" } true))
+
+/-- Etchings of Arcana, red. -/
+def ROS_189_R : CardDef := { etchingsOfArcana ROS_189_R_meta 3 with status := .full }
+
+/-- Etchings of Arcana, yellow. -/
+def ROS_190_Y : CardDef := { etchingsOfArcana ROS_190_Y_meta 2 with status := .full }
+
+/-- Etchings of Arcana, blue. -/
+def ROS_191_B : CardDef := { etchingsOfArcana ROS_191_B_meta 1 with status := .full }
+
+/-- Draw two cards on a successful Surge. -/
+def openFloodGates (base : CardDef) (damage : Nat) : CardDef :=
+  DYN.surgeReward base damage (.prim (.draw .controller (.const 2)))
+
+/-- Open the Flood Gates, red. -/
+def ROS_195_R : CardDef := { openFloodGates ROS_195_R_meta 3 with status := .full }
+
+/-- Open the Flood Gates, yellow. -/
+def ROS_196_Y : CardDef := { openFloodGates ROS_196_Y_meta 2 with status := .full }
+
+/-- Open the Flood Gates, blue. -/
+def ROS_197_B : CardDef := { openFloodGates ROS_197_B_meta 1 with status := .full }
+
+/-- Gain two resources on a successful Surge. -/
+def overflowAetherwell (base : CardDef) (damage : Nat) : CardDef :=
+  DYN.surgeReward base damage (.prim (.gainResource .controller (.const 2)))
+
+/-- Overflow the Aetherwell, red. -/
+def ROS_198_R : CardDef := { overflowAetherwell ROS_198_R_meta 3 with status := .full }
+
+/-- Overflow the Aetherwell, yellow. -/
+def ROS_199_Y : CardDef := { overflowAetherwell ROS_199_Y_meta 2 with status := .full }
+
+/-- Overflow the Aetherwell, blue. -/
+def ROS_200_B : CardDef := { overflowAetherwell ROS_200_B_meta 1 with status := .full }
+
+/-- Put the resolving spell on its owner's deck bottom on a successful Surge. -/
+def perennialAetherbloom (base : CardDef) (damage : Nat) : CardDef :=
+  DYN.surgeReward base damage (.prim (.moveCard .self_ .deck .bottom true))
+
+/-- Perennial Aetherbloom, red. -/
+def ROS_201_R : CardDef := { perennialAetherbloom ROS_201_R_meta 3 with status := .full }
+
+/-- Perennial Aetherbloom, yellow. -/
+def ROS_202_Y : CardDef := { perennialAetherbloom ROS_202_Y_meta 2 with status := .full }
+
+/-- Perennial Aetherbloom, blue. -/
+def ROS_203_B : CardDef := { perennialAetherbloom ROS_203_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_189_R, ROS_190_Y, ROS_191_B,
+  ROS_195_R, ROS_196_Y, ROS_197_B, ROS_198_R, ROS_199_Y, ROS_200_B, ROS_201_R, ROS_202_Y, ROS_203_B,
   ROS_031_R, ROS_032_Y, ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,
   ROS_231_R, ROS_232_Y, ROS_233_B,
   ROS_212, ROS_213, ROS_214,
