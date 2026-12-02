@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Ranger effects spanning multiple chain links -/
 
@@ -39,7 +41,9 @@ private def runFor (state : GameState) (source : ObjId) (effects : List Effect) 
 private def damageRider (power : Int) (rider : Rider) (fused hits funded accept : Bool) :
     Option Bool := do
   let talent := if rider == .shock then Talent.lightning else .ice
-  let arrow := attack "Test arrow granting a turn-long rider" power true
+  let arrow ← if rider == .shock then
+    FabCards.throughEleDB.find? ⟨if power == 5 then "ELE_047_R" else if power == 4 then "ELE_048_Y" else "ELE_049_B"⟩
+    else some (attack "Test arrow granting a turn-long rider" power true)
   let followUp := attack "Test non-arrow qualifying for the rider" 3 false
   let bow : CardDef :=
     { id := ⟨"simulation-turn-damage-bow"⟩
@@ -62,7 +66,8 @@ private def damageRider (power : Int) (rider : Rider) (fused hits funded accept 
   let (withSecondWall, afterFollowUp) ← placeInHand withWall opponent wall
   let (withDiscard, firstPayment) ← placeInHand withSecondWall opponent material
   let (ready, secondPayment) ← placeInHand withDiscard opponent material
-  let (paid, _) ← playWithFusion ready payer source [.talent talent] true (if fused then [proof] else [])
+  let (paid, _) ← if rider == .shock then playSingleFusion ready payer source proof fused else
+    playWithFusion ready payer source [.talent talent] true (if fused then [proof] else [])
   let paidLayer ← (paid.zone .stack).head?
   let fusePaid := (paid.layerMeta.get? paidLayer.n).any (·.additionalCostPaid)
   let observes (current : GameState) (live : ObjId) (block : Option ObjId) (payment : ObjId) (extraDamage : Bool) :
@@ -71,9 +76,8 @@ private def damageRider (power : Int) (rider : Rider) (fused hits funded accept 
     let canTrigger := fusePaid && current.turn == ready.turn
     let effect := match rider with
       | .frost => Effect.prim (.createToken (.seated opponent) token.id 1)
-      | .shock => .prim (.dealDamage .physical (.seated opponent) (.const 1))
-      | .discard => .nop
-    let staged := if canTrigger then
+      | .shock | .discard => .nop
+    let staged := if canTrigger && rider != .shock then
       applyChainLinkMod defending payer live [] (.obj .currentAttack) (.grantTrigger .onHit none effect) .thisChainLink
       else defending
     let blocks := block.toList.map fun id => Action.mk (.player opponent) (.defendCard id)
@@ -104,8 +108,10 @@ private def damageRider (power : Int) (rider : Rider) (fused hits funded accept 
         else some damaged
       else some afterTax
     let finished ← runActions afterExtra (passBoth ++ passBoth)
-    return (finished, link.hit, result.pendingTriggers.length == (if trigger then 1 else 0))
-  let attacking ← runActions paid passBoth
+    let origins := rider != .shock || result.pendingTriggers.all (·.damageOrigin == some (payer, live))
+    return (finished, link.hit, origins && result.pendingTriggers.length == (if trigger then 1 else 0))
+  let launched ← runActions paid passBoth
+  let attacking ← if rider == .shock then resolveTrigger launched else some launched
   let firstLink ← (attacking.combat.bind CombatChain.activeLink?).bind (·.attack)
   let (afterFirst, firstHit, firstTriggers) ← observes attacking firstLink (if hits then none else some afterArrow) firstPayment false
   let follow ← runActions afterFirst (⟨.player payer, .playCard second⟩ :: passBoth)
@@ -131,6 +137,45 @@ private def damageRider (power : Int) (rider : Rider) (fused hits funded accept 
   [true, false].all fun fused => [true, false].all fun hits =>
     [true, false].all fun funded => [true, false].all fun accept =>
       damageRider power rider fused hits funded accept == some true
+
+-- Buzz Bolt also watches weapon attacks. The attack proxy is the damage source,
+-- and the weapon's inherited damage ability still observes the second event.
+private def buzzBoltWeapon : Option Bool := do
+  let arrow ← FabCards.throughEleDB.find? ⟨"ELE_049_B"⟩
+  let blade : CardDef :=
+    { id := ⟨"simulation-buzz-bolt-bow-attack"⟩
+      front := { name := "Test bow with an attack ability", types := [.weapon], subtypes := [.bow, .twoHanded],
+                 power := some 2, abilities := [
+                   .activated .action true {} [] none false { body := .prim .weaponAttack },
+                   .triggered (.onDealDamage 1 true) false none none {
+                     body := .prim (.gainLife .controller (.const 1)) } ] } }
+  let material : CardDef :=
+    { id := ⟨"simulation-buzz-bolt-weapon-fusion"⟩
+      front := { name := "Test Lightning Fusion card", types := [.action], supertypes := [.talent .lightning] } }
+  let (armed, weapon) ← placeCard (board [arrow, blade, material] false) payer .weapon blade
+  let (loaded, source) ← placeCard armed payer .arsenal arrow
+  let (ready, proof) ← placeInHand loaded payer material
+  let (paid, _) ← playSingleFusion ready payer source proof true
+  let attacking ← runActions paid passBoth
+  let prepared ← resolveTrigger attacking
+  let defended ← runActions prepared passBoth
+  let deal (state : GameState) := runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  let first ← deal defended
+  let rewarded ← resolveTrigger first
+  let closed ← runActions rewarded (passBoth ++ passBoth)
+  let next ← runActions closed (⟨.player payer, .attackWeapon weapon⟩ :: (passBoth ++ passBoth))
+  let hit ← deal next
+  let proxy ← (hit.combat.bind CombatChain.activeLink?).bind (·.attack)
+  let bonus ← hit.pendingTriggers.find? (·.damageOrigin.isSome)
+  let observed ← hit.pendingTriggers.find? (·.source == weapon)
+  let stacked ← runActions hit [⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger observed.id⟩, ⟨.player payer, .pickTrigger bonus.id⟩]
+  let after ← runActions stacked passBoth
+  let [again] ← some after.pendingTriggers | none
+  return bonus.damageOrigin == some (payer, proxy) && proxy != weapon &&
+    again.source == weapon && hit.lifeOf opponent == 24 && after.lifeOf opponent == 23
+
+#guard buzzBoltWeapon == some true
 
 -- ELE059–ELE061 change proposed damage before prevention. Zero proposed
 -- damage is still zero, and a direct effect is not a qualifying attack.

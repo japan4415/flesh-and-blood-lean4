@@ -185,6 +185,8 @@ structure LayerInfo where
   attackPowerAbilities : List (Ability × Bool) := []
   /-- Optional explicit effect body for triggered/activated ability layers (CR 6.6). -/
   triggerEffect : Option Effect := none
+  /-- The origin of a triggered damage effect that specifies its own damage source (CR 1.8.1a). -/
+  triggerDamageOrigin : Option (PlayerId × ObjId) := none
   /-- A paid activation whose attack reaction layer is cleared when combat closes. -/
   isAttackReactionActivation : Bool := false
   /-- Filter and targets of a triggered graveyard shuffle (CR 6.6.6a). -/

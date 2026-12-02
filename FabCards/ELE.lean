@@ -316,6 +316,45 @@ def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Abil
     extraCosts := [{ cost := .singleFusion talent, optional := true }]
     body, targets })
 
+/-- The attack that hits a hero deals a separate packet of power damage. -/
+def damageOnHeroHit (filter : CardFilter) (controllerOnly once : Bool) (amount : Nat) : Effect :=
+  .onAttackHitThisTurn { filter, hitsHero := true, controllerOnly, once, damageFromAttack := true }
+    (.prim (.dealDamage .physical .defendingHero (.const amount)))
+
+/-- A fused Buzz Bolt prepares extra damage from every later attack that hits a hero this turn. -/
+def buzzBolt (base : CardDef) : CardDef :=
+  singleTalentFusion base .lightning [.triggered .onAttack false none none {
+    body := .ifThen (.fusedWith .lightning) (damageOnHeroHit .any false false 1) .nop }]
+
+/-- Buzz Bolt, red. -/
+def ELE_047_R : CardDef := { buzzBolt ELE_047_R_meta with status := .full }
+
+/-- Buzz Bolt, yellow. -/
+def ELE_048_Y : CardDef := { buzzBolt ELE_048_Y_meta with status := .full }
+
+/-- Buzz Bolt, blue. -/
+def ELE_049_B : CardDef := { buzzBolt ELE_049_B_meta with status := .full }
+
+/-- Shock Charmers can prepare multiple separate rewards for the same hit. -/
+def ELE_173 : CardDef :=
+  { WTR.draftCard ELE_173_meta [.activated .instant false { resources := 2 } [] none false {
+      body := damageOnHeroHit .attackAction true true 1 }] with status := .full }
+
+/-- Electrify observes the next attack action card hit and draws only from arsenal. -/
+def electrify (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    damageOnHeroHit .attackAction false true amount,
+    .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
+
+/-- Electrify, red. -/
+def ELE_198_R : CardDef := { electrify ELE_198_R_meta 3 with status := .full }
+
+/-- Electrify, yellow. -/
+def ELE_199_Y : CardDef := { electrify ELE_199_Y_meta 2 with status := .full }
+
+/-- Electrify, blue. -/
+def ELE_200_B : CardDef := { electrify ELE_200_B_meta 1 with status := .full }
+
 /-- A fused attack has its printed continuous modifier for the duration of that attack. -/
 def fusedAttack (base : CardDef) (talent : Talent) (modifier : ContinuousMod) : CardDef :=
   singleTalentFusion base talent [.static_ (some .additionalCostPaid) .self_ modifier]
@@ -1014,6 +1053,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_047_R, ELE_048_Y, ELE_049_B, ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
