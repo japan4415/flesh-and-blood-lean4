@@ -1101,6 +1101,39 @@ def defendingAgainstPowerEffects (s : GameState) (id : ObjId) : List ContinuousE
             op, timestamp := obj.timestamp, duration := .whileSourceInArena }
       | _, _ => []
 
+/-- Read the active printed weapon grant for an aura, using characteristics before this grant. -/
+def auraWeaponGrant? (s : GameState) (id : ObjId) : Option (ObjId × Int × Nat × Bool) := do
+  if s.phase != .actionPhase then none else
+  let object ← s.obj? id
+  let printed ← s.copiableObjectFace? id
+  let face := s.withOwnedHeroClasses id (s.propertyStaticFace object printed id)
+  let live := evalCharacteristics s.activeEffects object face id
+  if object.faceDown || !live.subtypes.contains .aura ||
+      s.active != some live.controller || !((activationArenaZones s).flatMap s.zone).contains id then none else
+  let aura := { face with
+    types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+    keywords := live.keywords, power := live.power }
+  let providers := (allPlayers s.playerCount).flatMap (fun owner => s.zone (.player owner .weapon))
+  providers.findSome? fun provider => do
+    let gear ← s.obj? provider
+    let face ← s.copiableObjectFace? provider
+    let chars := evalCharacteristics s.activeEffects gear face provider
+    if gear.faceDown || chars.abilitiesLost || chars.controller != live.controller then none else
+    face.abilities.findSome? fun
+      | .static_ none (.allMatching .controller filter) (.aurasAsWeapons power cost goAgain) =>
+        if cardFaceMatches filter aura then some (provider, power, cost, goAgain) else none
+      | _ => none
+
+/-- The aura's live weapon type and base power occupy their usual characteristic layers. -/
+def auraWeaponEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  match s.auraWeaponGrant? id with
+  | some (provider, power, _, _) =>
+    let source := s.obj? provider
+    [.addType .weapon, .setBasePower power].map fun op =>
+      { id := 0, source := provider, controller := (source.map (·.controller)).getD ⟨0⟩
+        target := .obj id, op, timestamp := (source.map (·.timestamp)).getD ⟨0⟩ }
+  | none => []
+
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
 def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
@@ -1111,7 +1144,8 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arsenals := if (s.copiableObjectFace? id).any (·.hasType .weapon) then
     (allPlayers s.playerCount).flatMap (fun owner => s.zone (.player owner .arsenal)) else []
   let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
-    arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++ s.defendingAgainstPowerEffects id
+    arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++
+    s.defendingAgainstPowerEffects id ++ s.auraWeaponEffects id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
@@ -1653,8 +1687,9 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       | _, .grantOwnedCardHeroClass => none
       | .obj target, .copyFace _ =>
         if target == id && copied.isSome then none else some effect
-      | .matchingControlledCard _ _, _ =>
-        if !o.faceDown && o.kind.isCard &&
+      | .matchingControlledCard _ filter, _ =>
+        let eligible := o.kind.isCard || (filter.types.contains .weapon && o.kind.cardId?.isSome)
+        if !o.faceDown && eligible &&
           ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
           some effect else none
       | .attackingCards _ _, _ =>

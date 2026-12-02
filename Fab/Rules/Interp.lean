@@ -4174,6 +4174,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let (placed, events) := moveManyObjs s (matchingRevealedDeckTop s player filter)
       (.player player .permanent) .top false
     (placed, revealed ++ events, [])
+  | .revealTopToSoulOrBottom filter life =>
+    match revealedDeckTop s ctrl with
+    | none => (s, [], [])
+    | some (id, card) =>
+      let effects : List Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
+        [.prim (.moveCard (.declared id) .soul .top false),
+         .prim (.gainLife .controller (.const (Int.ofNat life)))]
+        else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
+      (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
   | .revealTopWithArcaneAndBanish damageMatch amount banishMatch =>
     match revealedDeckTop s ctrl with
     | none => (s, [], [])
@@ -4987,7 +4996,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealTopToArenaIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
-  | revealTopWithArcaneAndBanish _ _ _ =>
+  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | reorderDeckPrefix pref order =>
     unfold execPrim; dsimp only
@@ -5646,7 +5655,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | revealTopWithArcaneAndBanish _ _ _ =>
+  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref

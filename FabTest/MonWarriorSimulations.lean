@@ -455,40 +455,13 @@ private def vanguardScenario (selection : List Bool) (earlier : Bool := false) :
 #guard vanguardScenario [true, false, true] == some true
 #guard vanguardScenario [true, false, true] true == some true
 
-private def armWeapons (state : GameState) (source : ObjId) : GameState :=
-  let weapons := (state.zone (.player payer .weapon)).filter fun id =>
-    (state.characteristics id).any (fun chars => chars.controller == payer && chars.types.contains .weapon)
-  let watch := Ability.triggered .onHit false none none { body := .nop }
-  let modifiers := weapons.flatMap fun id =>
-    [(id, EffectOp.addPower 1), (id, .grantAttackAbility watch)] ++
-      (if evalCondition state payer source false .chargedThisTurn then [(id, .allowWeaponAttack)] else [])
-  let effects := modifiers.zipIdx.map fun ((id, op), index) =>
-    { id := state.nextTimestamp + index, source, controller := payer, target := .obj id, op
-      duration := .thisTurn, timestamp := ⟨state.nextTimestamp + index⟩ : ContinuousEffect }
-  { state with activeEffects := effects ++ state.activeEffects, nextTimestamp := state.nextTimestamp + effects.length }
-
-private def resolveWeaponReveal (state : GameState) : Option GameState := do
-  let [trigger] ← some state.pendingTriggers | none
-  let filter : CardFilter := { supertypes := [.talent .light] }
-  let body := match (state.zone (.player payer .deck)).head? with
-    | none => .nop
-    | some top =>
-      if (state.objectFace? top).any (cardFaceMatches filter) then
-        Effect.seqL [.prim (.moveCard (.declared top) .soul .top false), .prim (.gainLife .controller (.const 1))]
-      else .prim (.putChosenDeckCardsOnBottom .controller [top])
-  let revealed := { trigger with effect := .bindRevealTopCount .controller 1 filter ⟨0⟩ body }
-  finishHit { state with pendingTriggers := [revealed] }
-
 -- MON034 equips every controlled weapon with the same bonus and hit trigger.
 -- The extra activation belongs to each weapon and uses the current turn only.
 private def ascensionScenario (charged : Bool) : Option Bool := do
   let base := weaponFixture 2
   let left := { base with front := { base.front with subtypes := [.sword, .oneHanded] } }
   let right := { left with id := ⟨"simulation-second-granted-weapon"⟩ }
-  let activation : CardDef :=
-    { id := ⟨"simulation-weapon-set-enchantment"⟩
-      front := { name := "Test weapon setup", types := [.action], keywords := [.goAgain],
-                 cost := some { actionPoints := 1 } } }
+  let activation := FabCards.MON.MON_034_Y
   let light := paymentCard "simulation-revealed-light-card" true
   let ordinary := paymentCard "simulation-revealed-non-light-card" false
   let filler := paymentCard "simulation-saved-deck-card" false
@@ -501,18 +474,17 @@ private def ascensionScenario (charged : Bool) : Option Bool := do
   let (ready, _) ← placeCard two payer .deck light
   let setup := { ready.setPool payer { actionPoints := 4 } with chargedThisTurn := if charged then [payer] else [] }
   let resolved ← runActions setup (play actionId :: passBoth)
-  let active := armWeapons resolved actionId
   let swing (s : GameState) (id : ObjId) :=
     runActions s (⟨.player payer, .attackWeapon id⟩ :: (passBoth ++ passBoth))
-  let attacking ← swing active leftId
+  let attacking ← swing resolved leftId
   let leftLink ← attacking.combat.bind CombatChain.activeLink?
   let firstDamage ← finishDamage attacking
-  let withLife ← resolveWeaponReveal firstDamage
+  let withLife ← finishHit firstDamage
   let afterFirst ← runActions withLife passBoth
   let attackingRight ← swing afterFirst rightId
   let rightLink ← attackingRight.combat.bind CombatChain.activeLink?
   let secondDamage ← finishDamage attackingRight
-  let withBottom ← resolveWeaponReveal secondDamage
+  let withBottom ← finishHit secondDamage
   let afterSecond ← runActions withBottom passBoth
   let expired := afterSecond.expireEffects .thisTurn
   let afterExtra ← if charged then do
@@ -528,12 +500,35 @@ private def ascensionScenario (charged : Bool) : Option Bool := do
     withLife.lifeOf payer == 21 && hasCard withLife .soul light &&
     withBottom.lifeOf payer == 21 && !hasCard withBottom .soul ordinary &&
     (withBottom.zone (.player payer .deck)).head? == some fillerId &&
-    (active.characteristics opposingId).bind (·.power) == some 2 &&
+    (resolved.characteristics opposingId).bind (·.power) == some 2 &&
     canAttackWithWeapon afterSecond payer leftId == charged && canAttackWithWeapon afterSecond payer rightId == charged &&
     !canAttackWithWeapon expired payer leftId && !canAttackWithWeapon afterExtra payer leftId &&
     canAttackWithWeapon afterExtra payer rightId == charged && afterExtra.lifeOf opponent == 14
 
 #guard ascensionScenario true == some true
 #guard ascensionScenario false == some true
+
+-- Each resolved Lumina Ascension can supply another use to the same weapon.
+private def ascensionStackScenario : Option Bool := do
+  let ascension := FabCards.MON.MON_034_Y
+  let weapon := weaponFixture 2
+  let opening := { (table [ascension, weapon]).setPool payer { actionPoints := 4 } with chargedThisTurn := [payer] }
+  let (withWeapon, blade) ← placeCard opening payer .weapon weapon
+  let (withSpell, first) ← placeInHand withWeapon payer ascension
+  let (ready, second) ← placeInHand withSpell payer ascension
+  let enhanced ← runActions ready (play first :: passBoth ++ (play second :: passBoth))
+  let swing (state : GameState) : Option GameState := do
+    let attacking ← runActions state (⟨.player payer, .attackWeapon blade⟩ :: (passBoth ++ passBoth))
+    let stopped := (execPrim attacking opponent blade [] (.preventDamageOnce .controller (.const 4))).1
+    let defended ← finishDamage stopped
+    if !defended.pendingTriggers.isEmpty then none else runActions defended passBoth
+  let once ← swing enhanced
+  let twice ← swing once
+  let thrice ← swing twice
+  return (enhanced.characteristics blade).bind (·.power) == some 4 &&
+    !canAttackWithWeapon thrice payer blade && (thrice.poolOf payer).actionPoints == 1 &&
+    thrice.lifeOf opponent == 20
+
+#guard ascensionStackScenario == some true
 
 end FabTest.MonWarriorSimulations

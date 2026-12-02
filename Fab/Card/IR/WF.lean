@@ -147,6 +147,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
   | .dealArcaneDamageToOpponents _ _ | .revealTopWithArcaneAndBanish _ _ _
   | .revealSelfInArsenal => true
+  | .revealTopToSoulOrBottom _ _ => true
   | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .amp p _ => p.wfBool numSlots
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -336,6 +337,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerDefenderWithPower _ _ => true
+  | .aurasAsWeapons _ _ _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished => true

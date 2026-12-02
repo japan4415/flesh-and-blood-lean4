@@ -50,11 +50,9 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
   | some o =>
     match o.kind with
     | .attackProxy source (some lki) =>
-      let live := do
-        let chars ← s.characteristics source
-        let power ← chars.power
-        return weaponStaticPower s source chars power
-      live.orElse fun _ => lki.power.map (· + Int.ofNat lki.plusPowerCounters)
+      match s.characteristics source with
+      | some chars => some (chars.power.map (weaponStaticPower s source chars) |>.getD 0)
+      | none => lki.power.map (· + Int.ofNat lki.plusPowerCounters)
     | _ => do
       let chars ← s.characteristics id
       let power ← chars.power
@@ -256,6 +254,8 @@ def attackSourceGrantsGoAgain (s : GameState) (link : ChainLink) : Bool :=
         | .static_ (some (.playedColorThisTurn color)) (.allAttacks filter) (.grantKeyword .goAgain) =>
           matching filter && s.cardColorsPlayedThisTurn.any (fun (player, played, _) =>
             player == link.attacker && played == color)
+        | .static_ (some condition@(.zoneCountGe .controller .pitch _ _)) (.allAttacks filter) (.grantKeyword .goAgain) =>
+          matching filter && evalCondition s link.attacker provider false condition
         | _ => false
 
 /-- Keywords on this attack enabled by cards actually pitched to pay for it (CR 5.1.7). -/
@@ -402,7 +402,7 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
 /-- Compare combat power, including modifiers, with the attack card or source's base power. -/
 def linkPowerExceedsBase (s : GameState) (link : ChainLink) : Bool :=
   let live := (link.attackSource.or link.attack).bind s.characteristics
-  let base := (live.bind (·.basePower)).or link.attackLki.power |>.getD 0
+  let base := (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
   Int.ofNat (linkAttackPower s link) > base
 
 /-- An attack on an open link can restrict responses by that link's original defending hero. -/
@@ -761,11 +761,49 @@ def allowsSecondWeaponAttack (effects : List ContinuousEffect) (p : PlayerId) (w
   effects.any fun effect => effect.controller == p && effect.target == .obj weapon &&
     effect.op == .allowSecondWeaponAttack && !effect.waitsForNextTurn
 
+/-- The normal attack limit plus each active effect granting all matching weapons another use. -/
+def weaponAttackLimit (s : GameState) (effects : List ContinuousEffect) (p : PlayerId) (weapon : ObjId) : Nat :=
+  let limit := if allowsSecondWeaponAttack effects p weapon then 2 else 1
+  limit + effects.countP fun effect =>
+    match effect.target with
+    | .matchingCard owner _ =>
+      owner == p && effect.op == .allowSecondWeaponAttack && !effect.waitsForNextTurn &&
+        (s.characteristics weapon).any (fun chars => effect.appliesTo chars weapon)
+    | _ => false
+
+/-- Read the weapon attack ability, including an action-phase ability granted to an aura. -/
+def weaponAttackCardDef? (s : GameState) (id : ObjId) : Option CardDef := do
+  let card ← s.cardDefOf? id
+  return match s.auraWeaponGrant? id with
+  | none => card
+  | some (_, power, resources, _) =>
+    let attack := Ability.activated .action true { resources } [] none false { body := .prim .weaponAttack }
+    let front := { card.front with
+      types := insertUnique .weapon card.front.types
+      power := some power
+      abilities := card.front.abilities ++ [attack] }
+    { card with front }
+
+/-- Capture an aura attack's granted characteristics in case its provider ceases to exist. -/
+def weaponProxyLki (s : GameState) (id : ObjId) (p : PlayerId) : LkiSnapshot :=
+  let lki := captureLki s id p
+  match s.auraWeaponGrant? id, s.characteristics id with
+  | some (_, _, _, goAgain), some chars =>
+    let inherited := chars.keywords.filter (· != .goAgain)
+    { lki with
+      types := chars.types, subtypes := chars.subtypes, supertypes := chars.supertypes
+      power := chars.power.map (· - Int.ofNat lki.plusPowerCounters)
+      keywords := if goAgain then insertUnique .goAgain inherited else inherited }
+  | _, _ => lki
+
 /-- Weapon attack sources can stay on an open combat chain between links (CR 1.4.3, 7.6). -/
 def weaponAttackCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   let linked := ((s.combat.map (·.links)).getD []).filterMap fun link =>
     if link.attacker == p then link.attackSource else none
-  (s.zone (.player p .weapon) ++ (linked.filter (s.zone .combatChain).contains)).eraseDups
+  let auras := if s.active == some p then
+    ((activationArenaZones s).flatMap s.zone).filter fun id => (s.auraWeaponGrant? id).isSome
+    else []
+  (s.zone (.player p .weapon) ++ (linked.filter (s.zone .combatChain).contains) ++ auras).eraseDups
 
 /-- Whether a printed weapon attack requires a paid play from banishment first. -/
 def weaponNeedsBanishedPlay (card : CardDef) : Bool :=
@@ -789,10 +827,10 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
   1 ≤ (s.poolOf p).actionPoints &&
   s.canTakeAction p &&
   (weaponId ∈ weaponAttackCandidateIds s p) &&
-  match s.cardDefOf? weaponId with
+  match weaponAttackCardDef? s weaponId with
   | some c =>
     let uses := ((limitedWeaponAttackIndex? c).map fun index => s.activatedThisTurn.count (weaponId, index)).getD 0
-    let permitted := if allowsSecondWeaponAttack s.activeEffects p weaponId then 2 else 1
+    let permitted := weaponAttackLimit s s.activeEffects p weaponId
     let canPayCounters := (weaponAttackCounterCost? c).all fun (_, kind, n) =>
       (s.obj? weaponId).any (fun weapon => decide (n ≤ weapon.counterCount kind))
     let canTap := (weaponAttackTapCost? c).all fun _ =>

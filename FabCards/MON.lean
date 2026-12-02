@@ -30,6 +30,23 @@ def MON_001 : CardDef := { prism MON_001_meta with status := .full }
 /-- Prism, young. -/
 def MON_002 : CardDef := { prism MON_002_meta with status := .full }
 
+/-- Illusionist auras can attack independently of the weapon granting that ability. -/
+def illusionistAuraWeapons (power : Int) (resources : Nat) (goAgain : Bool) : Ability :=
+  .static_ none (.allMatching .controller { subtypes := [.aura], supertypes := [.class_ .illusionist] })
+    (.aurasAsWeapons power resources goAgain)
+
+/-- Luminaris lets Illusionist auras attack for free and yellow pitch grants Illusionist attacks Go Again. -/
+def MON_003 : CardDef :=
+  { WTR.draftCard MON_003_meta [
+    illusionistAuraWeapons 1 0 false,
+    .static_ (some (.zoneCountGe .controller .pitch { color := some .yellow } 1))
+      (.allAttacks { supertypes := [.class_ .illusionist] }) (.grantKeyword .goAgain)
+  ] with status := .full }
+
+/-- Iris of Reality grants each Illusionist aura a four-power attack with Go Again. -/
+def MON_088 : CardDef :=
+  { WTR.draftCard MON_088_meta [illusionistAuraWeapons 4 3 true] with status := .full }
+
 /-- Boltyn rewards charging and grants Go Again to an attack above its base power. -/
 def boltyn (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -55,6 +72,17 @@ def MON_033_Y : CardDef :=
       .grant (.obj (.slot 0)) (.addPower amount) .thisChainLink,
       .ifThen .chargedThisTurn (.prim (.searchDeck .controller { types := [.action] }
         (some 1) .hand true none (maxCost := some amount))) .nop ] }) with status := .full }
+
+/-- Lumina Ascension buffs controlled weapons, rewards hits, and adds one attack if charged. -/
+def MON_034_Y : CardDef :=
+  let weapons := ModScope.allMatching .controller { types := [.weapon] }
+  let reveal := Effect.prim (.revealTopToSoulOrBottom { supertypes := [.talent .light] } 1)
+  { WTR.draftCard MON_034_Y_meta [] (some {
+    body := .seqL [
+      .grant weapons (.addPower (.const 1)) .thisTurn,
+      .grant weapons (.grantTrigger .onHit none reveal) .thisTurn,
+      .ifThen .chargedThisTurn (.grant weapons .allowSecondWeaponAttack .thisTurn) .nop
+    ] }) with status := .full }
 
 /-- V of the Vanguard boosts every attack on its chain for each Light card charged for it. -/
 def MON_035_Y : CardDef :=
@@ -1642,7 +1670,8 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_000, MON_001, MON_002, MON_012_Y, MON_013_Y, MON_029, MON_030, MON_033_Y, MON_035_Y, MON_089, MON_124_Y,
+  MON_000, MON_001, MON_002, MON_003, MON_012_Y, MON_013_Y, MON_029, MON_030, MON_033_Y, MON_034_Y, MON_035_Y,
+  MON_088, MON_089, MON_124_Y,
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,

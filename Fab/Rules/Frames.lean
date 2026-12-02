@@ -2995,7 +2995,7 @@ def paidWeaponActivation? (s : GameState) (layerId : ObjId) : Option (ObjId × N
   let layer ← s.obj? layerId
   match layer.kind with
   | .attackProxy source _ =>
-    let card ← s.cardDefOf? source
+    let card ← weaponAttackCardDef? s source
     let index ← limitedWeaponAttackIndex? card
     return (source, index)
   | _ => none
@@ -3220,7 +3220,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let effects := match activation with
     | some (weapon, index) =>
       let uses := s.activatedThisTurn.count (weapon, index)
-      let permitted := if allowsSecondWeaponAttack remainingEffects p weapon then 2 else 1
+      let permitted := weaponAttackLimit s remainingEffects p weapon
       if permitted ≤ uses then
         remainingEffects.eraseP (fun effect => effect.allowsWeaponAttack p weapon)
       else remainingEffects
@@ -4702,11 +4702,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .priority p _ :: rest, .player q, .attackWeapon wid =>
     if p = q ∧ canAttackWithWeapon s p wid = true then
       let snap := s.snapshot
-      let base := match s.cardDefOf? wid with | some c => weaponAttackCost c | none => { actionPoints := 1 }
+      let base := match weaponAttackCardDef? s wid with | some c => weaponAttackCost c | none => { actionPoints := 1 }
       let cost := { base with
         resources := nextWeaponAttackResourceCost s p wid
           (base.resources + paymentResourceSurcharge s p + nextActionSurcharge s p + nextAttackSurcharge s p) }
-      let lki := captureLki s wid p
+      let lki := weaponProxyLki s wid p
       let proxyObj : Object :=
         { kind := .attackProxy wid (some lki)
           owner := p
@@ -4715,7 +4715,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       match addObject s .stack proxyObj .top with
       | none => none
       | some (s1, proxyId) =>
-        let payment := (s.cardDefOf? wid).bind fun card => do
+        let payment := (weaponAttackCardDef? s wid).bind fun card => do
           let count := weaponAttackCounterCost? card
           let addCounters := weaponAttackAddCounterCost? card
           let tap := weaponAttackTapCost? card

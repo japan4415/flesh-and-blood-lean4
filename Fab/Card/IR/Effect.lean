@@ -714,6 +714,8 @@ inductive Prim where
       (attackBonus : Option (Int × KeywordInst) := none)
   /-- Reveal the top card and put it into the player's arena if it matches. -/
   | revealTopToArenaIf (p : PlayerRef) (filter : CardFilter)
+  /-- Reveal the top card, moving a match into soul for life and otherwise putting it on the bottom. -/
+  | revealTopToSoulOrBottom (filter : CardFilter) (life : Nat)
   /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/
   | revealTopWithArcaneAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter)
   /-- Let the player reorder the indicated prefix of their deck. -/
@@ -1134,6 +1136,8 @@ inductive ContinuousMod where
   | playableFromBanished
   /-- The affected weapon may be used twice during the turn. -/
   | allowSecondWeaponAttack
+  /-- Matching auras are weapons in this source's controller's action phase. -/
+  | aurasAsWeapons (power : Int) (resourceCost : Nat) (goAgain : Bool)
   /-- Disease tokens cannot be created under the affected player's control. -/
   | cantCreateDiseaseTokens
   /-- Opponents cannot create tokens under control of the affected player. -/
