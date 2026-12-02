@@ -508,6 +508,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       let types := (source.bind s.characteristics).map (·.types) |>.getD cur.attackLki.types
       types.contains .weapon
     | none => false
+  | .defendingAttackActionCost resources => s.defendsAttackActionCost src resources
   | .targetWeaponCounterGe kind minimum =>
     ((declaredWeapon s src).bind s.obj?).any (fun obj => decide (minimum ≤ obj.counterCount kind))
   | .controllerSharpenedSword => s.hasSharpenedSword ctrl
@@ -6285,7 +6286,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .allAttacks filter, .addCostRes _
         | .allAttacks filter, .subCostRes _ => .allAttacks filter
         | .chainAttacks, .addPower _ => .chainAttacks
-        | .attackingCards filter, .addPower _ => .attackingCards ctrl filter
+        | .attackingCards filter controllerOnly, .addPower _ =>
+          .attackingCards (if controllerOnly then some ctrl else none) filter
+        | .attackSubtypeOrdinal ordinal subtypes, .addPower _ => .attackSubtypeOrdinal ordinal subtypes
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&

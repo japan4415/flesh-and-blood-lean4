@@ -239,6 +239,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
+  weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
   /-- Same players defended with an attack action card this turn. -/
@@ -926,6 +927,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
+    h.weaponAttacksThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
@@ -1397,7 +1399,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
           | chooseEffectPayment payment =>
             dsimp only
             by_cases hp : payment.payer = p
-            · have heq : potentialResourceEnergy s1 payment.payer = potentialResourceEnergy s2 payment.payer := by
+            · have heq : potentialResourceEnergy s1 payment.payer payment.reservedHandCard =
+                  potentialResourceEnergy s2 payment.payer payment.reservedHandCard := by
                 unfold potentialResourceEnergy pitchableCards
                 rw [hp, h.visibleZones _ (by simp [Zone.isSecretTo]), funext h.canPitchCard_eq]
                 have henergy : pitchEnergy s1 p = pitchEnergy s2 p := by
@@ -1535,6 +1538,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      weaponAttacksThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
@@ -1636,6 +1640,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
+      weaponAttacksThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,

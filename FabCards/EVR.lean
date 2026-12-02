@@ -127,6 +127,19 @@ def EVR_045_Y : CardDef := { rideTheTailwind EVR_045_Y_meta with status := .full
 /-- Blue Ride the Tailwind. -/
 def EVR_046_B : CardDef := { rideTheTailwind EVR_046_B_meta with status := .full }
 
+/-- Wax On checks the cost property of the attack action it defends (CR 2.2). -/
+def waxOn (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.defendingAttackActionCost 0)) .self_ (.addDefense (.const 2))]
+
+/-- Wax On, red. -/
+def EVR_050_R : CardDef := { waxOn EVR_050_R_meta with status := .full }
+
+/-- Wax On, yellow. -/
+def EVR_051_Y : CardDef := { waxOn EVR_051_Y_meta with status := .full }
+
+/-- Wax On, blue. -/
+def EVR_052_B : CardDef := { waxOn EVR_052_B_meta with status := .full }
+
 /-- Arcane Lantern is off-hand equipment with Arcane Barrier. -/
 def EVR_155 : CardDef := { EVR_155_meta with status := .full }
 
@@ -410,6 +423,45 @@ def EVR_067_Y : CardDef := { outlandSkirmish EVR_067_Y_meta 2 with status := .fu
 /-- Outland Skirmish, blue. -/
 def EVR_068_B : CardDef := { outlandSkirmish EVR_068_B_meta 1 with status := .full }
 
+/-- Strengthen the first two sword or dagger attacks the hero makes this turn. -/
+def sliceAndDice (base : CardDef) (power : Int) : CardDef :=
+  let qualifying := [Subtype.sword, .dagger]
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.attackSubtypeOrdinal 1 qualifying) (.addPower (.const 1)) .thisTurn,
+    .grant (.attackSubtypeOrdinal 2 qualifying) (.addPower (.const power)) .thisTurn ] })
+
+/-- Slice and Dice, red. -/
+def EVR_057_R : CardDef := { sliceAndDice EVR_057_R_meta 3 with status := .full }
+
+/-- Slice and Dice, yellow. -/
+def EVR_058_Y : CardDef := { sliceAndDice EVR_058_Y_meta 2 with status := .full }
+
+/-- Slice and Dice, blue. -/
+def EVR_059_B : CardDef := { sliceAndDice EVR_059_B_meta 1 with status := .full }
+
+/-- In the Swing can be played once two actual weapon attacks have occurred. -/
+def inTheSwing (base : CardDef) (power : Int) : CardDef :=
+  let face := { base.front with playRequirement := some (.weaponAttacksAtLeast 2) }
+  let restricted := { base with front := face }
+  WTR.draftCard restricted [] (some {
+    targets := [WTR.targetWeaponAttack]
+    body := .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink })
+
+/-- In the Swing, red. -/
+def EVR_063_R : CardDef := { inTheSwing EVR_063_R_meta 3 with status := .full }
+
+/-- In the Swing, yellow. -/
+def EVR_064_Y : CardDef := { inTheSwing EVR_064_Y_meta 2 with status := .full }
+
+/-- In the Swing, blue. -/
+def EVR_065_B : CardDef := { inTheSwing EVR_065_B_meta 1 with status := .full }
+
+/-- Rain Razors affects every arrow while it is attacking. -/
+def EVR_090_Y : CardDef :=
+  { WTR.draftCard EVR_090_Y_meta [] (some {
+    body := .grant (.attackingCards { subtypes := [.arrow] } false) (.addPower (.const 2)) .thisTurn })
+    with status := .full }
+
 /-- High Striker, red. -/
 def EVR_164_R : CardDef := { highStriker EVR_164_R_meta 6 with status := .full }
 
@@ -462,6 +514,8 @@ def EVR_152_B : CardDef :=
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  EVR_050_R, EVR_051_Y, EVR_052_B, EVR_057_R, EVR_058_Y, EVR_059_B,
+  EVR_063_R, EVR_064_Y, EVR_065_B, EVR_090_Y,
   EVR_150_R, EVR_151_Y, EVR_152_B,
   EVR_088_R,
   EVR_060_R, EVR_061_Y, EVR_062_B,

@@ -390,8 +390,10 @@ inductive ModScope where
   | allAttacks (f : CardFilter)
   /-- All live attacks on the current combat chain, including earlier links. -/
   | chainAttacks
-  /-- Apply to the controller's currently attacking cards, matching the filter by base power. -/
-  | attackingCards (filter : CardFilter)
+  /-- Apply to currently attacking cards, matching the filter by base power. -/
+  | attackingCards (filter : CardFilter) (controllerOnly : Bool := true)
+  /-- The controller's nth attack matching any listed subtype since the start of the turn. -/
+  | attackSubtypeOrdinal (ordinal : Nat) (subtypes : List Subtype)
   /-- Paid attacks that were face up in arsenal when announced. -/
   | allFaceUpArsenalAttacks (f : CardFilter)
   /-- The specified attack of this controller in each turn, counting weapons and attack cards. -/

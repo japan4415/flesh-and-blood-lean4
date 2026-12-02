@@ -60,6 +60,8 @@ inductive PlayRequirement where
   | discardedSixPowerThisTurn
   /-- The controller has attacked with a weapon this turn. -/
   | attackedWithWeaponThisTurn
+  /-- The controller has made at least this many weapon attacks this turn. -/
+  | weaponAttacksAtLeast (count : Nat)
   /-- The card cannot be announced from the hand, even with an enabling effect (CR 1.0.2). -/
   | outsideHand
   /-- The card can only be announced from arsenal. -/

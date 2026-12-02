@@ -88,6 +88,10 @@ structure ChainLink where
   linkId : LinkId
   /-- One-based attack ordinal for the attacking player within the turn. -/
   turnAttackOrdinal : Nat := 0
+  /-- Subtypes of this player's attacks that preceded this link during the turn. -/
+  priorAttackSubtypes : List (List Subtype) := []
+  /-- Value of X declared when playing this attack action card. -/
+  declaredX : Nat := 0
   /-- Attacking player. -/
   attacker : PlayerId
   /-- Defending hero's player. -/
