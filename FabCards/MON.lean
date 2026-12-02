@@ -107,11 +107,14 @@ def MON_013_Y : CardDef :=
       body := .prim (.loseLife .defendingHero (.const 1)) },
     .static_ none (.allAttacks attacks) (.grantKeyword .goAgain) ] with status := .full }
 
-/-- Mark of the Beast replaces an entry into its controller's graveyard with banishment. -/
-def MON_124_Y : CardDef :=
-  { WTR.draftCard MON_124_Y_meta [
+/-- Replace the source's entry into the graveyard with banishment from any zone. -/
+def banishInsteadOfGraveyard (base : CardDef) : CardDef :=
+  WTR.draftCard base [
     .replacement .standard (.selfWouldGoToGraveyard .any)
-      { body := .prim (.banish .self_ false) } ] with status := .full }
+      { body := .prim (.banish .self_ false) } ]
+
+/-- Mark of the Beast. -/
+def MON_124_Y : CardDef := { banishInsteadOfGraveyard MON_124_Y_meta with status := .full }
 
 /-- Phantasmal Footsteps offers action points and temporary defense, and can break at chain close. -/
 def MON_089 : CardDef :=

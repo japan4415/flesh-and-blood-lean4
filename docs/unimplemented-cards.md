@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,308 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,299 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -332,7 +332,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_000` | HVY000 | Deathmatch Arena | `todo` |
 | `HVY_001` | HVY001 | Kayo, Armed and Dangerous | `todo` |
 | `HVY_002` | HVY002 | Kayo | `todo` |
-| `HVY_007` | HVY007 | Mini Meataxe | `todo` |
 | `HVY_012_Y` | HVY012 | Send Packing | `todo` |
 | `HVY_014_R` | HVY014 | Cast Bones | `todo` |
 | `HVY_016_R` | HVY016 | No Fear | `todo` |
@@ -355,7 +354,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_092` | HVY092 | Olympia, Prized Fighter | `todo` |
 | `HVY_093` | HVY093 | Olympia | `todo` |
 | `HVY_095` | HVY095 | Hot Streak | `todo` |
-| `HVY_096` | HVY096 | Parry Blade | `todo` |
 | `HVY_097` | HVY097 | Grains of Bloodspill | `todo` |
 | `HVY_098` | HVY098 | Prized Galea | `todo` |
 | `HVY_099` | HVY099 | Hood of Red Sand | `todo` |
@@ -524,7 +522,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_021` | ROS021 | Volzar, the Lightning Rod | `todo` |
 | `ROS_023_Y` | ROS023 | Null | `todo` |
 | `ROS_024_R` | ROS024 | Comet Storm | `todo` |
-| `ROS_027` | ROS027 | Sanctuary of Aria | `todo` |
 | `ROS_034_B` | ROS034 | Earth's Embrace | `todo` |
 | `ROS_039_R` | ROS039 | Summer's Fall | `todo` |
 | `ROS_040_Y` | ROS040 | Summer's Fall | `todo` |
@@ -795,7 +792,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `BDD_001` | BDD001 | Bravo, Flattering Showman | `todo` |
 | `MPG_000` | MPG000 | Jarl Vetreiði | `todo` |
-| `MPG_001` | MPG001 | Valda, Seismic Impact | `todo` |
 | `MPG_004` | MPG004 | Testament of Valahai | `todo` |
 | `MPG_008` | MPG008 | Craterhoof | `todo` |
 | `MPG_009` | MPG009 | Hoarding of Denial | `todo` |
@@ -1053,7 +1049,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_192` | PEN192 | Embraforged Gauntlet | `todo` |
 | `PEN_215` | PEN215 | Crown of Everbloom | `todo` |
-| `PEN_216` | PEN216 | Limbs of Lignum Vitae | `todo` |
 | `PEN_227` | PEN227 | Crown of Frozen Thoughts | `todo` |
 | `PEN_228` | PEN228 | Shattering Grasp | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
@@ -1147,10 +1142,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_193_Y` | PEN193 | Embalm | `todo` |
-| `PEN_194_Y` | PEN194 | Engulfing Shadows | `todo` |
-| `PEN_195_R` | PEN195 | Depths of Despair | `todo` |
-| `PEN_196_Y` | PEN196 | Depths of Despair | `todo` |
-| `PEN_197_B` | PEN197 | Depths of Despair | `todo` |
 | `PEN_198_R` | PEN198 | Fasting Carcass | `todo` |
 | `PEN_199_Y` | PEN199 | Fasting Carcass | `todo` |
 | `PEN_200_B` | PEN200 | Fasting Carcass | `todo` |

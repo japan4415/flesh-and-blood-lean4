@@ -809,12 +809,14 @@ def UPR_136 : CardDef :=
         body := .unlessPayResources target 1 (.prim (.discardChoice target .any (.const 1))) }]
     with status := .full }
 
-/-- Helio's Mitre shields against the chosen source and schedules its destruction. -/
-def UPR_183 : CardDef :=
-  { WTR.draftCard UPR_183_meta [
-      .activated .instant false { resources := 2 } [] none false {
-        body := .seqL [.prim (.shieldDamageFromChosenSource .controller 1 false), .prim .destroySelfAtEndPhase] }]
-    with status := .full }
+/-- Pay for a shield against one source, then destroy the equipment at the end of the turn. -/
+def chosenSourceShieldEquipment (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant false { resources := 2 } [] none false {
+      body := .seqL [.prim (.shieldDamageFromChosenSource .controller 1 false), .prim .destroySelfAtEndPhase] }]
+
+/-- Helio's Mitre. -/
+def UPR_183 : CardDef := { chosenSourceShieldEquipment UPR_183_meta with status := .full }
 
 /-- Flex may spend two resources on attack or defense for a power bonus. -/
 def flex (base : CardDef) : CardDef :=

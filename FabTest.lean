@@ -263,6 +263,7 @@ import FabTest.HyperDriverSupport
 import FabTest.BoostPlayTriggers
 import FabTest.MechanologistEntryAndHits
 import FabTest.AetherBlessing
+import FabTest.SharedCardRules
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

@@ -789,9 +789,22 @@ def HVY_055 : CardDef :=
       body := .grant (.nextAttack .any) (.grantTrigger .onAttackHero none wager) .thisTurn }
     ] with status := .full }
 
+/-- Mini Meataxe attacks for two resources and draws before discarding at random. -/
+def HVY_007 : CardDef :=
+  { WTR.draftCard HVY_007_meta [
+    WTR.weaponAttackAbility 2,
+    .triggered .onAttack false none none { body := .seqL [
+      .prim (.draw .controller (.const 1)), .prim (.discardRandom .controller (.const 1)) ] } ] with status := .full }
+
+/-- Parry Blade acts as either a sword or equipment, with more defense against weapons. -/
+def HVY_096 : CardDef :=
+  { WTR.draftCard HVY_096_meta [
+    WTR.weaponAttackAbility 1,
+    .static_ (some .defendingWeaponAttack) .self_ (.addDefense (.const 2)) ] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  HVY_055,
+  HVY_007, HVY_055, HVY_096,
   HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
   HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,
   HVY_010,

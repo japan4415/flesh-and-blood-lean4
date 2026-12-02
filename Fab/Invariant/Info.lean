@@ -1385,10 +1385,11 @@ private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameSt
     (h : HiddenEquiv p s1 s2) : defendCandidateIds s1 p = defendCandidateIds s2 p := by
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  unfold defendCandidateIds equipZoneIds offHandDefenders canDefendFromArsenal hasAmbush hasSelfArsenalDefense
+  have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
+  unfold defendCandidateIds equipZoneIds weaponSlotDefenders canDefendFromArsenal hasAmbush hasSelfArsenalDefense
   rw [h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]),
     h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl,
-    h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects, hchars,
+    h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects, hchars, hobjects,
     h.visibleZones (.player p .arsenal) (by simp [Zone.isSecretTo])]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canDefendWith s link p id`. -/
@@ -1418,12 +1419,14 @@ private theorem HiddenEquiv.defendingOptions_eq {p : PlayerId} {s1 s2 : GameStat
   have hequip : isControlledEquipment s1 p = isControlledEquipment s2 p := by
     funext id
     simp only [isControlledEquipment, GameState.obj?, h.objects, h.characteristics_eq id]
-  have hslots : equipZoneIds s1 p ++ offHandDefenders s1 p =
-      equipZoneIds s2 p ++ offHandDefenders s2 p := by
-    unfold equipZoneIds offHandDefenders
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
+  have hslots : equipZoneIds s1 p ++ weaponSlotDefenders s1 p =
+      equipZoneIds s2 p ++ weaponSlotDefenders s2 p := by
+    unfold equipZoneIds weaponSlotDefenders
     rw [h.visibleZones (.player p .head) rfl, h.visibleZones (.player p .chest) rfl,
       h.visibleZones (.player p .arms) rfl, h.visibleZones (.player p .legs) rfl,
-      h.visibleZones (.player p .weapon) rfl, hface]
+      h.visibleZones (.player p .weapon) rfl, hchars, hobjects]
   have hpreview (link : ChainLink) (id : ObjId) :
       previewDefender s1 link p id = previewDefender s2 link p id := by
     simp only [previewDefender, h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]), hface]
