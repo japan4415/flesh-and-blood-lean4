@@ -137,6 +137,8 @@ structure LayerInfo where
   additionalCostPaid : Bool := false
   /-- An optional reveal cost the player chose while announcing this layer. -/
   optionalRevealCost : Option CardFilter := none
+  /-- Total-power reveal declared as an additional cost to play this layer. -/
+  optionalPowerRevealCost : Option (CardFilter × Nat) := none
   /-- Matching hand card reserved to pay a declared optional discard. -/
   optionalDiscardCost : Option CardFilter := none
   /-- The accepted additional cost requires banishing a matching hand card. -/
@@ -1030,8 +1032,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     triggeredThisTurn := snap.triggeredThisTurn
     playRollback := none }
 
-/-- Constant matching-card defense effects of a public arena source (CR 6.2.3, 6.3.2). -/
-def arenaDefenseSourceEffects (s : GameState) (defending : Bool) (source : ObjId) :
+/-- Constant matching-card combat effects of a public arena source (CR 6.2.3, 6.3.2). -/
+def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (source : ObjId) :
     List ContinuousEffect :=
   match s.obj? source, s.cardDefOf? source with
   | some obj, some card =>
@@ -1039,17 +1041,24 @@ def arenaDefenseSourceEffects (s : GameState) (defending : Bool) (source : ObjId
     let face := match obj.faceState with
       | .front => card.front
       | .back => card.back.getD card.front
-    let mods := face.abilities.filterMap fun
-      | .static_ none (.allMatching .controller filter) (.addDefense (.const bonus)) => some (filter, bonus)
+    let mods : List (PlayerId → EffectTarget × EffectOp) := face.abilities.filterMap fun
+      | .static_ none (.allMatching .controller filter) (.addDefense (.const bonus)) =>
+        some fun player => (.matchingCard player filter, .addDefense bonus)
       | .static_ none (.allMatching .controller filter) (.addDefenseWhileDefending bonus) =>
-        if defending then some (filter, bonus) else none
+        if defending then some (fun player => (.matchingCard player filter, .addDefense bonus)) else none
+      | .static_ none .self_ (.modifyOpposingCombatPower filter delta) =>
+        if participating then
+          some (fun player => (.matchingOpposingCards player filter,
+            if delta < 0 then .subPower (-delta).toNat else .addPower delta))
+        else none
       | _ => none
     if mods.isEmpty then [] else
     let chars := evalCharacteristics s.activeEffects obj face source
     if chars.abilitiesLost then [] else
-    mods.map fun (filter, bonus) =>
+    mods.map fun apply =>
+      let (target, op) := apply chars.controller
       { id := 0, source := source, controller := chars.controller, timestamp := obj.timestamp,
-        target := .matchingCard chars.controller filter, op := .addDefense bonus, duration := .whileSourceInArena }
+        target, op, duration := .whileSourceInArena }
   | _, _ => []
 
 /-- Collect static power modifiers from the live attack that this card is defending (CR 6.2.3). -/
@@ -1075,12 +1084,14 @@ def defendingAgainstPowerEffects (s : GameState) (id : ObjId) : List ContinuousE
             op, timestamp := obj.timestamp, duration := .whileSourceInArena }
       | _, _ => []
 
-/-- Collect live static defense and defending-card power effects (CR 6.2.3, 6.3.2). -/
-def arenaDefenseEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+/-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
+def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
   if !arena.contains id then [] else
   let defending := s.combat.any (fun chain => chain.links.any (fun link => link.defending.contains id))
-  let effects := arena.flatMap (s.arenaDefenseSourceEffects defending) ++ s.defendingAgainstPowerEffects id
+  let attacking := s.combat.any (fun chain => chain.links.any (fun link => link.attack == some id))
+  let participating := (s.zone .combatChain).contains id && (attacking || defending)
+  let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating) ++ s.defendingAgainstPowerEffects id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
@@ -1195,6 +1206,10 @@ def precedingAttackHasSupertype (s : GameState) (source : ObjId) (supertype : Su
 /-- The optional hand reveal reserved by this layer, if any. -/
 def optionalRevealForPlay (s : GameState) (id : ObjId) : Option CardFilter :=
   (s.layerMeta.get? id.n).bind (·.optionalRevealCost)
+
+/-- Combined-power reveal required by an announced play. -/
+def optionalPowerRevealForPlay (s : GameState) (id : ObjId) : Option (CardFilter × Nat) :=
+  (s.layerMeta.get? id.n).bind (·.optionalPowerRevealCost)
 
 /-- Whether announcing this play committed one hand card to its additional cost. -/
 def topDeckAdditionalCostForPlay (s : GameState) (id : ObjId) : Bool :=
@@ -1627,7 +1642,7 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
         if effect.op == .cantGainAttackActionPower &&
           !(effect.duration == .thisActionPhase && s.phase == .actionPhase && s.active == some player)
         then none else some effect
-      | _, _ => some effect) ++ classes ++ s.arenaDefenseEffects id
+      | _, _ => some effect) ++ classes ++ s.arenaCombatEffects id
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects) o face id
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords

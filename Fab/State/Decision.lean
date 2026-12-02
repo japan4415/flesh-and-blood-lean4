@@ -231,6 +231,28 @@ def FusionSelection.continuations (choice : FusionSelection) (selected : List Ob
     let remaining := choice.selectedMaterials (candidates.erase id)
     choice.requirement.canComplete chosen remaining
 
+/-- A play awaiting a reveal of distinct hand cards with enough combined power. -/
+structure PowerRevealSelection where
+  /-- Layer being paid. -/
+  layer : ObjId
+  /-- Whether the layer was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Its chosen modal index. -/
+  modeIndex : Option Nat
+  /-- Required combined power. -/
+  minimum : Nat
+  /-- Eligible private hand cards with their effective power after paying assets. -/
+  materials : List (ObjId × Nat)
+deriving DecidableEq, Repr
+
+/-- Total power available from all eligible cards. -/
+def availableRevealPower (materials : List (ObjId × Nat)) : Nat :=
+  (materials.map Prod.snd).sum
+
+/-- Combined effective power of the cards selected so far. -/
+def PowerRevealSelection.powerOf (choice : PowerRevealSelection) (selected : List ObjId) : Nat :=
+  (selected.filterMap (fun id => (choice.materials.find? (·.1 == id)).map Prod.snd)).sum
+
 /-- Resume an effect after a chosen card moves. -/
 structure SelectionContinuation where
   /-- Player controlling the effect being resumed. -/
@@ -329,6 +351,8 @@ structure DeckSearchChoice where
   sameNameDeck : Option (PlayerId × List (List ObjId)) := none
   /-- Finish an optional additional play cost by revealing, preserving the cards' locations. -/
   fusion : Option FusionSelection := none
+  /-- Finish an additional play cost by revealing cards with sufficient combined power. -/
+  powerReveal : Option PowerRevealSelection := none
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
   /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
@@ -347,6 +371,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
   search.all fun choice =>
     if let some fusion := choice.fusion then
       fusion.requirement.isPaidBy (fusion.selectedMaterials selected)
+    else if let some payment := choice.powerReveal then
+      decide (payment.minimum ≤ payment.powerOf selected)
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
     else if let some count := choice.topSelection then
@@ -411,6 +437,8 @@ inductive OptionalPlayCost where
   | charge
   /-- Reserve a matching hand card to reveal after asset payment (CR 8.3.17). -/
   | revealFromHand (filter : CardFilter)
+  /-- Reserve enough effective power in hand to pay a declared reveal cost. -/
+  | revealHandPower (filter : CardFilter) (minimum : Nat)
   /-- Choose whether to pay the multi-talent Fusion after paying assets. -/
   | fusion (requirement : FusionRequirement)
   /-- Replace the base resource cost with a hand-to-deck cost, retaining adjusted assets (CR 5.1.6c). -/

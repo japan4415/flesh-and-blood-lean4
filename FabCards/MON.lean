@@ -569,6 +569,10 @@ def MON_009_Y : CardDef := { heraldOfTriumph MON_009_Y_meta with status := .full
 /-- Herald of Triumph, blue. -/
 def MON_010_B : CardDef := { heraldOfTriumph MON_010_B_meta with status := .full }
 
+/-- Parable of Humility lowers the power of opposing attack actions while they attack or defend. -/
+def MON_011_Y : CardDef := { WTR.draftCard MON_011_Y_meta [
+  .static_ none .self_ (.modifyOpposingCombatPower .attackAction (-1)) ] with status := .full }
+
 /-- Herald of Rebirth moves itself and offers a Phantasm card from its controller's graveyard. -/
 def heraldOfRebirth (base : CardDef) : CardDef :=
   WTR.draftCard base [heraldHit [.prim (.putGraveyardCardOnDeck .controller { keywords := [.phantasm] })]]
@@ -724,6 +728,19 @@ def MON_243 : CardDef := { ironhide MON_243_meta with status := .full }
 
 /-- Ironhide Legs. -/
 def MON_244 : CardDef := { ironhide MON_244_meta with status := .full }
+
+/-- Exude Confidence restricts its defender's responses and can raise its own power. -/
+def MON_245_R : CardDef := { WTR.draftCard MON_245_R_meta [
+  .static_ none .self_ .forbidResponsesUnlessDefendedByEqualPower,
+  .activated .instant false { resources := 3 } [] (some .sourceAttacking) false {
+    body := .grant .self_ (.addPower (.const 2)) .thisCombatChain } ] with status := .full }
+
+/-- Rouse the Ancients rewards paying its optional combined-power reveal cost. -/
+def MON_247_B : CardDef := { WTR.draftCard MON_247_B_meta [
+  .static_ (some .additionalCostPaid) .self_ (.addPower (.const 7)),
+  .static_ (some .additionalCostPaid) .self_ (.grantKeyword .goAgain) ] (some {
+    extraCosts := [{ cost := .revealHandCardsForPower .attackAction 13, optional := true }]
+    body := .nop }) with status := .full }
 
 /-- Time Skippers pays three resources and sacrifices itself for two action points. -/
 def MON_240 : CardDef :=
@@ -1468,7 +1485,7 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
+  MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,
   MON_174_R, MON_175_Y, MON_176_B,
@@ -1479,7 +1496,7 @@ def overrides : List CardDef :=
   MON_272_R, MON_273_Y, MON_274_B, MON_290_R, MON_291_Y, MON_292_B, MON_293_R, MON_294_Y, MON_295_B,
   MON_303_R, MON_304_Y, MON_305_B,
   MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_229, MON_230, MON_231_R, MON_238, MON_239,
-  MON_246_R, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
+  MON_245_R, MON_246_R, MON_247_B, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,

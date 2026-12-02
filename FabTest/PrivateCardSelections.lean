@@ -3,11 +3,13 @@ module
 import FabCards.UPR
 import FabCards.SEA
 import FabCards.ELE
+import FabCards.MON
 import Fab.Invariant.Info
 import FabTest.CruSimulationFixtures
 meta import FabCards.UPR
 meta import FabCards.SEA
 meta import FabCards.ELE
+meta import FabCards.MON
 meta import Fab.Invariant.Info
 meta import FabTest.CruSimulationFixtures
 
@@ -90,5 +92,42 @@ private def patch : Option Bool := do
     contains done (.player payer .hand) storedCard
 
 #guard patch == some true
+
+private def combinedPowerReveal : Option Bool := do
+  let card := FabCards.MON.MON_247_B
+  let four : CardDef :=
+    { id := ⟨"test-private-four-power"⟩
+      front := { name := "Four power", types := [.action], subtypes := [.attack], power := some 4 } }
+  let five := { four with id := ⟨"test-private-five-power"⟩, front := { four.front with power := some 5 } }
+  let initial := board card
+  let seeded := { initial with cards := ⟨initial.cards.cards ++ [four, five]⟩ }
+  let (s, source) ← placeInHand seeded payer card
+  let (s, first) ← placeInHand s payer four
+  let (s, second) ← placeInHand s payer four
+  let (s, third) ← placeInHand s payer five
+  let (s, extra) ← placeInHand s payer four
+  let debuff : ContinuousEffect :=
+    { id := s.nextTimestamp, source := extra, controller := payer, target := .obj extra
+      op := .subPower 6, timestamp := ⟨s.nextTimestamp⟩ }
+  let s := { s with activeEffects := [debuff], nextTimestamp := s.nextTimestamp + 1 }
+  let selecting ← runActions s [⟨.player payer, .playCard source⟩, ⟨.player payer, .pickMay true⟩]
+  let afterTwo ← runActions selecting [⟨.player payer, .pickShuffleCard (some first)⟩,
+    ⟨.player payer, .pickShuffleCard (some second)⟩]
+  let .chooseShuffleCards _ _ choices chosen _ (some own) :: _ := (view payer afterTwo).pending | none
+  let .chooseShuffleCards _ _ masked maskedChosen _ (some rival) :: _ := (view opponent afterTwo).pending | none
+  let afterExtra ← runActions afterTwo [⟨.player payer, .pickShuffleCard (some extra)⟩]
+  let (paid, events) ← chooseAndConfirm afterExtra payer third
+  let reveals := events.filter fun | .revealed .. => true | _ => false
+  return choices == [extra, third] && chosen == [second, first] &&
+    own.powerReveal.any (fun payment => payment.materials.length == 4 &&
+      payment.materials.contains (extra, 0)) &&
+    masked.isEmpty && maskedChosen.isEmpty && rival.powerReveal.isNone &&
+    (view opponent afterTwo).selectionChoices.isEmpty &&
+    legalActionsFor opponent afterTwo == [⟨.player opponent, .concede⟩] &&
+    reveals == [.revealed payer first four.id, .revealed payer second four.id,
+      .revealed payer extra four.id, .revealed payer third five.id] &&
+    paid.zone (.player payer .hand) == afterTwo.zone (.player payer .hand)
+
+#guard combinedPowerReveal == some true
 
 end FabTest.PrivateCardSelections

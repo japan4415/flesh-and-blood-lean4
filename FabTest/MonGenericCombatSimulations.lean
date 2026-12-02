@@ -29,17 +29,10 @@ private def defend (id : ObjId) : Action := ⟨.player opponent, .defendCard id�
 private def startReaction (state : GameState) : Option GameState :=
   runActions state (⟨.player opponent, .defendDone⟩ :: passBoth)
 
-private def atLeastAsStrong (state : GameState) (link : ChainLink) : Bool :=
-  link.defending.any fun id => (objEffectivePower state id).any fun power =>
-    Int.ofNat (linkAttackPower state link) ≤ power
-
 -- MON245 checks the current power of the attack and its defending cards.
 -- An instant activation during the attack can change which responses qualify.
 private def confidenceScenario (defenderPower : Int) (boost : Bool) : Option Bool := do
-  let base := attackCard "Test response-restricting attack" 4 0
-  let card := { base with front := { base.front with abilities :=
-    [.activated .instant false { resources := 3 } [] none false
-      { body := .grant .self_ (.addPower (.const 2)) .thisChainLink }] } }
+  let card := FabCards.MON.MON_245_R
   let block := attackCard "Test response-enabling block" defenderPower 0
   let handInstant : CardDef :=
     { id := ⟨"simulation-confidence-hand-instant"⟩
@@ -57,34 +50,68 @@ private def confidenceScenario (defenderPower : Int) (boost : Bool) : Option Boo
   let (withInstant, instantId) ← placeInHand withBlock opponent handInstant
   let (withReaction, reactionId) ← placeInHand withInstant opponent reaction
   let (ready, gearId) ← placeCard withReaction opponent .chest gear
-  let defending ← runActions ready (play source :: (passBoth ++ passBoth))
+  let beforeCombat ← runActions ready [play source, ⟨.player payer, .pass⟩]
+  let defending ← runActions beforeCombat (⟨.player opponent, .pass⟩ :: passBoth)
   let link ← defending.combat.bind CombatChain.activeLink?
   let live ← link.attack
   let defendable ← runActions defending [defend wall]
   let windows ← startReaction defendable
-  let activation : Action := ⟨.player payer, .activateAbility live 0 none⟩
+  let activation : Action := ⟨.player payer, .activateAbility live 1 none⟩
   let boosted ← if boost then runActions windows (activation :: passBoth) else some windows
   let held ← runActions boosted [⟨.player payer, .pass⟩]
   let current ← held.combat.bind CombatChain.activeLink?
-  let restricted := !atLeastAsStrong held current
+  let instantPlay : Action := ⟨.player opponent, .playCard instantId⟩
+  let instantAbility : Action := ⟨.player opponent, .activateAbility gearId 0 none⟩
   let candidates : List Action := [⟨.player opponent, .playCard instantId⟩,
-    ⟨.player opponent, .playCard reactionId⟩,
-    ⟨.player opponent, .activateAbility gearId 0 none⟩]
-  let attempts := if restricted then [] else (legalActions held).filter candidates.contains
+    ⟨.player opponent, .playCard reactionId⟩, instantAbility]
   let closed ← runActions held ([⟨.player opponent, .pass⟩] ++ passBoth ++ passBoth)
   let expectedPower := if boost then 6 else 4
-  return !(legalActions ready).contains ⟨.player payer, .activateAbility source 0 none⟩ &&
+  let allowed := decide (Int.ofNat expectedPower ≤ defenderPower)
+  return !(legalActions ready).contains ⟨.player payer, .activateAbility source 1 none⟩ &&
+    (legalActions beforeCombat).contains instantPlay && (legalActions beforeCombat).contains instantAbility &&
     (legalActions windows).contains activation &&
     linkAttackPower held current == expectedPower &&
-    restricted == decide (defenderPower < Int.ofNat expectedPower) &&
-    candidates.all (legalActions held).contains &&
-    attempts.length == (if restricted then 0 else 3) &&
-    attempts.all (fun action => (runActions held [action]).isSome) &&
+    candidates.all (fun action => (legalActions held).contains action == allowed &&
+      (runActions held [action]).isSome == allowed) &&
     (held.poolOf payer).resources == (if boost then 2 else 5) &&
     !(legalActions closed).contains activation && closed.combat.isNone
 
 #guard [3, 4, 6].all fun defense => [true, false].all fun boost =>
   confidenceScenario defense boost == some true
+
+private def confidenceEarlierLink : Option Bool := do
+  let confidence := FabCards.MON.MON_245_R
+  let followUp := attackCard "Test follow-up on a restricted chain" 3 0
+  let third : PlayerId := ⟨2⟩
+  let round := passBoth ++ [⟨.player third, .pass⟩]
+  let handInstant : CardDef :=
+    { id := ⟨"simulation-confidence-reaction-on-follow-up"⟩
+      front := { name := "Test blocked instant on next link", types := [.instant], cost := some {} } }
+  let base := table [confidence, followUp, handInstant]
+  let multi := { base with config := { format := .upf, mode := .upf 3 }, turnOrder := [payer, opponent, third] }
+  let initial := (multi.setLife third 30).setPool payer { resources := 3, actionPoints := 2 }
+  let (holding, first) ← placeInHand initial payer confidence
+  let (withFollowUp, second) ← placeInHand holding payer followUp
+  let (withOpponent, barred) ← placeInHand withFollowUp opponent handInstant
+  let (ready, permitted) ← placeInHand withOpponent third handInstant
+  let defending ← runActions ready ([play first, ⟨.player payer, .pickHeroTarget opponent⟩] ++ round ++ round)
+  let source ← (defending.combat.bind CombatChain.activeLink?).bind (·.attack)
+  let reaction ← runActions defending (⟨.player opponent, .defendDone⟩ :: round)
+  let resolution ← runActions reaction (round ++ round)
+  let next ← runActions resolution ([play second, ⟨.player payer, .pickHeroTarget third⟩] ++ round)
+  let activation : Action := ⟨.player payer, .activateAbility source 1 none⟩
+  let boosted ← runActions next (activation :: round)
+  let waiting ← runActions boosted [⟨.player payer, .pass⟩]
+  let thirdPriority ← runActions waiting [⟨.player opponent, .pass⟩]
+  let chain ← waiting.combat
+  let previous ← chain.links.find? (·.attack == some source)
+  let active ← chain.activeLink?
+  return previous.defender == opponent && active.defender == third && linkAttackPower waiting previous == 6 &&
+    linkAttackPower waiting active == 3 && (waiting.poolOf payer).resources == 0 &&
+    (runActions waiting [⟨.player opponent, .playCard barred⟩]).isNone &&
+    (runActions thirdPriority [⟨.player third, .playCard permitted⟩]).isSome
+
+#guard confidenceEarlierLink == some true
 
 -- MON246 enables its hit trigger and Dominate when the owner's graveyard
 -- contains no attack action cards. The intellect reward expires this turn.
@@ -126,46 +153,62 @@ private def nutritionScenario (ownAttack hit : Bool) : Option Bool := do
 #guard [true, false].all fun ownAttack => [true, false].all fun hit =>
   nutritionScenario ownAttack hit == some true
 
--- MON247 reveals multiple distinct attack actions without moving them.
--- Their total must reach thirteen power and declining leaves base power zero.
-private def rouseScenario (secondPower : Int) (accept invalid : Bool) : Option Bool := do
-  let card := attackCard "Test combined reveal attack" 0 3
-  let six := attackCard "Test six-power reveal candidate" 6 0
+-- MON247 preserves the reveal materials during pitching and pays the cost without moving them.
+private def rouseScenario (secondPower : Int) (accept payByPitch : Bool)
+    (bonus : Int := 0) : Option Bool := do
+  let card := FabCards.MON.MON_247_B
+  let sixBase := attackCard "Test six-power reveal candidate" 6 0
+  let six := { sixBase with front := { sixBase.front with pitch := some 3 } }
   let addition := attackCard "Test additional reveal candidate" secondPower 0
-  let (holding, source) ← placeInHand (table [card, six, addition]) payer card
+  let pitchCard : CardDef :=
+    { id := ⟨"simulation-nonattack-pitch-for-rouse"⟩
+      front := { name := "Test non-attack pitch", types := [.action], pitch := some 3, power := some 20 } }
+  let resources := if payByPitch then 0 else 5
+  let (holding, source) ← placeInHand (table [card, six, addition, pitchCard] resources) payer card
   let (withFirst, one) ← placeInHand holding payer six
-  let (ready, two) ← placeInHand withFirst payer addition
-  let (announced, _) ← applyFrame ready (play source)
-  let selected := if !accept then [] else if invalid then [one, one, two] else [one, two]
-  let hand := announced.zone (.player payer .hand)
-  let eligible := selected == selected.eraseDups && selected.all fun id =>
-    hand.contains id && (announced.objectFace? id).any (cardFaceMatches .attackAction)
-  let total := (selected.filterMap (objEffectivePower announced)).sum
-  if accept && (!eligible || total < 13) then
-    return invalid || 6 + secondPower < 13
+  let (withSecond, two) ← placeInHand withFirst payer addition
+  let (ready, pitch) ← placeInHand withSecond payer pitchCard
+  let modifier : ContinuousEffect :=
+    { id := ready.nextTimestamp, source := two, controller := payer, target := .obj two
+      op := .addPower bonus, timestamp := ⟨ready.nextTimestamp⟩ }
+  let ready := { ready with activeEffects := [modifier], nextTimestamp := ready.nextTimestamp + 1 }
+  let announced ← runActions ready [play source]
+  let decideCost : Action := ⟨.player payer, .pickMay accept⟩
+  let eligible := decide (13 ≤ 6 + secondPower + bonus)
+  let declared ← if eligible then runActions announced [decideCost] else some announced
+  let paid ← if payByPitch then runActions declared [⟨.player payer, .pitchCard pitch⟩] else some declared
+  let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
+  let reveal := eligible && accept
+  let (completed, events, selectionOk) ← if reveal then do
+    let first ← runActions paid [pick (some one)]
+    let both ← runActions first [pick (some two)]
+    let (resolved, events) ← (step 64 both (pick none)).toOption
+    some (resolved, events, (runActions paid [pick none]).isNone &&
+      (runActions paid [pick (some pitch)]).isNone &&
+      (runActions paid [pick (some source)]).isNone &&
+      (runActions first [pick (some one)]).isNone && (runActions first [pick none]).isNone)
   else
-    let events := selected.filterMap fun id =>
-      (announced.cardDefOf? id).map fun face => Event.revealed payer id face.id
-    let (paid, published) ← (advance 64 announced events).toOption
-    let attacking ← runActions paid passBoth
-    let link ← attacking.combat.bind CombatChain.activeLink?
-    let live ← link.attack
-    let armed := if accept then
-      applyChainLinkMod
-        (applyChainLinkMod attacking payer live [] (.obj .currentAttack) (.addPower (.const 7)) .thisChainLink)
-        payer live [] (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink
-      else attacking
-    let defending ← runActions armed passBoth
-    let reactions ← startReaction defending
-    let damaged ← runActions reactions passBoth
-    let finished ← runActions damaged passBoth
-    return paid.zone (.player payer .hand) == hand && published == events &&
-      events.length == (if accept then 2 else 0) && (paid.poolOf payer).resources == 2 &&
-      damaged.lifeOf opponent == (if accept then 23 else 30) &&
-      (finished.poolOf payer).actionPoints == (if accept then 1 else 0)
+    some (paid, [], true)
+  let attacking ← runActions completed passBoth
+  let link ← attacking.combat.bind CombatChain.activeLink?
+  let defending ← runActions attacking passBoth
+  let reactions ← startReaction defending
+  let damaged ← runActions reactions passBoth
+  let finished ← runActions damaged passBoth
+  let published := events.filter (fun | .revealed .. => true | _ => false)
+  return (legalActions announced).contains decideCost == eligible && selectionOk &&
+    (!payByPitch || (legalActions declared).contains ⟨.player payer, .pitchCard one⟩ == !reveal) &&
+    completed.zone (.player payer .hand) == paid.zone (.player payer .hand) &&
+    published == (if reveal then [.revealed payer one six.id, .revealed payer two addition.id] else []) &&
+    (completed.poolOf payer).resources == (if payByPitch then 0 else 2) &&
+    linkAttackPower attacking link == (if reveal then 7 else 0) &&
+    linkHasKeyword attacking link .goAgain == reveal &&
+    damaged.lifeOf opponent == (if reveal then 23 else 30) &&
+    (finished.poolOf payer).actionPoints == (if reveal then 1 else 0)
 
-#guard [6, 7, 8].all fun power => [true, false].all fun accept => [true, false].all fun invalid =>
-  rouseScenario power accept invalid == some true
+#guard [6, 7, 8].all fun power => [true, false].all fun accept => [true, false].all fun payByPitch =>
+  rouseScenario power accept payByPitch == some true
+#guard rouseScenario 6 true true 1 == some true
 
 -- MON248–MON250 compare the defending cards' effective power, including a
 -- change after the defense is declared, before granting Go Again.

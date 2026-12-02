@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,223 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,220 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -17,7 +17,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_001` | MON001 | Prism, Sculptor of Arc Light | `todo` |
 | `MON_002` | MON002 | Prism | `todo` |
 | `MON_003` | MON003 | Luminaris | `todo` |
-| `MON_011_Y` | MON011 | Parable of Humility | `todo` |
 | `MON_012_Y` | MON012 | Merciful Retribution | `todo` |
 | `MON_013_Y` | MON013 | Ode to Wrath | `todo` |
 | `MON_029` | MON029 | Ser Boltyn, Breaker of Dawn | `todo` |
@@ -30,8 +29,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_089` | MON089 | Phantasmal Footsteps | `todo` |
 | `MON_124_Y` | MON124 | Mark of the Beast | `todo` |
 | `MON_157_Y` | MON157 | Dimenxxional Crossroads | `todo` |
-| `MON_245_R` | MON245 | Exude Confidence | `todo` |
-| `MON_247_B` | MON247 | Rouse the Ancients | `todo` |
 | `BOL_002` | BOL002 | Minerva Themis | `todo` |
 | `CHN_002` | CHN002 | Lord Sutcliffe | `todo` |
 | `LEV_002` | LEV002 | Lady Barthimont | `todo` |
