@@ -620,8 +620,15 @@ def HNT_036_Y : CardDef := { markFunnelWeb HNT_036_Y_meta with status := .full }
 /-- Mark of the Funnel Web, blue. -/
 def HNT_037_B : CardDef := { markFunnelWeb HNT_037_B_meta with status := .full }
 
+/-- Rake Over the Coals increases Draconic attacks of any controller. -/
+def HNT_156_R : CardDef :=
+  let draconic : CardFilter := { supertypes := [.talent .draconic] }
+  { WTR.draftCard HNT_156_R_meta [] (some {
+      body := .grant (.liveAttacks draconic false) (.addPower (.const 1)) .thisTurn }) with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_156_R,
   HNT_205_R, HNT_206_Y, HNT_207_B, HNT_208_R, HNT_209_Y, HNT_210_B,
   HNT_035_R, HNT_036_Y, HNT_037_B,
   HNT_153_R,

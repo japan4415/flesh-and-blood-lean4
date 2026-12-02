@@ -172,6 +172,36 @@ def attackOriginPower (s : GameState) (link : ChainLink) : Int :=
           else power) total
       else total) 0
 
+/-- Test a continuous filter against a live attacking object's characteristics. -/
+def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)
+    (filter : CardFilter) (controllerOnly : Bool) : Bool :=
+  let attack := link.attack.bind s.characteristics
+  let source := link.attackSource.bind s.characteristics
+  let live := source.or attack
+  let original := link.attackLki
+  let types := (live.map (·.types)).getD original.types ++ (attack.map (·.types)).getD []
+  let mergeProperties {α : Type} (read : DerivedChars → List α) (fallback : List α) :=
+    (live.map read).getD fallback ++ (attack.map read).getD []
+  let face : CardFace := {
+    name := (live.map (·.name)).getD original.name, types
+    supertypes := mergeProperties (·.supertypes) original.supertypes
+    subtypes := mergeProperties (·.subtypes) original.subtypes
+    color := (live.map (·.color)).getD original.color, cost := live.bind (·.baseCost)
+    power := (live.map (·.basePower)).getD original.power
+    defense := (live.map (·.baseDefense)).getD original.defense
+    keywords := mergeProperties (·.keywords) original.keywords }
+  let controller := (live.map (·.controller)).getD link.attacker
+  (!controllerOnly || effect.controller == controller) && !effect.waitsForNextTurn &&
+    link.attack.any (s.zone .combatChain).contains &&
+    (!filter.isWeaponAttack || types.contains .weapon) && cardFaceMatches filter face
+
+/-- Keywords conferred on this link for as long as it matches a live attack effect. -/
+def liveAttackGrantedKeywords (s : GameState) (link : ChainLink) : List KeywordInst :=
+  s.activeEffects.filterMap fun effect => match effect.target, effect.op with
+    | .liveAttacks filter only, .grantKeyword keyword =>
+      if liveAttackEffectApplies s link effect filter only then some keyword else none
+    | _, _ => none
+
 /-- Piercing increases power while at least one equipment is defending (CR 8.3.23). -/
 def piercingPower (s : GameState) (link : ChainLink) : Int :=
   if !attackPowerGainForbidden s link && !attackOwnOrReactionPowerForbidden s link &&
@@ -181,7 +211,7 @@ def piercingPower (s : GameState) (link : ChainLink) : Int :=
     let granted := (linkWeaponAttackModifiers s link).filterMap fun
       | .grantKeyword keyword => some keyword
       | _ => none
-    (keywords ++ link.grantedKeywords ++ granted).foldl (fun total keyword =>
+    (keywords ++ link.grantedKeywords ++ granted ++ liveAttackGrantedKeywords s link).foldl (fun total keyword =>
       match keyword with
       | .piercing amount => total + Int.ofNat amount
       | _ => total) 0
@@ -316,6 +346,7 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
     let inheritedKeyword := kw != .goAgain &&
       (link.attackSource.bind s.characteristics).any (fun chars => chars.keywords.contains kw)
     link.grantedKeywords.contains kw ||
+    (liveAttackGrantedKeywords s link).contains kw ||
     objectKeyword || inheritedKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
@@ -388,22 +419,8 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
             link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal) then
           total + permittedPowerDelta allForbidden amount
         else total
-      | .liveAttacks filter, .addPower amount =>
-        let live := (link.attackSource.or link.attack).bind s.characteristics
-        let original := link.attackLki
-        let types := (live.map (·.types)).getD original.types
-        let supertypes := (live.map (·.supertypes)).getD original.supertypes
-        let subtypes := (live.map (·.subtypes)).getD original.subtypes
-        let face : CardFace :=
-          { name := (live.map (·.name)).getD original.name, types, supertypes, subtypes
-            color := (live.map (·.color)).getD original.color, cost := live.bind (·.baseCost)
-            power := (live.map (·.basePower)).getD original.power
-            defense := (live.map (·.baseDefense)).getD original.defense
-            keywords := (live.map (·.keywords)).getD original.keywords }
-        let controller := (live.map (·.controller)).getD link.attacker
-        if effect.controller == controller && !effect.waitsForNextTurn &&
-            link.attack.any (s.zone .combatChain).contains &&
-            (!filter.isWeaponAttack || types.contains .weapon) && cardFaceMatches filter face then
+      | .liveAttacks filter only, .addPower amount =>
+        if liveAttackEffectApplies s link effect filter only then
           total + permittedPowerDelta allForbidden amount
         else total
       | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>

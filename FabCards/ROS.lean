@@ -856,8 +856,18 @@ def ROS_217_R : CardDef :=
 def ROS_244_R : CardDef :=
   { HVY.printedWager ROS_244_R_meta .drawAndOtherDiscards with status := .full }
 
+/-- Unsheathed buffs the next sword attack and checks power when its granted trigger resolves. -/
+def ROS_248_R : CardDef :=
+  let sword := ModScope.nextAttack { CardFilter.weaponAttack with subtypes := [.sword] }
+  let goAgain := Effect.ifThen .sourceAttackAboveDoubleBase
+    (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) .nop
+  { WTR.draftCard ROS_248_R_meta [] (some { body := .seqL [
+      .grant sword (.addPower (.const 3)) .thisTurn,
+      .grant sword (.grantTrigger .onAttack none goAgain) .thisTurn ] }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_248_R,
   ROS_119_Y, ROS_217_R, ROS_244_R,
   ROS_035_B, ROS_216_R,
   ROS_012_R, ROS_013, ROS_014, ROS_253_B,

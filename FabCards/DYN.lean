@@ -793,8 +793,24 @@ def DYN_235 : CardDef :=
       .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
         body := .prim (.privateCardMove .cycleHand) }] with status := .full }
 
+/-- Sword and dagger attacks of any controller gain Piercing for the turn. -/
+def visitImperialForge (base : CardDef) (piercing : Nat) : CardDef :=
+  let blades : CardFilter := { CardFilter.weaponAttack with anySubtypes := [.sword, .dagger] }
+  WTR.draftCard base [] (some {
+    body := .grant (.liveAttacks blades false) (.grantKeyword (.piercing piercing)) .thisTurn })
+
+/-- Visit the Imperial Forge, red. -/
+def DYN_085_R : CardDef := { visitImperialForge DYN_085_R_meta 3 with status := .full }
+
+/-- Visit the Imperial Forge, yellow. -/
+def DYN_086_Y : CardDef := { visitImperialForge DYN_086_Y_meta 2 with status := .full }
+
+/-- Visit the Imperial Forge, blue. -/
+def DYN_087_B : CardDef := { visitImperialForge DYN_087_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_085_R, DYN_086_Y, DYN_087_B,
   DYN_026, DYN_234, DYN_235,
   DYN_036_R, DYN_037_Y, DYN_038_B,
   DYN_240_R,

@@ -443,7 +443,7 @@ inductive ModScope where
   /-- The controller's nth attack matching any listed subtype since the start of the turn. -/
   | attackSubtypeOrdinal (ordinal : Nat) (subtypes : List Subtype)
   /-- The controller's currently active attacks that match this filter. -/
-  | liveAttacks (filter : CardFilter)
+  | liveAttacks (filter : CardFilter) (controllerOnly : Bool := true)
   /-- Paid attacks that were face up in arsenal when announced. -/
   | allFaceUpArsenalAttacks (f : CardFilter)
   /-- The specified attack of this controller in each turn, counting weapons and attack cards. -/

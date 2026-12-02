@@ -6182,10 +6182,21 @@ def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) :
   let chain := queued.combat.getD { step := .attack, links := [] }
   ({ queued with combat := some chain, pending := .combatStep .close layer :: rest }, cleared.2)
 
+/-- Bind a power comparison to the current attack at the moment its effect resolves. -/
+def resolveAttackPowerTest (s : GameState) (source : ObjId) : List Effect → List Effect
+  | .ifThen .sourceAttackAboveDoubleBase yes no :: more =>
+    let qualifies := (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.attack.any (s.zone .combatChain).contains &&
+        (link.attack == some source || link.attackSource == some source) &&
+        ((link.attackSource.or link.attack).bind s.characteristics).any fun chars =>
+          chars.basePower.any fun base => Int.ofNat (linkAttackPower s link) > 2 * base
+    .ifThen (if qualifies then .always else .not_ .always) yes no :: more
+  | todo => todo
+
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
-  let ran := interpRunStep s ctrl src fromArsenal env todo rest
+  let ran := interpRunStep s ctrl src fromArsenal env (resolveAttackPowerTest s src todo) rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), ran.2)
