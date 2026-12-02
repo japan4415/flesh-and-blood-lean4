@@ -1636,19 +1636,30 @@ def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
     else []
 
 /-- Find arena abilities triggered by the card just discarded (CR 3.10, 6.6.5). -/
-def discardEventTriggers (s : GameState) (p : PlayerId) (discarded : ObjId) :
+def discardEventTriggers (s : GameState) (p : PlayerId) (discarded : ObjId) (atRandom : Bool := false) :
     List (PendingTrigger × Bool) :=
   match s.objectFace? discarded with
   | none => []
   | some face =>
     let own := matchingCardTriggers s discarded p false face.abilities fun trigger condition =>
-      trigger == .onSelfDiscard && condition.all (evalCondition s p discarded false)
+      (trigger == .onSelfDiscard || (atRandom && trigger == .onSelfDiscardAtRandom)) &&
+        condition.all (evalCondition s p discarded false)
     let installed := installedCardTriggers s p fun
       | .onDiscard filter duringAction =>
         (!duringAction || (s.phase == .actionPhase && s.active == some p)) &&
           cardFaceMatches filter face
+      | .onDiscardAtRandom filter => atRandom && cardFaceMatches filter face
       | _ => false
-    own ++ installed
+    let delayed := if !atRandom then [] else s.delayedTriggers.filterMap fun trigger =>
+      match trigger.watch with
+      | .randomDiscardForRevealThisTurn turn filter =>
+        if trigger.controller == p && turn == s.turn && cardFaceMatches filter face then
+          some ({ id := trigger.id, source := trigger.source, controller := p
+                  sourceLki := trigger.sourceLki.getD (captureLki s trigger.source p)
+                  effect := .prim (.banishDiscardedThenRevealForDraw discarded filter) : PendingTrigger }, false)
+        else none
+      | _ => none
+    own ++ installed ++ delayed
 
 /-- Collect abilities that trigger on discards for the announced card's actual payment. -/
 def cardPaymentDiscardTriggers (s : GameState) (payer : PlayerId) (card : CardFace)
@@ -2545,7 +2556,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let draws := compoundDrawTriggers prior events drawFromActionCard
   let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ draws ++ (events.flatMap fun event =>
     let standard := match event with
-    | .discarded p id => discardEventTriggers observed p id
+    | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
     | .dieRolled p result => installedCardTriggers s p fun
       | .onDieResult minimum maximum => decide (minimum ≤ result ∧ result ≤ maximum)
       | _ => false
@@ -6070,7 +6081,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
   | .arcaneDamage p effects proposed stage attack :: rest =>
     some (advanceArcaneDamage s p effects proposed stage rest attack)
   | .payRandomDiscard p layerId fromArsenal modeIdx count :: rest =>
-    let (paid, events) := discardManyObjs s p ((s.zone (.player p .hand)).take count)
+    let (paid, discardedEvents) := discardManyObjs s p ((s.zone (.player p .hand)).take count)
+    let events := markRandomDiscards discardedEvents
     let discarded := events.reverse.findSome? fun
       | .discarded _ id => paid.objectFace? id
       | _ => none
@@ -6355,6 +6367,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
+        | .randomDiscardForRevealThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
           hero != tp || s.turn <= created

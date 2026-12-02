@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,934 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,928 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -166,12 +166,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_003_R` | DYN003 | Dust from the Red Desert | `todo` |
 | `DYN_004_R` | DYN004 | Dust from the Shadow Crypts | `todo` |
 | `DYN_005` | DYN005 | Rok | `todo` |
-| `DYN_006` | DYN006 | Beaten Trackers | `todo` |
-| `DYN_008_R` | DYN008 | Skull Crack | `todo` |
-| `DYN_009_Y` | DYN009 | Berserk | `todo` |
-| `DYN_010_R` | DYN010 | Reincarnate | `todo` |
-| `DYN_011_Y` | DYN011 | Reincarnate | `todo` |
-| `DYN_012_B` | DYN012 | Reincarnate | `todo` |
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
 | `DYN_026` | DYN026 | Seasoned Saviour | `todo` |
 | `DYN_028_B` | DYN028 | Buckle | `todo` |

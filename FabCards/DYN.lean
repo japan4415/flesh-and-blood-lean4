@@ -381,6 +381,36 @@ def DYN_007_R : CardDef :=
     front := { base.front with playRequirement := some .discardedSixPowerThisTurn }
     status := .full }
 
+/-- Beaten Trackers can be sacrificed after a random six-power discard. -/
+def DYN_006 : CardDef :=
+  { WTR.draftCard DYN_006_meta [.triggered (.onDiscardAtRandom WTR.power6Filter) false none none {
+    body := .ifThen .sourceInArena
+      (.may (.destroyThen .self_ (.prim (.gainAP .controller (.const 1)))) .nop) .nop }] with status := .full }
+
+/-- Skull Crack awards a resource after it was actually discarded at random. -/
+def DYN_008_R : CardDef :=
+  { WTR.draftCard DYN_008_R_meta [.triggered .onSelfDiscardAtRandom false none none {
+    body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Berserk watches for qualifying random discards through the end of the turn. -/
+def DYN_009_Y : CardDef :=
+  { WTR.draftCard DYN_009_Y_meta [] (some {
+    body := .prim (.watchRandomDiscardsForReveal WTR.power6Filter) }) with status := .full }
+
+/-- Reincarnate returns the original discarded object while it still exists in the graveyard. -/
+def reincarnate (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onSelfDiscardAtRandom false none none {
+    body := .prim (.moveCard .self_ .deck .bottom false) }]
+
+/-- Reincarnate, red. -/
+def DYN_010_R : CardDef := { reincarnate DYN_010_R_meta with status := .full }
+
+/-- Reincarnate, yellow. -/
+def DYN_011_Y : CardDef := { reincarnate DYN_011_Y_meta with status := .full }
+
+/-- Reincarnate, blue. -/
+def DYN_012_B : CardDef := { reincarnate DYN_012_B_meta with status := .full }
+
 /-- Strengthen the next Brute attack only after the controller has discarded six or more power. -/
 def brutesRage (base : CardDef) (amount : Int) : CardDef :=
   let scope := ModScope.nextAttack { supertypes := [.class_ .brute] }
@@ -708,7 +738,8 @@ def overrides : List CardDef := [
   DYN_197_R, DYN_198_Y, DYN_199_B,
   DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,
-  DYN_007_R, DYN_022_R, DYN_023_Y, DYN_024_B,
+  DYN_006, DYN_007_R, DYN_008_R, DYN_009_Y, DYN_010_R, DYN_011_Y, DYN_012_B,
+  DYN_022_R, DYN_023_Y, DYN_024_B,
   DYN_156_R, DYN_157_Y, DYN_158_B,
   DYN_159_R, DYN_160_Y, DYN_161_B,
   DYN_165_R, DYN_166_Y, DYN_167_B,
