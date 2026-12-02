@@ -5,6 +5,7 @@ public import FabCards.ELE
 public import FabCards.ARC
 public import FabCards.DYN
 public import FabCards.HVY
+public import FabCards.UPR
 
 @[expose] public section
 
@@ -641,6 +642,9 @@ def ROS_028 : CardDef :=
       body := .ifThen fourBanishedEarth (.prim (.createToken .controller ELE.ELE_109.id 1)) .nop }]
     with status := .full }
 
+/-- Sanctuary of Aria shields against one selected source and is destroyed at the end of the turn. -/
+def ROS_027 : CardDef := { UPR.chosenSourceShieldEquipment ROS_027_meta with status := .full }
+
 /-- The helm gains a point of defense while its controller meets the Earth threshold. -/
 def ROS_029 : CardDef :=
   { WTR.draftCard ROS_029_meta [.static_ (some fourBanishedEarth) .self_ (.addDefense (.const 1))]
@@ -906,7 +910,7 @@ def overrides : List CardDef := [
   ROS_001, ROS_002, ROS_004_B, ROS_033_R, ROS_130_R, ROS_131_Y, ROS_132_B,
   ROS_101_R, ROS_102_Y, ROS_103_B,
   ROS_166_B, ROS_167_R, ROS_168_B, ROS_170_R, ROS_171_Y, ROS_172_B,
-  ROS_028, ROS_029, ROS_030, ROS_058_R, ROS_059_Y, ROS_060_B, ROS_179_R, ROS_180_Y, ROS_181_B,
+  ROS_027, ROS_028, ROS_029, ROS_030, ROS_058_R, ROS_059_Y, ROS_060_B, ROS_179_R, ROS_180_Y, ROS_181_B,
   ROS_007, ROS_019, ROS_020, ROS_155_R, ROS_156_Y, ROS_157_B, ROS_164, ROS_218_B, ROS_249, ROS_251,
   ROS_189_R, ROS_190_Y, ROS_191_B,
   ROS_195_R, ROS_196_Y, ROS_197_B, ROS_198_R, ROS_199_Y, ROS_200_B, ROS_201_R, ROS_202_Y, ROS_203_B,

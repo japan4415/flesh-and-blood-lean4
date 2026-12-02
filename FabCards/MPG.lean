@@ -111,10 +111,13 @@ def MPG_007 : CardDef :=
         body := .grant (.nextCardPlayed guardian) (.addPower (.const 2)) .thisTurn } ]
     with status := .full }
 
+/-- Valda, Seismic Impact observes the same draw and turn-start events as Valda Brightaxe. -/
+def MPG_001 : CardDef := { EVR.valdaSeismicSurges MPG_001_meta with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
-  MPG_007,
+  MPG_001, MPG_007,
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,

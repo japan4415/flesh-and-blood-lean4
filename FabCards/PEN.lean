@@ -11,6 +11,7 @@ public import FabCards.ARC
 public import FabCards.MST
 public import FabCards.HVY
 public import FabCards.TCC
+public import FabCards.ROS
 
 @[expose] public section
 
@@ -655,10 +656,32 @@ def PEN_090_Y : CardDef := { spellbaneTrap PEN_090_Y_meta 2 with status := .full
 /-- Spellbane Trap, blue. -/
 def PEN_091_B : CardDef := { spellbaneTrap PEN_091_B_meta 1 with status := .full }
 
+/-- Engulfing Shadows goes to banishment whenever it would enter a graveyard. -/
+def PEN_194_Y : CardDef := { MON.banishInsteadOfGraveyard PEN_194_Y_meta with status := .full }
+
+/-- A defending Depths of Despair waits until combat closes to banish itself. -/
+def depthsOfDespair (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .onCombatClose (.prim (.banish .self_ false)) }]
+
+/-- Depths of Despair, red. -/
+def PEN_195_R : CardDef := { depthsOfDespair PEN_195_R_meta with status := .full }
+
+/-- Depths of Despair, yellow. -/
+def PEN_196_Y : CardDef := { depthsOfDespair PEN_196_Y_meta with status := .full }
+
+/-- Depths of Despair, blue. -/
+def PEN_197_B : CardDef := { depthsOfDespair PEN_197_B_meta with status := .full }
+
+/-- Limbs of Lignum Vitae gains defense with at least four public banished Earth cards. -/
+def PEN_216 : CardDef :=
+  { WTR.draftCard PEN_216_meta [.static_ (some ROS.fourBanishedEarth) .self_ (.addDefense (.const 1))]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_089_R, PEN_090_Y, PEN_091_B,
+  PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B, PEN_216,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,

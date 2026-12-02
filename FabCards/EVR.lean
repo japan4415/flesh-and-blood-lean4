@@ -765,16 +765,18 @@ def EVR_193_Y : CardDef :=
       body := .seqL [.prim (.destroy .self_), .prim .destroyAllArsenals] }] with status := .full }
 
 /-- Valda turns opposing draws into Seismic Surges and rewards three at her turn start. -/
-def EVR_019 : CardDef :=
+def valdaSeismicSurges (base : CardDef) : CardDef :=
   let surge := WTR.WTR_075.id
   let condition := Condition.controlledPermanentCountGe { nameIn := ["Seismic Surge"] } 3
-  { WTR.draftCard EVR_019_meta [
+  WTR.draftCard base [
       .triggered .onOpponentDrawsInActionPhase false none none { body := .prim (.createToken .controller surge 1) },
       .triggered .onStartOfTurn false none none {
         body := .ifThen condition
           (.grant (.allOwnedMatchingCards .controller { keywords := [.crush] }) (.grantKeyword .dominate) .thisTurn)
           .nop } ]
-    with status := .full }
+
+/-- Valda Brightaxe. -/
+def EVR_019 : CardDef := { valdaSeismicSurges EVR_019_meta with status := .full }
 
 /-- Earthlore Bounty gains Seismic Surges for the cards actually drawn from an action card effect. -/
 def EVR_020 : CardDef :=

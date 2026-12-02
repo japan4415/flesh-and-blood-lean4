@@ -677,10 +677,11 @@ def equipZoneIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .head) ++ s.zone (.player p .chest) ++
   s.zone (.player p .arms) ++ s.zone (.player p .legs)
 
-/-- Off-hand equipment is installed in a weapon slot and can defend (CR 3.16, 7.3.2). -/
-def offHandDefenders (s : GameState) (p : PlayerId) : List ObjId :=
+/-- Public equipment in a weapon slot can defend, including weapon equipment and off-hands (CR 7.3.2a). -/
+def weaponSlotDefenders (s : GameState) (p : PlayerId) : List ObjId :=
   (s.zone (.player p .weapon)).filter fun id =>
-    (s.objectFace? id).any (fun face => face.hasType .equipment && face.hasSubtype .offHand)
+    (s.obj? id).any (!·.faceDown) &&
+      (s.characteristics id).any (fun chars => chars.types.contains .equipment && chars.controller == p)
 
 /-- Whether an active permission allows this player to defend from their arsenal (CR 7.3.2). -/
 def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
@@ -698,7 +699,7 @@ def hasSelfArsenalDefense (s : GameState) (id : ObjId) : Bool :=
 
 /-- Candidate defenders from the hand, equipment slots, and permitted arsenal cards (CR 7.3.2). -/
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  (s.zone (.player p .hand) ++ equipZoneIds s p ++ offHandDefenders s p) ++
+  (s.zone (.player p .hand) ++ equipZoneIds s p ++ weaponSlotDefenders s p) ++
     ((s.zone (.player p .arsenal)).filter fun id =>
       canDefendFromArsenal s p || hasAmbush s id || hasSelfArsenalDefense s id)
 
@@ -838,7 +839,7 @@ def defendingOptionsForLink (s : GameState) (link : ChainLink) (p : PlayerId) :
   let needed := outstandingEquipmentDefense s link p
   if needed = 0 then (legal, true)
   else
-    let equipment := ((equipZoneIds s p ++ offHandDefenders s p).filter (isControlledEquipment s p)).eraseDups
+    let equipment := ((equipZoneIds s p ++ weaponSlotDefenders s p).filter (isControlledEquipment s p)).eraseDups
     let scored := legal.map fun id =>
       let contributed := if equipment.contains id then 1 else 0
       (id, contributed + equipmentDefenseCapacity s p (equipment.erase id)
@@ -1274,7 +1275,7 @@ def closeChainObj (s : GameState) (id : ObjId) : GameState × List Event :=
       | .card _ _ | .createdCard _ =>
         match s.cardDefOf? id with
         | some c =>
-          if c.isWeapon then
+          if c.isWeapon && !(c.isEquipment && s.isSourceDefending id) then
             match moveRuleObj s id (.player o.owner .weapon) .top false with
             | some (s1, id') => (s1, [.moved id id' .combatChain (.player o.owner .weapon)])
             | none => (s, [])
