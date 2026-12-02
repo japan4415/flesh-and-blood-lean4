@@ -196,6 +196,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .attackHitReward (.gainLife p)
   | .attackHitReward (.destroyEquipmentWithDefenseCounter p) => p.wfBool numSlots
   | .attackHitReward (.damageAnotherAlly hit) => hit.isNone
+  | .attackHitReward (.destroySourceAndDefendingEquipment chosen) => chosen.isNone
   | .attackHitReward .banishTopDeck => true
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
@@ -272,7 +273,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishHandToPlayAsInstant p _ cap => p.wfBool numSlots && cap.wfBool numSlots env hasX
   | .banishHandThenDraw p _ _ => p.wfBool numSlots
   | .putHandPermanent p _ _ cap => p.wfBool numSlots && cap.all (·.wfBool numSlots env hasX)
-  | .putBanishedPermanent p _ | .putPublicPermanents p _ _ => p.wfBool numSlots
+  | .putPublicPermanents p _ _ _ => p.wfBool numSlots
+  | .moveCounterToEnteringPermanent _ target accepted => target.isNone && !accepted
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots

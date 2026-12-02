@@ -149,6 +149,8 @@ inductive Trigger where
   | onLeaveCombatChain
   /-- When this enters the arena (CR 3.0.5). -/
   | onEnterArena
+  /-- A permanent matching the filter entered the arena under this source's controller. -/
+  | onControlledPermanentEnters (filter : CardFilter)
   /-- This card has just been equipped to an equipment or weapon zone (CR 8.5.41). -/
   | onEquipped
   /-- The card was equipped from a zone other than a graveyard. -/
@@ -262,6 +264,8 @@ inductive Trigger where
   | onDefendingAttackAtLeast (minimum : Nat) (excluded : Supertype)
   /-- When a weapon attack you control hits (Dorinthea, Refraction Bolters). -/
   | onWeaponAttackHit
+  /-- A controlled weapon matching this filter hit during the Damage Step. -/
+  | onControlledWeaponHitMatching (filter : CardFilter)
   /-- An attack of the given subtype controlled by the ability's controller hit. -/
   | onAttackHitWithSubtype (subtype : Subtype)
   /-- A matching weapon attack gains the indicated keyword. -/
@@ -765,6 +769,8 @@ inductive AttackHitReward where
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
   /-- Destroy equipment with a -1 defense counter controlled by this hero. -/
   | destroyEquipmentWithDefenseCounter (player : PlayerRef)
+  /-- Optionally destroy the source together with one equipment defending on the combat chain. -/
+  | destroySourceAndDefendingEquipment (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
@@ -1078,10 +1084,10 @@ inductive Prim where
   /-- Optionally put one matching card from hand into the arena with an additional entry counter. -/
   | putHandPermanent (p : PlayerRef) (f : CardFilter) (entryCounter : Option CounterKind := none)
       (maximumCost : Option NumExpr := none)
-  /-- A player may move one matching face-up card from their banished zone into the arena. -/
-  | putBanishedPermanent (p : PlayerRef) (filter : CardFilter)
   /-- Put up to the given number of matching public, owned cards into the arena together. -/
-  | putPublicPermanents (p : PlayerRef) (filter : CardFilter) (limit : Nat)
+  | putPublicPermanents (p : PlayerRef) (filter : CardFilter) (limit : Nat) (includeGraveyard : Bool := true)
+  /-- Optionally move a counter from the source to the permanent that entered. -/
+  | moveCounterToEnteringPermanent (kind : CounterKind) (target : Option ObjId := none) (accepted : Bool := false)
   /-- Put the specific card referenced by a deck-to-banish trigger into the arena. -/
   | installBanishedEventCard (card : Option ObjId := none)
   /-- If the arsenal is empty, optionally put one matching hand card into it face up
@@ -1293,6 +1299,10 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Put one matching face-up card from banishment into the arena. -/
+abbrev putBanishedPermanent (player : PlayerRef) (filter : CardFilter) : Prim :=
+  .putPublicPermanents player filter 1 false
 
 /-- Create tokens equal to the amount of damage dealt. -/
 abbrev createTokenForAttackDamage (player : PlayerRef) (token : CardId) : Prim :=

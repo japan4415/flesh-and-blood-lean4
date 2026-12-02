@@ -1092,12 +1092,27 @@ def DYN_091_R : CardDef :=
         supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 } ] })
     with status := .full }
 
+/-- Plasma Mainline can move one steam to each eligible entry and is destroyed at zero. -/
+def DYN_093_R : CardDef :=
+  let filter : CardFilter := { subtypes := [.item], supertypes := [.class_ .mechanologist], maxCost := some 2 }
+  let card := WTR.draftCard DYN_093_R_meta [
+    .triggered (.onCountersEmptied .steam) false none none { body := .prim (.destroy .self_) },
+    .triggered (.onControlledPermanentEnters filter) false none none
+      { body := .prim (.moveCounterToEnteringPermanent .steam) } ]
+  { card with front := { card.front with entryCounters := [(.steam, 5)] }, status := .full }
+
+/-- A Mechanologist gun hit can expend Powder Keg to destroy equipment defending anywhere on the chain. -/
+def DYN_094_B : CardDef :=
+  let filter : CardFilter := { types := [.weapon], subtypes := [.gun], supertypes := [.class_ .mechanologist] }
+  { WTR.draftCard DYN_094_B_meta [.triggered (.onControlledWeaponHitMatching filter) false none none
+    { body := .prim (.attackHitReward (.destroySourceAndDefendingEquipment none)) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
   DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R,
-  DYN_088, DYN_091_R, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
+  DYN_088, DYN_091_R, DYN_093_R, DYN_094_B, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,

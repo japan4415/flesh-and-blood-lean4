@@ -1917,6 +1917,20 @@ def deckBanishTriggers (s : GameState) : Event → List (PendingTrigger × Bool)
       | _, _ => []
   | _ => []
 
+/-- Observe an arena entry and preserve the exact new permanent for its pending effects. -/
+def controlledPermanentEntryTriggers (s : GameState) (entering : ObjId) : List (PendingTrigger × Bool) :=
+  match s.characteristics entering with
+  | none => []
+  | some card =>
+    (installedCardTriggers s card.controller fun
+      | .onControlledPermanentEnters filter => matchesPublicCombatCard s filter entering
+      | _ => false).map fun (trigger, once) =>
+        let effect := match trigger.effect with
+          | .prim (.moveCounterToEnteringPermanent kind none false) =>
+            .prim (.moveCounterToEnteringPermanent kind (some entering))
+          | other => other
+        ({ trigger with effect }, once)
+
 /-- Use the departing object's public abilities immediately before it left (CR 6.6.5). -/
 def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger × Bool)
   | .moved source _ origin destination =>
@@ -2855,9 +2869,10 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
-        if chars.abilitiesLost || !(s.obj? id).any (fun obj => !obj.faceDown) then [] else
+        let observed := controlledPermanentEntryTriggers s id
+        if chars.abilitiesLost || !(s.obj? id).any (fun obj => !obj.faceDown) then observed else
           let abilities := ((s.objectFace? id).map (·.abilities)).getD []
-          initialEmptyCounterTriggers s id ++
+          observed ++ initialEmptyCounterTriggers s id ++
             matchingCardTriggers s id chars.controller false abilities (fun trigger condition =>
               trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false))
       | none => []
@@ -2935,6 +2950,8 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
     let arena := installedCardTriggers s attack.controller (matchesOrdinal := fun ordinal => ordinal.all (· == count)) fun
       | .onConsecutiveHitLink minLink => isAction && link.flickedDaggerHits.isEmpty && minLink ≤ streak
       | .onWeaponAttackHit => isWeapon
+      | .onControlledWeaponHitMatching filter =>
+        isWeapon && source.any (fun id => matchesPublicCombatCard s filter id false true)
       | .onAttackActionHit => isAction
       | .onAttackActionHitWithSupertype kind => isAction && attack.supertypes.contains kind
       | .onAttackHitWithSubtype subtype => attack.subtypes.contains subtype
@@ -3639,8 +3656,11 @@ def resolvedLayerContinuation (s : GameState) (info : LayerInfo) (rest pending :
 def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
     (events : List Event) (rest : List Frame) : GameState :=
   let triggers := permanentEntryTriggers s info.fromArsenal events
+  let arenaObservers := events.flatMap fun
+    | .moved _ entering .stack (.player _ .permanent) => controlledPermanentEntryTriggers s entering
+    | _ => []
   let queued := queueCardTriggers s
-    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
+    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s) ++ arenaObservers)
   let cleared := { queued with
     layerMeta := queued.layerMeta.erase layerId.n
     activeEffects := followRebanishingPermanent queued.activeEffects layerId events }

@@ -4676,6 +4676,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [only] => [Frame.run ctrl src false env [only]]
       | _ => [Frame.chooseModal ctrl src false env candidates]
     (s, [], next)
+  | .attackHitReward (.destroySourceAndDefendingEquipment chosen) =>
+    let equipped := (currentDefendingCards s).filter fun id =>
+      (s.characteristics id).any (·.types.contains .equipment)
+    if !(s.locate src).any Zone.isArena then (s, [], []) else
+    match chosen with
+    | some id =>
+      if equipped.contains id then
+        let (destroyed, events) := destroyManyObjs s [src, id]
+        (destroyed, events, [])
+      else (s, [], [])
+    | none =>
+      let choices := equipped.map fun id =>
+        Effect.prim (.attackHitReward (.destroySourceAndDefendingEquipment (some id)))
+      (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env (choices ++ [.nop])])
   | .attackHitReward _ =>
     (s, [], [])
   | .banishTopDeckForEachHero count =>
@@ -5044,6 +5058,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let effects := (controlledWeapons s ctrl).map fun id =>
       Effect.prim (.removeAllCounters (.declared id) kind)
     (s, [], if effects.isEmpty then [] else [.run ctrl src false env effects])
+  | .moveCounterToEnteringPermanent kind target accepted =>
+    match target with
+    | none => (s, [], [])
+    | some id =>
+      let allowed := id != src && (s.locate id).any Zone.isArena && (s.locate src).any Zone.isArena &&
+        (s.obj? src).any (fun object => 0 < object.counterCount kind)
+      if !allowed then (s, [], [])
+      else if accepted then
+        let spent := updateSingleObject s src (·.removeCounterVal kind 1)
+        (updateSingleObject spent id (·.addCounterVal kind 1), counterRemovalEvents s src kind 1, [])
+      else
+        let move := Effect.prim (.moveCounterToEnteringPermanent kind target true)
+        (s, [], [.chooseModal ctrl src false env [move, .nop]])
   | .removeCounter oref k n =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -5910,18 +5937,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := .player target .permanent, reveal := false, mayFail := true,
         shuffleAfter := false, searchesDeck := false, entryCounter }
     (s, [], if hand.isEmpty then [] else [.chooseShuffleCards target 1 matching [] false (some choice)])
-  | .putBanishedPermanent pref filter =>
+  | .putPublicPermanents pref filter limit includeGraveyard =>
     let player := evalPlayerRef s ctrl pref
-    let matching := (s.zone (.player player .banished)).filter fun id =>
-      (s.obj? id).any (fun obj => !obj.faceDown) &&
-        (s.objectFace? id).any (cardFaceMatches filter)
-    let choice : DeckSearchChoice :=
-      { destination := .player player .permanent, reveal := false, mayFail := true,
-        shuffleAfter := false, searchesDeck := false }
-    (s, [], if matching.isEmpty then [] else [.chooseShuffleCards player 1 matching [] false (some choice)])
-  | .putPublicPermanents pref filter limit =>
-    let player := evalPlayerRef s ctrl pref
-    let available := s.faceUpGraveyardContents player ++ (s.zone (.player player .banished))
+    let graveyard := if includeGraveyard then s.faceUpGraveyardContents player else []
+    let available := graveyard ++ s.faceUpBanishedContents player
     let matching := available.filter fun id =>
       (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) &&
         (s.objectFace? id).any (cardFaceMatches filter)
@@ -6268,7 +6287,22 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | finishDraw request =>
     exact finishDrawEffect_inv ctrl src request hwf hok
   | attackHitReward reward =>
-    cases reward <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    cases reward with
+    | destroySourceAndDefendingEquipment chosen =>
+      cases chosen with
+      | none =>
+        unfold execPrim
+        dsimp only
+        split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split
+          · exact destroyManyObjs_inv [src, id] hwf hok
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
@@ -6797,6 +6831,28 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
              updateSingleObject_ownerOk hok oid (fun o => Object.addCounterVal_owner o k _),
              by rw [updateSingleObject_physIds s oid (fun o => Object.addCounterVal_kind o k _)],
              hm.1, hm.2⟩
+  | moveCounterToEnteringPermanent kind target accepted =>
+    cases target with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · cases accepted
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · let remove := fun object : Object => object.removeCounterVal kind 1
+          let add := fun object : Object => object.addCounterVal kind 1
+          let spent := updateSingleObject s src remove
+          have hwf' := updateSingleObject_wf hwf src remove
+          have hok' := updateSingleObject_ownerOk hok src (Object.removeCounterVal_owner · kind 1)
+          have hp := updateSingleObject_physIds s src (Object.removeCounterVal_kind · kind 1)
+          have hp' := updateSingleObject_physIds spent id (Object.addCounterVal_kind · kind 1)
+          have hm := updateSingleObject_meta s src remove
+          have hm' := updateSingleObject_meta spent id add
+          exact ⟨updateSingleObject_wf hwf' id add,
+            updateSingleObject_ownerOk hok' id (Object.addCounterVal_owner · kind 1),
+            List.Perm.of_eq (hp'.trans hp), hm'.1.trans hm.1, hm'.2.trans hm.2⟩
   | removeCounter oref k n =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -7055,7 +7111,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact ⟨GameState.wf_reorder hwf valid perm, GameState.ownerOk_reorder hok perm,
         GameState.physIds_reorder valid perm, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | putHandPermanent _ _ _ _ | putBanishedPermanent _ _ | putPublicPermanents _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | putHandPermanent _ _ _ _ | putPublicPermanents _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | installBanishedEventCard card =>
     unfold execPrim; dsimp only
     split
@@ -7288,7 +7344,23 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := finishDrawEffect_ttr s ctrl src request
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | attackHitReward reward =>
-    cases reward <;> exact ⟨rfl, rfl, id⟩
+    cases reward with
+    | destroySourceAndDefendingEquipment chosen =>
+      cases chosen with
+      | none =>
+        unfold execPrim
+        dsimp only
+        split <;> exact ⟨rfl, rfl, fun h => h⟩
+      | some id =>
+        unfold execPrim
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · split
+          · obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr [src, id] s
+            exact ⟨ht, hm, fun h => hr.symm.trans h⟩
+          · exact ⟨rfl, rfl, fun h => h⟩
+    | _ => exact ⟨rfl, rfl, fun h => h⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
@@ -7723,6 +7795,26 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some oid =>
       dsimp only; unfold updateSingleObject
       cases s.objects[oid.n]? <;> exact ⟨rfl, rfl, id⟩
+  | moveCounterToEnteringPermanent kind target accepted =>
+    cases target with
+    | none => exact ⟨rfl, rfl, fun h => h⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, fun h => h⟩
+      · cases accepted
+        · exact ⟨rfl, rfl, fun h => h⟩
+        · have preserved (state : GameState) (objectId : ObjId) (f : Object → Object) :
+              (updateSingleObject state objectId f).turn = state.turn ∧
+              (updateSingleObject state objectId f).tournament = state.tournament ∧
+              (updateSingleObject state objectId f).result = state.result := by
+              unfold updateSingleObject
+              cases state.objects[objectId.n]? <;> exact ⟨rfl, rfl, rfl⟩
+          obtain ⟨ht, hm, hr⟩ := preserved s src (·.removeCounterVal kind 1)
+          obtain ⟨ht', hm', hr'⟩ :=
+            preserved (updateSingleObject s src (·.removeCounterVal kind 1)) id (·.addCounterVal kind 1)
+          exact ⟨ht'.trans ht, hm'.trans hm, fun h => (hr'.trans hr).symm.trans h⟩
   | removeCounter oref _ _ | removeAllCounters oref _ =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -7952,7 +8044,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · split <;> exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ | reorderDeckPrefix _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-  | putHandPermanent _ _ _ _ | putBanishedPermanent _ _ | putPublicPermanents _ _ _ => exact ⟨rfl, rfl, id⟩
+  | putHandPermanent _ _ _ _ | putPublicPermanents _ _ _ _ => exact ⟨rfl, rfl, id⟩
   | installBanishedEventCard card =>
     unfold execPrim; dsimp only
     split
