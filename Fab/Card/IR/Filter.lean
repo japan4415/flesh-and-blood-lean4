@@ -298,6 +298,8 @@ inductive NumExpr where
   | varVal (v : VarId)
   /-- Number of cards currently in player `p`'s hand (Tome of Fyendal). -/
   | handCount (p : PlayerRef)
+  /-- Number of matching cards actually equipped to the player's slots. -/
+  | equippedCount (p : PlayerRef) (filter : CardFilter)
   /-- Number of attacks that have hit on the current combat chain (Fluster Fist). -/
   | chainHits
   /-- Count attack links that hit on the open combat chain. -/

@@ -374,9 +374,32 @@ def EVO_238_B : CardDef :=
   { WTR.draftCard EVO_238_B_meta [] (some {
       body := .prim (.createTokenAmount .controller WTR.WTR_075.id .xValue) }) with status := .full }
 
+/-- Mechanical Strength, first printed in Bright Lights in yellow. -/
+def EVO_068_Y : CardDef := { TCC.mechanicalStrength EVO_068_Y_meta with status := .full }
+
+/-- Steel Street Enforcement gains one defense per equipped Evo while defending. -/
+def EVO_060_B : CardDef :=
+  { WTR.draftCard EVO_060_B_meta [
+    .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller TCC.equippedEvo))]
+    with status := .full }
+
+/-- Heavy Artillery prevents attack actions below its attacker's equipped Evo count from defending. -/
+def heavyArtillery (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.minimumAttackDefenderCostByEquipped TCC.equippedEvo)]
+
+/-- Heavy Artillery, red. -/
+def EVO_061_R : CardDef := { heavyArtillery EVO_061_R_meta with status := .full }
+
+/-- Heavy Artillery, yellow. -/
+def EVO_062_Y : CardDef := { heavyArtillery EVO_062_Y_meta with status := .full }
+
+/-- Heavy Artillery, blue. -/
+def EVO_063_B : CardDef := { heavyArtillery EVO_063_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
   EVO_153_R, EVO_238_B,
+  EVO_060_B, EVO_061_R, EVO_062_Y, EVO_063_B, EVO_068_Y,
 
   EVO_105_R, EVO_106_Y, EVO_107_B, EVO_111_R, EVO_112_Y, EVO_113_B, EVO_114_R, EVO_115_Y, EVO_116_B, EVO_141_B,
   EVO_065_Y, EVO_225_R, EVO_226_Y, EVO_227_B,

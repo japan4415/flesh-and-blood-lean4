@@ -95,6 +95,26 @@ def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardF
 def faceUpObjectHasKeyword (s : GameState) (keyword : KeywordInst) (id : ObjId) : Bool :=
   (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.keywords.contains keyword)
 
+/-- Count only the cards equipped to slots, including those temporarily defending on the chain. -/
+def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
+  let remote := ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    link.defendingEquipmentOrigins.filter fun (id, origin) => match origin with
+      | .player owner _ =>
+        owner == player && link.defending.contains id && (s.zone .combatChain).contains id
+      | _ => false
+  let installed := ZoneKind.equipmentSlots.flatMap fun slot =>
+    let zone := Zone.player player slot
+    let capacity := if slot == .weapon then 2 else 1
+    let occupied := remote.countP (·.2 == zone)
+    (s.zone zone).take (capacity - occupied)
+  (installed ++ remote.map Prod.fst).eraseDups.countP fun id =>
+    (s.obj? id).any (!·.faceDown) &&
+      match s.objectFace? id, s.characteristics id with
+      | some face, some live => live.controller == player && cardFaceMatches filter
+        { face with name := live.name, types := live.types, subtypes := live.subtypes,
+                    supertypes := live.supertypes, keywords := live.keywords }
+      | _, _ => false
+
 /-- Evaluate a `NumExpr` in the current state and lexical environment. -/
 def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
@@ -108,6 +128,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .handCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .hand)).length
+  | .equippedCount p filter => countMatchingEquippedCards s (evalPlayerRef s ctrl p) filter
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .turnBoostCount => Int.ofNat (s.boostsThisTurn.count ctrl)
   | .chainHits =>

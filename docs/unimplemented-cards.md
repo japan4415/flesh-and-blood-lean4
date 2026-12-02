@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,928 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,919 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -481,16 +481,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_009_B` | TCC009 | Evo Scatter Shot | `todo` |
 | `TCC_010_B` | TCC010 | Evo Rapid Fire | `todo` |
 | `TCC_011_R` | TCC011 | Apocalypse Automaton | `todo` |
-| `TCC_013_R` | TCC013 | Mechanical Strength | `todo` |
-| `TCC_024_B` | TCC024 | Mechanical Strength | `todo` |
 | `TCC_027` | TCC027 | Brevant, Civic Protector | `todo` |
 | `TCC_028` | TCC028 | Hammer of Havenhold | `todo` |
 | `TCC_029` | TCC029 | Bastion of Duty | `todo` |
 | `TCC_034_R` | TCC034 | Colossal Bearing | `todo` |
 | `TCC_035_R` | TCC035 | Lay Down the Law | `todo` |
 | `TCC_036_R` | TCC036 | Smack of Reality | `todo` |
-| `TCC_039_Y` | TCC039 | Boulder Drop | `todo` |
-| `TCC_044_B` | TCC044 | Boulder Drop | `todo` |
 | `TCC_048_B` | TCC048 | Chivalry | `todo` |
 | `TCC_049` | TCC049 | Melody, Sing-along | `todo` |
 | `TCC_050` | TCC050 | Jinglewood, Smash Hit | `todo` |
@@ -557,11 +553,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_057_R` | EVO057 | Demolition Protocol | `todo` |
 | `EVO_058_Y` | EVO058 | Pulsewave Protocol | `todo` |
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |
-| `EVO_060_B` | EVO060 | Steel Street Enforcement | `todo` |
-| `EVO_061_R` | EVO061 | Heavy Artillery | `todo` |
-| `EVO_062_Y` | EVO062 | Heavy Artillery | `todo` |
-| `EVO_063_B` | EVO063 | Heavy Artillery | `todo` |
-| `EVO_068_Y` | EVO068 | Mechanical Strength | `todo` |
 | `EVO_070_B` | EVO070 | Grinding Gears | `todo` |
 | `EVO_071_Y` | EVO071 | Prismatic Lens | `todo` |
 | `EVO_072_Y` | EVO072 | Quantum Processor | `todo` |
