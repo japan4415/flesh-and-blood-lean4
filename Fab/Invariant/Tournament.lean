@@ -990,8 +990,7 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     (info : LayerInfo) (events : List Event) (rest : List Frame) :
     let next := finishResolvedLayer s layer info events rest
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
-  let queued := queueCardTriggers s
-    (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
+  let queued := queueCardTriggers s (resolvedLayerEventTriggers s info events)
   let cleared : GameState := { queued with
     layerMeta := queued.layerMeta.erase layer.n
     activeEffects := followRebanishingPermanent queued.activeEffects layer events }
