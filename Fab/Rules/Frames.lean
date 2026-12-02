@@ -1299,6 +1299,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
+  | .prim (.banishCardToPlay .self_) => some (.prim (.banishCardToPlay .self_))
+  | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
   | .prim (.preventNextDamage .controller count duration kind) =>

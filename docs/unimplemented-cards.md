@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,680 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,674 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -768,13 +768,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_153_Y` | ROS153 | Arcane Cussing | `todo` |
 | `ROS_154_B` | ROS154 | Arcane Cussing | `todo` |
 | `ROS_163` | ROS163 | Aether Bindings of the Third Age | `todo` |
-| `ROS_166_B` | ROS166 | Destructive Aethertide | `todo` |
-| `ROS_167_R` | ROS167 | Eternal Inferno | `todo` |
-| `ROS_168_B` | ROS168 | Sigil of Aether | `todo` |
 | `ROS_169_B` | ROS169 | Mental Block | `todo` |
-| `ROS_170_R` | ROS170 | Chorus of the Amphitheater | `todo` |
-| `ROS_171_Y` | ROS171 | Chorus of the Amphitheater | `todo` |
-| `ROS_172_B` | ROS172 | Chorus of the Amphitheater | `todo` |
 | `ROS_173_R` | ROS173 | Glyph Overlay | `todo` |
 | `ROS_174_Y` | ROS174 | Glyph Overlay | `todo` |
 | `ROS_175_B` | ROS175 | Glyph Overlay | `todo` |

@@ -1615,6 +1615,8 @@ where
     if index == slot then some (.draw (.seated hero) amount) else none
   | .destroyFrozenArsenal (.ownerOfSlot index) =>
     if index == slot then some (.destroyFrozenArsenal (.seated hero)) else none
+  | .destroyOneArsenal (.ownerOfSlot index) =>
+    if index == slot then some (.destroyOneArsenal (.seated hero)) else none
   | .freezeHeroAndEquipment (.ownerOfSlot index) =>
     if index == slot then some (.freezeHeroAndEquipment (.seated hero)) else none
   | .freezeChosenCard (.ownerOfSlot index) choices mayDecline =>
