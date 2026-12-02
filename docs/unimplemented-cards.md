@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,208 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,207 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -16,7 +16,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MON_003` | MON003 | Luminaris | `todo` |
 | `MON_034_Y` | MON034 | Lumina Ascension | `todo` |
 | `MON_088` | MON088 | Iris of Reality | `todo` |
-| `MON_157_Y` | MON157 | Dimenxxional Crossroads | `todo` |
 | `BOL_002` | BOL002 | Minerva Themis | `todo` |
 | `CHN_002` | CHN002 | Lord Sutcliffe | `todo` |
 | `LEV_002` | LEV002 | Lady Barthimont | `todo` |

@@ -97,6 +97,15 @@ def MON_089 : CardDef :=
     .triggered (.onDefendingAttackAtLeast 6 illusionist) false none none {
       body := .onCombatClose (.prim (.destroy .self_)) } ] with status := .full }
 
+/-- Dimenxxional Crossroads watches the first action of each kind and destroys itself on life loss. -/
+def MON_157_Y : CardDef :=
+  { WTR.draftCard MON_157_Y_meta [
+    .triggered .onFirstActionOfKindPlayedFromBanishment false none none {
+      targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) },
+    .triggered .onControllerLosesLifeDuringOwnTurn false none none {
+      body := .prim (.destroy .self_) } ] with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -1594,7 +1603,7 @@ def overrides : List CardDef :=
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
   MON_221, MON_222_B, MON_223_R, MON_224_Y, MON_225_B,
-  MON_087_Y, MON_090, MON_091_R, MON_153, MON_154, MON_156_B, MON_162_R, MON_163_Y, MON_164_B,
+  MON_087_Y, MON_090, MON_091_R, MON_153, MON_154, MON_156_B, MON_157_Y, MON_162_R, MON_163_Y, MON_164_B,
   MON_183_R, MON_184_Y, MON_185_B, MON_186, MON_188,
   MON_195_R, MON_196_Y, MON_197_B, MON_198_B, MON_199_R,
   MON_158_B, MON_189_B, MON_190_B, MON_192_R, MON_212_R, MON_213_Y, MON_214_B, MON_218_B, MON_219,

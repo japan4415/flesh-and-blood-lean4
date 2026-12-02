@@ -2232,6 +2232,13 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
     else []
   own ++ consecutive
 
+/-- Collect abilities triggered by life loss during the affected hero's turn (CR 8.5.3, 8.5.12). -/
+def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
+    List (PendingTrigger × Bool) :=
+  if 0 < amount && s.active == some p && s.result.isNone then
+    installedCardTriggers s p (· == .onControllerLosesLifeDuringOwnTurn) (includeAttackingAuras := true)
+  else []
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -2298,9 +2305,11 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .damageDealt p _ amount =>
       if amount > 0 && s.result.isNone then
         installedCardTriggers s p (· == .onControllerDamaged) ++
+          ownTurnLifeLossTriggers s p amount ++
           source.toList.flatMap (fun (controller, id) =>
             sourceHeroDamageTriggers prior p amount id ++ controlledDamageTriggers s controller p)
       else []
+    | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
       | some chars =>
@@ -2526,6 +2535,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
         let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
         installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
+          ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
           controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
@@ -2777,6 +2787,11 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
       let triggers := installedCardTriggers s p fun
         | .onPlayCard filter => cardFaceMatches filter face
         | .onPlayArcaneCard => dealsArcane
+        | .onFirstActionOfKindPlayedFromBanishment =>
+          (s.obj? layerId).any (·.kind.isCard) && face.hasType .action &&
+            (s.layerMeta.get? layerId.n).any (·.fromBanished) &&
+            !(if face.hasSubtype .attack then s.attackActionCardsPlayedThisTurn
+              else s.nonAttackActionsThisTurn).contains p
         | .onPlayAttackWithBasePower minimum =>
           (s.obj? layerId).any (·.kind.isCard) && (s.characteristics layerId).any fun chars =>
             chars.types.contains .action && chars.subtypes.contains .attack &&
@@ -5174,10 +5189,14 @@ def pitchThresholdEndPhaseTriggers (s : GameState) : List (PendingTrigger × Boo
       some ({ trigger with effect := bindToHeroes trigger.effect, modes := trigger.modes.map bindToHeroes }, once)
 
 /-- Stack installed and delayed end-phase triggers before the rest of the phase (CR 4.4.2). -/
-def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame) : GameState :=
+def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
+    (lifeLossEvents : List Event := []) : GameState :=
   let phaseState := { s.expireEffects .thisActionPhase with phase := .endPhase }
+  let lifeLoss := lifeLossEvents.flatMap fun
+    | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
+    | _ => []
   let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++
-    pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp
+    pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp ++ lifeLoss
   let queued := queueCardTriggers phaseState scheduled
   let selected := s.delayedTriggers.partition fun trigger =>
     trigger.watch == .phase .endPhase || trigger.watch == .playerEndPhase tp
@@ -5667,7 +5686,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some ({ s with pending := rest }, [])
   | .endPhaseStart tp :: rest =>
     let debt := applyBloodDebt { s with phase := .endPhase } tp
-    some (beginEndPhase debt.1 tp rest, debt.2)
+    some (beginEndPhase debt.1 tp rest debt.2, debt.2)
   | .endPhaseArsenal tp :: rest =>
     let next :=
       if (s.zone (.player tp .arsenal)).isEmpty && !(s.zone (.player tp .hand)).isEmpty then
