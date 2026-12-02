@@ -299,7 +299,8 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
     | some object, some face, some chars =>
       !object.faceDown && chars.controller == player && !chars.types.contains .hero &&
         filter.exactDefense.all (fun value => chars.defense == some value) &&
-        cardFaceMatches { filter with exactDefense := none } { face with
+        filter.exactBasePower.all (fun value => chars.basePower == some value) &&
+        cardFaceMatches { filter with exactDefense := none, exactBasePower := none } { face with
           name := chars.name, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power }
     | _, _, _ => false
@@ -1684,7 +1685,9 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
   (((installedArenaZones s).flatMap s.zone) ++ attacking).filter fun id =>
     match s.obj? id, s.objectFace? id, s.characteristics id with
     | some object, some face, some chars =>
-      !object.faceDown && !filter.isWeaponAttack && cardFaceMatches filter { face with
+      !object.faceDown && !filter.isWeaponAttack &&
+        filter.exactBasePower.all (fun power => chars.basePower == some power) &&
+        cardFaceMatches { filter with exactBasePower := none } { face with
         name := chars.name, color := chars.color, types := chars.types, subtypes := chars.subtypes
         supertypes := chars.supertypes, keywords := chars.keywords, cost := chars.cost
         power := chars.power, defense := chars.baseDefense }
@@ -3395,6 +3398,12 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           if info.fusedTalents.isEmpty || (keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller) then
             (layer, rest)
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, rest)
+        | .grantAttackAbility (.static_ condition .self_ modifier@(.modifyMatchingDefendersDefense _ _)) =>
+          let source := damageSourceCardId s layerId
+          if condition.all (evalCondition s info.controller source info.fromArsenal) then
+            let reified := Ability.static_ none .self_ modifier
+            ({ layer with attackAbilities := reified :: layer.attackAbilities }, spent)
+          else (layer, spent)
         | .grantAttackAbility ability =>
           let remaining := match effect.target with
             | .allAttacks _ => effect :: rest
@@ -8198,6 +8207,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         some (.grantAttackAbility (.static_ (some condition) .self_ (.grantKeyword keyword)))
       | .conditionalKeyword .fusedForPlay keyword =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)))
+      | .conditionalDefenderDefense condition filter delta => match scope with
+        | .nextAttack _ =>
+          some (.grantAttackAbility (.static_ (some condition) .self_ (.modifyMatchingDefendersDefense filter delta)))
+        | _ => none
       | .conditionalPower (.defendedByFewerNonEquip limit) bonus =>
         match scope with
         | .nextAttack _ => some (.addPowerIfFewerDefenders limit bonus)

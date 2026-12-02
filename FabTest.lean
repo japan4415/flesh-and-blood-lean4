@@ -248,6 +248,7 @@ public import FabTest.SilverRecoverySimulations
 import FabTest.ShadowRuneGateSimulations
 import FabTest.ShadowBanishPrevention
 import FabTest.PreparedAttackModifiers
+import FabTest.AimedArrowEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

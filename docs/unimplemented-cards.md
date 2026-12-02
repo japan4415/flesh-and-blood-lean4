@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,386 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,382 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -219,13 +219,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_102_B` | OUT102 | Buzzsaw Trap | `todo` |
 | `OUT_103_B` | OUT103 | Collapsing Trap | `todo` |
 | `OUT_104_B` | OUT104 | Spike Pit Trap | `todo` |
-| `OUT_105_R` | OUT105 | Melting Point | `todo` |
 | `OUT_106_Y` | OUT106 | Boulder Trap | `todo` |
 | `OUT_107_Y` | OUT107 | Pendulum Trap | `todo` |
 | `OUT_108_Y` | OUT108 | Tarpit Trap | `todo` |
-| `OUT_109_R` | OUT109 | Fletch a Red Tail | `todo` |
-| `OUT_110_Y` | OUT110 | Fletch a Yellow Tail | `todo` |
-| `OUT_111_B` | OUT111 | Fletch a Blue Tail | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
 | `OUT_143_B` | OUT143 | Concealed Blade | `todo` |
 | `OUT_145_R` | OUT145 | Bleed Out | `todo` |

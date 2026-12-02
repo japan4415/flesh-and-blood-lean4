@@ -612,7 +612,7 @@ def cardDefenseOnLink (s : GameState) (link : ChainLink) (id : ObjId) : Int :=
     let abilities := activeAttackPrintedAbilities s attack ++ link.grantedAbilities
     let card := { face with
       name := live.name, types := live.types, subtypes := live.subtypes
-      supertypes := live.supertypes, keywords := live.keywords }
+      supertypes := live.supertypes, keywords := live.keywords, color := live.color }
     let modifier := abilities.foldl (fun delta ability =>
       match ability with
       | .static_ condition .self_ (.modifyMatchingDefendersDefense filter amount) =>
