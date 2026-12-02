@@ -967,7 +967,7 @@ theorem updateSingleObject_meta (s : GameState) (target : ObjId) (f : Object →
 /-- Face-up permanent candidates controlled by the player and already tapped. -/
 def untapChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
   (permanentDestructionChoices s player filter).filter fun id =>
-    (s.obj? id).any (·.tapped)
+    (s.obj? id).any (·.tapped) && !s.untapForbidden id
 
 /-- Change a valid permanent's facing to untapped and record the actual change (CR 8.5.56). -/
 def untapOne (s : GameState) (player : PlayerId) (target : Option ObjId) : GameState × List Event :=
@@ -976,6 +976,7 @@ def untapOne (s : GameState) (player : PlayerId) (target : Option ObjId) : GameS
   | some id =>
     if (s.locate id).any Zone.isArena &&
         (s.obj? id).any (fun obj => !obj.faceDown && obj.tapped) &&
+        !s.untapForbidden id &&
         (s.characteristics id).any (·.controller == player) then
       (updateSingleObject s id (fun obj => { obj with tapped := false }), [.untapped player id])
     else (s, [])
@@ -7464,7 +7465,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | 0 => none
         | bonus + 1 => some (.addDamageFromMatching (bonus + 1) (some .arcane) false)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
+      | .nextActionGoAgain => some .nextActionGoAgain
       | .nextMatchingActionGoAgain supertypes => some (.nextMatchingActionGoAgain supertypes)
+      | .cantUntapUnless supertype => some (.cantUntapUnless supertype)
       | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
       | .nextPlayedCardBasePower power =>
@@ -7573,6 +7576,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
+        | .player player, .nextActionGoAgain
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
@@ -7583,7 +7587,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)
-        | .hero player, .addIntellect _ | .hero player, .setBaseIntellect _ =>
+        | .hero player, .addIntellect _ | .hero player, .setBaseIntellect _
+        | .hero player, .cantUntapUnless _ =>
           .objects (s.zone (.player (evalPlayerRef s ctrl player) .hero))
         | .allMatching player filter, .addPower _ | .allMatching player filter, .addDefense _ =>
           .matchingControlledCard (evalPlayerRef s ctrl player) filter

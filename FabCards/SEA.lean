@@ -532,8 +532,23 @@ def SEA_196_B : CardDef :=
 def SEA_197_B : CardDef :=
   { wateryAmulet SEA_197_B_meta (.grant (.hero .controller) (.addIntellect 1) .thisTurn) true with status := .full }
 
+/-- Goldkiss Rum grants Go Again to the next action and can keep a non-Pirate hero tapped. -/
+def SEA_245 : CardDef :=
+  { WTR.draftCard SEA_245_meta [
+      .activated .instant false {} [{ cost := .tapHero }, { cost := .destroySelf }] none false {
+        body := .seqL [
+          .grant (.player .controller) .nextActionGoAgain .thisTurn,
+          .grant (.hero .controller) (.cantUntapUnless (.class_ .pirate)) .thisTurn ] }]
+    with status := .full }
+
+/-- Sea Legs creates a Goldkiss Rum token when discarded. -/
+def SEA_187_Y : CardDef :=
+  { WTR.draftCard SEA_187_Y_meta [.triggered .onSelfDiscard false none none {
+      body := .prim (.createToken .controller SEA_245.id 1) }] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_245, SEA_187_Y,
   SEA_052_Y, SEA_060_Y, SEA_074_Y, SEA_075_Y, SEA_076_Y, SEA_077_Y, SEA_078_Y, SEA_079_Y, SEA_263_Y,
   SEA_189_B, SEA_190_B, SEA_192_B, SEA_195_B, SEA_196_B, SEA_197_B,
   SEA_046, SEA_047_R, SEA_081,
