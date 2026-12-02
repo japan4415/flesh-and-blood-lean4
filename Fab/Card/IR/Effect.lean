@@ -771,8 +771,11 @@ inductive Prim where
   | searchDeckToTop (p : PlayerRef) (f : CardFilter) (maxCost : Option NumExpr := none)
   /-- Place a selected object still in its player's deck at the top. -/
   | putChosenDeckCardOnTop (p : PlayerRef) (id : ObjId)
-  /-- Optionally put a matching card from the player's graveyard on top of their deck. -/
+  /-- Put a matching card from the player's graveyard at an end of their deck. -/
   | putGraveyardCardOnDeck (p : PlayerRef) (filter : CardFilter) (putOnBottom : Bool := false)
+      (mayDecline : Bool := true)
+  /-- Each other living hero puts a matching graveyard card on the bottom of their deck. -/
+  | bottomGraveyardCardForEachOtherHero (filter : CardFilter)
   /-- Order live targets of this play on top of the controller's deck. -/
   | putDeclaredGraveyardOnDeckTop (filter : CardFilter)
   /-- If arsenal is empty, look at up to `count` cards, optionally load one matching
@@ -965,9 +968,9 @@ inductive Prim where
   /-- Each living hero creates their own token (CR 1.9.2c). -/
   | eachHeroCreatesToken (token : CardId)
   /-- Each living hero draws one card, starting with the controller of the effect (CR 1.9.2c). -/
-  | drawForEachHero
+  | drawForEachHero (includeController : Bool := true)
   /-- Each living hero gains one life, starting with the controller of the effect (CR 1.9.2c). -/
-  | gainLifeForEachHero
+  | gainLifeForEachHero (includeController : Bool := true)
   /-- The effect's controller chooses one opposing hero who receives the indicated token. -/
   | createTokenForChosenOpponent (token : CardId)
   /-- Each opponent picks one option. The original controller creates the selected or remaining tokens. -/
