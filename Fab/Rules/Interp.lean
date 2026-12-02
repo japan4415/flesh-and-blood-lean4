@@ -4517,6 +4517,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [only] => [Frame.run ctrl src false env [only]]
       | _ => [Frame.chanceEffect ctrl src false env outcomes]
     (s, [], pending)
+  | .destroyItemsForDamage pref selected confirmed =>
+    let candidates := (destructionCandidates s { subtypes := [.item] }).filter (· != src)
+    let chosen := (selected.filter candidates.contains).eraseDups.take 2
+    let remaining := candidates.filter (!chosen.contains ·)
+    if confirmed || chosen.length == 2 || remaining.isEmpty then
+      let (destroyed, events) := destroyManyObjs s (src :: chosen)
+      let damage := events.countP fun | .destroyed _ => true | _ => false
+      let follow := if damage == 0 then [] else [
+        Frame.run ctrl src false env [.prim (.dealDamage .generic pref (.const (Int.ofNat damage)))]]
+      (destroyed, events, follow)
+    else
+      let done := Effect.prim (.destroyItemsForDamage pref chosen true)
+      let options := remaining.map fun id => Effect.prim (.destroyItemsForDamage pref (chosen ++ [id]))
+      (s, [], [.chooseModal ctrl src false env (done :: options)])
   | .destroyArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
@@ -5977,6 +5991,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | destroyAllArsenals =>
     exact destroyManyObjs_inv ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)) hwf hok
   | destroyRandomArenaItem => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | destroyItemsForDamage pref selected confirmed =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact destroyManyObjs_inv _ hwf hok
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyArsenal pref =>
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | banishArsenal pref =>
@@ -6812,6 +6832,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := destroyManyObjs_ttr ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | destroyRandomArenaItem => exact ⟨rfl, rfl, id⟩
+  | destroyItemsForDamage pref selected confirmed =>
+    unfold execPrim
+    dsimp only
+    split
+    · obtain ⟨turn, tournament, result⟩ := destroyManyObjs_ttr _ s
+      exact ⟨turn, tournament, fun empty => result.symm.trans empty⟩
+    · exact ⟨rfl, rfl, id⟩
   | destroyArsenal pref =>
     have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
