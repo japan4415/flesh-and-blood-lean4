@@ -296,6 +296,8 @@ inductive NumExpr where
   | const (n : Int)
   /-- The chosen value of `X` from play/cost declaration (CR 5.1.2). -/
   | xValue
+  /-- The chosen value of X increased by a printed constant. -/
+  | xValuePlus (offset : Nat)
   /-- Number of counters of kind `k` on the effect source, using its last known state if it left. -/
   | sourceCounterCount (k : CounterKind)
   /-- Integer value bound to lexical variable `v` (e.g., die roll or reveal count). -/

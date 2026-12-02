@@ -31,7 +31,7 @@ when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
   | .const _ | .heroesWithLifeLossThisTurn
   | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount => true
-  | .xValue => hasX
+  | .xValue | .xValuePlus _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _
   | .scrapCountTimes _ => true
   | .varVal v => env.contains v
@@ -194,6 +194,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .permitBanishedAction target | .banishCardToPlay target => target.wfBool numSlots env
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .chooseTokenRepeatedly tokens count => !tokens.isEmpty && count.wfBool numSlots env hasX
   | .createTokenForDefendingCards _ => true
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
   | .banishGraveyardToPlayAsInstant _ => true
@@ -361,7 +362,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
-  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
+  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addAuraTokenCreation _
+  | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextMatchingActionGoAgain _ | .addPowerAgainstHeroTalent _ _ | .playArsenalAsInstantOffTurn _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
   | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
