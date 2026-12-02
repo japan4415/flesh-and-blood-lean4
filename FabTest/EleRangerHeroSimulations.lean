@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ELE
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ELE
 
 /-! # Tales of Aria Ranger heroes and bow activation limits -/
 
@@ -27,45 +29,30 @@ private def beginAttack (state : GameState) (id : ObjId) : Option GameState :=
 private def finishAttack (state : GameState) : Option GameState :=
   runActions state (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth))
 
--- ELE031 and ELE032 reveal an arsenal card as an activation cost. Check both
+-- ELE031 and ELE032 turn an arsenal card face up as an activation cost. Check both
 -- talents independently, the identity of the hero chosen for a token, and
 -- consumption of the next-attack grant even when the attack uses an arsenal card.
 private def heroScenario (adult lightning ice selfTarget : Bool) : Option Bool := do
-  let hero : CardDef :=
-    { id := ⟨"simulation-reveal-arsenal-hero"⟩
-      front := { name := "Test Ranger hero", types := [.hero],
-                 subtypes := if adult then [] else [.young],
-                 supertypes := [.class_ .ranger, .talent .elemental],
-                 life := some (if adult then 40 else 20), intellect := some 4,
-                 keywords := [.essence [.talent .ice, .talent .lightning]],
-                 abilities := [.activated .action true { actionPoints := 1 }
-                   [{ cost := .turnArsenalFaceUp }] none true { body := .nop }] } }
+  let hero := if adult then FabCards.ELE.ELE_031 else FabCards.ELE.ELE_032
+  let otherHero : CardDef :=
+    { id := ⟨"simulation-lexi-other-hero"⟩, front := { name := "Test opposing hero", types := [.hero] } }
   let choice := if selfTarget then payer else opponent
   let frost : CardDef :=
-    { id := ⟨"simulation-ranger-hero-frost"⟩
+    { id := FabCards.ELE.ELE_111.id
       front := { name := "Test hero frost aura", types := [.token], subtypes := [.aura] } }
   let card := strike "Test card showing one or more talents"
     ((if lightning then [.lightning] else []) ++ if ice then [.ice] else [])
   let probe := strike "Test later face-down arsenal card"
-  let (withHero, source) ← placeCard (board [hero, frost, card, probe]) payer .hero hero
-  let (withArsenal, hidden) ← placeCard withHero payer .arsenal card
+  let (withHero, source) ← placeCard (board [hero, otherHero, frost, card, probe]) payer .hero hero
+  let (withOther, other) ← placeCard withHero opponent .hero otherHero
+  let (withArsenal, hidden) ← placeCard withOther payer .arsenal card
   let faceDown := updateSingleObject withArsenal hidden (fun obj => { obj with faceDown := true })
   let (ready, hand) ← placeInHand faceDown payer probe
-  let activate (id : ObjId) : Action := ⟨.player payer, .activateAbility source 0 (some id)⟩
+  let target := if selfTarget then source else other
+  let activate (id : ObjId) : Action := ⟨.player payer, .activateAbility source 0 (some id) (some target)⟩
   let (paid, events) ← (step 64 ready (activate hidden)).toOption
-  let revealedCard ← events.findSome? fun
-    | .revealed player id defId => if player == payer && id == hidden && defId == card.id then some id else none
-    | _ => none
-  let revealedFace ← paid.objectFace? revealedCard
-  let effects := (if revealedFace.supertypes.contains (.talent .lightning) then
-    [Effect.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn] else []) ++
-    (if revealedFace.supertypes.contains (.talent .ice) then
-      [.prim (.createToken (.seated choice) frost.id 1)] else [])
   let layer ← (paid.zone .stack).head?
-  let info ← paid.layerMeta.get? layer.n
-  let amended := { info with triggerEffect := some (.seqL effects) }
-  let resolving := { paid with layerMeta := paid.layerMeta.insert layer.n amended }
-  let state ← runActions resolving passBoth
+  let state ← runActions paid passBoth
   let defending ← beginAttack state hidden
   let link ← defending.combat.bind CombatChain.activeLink?
   let finished ← finishAttack defending
@@ -76,6 +63,8 @@ private def heroScenario (adult lightning ice selfTarget : Bool) : Option Bool :
   let nextTurn := { laterDown with turn := laterDown.turn + 1, activatedThisTurn := [] }
   let tokenCount := fun player => (state.zone (.player player .permanent)).length
   return (legalActions ready).contains (activate hidden) && !(legalActions ready).contains (activate hand) &&
+    events.contains (.targetedHero layer choice) && events.contains (.madePublic payer hidden card.id) &&
+    !(events.contains (.revealed payer hidden card.id)) &&
     !(legalActions (ready.setPool payer {})).contains (activate hidden) &&
     (paid.obj? hidden).any (fun obj => !obj.faceDown) && (paid.poolOf payer).actionPoints == 0 &&
     (state.poolOf payer).actionPoints == 1 &&

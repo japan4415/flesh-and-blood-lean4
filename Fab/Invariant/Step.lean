@@ -1578,7 +1578,9 @@ private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok 
     StepPreserves s (finishResolvedLayer s id info events rest) := by
   let queued := queueCardTriggers s
     (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
-  let cleared : GameState := { queued with layerMeta := queued.layerMeta.erase id.n }
+  let cleared : GameState := { queued with
+    layerMeta := queued.layerMeta.erase id.n
+    activeEffects := followRebanishingPermanent queued.activeEffects id events }
   have hclean : StepPreserves s cleared := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
   have hgsp : StepPreserves cleared (processGameStateWithDeaths cleared) :=
     processGameStateWithDeaths_core hclean.wf hclean.ownerOk hclean.rollbackOk

@@ -470,6 +470,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .fusedForPlay => !(s.fusedTalentsForCard src).isEmpty
   | .fusedThisTurn talent => s.hasFusedThisTurn ctrl talent
   | .chosenBanishMatches _ => false
+  | .turnedArsenalCardMatches _ => false
+  | .heroInGame who =>
+    let hero := evalPlayerRef s ctrl who
+    s.turnOrder.contains hero && s.lifeOf hero > 0
   | .lastDiscardedMatches filter =>
     let discarded := match s.layerMeta.get? src.n with
       | some info => info.discardedForPlay
@@ -4241,6 +4245,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         searchesDeck := false }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
+  | .banishGraveyardToPlayAsInstant filter =>
+    let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .banished, reveal := false, mayFail := true, shuffleAfter := false
+        playableDuration := some .thisTurn, playAsInstant := true, searchesDeck := false
+        banishingPlayer := some ctrl, rebanishOnGraveyard := true }
+    (s, [], if candidates.isEmpty then [] else
+      [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .banishHandThenDraw pref filter drawCount =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.zone (.player player .hand)).filter fun id =>
@@ -5096,6 +5108,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
+  | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -5815,6 +5828,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
+  | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _

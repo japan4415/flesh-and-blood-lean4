@@ -123,6 +123,8 @@ inductive Trigger where
   | onDealDamage (minDmg : Nat) (toHero : Bool)
   /-- Observe a damage event to a hero whose equipment count is at most the damage dealt. -/
   | onDealDamageAtLeastEquipment
+  /-- Observe a positive damage event caused by this card to an opposing hero. -/
+  | onDealDamageToOpponent
   /-- When this defends (CR 7.3). -/
   | onDefend
   /-- When the combat chain closes (CR 7.7). -/
@@ -734,6 +736,8 @@ inductive Prim where
   | banishSameNameFromDeckTop (owner : PlayerRef) (count : Nat)
   /-- Optionally banish an eligible hand card to play as an instant this turn. -/
   | banishHandToPlayAsInstant (p : PlayerRef) (filter : CardFilter) (maxCost : NumExpr)
+  /-- Exile an optional graveyard card, allow an instant-speed play, and redirect its graveyard move. -/
+  | banishGraveyardToPlayAsInstant (filter : CardFilter)
   /-- Optionally banish one matching hand card and draw only if the move succeeds. -/
   | banishHandThenDraw (p : PlayerRef) (filter : CardFilter) (drawCount : Nat)
   /-- Reveal the top two cards and put them into hand when they satisfy the two filters in either order. -/
@@ -1246,6 +1250,9 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
     some (.unlessPayResources (.seated hero) amount ((otherwise.bindHeroTarget hero).getD otherwise))
   | .ifThen (.zoneCountGe (.ownerOfSlot 0) zone filter count) yes no =>
     some (.ifThen (.zoneCountGe (.seated hero) zone filter count)
+      ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
+  | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
+    some (.ifThen (.heroInGame (.seated hero))
       ((yes.bindHeroTarget hero).getD yes) ((no.bindHeroTarget hero).getD no))
   | .ifThen (.handCountLess first (.ownerOfSlot 0)) yes no =>
     some (.ifThen (.handCountLess first (.seated hero))

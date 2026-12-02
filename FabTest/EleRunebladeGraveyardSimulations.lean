@@ -1,7 +1,9 @@
 module
 
 import FabTest.EleFusionFixtures
+import FabCards.ThroughEle
 meta import FabTest.EleFusionFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria damage-based graveyard play -/
 
@@ -16,7 +18,7 @@ private def board (cards : List CardDef) : GameState :=
   ((initial.setLife payer 30).setLife opponent 30).setPool payer { resources := 4, actionPoints := 1 }
 
 private def support (name : String) : CardDef :=
-  let body : Effect := .seqL [.prim (.gainLife .controller (.const 1)), .prim (.banish .self_ false)]
+  let body : Effect := .prim (.gainLife .controller (.const 1))
   { id := ⟨name⟩
     front := { name, types := [.action], cost := some { resources := 1, actionPoints := 1 },
                playEffect := some { body } } }
@@ -29,12 +31,7 @@ private inductive Reveal where
 -- selected graveyard cards are playable once during the turn at instant timing.
 private def spellblade (reveal : Reveal) (arcaneSelf blocked take playFirst : Bool) : Option Bool := do
   let target := if arcaneSelf then payer else opponent
-  let needle : Effect := .prim (.dealDamage .arcane (.seated target) (.const 1))
-  let attack : CardDef :=
-    { id := ⟨"simulation-two-damage-graveyard-permissions"⟩
-      front := { name := "Test attack opening graveyard choices", types := [.action], subtypes := [.attack],
-                 cost := some { resources := 2, actionPoints := 1 }, power := some 6, defense := some 3,
-                 abilities := [.triggered .onAttack false none (some .additionalCostPaid) { body := needle }] } }
+  let attack ← FabCards.throughEleDB.find? ⟨"ELE_064_R"⟩
   let payload := support "Test first playable action from graveyard"
   let later := support "Test second playable action from graveyard"
   let wallCard : CardDef :=
@@ -54,33 +51,31 @@ private def spellblade (reveal : Reveal) (arcaneSelf blocked take playFirst : Bo
   let (withLater, second) ← placeCard withPayload payer .graveyard later
   let (withInvalid, invalid) ← placeCard withLater payer .graveyard wallCard
   let (ready, wall) ← placeInHand withInvalid opponent wallCard
-  let requirements := [Supertype.talent .earth, .talent .lightning]
   let selected := match reveal with
     | .decline => []
     | .separate => [e, l]
     | .dual => [d]
   let fused := reveal != .decline
-  let (paid, es) ← playWithFusion ready payer source requirements true selected
+  let choosing ← runActions ready [⟨.player payer, .playCard source⟩, ⟨.player payer, .pickMay fused⟩]
+  let (paid, es) ← if fused then do
+      let selected ← runActions choosing (selected.map fun id => ⟨.player payer, .pickShuffleCard (some id)⟩)
+      (step 64 selected ⟨.player payer, .pickShuffleCard none⟩).toOption
+    else some (choosing, [])
   let attacking ← runActions paid passBoth
   let link ← attacking.combat.bind CombatChain.activeLink?
-  let arcaneResolved ← if fused then do
-    let [trigger] ← some attacking.pendingTriggers | none
-    runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩,
-      ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
-    else some attacking
+  let [trigger] ← some attacking.pendingTriggers | none
+  let arcaneResolved ← runActions attacking ([⟨.player payer, .pickTriggerStart payer⟩,
+    ⟨.player payer, .pickTrigger trigger.id (some target)⟩] ++ passBoth)
   let eligible (state : GameState) (qualifies : Bool) (choice : ObjId) :
       Option (GameState × Option ObjId × Bool) := do
-    if !qualifies then return (state, none, true) else
-      let filter : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+    if !qualifies then
+      if state.pendingTriggers.isEmpty then some (state, none, true) else none
+    else
       let graveyard := Zone.player payer .graveyard
       let banished := Zone.player payer .banished
-      let candidates := (state.zone graveyard).filter fun obj =>
-        (state.objectFace? obj).any (cardFaceMatches filter)
-      let search : DeckSearchChoice :=
-        { destination := banished, reveal := false, mayFail := true, shuffleAfter := false
-          searchesDeck := false, playableDuration := some .thisTurn, playAsInstant := true }
-      let frame := Frame.chooseShuffleCards payer 1 candidates [] false (some search)
-      let choosing := { state with pending := frame :: state.pending }
+      let [trigger] ← some state.pendingTriggers | none
+      let choosing ← runActions state
+        ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
       let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
       let selected ← runActions choosing (if take then [pick (some choice)] else [])
       let (chosen, events) ← (step 64 selected (pick none)).toOption
@@ -114,7 +109,8 @@ private def spellblade (reveal : Reveal) (arcaneSelf blocked take playFirst : Bo
     freshIds.length == chosenFirst.toList.length + chosenSecond.toList.length &&
     freshIds.all (fun id => !(legalActions timedOut).contains (p id)) &&
     selectedAbility.all (fun id => (legalActions withPhysical).contains (p id)) &&
-    (if used then selectedAbility.all (fun id => resolved.locate id == none) else true) &&
+    (if used then selectedAbility.all (fun id => resolved.locate id == none &&
+        freshIds.any (fun new => (resolved.cardDefOf? new).map (·.id) == (withPhysical.cardDefOf? id).map (·.id))) else true) &&
     (resolved.poolOf payer).resources == (if used then 1 else 2) &&
     (resolved.poolOf payer).actionPoints == 0 && damageLink.hit == !blocked &&
     resolved.lifeOf payer == 30 - (if arcaneSelf && fused then 1 else 0) + (if used then 1 else 0) &&
@@ -123,5 +119,28 @@ private def spellblade (reveal : Reveal) (arcaneSelf blocked take playFirst : Bo
 #guard [.decline, .separate, .dual].all fun reveal => [true, false].all fun self =>
   [true, false].all fun block => [true, false].all fun take => [true, false].all fun play =>
     spellblade reveal self block take play == some true
+
+-- The replacement follows a recovered aura into the arena, then expires with the turn.
+private def recoveredAura (expired : Bool) : Option Bool := do
+  let base := support "Test recoverable Spellblade aura"
+  let aura := { base with front := { base.front with subtypes := [.aura] } }
+  let (ready, card) ← placeCard (board [aura]) payer .graveyard aura
+  let filter : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  let recover := Frame.run payer ⟨0⟩ false [] [.prim (.banishGraveyardToPlayAsInstant filter)]
+  let (choosing, _) ← (advance 64 { ready with pending := recover :: ready.pending } []).toOption
+  let allowed ← runActions choosing [⟨.player payer, .pickShuffleCard (some card)⟩,
+    ⟨.player payer, .pickShuffleCard none⟩]
+  let banished ← (allowed.zone (.player payer .banished)).head?
+  let installed ← runActions allowed (⟨.player payer, .playCard banished⟩ :: passBoth)
+  let permanent ← (installed.zone (.player payer .permanent)).head?
+  let state := if expired then installed.finishTurnEffects else installed
+  let effect := Frame.run opponent ⟨0⟩ false [] [.prim (.destroy (.declared permanent))]
+  let (cleared, _) ← (advance 64 { state with pending := effect :: state.pending } []).toOption
+  let destination := if expired then ZoneKind.graveyard else .banished
+  let [returned] ← some (cleared.zone (.player payer destination)) | none
+  return (cleared.cardDefOf? returned).any (·.id == aura.id) &&
+    !(legalActions cleared).contains ⟨.player payer, .playCard returned⟩
+
+#guard [true, false].all fun expired => recoveredAura expired == some true
 
 end FabTest.EleRunebladeGraveyardSimulations

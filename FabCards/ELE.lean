@@ -356,6 +356,23 @@ def ELE_004_R : CardDef :=
         body := .prim (.tokenForAbilityActivations .defendingHero ELE_111.id) } ]
     with status := .full }
 
+/-- Lexi checks both talents of the card turned face up to pay for her activation. -/
+def lexiArsenal (base : CardDef) : CardDef :=
+  let revealed (talent : Talent) : Condition := .turnedArsenalCardMatches { supertypes := [.talent talent] }
+  let frost := Effect.prim (.createToken (.ownerOfSlot 0) ELE_111.id 1)
+  WTR.draftCard base [
+    .activated .action true { actionPoints := 1 } [{ cost := .turnArsenalFaceUp }] none true {
+      targets := [{ kind := .hero }],
+      body := .seqL [
+        .ifThen (revealed .lightning) (.grant (.nextAttack .any) (.grantKeyword .goAgain) .thisTurn) .nop,
+        .ifThen (revealed .ice) (.ifThen (.heroInGame (.ownerOfSlot 0)) frost .nop) .nop ] }]
+
+/-- Lexi, Livewire (adult). -/
+def ELE_031 : CardDef := { lexiArsenal ELE_031_meta with status := .full }
+
+/-- Lexi (young). -/
+def ELE_032 : CardDef := { lexiArsenal ELE_032_meta with status := .full }
+
 /-- The attack that hits a hero deals a separate instance of generic damage. -/
 def damageOnHeroHit (filter : CardFilter) (controllerOnly once : Bool) (amount : Nat) : Effect :=
   .onAttackHitThisTurn { filter, hitsHero := true, controllerOnly, once, damageFromAttack := true }
@@ -455,6 +472,18 @@ def ELE_060_Y : CardDef := { frazzle ELE_060_Y_meta with status := .full }
 
 /-- Frazzle, blue. -/
 def ELE_061_B : CardDef := { frazzle ELE_061_B_meta with status := .full }
+
+/-- A fused Blossoming Spellblade recovers a non-attack action for each qualifying damage event. -/
+def ELE_064_R : CardDef :=
+  let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
+  let arcane := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))
+  { WTR.draftCard ELE_064_R_meta [
+      .triggered .onAttack false none none {
+        targets := [{ kind := .hero }], body := .ifThen .additionalCostPaid arcane .nop },
+      .triggered .onDealDamageToOpponent false none (some .additionalCostPaid) {
+        body := .prim (.banishGraveyardToPlayAsInstant nonAttack) } ] (some {
+      extraCosts := [{ cost := .fusion { talents := [.earth, .lightning], requiresAll := true }, optional := true }] })
+    with status := .full }
 
 /-- A fused Flicker Wisp increases damage from controlled action card effects, including its own. -/
 def ELE_065_Y : CardDef :=
@@ -1320,9 +1349,9 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_035_B, ELE_036_Y, ELE_037_R,
+  ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_031, ELE_032, ELE_035_B, ELE_036_Y, ELE_037_R,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
-  ELE_059_R, ELE_060_Y, ELE_061_B, ELE_062, ELE_063, ELE_065_Y, ELE_066_B,
+  ELE_059_R, ELE_060_Y, ELE_061_B, ELE_062, ELE_063, ELE_064_R, ELE_065_Y, ELE_066_B,
   ELE_186_R, ELE_187_Y, ELE_188_B,
   ELE_113_Y, ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,
   ELE_147_B, ELE_173, ELE_174, ELE_198_R, ELE_199_Y, ELE_200_B,

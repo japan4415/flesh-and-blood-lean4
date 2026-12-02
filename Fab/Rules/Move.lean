@@ -176,8 +176,11 @@ def replacesGraveyardWithBanishment (s : GameState) (id : ObjId) : Bool :=
       | .replacement .standard (.selfWouldGoToGraveyard .any)
           { body := .prim (.banish .self_ false), .. } => true
       | _ => false
-  hasReplacement && (s.obj? id).any fun obj =>
-    (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)
+  (s.obj? id).any fun obj =>
+    (hasReplacement && (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.controller == obj.owner)) ||
+      s.activeEffects.any (fun effect =>
+        effect.controller == obj.owner && effect.target == .playTrackedCard id && !effect.waitsForNextTurn &&
+          effect.op == .rebanishOnGraveyard)
 
 /-- Ephemeral cards replace a graveyard move. An Incarnate Ally replaces leaving the arena
 instead of dying (CR 8.3.21, 8.3.46). -/
