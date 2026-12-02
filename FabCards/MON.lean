@@ -18,6 +18,33 @@ def MON_000 : CardDef :=
     .activated .action false {} [{ cost := .discardChoice yellow 2 }] none true {
       anyHeroMayActivate := true, body := .prim (.destroy .self_) } ] with status := .full }
 
+/-- Prism can spend resources and a card from soul to create a Spectral Shield each turn. -/
+def prism (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true { resources := 2 } [{ cost := .banishCardsFromSoul 1 }] none false {
+      body := .prim (.createToken .controller MON_104_meta.id 1) } ]
+
+/-- Prism, Sculptor of Arc Light. -/
+def MON_001 : CardDef := { prism MON_001_meta with status := .full }
+
+/-- Prism, young. -/
+def MON_002 : CardDef := { prism MON_002_meta with status := .full }
+
+/-- Boltyn rewards charging and grants Go Again to an attack above its base power. -/
+def boltyn (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.and_ .chargedThisTurn (.defendedByMatching .attackAction)))
+      (.allAttacks .any) (.addPower (.const 1)),
+    .activated .attackReaction false {} [{ cost := .banishCardsFromSoul 1 }] none false {
+      targets := [{ kind := .attackAboveBasePower }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ]
+
+/-- Ser Boltyn, Breaker of Dawn. -/
+def MON_029 : CardDef := { boltyn MON_029_meta with status := .full }
+
+/-- Boltyn, young. -/
+def MON_030 : CardDef := { boltyn MON_030_meta with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -1499,7 +1526,7 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_000,
+  MON_000, MON_001, MON_002, MON_029, MON_030,
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,

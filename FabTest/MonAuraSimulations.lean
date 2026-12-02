@@ -275,26 +275,13 @@ private def wrathScenario (illusionist hit : Bool) : Option Bool := do
 #guard wrathScenario true false == some true
 #guard wrathScenario false true == some true
 
--- MON001 and MON002 have the same once-per-turn instant with different
--- starting life totals. Stage the chosen Soul payment before priority returns.
+-- MON001 and MON002 choose a soul card as an activation cost on either player's turn.
 private def activateWithSoul (state : GameState) (hero costCard : ObjId) : Option GameState := do
-  let use : Action := ⟨.player payer, .activateAbility hero 0 none⟩
-  if state.locate costCard != some (.player payer .soul) || !(legalActions state).contains use then none
-  else do
-    let paid ← runActions state [use]
-    let (banished, _, _) ← banishOne paid costCard false
-    return banished
+  runActions state [⟨.player payer, .activateAbility hero 0 none⟩,
+    ⟨.player payer, .pickShuffleCard (some costCard)⟩, ⟨.player payer, .pickShuffleCard none⟩]
 
-private def soulActivationScenario (startingLife : Int) (young : Bool) : Option Bool := do
-  let ward : CardDef :=
-    { id := ⟨"simulation-hero-produced-ward"⟩
-      front := { name := "Test ward", types := [.token], subtypes := [.aura] } }
-  let hero : CardDef :=
-    { id := ⟨"simulation-hero-with-soul-cost"⟩
-      front := { name := "Test hero", types := [.hero], subtypes := if young then [.young] else []
-                 supertypes := [.talent .light, .class_ .illusionist], life := some startingLife
-                 abilities := [.activated .instant true { resources := 2 } [] none false
-                   { body := .prim (.createToken .controller ward.id 1) }] } }
+private def soulActivationScenario (hero : CardDef) (startingLife : Int) (young : Bool) : Option Bool := do
+  let ward := FabCards.MON.MON_104
   let firstCost := attack "simulation-first-soul-cost" 2 true
   let secondCost := attack "simulation-second-soul-cost" 3 true
   let base := (table [hero, ward, firstCost, secondCost]).setLife payer startingLife
@@ -302,9 +289,14 @@ private def soulActivationScenario (startingLife : Int) (young : Bool) : Option 
   let (seated, source) ← placeCard defensive payer .hero hero
   let (first, firstId) ← placeCard seated payer .soul firstCost
   let (second, secondId) ← placeCard first payer .soul secondCost
-  let (ready, handId) ← placeInHand second payer firstCost
+  let (holding, handId) ← placeInHand second payer firstCost
+  let (ready, opponentSoul) ← placeCard holding opponent .soul secondCost
+  let use : Action := ⟨.player payer, .activateAbility source 0 none⟩
+  let selecting ← runActions ready [use]
+  let reserved ← runActions selecting [⟨.player payer, .pickShuffleCard (some firstId)⟩]
   let paid ← activateWithSoul ready source firstId
   let resolved ← runActions paid passBoth
+  let absorbed := (applyDamageWithPrevention resolved payer .arcane 1).1
   let repeated := { resolved with pending := [.priority payer 0] }
   let cleanup ← (microStep { resolved with pending := [.endTurnCleanup opponent] }).map Prod.fst
   let nextTurn := { cleanup.setPool payer { resources := 2, actionPoints := 1 } with
@@ -312,17 +304,23 @@ private def soulActivationScenario (startingLife : Int) (young : Bool) : Option 
   let again ← activateWithSoul nextTurn source secondId
   let finished ← runActions again passBoth
   let count (state : GameState) := controlledPermanentCount state payer ward.id
-  return hero.isYoungHero == young && paid.lifeOf payer == startingLife &&
+  return hero.isYoungHero == young && hero.front.life == some startingLife && paid.lifeOf payer == startingLife &&
+    (legalActions ready).contains use &&
+    !(legalActions selecting).contains ⟨.player payer, .pickShuffleCard none⟩ &&
+    reserved.zone (.player payer .soul) == ready.zone (.player payer .soul) &&
+    (reserved.poolOf payer).resources == 4 &&
     (activateWithSoul ready source handId).isNone &&
+    (activateWithSoul ready source opponentSoul).isNone &&
     (activateWithSoul (ready.setPool payer {}) source firstId).isNone &&
     (paid.poolOf payer).resources == 2 && paid.zone (.player payer .soul) == [secondId] &&
     ownedCardIn paid payer .banished firstCost && count paid == 0 && count resolved == 1 &&
+    count absorbed == 0 && absorbed.lifeOf payer == startingLife &&
     (activateWithSoul repeated source secondId).isNone &&
     finished.zone (.player payer .soul) == [] && ownedCardIn finished payer .banished secondCost &&
     count finished == 2 && (finished.poolOf payer).resources == 0 &&
     (finished.poolOf payer).actionPoints == 1
 
-#guard soulActivationScenario 40 false == some true
-#guard soulActivationScenario 20 true == some true
+#guard soulActivationScenario FabCards.MON.MON_001 40 false == some true
+#guard soulActivationScenario FabCards.MON.MON_002 20 true == some true
 
 end FabTest.MonAuraSimulations

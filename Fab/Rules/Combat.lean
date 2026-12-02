@@ -107,20 +107,29 @@ def linkWeaponAttackModifiers (s : GameState) (link : ChainLink) : List EffectOp
     | .weaponAttacks source => if link.attackSource == some source then some effect.op else none
     | _ => none
 
-/-- Live hero modifiers for a specific attack of the turn (CR 6.2.3). -/
-def attackOrdinalPower (s : GameState) (link : ChainLink) : Int :=
+/-- Live power modifiers from heroes for attacks they control (CR 6.2.3). -/
+def heroAttackPower (s : GameState) (link : ChainLink) : Int :=
   let adjust := permittedPowerDelta (attackPowerGainForbidden s link)
+  let attacker := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller) |>.getD link.attacker
   let heroes := (allPlayers s.playerCount).flatMap fun player => s.zone (.player player .hero)
   heroes.foldl (fun total id =>
-    if (s.obj? id).any (fun obj => !obj.faceDown) &&
-        (s.characteristics id).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) then
+    let hero := s.characteristics id
+    if (s.obj? id).any (fun obj => !obj.faceDown) && hero.any (!·.abilitiesLost) then
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
       abilities.foldl (fun power ability =>
         match ability with
         | .static_ condition (.attackOrdinal ordinal) (.addPower amount) =>
-          if ordinal == link.turnAttackOrdinal &&
+          if hero.any (·.controller == link.attacker) && ordinal == link.turnAttackOrdinal &&
               condition.all (evalCondition s link.attacker id false) then
             power + adjust (evalNumExpr s link.attacker [] amount)
+          else power
+        | .static_ (some (.and_ .chargedThisTurn (.defendedByMatching defenders)))
+            (.allAttacks attacks) (.addPower (.const amount)) =>
+          if hero.any (·.controller == attacker) && attacks == .any && s.chargedThisTurn.contains attacker &&
+              link.attack.any (s.zone .combatChain).contains &&
+              !((link.attackSource.or link.attack).bind s.characteristics).any (·.powerLocked) &&
+              linkDefendedByMatching s link defenders then
+            power + adjust amount
           else power
         | _ => power) total
     else total) 0
@@ -349,7 +358,7 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
     | .addPower bonus => total + permittedPowerDelta allForbidden bonus
     | _ => total) 0
   clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower +
-    attackOrdinalPower s link + attackOriginPower s link + piercingPower s link +
+    heroAttackPower s link + attackOriginPower s link + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkPowerAgainstHeroTalent s link)
 
@@ -378,6 +387,12 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
   if linkPowerConditionalGoAgain s link (fun _ => before) && !linkHasKeywordBeforePowerComparison s link .goAgain then
     linkAttackPowerWithGoAgain s link true
   else before
+
+/-- Compare combat power, including modifiers, with the attack card or source's base power. -/
+def linkPowerExceedsBase (s : GameState) (link : ChainLink) : Bool :=
+  let live := (link.attackSource.or link.attack).bind s.characteristics
+  let base := (live.bind (·.basePower)).or link.attackLki.power |>.getD 0
+  Int.ofNat (linkAttackPower s link) > base
 
 /-- An attack on an open link can restrict responses by that link's original defending hero. -/
 def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=

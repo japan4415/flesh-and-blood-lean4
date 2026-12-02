@@ -228,6 +228,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackPower : activeAttackPower? s1 = activeAttackPower? s2
   /-- Same public response restrictions from all live combat links for this observer. -/
   combatResponseRestricted : combatResponseRestricted s1 p = combatResponseRestricted s2 p
+  /-- Same public attack targets whose power exceeds base power. -/
+  attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
@@ -240,8 +242,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   handBanishAlternativeForPlay : s1.handBanishAlternativeForPlay = s2.handBanishAlternativeForPlay
   /-- The observer's own reserved activation selections remain their private information. -/
   ownReservedActivationCard : selectedActivationBottomCard s1 p = selectedActivationBottomCard s2 p
-  /-- The observer's own cards reserved for an activation's discard cost agree. -/
-  ownReservedActivationDiscards : selectedActivationDiscards s1 p = selectedActivationDiscards s2 p
+  /-- The observer's own cards reserved for an activation cost agree. -/
+  ownReservedActivationCostCards : selectedActivationCostCards s1 p = selectedActivationCostCards s2 p
   /-- Same publicly declared filters for optional discard costs. -/
   optionalDiscardForPlay : s1.optionalDiscardForPlay = s2.optionalDiscardForPlay
   /-- Accepted banishment cost of the current play is the same. -/
@@ -947,7 +949,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     simp only [matchesActivationTarget, h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
-      hheroTarget, hbanishedTarget, htargetDefender, hattackTarget]
+      hheroTarget, hbanishedTarget, htargetDefender, hattackTarget, h.attacksAboveBasePower]
   have hcanFlick (id : ObjId) : canFlickDagger s1 p id = canFlickDagger s2 p id := by
     simp only [canFlickDagger, h.arenaContents_eq, hobjects, h.characteristics_eq, h.combat]
   have hflick (specs : TargetSpec × TargetSpec) (first second : Option ObjId) :
@@ -1064,13 +1066,13 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         countMatchingInZone s1 p .hand filter = countMatchingInZone s2 p .hand filter := by
       simp only [countMatchingInZone, zoneOfRef, hh, hfaces]
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
-      h.combatResponseRestricted, hdiscardCount,
+      h.combatResponseRestricted, hdiscardCount, h.visibleZones (.player p .soul) rfl,
       hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
   simp only [hz, hsources, habilities, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
-    hbanished, hchain, h.combat, funext hcanFlick]
+    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1256,7 +1258,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                   have hreserve : canReserveRandomBanishCost s1 q id = canReserveRandomBanishCost s2 q id :=
                     funext (h.canReserveRandomBanishCost_eq id)
                   simp only [canPitchPaymentCard, hasMatchingCardInHand, h.canPitchCard_eq id, hsource,
-                    h.ownReservedActivationDiscards,
+                    h.ownReservedActivationCostCards,
                     h.optionalRevealForPlay, h.optionalDiscardForPlay, h.optionalBanishForPlay,
                     h.topDeckAdditionalCostForPlay, h.handBanishAlternativeForPlay,
                     h.fusionRequirementForPlay, fusionMaterials, h.optionalPowerRevealForPlay,
@@ -1390,11 +1392,12 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
 
 /-- **I10 Corollary (Pitch Deck-Bottom Order Secrecy)** (CR 4.4.3c):
 Reordering a deck that the observer is not searching preserves their view and legal actions
-when the public attack power and its response restrictions agree. -/
+when public attack power, powered attack targets, and response restrictions agree. -/
 theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List ObjId}
     (hperm : l.Perm (s.zone (.player q .deck))) (hhidden : deckSearchVisible p s (.player q .deck) = false)
     (hpower : activeAttackPower? (s.reorder (.player q .deck) l) = activeAttackPower? s)
-    (hresponses : combatResponseRestricted (s.reorder (.player q .deck) l) p = combatResponseRestricted s p) :
+    (hresponses : combatResponseRestricted (s.reorder (.player q .deck) l) p = combatResponseRestricted s p)
+    (hboosted : attacksAboveBasePower (s.reorder (.player q .deck) l) = attacksAboveBasePower s) :
     view p (s.reorder (.player q .deck) l) = view p s ∧
     legalActionsFor p (s.reorder (.player q .deck) l) = legalActionsFor p s := by
   have hlen : l.length = (s.zone (.player q .deck)).length := hperm.length_eq
@@ -1402,7 +1405,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
-      combatResponseRestricted := hresponses,
+      combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
@@ -1412,7 +1415,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationDiscards := rfl,
+      ownReservedActivationCostCards := rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
@@ -1484,18 +1487,20 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
   · exact hiddenEquiv_legalActionsFor_eq heq
 
 /-- **I10 Corollary (Opponent Hand Secrecy)**:
-Replacing an opponent's hidden hand preserves the observer's legal actions if the publicly
-attack power and response restrictions agree. Public hand size can affect an attack's power. -/
+Replacing an opponent's hidden hand preserves the observer's legal actions if public attack
+power, powered attack targets, and response restrictions agree. Public hand size can affect
+an attack's power. -/
 theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p) (l : List ObjId)
     (hpower : activeAttackPower? (s.setZone (.player q .hand) l) = activeAttackPower? s)
-    (hresponses : combatResponseRestricted (s.setZone (.player q .hand) l) p = combatResponseRestricted s p) :
+    (hresponses : combatResponseRestricted (s.setZone (.player q .hand) l) p = combatResponseRestricted s p)
+    (hboosted : attacksAboveBasePower (s.setZone (.player q .hand) l) = attacksAboveBasePower s) :
     legalActionsFor p (s.setZone (.player q .hand) l) = legalActionsFor p s := by
   apply hiddenEquiv_legalActionsFor_eq
   exact
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
-      combatResponseRestricted := hresponses,
+      combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
@@ -1505,7 +1510,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationDiscards := rfl,
+      ownReservedActivationCostCards := rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,

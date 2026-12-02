@@ -73,6 +73,8 @@ structure ActivationPayment where
   handDestination : Option ActivationHandDestination := none
   /-- Distinct matching hand cards to discard as an activation cost. -/
   discardHandCost : Option (CardFilter × Nat) := none
+  /-- Distinct cards to banish from the payer's soul as an activation cost. -/
+  banishSoulCost : Option Nat := none
   /-- Counters put on the source to pay for its activation. -/
   addCounters : Option (CounterKind × Nat) := none
   /-- Token created before the ability can resolve or receive responses. -/
@@ -113,8 +115,8 @@ structure LayerInfo where
   activationPayment : Option ActivationPayment := none
   /-- The chosen hand card while the payer is still paying. -/
   activationHandCard : Option ObjId := none
-  /-- Cards privately reserved for the activation's discard cost. -/
-  activationDiscards : List ObjId := []
+  /-- Cards privately reserved for the activation's hand or soul cost. -/
+  activationCostCards : List ObjId := []
   /-- Object ID of the face-down banished card used to pay for this layer. -/
   activationBanishedCard : Option ObjId := none
   /-- Whether to include the optional resources when paying for this layer (CR 5.1.5). -/

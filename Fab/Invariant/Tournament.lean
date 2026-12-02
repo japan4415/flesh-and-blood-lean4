@@ -794,10 +794,32 @@ private theorem payActivationHand_ttr {s s' : GameState} {p : PlayerId}
     · have heq := congrArg Prod.fst (Option.some.inj h)
       dsimp only at heq
       subst s'
-      let paid := discardManyObjs s p (selectedActivationDiscards s p layerId)
-      obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p (selectedActivationDiscards s p layerId) s
+      let paid := discardManyObjs s p (selectedActivationCostCards s p layerId)
+      obtain ⟨ht, htn, hr⟩ := discardManyObjs_ttr p (selectedActivationCostCards s p layerId) s
       obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
       exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
+
+private theorem payActivationCards_ttr {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (h : payActivationCards s p layerId payment = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold payActivationCards at h
+  cases hc : payment.banishSoulCost with
+  | none => exact payActivationHand_ttr (by simpa only [hc] using h)
+  | some count =>
+    simp only [hc] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · have heq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at heq
+        subst s'
+        let selected := selectedActivationCostCards s p layerId
+        let paid := banishManyObjs s p false selected
+        obtain ⟨ht, htn, hr⟩ := banishManyObjs_ttr p false selected s
+        obtain ⟨hqt, hqtn, hqr⟩ := queueRuleEventTriggers_fields paid.1 paid.2 (before := some s)
+        exact ⟨hqt.trans ht, hqtn.trans htn, hqr.trans hr⟩
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
@@ -821,7 +843,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
     else paid.activatedThisTurn
   let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
   let base := { activated with activatedThisTurn := uses }
-  have hand := payActivationHand_ttr hhand
+  have hand := payActivationCards_ttr hhand
   have fields : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
     ⟨ht'.trans (ht.trans hand.1), htn'.trans (htn.trans hand.2.1), hr'.trans (hr.trans hand.2.2)⟩
   have finished (state : GameState) (next : List Frame) :

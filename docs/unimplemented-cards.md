@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,218 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,214 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -13,13 +13,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `MON_001` | MON001 | Prism, Sculptor of Arc Light | `todo` |
-| `MON_002` | MON002 | Prism | `todo` |
 | `MON_003` | MON003 | Luminaris | `todo` |
 | `MON_012_Y` | MON012 | Merciful Retribution | `todo` |
 | `MON_013_Y` | MON013 | Ode to Wrath | `todo` |
-| `MON_029` | MON029 | Ser Boltyn, Breaker of Dawn | `todo` |
-| `MON_030` | MON030 | Boltyn | `todo` |
 | `MON_033_Y` | MON033 | Beacon of Victory | `todo` |
 | `MON_034_Y` | MON034 | Lumina Ascension | `todo` |
 | `MON_035_Y` | MON035 | V of the Vanguard | `todo` |

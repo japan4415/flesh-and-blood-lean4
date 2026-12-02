@@ -192,6 +192,8 @@ inductive TargetKind where
   | weaponAttack
   /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
   | anyAttack
+  /-- An attack on the combat chain or stack whose current power exceeds its base power. -/
+  | attackAboveBasePower
   /-- The attacking card on the active link, including a weapon used as an attack-source (CR 7.2.2b). -/
   | activeAttackingCard
   /-- A weapon permanent controlled by a player. -/

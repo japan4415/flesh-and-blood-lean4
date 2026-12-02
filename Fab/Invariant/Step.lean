@@ -499,12 +499,37 @@ private theorem payActivationHand_preserves {s s' : GameState} {p : PlayerId}
     · have heq := congrArg Prod.fst (Option.some.inj h)
       dsimp only at heq
       subst s'
-      let paid := discardManyObjs s p (selectedActivationDiscards s p layerId)
-      obtain ⟨hw, ho, hp, hcfg, hr⟩ := discardManyObjs_inv p (selectedActivationDiscards s p layerId) hwf hok
+      let paid := discardManyObjs s p (selectedActivationCostCards s p layerId)
+      obtain ⟨hw, ho, hp, hcfg, hr⟩ := discardManyObjs_inv p (selectedActivationCostCards s p layerId) hwf hok
       have paymentOk : StepPreserves s paid.1 :=
         ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hp, hp, hcfg⟩
       exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
         (before := some s))
+
+private theorem payActivationCards_preserves {s s' : GameState} {p : PlayerId}
+    {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : payActivationCards s p layerId payment = some (s', events)) :
+    StepPreserves s s' := by
+  unfold payActivationCards at h
+  cases hc : payment.banishSoulCost with
+  | none => exact payActivationHand_preserves hwf hok hrb (by simpa only [hc] using h)
+  | some count =>
+    simp only [hc] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · have heq := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at heq
+        subst s'
+        let selected := selectedActivationCostCards s p layerId
+        let paid := banishManyObjs s p false selected
+        obtain ⟨hw, ho, hp, hcfg, hr⟩ := banishManyObjs_inv p false selected hwf hok
+        have paymentOk : StepPreserves s paid.1 :=
+          ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hp, hp, hcfg⟩
+        exact paymentOk.trans (queueRuleEventTriggers_preserves hw ho paymentOk.rollbackOk paid.2
+          (before := some s))
 
 set_option maxHeartbeats 2000000 in
 private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
@@ -517,7 +542,7 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
-  have hand := payActivationHand_preserves hwf hok hrb hhand
+  have hand := payActivationCards_preserves hwf hok hrb hhand
   have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
   have hp := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
