@@ -176,7 +176,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
   | .dealArcaneDamageToOpponents _ _
   | .revealSelfInArsenal => true
-  | .dealDamageToLiving _ target amount => target.wfBool numSlots env && amount.wfBool numSlots env hasX
+  | .dealDamageToLiving _ target amount _ => target.wfBool numSlots env && amount.wfBool numSlots env hasX
   | .amp p _ => p.wfBool numSlots
   | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -406,12 +406,13 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .destroySelfToPreventDamage amount | .banishSelfToPreventDamage amount
   | .preventDamagePerEvent amount _ | .preventExactDamage amount =>
     decide (0 < amount)
+  | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
-  | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower
+  | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .goAgainUnlessDefendedByEqualPower
   | .grantKeywordAboveBasePower _ | .addSupertype _
   | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn => true
   | .grantTrigger _ cond body targets =>

@@ -1207,6 +1207,7 @@ inductive Prim where
   | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
   /-- Deal damage to a living card selected by object identity (CR 8.5.3). -/
   | dealDamageToLiving (kind : DamageKind) (target : ObjRef) (amount : NumExpr)
+      (preventable : Bool := true)
   /-- Increase the next arcane damage event controlled by this player during this turn (CR 8.5.47). -/
   | amp (p : PlayerRef) (amount : Nat)
   /-- Register Amp with an amount calculated when this effect resolves. -/
@@ -1630,6 +1631,8 @@ inductive ContinuousMod where
   | preventExactDamage (amount : Nat)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
+  /-- Remove one counter to prevent this amount of damage to this living permanent. -/
+  | preventOwnDamageWithCounter (kind : CounterKind) (amount : Nat)
   /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
   | destroyRunechantsToPreventDamage
   /-- Enter the arena with one of these counters for each Boost paid this turn. -/
@@ -1638,6 +1641,8 @@ inductive ContinuousMod where
   | grantKeyword (kw : KeywordInst)
   /-- The affected card loses and cannot gain Phantasm. -/
   | suppressPhantasm
+  /-- The controller's first attack of the subtype each turn loses and cannot gain Phantasm. -/
+  | suppressPhantasmOnFirstAttack (subtype : Subtype)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
   /-- Destroy this source to reduce an opponent's draw during the controller's action phase. -/
@@ -1933,7 +1938,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealArcaneDamageToOpponents _ _) | .prim (.revealDeckTop (.damageAndBanish _ _ _))
   | .prim (.banishGraveyardActionsForArcane _ _)
   | .prim (.revealActionPairsForArcane _ _)
-  | .prim (.dealDamageToLiving .arcane _ _) => true
+  | .prim (.dealDamageToLiving .arcane _ _ _) => true
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second

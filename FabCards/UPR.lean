@@ -588,6 +588,11 @@ def UPR_011_R : CardDef :=
         body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item] } true) } ]
     with status := .full }
 
+/-- Invoke Miragai, whose first controlled Dragon attack of the turn cannot have Phantasm. -/
+def UPR_012_R : CardDef :=
+  { invokeDragon UPR_012_R_meta [
+      .static_ none .self_ (.suppressPhantasmOnFirstAttack .dragon) ] with status := .full }
+
 /-- Invoke Ouvia, whose Dragon can transform another Ash at entry and at turn start. -/
 def UPR_014_R : CardDef :=
   { invokeDragon UPR_014_R_meta [
@@ -604,6 +609,14 @@ def UPR_016_R : CardDef :=
   { invokeDragon UPR_016_R_meta [
       .triggered .onHitHero false none none {
         body := .prim (.dealDamage .arcane .defendingHero (.const 3)) } ] with status := .full }
+
+/-- Invoke Yendurai, whose endurance counter prevents damage to the Dragon. -/
+def UPR_017_R : CardDef :=
+  let card := invokeDragon UPR_017_R_meta [
+    .static_ none .self_ (.preventOwnDamageWithCounter (.named "endurance") 3) ]
+  { card with
+    back := card.back.map (fun face => { face with entryCounters := [(.named "endurance", 1)] })
+    status := .full }
 
 /-- An attack converts a selected Ash on the printed trigger. -/
 def transformAshOnAttack (base : CardDef) (trigger : Trigger) (createsAsh : Bool) : CardDef :=
@@ -939,7 +952,8 @@ def overrides : List CardDef :=
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_011_R, UPR_014_R, UPR_015_R, UPR_016_R,
+  UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_011_R, UPR_012_R, UPR_014_R, UPR_015_R,
+  UPR_016_R, UPR_017_R,
   UPR_036_R, UPR_037_Y, UPR_038_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,

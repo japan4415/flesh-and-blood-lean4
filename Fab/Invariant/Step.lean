@@ -2115,10 +2115,10 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
           | some target =>
             rw [ht] at h
             let output := execPrim s link.attacker atkId [] (.dealDamageToLiving .physical (.declared target)
-              (.const (Int.ofNat (linkDamageBeforePrevention s link))))
+              (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
             have houtput := execPrim_inv hwf hok link.attacker atkId []
               (.dealDamageToLiving .physical (.declared target)
-                (.const (Int.ofNat (linkDamageBeforePrevention s link))))
+                (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
             obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
             obtain ⟨hw, ho, hp, hcfg, hr⟩ := houtput
             have applied : StepPreserves s output.1 :=
