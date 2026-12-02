@@ -692,6 +692,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
         | .needsChainLinks supertype count => decide (count ≤ s.controlledChainLinkCount p supertype)
         | .controlsNamedArenaObject names => s.controlsNamedArenaObject p names
+        | .controlsExactlyRunechants count => (controlledRunechants s p).length == count
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
         | .banishedBloodDebtAtLeast count => decide (count ≤ bloodDebtCount s p)
         | .playedBloodDebtAtLeast count => decide (count ≤ s.bloodDebtCardsPlayedThisTurn.count p)
@@ -5112,8 +5113,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun (_, controller, source, followUp) =>
     Frame.run controller source false [] [.prim (.finishHandReveal p selected.reverse followUp)]
-  let nextHeldChoice := (search.bind (·.heldBottomBatch)).toList.flatMap fun batch =>
-    heldBottomBatchFrames entered { batch with selected := selected ++ batch.selected }
+  let nextHeldChoice := (search.bind (·.heldCardBatch)).toList.flatMap fun batch =>
+    heldCardBatchFrames entered { batch with selected := selected ++ batch.selected }
   let sourceShield := (search.bind (·.sourceShield)).toList.flatMap fun (source, recipient, amount, life) =>
     selected.head?.toList.map fun id =>
       Frame.run p source false [] [.prim (.shieldDamageFromChosenSource (.seated recipient) amount life (some id))]

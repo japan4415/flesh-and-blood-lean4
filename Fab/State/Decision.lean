@@ -342,14 +342,16 @@ def DecomposeSelection.continuations (plan : DecomposeSelection) (selected candi
     List ObjId :=
   candidates.filter fun id => plan.canComplete (id :: selected) (candidates.erase id)
 
-/-- Private choices for one effect that puts a card from each hero's hand or arsenal on deck bottom. -/
-structure HeldBottomBatch where
+/-- Private choices for one effect that moves a card from each hero's hand or arsenal. -/
+structure HeldCardBatch where
   /-- Controller of the effect. -/
   controller : PlayerId
   /-- Source of the effect. -/
   source : ObjId
   /-- Whether the choices come from arsenals instead of hands. -/
   fromArsenal : Bool
+  /-- Movement applied after collecting every required choice. -/
+  destination : HeldCardMove
   /-- Heroes who have yet to choose, in clockwise order. -/
   remaining : List PlayerId
   /-- One selection per previous eligible hero, without moving the cards yet. -/
@@ -449,7 +451,7 @@ structure DeckSearchChoice where
   /-- Move exactly three distinct cards satisfying a Decompose effect, or decline without moving any. -/
   decomposing : Option DecomposeSelection := none
   /-- Collect a private selection and move all selected cards after the last hero chooses. -/
-  heldBottomBatch : Option HeldBottomBatch := none
+  heldCardBatch : Option HeldCardBatch := none
   /-- Finish paying a play by charging the selected hand cards. -/
   chargePayment : Option (ObjId × Bool × Option Nat) := none
   /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
@@ -461,7 +463,7 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
-    choice.heldBottomBatch.isSome ||
+    choice.heldCardBatch.isSome ||
     match choice.bottomSelection with
     | some (.order _) => true
     | _ => false

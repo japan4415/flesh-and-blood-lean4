@@ -2,6 +2,7 @@ module
 
 public import FabCards.HNT.Meta
 public import FabCards.WTR
+public import FabCards.DTD
 
 @[expose] public section
 
@@ -839,8 +840,13 @@ def HNT_061_R : CardDef :=
       .grant (.allMatching .controller daggers) (.addPower (.const 1)) .thisCombatChain,
       .grant (.allAttacks weapons) (.modifyCost (-1)) .thisCombatChain ] } ] with status := .full }
 
+/-- Cull lets each hero banish a hand card and can use instant timing after life loss. -/
+def HNT_259_R : CardDef :=
+  { DTD.afterLifeLossAction HNT_259_R_meta (.prim (.eachHeroBanishesCard false)) with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_259_R,
   HNT_017_R, HNT_018_Y, HNT_019_B, HNT_061_R, HNT_064_R, HNT_080_R, HNT_081_Y, HNT_082_B,
   HNT_125_Y, HNT_127_B, HNT_188_R, HNT_189_Y, HNT_190_B,
   HNT_032_R, HNT_033_Y, HNT_034_B, HNT_179_R, HNT_180_Y, HNT_181_B, HNT_182_R, HNT_183_Y, HNT_184_B, HNT_134_R, HNT_135_Y, HNT_136_B, HNT_137_R, HNT_138_Y, HNT_139_B, HNT_241_R, HNT_242_Y, HNT_243_B, HNT_152_R,
