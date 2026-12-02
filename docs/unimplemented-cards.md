@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,881 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,866 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -1132,9 +1132,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_043` | SEA043 | Gravy Bones, Shipwrecked Looter | `todo` |
 | `SEA_044` | SEA044 | Gravy Bones | `todo` |
 | `SEA_045` | SEA045 | Compass of Sunken Depths | `todo` |
-| `SEA_046` | SEA046 | Washed Up Wave | `todo` |
 | `SEA_080` | SEA080 | Dead Threads | `todo` |
-| `SEA_081` | SEA081 | Head Stone | `todo` |
 | `SEA_082` | SEA082 | Marlynn, Treasure Hunter | `todo` |
 | `SEA_083` | SEA083 | Marlynn | `todo` |
 | `SEA_084` | SEA084 | Hammerhead, Harpoon Cannon | `todo` |
@@ -1169,7 +1167,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_027_R` | SEA027 | Sky Skimmer | `todo` |
 | `SEA_028_Y` | SEA028 | Sky Skimmer | `todo` |
 | `SEA_029_B` | SEA029 | Sky Skimmer | `todo` |
-| `SEA_047_R` | SEA047 | Blood in the Water | `todo` |
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
@@ -1180,18 +1177,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_059_Y` | SEA059 | Kelpie, Tangled Mess | `todo` |
 | `SEA_060_Y` | SEA060 | Limpit, Hop-a-long | `todo` |
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
-| `SEA_062_R` | SEA062 | Angry Bones | `todo` |
-| `SEA_063_Y` | SEA063 | Angry Bones | `todo` |
-| `SEA_064_B` | SEA064 | Angry Bones | `todo` |
-| `SEA_065_R` | SEA065 | Burly Bones | `todo` |
-| `SEA_066_Y` | SEA066 | Burly Bones | `todo` |
-| `SEA_067_B` | SEA067 | Burly Bones | `todo` |
-| `SEA_068_R` | SEA068 | Jittery Bones | `todo` |
-| `SEA_069_Y` | SEA069 | Jittery Bones | `todo` |
-| `SEA_070_B` | SEA070 | Jittery Bones | `todo` |
-| `SEA_071_R` | SEA071 | Restless Bones | `todo` |
-| `SEA_072_Y` | SEA072 | Restless Bones | `todo` |
-| `SEA_073_B` | SEA073 | Restless Bones | `todo` |
 | `SEA_074_Y` | SEA074 | Barnacle | `todo` |
 | `SEA_075_Y` | SEA075 | Chowder, Hearty Cook | `todo` |
 | `SEA_076_Y` | SEA076 | Cutty Shark, Quick Clip | `todo` |

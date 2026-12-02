@@ -142,6 +142,7 @@ public import FabTest.UprDraconicBanishSimulations
 public import FabTest.UprArcaneFusionSimulations
 public import FabTest.UprPhoenixSupportSimulations
 public import FabTest.UprFreezeSimulations
+public import FabTest.SeaWateryGraveSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations
