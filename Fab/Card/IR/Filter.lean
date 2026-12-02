@@ -145,6 +145,8 @@ structure CardFilter where
   excludeTypes : List CardType := []
   /-- Required printed or granted keywords (e.g., Combo). -/
   keywords : List KeywordInst := []
+  /-- Require a specialization keyword, regardless of its hero name. -/
+  requiresSpecialization : Bool := false
   /-- When non-empty, card name must appear in this list (e.g., Lord of Wind, Nimblism). -/
   nameIn : List String := []
   /-- Match a case-insensitive phrase of whole words in a printed or alternate card name (CR 2.7.5). -/
@@ -324,6 +326,8 @@ inductive NumExpr where
   | arcaneDamageDealtTo (p : PlayerRef)
   /-- Resolved arcane damage dealt by the current effect source this turn. -/
   | sourceArcaneDamage
+  /-- Actual arcane damage dealt by this source since the bound total. -/
+  | sourceArcaneDamageSince (previous : VarId)
   /-- Amount of life the indicated player has gained during the current turn. -/
   | lifeGainedThisTurn (p : PlayerRef)
   /-- Number of living heroes who lost life during the current turn. -/
@@ -514,6 +518,8 @@ inductive Condition where
   | sourceNotHitThisTurn
   /-- The source is still an object in the arena (CR 3.0.5, 3.0.9). -/
   | sourceInArena
+  /-- This instance is still face up in its owner's arsenal. -/
+  | sourceInFaceUpArsenal
   /-- Source has fewer than `n` counters of kind `k` (Fyendal's Spring Tunic). -/
   | sourceCounterLt (k : CounterKind) (n : Nat)
   /-- Controller has charged their hero's soul this turn (MON: Light Warrior). -/

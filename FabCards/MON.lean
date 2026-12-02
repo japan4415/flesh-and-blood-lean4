@@ -106,6 +106,61 @@ def MON_157_Y : CardDef :=
     .triggered .onControllerLosesLifeDuringOwnTurn false none none {
       body := .prim (.destroy .self_) } ] with status := .full }
 
+/-- The hidden arsenal ability shared by the four Monarch mentors. -/
+def revealMentor : Ability :=
+  .triggered .onStartOfTurnFaceDownInArsenal false none none
+    { body := .may (.prim .revealSelfInArsenal) .nop }
+
+/-- Add lesson counters and, at the threshold, exchange the mentor for a specialization. -/
+def creditMentorLessons (amount : NumExpr) (required : Nat) : Effect :=
+  let lesson : CounterKind := .named "lesson"
+  .ifThen .sourceInFaceUpArsenal
+    (.seqL [
+      .prim (.addCounter .self_ lesson amount),
+      .ifThen (.not_ (.sourceCounterLt lesson required)) (.seqL [
+        .prim (.banish .self_ false),
+        .prim (.searchDeck .controller { requiresSpecialization := true } (some 1) .arsenal true none)
+      ]) .nop
+    ]) .nop
+
+/-- Minerva Themis rewards weapon hits and strengthens one-handed weapons. -/
+def BOL_002 : CardDef :=
+  { WTR.draftCard BOL_002_meta [
+    revealMentor,
+    .static_ (some .sourceInFaceUpArsenal) (.allMatching .controller { types := [.weapon], subtypes := [.oneHanded] })
+      (.addPower (.const 1)),
+    .triggered .onWeaponAttackHit false none none { body := creditMentorLessons (.const 1) 3 }
+    ] with status := .full }
+
+/-- Lord Sutcliffe records the arcane damage the trigger actually dealt to all heroes. -/
+def CHN_002 : CardDef :=
+  let before : VarId := ⟨0⟩
+  { WTR.draftCard CHN_002_meta [
+    revealMentor,
+    .triggered (.onPlayCard { types := [.action], excludeSubtypes := [.attack] }) false none none {
+      body := .bindNumber before .sourceArcaneDamage (.seqL [
+        .prim (.dealArcaneDamageToOpponents 1 true),
+        creditMentorLessons (.sourceArcaneDamageSince before) 3 ]) }
+    ] with status := .full }
+
+/-- Lady Barthimont gives the paid attack dominate if the banished card has at least six power. -/
+def LEV_002 : CardDef :=
+  { WTR.draftCard LEV_002_meta [
+    revealMentor,
+    .triggered .onPlayAttackAction false none none {
+      body := .bindBanishTopCount .controller 1 { minPower := some 6 } ⟨0⟩ (.seqL [
+        .grant (.obj .currentAttack) (.grantKeyword .dominate) .thisChainLink,
+        creditMentorLessons (.const 1) 2 ]) true }
+    ] with status := .full }
+
+/-- The Librarian observes only Spectral Shield creation and rewards it once per turn. -/
+def PSM_002 : CardDef :=
+  { WTR.draftCard PSM_002_meta [
+    revealMentor,
+    .triggered (.onCreateToken MON_104_meta.id) true none none {
+      body := .seqL [.prim (.draw .controller (.const 1)), creditMentorLessons (.const 1) 3] }
+    ] with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -1651,7 +1706,8 @@ def overrides : List CardDef :=
    MON_263_R, MON_264_Y, MON_265_B, MON_269_R, MON_270_Y, MON_271_B,
    MON_275_R, MON_276_Y, MON_277_B, MON_278_R, MON_279_Y, MON_280_B,
    MON_098_R, MON_099_Y, MON_100_B, MON_101_R, MON_102_Y, MON_103_B,
-   MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_006, CHN_006, PSM_007, MON_092_R, MON_093_Y, MON_094_B]
+   MON_104, MON_226_R, MON_227_Y, MON_228_B, MON_302_Y, BOL_002, BOL_006, CHN_002, CHN_006, LEV_002,
+   PSM_002, PSM_007, MON_092_R, MON_093_Y, MON_094_B]
 
 /-- Logical cards introduced in the Monarch booster and its four launch-day Blitz decks. -/
 def monCards : List CardDef :=

@@ -150,6 +150,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     Int.ofNat ((source.toList.flatMap s.chargedCardsForCard).countP (cardFaceMatches filter))
   | .arcaneDamageDealtTo p => Int.ofNat (s.arcaneDamageDealtTo ctrl (evalPlayerRef s ctrl p))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
+  | .sourceArcaneDamageSince previous =>
+    Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
   | .zoneCountPlus pref zone filter base =>
     base + Int.ofNat (countMatchingInZone s (evalPlayerRef s ctrl pref) zone filter)
   | .subtractBanishedWithKeyword base keyword =>
@@ -391,6 +393,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     match s.obj? src with
     | some o => o.counterCount k < n
     | none => false
+  | .sourceInFaceUpArsenal =>
+    s.locate src == some (.player ctrl .arsenal) && (s.obj? src).any (!·.faceDown)
   | .and_ a b => evalCondition s ctrl src fromArsenal a && evalCondition s ctrl src fromArsenal b
   | .or_ a b => evalCondition s ctrl src fromArsenal a || evalCondition s ctrl src fromArsenal b
   | .not_ c => !evalCondition s ctrl src fromArsenal c
@@ -3180,10 +3184,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         [.chooseArcaneDamageOrder (s.active.getD ctrl) ctrl src remaining]
       else nextArcaneBatchFrame s batch
     (s, [], frames)
-  | .dealArcaneDamageToOpponents amount =>
+  | .dealArcaneDamageToOpponents amount includeController =>
     let damage := modifiedDamageAmount s src .arcane amount
     let remaining := (rotateTurnOrderFrom s.turnOrder ctrl).filterMap fun player =>
-      if player != ctrl && s.lifeOf player > 0 then some (player, damage) else none
+      if (includeController || player != ctrl) && s.lifeOf player > 0 then some (player, damage) else none
     let batch : ArcaneDamageBatch := { controller := ctrl, source := src, remaining }
     let canReplace := remaining.countP fun (player, power) =>
       hasArcaneReplacement s player power (some ctrl)
@@ -3193,6 +3197,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         [.chooseArcaneDamageOrder (s.active.getD ctrl) ctrl src remaining]
       else nextArcaneBatchFrame s batch
     (s, [], frames)
+  | .revealSelfInArsenal =>
+    if s.locate src == some (.player ctrl .arsenal) && (s.obj? src).any (·.faceDown) then
+      let exposed := updateSingleObject s src (fun object => { object with faceDown := false })
+      let events := (s.cardDefOf? src).toList.map (fun card => .revealed ctrl src card.id)
+      (exposed, events, [])
+    else (s, [], [])
   | .gainAP pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -4535,7 +4545,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact applyDamageWithPrevention_inv hwf hok (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
-  | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ =>
+  | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | dealDamageToLiving kind ref n =>
     unfold execPrim
@@ -4650,6 +4660,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       have preserved : (updateSingleObject s src age).physIds.Perm s.physIds := by rw [hp]
       exact ⟨updateSingleObject_wf hwf src age, updateSingleObject_ownerOk hok src (fun _ => rfl),
         preserved, unchanged.1, unchanged.2⟩
+  | revealSelfInArsenal =>
+    unfold execPrim
+    dsimp only
+    split
+    · let expose (o : Object) := { o with faceDown := false }
+      have h := updateSingleObject_meta s src expose
+      refine ⟨updateSingleObject_wf hwf src expose,
+        updateSingleObject_ownerOk hok src (f := expose) (fun _ => rfl), ?_, h.1, h.2⟩
+      rw [updateSingleObject_physIds s src (f := expose) (fun _ => rfl)]
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | transferPermanent previous next filter drawIfUnchanged chosen =>
     unfold execPrim
     dsimp only
@@ -5269,7 +5289,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact applyDamageWithPrevention_ttr s (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
-  | amp _ _ | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ => exact ⟨rfl, rfl, id⟩
+  | amp _ _ | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ _ => exact ⟨rfl, rfl, id⟩
+  | revealSelfInArsenal =>
+    unfold execPrim
+    dsimp only
+    split
+    · unfold updateSingleObject
+      split <;> exact ⟨rfl, rfl, id⟩
+    · exact ⟨rfl, rfl, id⟩
   | dealDamageToLiving _ _ _ =>
     unfold execPrim
     dsimp only
@@ -6245,16 +6272,25 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       Frame.run ctrl src fromArsenal ((bindVar, Int.ofNat value) :: env) [cont]
     let events := revealed.toList.map fun (id, card) => Event.revealed target id card.id
     ({ s with pending := next ++ (.run ctrl src fromArsenal env more :: rest) }, events)
-  | .bindBanishTopCount pref n filter bindVar cont :: more =>
+  | .bindBanishTopCount pref n filter bindVar cont onlyIfMatched :: more =>
     let player := evalPlayerRef s ctrl pref
     let top := (s.zone (.player player .deck)).take n
     let (banished, events) := banishManyObjs s player false top
     let matched := events.countP fun
-      | .banished _ id false _ => (banished.objectFace? id).any (cardFaceMatches filter)
+      | .banished _ id false _ =>
+        (banished.objectFace? id).any fun face =>
+          let power := ((banished.characteristics id).bind (·.power)).or face.power
+          cardFaceMatches filter { face with power }
       | _ => false
+    let body := if onlyIfMatched && matched == 0 then .nop else cont
     ({ banished with
-        pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [cont] ::
+        pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [body] ::
           .run ctrl src fromArsenal env more :: rest }, events)
+  | .bindNumber bindVar value cont :: more =>
+    let number := evalNumExpr s ctrl env value (some src)
+    ({ s with
+        pending := .run ctrl src fromArsenal ((bindVar, number) :: env) [cont] ::
+          .run ctrl src fromArsenal env more :: rest }, [])
   | .onCombatClose body :: more =>
     let registered := registerDelayedEffect s ctrl src .combatClose body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -6369,13 +6405,13 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
-    | bindBanishTopCount pref n _ _ _ =>
+    | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv target false ((s.zone (.player target .deck)).take n) hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
@@ -6412,13 +6448,13 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
-    | bindBanishTopCount pref n _ _ _ =>
+    | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv target false ((s.zone (.player target .deck)).take n) hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
@@ -6456,13 +6492,13 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact List.Perm.refl _
-    | bindBanishTopCount pref n _ _ _ =>
+    | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv target false ((s.zone (.player target .deck)).take n) hwf hok
       exact h.2.2.1
@@ -6502,13 +6538,13 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
       exact ⟨rfl, rfl⟩
-    | bindBanishTopCount pref n _ _ _ =>
+    | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv target false ((s.zone (.player target .deck)).take n) hwf hok
       exact h.2.2.2

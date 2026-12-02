@@ -365,12 +365,12 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | cons eff more =>
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-    | bindRevealTopPitch _ _ _ _
+    | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
     | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _ =>
       exact ⟨rfl, rfl, id⟩
-    | bindBanishTopCount pref n _ _ _ =>
+    | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_ttr target false ((s.zone (.player target .deck)).take n) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
