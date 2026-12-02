@@ -258,8 +258,9 @@ theorem sameBoard_preserves {s s' : GameState} (hwf : s.WF) (hok : s.OwnerOk) (h
 
 private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (hrb : s.RollbackOk) (events : List Event) (fromActionOrActivation : Bool := false)
-    (before : Option GameState := none) (source : Option (PlayerId × ObjId) := none) :
-    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before source) := by
+    (before : Option GameState := none) (source : Option (PlayerId × ObjId) := none)
+    (drawFromActionCard : Bool := false) :
+    StepPreserves s (queueRuleEventTriggers s events fromActionOrActivation before source drawFromActionCard) := by
   unfold queueRuleEventTriggers
   exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
@@ -1938,8 +1939,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
               | some res => exact moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
       · exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
-    exact hp1.trans (hp2.trans
-      (finishResolvedLayer_preserves hp2.wf hp2.ownerOk hp2.rollbackOk layerId info p2.2 rest))
+    let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
+    have hq : StepPreserves p2.1 queued :=
+      sameBoard_preserves hp2.wf hp2.ownerOk hp2.rollbackOk rfl rfl rfl rfl rfl
+    exact hp1.trans (hp2.trans (hq.trans
+      (finishResolvedLayer_preserves hq.wf hq.ownerOk hq.rollbackOk layerId info p2.2 rest)))
   · -- combatStep .layer
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -2089,8 +2093,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     rename_i ctrl src fromArsenal env todo rest _
     simp only [Option.some.injEq] at h
     let ran := interpRunStep s ctrl src fromArsenal env todo rest
+    let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
     have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-        (before := some s) (source := some (ctrl, src)) :=
+        (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw) :=
       congrArg Prod.fst h.symm
     subst hs'
     have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
@@ -2100,7 +2105,8 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
         interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
         GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
     exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
-      ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some (ctrl, src)))
+      ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some (ctrl, src))
+      (drawFromActionCard := actionDraw))
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
