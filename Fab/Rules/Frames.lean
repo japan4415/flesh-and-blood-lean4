@@ -648,6 +648,15 @@ def nonAttackActionLimitReached (s : GameState) (p : PlayerId) : Bool :=
         | .static_ none .self_ (.limitNonAttackActionCards limit) => decide (limit ≤ count)
         | _ => false
 
+/-- The hero's continuous timing permissions for its controller's arsenal cards. -/
+def heroAllowsArsenalInstant (s : GameState) (player : PlayerId) (card : CardFace) : Bool :=
+  s.active.any (· != player) && (s.zone (.player player .hero)).any fun hero =>
+    (s.obj? hero).any (fun obj => !obj.faceDown) &&
+      (s.characteristics hero).any (fun chars => chars.controller == player && !chars.abilitiesLost) &&
+      (((s.objectFace? hero).map (·.abilities)).getD []).any fun
+        | .static_ none .self_ (.playArsenalAsInstantOffTurn filter) => cardFaceMatches filter card
+        | _ => false
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -693,7 +702,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
         | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
         | .afterFusion => s.hasFusedThisTurn p
-      let hasTimingPermission := printedTiming ||
+      let hasTimingPermission := printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
         s.activeEffects.any (·.appliesNextInstant p c.front)
       let basePower := if registered.splitRight.isSome then c.front.power
         else (s.characteristics id).bind (·.basePower)

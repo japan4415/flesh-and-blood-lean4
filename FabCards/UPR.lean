@@ -3,6 +3,7 @@ module
 public import FabCards.UPR.Meta
 public import FabCards.WTR
 public import FabCards.ELE.Meta
+public import FabCards.EVR
 
 @[expose] public section
 
@@ -429,9 +430,13 @@ def UPR_165 : CardDef :=
         body := .ifThen .opposingTurn (bolt 3) (bolt 2) } ]
     with status := .full }
 
+/-- The adult Iyslander from Uprising. -/
+def UPR_102 : CardDef := { FabCards.EVR.iyslander UPR_102_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_102,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
