@@ -266,8 +266,17 @@ def TCC_028 : CardDef :=
       .static_ (some (.zoneCountGe .controller .pitch { nameIn := ["Chivalry"] } 1)) .self_ (.addPower (.const 1)) ]
     with status := .full }
 
+/-- Blood Scent can be spent after its controller attacked with a Crouching Tiger this turn. -/
+def TCC_080 : CardDef :=
+  { WTR.draftCard TCC_080_meta [
+      .activated .instant false {} [{ cost := .destroySelf }]
+        (some (.attackedWithNameThisTurn "Crouching Tiger")) false {
+          body := .prim (.gainResource .controller (.const 1)) } ]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_080,
   TCC_028, TCC_049, TCC_050, TCC_052, TCC_053, TCC_054, TCC_061_Y,
   TCC_051,
   TCC_012_R, TCC_023_B,

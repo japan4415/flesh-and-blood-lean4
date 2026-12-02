@@ -498,6 +498,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       declaredAttackStillMatches s src link && linkDefendedByMatching s link filter
   | .activeDefenderMarked =>
     (s.combat.bind CombatChain.activeLink?).any (fun link => isPlayerMarked s link.defender)
+  | .defendingHeroNamed name =>
+    (s.combat.bind CombatChain.activeLink?).any fun link => link.targetsHero && heroNamed s link.defender name
   | .sourceDefendedByHandCard =>
     s.combat.any fun chain => chain.links.any fun link =>
       link.attack == some src && link.defendingFromHand.any ((s.zone .combatChain).contains)
@@ -566,6 +568,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       player == ctrl && subtype.all subtypes.contains)
   | .rolledDieResult minimum maximum => s.rolledDieResult ctrl minimum maximum
   | .attackedWithActionCardThisTurn => s.attackCardAttackersThisTurn.contains ctrl
+  | .attackedWithNameThisTurn name =>
+    (s.attacksThisTurn.zip s.attackNamesThisTurn).contains (ctrl, name)
   | .attackedOrDefendedWithAttackActionThisTurn =>
     s.attackCardAttackersThisTurn.contains ctrl || s.attackCardDefendersThisTurn.contains ctrl
   | .dealtLessArcaneThanSourceCounters counter =>
@@ -3992,6 +3996,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           let moves := matchingCards.map fun id => Effect.prim (.moveCard (.declared id) .hand .top false)
           [.run ctrl src false env moves]
       ({ s with unopenedBoosters := remaining }, [.boosterOpened ctrl cards], after)
+  | .retrieveWeapon filter =>
+    let available := emptyWeaponZones s ctrl
+    let weapons := (s.faceUpGraveyardContents ctrl).filter fun id =>
+      (s.objectFace? id).any fun face => face.hasType .weapon && cardFaceMatches filter face &&
+        (if face.hasSubtype .twoHanded then 2 else 1) ≤ available
+    let options := weapons.map fun id =>
+      Effect.mayPayResources .controller 1 (.prim (.moveCard (.declared id) .weapon .top false))
+    let follow := match options with
+      | [] => []
+      | [only] => [Frame.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env (.nop :: options)]
+    (s, [], follow)
   | .equipSelfFromGraveyard =>
     match returningEquipmentZone? s ctrl src with
     | none => (s, [], [])
@@ -5655,7 +5671,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
-  | ampAmount _ _ | chooseTokenToCreate _ _
+  | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -6594,7 +6610,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
-  | chooseTokenToCreate _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
+  | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -7569,6 +7585,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .nextMatchingActionGoAgain supertypes => some (.nextMatchingActionGoAgain supertypes)
       | .cantUntapUnless supertype => some (.cantUntapUnless supertype)
       | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)
+      | .addPowerAgainstMarkedHero amount => some (.addPowerAgainstMarkedHero amount)
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
       | .nextPlayedCardBasePower power =>
         match scope with
@@ -7678,6 +7695,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
         | .player player, .nextActionGoAgain
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
+        | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
@@ -7905,6 +7923,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onWeaponAttackThisTurn body :: more =>
     let registered := registerDelayedEffect s ctrl src (.weaponAttackThisTurn s.turn) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .onAttackMarkedHeroThisTurn once body :: more =>
+    let registered := registerDelayedEffect s ctrl src (.attackMarkedHeroThisTurn s.turn once) body
+    ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onBoostThisTurn body :: more =>
     let s1 := registerDelayedEffect s ctrl src (.boostThisTurn s.turn) body
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -8046,7 +8067,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
@@ -8093,7 +8114,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
@@ -8141,7 +8162,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact List.Perm.refl _
@@ -8190,7 +8211,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact ⟨rfl, rfl⟩

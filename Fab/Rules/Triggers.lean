@@ -111,6 +111,8 @@ inductive DelayedTriggerWatch where
   | randomDiscardForRevealThisTurn (turn : Nat) (filter : CardFilter)
   /-- Repeat when the controller declares a weapon attack this turn. -/
   | weaponAttackThisTurn (turn : Nat)
+  /-- Observe attacks against marked heroes declared by this player during the specified turn. -/
+  | attackMarkedHeroThisTurn (turn : Nat) (once : Bool)
   /-- Trigger once on the controller's next attack action card hit during the specified turn. -/
   | nextAttackActionHitThisTurn (turn : Nat)
   /-- Observe qualifying hits on this turn, using the printed repeat behavior. -/

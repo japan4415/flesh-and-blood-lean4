@@ -663,8 +663,110 @@ def HNT_200_Y : CardDef := { toThePoint HNT_200_Y_meta 2 with status := .full }
 /-- To the Point, blue. -/
 def HNT_201_B : CardDef := { toThePoint HNT_201_B_meta 1 with status := .full }
 
+/-- The hit hero chooses their own card to banish from hand. -/
+def markOfTheBlackWidow (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some .attackingMarkedHero) {
+    body := .banishChosen .defendingHero .hand false .any .nop .nop }]
+
+/-- Mark of the Black Widow, red. -/
+def HNT_032_R : CardDef := { markOfTheBlackWidow HNT_032_R_meta with status := .full }
+
+/-- Mark of the Black Widow, yellow. -/
+def HNT_033_Y : CardDef := { markOfTheBlackWidow HNT_033_Y_meta with status := .full }
+
+/-- Mark of the Black Widow, blue. -/
+def HNT_034_B : CardDef := { markOfTheBlackWidow HNT_034_B_meta with status := .full }
+
+/-- These cards retrieve a dagger and can strengthen the next dagger attack. -/
+def retrieveDagger : Effect := .prim (.retrieveWeapon { subtypes := [.dagger] })
+
+/-- Strengthen the next dagger attack, including one from a weapon just retrieved. -/
+def nextDaggerPower (power : Int) : Effect :=
+  .grant (.nextAttack { CardFilter.weaponAttack with subtypes := [.dagger] }) (.addPower (.const power)) .thisTurn
+
+/-- The dagger may be retrieved before setting up the power bonus. -/
+def upSticksAndRun (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [retrieveDagger, nextDaggerPower power] })
+
+/-- Up Sticks and Run, red. -/
+def HNT_179_R : CardDef := { upSticksAndRun HNT_179_R_meta 4 with status := .full }
+
+/-- Up Sticks and Run, yellow. -/
+def HNT_180_Y : CardDef := { upSticksAndRun HNT_180_Y_meta 3 with status := .full }
+
+/-- Up Sticks and Run, blue. -/
+def HNT_181_B : CardDef := { upSticksAndRun HNT_181_B_meta 2 with status := .full }
+
+/-- The attack creates a separate trigger to retrieve a dagger. -/
+def pickUpThePoint (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none { body := retrieveDagger }]
+
+/-- Pick Up the Point, red. -/
+def HNT_182_R : CardDef := { pickUpThePoint HNT_182_R_meta with status := .full }
+
+/-- Pick Up the Point, yellow. -/
+def HNT_183_Y : CardDef := { pickUpThePoint HNT_183_Y_meta with status := .full }
+
+/-- Pick Up the Point, blue. -/
+def HNT_184_B : CardDef := { pickUpThePoint HNT_184_B_meta with status := .full }
+
+/-- Give each subsequently declared attack against a marked hero Go Again. -/
+def knifeThroughButter (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    nextDaggerPower power,
+    .onAttackMarkedHeroThisTurn false (.grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink) ] })
+
+/-- Knife Through Butter, red. -/
+def HNT_134_R : CardDef := { knifeThroughButter HNT_134_R_meta 4 with status := .full }
+
+/-- Knife Through Butter, yellow. -/
+def HNT_135_Y : CardDef := { knifeThroughButter HNT_135_Y_meta 3 with status := .full }
+
+/-- Knife Through Butter, blue. -/
+def HNT_136_B : CardDef := { knifeThroughButter HNT_136_B_meta 2 with status := .full }
+
+/-- Strengthen the next dagger and check live marked status for every attack this turn. -/
+def pointOfEngagement (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    nextDaggerPower power, .grant (.player .controller) (.addPowerAgainstMarkedHero 1) .thisTurn ] })
+
+/-- Point of Engagement, red. -/
+def HNT_137_R : CardDef := { pointOfEngagement HNT_137_R_meta 3 with status := .full }
+
+/-- Point of Engagement, yellow. -/
+def HNT_138_Y : CardDef := { pointOfEngagement HNT_138_Y_meta 2 with status := .full }
+
+/-- Point of Engagement, blue. -/
+def HNT_139_B : CardDef := { pointOfEngagement HNT_139_B_meta 1 with status := .full }
+
+/-- Mark one opposing hero and strengthen the first attack against any marked hero this turn. -/
+def publicBounty (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .opposingHero }]
+    body := .seqL [
+      .prim (.markHero (.ownerOfSlot 0)),
+      .onAttackMarkedHeroThisTurn true (.grant (.obj .currentAttack) (.addPower (.const power)) .thisChainLink) ] })
+
+/-- Public Bounty, red. -/
+def HNT_241_R : CardDef := { publicBounty HNT_241_R_meta 3 with status := .full }
+
+/-- Public Bounty, yellow. -/
+def HNT_242_Y : CardDef := { publicBounty HNT_242_Y_meta 2 with status := .full }
+
+/-- Public Bounty, blue. -/
+def HNT_243_B : CardDef := { publicBounty HNT_243_B_meta 1 with status := .full }
+
+/-- Hunt to the Ends of Rathe marks Arakni and gains power against any marked hero. -/
+def HNT_152_R : CardDef :=
+  { WTR.draftCard HNT_152_R_meta [
+      .triggered .onAttackHero false none (some (.defendingHeroNamed "Arakni")) {
+        body := .prim (.markHero .defendingHero) },
+      .static_ (some .attackingMarkedHero) .self_ (.addPower (.const 2)) ]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_032_R, HNT_033_Y, HNT_034_B, HNT_179_R, HNT_180_Y, HNT_181_B, HNT_182_R, HNT_183_Y, HNT_184_B, HNT_134_R, HNT_135_Y, HNT_136_B, HNT_137_R, HNT_138_Y, HNT_139_B, HNT_241_R, HNT_242_Y, HNT_243_B, HNT_152_R,
   HNT_199_R, HNT_200_Y, HNT_201_B,
   HNT_176_R, HNT_177_Y, HNT_178_B,
   HNT_250,

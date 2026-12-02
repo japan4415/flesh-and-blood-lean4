@@ -694,6 +694,8 @@ inductive Prim where
   | discountCardPlaysOnLink (filter : CardFilter) (amount : Nat) (scope : LinkCardPlayScope)
   /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
   | equipSelfFromGraveyard
+  /-- Choose a matching weapon in your graveyard and optionally pay one resource to equip it. -/
+  | retrieveWeapon (filter : CardFilter)
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
   | untapPermanents (p : PlayerRef) (filter : CardFilter) (maximum : Nat) (optional : Bool)
   /-- Runtime continuation carrying one chosen permanent. -/
@@ -1234,6 +1236,8 @@ inductive Effect where
   | onBoostThisTurn (body : Effect)
   /-- Repeat after each actual weapon attack declared by the controller this turn. -/
   | onWeaponAttackThisTurn (body : Effect)
+  /-- Observe the controller's next or every attack targeting a marked hero this turn. -/
+  | onAttackMarkedHeroThisTurn (once : Bool) (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
   | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
   /-- Observe each damage event from an attack to a hero this turn. -/
@@ -1436,6 +1440,8 @@ inductive ContinuousMod where
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/
   | addPowerAgainstHeroTalent (talent : Talent) (amount : Int)
+  /-- Modify attacks while they target a hero currently marked. -/
+  | addPowerAgainstMarkedHero (amount : Int)
   /-- Grant a conditional power modifier (Barraging Beatdown). -/
   | conditionalPower (cond : Condition) (delta : Int)
   /-- Grant a keyword to the prepared attack if its play meets the condition. -/

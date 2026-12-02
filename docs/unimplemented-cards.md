@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,519 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,499 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -385,7 +385,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_062_Y` | TCC062 | Interlude | `todo` |
 | `TCC_075_B` | TCC075 | Interlude | `todo` |
 | `TCC_079` | TCC079 | Mask of Three Tails | `todo` |
-| `TCC_080` | TCC080 | Blood Scent | `todo` |
 | `TCC_088_R` | TCC088 | Mauling Qi | `todo` |
 
 ## EVO
@@ -701,9 +700,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_019_B` | HNT019 | Bite | `todo` |
 | `HNT_030_R` | HNT030 | Defang the Dragon | `todo` |
 | `HNT_031_R` | HNT031 | Extinguish the Flames | `todo` |
-| `HNT_032_R` | HNT032 | Mark of the Black Widow | `todo` |
-| `HNT_033_Y` | HNT033 | Mark of the Black Widow | `todo` |
-| `HNT_034_B` | HNT034 | Mark of the Black Widow | `todo` |
 | `HNT_051_R` | HNT051 | Two Sides to the Blade | `todo` |
 | `HNT_052_R` | HNT052 | Hunted or Hunter | `todo` |
 | `HNT_054` | HNT054 | Cindra, Dracai of Retribution | `todo` |
@@ -732,12 +728,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_125_Y` | HNT125 | Agility Stance | `todo` |
 | `HNT_126_R` | HNT126 | Flurry Stance | `todo` |
 | `HNT_127_B` | HNT127 | Power Stance | `todo` |
-| `HNT_134_R` | HNT134 | Knife Through Butter | `todo` |
-| `HNT_135_Y` | HNT135 | Knife Through Butter | `todo` |
-| `HNT_136_B` | HNT136 | Knife Through Butter | `todo` |
-| `HNT_137_R` | HNT137 | Point of Engagement | `todo` |
-| `HNT_138_Y` | HNT138 | Point of Engagement | `todo` |
-| `HNT_139_B` | HNT139 | Point of Engagement | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
 | `HNT_144` | HNT144 | Vow of Vengeance | `todo` |
 | `HNT_145` | HNT145 | Heart of Vengeance | `todo` |
@@ -746,7 +736,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_148` | HNT148 | Coat of Allegiance | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
 | `HNT_150_R` | HNT150 | Loyalty Beyond the Grave | `todo` |
-| `HNT_152_R` | HNT152 | Hunt to the Ends of Rathe | `todo` |
 | `HNT_154_R` | HNT154 | Bubble to the Surface | `todo` |
 | `HNT_161_R` | HNT161 | Hunt the Hunter | `todo` |
 | `HNT_162_R` | HNT162 | Smoke Out | `todo` |
@@ -760,12 +749,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_173` | HNT173 | Danger Digits | `todo` |
 | `HNT_174_R` | HNT174 | Pain in the Backside | `todo` |
 | `HNT_175_B` | HNT175 | Throw Dagger | `todo` |
-| `HNT_179_R` | HNT179 | Up Sticks and Run | `todo` |
-| `HNT_180_Y` | HNT180 | Up Sticks and Run | `todo` |
-| `HNT_181_B` | HNT181 | Up Sticks and Run | `todo` |
-| `HNT_182_R` | HNT182 | Pick Up the Point | `todo` |
-| `HNT_183_Y` | HNT183 | Pick Up the Point | `todo` |
-| `HNT_184_B` | HNT184 | Pick Up the Point | `todo` |
 | `HNT_185_R` | HNT185 | Poisoned Blade | `todo` |
 | `HNT_186_Y` | HNT186 | Poisoned Blade | `todo` |
 | `HNT_187_B` | HNT187 | Poisoned Blade | `todo` |
@@ -793,9 +776,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_238_B` | HNT238 | Put in Context | `todo` |
 | `HNT_239_B` | HNT239 | Nip at the Heels | `todo` |
 | `HNT_240_B` | HNT240 | Trot Along | `todo` |
-| `HNT_241_R` | HNT241 | Public Bounty | `todo` |
-| `HNT_242_Y` | HNT242 | Public Bounty | `todo` |
-| `HNT_243_B` | HNT243 | Public Bounty | `todo` |
 | `HNT_244` | HNT244 | Marked | `todo` |
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
