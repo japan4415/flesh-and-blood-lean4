@@ -651,7 +651,7 @@ def EVR_146_B : CardDef := { coalescenceMirage EVR_146_B_meta with status := .fu
 def EVR_038_Y : CardDef :=
   let combo := Condition.or_ (.prevChainLinkNamed "Rushing River") (.prevChainLinkNamed "Flood of Force")
   { WTR.draftCard EVR_038_Y_meta [
-    .triggered .onHit false none (some combo) { body := .prim .banishTopToPlayThroughNextTurn } ]
+    .triggered .onHit false none (some combo) { body := .prim (.banishTopWithPlayPermission .any .untilEndOfNextTurn) } ]
     (some { body := .ifThen combo (.seqL [
       .grant .self_ (.addPower (.const 3)) .thisChainLink,
       .grant .self_ (.grantKeyword .dominate) .thisChainLink ]) .nop })
@@ -730,10 +730,39 @@ def EVR_188_B : CardDef :=
       body := .ifThen .fewerCardsInArsenalThanAnOpponent
         (.seqL [.prim (.destroy .self_), .prim .putTopIntoArsenal]) .nop } ] with status := .full }
 
+/-- Oath of Steel puts a counter on each attacking weapon and clears the counters at end phase. -/
+def EVR_056_R : CardDef :=
+  let counter := Effect.prim (.addCounter .triggerAttackSource .plusOnePower (.const 1))
+  { WTR.draftCard EVR_056_R_meta [] (some { body := .seqL [
+      .onWeaponAttackThisTurn counter,
+      .prim (.clearWeaponCounters .plusOnePower true) ] }) with status := .full }
+
+/-- Shimmers of Silver improves the first qualifying Illusionist aura weapon attack it observes. -/
+def EVR_140_B : CardDef :=
+  let auraWeapon : CardFilter :=
+    { types := [.weapon], subtypes := [.aura], supertypes := [.class_ .illusionist] }
+  { WTR.draftCard EVR_140_B_meta [.triggered (.onWeaponAttack auraWeapon) true none none {
+    body := .prim (.addCounter .triggerAttackSource .plusOnePower (.const 1)) }] with status := .full }
+
+/-- Amulet of Assertiveness grants a hit ability to the declared attack when activated with four cards. -/
+def EVR_176_Y : CardDef :=
+  let reward := Effect.prim (.banishTopWithPlayPermission .attackAction .thisTurn)
+  { WTR.draftCard EVR_176_Y_meta [
+    .activated .attackReaction false {} [{ cost := .destroySelf }] (some (.handCountAtLeast 4)) false {
+      targets := [{ kind := .anyAttack }]
+      body := .grant (.obj (.slot 0)) (.grantTrigger .onHit none reward) .thisChainLink } ]
+    with status := .full }
+
+/-- Talisman of Warfare destroys all arsenals after its controller deals exactly two damage. -/
+def EVR_193_Y : CardDef :=
+  { WTR.draftCard EVR_193_Y_meta [.triggered (.onControlledSourceDamagesOpponentFor 2) false none none {
+      body := .seqL [.prim (.destroy .self_), .prim .destroyAllArsenals] }] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
   EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
+  EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
   EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,
   EVR_002_R, EVR_039_Y, EVR_041_R, EVR_042_Y, EVR_043_B, EVR_144_R, EVR_145_Y, EVR_146_B,
   EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B, EVR_022_B,

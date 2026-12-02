@@ -329,6 +329,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     decide ((s.zone (.player (evalPlayerRef s ctrl first) .hand)).length <
       (s.zone (.player (evalPlayerRef s ctrl second) .hand)).length)
   | .handCountEq count => (s.zone (.player ctrl .hand)).length == count
+  | .handCountAtLeast count => count ≤ (s.zone (.player ctrl .hand)).length
   | .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.contains ctrl
   | .attackAndOtherNonAttackActionPlayedThisTurn =>
@@ -4030,6 +4031,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let top := (s.zone (.player ctrl .deck)).take (if s.hasArsenalSpace ctrl then 1 else 0)
     let (s1, events) := moveManyObjs s top (.player ctrl .arsenal) .top true
     (s1, events, [])
+  | .destroyAllArsenals =>
+    let cards := (allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)
+    let (s1, events) := destroyManyObjs s cards
+    (s1, events, [])
   | .destroyArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
@@ -4601,17 +4606,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward := power.toList.map fun amount =>
       Frame.run ctrl src false env [.grant .self_ (.addPower (.const amount)) .thisChainLink]
     (after, events, reward)
-  | .banishTopToPlayThroughNextTurn =>
+  | .banishTopWithPlayPermission filter duration =>
     let (banished, events) := banishManyObjs s ctrl false ((s.zone (.player ctrl .deck)).take 1)
     let played := events.findSome? fun
-      | .banished owner id false _ => if owner == ctrl then some id else none
+      | .banished owner id false _ =>
+        if owner == ctrl && (banished.objectFace? id).any (cardFaceMatches filter) then some id else none
       | _ => none
     let allowed := match played with
       | none => banished
       | some id =>
         let permission : ContinuousEffect :=
           { id := banished.nextTimestamp, source := src, controller := ctrl, target := .obj id
-            op := .allowBanishedPlay none, duration := .untilEndOfNextTurn, endAfterTurnOf := some (ctrl, s.turn)
+            op := .allowBanishedPlay none, duration
+            endAfterTurnOf := if duration == .untilEndOfNextTurn then some (ctrl, s.turn) else none
             timestamp := ⟨banished.nextTimestamp⟩ }
         { banished with activeEffects := banished.activeEffects ++ [permission], nextTimestamp := banished.nextTimestamp + 1 }
     (allowed, events, [])
@@ -5166,6 +5173,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact destroyManyObjs_inv (controlledRunechants s ctrl) hwf hok
   | putTopIntoArsenal =>
     exact moveManyObjs_inv (.player ctrl .arsenal) .top true _ hwf hok
+  | destroyAllArsenals =>
+    exact destroyManyObjs_inv ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)) hwf hok
   | destroyArsenal pref =>
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | banishArsenal pref =>
@@ -5370,7 +5379,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       metadata.1.trans hc, metadata.2.trans hr⟩
   | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower =>
     exact banishManyObjs_inv ctrl false _ hwf hok
-  | banishTopToPlayThroughNextTurn =>
+  | banishTopWithPlayPermission _ _ =>
     let ids := (s.zone (.player ctrl .deck)).take 1
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
     unfold execPrim
@@ -5889,6 +5898,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := moveManyObjs_ttr (.player ctrl .arsenal) .top true
       ((s.zone (.player ctrl .deck)).take (if s.hasArsenalSpace ctrl then 1 else 0)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | destroyAllArsenals =>
+    have h := destroyManyObjs_ttr ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | destroyArsenal pref =>
     have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -6058,7 +6070,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishTopForAttackPower =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishTopToPlayThroughNextTurn =>
+  | banishTopWithPlayPermission _ _ =>
     obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     unfold execPrim
     dsimp only
@@ -6653,6 +6665,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onPlayerEndPhase player body :: more =>
     let registered := registerDelayedEffect s ctrl src (.playerEndPhase (evalPlayerRef s ctrl player)) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .onWeaponAttackThisTurn body :: more =>
+    let registered := registerDelayedEffect s ctrl src (.weaponAttackThisTurn s.turn) body
+    ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onBoostThisTurn body :: more =>
     let s1 := registerDelayedEffect s ctrl src (.boostThisTurn s.turn) body
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -6770,7 +6785,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
@@ -6813,7 +6828,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
@@ -6857,7 +6872,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact List.Perm.refl _
@@ -6903,7 +6918,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
-    | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
+    | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact ⟨rfl, rfl⟩

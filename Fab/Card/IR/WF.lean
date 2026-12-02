@@ -142,6 +142,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroyArsenal p | .banishArsenal p | .concealBanished p => p.wfBool numSlots
   | .destroyControlledRunechants | .putTopIntoArsenal => true
+  | .destroyAllArsenals => true
   | .chooseBanishedToConceal choice selected =>
     choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
   | .concealChosenBanished _ _ => false
@@ -242,7 +243,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishChosenGraveyardCard | .prepareBanishedAttackAgainstTalent _ _ _ => true
   | .banishGraveyardActionsForArcane _ owner => owner.isNone
   | .banishTopDeck p _ _ => p.wfBool numSlots
-  | .banishTopToPlayThroughNextTurn | .shuffleOwnedCardsOnChain _ | .putPitchOnTop
+  | .banishTopWithPlayPermission _ duration =>
+    duration == .thisTurn || duration == .thisCombatChain || duration == .untilEndOfNextTurn
+  | .shuffleOwnedCardsOnChain _ | .putPitchOnTop
   | .shuffleHandAndArsenalThenDraw => true
   | .banishFromGraveyard p _ _ => p.wfBool numSlots
 
@@ -273,7 +276,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .bindNumber v value cont =>
     value.wfBool numSlots env hasX && cont.wfBool numSlots (v :: env) hasX
   | .onCombatClose body | .onAttackHitThisTurn _ body | .onHeroDamagedByAttackThisTurn body
-  | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
+  | .onBoostThisTurn body | .onWeaponAttackThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise _ =>

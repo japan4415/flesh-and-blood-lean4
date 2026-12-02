@@ -213,6 +213,8 @@ inductive Trigger where
   | onControllerLosesLifeDuringOwnTurn
   /-- A controlled source actually dealt positive damage to an opposing hero. -/
   | onControlledSourceDamagesOpponent
+  /-- A controlled source deals exactly the indicated damage to an opposing hero. -/
+  | onControlledSourceDamagesOpponentFor (amount : Nat)
   /-- Observe damage to an opposing hero from a controlled card satisfying the filter. -/
   | onControlledCardDamagesOpponent (filter : CardFilter)
   /-- A controlled arena object matching any filter was destroyed. Optionally move the
@@ -230,6 +232,8 @@ inductive Trigger where
   | onAttackHitWithSubtype (subtype : Subtype)
   /-- A matching weapon attack gains the indicated keyword. -/
   | onWeaponAttackGainsKeyword (filter : CardFilter) (keyword : KeywordInst)
+  /-- The controller declares an attack with a matching weapon. -/
+  | onWeaponAttack (filter : CardFilter)
   /-- When you play an attack action card or activate a weapon attack (Quicken). -/
   | onPlayAttackOrWeapon
   /-- When the controller plays an attack action card. -/
@@ -614,6 +618,8 @@ inductive Prim where
   | destroyControlledRunechants
   /-- Put the controller's top deck card face down in an available arsenal zone. -/
   | putTopIntoArsenal
+  /-- Destroy every card in all arsenals in a single instruction. -/
+  | destroyAllArsenals
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
   /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/
@@ -857,8 +863,8 @@ inductive Prim where
   | prepareBanishedAttackAgainstTalent (filter : CardFilter) (talent : Talent) (power : Int)
   /-- Banish the top `n` cards of player `p`'s deck, optionally face-down (MON: Chane / Levia) (CR 3.3). -/
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
-  /-- Banish the controller's top card with permission to play it through their next turn. -/
-  | banishTopToPlayThroughNextTurn
+  /-- Banish the controller's top card and grant the specified play permission if it matches. -/
+  | banishTopWithPlayPermission (filter : CardFilter) (duration : Duration)
   /-- Shuffle the controller's matching owned cards on the combat chain into their deck. -/
   | shuffleOwnedCardsOnChain (filter : CardFilter)
   /-- Put every card from the controller's pitch zone on top of their deck in a private order. -/
@@ -1018,6 +1024,8 @@ inductive Effect where
       (fallbackPitch : Option Nat := none)
   /-- Trigger this body each time the controller boosts later in the same turn (CR 6.6.3, 8.3.9). -/
   | onBoostThisTurn (body : Effect)
+  /-- Repeat after each actual weapon attack declared by the controller this turn. -/
+  | onWeaponAttackThisTurn (body : Effect)
   /-- Delay the effect until an attack with the specified characteristics hits this turn. -/
   | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
   /-- Observe each damage event from an attack to a hero this turn. -/

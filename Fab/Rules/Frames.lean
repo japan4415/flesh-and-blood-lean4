@@ -2283,11 +2283,12 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
   | none => []
 
 /-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
-def controlledDamageTriggers (s : GameState) (controller target : PlayerId) (source : Option ObjId) :
+def controlledDamageTriggers (s : GameState) (controller target : PlayerId) (amount : Nat) (source : Option ObjId) :
     List (PendingTrigger × Bool) :=
   if target == controller then [] else
     let observes := fun
       | Trigger.onControlledSourceDamagesOpponent => true
+      | .onControlledSourceDamagesOpponentFor expected => amount == expected
       | .onControlledCardDamagesOpponent filter => source.any (matchesDamageCard s · filter)
       | _ => false
     (installedCardTriggers s controller observes
@@ -2375,6 +2376,32 @@ def compoundRevealTriggers (s : GameState) (events : List Event) : List (Pending
     players.flatMap fun player =>
       triggers.map fun (trigger, once) => ({ trigger with modalBeneficiary := some player }, once)
 
+/-- Bind the actual permanent responsible for a weapon attack trigger. -/
+def Effect.bindTriggerAttackSource (effect : Effect) (weapon : ObjId) : Effect :=
+  match effect with
+  | .prim (.addCounter .triggerAttackSource kind amount) => .prim (.addCounter (.declared weapon) kind amount)
+  | .grant .triggerAttackSource modifier duration => .grant (.obj (.declared weapon)) modifier duration
+  | other => other
+
+/-- Observe successful weapon attack declarations, after costs and stack resolution. -/
+def declaredWeaponAttackTriggers (s : GameState) : List (PendingTrigger × Bool) := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return []
+  let some weapon := link.attackSource | return []
+  if !(s.characteristics weapon).any (·.types.contains .weapon) then return []
+  let pending := s.delayedTriggers.filterMap fun trigger =>
+    if trigger.controller == link.attacker && trigger.watch == .weaponAttackThisTurn s.turn then
+      some ({ id := trigger.id
+              source := trigger.source
+              controller := trigger.controller
+              sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+              effect := trigger.effect.bindTriggerAttackSource weapon : PendingTrigger }, false)
+    else none
+  let printed := installedCardTriggers s link.attacker (includeAttackingAuras := true) fun
+    | .onWeaponAttack filter => matchesDamageCard s weapon filter
+    | _ => false
+  return pending ++ printed.map fun (trigger, once) =>
+    ({ trigger with effect := trigger.effect.bindTriggerAttackSource weapon }, once)
+
 /-- Observe a live weapon attack gaining a keyword, including as it first becomes attacking. -/
 def weaponAttackKeywordGainTriggers (before after : GameState) : List (PendingTrigger × Bool) := Id.run do
   let some chain := after.combat | return []
@@ -2389,10 +2416,7 @@ def weaponAttackKeywordGainTriggers (before after : GameState) : List (PendingTr
         !previous.any (fun prior => linkHasKeyword before prior keyword)
     | _ => false
   return triggers.map fun (trigger, once) =>
-    let effect := match trigger.effect with
-      | .grant .triggerAttackSource modifier duration => .grant (.obj (.declared weapon)) modifier duration
-      | other => other
-    ({ trigger with effect }, once)
+    ({ trigger with effect := trigger.effect.bindTriggerAttackSource weapon }, once)
 
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
@@ -2470,7 +2494,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               | some (.attackProxy weapon _) => weapon
               | _ => id
             sourceDamageTriggers prior (some p) amount abilitySource ++
-              controlledDamageTriggers s controller p (some id) ++
+              controlledDamageTriggers s controller p amount (some id) ++
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
@@ -2726,7 +2750,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
         let controller := ((link.attackSource.or link.attack).bind s.characteristics).map (·.controller)
         installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
           ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
-          controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender
+          controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender amount
             (link.attackSource.or link.attack)
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
@@ -3764,7 +3788,9 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
   | .grant (.obj (.slot 0)) mod duration =>
     let supported : Bool := match mod with
       | .addPower _ | .grantKeyword _ => duration == .thisTurn || duration == .thisChainLink
-      | .grantTrigger .onHit _ _ _ => spec.kind == .attackAction && duration == .thisCombatChain
+      | .grantTrigger .onHit _ _ _ =>
+        (spec.kind == .attackAction && duration == .thisCombatChain) ||
+          (spec.kind == .anyAttack && duration == .thisChainLink)
       | .grantTrigger .onHitHero _ _ _ => spec.kind == .attackAction && duration == .thisChainLink
       | _ => false
     if supported then some (.grant (.paidAttack id) mod duration) else none
@@ -3830,6 +3856,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     decide (count ≤ countMatchingInZone s p .pitch filter)
   | some (.zoneEmpty .controller .hand) => (s.zone (.player p .hand)).isEmpty
   | some (.handCountEq count) => (s.zone (.player p .hand)).length == count
+  | some (.handCountAtLeast count) => count ≤ (s.zone (.player p .hand)).length
   | some _ => false
 
 /-- A player can pay a face-up cost with a face-down card in their arsenal (CR 3.3, 5.2.2b). -/
@@ -5964,7 +5991,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     else
       let eff := cardLayerEffect s layerId info
       let (entered, atkId, es) := enterAttackStep s layerId info.controller
-      let s1 := queueCardTriggers entered (weaponAttackKeywordGainTriggers s entered)
+      let s1 := queueCardTriggers entered
+        (declaredWeaponAttackTriggers entered ++ weaponAttackKeywordGainTriggers s entered)
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
@@ -6131,7 +6159,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
-        | .heroDamagedByAttackThisTurn turn
+        | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
