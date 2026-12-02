@@ -384,6 +384,8 @@ structure DeckSearchChoice where
   clearArsenalOverflow : Bool := false
   /-- Continue an arsenal exchange with the selected card and the original arrow benefit. -/
   cycleArsenal : Option (ObjId × Subtype × KeywordInst) := none
+  /-- Make any selected hidden Heave abilities public and queue them on confirmation. -/
+  declareHeave : Bool := false
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
   /-- Finish paying a play by charging the selected hand cards. -/
@@ -394,7 +396,7 @@ deriving DecidableEq, Repr
 
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.cycleArsenal.isSome ||
+  choice.cycleArsenal.isSome || choice.declareHeave ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
     match choice.bottomSelection with
@@ -512,6 +514,8 @@ structure EffectResourcePayment where
   otherwise : Effect
   /-- Resolve this instruction only after the resource cost is paid. -/
   whenPaid : Effect := .nop
+  /-- A hand card needed for the effect's other costs, unavailable for pitching. -/
+  reservedHandCard : Option ObjId := none
 deriving DecidableEq, Repr
 
 /-- Continuation and original dice count for a single six-sided roll event. -/

@@ -1495,7 +1495,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             dsimp only
             by_cases hqp : q = p
             · subst hqp
-              unfold pitchableCards
+              unfold effectPitchableCards canPitchForEffect
               rw [h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]),
                 funext h.canPitchCard_eq]
             · have hne : (Actor.player q == Actor.player p) = false := by simp [hqp]
