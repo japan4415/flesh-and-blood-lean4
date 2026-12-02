@@ -82,13 +82,16 @@ theorem zone_move {s : GameState} {src dst : Zone} (hne : src ≠ dst)
 
 end GameState
 
+/-- Fixed and turn-dependent counters from the face that is entering the arena. -/
+def faceEntryCounters (s : GameState) (controller : PlayerId) (face : CardFace) : List (CounterKind × Nat) :=
+  face.entryCounters ++ face.abilities.filterMap fun
+    | .static_ none .self_ (.entersWithTurnBoostCounters kind) =>
+      some (kind, s.boostsThisTurn.count controller)
+    | _ => none
+
 /-- Fixed and turn-dependent counters attached as a card enters an arena zone. -/
 def arenaEntryCounters (s : GameState) (id : ObjId) (controller : PlayerId) : List (CounterKind × Nat) :=
-  ((s.objectFace? id).map fun face =>
-    face.entryCounters ++ face.abilities.filterMap fun
-      | .static_ none .self_ (.entersWithTurnBoostCounters kind) =>
-        some (kind, s.boostsThisTurn.count controller)
-      | _ => none).getD []
+  ((s.objectFace? id).map (faceEntryCounters s controller)).getD []
 
 /-- A moving object exposes its properties if it is public at either end (CR 3.0.7a). -/
 def publicDuringMove (src : Zone) (wasFaceDown faceDown : Bool) : Bool :=
@@ -116,7 +119,11 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
       let controller := match dst with
         | .player player .permanent => player
         | _ => o.owner
-      let entry := if dst.isArena then arenaEntryCounters s id controller else []
+      let invocation := (s.cardDefOf? id).filter (fun card => card.front.hasSubtype .invocation)
+      let back := if src == .stack && dst == .player controller .permanent then invocation.bind (·.back) else none
+      let entry := if dst.isArena then
+          (back.map (faceEntryCounters s controller)).getD (arenaEntryCounters s id controller)
+        else []
       let aim := o.counterCount .aim
       -- A face-up layer keeps its counters when it becomes an arena object (CR 3.0.9).
       let inherited : List (CounterKind × Nat) :=
@@ -128,7 +135,11 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         else []
       let counters := inherited ++ entry
       let reset := o.resetOnZoneChange ⟨s.nextTimestamp⟩ faceDown
-      let o' := { reset with controller }.withEntryCounters counters
+      let revertInvocation := !dst.isArena && dst != .stack && invocation.isSome
+      let o' := { reset with
+        controller
+        faceState := if back.isSome then .back else if revertInvocation then .front else reset.faceState
+        life := if back.isSome || revertInvocation then none else reset.life }.withEntryCounters counters
       let banishedThisTurn := match dst with
         | .player player .banished =>
           if o.kind.isCard then

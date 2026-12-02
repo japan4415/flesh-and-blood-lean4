@@ -1399,7 +1399,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               let isPerm :=
                 match s1.cardDefOf? layerId with
                 | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
-                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally
+                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
+                    c.front.hasSubtype .ash || c.front.hasSubtype .invocation
                 | none => false
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard
@@ -1433,7 +1434,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                 obtain ⟨mt, mn, mr⟩ := moveObj_turn_tournament_result hm
                 let isPermanent := match s1.cardDefOf? layerId with
                   | some card => card.front.hasSubtype .aura || card.front.hasSubtype .item ||
-                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally
+                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally ||
+                      card.front.hasSubtype .ash || card.front.hasSubtype .invocation
                   | none => false
                 let payCrank := isPermanent && info.crankOnEntry
                 obtain ⟨ct, cn, cr⟩ := settleCardCrank_ttr res.1 info.controller res.2 payCrank

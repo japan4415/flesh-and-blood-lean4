@@ -3192,33 +3192,70 @@ def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Op
       if card.isEquipment && s.canEquipInWeaponZone p card then some hands
       else none
 
-/-- Find face-up token materials controlled by the player and matching the transform instruction. -/
-def tokenTransformationChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
+/-- Match public materials controlled by the resolver, including physical cards and tokens. -/
+def transformationChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
   (permanentDestructionChoices s player filter).filter fun id =>
-    (s.obj? id).any fun object =>
-      match object.kind with
+    (s.obj? id).any fun object => object.kind.isCard || match object.kind with
       | .token _ => true
       | _ => false
 
-/-- Create the destination token and store the material written underneath it (CR 8.5.36c). -/
-def performTokenTransformation (s : GameState) (player : PlayerId) (id : ObjId)
-    (filter : CardFilter) (result : CardId) : Option (GameState × ObjId × Nat) :=
-  let material := (s.obj? id).bind fun object =>
+/-- Add the token part of the transformation's material to the new top-card. -/
+def retainTransformationTokens (material target : Object) : Object :=
+  let tokens := match material.kind with
+    | .token card => card :: material.tokenMaterials
+    | _ => material.tokenMaterials
+  { target with tokenMaterials := tokens ++ target.tokenMaterials }
+
+/-- Put the chosen material and its underlying sub-cards under the new permanent. -/
+def attachTransformationMaterial (s : GameState) (material host : ObjId) :
+    Option (GameState × List Event) :=
+  match s.obj? material, s.locate material with
+  | some object, some origin =>
+    let installed := updateSingleObject s host (retainTransformationTokens object)
     match object.kind with
-    | .token materialId => some (materialId :: object.tokenMaterials)
-    | _ => none
-  let total := tokenCreationCount s player result 1 (some player)
-  match material with
-  | none => none
-  | some materials =>
-    if total == 0 || !(tokenTransformationChoices s player filter).contains id then none
-    else
-      let entry := { enteringToken s player result false with tokenMaterials := materials }
-      match addObject s (.player player .permanent) entry with
+    | .token _ =>
+      let children := (physicalSubcards installed).filter fun id =>
+        (installed.obj? id).any (·.subCardOf == some material)
+      some (removeNonPhysObj (rehostSubcards installed children host) material, [.transformedToken material host])
+    | _ =>
+      if !object.kind.isCard then none else
+      let destination := Zone.player object.owner .subcards
+      match moveObj installed material destination .top false with
       | none => none
-      | some (added, permanent) =>
-        let attached := removeNonPhysObj added id
-        some (createTokens attached player result (total - 1), permanent, total)
+      | some (moved, subcard) =>
+        some (rehostSubcards moved (evoSubcardIds moved material subcard) host,
+          [.moved material subcard origin destination])
+  | _, _ => none
+
+/-- Transform the selected material into a token, retaining it underneath the new permanent. -/
+def performTokenTransformation (s : GameState) (player : PlayerId) (id : ObjId)
+    (filter : CardFilter) (result : CardId) : Option (GameState × ObjId × Nat × List Event) :=
+  let total := tokenCreationCount s player result 1 (some player)
+  if total == 0 || !(transformationChoices s player filter).contains id then none else
+  match addObject s (.player player .permanent) (enteringToken s player result false) with
+  | none => none
+  | some (entered, host) =>
+    match attachTransformationMaterial entered id host with
+    | none => none
+    | some (attached, events) =>
+      some (createTokens attached player result (total - 1), host, total, events)
+
+/-- Resolve an invocation using its own physical card as the transformed permanent. -/
+def performInvocationTransformation (s : GameState) (player : PlayerId) (invocation material : ObjId)
+    (filter : CardFilter) : Option (GameState × List Event) :=
+  match s.cardDefOf? invocation with
+  | none => none
+  | some card =>
+    if s.locate invocation != some .stack || !card.front.hasSubtype .invocation ||
+        card.back.isNone || !(transformationChoices s player filter).contains material then none else
+    let destination := Zone.player player .permanent
+    match moveObj s invocation destination .top false with
+    | none => none
+    | some (entered, host) =>
+      match attachTransformationMaterial entered material host with
+      | none => none
+      | some (attached, events) =>
+        some (attached, events ++ [.moved invocation host .stack destination])
 
 private theorem addObject_transformationFields {s s' : GameState} {zone : Zone} {object : Object}
     {id : ObjId} (h : addObject s zone object = some (s', id)) :
@@ -3230,9 +3267,54 @@ private theorem addObject_transformationFields {s s' : GameState} {zone : Zone} 
     exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   · cases h
 
+private theorem attachTransformationMaterial_inv {s s' : GameState} {material host : ObjId}
+    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : attachTransformationMaterial s material host = some (s', events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold attachTransformationMaterial at h
+  split at h
+  · rename_i object origin hObject hOrigin
+    let retain := retainTransformationTokens object
+    let installed := updateSingleObject s host retain
+    have hw := updateSingleObject_wf hwf host retain
+    have ho := updateSingleObject_ownerOk hok host (f := retain) (fun _ => rfl)
+    have hp := updateSingleObject_physIds s host (f := retain) (fun _ => rfl)
+    have hmeta := updateSingleObject_meta s host retain
+    dsimp only at h
+    split at h
+    · have hs := congrArg Prod.fst (Option.some.inj h)
+      dsimp only at hs
+      subst s'
+      let children := (physicalSubcards installed).filter fun id =>
+        (installed.obj? id).any (·.subCardOf == some material)
+      let rehosted := rehostSubcards installed children host
+      have hroots := rehostSubcards_inv children host hw ho
+      have hm := removeNonPhysObj_meta rehosted material
+      exact ⟨removeNonPhysObj_wf hroots.1 material, removeNonPhysObj_ownerOk hroots.2.1 material,
+        (removeNonPhysObj_physIds hroots.1 material).trans (List.Perm.of_eq (hroots.2.2.1.trans hp)),
+        hm.1.trans (hroots.2.2.2.1.trans hmeta.1), hm.2.trans (hroots.2.2.2.2.trans hmeta.2)⟩
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · rename_i moved subcard hm
+          have hs := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at hs
+          subst s'
+          have movedMeta := moveObj_config_rollback hm
+          have hroots := rehostSubcards_inv (evoSubcardIds moved material subcard) host
+            (moveObj_wf hw hm) (moveObj_ownerOk hw ho hm)
+          exact ⟨hroots.1, hroots.2.1,
+            (List.Perm.of_eq hroots.2.2.1).trans ((moveObj_physIds hw hm).trans (List.Perm.of_eq hp)),
+            hroots.2.2.2.1.trans (movedMeta.1.trans hmeta.1),
+            hroots.2.2.2.2.trans (movedMeta.2.trans hmeta.2)⟩
+  · cases h
+
 private theorem performTokenTransformation_inv {s s' : GameState} {player : PlayerId} {id newId : ObjId}
-    {filter : CardFilter} {result : CardId} {count : Nat} (hwf : s.WF) (hok : s.OwnerOk)
-    (h : performTokenTransformation s player id filter result = some (s', newId, count)) :
+    {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk)
+    (h : performTokenTransformation s player id filter result = some (s', newId, count, events)) :
     s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
       s'.config = s.config ∧ s'.playRollback = s.playRollback := by
   unfold performTokenTransformation at h
@@ -3241,27 +3323,52 @@ private theorem performTokenTransformation_inv {s s' : GameState} {player : Play
   · cases h
   · split at h
     · cases h
-    · split at h
+    · rename_i added host hadd
+      split at h
       · cases h
-      · rename_i added permanent hadd
+      · rename_i attached es ha
         have hstate := congrArg Prod.fst (Option.some.inj h)
         dsimp only at hstate
         subst s'
         let total := tokenCreationCount s player result 1 (some player)
-        have hw := addObject_wf hwf hadd
-        have ho := addObject_ownerOk hwf hok hadd
         have hp := addObject_physIds hwf
           (by exact enteringToken_nonphysical s player result false) hadd
-        let attached := removeNonPhysObj added id
-        have hw' := removeNonPhysObj_wf hw id
-        have ho' := removeNonPhysObj_ownerOk ho id
-        have hp' := removeNonPhysObj_physIds hw id
         have fields := addObject_transformationFields hadd
-        have removed := removeNonPhysObj_meta added id
+        have hAttach := attachTransformationMaterial_inv (addObject_wf hwf hadd)
+          (addObject_ownerOk hwf hok hadd) ha
         have created := createTokens_meta player result (total - 1) attached
-        exact ⟨createTokens_wf player result _ hw', createTokens_ownerOk player result _ hw' ho',
-          (createTokens_physIds player result _ hw').trans (hp'.trans hp),
-          created.1.trans (removed.1.trans fields.1), created.2.trans (removed.2.trans fields.2.1)⟩
+        exact ⟨createTokens_wf player result _ hAttach.1,
+          createTokens_ownerOk player result _ hAttach.1 hAttach.2.1,
+          (createTokens_physIds player result _ hAttach.1).trans (hAttach.2.2.1.trans hp),
+          created.1.trans (hAttach.2.2.2.1.trans fields.1),
+          created.2.trans (hAttach.2.2.2.2.trans fields.2.1)⟩
+
+private theorem performInvocationTransformation_inv {s s' : GameState} {player : PlayerId}
+    {invocation material : ObjId} {filter : CardFilter} {events : List Event}
+    (hwf : s.WF) (hok : s.OwnerOk)
+    (h : performInvocationTransformation s player invocation material filter = some (s', events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+      s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold performInvocationTransformation at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · dsimp only at h
+      split at h
+      · cases h
+      · rename_i entered host hm
+        split at h
+        · cases h
+        · rename_i attached es ha
+          have hs := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at hs
+          subst s'
+          have hMove := moveObj_config_rollback hm
+          have hAttach := attachTransformationMaterial_inv (moveObj_wf hwf hm)
+            (moveObj_ownerOk hwf hok hm) ha
+          exact ⟨hAttach.1, hAttach.2.1, hAttach.2.2.1.trans (moveObj_physIds hwf hm),
+            hAttach.2.2.2.1.trans hMove.1, hAttach.2.2.2.2.trans hMove.2⟩
 
 /-- Whether a layer is eligible to have Go Again under active player restrictions (CR 8.3.5). -/
 def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
@@ -4526,20 +4633,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let (created, events) := createCards ready ctrl recipient src card destination copies
       (created, events, [])
     else (s, [], [])
-  | .transformTokens filter result count =>
+  | .transform (.chooseTokens filter result count) =>
     if count == 0 then (s, [], []) else
-      let candidates := tokenTransformationChoices s ctrl filter
-      let modes := candidates.map fun id => Effect.prim (.transformSelectedToken filter result id (count - 1))
+      let candidates := transformationChoices s ctrl filter
+      let modes := candidates.map fun id => Effect.prim (.transform (.selectedToken filter result id (count - 1)))
       if modes.isEmpty then (s, [], []) else
         (s, [], [.chooseModal ctrl src false env (.nop :: modes) none])
-  | .transformSelectedToken filter result id remaining =>
+  | .transform (.selectedToken filter result id remaining) =>
     match performTokenTransformation s ctrl id filter result with
     | none => (s, [], [])
-    | some (changed, top, amount) =>
+    | some (changed, _, amount, events) =>
       let created := List.replicate amount (Event.tokenCreated ctrl ctrl result)
       let next := if remaining == 0 then []
         else [Frame.run ctrl src false env [.prim (.transformTokens filter result remaining)]]
-      (changed, created ++ [.transformedToken id top], next)
+      (changed, created ++ events, next)
+  | .transform (.invocation filter target) =>
+    match evalObjRef src target with
+    | none => (s, [], [])
+    | some material =>
+      match performInvocationTransformation s ctrl src material filter with
+      | some (entered, events) => (entered, events, [])
+      | none => (s, [], [])
   | .copyFirstDestroyedDiseasesThisTurn =>
     (registerDelayedEffect s ctrl src (.firstDiseaseDestructionThisTurn s.turn) .nop, [], [])
   | .createToken pref tokId n counters =>
@@ -6485,19 +6599,33 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | transformTokens _ _ _ =>
-    unfold execPrim
-    dsimp only
-    split <;> first | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩ |
-      (split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩)
-  | transformSelectedToken filter result id remaining =>
-    unfold execPrim
-    dsimp only
-    cases chosen : performTokenTransformation s ctrl id filter result with
-    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | some outcome =>
-      obtain ⟨state, top, count⟩ := outcome
-      exact performTokenTransformation_inv hwf hok chosen
+  | transform effect =>
+    cases effect with
+    | chooseTokens _ _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> first | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩ |
+        (split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩)
+    | selectedToken filter result id remaining =>
+      unfold execPrim
+      dsimp only
+      cases chosen : performTokenTransformation s ctrl id filter result with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some outcome =>
+        obtain ⟨state, top, count, events⟩ := outcome
+        exact performTokenTransformation_inv hwf hok chosen
+    | invocation filter target =>
+      unfold execPrim
+      dsimp only
+      cases evalObjRef src target with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some material =>
+        dsimp only
+        cases chosen : performInvocationTransformation s ctrl src material filter with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some outcome =>
+          obtain ⟨state, events⟩ := outcome
+          exact performInvocationTransformation_inv hwf hok chosen
   | createToken pref token requested counters =>
     let recipient := evalPlayerRef s ctrl pref
     let count := tokenCreationCount s recipient token requested (some ctrl)
@@ -7261,9 +7389,55 @@ theorem execPrim_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Pla
     (execPrim s ctrl src env p).1.playRollback = s.playRollback :=
   ⟨(execPrim_inv hwf hok ctrl src env p).2.2.2.1, (execPrim_inv hwf hok ctrl src env p).2.2.2.2⟩
 
+private theorem updateTransformationObject_ttr (s : GameState) (id : ObjId) (f : Object → Object) :
+    let s' := updateSingleObject s id f
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  dsimp only
+  unfold updateSingleObject
+  cases s.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
+
+private theorem attachTransformationMaterial_ttr {s s' : GameState} {material host : ObjId}
+    {events : List Event}
+    (h : attachTransformationMaterial s material host = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold attachTransformationMaterial at h
+  split at h
+  · rename_i object origin hObject hOrigin
+    let retain := retainTransformationTokens object
+    let installed := updateSingleObject s host retain
+    have ⟨ht, hm, hr⟩ := updateTransformationObject_ttr s host retain
+    dsimp only at h
+    split at h
+    · have hs := congrArg Prod.fst (Option.some.inj h)
+      dsimp only at hs
+      subst s'
+      let children := (physicalSubcards installed).filter fun id =>
+        (installed.obj? id).any (·.subCardOf == some material)
+      let rehosted := rehostSubcards installed children host
+      have ⟨ht', hm', hr'⟩ := rehostSubcards_ttr installed children host
+      have removed : (removeNonPhysObj rehosted material).turn = rehosted.turn ∧
+          (removeNonPhysObj rehosted material).tournament = rehosted.tournament ∧
+          (removeNonPhysObj rehosted material).result = rehosted.result := by
+        unfold removeNonPhysObj
+        split <;> first | exact ⟨rfl, rfl, rfl⟩ | (split <;> exact ⟨rfl, rfl, rfl⟩)
+      exact ⟨removed.1.trans (ht'.trans ht), removed.2.1.trans (hm'.trans hm),
+        removed.2.2.trans (hr'.trans hr)⟩
+    · split at h
+      · cases h
+      · split at h
+        · cases h
+        · rename_i moved subcard hmove
+          have hs := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at hs
+          subst s'
+          have ⟨ht₁, hm₁, hr₁⟩ := moveObj_ttr_core hmove
+          have ⟨ht₂, hm₂, hr₂⟩ := rehostSubcards_ttr moved (evoSubcardIds moved material subcard) host
+          exact ⟨ht₂.trans (ht₁.trans ht), hm₂.trans (hm₁.trans hm), hr₂.trans (hr₁.trans hr)⟩
+  · cases h
+
 private theorem performTokenTransformation_ttr {s s' : GameState} {player : PlayerId} {id newId : ObjId}
-    {filter : CardFilter} {result : CardId} {count : Nat}
-    (h : performTokenTransformation s player id filter result = some (s', newId, count)) :
+    {filter : CardFilter} {result : CardId} {count : Nat} {events : List Event}
+    (h : performTokenTransformation s player id filter result = some (s', newId, count, events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold performTokenTransformation at h
   dsimp only at h
@@ -7271,26 +7445,43 @@ private theorem performTokenTransformation_ttr {s s' : GameState} {player : Play
   · cases h
   · split at h
     · cases h
-    · split at h
+    · rename_i added host hadd
+      split at h
       · cases h
-      · rename_i added permanent hadd
-        have hstate := congrArg Prod.fst (Option.some.inj h)
-        dsimp only at hstate
+      · rename_i attached es ha
+        have hs := congrArg Prod.fst (Option.some.inj h)
+        dsimp only at hs
         subst s'
         let total := tokenCreationCount s player result 1 (some player)
-        have hAdd := (addObject_transformationFields hadd).2.2
-        let attached := removeNonPhysObj added id
-        have removed : attached.turn = added.turn ∧ attached.tournament = added.tournament ∧
-            attached.result = added.result := by
-          dsimp only [attached]
-          unfold removeNonPhysObj
-          split <;> first | exact ⟨rfl, rfl, rfl⟩ | (split <;> exact ⟨rfl, rfl, rfl⟩)
-        have created := createTokens_ttr player result (total - 1) attached
-        exact ⟨created.1.trans (removed.1.trans hAdd.1),
-          created.2.1.trans (removed.2.1.trans hAdd.2.1),
-          created.2.2.trans (removed.2.2.trans hAdd.2.2)⟩
+        have ⟨ht₁, hm₁, hr₁⟩ := (addObject_transformationFields hadd).2.2
+        have ⟨ht₂, hm₂, hr₂⟩ := attachTransformationMaterial_ttr ha
+        have ⟨ht₃, hm₃, hr₃⟩ := createTokens_ttr player result (total - 1) attached
+        exact ⟨ht₃.trans (ht₂.trans ht₁), hm₃.trans (hm₂.trans hm₁), hr₃.trans (hr₂.trans hr₁)⟩
 
-set_option maxHeartbeats 450000 in
+private theorem performInvocationTransformation_ttr {s s' : GameState} {player : PlayerId}
+    {invocation material : ObjId} {filter : CardFilter} {events : List Event}
+    (h : performInvocationTransformation s player invocation material filter = some (s', events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold performInvocationTransformation at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · dsimp only at h
+      split at h
+      · cases h
+      · rename_i entered host hmove
+        split at h
+        · cases h
+        · rename_i attached es ha
+          have hs := congrArg Prod.fst (Option.some.inj h)
+          dsimp only at hs
+          subst s'
+          have ⟨ht, hm, hr⟩ := moveObj_ttr_core hmove
+          have ⟨ht', hm', hr'⟩ := attachTransformationMaterial_ttr ha
+          exact ⟨ht'.trans ht, hm'.trans hm, hr'.trans hr⟩
+
+set_option maxHeartbeats 600000 in
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -7510,19 +7701,34 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨ht'.trans ht, hc'.trans hc, fun noneResult => (hr'.trans hr).symm.trans noneResult⟩
     · exact ⟨rfl, rfl, id⟩
   | copyFirstDestroyedDiseasesThisTurn => exact ⟨rfl, rfl, id⟩
-  | transformTokens _ _ _ =>
-    unfold execPrim
-    dsimp only
-    split <;> first | exact ⟨rfl, rfl, id⟩ | (split <;> exact ⟨rfl, rfl, id⟩)
-  | transformSelectedToken filter result id remaining =>
-    unfold execPrim
-    dsimp only
-    cases chosen : performTokenTransformation s ctrl id filter result with
-    | none => exact ⟨rfl, rfl, fun h => h⟩
-    | some outcome =>
-      obtain ⟨state, top, count⟩ := outcome
-      obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
-      exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
+  | transform effect =>
+    cases effect with
+    | chooseTokens _ _ _ =>
+      unfold execPrim
+      dsimp only
+      split <;> first | exact ⟨rfl, rfl, id⟩ | (split <;> exact ⟨rfl, rfl, id⟩)
+    | selectedToken filter result id remaining =>
+      unfold execPrim
+      dsimp only
+      cases chosen : performTokenTransformation s ctrl id filter result with
+      | none => exact ⟨rfl, rfl, fun h => h⟩
+      | some outcome =>
+        obtain ⟨state, top, count, events⟩ := outcome
+        obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
+        exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
+    | invocation filter target =>
+      unfold execPrim
+      dsimp only
+      cases evalObjRef src target with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some material =>
+        dsimp only
+        cases chosen : performInvocationTransformation s ctrl src material filter with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some outcome =>
+          obtain ⟨state, events⟩ := outcome
+          obtain ⟨ht, htn, hr⟩ := performInvocationTransformation_ttr chosen
+          exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
   | createToken pref token requested counters =>
     let recipient := evalPlayerRef s ctrl pref
     let count := tokenCreationCount s recipient token requested (some ctrl)

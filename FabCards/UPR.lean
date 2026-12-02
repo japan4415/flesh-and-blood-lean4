@@ -533,9 +533,32 @@ def UPR_043 : CardDef :=
   { WTR.draftCard UPR_043_meta [
     .static_ none .self_ (.materialKeyword .phantasm) ] with status := .full }
 
-/-- Transform up to the printed number of Ash tokens into Aether Ashwings. -/
+/-- Transform up to the printed number of Ash permanents into Aether Ashwings. -/
 def transformAsh (amount : Nat) : Effect :=
-  .prim (.transformTokens { types := [.token], subtypes := [.ash] } UPR_042.id amount)
+  .prim (.transformTokens { subtypes := [.ash] } UPR_042.id amount)
+
+/-- Invoke a Dragon by selecting an Ash to use as the material for its back face. -/
+def invokeDragon (base : CardDef) (abilities : List Ability) : CardDef :=
+  let ash : CardFilter := { subtypes := [.ash] }
+  { base with
+    front := { base.front with
+      keywords := (.goAgain :: base.front.keywords).eraseDups
+      playEffect := some {
+        targets := [{ kind := .permanent .controller, filter := ash }]
+        body := .prim (.transform (.invocation ash (.slot 0))) } }
+    back := base.back.map (fun face => { face with abilities }) }
+
+/-- Invoke Ouvia, whose Dragon can transform another Ash at entry and at turn start. -/
+def UPR_014_R : CardDef :=
+  { invokeDragon UPR_014_R_meta [
+      .triggered .onEnterArena false none none { body := transformAsh 1 },
+      .triggered .onStartOfTurn false none none { body := transformAsh 1 } ] with status := .full }
+
+/-- Invoke Vynserakai, whose Dragon deals additional arcane damage when it hits a hero. -/
+def UPR_016_R : CardDef :=
+  { invokeDragon UPR_016_R_meta [
+      .triggered .onHitHero false none none {
+        body := .prim (.dealDamage .arcane .defendingHero (.const 3)) } ] with status := .full }
 
 /-- An attack converts a selected Ash on the printed trigger. -/
 def transformAshOnAttack (base : CardDef) (trigger : Trigger) (createsAsh : Bool) : CardDef :=
@@ -871,7 +894,7 @@ def overrides : List CardDef :=
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003,
+  UPR_001, UPR_002, UPR_003, UPR_014_R, UPR_016_R,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,
