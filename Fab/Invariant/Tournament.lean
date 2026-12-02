@@ -1779,9 +1779,11 @@ private theorem finishBanishPlayPayment_ttr (s : GameState) (p : PlayerId)
     split
     · unfold rollbackPlay
       cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
-    · let recorded := recordBanishPayment paid p payment.layer events (!s.handBanishAlternativeForPlay payment.layer)
-      let queued := queueRuleEventTriggers recorded events (before := some s)
-      obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded events (before := some s)
+    · let recorded := recordBanishPayment paid p payment.layer events
+        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap
+      let marked := markScrapPayments payment.scrap p events
+      let queued := queueRuleEventTriggers recorded marked (before := some s)
+      obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields recorded marked (before := some s)
       obtain ⟨pt, ptn, pr⟩ := finishPaidPlay_ttr queued p payment.layer payment.fromArsenal payment.modeIndex rest
       exact ⟨pt.trans (ht.trans hinv.1), ptn.trans (htn.trans hinv.2.1), pr.trans (hr.trans hinv.2.2)⟩
 

@@ -1590,6 +1590,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       chargedCards := attackInfo.chargedCards
       runeGated := attackInfo.runeGated
       additionalCostPaid := attackInfo.additionalCostPaid
+      cardsScrapped := attackInfo.cardsScrapped
       fusedTalents := attackInfo.fusedTalents
       chargedColor := attackInfo.chargedColor
       powerBonus := attackInfo.attackPowerBonus

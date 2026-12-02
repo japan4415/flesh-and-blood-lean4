@@ -149,6 +149,8 @@ structure LayerInfo where
   permanentCost : Option (List ObjId) := none
   /-- Whether the optional additional cost has actually been paid (CR 5.1.9). -/
   additionalCostPaid : Bool := false
+  /-- Number of Scrap costs actually paid for this play. -/
+  cardsScrapped : Nat := 0
   /-- An optional reveal cost the player chose while announcing this layer. -/
   optionalRevealCost : Option CardFilter := none
   /-- Total-power reveal declared as an additional cost to play this layer. -/
@@ -1420,6 +1422,14 @@ def additionalCostPaidForCard (s : GameState) (id : ObjId) : Bool :=
   | some info => info.additionalCostPaid
   | none => s.combat.any fun chain =>
     chain.links.any (fun link => link.attack == some id && link.additionalCostPaid)
+
+/-- Read the Scrap payments from the original layer or the attack it became. -/
+def cardsScrappedForPlay (s : GameState) (id : ObjId) : Nat :=
+  match s.layerMeta.get? id.n with
+  | some info => info.cardsScrapped
+  | none =>
+    let linked := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
+    (linked.map (·.cardsScrapped)).getD 0
 
 /-- The current defending hero has played a defense reaction card on this chain link. -/
 def defenseReactionPlayedOnLink (s : GameState) : Bool :=

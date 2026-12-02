@@ -290,7 +290,7 @@ structure SelectionContinuation where
   otherwise : Effect
 deriving DecidableEq, Repr
 
-/-- Play awaiting a mandatory payment of chosen cards from a specified zone. -/
+/-- Play awaiting a banishment payment with a bounded number of selected cards. -/
 structure BanishPlaySelection where
   /-- The paid-for card layer. -/
   layer : ObjId
@@ -304,6 +304,8 @@ structure BanishPlaySelection where
   maximum : Nat
   /-- Zone from which to banish the selected cards. -/
   source : ZoneKind
+  /-- Whether the selected cards pay printed Scrap costs. -/
+  scrap : Bool := false
 deriving DecidableEq, Repr
 
 /-- Whether the chosen number of cards satisfies the declared banishment payment. -/

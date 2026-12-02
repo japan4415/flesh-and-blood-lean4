@@ -3548,6 +3548,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
         (fun info => info.payAdditionalResources || info.additionalCostPaid ||
           info.variableResources.isSome || (revealedHandCost && info.optionalRevealCost.isSome))
+      cardsScrapped := ((s.layerMeta.get? layerId.n).map (·.cardsScrapped)).getD 0
       fusedTalents := singleFusion.map (· :: []) |>.getD
         (((s.layerMeta.get? layerId.n).map (·.fusedTalents)).getD [])
       chargedColor := (s.layerMeta.get? layerId.n).bind (·.chargedColor)
@@ -4612,9 +4613,16 @@ def powerRevealPaymentFrame? (s : GameState) (p : PlayerId) (layer : ObjId) (fro
         shuffleAfter := false, searchesDeck := false, powerReveal := some payment }
     some (.chooseShuffleCards p candidates.length candidates [] false (some selection))
 
-/-- Open a required banishment selection after paying the asset portion of the cost. -/
+/-- Available cards for this banishment payment, with the printed Scrap restriction when applicable. -/
+def banishPaymentCandidates (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : List ObjId :=
+  let cards := s.zone (.player p payment.source)
+  if !payment.scrap then cards else cards.filter fun id =>
+    (s.obj? id).any (fun card => !card.faceDown && card.kind.isCard) &&
+      (s.characteristics id).any (fun chars => chars.types.contains .equipment || chars.subtypes.contains .item)
+
+/-- Open a banishment selection after paying the asset portion of the cost. -/
 def banishPaymentFrame? (s : GameState) (p : PlayerId) (payment : BanishPlaySelection) : Option Frame :=
-  let candidates := s.zone (.player p payment.source)
+  let candidates := banishPaymentCandidates s p payment
   if payment.minimum ≤ candidates.length then
     let selection : DeckSearchChoice :=
       { destination := .player p .banished, reveal := false, mayFail := false,
@@ -4630,18 +4638,24 @@ def cardSelectionPayment? (s : GameState) (p : PlayerId) (layer : ObjId) (fromAr
   else if let some (filter, minimum) := s.optionalPowerRevealForPlay layer then
     some (powerRevealPaymentFrame? s p layer fromArsenal modeIndex filter minimum)
   else if s.handBanishAlternativeForPlay layer then
-    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand⟩)
+    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, 1, (s.zone (.player p .hand)).length, .hand, false⟩)
   else if let some (fromSoul, minimum, maximum) := (s.cardDefOf? layer).bind selectedBanishPlayCost? then
     let source := if fromSoul then ZoneKind.soul else .graveyard
     let maximum := maximum.getD (s.zone (.player p source)).length
-    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, minimum, maximum, source⟩)
+    some (banishPaymentFrame? s p ⟨layer, fromArsenal, modeIndex, minimum, maximum, source, false⟩)
   else if (s.cardDefOf? layer).any hasRepeatableChargeCost && !(s.zone (.player p .hand)).isEmpty then
     let hand := s.zone (.player p .hand)
     let choice : DeckSearchChoice :=
       { destination := .player p .soul, reveal := false, mayFail := true
         shuffleAfter := false, searchesDeck := false, chargePayment := some (layer, fromArsenal, modeIndex) }
     some (some (.chooseShuffleCards p hand.length hand [] false (some choice)))
-  else none
+  else
+    let count := ((s.objectFace? layer).map (·.keywords.count .scrap)).getD 0
+    let payment : BanishPlaySelection := {
+      layer, fromArsenal, modeIndex, minimum := 0, maximum := count, source := .graveyard, scrap := true }
+    let candidates := banishPaymentCandidates s p payment
+    if count == 0 || candidates.isEmpty then none else
+      some (banishPaymentFrame? s p { payment with maximum := min count candidates.length })
 
 /-- Reveal the selected cards and finish the paid layer without moving those cards (CR 8.3.17a). -/
 def finishFusionPayment (s : GameState) (p : PlayerId) (fusion : FusionSelection)
@@ -4676,24 +4690,37 @@ def reserveActivationCostCards (s : GameState) (p : PlayerId) (layer : ObjId) (c
 
 /-- Record the public face of each card actually banished to pay this layer's cost. -/
 def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event)
-    (additional : Bool := true) : GameState :=
+    (additional : Bool := true) (scrap : Bool := false) : GameState :=
   let faces := events.filterMap fun
     | .banished _ id false _ => s.objectFace? id
     | _ => none
   let info := s.layerMeta.getD layerId.n { controller := p }
-  let recorded := { info with effectCostBanished := faces, additionalCostPaid := info.additionalCostPaid || additional }
+  let paidExtra := additional && (!scrap || !faces.isEmpty)
+  let recorded := { info with
+    effectCostBanished := faces
+    additionalCostPaid := info.additionalCostPaid || paidExtra
+    cardsScrapped := if scrap then faces.length else info.cardsScrapped }
   { s with layerMeta := s.layerMeta.insert layerId.n recorded }
+
+/-- Add one Scrap event for each card actually banished to pay that keyword. -/
+def markScrapPayments (scrap : Bool) (player : PlayerId) (events : List Event) : List Event :=
+  if !scrap then events else
+    events ++ events.filterMap fun
+      | .banished _ card _ _ => some (.scrapped player card)
+      | _ => none
 
 /-- Banish the selected cards before announcing the play and queuing its triggers. -/
 def finishBanishPlayPayment (s : GameState) (p : PlayerId) (payment : BanishPlaySelection)
     (selected : List ObjId) (rest : List Frame) : GameState × List Event :=
-  if !selected.all (s.zone (.player p payment.source)).contains then (rollbackPlay s rest, []) else
+  if !selected.all (banishPaymentCandidates s p payment).contains then (rollbackPlay s rest, []) else
     let (paid, events) := banishManyObjs s p false selected.reverse
     let count := events.countP fun | .banished _ _ _ _ => true | _ => false
     if count != selected.length || !payment.accepts count then (rollbackPlay s rest, []) else
-      let recorded := recordBanishPayment paid p payment.layer events (!s.handBanishAlternativeForPlay payment.layer)
-      let queued := queueRuleEventTriggers recorded events (before := some s)
-      (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, events)
+      let recorded := recordBanishPayment paid p payment.layer events
+        (!s.handBanishAlternativeForPlay payment.layer) payment.scrap
+      let marked := markScrapPayments payment.scrap p events
+      let queued := queueRuleEventTriggers recorded marked (before := some s)
+      (finishPaidPlay queued p payment.layer payment.fromArsenal payment.modeIndex rest, marked)
 
 /-- Record each completed Charge and its public card face on the paid layer. -/
 def recordRepeatedCharge (s : GameState) (p : PlayerId) (layer : ObjId) (charged : List ObjId) : GameState :=
