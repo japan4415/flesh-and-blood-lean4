@@ -1088,6 +1088,7 @@ private theorem HiddenEquiv.controlledPermanentCount_eq {p : PlayerId} {s1 s2 : 
   have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   simp only [controlledPermanentCount, h.playerCount, hzone, hobj, h.characteristics_eq]
 
+set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : availableActivations s1 p = availableActivations s2 p := by
   have hz := h.arenaZones_eq
@@ -1264,7 +1265,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     unfold activationPlan?
     rw [hz]
     simp only [List.find?_cons, hh, hbanished, hfind]
-    rw [ho, h.isFrozen_eq id, h.characteristics_eq, hoptions id, (h.cardDef_face id).2, hp, h.playerCount,
+    rw [ho, h.isFrozen_eq id, h.characteristics_eq, hoptions id, (h.cardDef_face id).2,
+      h.baseCardDef_eq id, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn,
       h.extraBowActivationsUsed, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
