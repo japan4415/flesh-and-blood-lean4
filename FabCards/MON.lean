@@ -63,6 +63,22 @@ def MON_035_Y : CardDef :=
     extraCosts := [{ cost := .chargeAnyNumber, optional := true }]
     body := .grant .chainAttacks (.addPower (.chargedForPlayCount light)) .thisCombatChain }) with status := .full }
 
+/-- Merciful Retribution observes arena destructions and puts the destroyed Light card into soul. -/
+def MON_012_Y : CardDef :=
+  { WTR.draftCard MON_012_Y_meta [
+    .triggered (.onControlledDestroyed [{ subtypes := [.aura] }, .attackAction]
+        (some { supertypes := [.talent .light] })) false none none {
+      targets := [{ kind := .hero }]
+      body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) } ] with status := .full }
+
+/-- Ode to Wrath rewards damage to opponents and gives Illusionist attack action cards Go Again. -/
+def MON_013_Y : CardDef :=
+  let attacks := { CardFilter.attackAction with supertypes := [.class_ .illusionist] }
+  { WTR.draftCard MON_013_Y_meta [
+    .triggered .onControlledSourceDamagesOpponent false none none {
+      body := .prim (.loseLife .defendingHero (.const 1)) },
+    .static_ none (.allAttacks attacks) (.grantKeyword .goAgain) ] with status := .full }
+
 /-- Create the printed number of Spectral Shields. -/
 def prismaticShield (card : CardDef) (count : Nat) : CardDef :=
   let effect : EffectDef := { body := .prim (.createToken .controller MON_104_meta.id count) }
@@ -651,12 +667,12 @@ def MON_062_Y : CardDef := { WTR.draftCard MON_062_Y_meta [] (some {
 
 /-- Soul Shield moves from the combat chain to its controller's Soul during the Close Step. -/
 def MON_063_Y : CardDef := { WTR.draftCard MON_063_Y_meta [
-    .triggered .onChainClose false none none { body := .prim (.putSelfIntoSoul false) }]
+    .triggered .onChainClose false none none { body := .prim (.putCardIntoSoul) }]
     with status := .full }
 
 /-- Soul Food puts itself and the cards currently in hand into Soul. -/
 def MON_064_Y : CardDef := { WTR.draftCard MON_064_Y_meta []
-    (some { body := .prim (.putSelfIntoSoul true) }) with status := .full }
+    (some { body := .prim (.putCardIntoSoul (includeHand := true)) }) with status := .full }
 
 /-- Tome of Divinity checks this turn's Soul entries when it resolves. -/
 def MON_065_Y : CardDef := { WTR.draftCard MON_065_Y_meta [] (some {
@@ -667,7 +683,7 @@ def MON_065_Y : CardDef := { WTR.draftCard MON_065_Y_meta [] (some {
 def invigoratingLight (base : CardDef) : CardDef :=
   let empty := Condition.zoneEmpty .controller .soul
   WTR.draftCard base [.triggered .onPlay false none (some empty) {
-    body := .onCombatClose (.prim (.putSelfIntoSoul false)) }]
+    body := .onCombatClose (.prim (.putCardIntoSoul)) }]
 
 /-- Invigorating Light, red. -/
 def MON_066_R : CardDef := { invigoratingLight MON_066_R_meta with status := .full }
@@ -1544,7 +1560,7 @@ def MON_218_B : CardDef := { WTR.draftCard MON_218_B_meta [] (some { body := .se
 /-- Rules-complete card definitions. -/
 def overrides : List CardDef :=
   [
-  MON_000, MON_001, MON_002, MON_029, MON_030, MON_033_Y, MON_035_Y,
+  MON_000, MON_001, MON_002, MON_012_Y, MON_013_Y, MON_029, MON_030, MON_033_Y, MON_035_Y,
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_011_Y, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_060, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
   MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,

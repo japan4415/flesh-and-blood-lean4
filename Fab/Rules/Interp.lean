@@ -911,9 +911,9 @@ private theorem untapOne_ttr (s : GameState) (player : PlayerId) (target : Optio
       cases s.objects[target.n]? <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
 
-/-- Turn banished cards face down without moving or changing their object identity. -/
+/-- Turn cards face down without moving them or changing their object identity. -/
 def concealCards (s : GameState) (ids : List ObjId) : GameState :=
-  ids.foldl (fun state id => updateSingleObject state id (fun obj => { obj with faceDown := true })) s
+  ids.foldl (fun state id => updateSingleObject state id Object.conceal) s
 
 /-- Concealing banished cards preserves the board's structural invariants and rollback data. -/
 theorem concealCards_inv (ids : List ObjId) {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
@@ -923,7 +923,7 @@ theorem concealCards_inv (ids : List ObjId) {s : GameState} (hwf : s.WF) (hok : 
   induction ids generalizing s with
   | nil => exact ⟨hwf, hok, rfl, rfl, rfl⟩
   | cons id rest ih =>
-    let hide (obj : Object) := { obj with faceDown := true }
+    let hide := Object.conceal
     have wf := updateSingleObject_wf hwf id hide
     have own := updateSingleObject_ownerOk hok id (f := hide) (fun _ => rfl)
     have ids := updateSingleObject_physIds s id (f := hide) (fun _ => rfl)
@@ -939,7 +939,7 @@ theorem concealCards_ttr (ids : List ObjId) (s : GameState) :
   induction ids generalizing s with
   | nil => exact ⟨rfl, rfl, rfl⟩
   | cons id rest ih =>
-    have h := ih (updateSingleObject s id (fun obj => { obj with faceDown := true }))
+    have h := ih (updateSingleObject s id Object.conceal)
     unfold concealCards
     simp only [List.foldl_cons]
     unfold updateSingleObject at h ⊢
@@ -3593,8 +3593,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [])
     else
       (s, [], [.chooseHandToDeck target dpos])
-  | .putSelfIntoSoul includeHand =>
-    let cards := if includeHand then src :: s.zone (.player ctrl .hand) else [src]
+  | .putCardIntoSoul card includeHand observed =>
+    let source := ((evalObjRef src card).filter fun id => (s.obj? id).any fun object =>
+      !object.faceDown && observed.all (· == object.concealments)).toList
+    let cards := if includeHand then source ++ s.zone (.player ctrl .hand) else source
     let (moved, events) := moveManyObjs s cards (.player ctrl .soul) .bottom false
     (moved, events, [])
   | .putHandOnTop pref count =>
@@ -4668,7 +4670,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.OwnerOk.congr hi.2.1 rfl rfl, hi.2.2.1, hi.2.2.2⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | putSelfIntoSoul _ => exact moveManyObjs_inv _ _ _ _ hwf hok
+  | putCardIntoSoul _ _ _ => exact moveManyObjs_inv _ _ _ _ hwf hok
   | loadEmptyArsenals => exact loadEmptyArsenals_inv (allPlayers s.playerCount) hwf hok
   | cycleArsenal pref subtype _ =>
     unfold execPrim
@@ -5367,8 +5369,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | putHandOnDeck _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-  | putSelfIntoSoul includeHand =>
-    let cards := if includeHand then src :: s.zone (.player ctrl .hand) else [src]
+  | putCardIntoSoul card includeHand observed =>
+    let source := ((evalObjRef src card).filter fun id => (s.obj? id).any fun object =>
+      !object.faceDown && observed.all (· == object.concealments)).toList
+    let cards := if includeHand then source ++ s.zone (.player ctrl .hand) else source
     obtain ⟨turn, tournament, result⟩ := moveManyObjs_ttr (.player ctrl .soul) .bottom false cards s
     exact ⟨turn, tournament, fun h => result ▸ h⟩
   | loadEmptyArsenals =>

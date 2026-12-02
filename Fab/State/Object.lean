@@ -68,8 +68,10 @@ structure Object where
   controller : PlayerId
   /-- Whether this permanent is tapped (CR 8.2). -/
   tapped : Bool := false
-  /-- Whether this object is currently face-down (Arsenal, Banished, or Cloaked equipment). -/
+  /-- Whether this object's face is currently down. -/
   faceDown : Bool := false
+  /-- Counts transitions to private since this object instance was created (CR 3.0.9). -/
+  concealments : Nat := 0
   /-- Active face for double-faced cards. -/
   faceState : FaceState := .front
   /-- Announced side or sides of a split card for this object instance (CR 9.2.3). -/
@@ -95,6 +97,7 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     controller := o.owner
     tapped := false
     faceDown := faceDown
+    concealments := 0
     splitPlay := none
     minusDefenseCounters := 0
     plusPowerCounters := 0
@@ -109,6 +112,10 @@ theorem Object.resetOnZoneChange_kind (o : Object) (ts : Timestamp) (fd : Bool) 
 /-- Resetting an object on zone change preserves its `owner`. -/
 theorem Object.resetOnZoneChange_owner (o : Object) (ts : Timestamp) (fd : Bool) :
     (o.resetOnZoneChange ts fd).owner = o.owner := rfl
+
+/-- Turn an object face down while preserving its identity and invalidating public references. -/
+def Object.conceal (o : Object) : Object :=
+  { o with faceDown := true, concealments := o.concealments + if o.faceDown then 0 else 1 }
 
 /-- Read counter count of kind `k` on object `o`. -/
 def Object.counterCount (o : Object) : CounterKind → Nat :=
