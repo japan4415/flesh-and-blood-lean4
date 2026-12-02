@@ -480,6 +480,8 @@ inductive EffectTarget where
   | nextAttackBy (p : PlayerId)
   /-- Additional resources for the specified player's next played or activated action. -/
   | nextActionBy (p : PlayerId)
+  /-- An effect waiting to modify the exact hero objects chosen at resolution. -/
+  | nextHeroEndPhase (player : PlayerId) (heroes : List ObjId)
   /-- Waits for the controller's next defending card and applies if it matches the filter. -/
   | nextDefend (filter : CardFilter)
   /-- An effect on one card that follows the card when it is played. -/
@@ -518,7 +520,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attacksTargetingHero _
-  | .allFaceUpArsenalAttacks _ | .chainAttacks
+  | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _
   | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power

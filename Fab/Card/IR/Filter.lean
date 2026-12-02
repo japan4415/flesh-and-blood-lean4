@@ -117,6 +117,8 @@ inductive Duration where
   | nextActionPhase
   /-- The action phase in which a previously scheduled restriction is active (CR 4.3, 4.4). -/
   | thisActionPhase
+  /-- Lasts during the affected player's next end phase (CR 4.4). -/
+  | nextEndPhase
   /-- Lasts until the start of the effect controller's next turn. -/
   | untilStartOfNextTurn
   /-- Lasts until the end of the affected player's next turn (Crush Confidence). -/

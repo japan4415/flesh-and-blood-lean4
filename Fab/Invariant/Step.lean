@@ -1442,7 +1442,7 @@ private theorem beginEndPhase_preserves {s : GameState} (hwf : s.WF) (hok : s.Ow
     (hrb : s.RollbackOk) (player : PlayerId) (rest : List Frame) (lifeLossEvents : List Event) :
     StepPreserves s (beginEndPhase s player rest lifeLossEvents) := by
   refine sameBoard_preserves (s' := beginEndPhase s player rest lifeLossEvents) hwf hok hrb ?_ ?_ ?_ ?_ ?_ <;>
-    simp only [beginEndPhase, GameState.expireEffects]
+    simp only [beginEndPhase, GameState.expireEffects, GameState.startEndPhaseEffects]
 
 /-- `gspRun` followed by setting `pending` preserves `StepPreserves`. -/
 theorem gspRun_pending_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)

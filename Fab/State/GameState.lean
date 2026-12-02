@@ -2100,6 +2100,15 @@ def startActionPhaseEffects (s : GameState) (p : PlayerId) : GameState :=
         { e with duration := .thisActionPhase }
       else e }
 
+/-- Start continuous effects scheduled for this hero's end phase before processing its events. -/
+def startEndPhaseEffects (s : GameState) (p : PlayerId) : GameState :=
+  { s with activeEffects := s.activeEffects.map fun effect =>
+      match effect.target with
+      | .nextHeroEndPhase player heroes =>
+        if player == p then { effect with duration := .thisTurn, target := .objects heroes }
+        else effect
+      | _ => effect }
+
 /-- Restoring a snapshot taken from `s` (when `s.playRollback = none`) returns the exact state `s`. -/
 theorem restore_snapshot {s : GameState} (h : s.playRollback = none) :
     s.restore s.snapshot = s := by

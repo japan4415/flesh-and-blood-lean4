@@ -711,6 +711,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       let printedTiming := c.front.instantTiming.any fun
         | .offTurn => s.active.any (· != p)
         | .afterOtherNonAttackAction tag => hasPlayedOtherNonAttackAction s p id tag
+        | .afterArcaneDamage => s.hasDealtArcaneDamage p false
         | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
         | .afterFusion => s.hasFusedThisTurn p
         | .afterCardEnteredSoul => s.cardsEnteredSoulThisTurn.contains p
@@ -2982,10 +2983,11 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }
       let wagerTriggers := if s.result.isNone then link.pendingWagers.map fun wager =>
-        let winner := if hit && link.attack == some wager.attack then wager.controller else wager.opposing
+        let (winner, other) := if hit && link.attack == some wager.attack then
+          (wager.controller, wager.opposing) else (wager.opposing, wager.controller)
         ({ id := 0, source := wager.source, sourceLki := wager.sourceLki,
            controller := wager.controller,
-           effect := .prim (.awardWager wager.attack winner wager.prize) : PendingTrigger }, false)
+           effect := .prim (.awardWager wager.attack winner other wager.prize) : PendingTrigger }, false)
         else []
       let suppressed := damagedLink.hitTriggersSuppressed
       let auraSuppression := hit && attackActionHitEffectsSuppressed withDamage
@@ -6030,7 +6032,7 @@ def pitchThresholdEndPhaseTriggers (s : GameState) : List (PendingTrigger × Boo
 /-- Stack installed and delayed end-phase triggers before the rest of the phase (CR 4.4.2). -/
 def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
     (lifeLossEvents : List Event := []) : GameState :=
-  let phaseState := { s.expireEffects .thisActionPhase with phase := .endPhase }
+  let phaseState := { (s.expireEffects .thisActionPhase).startEndPhaseEffects tp with phase := .endPhase }
   let lifeLoss := lifeLossEvents.flatMap fun
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | _ => []

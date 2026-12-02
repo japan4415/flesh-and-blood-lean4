@@ -486,6 +486,8 @@ inductive WagerPrize where
   | tokens (cards : List CardId)
   /-- Have the winner draw a card. -/
   | draw
+  /-- Have the winner draw a card, then the other hero discard a card of their choice. -/
+  | drawAndOtherDiscards
   /-- Have the winner lose the specified life. -/
   | loseLife (amount : Nat)
   /-- Have the winner discard a card they choose. -/
@@ -1068,7 +1070,7 @@ inductive Prim where
   /-- Create a wager attached to the specified attack before its damage is dealt. -/
   | wager (attack : ObjRef) (prize : WagerPrize)
   /-- Resolve a wager trigger and apply its prize to the determined winner. -/
-  | awardWager (attack : ObjId) (winner : PlayerId) (prize : WagerPrize)
+  | awardWager (attack : ObjId) (winner other : PlayerId) (prize : WagerPrize)
   /-- Banish the defender's deck cards equal to the actual damage fixed when the hit trigger queued. -/
   | banishTopDeckForAttackDamage
   /-- Banish the source attack and all defending cards on its hit link. -/
