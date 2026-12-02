@@ -3260,8 +3260,8 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
     | chanceEffect _ _ _ _ _ =>
-      cases actor <;> cases kind <;> try exact False.elim hlf
-      simp [hlf]
+      cases actor <;> cases kind <;> simp at hlf ⊢
+      exact hlf
     | chanceDie6 _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       exact hlf
