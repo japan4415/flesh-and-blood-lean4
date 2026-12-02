@@ -1,7 +1,9 @@
 module
 
+import FabCards.ELE
 import FabCards.IAR
 import FabTest.CruSimulationFixtures
+meta import FabCards.ELE
 meta import FabCards.IAR
 meta import FabTest.CruSimulationFixtures
 
@@ -12,15 +14,17 @@ open Fab FabTest.CruSimulationFixtures
 private def card := FabCards.IAR.IAR_164_R
 private def ordinary := FabCards.WTR.WTR_203_R
 private def reaction := FabCards.WTR.WTR_215_R
+private def horizon := FabCards.ELE.ELE_213
 
 private def board : GameState :=
   let s : GameState :=
-    { config := .ccDuel, cards := ⟨[card, ordinary, reaction]⟩, active := some payer,
+    { config := .ccDuel, cards := ⟨[card, ordinary, reaction, horizon]⟩, active := some payer,
       turn := 7, phase := .actionPhase, turnOrder := [payer, opponent], pending := [.priority payer 0] }
   ((s.setLife payer 26).setLife opponent 26).setPool payer { resources := 3, actionPoints := 2 }
 
 private def conquer (fromBanished : Bool) : Option Bool := do
-  let (s, first) ← placeCard board opponent .arsenal reaction
+  let (equipped, _) ← placeCard board opponent .head horizon
+  let (s, first) ← placeCard equipped opponent .arsenal reaction
   let (s, second) ← placeCard s opponent .arsenal ordinary
   let (s, response) ← placeInHand s opponent reaction
   let (s, source) ← placeCard s payer (if fromBanished then .banished else .hand) card
