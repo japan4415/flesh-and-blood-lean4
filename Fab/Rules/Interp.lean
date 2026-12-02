@@ -4378,11 +4378,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         bottomSelection := if putOnBottom then some (.moveToBottom 1) else none }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .recoverGraveyardCard filter mayDecline =>
+  | .recoverGraveyardCard filter mayDecline keywordOnRecovery =>
     let candidates := (s.zone (.player ctrl .graveyard)).filter (matchesPublicCombatCard s filter ·)
     let choice : DeckSearchChoice := {
       destination := .player ctrl .hand, reveal := false, mayFail := mayDecline,
-      shuffleAfter := false, searchesDeck := false }
+      shuffleAfter := false, searchesDeck := false,
+      keywordOnHandMove := keywordOnRecovery.map (src, ·) }
     (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
   | .putDeclaredGraveyardOnDeckTop filter =>
     let graveyard := s.zone (.player ctrl .graveyard)
@@ -5601,7 +5602,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6392,7 +6393,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
-  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _

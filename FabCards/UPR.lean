@@ -588,12 +588,15 @@ def UPR_055_Y : CardDef :=
 def UPR_056_B : CardDef :=
   { draconicHit UPR_056_B_meta (.banishHandAttackForPlay draconicLinkCount (.power 1)) with status := .full }
 
+/-- Phoenix Flame's name, including other printings of the same card. -/
+def phoenixFlame : CardFilter := { nameIn := ["Phoenix Flame"] }
+
 /-- Rise from the Ashes prepares a matching attack and optionally recovers a Phoenix Flame. -/
 def riseFromAshes (base : CardDef) (amount : Int) : CardDef :=
   let attack := { CardFilter.attackAction with anySupertypes := [.talent .draconic, .class_ .ninja] }
   WTR.draftCard base [] (some { body := .seqL [
     .grant (.nextCardPlayed attack) (.addPower (.const amount)) .thisTurn,
-    .prim (.recoverGraveyardCard { nameIn := ["Phoenix Flame"] } true)] })
+    .prim (.recoverGraveyardCard phoenixFlame true)] })
 
 /-- Rise from the Ashes, red. -/
 def UPR_057_R : CardDef := { riseFromAshes UPR_057_R_meta 3 with status := .full }
@@ -628,6 +631,39 @@ def UPR_082_Y : CardDef :=
 def UPR_083_B : CardDef :=
   { draconicHit UPR_083_B_meta (.banishHandAttackForPlay draconicLinkCount (.keyword .goAgain)) with status := .full }
 
+/-- Heat Wave strengthens every Phoenix Flame its controller controls this turn. -/
+def UPR_047 : CardDef :=
+  { WTR.draftCard UPR_047_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .grant (.allMatching .controller phoenixFlame) (.addPower (.const 1)) .thisTurn }]
+    with status := .full }
+
+/-- Flamescale Furnace pays according to the red cards actually in pitch at resolution. -/
+def UPR_084 : CardDef :=
+  { WTR.draftCard UPR_084_meta [.activated .instant true { resources := 1 } []
+      (some (.playedColorThisTurn .red)) false {
+    body := .prim (.gainResource .controller (.zoneCountPlus .controller .pitch { color := some .red } 0)) }]
+    with status := .full }
+
+/-- Flameborn Retribution can recover a Phoenix Flame after its controller took damage. -/
+def UPR_095_R : CardDef :=
+  { WTR.draftCard UPR_095_R_meta [.triggered .onDefend false none (some .tookDamageThisTurn) {
+    body := .prim (.recoverGraveyardCard phoenixFlame true) }] with status := .full }
+
+/-- Flamecall Awakening optionally searches for Phoenix Flame after another red card. -/
+def UPR_096_R : CardDef :=
+  { WTR.draftCard UPR_096_R_meta [.triggered .onAttack false none (some (.playedOtherColorThisTurn .red)) {
+    body := .may (.prim (.searchDeck .controller phoenixFlame (some 1) .hand true none)) .nop }]
+    with status := .full }
+
+/-- Inflame optionally recovers Phoenix Flame after another red card. -/
+def UPR_097_R : CardDef :=
+  { WTR.draftCard UPR_097_R_meta [.triggered .onAttack false none (some (.playedOtherColorThisTurn .red)) {
+    body := .prim (.recoverGraveyardCard phoenixFlame true) }] with status := .full }
+
+/-- Stoke the Flames gets Go Again only after its hit effect returns a Phoenix Flame. -/
+def UPR_100_R : CardDef :=
+  { draconicHit UPR_100_R_meta (.recoverGraveyardCard phoenixFlame true (some .goAgain)) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
@@ -637,6 +673,7 @@ def overrides : List CardDef :=
   UPR_039_R, UPR_040_Y, UPR_041_B,
   UPR_051_R, UPR_052_Y, UPR_053_B, UPR_054_R, UPR_055_Y, UPR_056_B, UPR_057_R, UPR_058_Y, UPR_059_B,
   UPR_075_R, UPR_076_Y, UPR_077_B, UPR_081_R, UPR_082_Y, UPR_083_B,
+  UPR_047, UPR_084, UPR_095_R, UPR_096_R, UPR_097_R, UPR_100_R,
   UPR_085, UPR_167, UPR_162_R, UPR_163_Y, UPR_164_B, UPR_197_R, UPR_198_Y, UPR_199_B,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,

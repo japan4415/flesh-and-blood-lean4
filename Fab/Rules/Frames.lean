@@ -4881,6 +4881,12 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
         { id := timestamp, source, controller := p, target := .playTrackedCard id
           op := modifier, duration := .thisTurn, timestamp := ⟨timestamp⟩ }
   let continuation := search.bind (·.banishContinuation)
+  let recovered := events.any fun
+    | .moved _ _ (.player _ .graveyard) (.player owner .hand) => owner == p
+    | _ => false
+  let recoveryReward := if !recovered then [] else
+    (search.bind (·.keywordOnHandMove)).toList.map fun (source, keyword) =>
+      Frame.run p source false [] [.grant .self_ (.grantKeyword keyword) .thisChainLink]
   let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
     let face := entered.objectFace? id
     let branch := if face.any (cardFaceMatches plan.classify) then plan.ifMatches else plan.otherwise
@@ -4931,7 +4937,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     combat
     attackCardDefendersThisTurn := actionDefenders
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
-      afterBanish ++ pairDamage ++
+      afterBanish ++ pairDamage ++ recoveryReward ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }

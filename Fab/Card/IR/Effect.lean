@@ -796,6 +796,7 @@ inductive Prim where
       (mayDecline : Bool := true)
   /-- Choose one matching card from the controller's graveyard and return it to their hand. -/
   | recoverGraveyardCard (filter : CardFilter) (mayDecline : Bool)
+      (keywordOnRecovery : Option KeywordInst := none)
   /-- Each other living hero puts a matching graveyard card on the bottom of their deck. -/
   | bottomGraveyardCardForEachOtherHero (filter : CardFilter)
   /-- Order live targets of this play on top of the controller's deck. -/
