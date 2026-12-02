@@ -3758,6 +3758,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
     createTokenBatch s src ctrl target tokId n
+  | .createTokenForDefendingCards token =>
+    let frames := (s.combat.bind CombatChain.activeLink?).toList.filterMap fun link =>
+      if link.targetsHero then
+        let count := (currentDefendingCards s (some link.linkId)).length
+        some (Frame.run ctrl src false [] [.prim (.createToken (.seated link.defender) token count)])
+      else none
+    (s, [], frames)
   | .createTokenForLifeDifference token multiplier =>
     let amounts := (rotateTurnOrderFrom s.turnOrder ctrl).filterMap fun player =>
       if player != ctrl && s.lifeOf player > 0 && s.lifeOf ctrl < s.lifeOf player then
@@ -4983,7 +4990,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | finishDraw request =>
     exact finishDrawEffect_inv ctrl src request hwf hok
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
-  | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
+  | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
@@ -5820,7 +5827,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
-  | createTokenForChosenOpponent _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
+  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected =>
     unfold execPrim

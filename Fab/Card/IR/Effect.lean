@@ -721,6 +721,8 @@ inductive Prim where
       (destination : CreatedCardDestination)
   /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
+  /-- Create one token under the defending hero's control per live defender on this link. -/
+  | createTokenForDefendingCards (tokenId : CardId)
   /-- Create tokens proportional to the controller's life gap with a higher-life opponent. -/
   | createTokenForLifeDifference (tokenId : CardId) (multiplier : Nat)
   /-- Create one token per damage actually dealt by the attack that queued this hit trigger. -/

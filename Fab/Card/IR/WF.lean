@@ -184,6 +184,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .permitBanishedAction target | .banishCardToPlay target => target.wfBool numSlots env
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .createTokenForDefendingCards _ => true
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
   | .banishGraveyardToPlayAsInstant _ => true
   | .loadArrowWithBonus _ => true
