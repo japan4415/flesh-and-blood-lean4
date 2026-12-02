@@ -519,10 +519,17 @@ def PEN_213_R : CardDef :=
       .decompose (.prim (.createToken .controller ELE.ELE_109.id 1)),
       .prim (.createToken .controller ARC.ARC_112.id 3) ] }) with status := .full }
 
+/-- Sowing Thorns gains life before optionally decomposing and searching below the total gained. -/
+def PEN_214_R : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura], supertypes := [.talent .earth] }
+  let search := Effect.prim (.searchDeckToTop .controller aura (some (.lifeGainedThisTurn .controller)) true)
+  { WTR.draftCard PEN_214_R_meta [] (some { body := .seqL [
+      .prim (.gainLife .controller (.const 1)), .decompose (.may search .nop) ] }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_018, PEN_096, PEN_213_R,
+  PEN_018, PEN_096, PEN_213_R, PEN_214_R,
   PEN_066_B, PEN_106,
   PEN_108,
   PEN_147_R, PEN_148_Y, PEN_149_B,

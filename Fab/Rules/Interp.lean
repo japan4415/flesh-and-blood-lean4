@@ -361,6 +361,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
   | .controlsOtherPermanent filter => s.visibleControlledPermanentCount ctrl filter (some src) > 0
+  | .publicBanishedSupertypeCountGe supertype minimum =>
+    let count := (s.zone (.player ctrl .banished)).countP fun id =>
+      (s.obj? id).any (fun object => object.kind.isCard && !object.faceDown) &&
+        (s.characteristics id).any (·.supertypes.contains supertype)
+    minimum ≤ count
   | .zoneCountGe p zr f n =>
     let target := evalPlayerRef s ctrl p
     n ≤ countMatchingInZone s target zr f
@@ -3468,6 +3473,22 @@ def arsenalCardChoice (s : GameState) (ctrl target : PlayerId) (src : ObjId)
   | [only] => [.run ctrl src false env [only]]
   | _ => [.chooseModal ctrl src false env options]
 
+/-- Obtain one private choice per eligible hero before applying any of those movements (CR 1.8.6a). -/
+def heldBottomBatchFrames (s : GameState) (batch : HeldBottomBatch) : List Frame :=
+  let origin := if batch.fromArsenal then ZoneKind.arsenal else .hand
+  let eligible := batch.remaining.dropWhile fun hero => s.lifeOf hero ≤ 0 || (s.zone (.player hero origin)).isEmpty
+  match eligible with
+  | [] =>
+    if batch.selected.isEmpty then [] else
+      [.run batch.controller batch.source false [] [.prim (.bottomChosenHeldCards batch.selected.reverse)]]
+  | hero :: later =>
+    let choice : DeckSearchChoice :=
+      { destination := .player hero .deck, reveal := false, mayFail := false,
+        shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
+        bottomSelection := some (.moveToBottom 1),
+        heldBottomBatch := some { batch with remaining := later } }
+    [.chooseShuffleCards hero 1 (s.zone (.player hero origin)) [] false (some choice)]
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4464,15 +4485,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           if shuffleAfter then [.chanceShuffle (.player target .deck)] else []
         else [.chooseShuffleCards target limit matching [] false (some choice)]
       (s, [], follow)
-  | .searchDeckToTop pref filter bound =>
+  | .searchDeckToTop pref filter bound strict =>
     let player := evalPlayerRef s ctrl pref
     let deck := Zone.player player .deck
-    let filter := match bound with
-      | none => filter
-      | some maximum =>
-        let cap := clampNonNeg (evalNumExpr s ctrl env maximum (some src))
-        { filter with maxCost := some (min (filter.maxCost.getD cap) cap) }
-    let candidates := (s.zone deck).filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+    let cap := bound.map fun maximum =>
+      let numeric := evalNumExpr s ctrl env maximum (some src)
+      if strict then numeric - 1 else Int.ofNat (clampNonNeg numeric)
+    let candidates := (s.zone deck).filter fun id =>
+      (s.objectFace? id).any fun face =>
+        cardFaceMatches filter face &&
+          cap.all (fun maximum => face.cost.any fun cost => Int.ofNat cost.resources ≤ maximum)
     let choice : DeckSearchChoice :=
       { destination := deck, reveal := true, mayFail := true, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
@@ -4814,6 +4836,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (deckBottomOrder (s.zone deck) ids), [], [])
     else (s, [], [])
+  | .eachHeroBottomsCard fromArsenal =>
+    let batch : HeldBottomBatch :=
+      { controller := ctrl, source := src, fromArsenal, remaining := rotateTurnOrderFrom s.turnOrder ctrl }
+    (s, [], heldBottomBatchFrames s batch)
+  | .bottomChosenHeldCards cards =>
+    let (moved, events) := moveManyObjs s cards (.player ctrl .deck) .bottom true
+    (moved, events, [])
   | .putHeldCardsOnDeckBottom pref includeHand =>
     let player := evalPlayerRef s ctrl pref
     let hand := if includeHand then s.zone (.player player .hand) else []
@@ -5771,7 +5800,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
+  | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
@@ -5783,7 +5812,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _ | destroyOneArsenal _
-  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
+  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -5955,6 +5984,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact moveManyObjs_inv (.player target .deck) .top true (s.zone (.player target .hand)) hwf hok
   | shuffleOwnedCardsOnChain _ | putPitchOnTop | shuffleHandAndArsenalThenDraw =>
     exact moveManyObjs_inv (.player ctrl .deck) .top true _ hwf hok
+  | bottomChosenHeldCards cards =>
+    exact moveManyObjs_inv (.player ctrl .deck) .bottom true cards hwf hok
   | banishTopDeck _ _ fd =>
     exact banishManyObjs_inv ctrl fd _ hwf hok
   | banishFromGraveyard pref f n =>
@@ -6541,7 +6572,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some _ => exact ⟨rfl, rfl, id⟩
   | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ | loadArrowWithBonus _ =>
     exact ⟨rfl, rfl, id⟩
-  | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
+  | searchDeckToTop _ _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨rfl, rfl, id⟩
   | revealTopToHandIf pref filter _ =>
@@ -6584,7 +6615,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | destroyFrozenArsenal _
   | banishOneArsenal _ | destroyOneArsenal _
   | putDeclaredGraveyardOnDeckTop _
-  | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
+  | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩
@@ -6681,6 +6712,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split <;> exact ⟨turn, tournament, fun hn => result ▸ hn⟩
+  | bottomChosenHeldCards cards =>
+    have h := moveManyObjs_ttr (.player ctrl .deck) .bottom true cards s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | shuffleOwnedCardsOnChain filter =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (ownedCombatCardsMatching s ctrl filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩

@@ -487,6 +487,8 @@ inductive Condition where
   | heroInGame (player : PlayerRef)
   /-- Player `p` has at least `n` cards matching `f` in zone `z` (Anothos, Kodachi, Blessing). -/
   | zoneCountGe (p : PlayerRef) (z : ZoneRef) (f : CardFilter) (n : Nat)
+  /-- The controller has at least this many public cards of the specified supertype banished. -/
+  | publicBanishedSupertypeCountGe (supertype : Supertype) (minimum : Nat)
   /-- Player `p`'s zone `z` is empty (Last Ditch Effort, Nature's Path Pilgrimage). -/
   | zoneEmpty (p : PlayerRef) (z : ZoneRef)
   /-- The first hero has fewer cards in hand than the second hero. -/

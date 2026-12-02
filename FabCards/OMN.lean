@@ -563,9 +563,24 @@ def OMN_087_R : CardDef :=
     targets := [{ kind := .aura .defendingHero }]
     body := .prim (.destroy (.slot 0)) }] with status := .full }
 
+/-- Create one Ponder for each hero after gathering their private hand selections. -/
+def clearConscience (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none { body := .seqL [
+    .prim (.eachHeroBottomsCard false), .prim (.eachHeroCreatesToken DYN.DYN_244.id) ] }]
+
+/-- Clear Conscience, red. -/
+def OMN_041_R : CardDef := { clearConscience OMN_041_R_meta with status := .full }
+
+/-- Clear Conscience, yellow. -/
+def OMN_042_Y : CardDef := { clearConscience OMN_042_Y_meta with status := .full }
+
+/-- Clear Conscience, blue. -/
+def OMN_043_B : CardDef := { clearConscience OMN_043_B_meta with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_041_R, OMN_042_Y, OMN_043_B,
   OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,
   OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
   OMN_158_B,

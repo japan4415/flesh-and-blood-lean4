@@ -825,6 +825,7 @@ inductive Prim where
       (exactCost : Option NumExpr := none) (maxCost : Option NumExpr := none)
   /-- Search for one matching card, optionally bounded by resource cost, and put it on top after shuffling. -/
   | searchDeckToTop (p : PlayerRef) (f : CardFilter) (maxCost : Option NumExpr := none)
+      (strictMaximum : Bool := false)
   /-- Place a selected object still in its player's deck at the top. -/
   | putChosenDeckCardOnTop (p : PlayerRef) (id : ObjId)
   /-- Put a matching card from the player's graveyard at an end of their deck. -/
@@ -1024,6 +1025,10 @@ inductive Prim where
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
   | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false)
+  /-- Each hero chooses one card in their specified zone. After all choose, put them on deck bottom. -/
+  | eachHeroBottomsCard (fromArsenal : Bool := false)
+  /-- Commit the private choices of an effect affecting all heroes' hands or arsenals. -/
+  | bottomChosenHeldCards (cards : List ObjId)
   /-- Sample the indicated hand's cards and order the sample on the bottom of its deck. -/
   | putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : Bool := false)
   /-- Create one copy of each differently named controlled token with the given subtype. -/
