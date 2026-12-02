@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,045 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,037 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -13,7 +13,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `EVR_002_R` | EVR002 | Swing Big | `todo` |
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
 | `EVR_019` | EVR019 | Valda Brightaxe | `todo` |
 | `EVR_020` | EVR020 | Earthlore Bounty | `todo` |
@@ -23,11 +22,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_035_B` | EVR035 | Steadfast | `todo` |
 | `EVR_037` | EVR037 | Mask of the Pouncing Lynx | `todo` |
 | `EVR_038_Y` | EVR038 | Break Tide | `todo` |
-| `EVR_039_Y` | EVR039 | Spring Tidings | `todo` |
 | `EVR_040_B` | EVR040 | Winds of Eternity | `todo` |
-| `EVR_041_R` | EVR041 | Hundred Winds | `todo` |
-| `EVR_042_Y` | EVR042 | Hundred Winds | `todo` |
-| `EVR_043_B` | EVR043 | Hundred Winds | `todo` |
 | `EVR_047_R` | EVR047 | Twin Twisters | `todo` |
 | `EVR_048_Y` | EVR048 | Twin Twisters | `todo` |
 | `EVR_049_B` | EVR049 | Twin Twisters | `todo` |
@@ -59,9 +54,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_141_B` | EVR141 | Haze Bending | `todo` |
 | `EVR_142_B` | EVR142 | Passing Mirage | `todo` |
 | `EVR_143_B` | EVR143 | Pierce Reality | `todo` |
-| `EVR_144_R` | EVR144 | Coalescence Mirage | `todo` |
-| `EVR_145_Y` | EVR145 | Coalescence Mirage | `todo` |
-| `EVR_146_B` | EVR146 | Coalescence Mirage | `todo` |
 | `EVR_156_R` | EVR156 | Bingo | `todo` |
 | `EVR_158_B` | EVR158 | Cash Out | `todo` |
 | `EVR_159_R` | EVR159 | Knick Knack Bric-a-brac | `todo` |

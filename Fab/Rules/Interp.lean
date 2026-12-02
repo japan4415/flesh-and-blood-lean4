@@ -127,6 +127,15 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .opposingHeroCount =>
     s.turnOrder.countP (fun player => player != ctrl && s.lifeOf player > 0)
   | .chainLinksWithSupertype supertype => Int.ofNat (s.controlledChainLinkCount ctrl supertype)
+  | .otherMatchingChainCards filter =>
+    Int.ofNat ((s.zone .combatChain).countP fun id =>
+      some id != source && (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) &&
+        match s.objectFace? id, s.characteristics id with
+        | some face, some chars => chars.controller == ctrl && cardFaceMatches filter
+          { face with name := chars.name, types := chars.types, subtypes := chars.subtypes,
+                      supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
+                      keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
+        | _, _ => false)
   | .controlledCardsNamed name =>
     let sources := (((activationArenaZones s).flatMap s.zone) ++ s.zone .stack).eraseDups
     Int.ofNat (sources.countP fun id =>

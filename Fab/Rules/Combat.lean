@@ -311,9 +311,9 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
           if link.pitchedForPlay.any (cardFaceMatches filter) then total + adjust amount else total
         | .static_ (some (.defendedByMatching filter)) .self_ (.addPower (.const amount)) =>
           if linkDefendedByMatching s link filter then total + adjust amount else total
-        | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower (.const amount)) =>
+        | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower amount) =>
           if (s.combat.bind (·.prevLinkOf? source)).any (fun link => link.attackLki.name == name) then
-            total + adjust amount else total
+            total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total
         | _ => total) 0
 
 /-- Apply granted power effects that are conditional on infection of this link's defending hero. -/
