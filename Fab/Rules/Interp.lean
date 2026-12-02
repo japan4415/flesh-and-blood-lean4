@@ -497,6 +497,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains ctrl
   | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
+  | .defendedByDefenseAtLeast _ _ => false
   | .targetAttackDefendedBy filter =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       declaredAttackStillMatches s src link && linkDefendedByMatching s link filter
@@ -5050,13 +5051,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let damage := Effect.prim (.dealDamage .generic (.seated controller) (.const 2))
       some (if 2 ≤ object.counterCount .steam then [clear, damage] else [clear])
     (s, [], next.toList.map (Frame.run ctrl src false env))
-  | .choosePermanentCounterRemoval player kind =>
+  | .choosePermanentCounterRemoval player kind filter maximum optional =>
     let target := evalPlayerRef s ctrl player
-    let candidates := (destructionCandidates s .any).filter fun id =>
-      (s.characteristics id).any (·.controller == target) &&
-        (s.obj? id).any (fun object => 0 < object.counterCount kind)
+    let candidates := (destructionCandidates s filter).filter fun id =>
+      (s.characteristics id).any (fun card =>
+        card.controller == target && maximum.all (fun cap => card.baseDefense.any (fun base => base ≤ cap))) &&
+      (s.obj? id).any (fun object => 0 < object.counterCount kind)
     let options := candidates.map fun id => Effect.prim (.removeCounter (.declared id) kind (.const 1))
-    (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false env (options ++ [.nop])])
+    (s, [], if options.isEmpty then [] else
+      [.chooseModal ctrl src false env (if optional then options ++ [.nop] else options)])
   | .removeAllCounters oref k =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -7102,7 +7105,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     dsimp only
     split <;> exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
@@ -7992,7 +7995,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putPitchOnTop =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨rfl, rfl, id⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
@@ -8243,7 +8246,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         match scope with
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
         | _ => none
-      | .addDefense d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
+      | .addDefense d | .addDefenseOnNextDefend d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .setBaseDefense value => some (.setBaseDefense value)
       | .addIntellect d => some (.addIntellect d)
       | .setBaseIntellect value => some (.setBaseIntellect (evalNumExpr s ctrl env value (some src)))
@@ -8428,7 +8431,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
               (s.locate id == some (.player ctrl .arsenal) && (s.obj? id).any (!·.faceDown)) then
             .playTrackedCard id
           else .obj id
-        | .obj (.declared id), .addDefense _
+        | .obj (.declared id), .addDefense _ =>
+          if (match mod with | .addDefenseOnNextDefend _ => true | _ => false) then .nextDefendObject id
+          else if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantAttackAbility _ => .obj id

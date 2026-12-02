@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,337 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,328 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -109,15 +109,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
 | `DYN_028_B` | DYN028 | Buckle | `todo` |
 | `DYN_029_B` | DYN029 | Never Yield | `todo` |
-| `DYN_030_R` | DYN030 | Shield Bash | `todo` |
-| `DYN_031_Y` | DYN031 | Shield Bash | `todo` |
-| `DYN_032_B` | DYN032 | Shield Bash | `todo` |
-| `DYN_039_R` | DYN039 | Reinforce Steel | `todo` |
-| `DYN_040_Y` | DYN040 | Reinforce Steel | `todo` |
-| `DYN_041_B` | DYN041 | Reinforce Steel | `todo` |
-| `DYN_042_R` | DYN042 | Withstand | `todo` |
-| `DYN_043_Y` | DYN043 | Withstand | `todo` |
-| `DYN_044_B` | DYN044 | Withstand | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
 | `DYN_071_R` | DYN071 | Cleave | `todo` |

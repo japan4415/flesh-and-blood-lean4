@@ -1455,13 +1455,15 @@ def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInf
 def nextDefendGroupEffects (s : GameState) (player : PlayerId) (defenders : List ObjId)
     (effects : List ContinuousEffect) : List ContinuousEffect :=
   effects.map fun effect =>
-    match effect.target with
-    | .nextDefendGroup affected filter =>
-      if affected != player || effect.waitsForNextTurn then effect else
-      let matching := defenders.filter fun id => matchesPublicCombatCard s filter id (includeTokens := true)
-      if matching.isEmpty then effect else
-        { effect with target := .objects matching, duration := .thisCombatChain }
-    | _ => effect
+    if effect.waitsForNextTurn then effect else
+    let matching := match effect.target with
+      | .nextDefendGroup affected filter =>
+        if affected != player then [] else
+          defenders.filter (matchesPublicCombatCard s filter · (includeTokens := true))
+      | .nextDefendObject id => defenders.filter (· == id)
+      | _ => []
+    if matching.isEmpty then effect else
+      { effect with target := .objects matching, duration := .thisCombatChain }
 
 /-- Apply a next-defender effect to the first defending card, in declaration order (CR 7.3.2c). -/
 def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer : Option ObjId := none) :
@@ -6433,14 +6435,19 @@ def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) :
   let chain := queued.combat.getD { step := .attack, links := [] }
   ({ queued with combat := some chain, pending := .combatStep .close layer :: rest }, cleared.2)
 
-/-- Bind a power comparison to the current attack at the moment its effect resolves. -/
-def resolveAttackPowerTest (s : GameState) (source : ObjId) : List Effect → List Effect
+/-- Evaluate conditions that depend on the active link's computed attack or defense. -/
+def resolveCombatEffectConditions (s : GameState) (source : ObjId) : List Effect → List Effect
   | .ifThen .sourceAttackAboveDoubleBase yes no :: more =>
     let qualifies := (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.attack.any (s.zone .combatChain).contains &&
         (link.attack == some source || link.attackSource == some source) &&
         ((link.attackSource.or link.attack).bind s.characteristics).any fun chars =>
           chars.basePower.any fun base => Int.ofNat (linkAttackPower s link) > 2 * base
+    .ifThen (if qualifies then .always else .not_ .always) yes no :: more
+  | .ifThen (.defendedByDefenseAtLeast filter minimum) yes no :: more =>
+    let qualifies := (s.combat.bind CombatChain.activeLink?).any fun link =>
+      link.defending.any fun id => matchesPublicCombatCard s filter id (includeTokens := true) &&
+        decide (Int.ofNat minimum ≤ cardDefenseOnLink s link id)
     .ifThen (if qualifies then .always else .not_ .always) yes no :: more
   | .prim (.revealDeckTop (.compareAttackPower player bonus none)) :: more =>
     let link := (s.combat.bind CombatChain.activeLink?).filter fun link =>
@@ -6451,7 +6458,7 @@ def resolveAttackPowerTest (s : GameState) (source : ObjId) : List Effect → Li
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
-  let ran := interpRunStep s ctrl src fromArsenal env (resolveAttackPowerTest s src todo) rest
+  let ran := interpRunStep s ctrl src fromArsenal env (resolveCombatEffectConditions s src todo) rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
