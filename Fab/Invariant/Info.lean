@@ -239,6 +239,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
   /-- The same players have attacked with weapons this turn. -/
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
+  /-- The number and subtypes of weapon attacks are public. -/
   weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
@@ -668,7 +669,8 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have happlies (base : DerivedChars) :
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
-      simp only [GameState.conditionalSelfStaticApplies, hcontrolled, h.controlledChainLinkCount_eq,
+      simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
+        hcontrolled, h.controlledChainLinkCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,
