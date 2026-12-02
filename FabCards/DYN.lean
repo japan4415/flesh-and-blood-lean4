@@ -884,6 +884,56 @@ def DYN_169_Y : CardDef := { pointTheTip DYN_169_Y_meta 2 with status := .full }
 /-- Point the Tip, blue. -/
 def DYN_170_B : CardDef := { pointTheTip DYN_170_B_meta 1 with status := .full }
 
+/-- Guardian off-hands shared by Shield Bash, Reinforce Steel, and Withstand. -/
+def guardianOffhand : CardFilter :=
+  { supertypes := [.class_ .guardian], types := [.equipment], subtypes := [.offHand] }
+
+/-- Shield Bash deals damage unless the attacker discards, while a defending shield qualifies. -/
+def shieldBash (card : CardDef) : CardDef :=
+  let damage := Effect.prim (.dealDamage .generic .attackingHero (.const 1))
+  let discard := Effect.discardChosen .attackingHero .any .any .nop damage
+  let unlessDiscard := Effect.ifThen (.zoneEmpty .attackingHero .hand) damage
+    (.chooseOneL [damage, discard] .attackingHero)
+  WTR.draftCard card [] (some { body := .ifThen (.defendedByDefenseAtLeast guardianOffhand 1) unlessDiscard .nop })
+
+/-- Shield Bash, red. -/
+def DYN_030_R : CardDef := { shieldBash DYN_030_R_meta with status := .full }
+
+/-- Shield Bash, yellow. -/
+def DYN_031_Y : CardDef := { shieldBash DYN_031_Y_meta with status := .full }
+
+/-- Shield Bash, blue. -/
+def DYN_032_B : CardDef := { shieldBash DYN_032_B_meta with status := .full }
+
+/-- Reinforce Steel removes a counter from a suitable Guardian off-hand that its controller controls. -/
+def reinforceSteel (card : CardDef) (maximum : Int) : CardDef :=
+  WTR.draftCard card [] (some { body := .prim (.choosePermanentCounterRemoval .controller
+    .minusOneDefense guardianOffhand (some maximum) false) })
+
+/-- Reinforce Steel, red. -/
+def DYN_039_R : CardDef := { reinforceSteel DYN_039_R_meta 3 with status := .full }
+
+/-- Reinforce Steel, yellow. -/
+def DYN_040_Y : CardDef := { reinforceSteel DYN_040_Y_meta 2 with status := .full }
+
+/-- Reinforce Steel, blue. -/
+def DYN_041_B : CardDef := { reinforceSteel DYN_041_B_meta 1 with status := .full }
+
+/-- Withstand marks a chosen Guardian off-hand for its next defense this turn. -/
+def withstand (card : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard card [] (some {
+    targets := [{ kind := .anyEquipment, filter := guardianOffhand }]
+    body := .grant (.obj (.slot 0)) (.addDefenseOnNextDefend (.const power)) .thisTurn })
+
+/-- Withstand, red. -/
+def DYN_042_R : CardDef := { withstand DYN_042_R_meta 6 with status := .full }
+
+/-- Withstand, yellow. -/
+def DYN_043_Y : CardDef := { withstand DYN_043_Y_meta 5 with status := .full }
+
+/-- Withstand, blue. -/
+def DYN_044_B : CardDef := { withstand DYN_044_B_meta 4 with status := .full }
+
 /-- Rok cannot be activated with a card in hand, and its attack damage is unpreventable. -/
 def DYN_005 : CardDef :=
   { WTR.draftCard DYN_005_meta [
@@ -963,7 +1013,9 @@ def DYN_193 : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_005, DYN_045, DYN_067, DYN_068,
+  DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
+  DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
+  DYN_045, DYN_067, DYN_068,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_151, DYN_152, DYN_153_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,

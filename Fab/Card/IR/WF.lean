@@ -276,7 +276,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true
   | .removeAllCounters o _ | .removeSteamCountersAndDamage o => o.wfBool numSlots env
   | .chooseSteamCounterRemoval p => p.wfBool numSlots
-  | .choosePermanentCounterRemoval p _ | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
+  | .choosePermanentCounterRemoval p _ _ _ _ | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
   | .preventNextDamage p n _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .shieldDamageFromChosenSource p amount _ selected => p.wfBool numSlots && 0 < amount && selected.isNone
   | .preventDamageOnce p n _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
@@ -369,7 +369,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantAllyAttack _ _ | .materialKeyword _ => true
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX
-  | .addDefense d => d.wfBool numSlots env hasX
+  | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX
   | .setBaseDefense _ => true
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true

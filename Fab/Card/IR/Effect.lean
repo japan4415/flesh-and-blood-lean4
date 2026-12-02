@@ -1102,6 +1102,7 @@ inductive Prim where
   | removeSteamCountersAndDamage (target : ObjRef)
   /-- The effect controller may remove one counter from a permanent controlled by this player. -/
   | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
+      (filter : CardFilter := .any) (maximumBaseDefense : Option Int := none) (optional : Bool := true)
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
   | preventNextDamage (p : PlayerRef) (n : NumExpr) (dur : Duration)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
@@ -1469,6 +1470,8 @@ inductive ContinuousMod where
   | addPower (delta : NumExpr)
   /-- Modify defense `{d}` by `delta`. -/
   | addDefense (delta : NumExpr)
+  /-- The specified permanent gets this defense bonus when it next defends this turn. -/
+  | addDefenseOnNextDefend (delta : NumExpr)
   /-- Set base defense, before defense counters and modifiers (CR 6.3.2g). -/
   | setBaseDefense (value : Int)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
@@ -1780,8 +1783,8 @@ where
     if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
   | .shuffleHandThenDrawFewer (.ownerOfSlot index) reduction =>
     if index == slot then some (.shuffleHandThenDrawFewer (.seated hero) reduction) else none
-  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind =>
-    if index == slot then some (.choosePermanentCounterRemoval (.seated hero) kind) else none
+  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind filter maximum optional =>
+    if index == slot then some (.choosePermanentCounterRemoval (.seated hero) kind filter maximum optional) else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
   | .revealHandThenMove (.ownerOfSlot index) filter destination =>

@@ -433,6 +433,8 @@ inductive Condition where
   | sourceDefendedByAtLeast (minimum : Nat)
   /-- The declared attack is still active and has a live matching defending card. -/
   | targetAttackDefendedBy (filter : CardFilter)
+  /-- A matching card on the active link is defending with at least this much defense. -/
+  | defendedByDefenseAtLeast (filter : CardFilter) (minimum : Nat)
   /-- The active link's defending hero is marked. -/
   | activeDefenderMarked
   /-- The defending hero on the active link has the given current hero name. -/

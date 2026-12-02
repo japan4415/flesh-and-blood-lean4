@@ -256,6 +256,7 @@ import FabTest.ContractDeckTop
 import FabTest.RiptideTraps
 import FabTest.DaggerDefenseDebuffs
 import FabTest.DynastyWeaponsAndTarpit
+import FabTest.GuardianOffhandEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
