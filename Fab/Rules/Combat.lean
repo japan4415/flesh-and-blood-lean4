@@ -113,6 +113,9 @@ def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
     return abilities.foldl (fun total ability => match ability with
       | .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller filter)) =>
         total + Int.ofNat (s.countMatchingEquippedCards chars.controller filter)
+      | .static_ (some (.chainLinkAtLeast minimum)) .self_ (.addDefense (.const delta)) =>
+        if s.combat.any (fun chain => chain.links.any (fun link =>
+            link.defending.contains id && decide (minimum ≤ link.linkId.n))) then total + delta else total
       | _ => total) defense
 
 /-- Modifiers bound to the particular weapon that sourced this link (CR 1.4.3d). -/
@@ -1010,6 +1013,8 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
         decide (minimum ≤ s.countMatchingEquippedCards p filter)
       | some (.activated _ _ _ _ (some .crankedThisTurn) _ _) =>
         s.crankedThisTurn.contains p
+      | some (.activated _ _ _ _ (some (.handCountEq count)) _ _) =>
+        (s.zone (.player p .hand)).length == count
       | _ => true
     c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
       meetsAttackCondition &&

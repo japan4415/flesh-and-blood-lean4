@@ -799,6 +799,8 @@ inductive Prim where
   | finishDraw (request : DrawReplacementRequest)
   /-- Draw once when the controller's next attack action card hits during this turn. -/
   | drawOnNextAttackActionHit (amount : Nat)
+  /-- Suppress triggered effects from the next attack action card to hit this turn. -/
+  | suppressNextAttackActionHit
   /-- Player `p` discards `n` random cards from hand. -/
   | discardRandom (p : PlayerRef) (n : NumExpr)
   /-- Discard the first `n` cards of the controller's hand, optionally after a chance permutation. -/

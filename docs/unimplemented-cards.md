@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,342 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,337 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -106,7 +106,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_002_R` | DYN002 | Dust from the Golden Plains | `todo` |
 | `DYN_003_R` | DYN003 | Dust from the Red Desert | `todo` |
 | `DYN_004_R` | DYN004 | Dust from the Shadow Crypts | `todo` |
-| `DYN_005` | DYN005 | Rok | `todo` |
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
 | `DYN_028_B` | DYN028 | Buckle | `todo` |
 | `DYN_029_B` | DYN029 | Never Yield | `todo` |
@@ -119,10 +118,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_042_R` | DYN042 | Withstand | `todo` |
 | `DYN_043_Y` | DYN043 | Withstand | `todo` |
 | `DYN_044_B` | DYN044 | Withstand | `todo` |
-| `DYN_045` | DYN045 | Blazen Yoroi | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
-| `DYN_067` | DYN067 | Jubeel, Spellbane | `todo` |
-| `DYN_068` | DYN068 | Merciless Battleaxe | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
 | `DYN_071_R` | DYN071 | Cleave | `todo` |
 | `DYN_072_R` | DYN072 | Ironsong Pride | `todo` |
@@ -192,7 +188,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_100_Y` | OUT100 | Amplifying Arrow | `todo` |
 | `OUT_101_R` | OUT101 | Barbed Undertow | `todo` |
 | `OUT_102_B` | OUT102 | Buzzsaw Trap | `todo` |
-| `OUT_108_Y` | OUT108 | Tarpit Trap | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
 | `OUT_143_B` | OUT143 | Concealed Blade | `todo` |
 | `OUT_145_R` | OUT145 | Bleed Out | `todo` |

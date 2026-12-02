@@ -148,6 +148,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .untapPermanents p _ _ _ => p.wfBool numSlots
   | .untapSelected .. => false
   | .drawOnNextAttackActionHit amount => decide (0 < amount)
+  | .suppressNextAttackActionHit => true
   | .adjustExtremeHeroLife _ delta _ => delta != 0
   | .discardRandom p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .discardHandPrefix _ _ | .watchRandomDiscardsForReveal _ => true

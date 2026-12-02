@@ -3060,6 +3060,8 @@ def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
       match trigger.watch with
       | .nextAttackActionHitThisTurn turn =>
         if turn == s.turn && attackActionHitController? s link == some trigger.controller then some true else none
+      | .suppressNextAttackActionHitThisTurn turn =>
+        if turn == s.turn && (attackActionHitController? s link).isSome then some true else none
       | .attackHitThisTurn turn watch =>
         if turn == s.turn && (!watch.hitsHero || link.targetsHero) &&
             watch.defenderTalent.all (fun talent => link.targetsHero && s.heroHasTalent link.defender talent) &&
@@ -3105,6 +3107,10 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let weaponHit := if hit then hitWeapon? s damagedLink else none
       let cardHit := attackActionHitController? s damagedLink
       let selected := delayedAttackHitTriggers s damagedLink
+      let isSuppression (trigger : DelayedTrigger) := match trigger.watch with
+        | .suppressNextAttackActionHitThisTurn _ => true
+        | _ => false
+      let suppressedByTrap := selected.1.any isSuppression
       let withDamage := { s with
         combat := some cc'
         combatDamageDealersThisTurn := if hit then insertUnique link.attacker s.combatDamageDealersThisTurn
@@ -3114,7 +3120,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           link.attacker :: s.weaponAttackHitsThisTurn else s.weaponAttackHitsThisTurn
         attackActionHitsThisTurn := cardHit.toList ++ s.attackActionHitsThisTurn
         delayedTriggers := selected.2 }
-      let delayedTriggers := selected.1.map fun trigger =>
+      let delayedTriggers := (selected.1.filter (!isSuppression ·)).map fun trigger =>
         let (damageOrigin, attackPowerCheck) := match trigger.watch with
           | .attackHitThisTurn _ watch =>
             let origin := if watch.damageFromAttack then damagedLink.attack.map (damagedLink.attacker, ·) else none
@@ -3160,12 +3166,13 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
            controller := wager.controller,
            effect := .prim (.awardWager wager.attack winner other wager.prize) : PendingTrigger }, false)
         else []
-      let suppressed := damagedLink.hitTriggersSuppressed
+      let suppressed := damagedLink.hitTriggersSuppressed || suppressedByTrap
       let auraSuppression := hit && attackActionHitEffectsSuppressed withDamage
       let suppressSource := fun (candidate : PendingTrigger × Bool) =>
         auraSuppression && hitEffectFromAttackAction withDamage candidate.1
       let (stopped, active) := hitTriggers.partition (fun candidate => suppressed || suppressSource candidate)
-      let (stoppedDamage, activeDamage) := damageTriggers.partition suppressSource
+      let (stoppedDamage, activeDamage) := damageTriggers.partition fun candidate =>
+        suppressedByTrap || suppressSource candidate
       let observed := consumeSuppressedTriggerUses cleared true (stopped ++ stoppedDamage)
       let completed := if hit && s.result.isNone && !suppressed then contractHitTriggers withDamage damagedLink else []
       let queued := queueCardTriggers (queueContractCompletions observed (completed.filter (!suppressSource ·)))
@@ -6875,7 +6882,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       boostBanishedThisTurn := []
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
-        | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
+        | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .suppressNextAttackActionHitThisTurn turn
+        | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
         | .nextTalentFusionThisTurn turn _
