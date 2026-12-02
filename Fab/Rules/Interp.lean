@@ -4361,6 +4361,41 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .discarded _ _ => true
       | _ => false
     (next, events, if drawForChooser && discarded then [effectDrawFrame ctrl src ctrl 1] else [])
+  | .revealHandSubset pref count allOffTurn followUp =>
+    let player := evalPlayerRef s ctrl pref
+    let hand := s.zone (.player player .hand)
+    let quantity := if allOffTurn && s.active.any (· != ctrl) then hand.length else min count hand.length
+    let selection : DeckSearchChoice := {
+      destination := .player player .hand, reveal := false, mayFail := false,
+      shuffleAfter := false, searchesDeck := false,
+      revealHandChoice := some (quantity, ctrl, src, followUp) }
+    let next : List Frame := if quantity == 0 then [] else if quantity == hand.length then
+      [.run ctrl src false env [.prim (.finishHandReveal player hand followUp)]]
+      else [.chooseShuffleCards player quantity hand [] false (some selection)]
+    (s, [], next)
+  | .finishHandReveal owner chosen followUp =>
+    let hand := s.zone (.player owner .hand)
+    let cards := (chosen.filter hand.contains).filterMap fun id =>
+      (s.cardDefOf? id).map (id, ·)
+    let events := cards.map fun (id, card) => Event.revealed owner id card.id
+    let next : List Frame := match followUp with
+      | .bottomAndRedraw =>
+        let selection : DeckSearchChoice := {
+          destination := .player owner .deck, reveal := false, mayFail := true,
+          shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
+          viewedCards := some (cards.map Prod.fst), bottomSelection := some (.moveToBottom 1),
+          drawOnSelection := 1, drawRecipient := some owner, drawSource := some (ctrl, src) }
+        if cards.isEmpty then [] else [.chooseShuffleCards ctrl 1 (cards.map Prod.fst) [] false (some selection)]
+      | .attackOrNonAttack =>
+        match cards.head? with
+        | some (_, card) =>
+          if card.front.hasType .action then
+            if card.front.hasSubtype .attack then
+              [.run ctrl src false env [.grant .self_ (.grantKeyword .goAgain) .thisChainLink]]
+            else [effectDrawFrame ctrl src ctrl 1]
+          else []
+        | none => []
+    (s, events, next)
   | .revealHand pref =>
     let owner := evalPlayerRef s ctrl pref
     let revealed := (s.zone (.player owner .hand)).filterMap fun id =>
@@ -5386,7 +5421,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
-  | revealActionPairsForArcane _ _ | revealHand _
+  | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
@@ -6155,7 +6190,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | lookAtOwnDeckTop | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
-  | revealActionPairsForArcane _ _ | revealHand _
+  | revealActionPairsForArcane _ _ | revealHand _ | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ | putDeclaredGraveyardOnDeckTop _
