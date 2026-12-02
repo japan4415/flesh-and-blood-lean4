@@ -816,8 +816,10 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
             (fun chars => chars.controller == player && chars.types.contains .hero && !chars.abilitiesLost) then total
         else (((s.objectFace? id).map (·.abilities)).getD []).foldl (fun total ability =>
           match ability with
-          | .static_ condition .self_ (.addAuraTokenCreation extra) =>
-            if condition.all (evalCondition s player id false) then total + extra else total
+          | .static_ none .self_ (.addAuraTokenCreation extra) => total + extra
+          | .static_ (some (.publicBanishedSupertypeCountGe supertype minimum)) .self_
+              (.addAuraTokenCreation extra) =>
+            if minimum ≤ s.publicBanishedSupertypeCount player supertype then total + extra else total
           | _ => total) total) 0
       else 0
     s.activeEffects.foldl (fun total effect =>
