@@ -2,9 +2,11 @@ module
 
 import FabCards.DTD
 import FabCards.MST
+import FabCards.HNT
 import FabTest.CruSimulationFixtures
 meta import FabCards.DTD
 meta import FabCards.MST
+meta import FabCards.HNT
 meta import FabTest.CruSimulationFixtures
 
 namespace FabTest.ShadowRuneGateSimulations
@@ -126,5 +128,91 @@ private def eulogy (priorLifeLoss blocked : Bool) : Option Bool := do
 
 #guard [false, true].all fun prior => [false, true].all fun blocked =>
   eulogy prior blocked == some true
+
+private def vortex (startsBanished hasOpponentArsenal : Bool) : Option Bool := do
+  let card := DTD.DTD_171
+  let (s, ours) ← placeCard (fixture [card]) payer .arsenal action
+  let (s, ourHand) ← placeInHand s payer attack
+  let (s, theirHand) ← placeInHand s opponent attack
+  let (s, theirs) ← if hasOpponentArsenal then
+    (placeCard s opponent .arsenal block).map (fun (board, id) => (board, some id))
+    else some (s, none)
+  let chosen ← cast s card (if startsBanished then .banished else .hand)
+  let .chooseShuffleCards _ 1 [candidate] [] false _ :: _ := chosen.pending | none
+  let afterFirst ← runActions chosen [act (.pickShuffleCard (some ours)), act (.pickShuffleCard none)]
+  let finished ← match theirs with
+    | some id => runActions afterFirst [other (.pickShuffleCard (some id)), other (.pickShuffleCard none)]
+    | none => some afterFirst
+  return candidate == ours &&
+    (chosen.poolOf payer).resources == (if startsBanished then 14 else 12) &&
+    (if hasOpponentArsenal then
+      afterFirst.locate ours == some (.player payer .arsenal) &&
+        (afterFirst.zone (.player payer .banished)).isEmpty
+      else true) &&
+    (finished.locate ours).isNone && theirs.all (fun id => (finished.locate id).isNone) &&
+    finished.locate ourHand == some (.player payer .hand) &&
+    finished.locate theirHand == some (.player opponent .hand) &&
+    (finished.zone (.player payer .banished)).length == 1 &&
+    (finished.zone (.player opponent .banished)).length == (if hasOpponentArsenal then 1 else 0)
+
+#guard [false, true].all fun origin => [false, true].all fun both => vortex origin both == some true
+
+private def cull : Option Bool := do
+  let card := HNT.HNT_259_R
+  let offTurn := { fixture [card] with active := some opponent }
+  let (s, ours) ← placeInHand offTurn payer action
+  let (s, theirs) ← placeInHand s opponent block
+  let (s, id) ← placeCard s payer .banished card
+  let s := s.loseLife opponent 1
+  let pay ← runActions s [act (.playCard id true)]
+  let passes := if (legalActions pay).contains (act .pass) then passBoth else passBoth.reverse
+  let choosing ← runActions pay passes
+  let .chooseShuffleCards first 1 [firstCard] [] false _ :: _ := choosing.pending | none
+  let afterFirst ← runActions choosing [act (.pickShuffleCard (some ours)), act (.pickShuffleCard none)]
+  let .chooseShuffleCards second 1 [secondCard] [] false _ :: _ := afterFirst.pending | none
+  let selected ← runActions afterFirst [other (.pickShuffleCard (some theirs))]
+  let (finished, events) ← (step 64 selected (other (.pickShuffleCard none))).toOption
+  let banishers := events.filterMap fun
+    | .banished _ _ false player => player
+    | _ => none
+  return first == payer && firstCard == ours && second == opponent && secondCard == theirs &&
+    afterFirst.locate ours == some (.player payer .hand) &&
+    afterFirst.locate theirs == some (.player opponent .hand) &&
+    banishers == [payer, opponent] && (finished.locate ours).isNone && (finished.locate theirs).isNone
+
+#guard cull == some true
+
+private def oblivion (count : Nat) : Option Bool := do
+  let card := DTD.DTD_142_B
+  let (s, id) ← placeInHand (fixture [card, DTD.DTD_193]) payer card
+  let ready := createTokens s payer rune.id count
+  if count != 6 then
+    return !(legalActions ready).contains (act (.playCard id))
+  let played ← runActions ready (act (.playCard id) :: passBoth)
+  return countToken played DTD.DTD_193 == 1 && countToken played rune == 6
+
+#guard [5, 6, 7].all fun count => oblivion count == some true
+
+private def nasreth (light : Bool) : Option Bool := do
+  let token := DTD.DTD_193
+  let soulCard := { block with
+    id := ⟨"fixture-nasreth-soul"⟩
+    front := { block.front with supertypes := if light then [.talent .light] else [] } }
+  let s := createTokens (fixture [token, soulCard]) payer token.id 1
+  let [source] := s.zone (.player payer .permanent) | none
+  let (s, soul) ← placeCard s opponent .soul soulCard
+  let ready := updateSingleObject s soul fun obj => { obj with faceDown := false }
+  let swing := act (.activateAbility source 0)
+  let attacking ← runActions ready (swing :: passBoth ++ passBoth)
+  let hit ← runActions attacking (other .defendDone :: passBoth ++ passBoth)
+  let choosing ← resolveSingleTrigger hit
+  let .chooseShuffleCards chooser 1 [candidate] [] false _ :: _ := choosing.pending | none
+  let selected ← runActions choosing [act (.pickShuffleCard (some soul)), act (.pickShuffleCard none)]
+  let finished ← runActions selected (passBoth ++ passBoth)
+  return chooser == payer && candidate == soul && (finished.locate soul).isNone &&
+    finished.lifeOf opponent == 24 && finished.lifeOf payer == (if light then 31 else 30) &&
+    !(legalActions finished).contains swing
+
+#guard [false, true].all fun light => nasreth light == some true
 
 end FabTest.ShadowRuneGateSimulations

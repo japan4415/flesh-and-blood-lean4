@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,401 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,397 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -315,7 +315,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_134` | DTD134 | Vynnset | `todo` |
 | `DTD_135` | DTD135 | Flail of Agony | `todo` |
 | `DTD_136` | DTD136 | Grimoire of the Haunt | `todo` |
-| `DTD_142_B` | DTD142 | Oblivion | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
 | `DTD_165` | DTD165 | Shroud of Darkness | `todo` |
 | `DTD_166` | DTD166 | Cloak of Darkness | `todo` |
@@ -323,7 +322,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_168` | DTD168 | Dance of Darkness | `todo` |
 | `DTD_169_R` | DTD169 | Dabble in Darkness | `todo` |
 | `DTD_170_B` | DTD170 | Chains of Mephetis | `todo` |
-| `DTD_171` | DTD171 | Dimenxxional Vortex | `todo` |
 | `DTD_172_R` | DTD172 | Hungering Demigon | `todo` |
 | `DTD_173_Y` | DTD173 | Hungering Demigon | `todo` |
 | `DTD_174_B` | DTD174 | Hungering Demigon | `todo` |
@@ -333,7 +331,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_190_R` | DTD190 | Tear Through the Portal | `todo` |
 | `DTD_191_Y` | DTD191 | Tear Through the Portal | `todo` |
 | `DTD_192_B` | DTD192 | Tear Through the Portal | `todo` |
-| `DTD_193` | DTD193 | Nasreth, the Soul Harrower | `todo` |
 | `DTD_196_B` | DTD196 | Anthem of Spring | `todo` |
 | `DTD_197_B` | DTD197 | Northern Winds | `todo` |
 | `DTD_198_Y` | DTD198 | Call Down the Lightning | `todo` |
@@ -743,7 +740,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_256_Y` | HNT256 | Ring of Roses | `todo` |
 | `HNT_257_Y` | HNT257 | War Cry of Themis | `todo` |
 | `HNT_258_Y` | HNT258 | War Cry of Bellona | `todo` |
-| `HNT_259_R` | HNT259 | Cull | `todo` |
 | `HNT_261` | HNT261 | Arakni, 5L!p3d 7hRu 7h3 cR4X | `todo` |
 | `ARK_007` | ARK007 | The Hand that Pulls the Strings | `todo` |
 

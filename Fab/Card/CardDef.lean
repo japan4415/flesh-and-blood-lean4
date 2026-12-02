@@ -50,6 +50,8 @@ inductive PlayRequirement where
   | needsChainLinks (supertype : Supertype) (count : Nat)
   /-- Require the player to control an arena object with one of these names. -/
   | controlsNamedArenaObject (names : List String)
+  /-- The announcing player controls exactly this many Runechants. -/
+  | controlsExactlyRunechants (count : Nat)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
   /-- Require this many face-up Blood Debt cards currently in the player's banished zone. -/

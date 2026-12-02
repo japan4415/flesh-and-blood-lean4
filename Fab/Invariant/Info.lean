@@ -1074,7 +1074,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower,
     harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
-    h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn,
+    h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,

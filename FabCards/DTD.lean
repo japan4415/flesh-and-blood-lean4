@@ -557,8 +557,32 @@ def DTD_162_Y : CardDef := { putridStirrings DTD_162_Y_meta 4 with status := .fu
 /-- Putrid Stirrings, blue. -/
 def DTD_163_B : CardDef := { putridStirrings DTD_163_B_meta 3 with status := .full }
 
+/-- Nasreth attacks once per turn and banishes one card from the hit hero's soul. -/
+def DTD_193 : CardDef :=
+  let light : CardFilter := { supertypes := [.talent .light] }
+  { WTR.draftCard DTD_193_meta [
+    .activated .action true { actionPoints := 1 } [] none false { body := .prim .allyAttack },
+    .triggered .onHitHero false none none {
+      body := .banishChosen .defendingHero .soul false light (.prim (.gainLife .controller (.const 1))) .nop }
+    ] with status := .full }
+
+/-- Oblivion creates Nasreth when its controller has exactly six Runechants. -/
+def DTD_142_B : CardDef :=
+  let card := WTR.draftCard DTD_142_B_meta []
+    (some { body := .prim (.createToken .controller DTD_193.id 1) })
+  { card with front := { card.front with playRequirement := some (.controlsExactlyRunechants 6) }
+              status := .full }
+
+/-- Dimenxxional Vortex discounts itself from banishment and each hero banishes from arsenal. -/
+def DTD_171 : CardDef :=
+  { WTR.draftCard DTD_171_meta [
+    .static_ none .self_ .playableFromBanished,
+    .static_ (some .playedFromBanished) .self_ (.modifyCost (-2))
+    ] (some { body := .prim (.eachHeroBanishesCard true) }) with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_142_B, DTD_171, DTD_193,
   DTD_140_R, DTD_141_R, DTD_149_R, DTD_150_Y, DTD_151_B,
   DTD_161_R, DTD_162_Y, DTD_163_B, DTD_233,
   DTD_069_R, DTD_070_Y, DTD_071_B,

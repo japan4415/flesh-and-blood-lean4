@@ -695,6 +695,14 @@ inductive DeckTopRevealEffect where
   | rewardDamageDealt (token : CardId)
 deriving DecidableEq, Repr
 
+/-- Destination for a batch of private choices made by all heroes (CR 1.8.6a). -/
+inductive HeldCardMove where
+  /-- Move the selected card face down to the bottom of its owner's deck. -/
+  | bottomDeck
+  /-- Each chooser banishes their selected card face up. -/
+  | banish
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1098,9 +1106,9 @@ inductive Prim where
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
   | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false) (limit : Option Nat := none)
   /-- Each hero chooses one card in their specified zone. After all choose, put them on deck bottom. -/
-  | eachHeroBottomsCard (fromArsenal : Bool := false)
+  | eachHeroMovesHeldCard (destination : HeldCardMove) (fromArsenal : Bool)
   /-- Commit the private choices of an effect affecting all heroes' hands or arsenals. -/
-  | bottomChosenHeldCards (cards : List ObjId)
+  | moveChosenHeldCards (cards : List ObjId) (destination : HeldCardMove)
   /-- Sample the indicated hand's cards and order the sample on the bottom of its deck. -/
   | putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : Bool := false)
   /-- Create one copy of each differently named controlled token with the given subtype. -/
@@ -1215,6 +1223,14 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Each hero puts a card from hand or arsenal at the bottom of their deck. -/
+def eachHeroBottomsCard (fromArsenal : Bool := false) : Prim :=
+  .eachHeroMovesHeldCard .bottomDeck fromArsenal
+
+/-- Each hero banishes a card from hand or arsenal. -/
+def eachHeroBanishesCard (fromArsenal : Bool := false) : Prim :=
+  .eachHeroMovesHeldCard .banish fromArsenal
 
 @[inherit_doc DeckTopRevealEffect.grantAttackKeyword]
 abbrev revealDeckTopForKeyword (filter : CardFilter) (keyword : KeywordInst) : Prim :=

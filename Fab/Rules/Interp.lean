@@ -3939,20 +3939,60 @@ def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId
           keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
     | _, _ => false
 
+/-- Banish the selected cards of a simultaneous choice, crediting each hero for their own card. -/
+def banishChosenByOwners (s : GameState) : List ObjId → GameState × List Event
+  | [] => (s, [])
+  | id :: remaining =>
+    let owner := ((s.obj? id).map (·.owner)).getD ⟨0⟩
+    let (banished, events) := banishManyObjs s owner false [id]
+    let (finished, later) := banishChosenByOwners banished remaining
+    (finished, events ++ later)
+
+/-- Banishing the full selection preserves the board and physical cards. -/
+theorem banishChosenByOwners_inv :
+    ∀ (ids : List ObjId) {s : GameState}, s.WF → s.OwnerOk →
+      (banishChosenByOwners s ids).1.WF ∧ (banishChosenByOwners s ids).1.OwnerOk ∧
+      (banishChosenByOwners s ids).1.physIds.Perm s.physIds ∧
+      (banishChosenByOwners s ids).1.config = s.config ∧
+      (banishChosenByOwners s ids).1.playRollback = s.playRollback
+  | [], _, hwf, hok => ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | id :: rest, s, hwf, hok => by
+    let owner := ((s.obj? id).map (·.owner)).getD ⟨0⟩
+    obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv owner false [id] hwf hok
+    obtain ⟨hw', ho', hp', hc', hr'⟩ := banishChosenByOwners_inv rest hw ho
+    exact ⟨hw', ho', hp'.trans hp, hc'.trans hc, hr'.trans hr⟩
+
+/-- Banishing the full selection preserves match fields. -/
+theorem banishChosenByOwners_ttr :
+    ∀ (ids : List ObjId) (s : GameState),
+      (banishChosenByOwners s ids).1.turn = s.turn ∧
+      (banishChosenByOwners s ids).1.tournament = s.tournament ∧
+      (banishChosenByOwners s ids).1.result = s.result
+  | [], _ => ⟨rfl, rfl, rfl⟩
+  | id :: rest, s => by
+    let owner := ((s.obj? id).map (·.owner)).getD ⟨0⟩
+    let first := banishManyObjs s owner false [id]
+    have hfirst := banishManyObjs_ttr owner false [id] s
+    have hrest := banishChosenByOwners_ttr rest first.1
+    exact ⟨hrest.1.trans hfirst.1, hrest.2.1.trans hfirst.2.1, hrest.2.2.trans hfirst.2.2⟩
+
 /-- Obtain one private choice per eligible hero before applying any of those movements (CR 1.8.6a). -/
-def heldBottomBatchFrames (s : GameState) (batch : HeldBottomBatch) : List Frame :=
+def heldCardBatchFrames (s : GameState) (batch : HeldCardBatch) : List Frame :=
   let origin := if batch.fromArsenal then ZoneKind.arsenal else .hand
   let eligible := batch.remaining.dropWhile fun hero => s.lifeOf hero ≤ 0 || (s.zone (.player hero origin)).isEmpty
   match eligible with
   | [] =>
     if batch.selected.isEmpty then [] else
-      [.run batch.controller batch.source false [] [.prim (.bottomChosenHeldCards batch.selected.reverse)]]
+      [.run batch.controller batch.source false []
+        [.prim (.moveChosenHeldCards batch.selected.reverse batch.destination)]]
   | hero :: later =>
+    let bottom := batch.destination == .bottomDeck
     let choice : DeckSearchChoice :=
-      { destination := .player hero .deck, reveal := false, mayFail := false,
-        shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
-        bottomSelection := some (.moveToBottom 1),
-        heldBottomBatch := some { batch with remaining := later } }
+      { destination := .player hero (if bottom then .deck else .banished)
+        reveal := false, mayFail := false, shuffleAfter := false, searchesDeck := false
+        moveFaceDown := bottom
+        bottomSelection := if bottom then some (.moveToBottom 1) else none
+        heldCardBatch := some { batch with remaining := later } }
     [.chooseShuffleCards hero 1 (s.zone (.player hero origin)) [] false (some choice)]
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
@@ -5565,12 +5605,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (deckBottomOrder (s.zone deck) ids), [], [])
     else (s, [], [])
-  | .eachHeroBottomsCard fromArsenal =>
-    let batch : HeldBottomBatch :=
-      { controller := ctrl, source := src, fromArsenal, remaining := rotateTurnOrderFrom s.turnOrder ctrl }
-    (s, [], heldBottomBatchFrames s batch)
-  | .bottomChosenHeldCards cards =>
+  | .eachHeroMovesHeldCard destination fromArsenal =>
+    let batch : HeldCardBatch := {
+      controller := ctrl, source := src, fromArsenal, destination
+      remaining := rotateTurnOrderFrom s.turnOrder ctrl }
+    (s, [], heldCardBatchFrames s batch)
+  | .moveChosenHeldCards cards .bottomDeck =>
     let (moved, events) := moveManyObjs s cards (.player ctrl .deck) .bottom true
+    (moved, events, [])
+  | .moveChosenHeldCards cards .banish =>
+    let (moved, events) := banishChosenByOwners s cards
     (moved, events, [])
   | .putHeldCardsOnDeckBottom pref includeHand limit =>
     let player := evalPlayerRef s ctrl pref
@@ -6706,7 +6750,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | putFromAnyGraveyardOnBottom _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
-  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroBottomsCard _
+  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
   | addCounterToAttackWeapon _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6896,8 +6940,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact moveManyObjs_inv (.player target .deck) .top true (s.zone (.player target .hand)) hwf hok
   | shuffleOwnedCardsOnChain _ | putPitchOnTop | shuffleHandAndArsenalThenDraw =>
     exact moveManyObjs_inv (.player ctrl .deck) .top true _ hwf hok
-  | bottomChosenHeldCards cards =>
-    exact moveManyObjs_inv (.player ctrl .deck) .bottom true cards hwf hok
+  | moveChosenHeldCards cards destination =>
+    cases destination with
+    | bottomDeck => exact moveManyObjs_inv (.player ctrl .deck) .bottom true cards hwf hok
+    | banish => exact banishChosenByOwners_inv cards hwf hok
   | banishTopDeck _ _ fd =>
     exact banishManyObjs_inv ctrl fd _ hwf hok
   | banishFromGraveyard pref f n =>
@@ -7642,7 +7688,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _
-  | putHeldCardsOnDeckBottom _ _ _ | eachHeroBottomsCard _ | putHandOnTop _ _ | orderDeckTop _ _
+  | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | addCounterToAttackWeapon _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
@@ -7758,9 +7804,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim
     dsimp only
     split <;> exact ⟨turn, tournament, fun hn => result ▸ hn⟩
-  | bottomChosenHeldCards cards =>
-    have h := moveManyObjs_ttr (.player ctrl .deck) .bottom true cards s
-    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | moveChosenHeldCards cards destination =>
+    cases destination with
+    | bottomDeck =>
+      have fields := moveManyObjs_ttr (.player ctrl .deck) .bottom true cards s
+      exact ⟨fields.1, fields.2.1, fun hr => fields.2.2.symm.trans hr⟩
+    | banish =>
+      have fields := banishChosenByOwners_ttr cards s
+      exact ⟨fields.1, fields.2.1, fun hr => fields.2.2.symm.trans hr⟩
   | shuffleOwnedCardsOnChain filter =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (ownedCombatCardsMatching s ctrl filter) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
