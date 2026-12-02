@@ -386,7 +386,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
-  | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount _ | .preventExactDamage amount =>
+  | .destroySelfToPreventDamage amount | .banishSelfToPreventDamage amount
+  | .preventDamagePerEvent amount _ | .preventExactDamage amount =>
     decide (0 < amount)
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true

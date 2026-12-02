@@ -60,6 +60,8 @@ inductive ReplacementAction where
   /-- Stage C (mandatory): Ward X — destroy source permanent and prevent up to `amt` damage of
   any kind (CR 8.3.21). -/
   | wardPrevent (amt : Nat)
+  /-- Stage C (optional): banish the source to prevent part of this damage event. -/
+  | banishPrevent (amt : Nat)
   /-- Stage C (optional): Arcane Barrier X — pay `amt` `{r}` to prevent up to `amt` arcane
   damage (CR 8.3.1). -/
   | arcaneBarrierPrevent (amt : Nat)
@@ -141,6 +143,8 @@ structure ReplacementState where
   counterRemovals : List (ObjId × CounterKind × Nat) := []
   /-- Sources destroyed as part of Ward / Spellvoid prevention (CR 8.3.11, 8.3.21). -/
   destroyedSources : List ObjId := []
+  /-- Sources banished in exchange for prevention before the damage is dealt. -/
+  banishedSources : List ObjId := []
   /-- Sources marked to be destroyed at end of chain/turn by Quell (CR 8.3.19). -/
   quellMarked : List ObjId := []
   /-- Remaining resource points `{r}` available to pay Arcane Barrier / Quell costs. -/
@@ -159,10 +163,14 @@ structure ReplacementState where
   batch : Option ArcaneDamageBatch := none
 deriving DecidableEq, Repr
 
+/-- A source already paid as part of this damage event cannot pay again. -/
+def ReplacementState.preventionSourceAvailable (st : ReplacementState) (source : ObjId) : Bool :=
+  !st.destroyedSources.contains source && !st.banishedSources.contains source
+
 /-- Permanents that have not already been spent on this damage event. -/
 def ReplacementState.availablePreventionPermanents (st : ReplacementState)
     (candidates : List ObjId) : List ObjId :=
-  candidates.filter (!st.destroyedSources.contains ·)
+  candidates.filter st.preventionSourceAvailable
 
 /-- Whether replacement effect `e` is currently eligible to apply to `st` at `stage`
 (CR 6.4.5, 6.4.10). -/
@@ -178,19 +186,19 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     st.damageSource.any (fun origin => origin.2 == card) && decide (0 < damage)
   | .redirectZone watchDst _ _, .moveToZone _ _ _ dst _ => dst == watchDst
   | .replaceDrawWithLife _, .drawCard _ cnt => decide (0 < cnt)
-  | .wardPrevent _, .damage target _ amt _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < amt)
+  | .wardPrevent _, .damage target _ amt _ | .banishPrevent _, .damage target _ amt _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < amt)
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) &&
+    e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .arcaneBarrierPrevent _, _ => false
   | .spellvoidPrevent _, .damage target .arcane dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .spellvoidPrevent _, _ => false
   | .resistPrevent _, .damage target _ dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < dmg)
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .quellPrevent amt, .damage target _ dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) &&
+    e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .shieldPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
@@ -199,13 +207,13 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
   | .exactPrevent (amount + 1), .damage target _ dmg _ =>
-    e.controller == target && dmg == amount + 1 && !(st.destroyedSources.contains e.source)
+    e.controller == target && dmg == amount + 1 && st.preventionSourceAvailable e.source
   | .boundedPrevent maximum, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg ∧ dmg ≤ maximum)
   | .counterPrevent _ available, .damage target _ dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < min available dmg)
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < min available dmg)
   | .permanentPrevent candidates, .damage target _ dmg _ =>
-    e.controller == target && !(st.destroyedSources.contains e.source) &&
+    e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && !(st.availablePreventionPermanents candidates).isEmpty
   | .replaceOutcome _, .damage _ _ _ _ => true
   | .replaceOutcome _, .clashOutcome _ _ => true
@@ -232,6 +240,10 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
     { stUsed with
       event := .damage target kind (remaining dmg amt) tag
       destroyedSources := st.destroyedSources ++ [e.source] }
+  | .banishPrevent amt, .damage target kind dmg tag =>
+    { stUsed with
+      event := .damage target kind (remaining dmg amt) tag
+      banishedSources := st.banishedSources ++ [e.source] }
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg tag =>
     { stUsed with
       event := .damage target .arcane (remaining dmg amt) tag
@@ -430,7 +442,7 @@ theorem ward_mandatory_prevents_damage (p : PlayerId) (src : ObjId) (kind : Dama
     res.event = .damage p kind (dmg - amt) ∧ res.destroyedSources = [src] := by
   unfold applyReplacementPipeline ReplacementStage.order applyReplacementStage applyStageLoop
     pickNextReplacement ReplacementEffect.eligible ReplacementEffect.isMandatory applyOneReplacement
-  simp [hdmg, applyStageLoop]
+  simp [hdmg, applyStageLoop, ReplacementState.preventionSourceAvailable]
 
 /-- **Release Notes Ruling (Arcane Barrier arcane-only)** (CR 8.3.1):
 Arcane Barrier X is NEVER eligible against physical damage, even when accepted with ample

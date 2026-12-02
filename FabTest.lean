@@ -246,6 +246,7 @@ import FabTest.EvoSubcardActivations
 public import FabTest.QuickstrikeStarfallSimulations
 public import FabTest.SilverRecoverySimulations
 import FabTest.ShadowRuneGateSimulations
+import FabTest.ShadowBanishPrevention
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
