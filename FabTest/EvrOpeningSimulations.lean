@@ -151,4 +151,96 @@ private def dominate (id : CardId) (power : Nat) : Option Bool := do
 #guard [(⟨"EVR_027_R"⟩, 10), (⟨"EVR_028_Y"⟩, 9), (⟨"EVR_029_B"⟩, 8)].all fun (id, power) =>
   dominate id power == some true
 
+private def firstActionPhase (state : GameState) : Option GameState := do
+  let (beginning, _) ← (advance 64 { state with phase := .startPhase, pending := [.actionPhaseStart payer] } []).toOption
+  let [trigger] ← some beginning.pendingTriggers | none
+  runActions beginning
+    ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
+
+private def verses (id : CardId) (count : Nat) : Option Bool := do
+  let aura ← FabCards.throughEvrDB.find? id
+  let rune ← FabCards.throughEvrDB.find? ⟨"ARC_112"⟩
+  let (ready, card) ← placeInHand (board [aura, rune]) payer aura
+  let installed ← runActions ready (play card :: passBoth)
+  let [live] ← some (installed.zone (.player payer .permanent)) | none
+  let verse := CounterKind.named "verse"
+  let afterVerses ← (List.range count).foldlM (fun state available => do
+    let resolved ← firstActionPhase state
+    let remaining := ((resolved.obj? live).map (·.counterCount verse)).getD (count + 1)
+    if remaining == count - (available + 1) &&
+        (resolved.zone (.player payer .permanent)).length == available + 2 then some resolved else none) installed
+  let expired ← firstActionPhase afterVerses
+  return (installed.obj? live).any (fun object => object.counterCount verse == count) &&
+    (installed.poolOf payer).actionPoints == (ready.poolOf payer).actionPoints &&
+    (expired.zone (.player payer .permanent)).length == count && (expired.locate live).isNone &&
+    (expired.zone (.player payer .graveyard)).length == 1
+
+#guard [(⟨"EVR_107_R"⟩, 3), (⟨"EVR_108_Y"⟩, 2), (⟨"EVR_109_B"⟩, 1)].all fun (id, count) =>
+  verses id count == some true
+
+private def perEventArcane (id : CardId) (amount : Nat) : Option Bool := do
+  let aura ← FabCards.throughEvrDB.find? id
+  let (ready, card) ← placeInHand (board [aura]) payer aura
+  let installed ← runActions ready (play card :: passBoth)
+  let [live] ← some (installed.zone (.player payer .permanent)) | none
+  let attack := fun kind => Effect.prim (.dealDamage kind (.seated payer) (.const 5))
+  let resolve (state : GameState) (attacks : List Effect) := (advance 64
+    { state with pending := .run opponent ⟨1000⟩ false [] attacks :: state.pending } []).toOption
+  let (dented, events) ← resolve installed [attack .arcane, attack .physical, attack .arcane]
+  let expired ← firstActionPhase dented
+  let (hurt, _) ← resolve expired [attack .arcane]
+  let dealt := events.filterMap fun
+    | .damageDealt player kind damage => if player == payer then some (kind, damage) else none
+    | _ => none
+  return dealt == [(.arcane, 5 - amount), (.physical, 5), (.arcane, 5 - amount)] &&
+    dented.locate live == some (.player payer .permanent) && (expired.locate live).isNone &&
+    hurt.lifeOf payer == 10 + 2 * Int.ofNat amount
+
+#guard [(⟨"EVR_131_R"⟩, 3), (⟨"EVR_132_Y"⟩, 2), (⟨"EVR_133_B"⟩, 1)].all fun (id, amount) =>
+  perEventArcane id amount == some true
+
+private def whim (id : CardId) (damage : Nat) (opposing : Bool) : Option Bool := do
+  let spell ← FabCards.throughEvrDB.find? id
+  let filler := attack "Test deck card above the recycled spell" false
+  let deck := Zone.player payer .deck
+  let (held, card) ← placeInHand (board [spell, filler]) payer spell
+  let (ready, top) ← placeCard held payer .deck filler
+  let instant := Effect.grant (.player .controller) (.nextCardAsInstant { types := [.action] } 0) .thisTurn
+  let board ← if opposing then
+      (advance 64 { ready with
+        active := some opponent
+        pending := .run payer card false [] [instant] :: ready.pending } []).toOption.map Prod.fst
+    else some ready
+  let decided ← runActions board [⟨.player payer, .playCard card opposing⟩, ⟨.player payer, .pickHeroTarget opponent⟩]
+  let finished ← runActions decided passBoth
+  let expected := if opposing then deck else Zone.player payer .graveyard
+  let current ← (finished.zone expected).getLast?
+  return (finished.cardDefOf? current).any (·.id == id) &&
+    (finished.zone deck).head? == some top && (finished.zone deck).length == (if opposing then 2 else 1) &&
+    (finished.obj? current).any (·.faceDown == opposing) &&
+    (finished.poolOf payer).actionPoints == (if opposing then 4 else 3) &&
+    finished.lifeOf opponent == 30 - Int.ofNat damage
+
+#guard [(⟨"EVR_134_R"⟩, 5), (⟨"EVR_135_Y"⟩, 4), (⟨"EVR_136_B"⟩, 3)].all fun (id, damage) =>
+  [true, false].all fun opposing => whim id damage opposing == some true
+
+private def clarity : Option Bool := do
+  let potion ← FabCards.throughEvrDB.find? ⟨"EVR_182_B"⟩
+  let filler := attack "Test deck cards for Opt" false
+  let (held, card) ← placeInHand (board [potion, filler]) payer potion
+  let (withBottom, bottom) ← placeCard held payer .deck filler
+  let (withMiddle, middle) ← placeCard withBottom payer .deck filler
+  let (ready, top) ← placeCard withMiddle payer .deck filler
+  let installed ← runActions ready (play card :: passBoth)
+  let [live] ← some (installed.zone (.player payer .permanent)) | none
+  let responding := { installed with active := some opponent }
+  let (paid, events) ← (step 64 responding ⟨.player payer, .activateAbility live 0 none⟩).toOption
+  let opting ← runActions paid passBoth
+  let decided ← runActions opting [⟨.player payer, .optPick false none⟩, ⟨.player payer, .optPick true none⟩]
+  return (paid.locate live).isNone && events.contains (.destroyed live) &&
+    (decided.poolOf payer) == (installed.poolOf payer) &&
+    decided.zone (.player payer .deck) == [middle, bottom, top]
+
+#guard clarity == some true
+
 end FabTest.EvrOpeningSimulations

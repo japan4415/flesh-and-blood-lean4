@@ -324,7 +324,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
-  | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount => decide (0 < amount)
+  | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount _ => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX

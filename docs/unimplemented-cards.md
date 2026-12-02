@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,104 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,094 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -74,9 +74,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_104_R` | EVR104 | Runic Reclamation | `todo` |
 | `EVR_105_R` | EVR105 | Swarming Gloomveil | `todo` |
 | `EVR_106_R` | EVR106 | Revel in Runeblood | `todo` |
-| `EVR_107_R` | EVR107 | Runeblood Incantation | `todo` |
-| `EVR_108_Y` | EVR108 | Runeblood Incantation | `todo` |
-| `EVR_109_B` | EVR109 | Runeblood Incantation | `todo` |
 | `EVR_120` | EVR120 | Iyslander | `todo` |
 | `EVR_121` | EVR121 | Kraken's Aethervein | `todo` |
 | `EVR_122_B` | EVR122 | Sigil of Parapets | `todo` |
@@ -85,12 +82,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_128_R` | EVR128 | Pry | `todo` |
 | `EVR_129_Y` | EVR129 | Pry | `todo` |
 | `EVR_130_B` | EVR130 | Pry | `todo` |
-| `EVR_131_R` | EVR131 | Pyroglyphic Protection | `todo` |
-| `EVR_132_Y` | EVR132 | Pyroglyphic Protection | `todo` |
-| `EVR_133_B` | EVR133 | Pyroglyphic Protection | `todo` |
-| `EVR_134_R` | EVR134 | Timekeeper's Whim | `todo` |
-| `EVR_135_Y` | EVR135 | Timekeeper's Whim | `todo` |
-| `EVR_136_B` | EVR136 | Timekeeper's Whim | `todo` |
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_139_R` | EVR139 | Miraging Metamorph | `todo` |
@@ -121,7 +112,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_181_B` | EVR181 | Amulet of Oblation | `todo` |
-| `EVR_182_B` | EVR182 | Clarity Potion | `todo` |
 | `EVR_184_B` | EVR184 | Potion of Seeing | `todo` |
 | `EVR_185_B` | EVR185 | Potion of Déjà Vu | `todo` |
 | `EVR_186_B` | EVR186 | Potion of Ironhide | `todo` |

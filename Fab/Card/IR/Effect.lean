@@ -1135,7 +1135,7 @@ inductive ContinuousMod where
   /-- Destroy this permanent to prevent up to the given amount of damage to its controller. -/
   | destroySelfToPreventDamage (amount : Nat)
   /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
-  | preventDamagePerEvent (amount : Nat)
+  | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
   /-- Destroy controlled Runechants to prevent one damage per Runechant destroyed. -/
