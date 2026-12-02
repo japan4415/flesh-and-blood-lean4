@@ -369,9 +369,14 @@ def EVO_153_R : CardDef :=
   { WTR.draftCard EVO_153_R_meta
       [.static_ (some (.boostedThisTurn 2)) .self_ (.addPower (.const 2))] with status := .full }
 
+/-- Tectonic Rift creates one Seismic Surge for each resource declared as X. -/
+def EVO_238_B : CardDef :=
+  { WTR.draftCard EVO_238_B_meta [] (some {
+      body := .prim (.createTokenAmount .controller WTR.WTR_075.id .xValue) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  EVO_153_R,
+  EVO_153_R, EVO_238_B,
 
   EVO_105_R, EVO_106_Y, EVO_107_B, EVO_111_R, EVO_112_Y, EVO_113_B, EVO_114_R, EVO_115_Y, EVO_116_B, EVO_141_B,
   EVO_065_Y, EVO_225_R, EVO_226_Y, EVO_227_B,

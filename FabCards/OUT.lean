@@ -569,9 +569,14 @@ def OUT_075_Y : CardDef := { descendentGustwave OUT_075_Y_meta with status := .f
 /-- Descendent Gustwave, blue. -/
 def OUT_076_B : CardDef := { descendentGustwave OUT_076_B_meta with status := .full }
 
+/-- Spreading Plague counts the live defending cards when the reaction resolves. -/
+def OUT_014_Y : CardDef :=
+  { WTR.draftCard OUT_014_Y_meta [] (some {
+      body := .prim (.createTokenForDefendingCards OUT_234.id) }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  OUT_001, OUT_002, OUT_139,
+  OUT_001, OUT_002, OUT_014_Y, OUT_139,
   OUT_074_R, OUT_075_Y, OUT_076_B,
   OUT_018_R, OUT_019_Y, OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,
   OUT_162_R, OUT_163_Y, OUT_164_B, OUT_168_R, OUT_169_Y, OUT_170_B,
