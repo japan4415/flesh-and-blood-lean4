@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,315 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,313 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -111,10 +111,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
 | `DYN_072_R` | DYN072 | Ironsong Pride | `todo` |
-| `DYN_088` | DYN088 | Hanabi Blaster | `todo` |
 | `DYN_089` | DYN089 | Galvanic Bender | `todo` |
 | `DYN_090_R` | DYN090 | Pulsewave Harpoon | `todo` |
-| `DYN_091_R` | DYN091 | Bios Update | `todo` |
 | `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 | `DYN_093_R` | DYN093 | Plasma Mainline | `todo` |
 | `DYN_094_B` | DYN094 | Powder Keg | `todo` |

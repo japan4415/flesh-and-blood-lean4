@@ -316,6 +316,8 @@ structure BoardSnapshot where
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
+  /-- One entry for each card with Boost successfully played, including declined Boost costs. -/
+  boostCardsPlayedThisTurn : List PlayerId := []
   /-- Players that paid a Crank entry cost this turn. -/
   crankedThisTurn : List PlayerId := []
   /-- Paid Boost costs on the open combat chain, including its announced attack. -/
@@ -486,6 +488,8 @@ structure GameState where
   drewCardThisTurn : List PlayerId := []
   /-- Controllers who paid a boost cost this turn, with one entry per cost (CR 8.3.9). -/
   boostsThisTurn : List PlayerId := []
+  /-- One entry for each card with Boost successfully played, including declined Boost costs. -/
+  boostCardsPlayedThisTurn : List PlayerId := []
   /-- Players that paid a Crank entry cost this turn. -/
   crankedThisTurn : List PlayerId := []
   /-- Paid Boost costs on the open combat chain, including its announced attack. -/
@@ -1032,6 +1036,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn
     drewCardThisTurn := s.drewCardThisTurn
     boostsThisTurn := s.boostsThisTurn
+    boostCardsPlayedThisTurn := s.boostCardsPlayedThisTurn
     crankedThisTurn := s.crankedThisTurn
     boostsOnChain := s.boostsOnChain
     boostBanishedThisTurn := s.boostBanishedThisTurn
@@ -1110,6 +1115,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardEnteredGraveyardThisTurn := snap.cardEnteredGraveyardThisTurn
     drewCardThisTurn := snap.drewCardThisTurn
     boostsThisTurn := snap.boostsThisTurn
+    boostCardsPlayedThisTurn := snap.boostCardsPlayedThisTurn
     crankedThisTurn := snap.crankedThisTurn
     boostsOnChain := snap.boostsOnChain
     boostBanishedThisTurn := snap.boostBanishedThisTurn

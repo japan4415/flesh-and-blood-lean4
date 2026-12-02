@@ -260,6 +260,7 @@ import FabTest.GuardianOffhandEffects
 import FabTest.AimRestrictions
 import FabTest.AttackHitRewards
 import FabTest.HyperDriverSupport
+import FabTest.BoostPlayTriggers
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

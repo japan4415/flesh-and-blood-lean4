@@ -3417,6 +3417,9 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
     | some face =>
       let triggers := installedCardTriggers s p fun
         | .onPlayCard filter => cardFaceMatches filter face
+        | .onPlayNthBoostCard ordinal =>
+          (s.characteristics layerId).any (·.keywords.contains .boost) &&
+            s.boostCardsPlayedThisTurn.count p + 1 == ordinal
         | .onPlayNthNonAttackAction ordinal =>
           face.hasType .action && !face.hasSubtype .attack &&
             s.nonAttackActionsThisTurn.count p + 1 == ordinal
@@ -3995,6 +3998,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       insertUnique p s.playedFromBanishmentThisTurn else s.playedFromBanishmentThisTurn
     attackActionCardsPlayedThisTurn := if isAttack && card.any (fun c => c.front.hasType .action) then
       p :: s.attackActionCardsPlayedThisTurn else s.attackActionCardsPlayedThisTurn
+    boostCardsPlayedThisTurn := if isCard && face.any (·.keywords.contains .boost) then
+      p :: s.boostCardsPlayedThisTurn else s.boostCardsPlayedThisTurn
     bloodDebtCardsPlayedThisTurn := if face.any (·.keywords.contains .bloodDebt) then
       p :: s.bloodDebtCardsPlayedThisTurn else s.bloodDebtCardsPlayedThisTurn
     cardNamesPlayedThisTurn := (s.objectFace? layerId).toList.flatMap
@@ -4027,7 +4032,15 @@ def paySingleBoost (s : GameState) (p : PlayerId) (layerId : ObjId) : BoostOutco
       matchingCardTriggers boosted id p false abilities fun trigger condition =>
         trigger == .onBanishedForBoost && condition.all (evalCondition boosted p id false)
     else []
-  let delayed := boosted.delayedTriggers.filterMap fun trigger =>
+  let (install, waiting) := boosted.delayedTriggers.partition fun trigger =>
+    trigger.controller == p && match trigger.watch with
+    | .nextBoostBanishThisTurn turn filter => turn == boosted.turn && boostBanished.any (cardFaceMatches filter)
+    | _ => false
+  let installedBanish := banishedId.toList.flatMap fun id => install.map fun trigger =>
+    ({ id := trigger.id, source := trigger.source, controller := trigger.controller
+       sourceLki := trigger.sourceLki.getD (captureLki boosted trigger.source p)
+       effect := .prim (.installBanishedEventCard (some id)) : PendingTrigger }, false)
+  let delayed := waiting.filterMap fun trigger =>
     if paid.isSome && trigger.controller == p && trigger.watch == .boostThisTurn boosted.turn then
       let pending : PendingTrigger :=
         { id := trigger.id
@@ -4047,7 +4060,8 @@ def paySingleBoost (s : GameState) (p : PlayerId) (layerId : ObjId) : BoostOutco
     else []
   let banishment := events.flatMap fun event =>
     banishedCardTriggers boosted events event ++ deckBanishTriggers boosted event
-  let queued := queueCardTriggers boosted (delayed ++ installed ++ banishedTriggers ++ banishment)
+  let queued := queueCardTriggers { boosted with delayedTriggers := waiting }
+    (delayed ++ installedBanish ++ installed ++ banishedTriggers ++ banishment)
   { state := queued, paid, faces := boostBanished, events }
 
 /-- Settle each independently declared Boost before the card is considered played. -/
@@ -6897,6 +6911,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardEnteredGraveyardThisTurn := false
       drewCardThisTurn := []
       boostsThisTurn := []
+      boostCardsPlayedThisTurn := []
       crankedThisTurn := []
       boostsOnChain := []
       boostBanishedThisTurn := []
@@ -6907,7 +6922,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
         | .nextTalentFusionThisTurn turn _
-        | .randomDiscardForRevealThisTurn turn _
+        | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
           hero != tp || s.turn <= created

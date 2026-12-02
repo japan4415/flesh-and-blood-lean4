@@ -348,6 +348,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   fusedTalentsThisTurn : s1.fusedTalentsThisTurn = s2.fusedTalentsThisTurn
   /-- Same public history of paid boost costs this turn. -/
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
+  boostCardsPlayedThisTurn : s1.boostCardsPlayedThisTurn = s2.boostCardsPlayedThisTurn
   /-- Same public history of players paying a Crank entry cost. -/
   crankedThisTurn : s1.crankedThisTurn = s2.crankedThisTurn
   /-- Same public history of paid Boost costs on the open combat chain. -/
@@ -1734,7 +1735,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
-      boostsThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
+      boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
@@ -1845,7 +1846,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
       activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
-      boostsThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
+      boostsThisTurn := rfl, boostCardsPlayedThisTurn := rfl, crankedThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
