@@ -774,6 +774,8 @@ inductive Prim where
   and apply the requested draw and power bonus if the move succeeds. -/
   | putHandArsenal (p : PlayerRef) (f : CardFilter) (drawAfter : Bool)
       (powerBonus : Option Int := none)
+  /-- Load an arrow face up, then let its controller grant either +1 power or the keyword. -/
+  | loadArrowWithBonus (keyword : KeywordInst)
   /-- Randomize the order of a player's zone using a chance decision (CR 8.5.20). -/
   | shuffleZone (p : PlayerRef) (z : ZoneRef)
   /-- Player `p` chooses up to `maxCount` cards matching `f` from `src` to shuffle into their deck.

@@ -77,17 +77,10 @@ private def heroScenario (adult lightning ice selfTarget : Bool) : Option Bool :
   [true, false].all fun ice => [true, false].all fun selfTarget =>
     heroScenario adult lightning ice selfTarget == some true
 
-private def bowFixture (voltaire : Bool) : CardDef :=
-  let load : Ability := .activated .instant true { resources := 1 } [] none false
-    { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } false) }
-  { id := ⟨"simulation-one-or-two-bow-activations"⟩
-    front := { name := "Test Ranger loading bow", types := [.weapon], subtypes := [.bow, .twoHanded],
-               abilities := if voltaire then [load, load] else [load] } }
-
 -- ELE033 and ELE034 test the price, optional arrow selection, an occupied
 -- arsenal, the use limit, and the transfer of a mode to the selected card.
 private def bowScenario (voltaire takeArrow keywordMode : Bool) : Option Bool := do
-  let bow := bowFixture voltaire
+  let bow := if voltaire then FabCards.ELE.ELE_034 else FabCards.ELE.ELE_033
   let arrow := strike "Test arrow to load" [] true
   let regular := strike "Test hand card excluded by bow filter"
   let (armed, source) ← placeCard (board [bow, arrow, regular]) payer .weapon bow
@@ -96,31 +89,29 @@ private def bowScenario (voltaire takeArrow keywordMode : Bool) : Option Bool :=
   let activate (index : Nat) : Action := ⟨.player payer, .activateAbility source index none⟩
   let choice ← runActions ready (activate 0 :: passBoth)
   let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
-  let selected ← runActions choice ((if takeArrow then [pick (some first)] else []) ++ [pick none])
+  let moved ← runActions choice ((if takeArrow then [pick (some first)] else []) ++ [pick none])
+  let selected ← if takeArrow then
+      runActions moved [⟨.player payer, .pickMode (if keywordMode then 1 else 0)⟩]
+    else some moved
   let arsenal := Zone.player payer .arsenal
   let (occupied, old) ← placeCard ready payer .arsenal regular
   let unchanged ← runActions occupied (activate 0 :: passBoth)
   let second ← if voltaire then do
-    runActions selected (activate 1 :: (if takeArrow then passBoth else passBoth ++ [pick none]))
+    runActions selected (activate 0 :: (if takeArrow then passBoth else passBoth ++ [pick none]))
     else some selected
   let selectOK := (legalActions choice).contains (pick (some first)) &&
     !(legalActions choice).contains (pick (some nonArrow)) && selected.locate nonArrow == some (.player payer .hand)
   let costsOK := (selected.poolOf payer).resources == 2 && (selected.poolOf payer).actionPoints == 1 &&
     (second.poolOf payer).resources == (if voltaire then 1 else 2) &&
+    second.activatedThisTurn.count (source, 0) == (if voltaire then 2 else 1) &&
     !(legalActions second).contains (activate 0) && !(legalActions second).contains (activate 1) &&
     (unchanged.zone arsenal) == [old]
   if !takeArrow then return selectOK && costsOK && (second.zone arsenal).isEmpty else
     let loaded ← (second.zone arsenal).head?
     let keyword := if voltaire then KeywordInst.goAgain else .dominate
-    let op := if keywordMode then EffectOp.grantKeyword keyword else .addPower 1
-    let bonus : ContinuousEffect :=
-      { id := second.nextTimestamp, source, controller := payer, target := .arsenalCard loaded
-        op, duration := .thisTurn, timestamp := ⟨second.nextTimestamp⟩ }
-    let modified := { second with
-      nextTimestamp := second.nextTimestamp + 1, activeEffects := second.activeEffects ++ [bonus] }
-    let attacking ← beginAttack modified loaded
+    let attacking ← beginAttack second loaded
     let link ← attacking.combat.bind CombatChain.activeLink?
-    let expired := { second with turn := second.turn + 1, activeEffects := [] }
+    let expired := { second.finishTurnEffects with turn := second.turn + 1 }
     let attackingAfterExpiry ← beginAttack expired loaded
     let laterLink ← attackingAfterExpiry.combat.bind CombatChain.activeLink?
     return selectOK && costsOK && (second.obj? loaded).any (fun obj => !obj.faceDown) &&

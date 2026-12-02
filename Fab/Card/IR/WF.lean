@@ -178,6 +178,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
   | .banishGraveyardToPlayAsInstant _ => true
+  | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p => p.wfBool numSlots
   | .payChannel _ => true
@@ -400,6 +401,11 @@ def Ability.wfBool : Ability → Bool
 def CardFace.wfBool (f : CardFace) : Bool :=
   !f.name.isEmpty &&
   f.abilities.all Ability.wfBool &&
+  f.activationLimits.all (fun (index, count) =>
+    count > 0 && (f.abilities[index]?).any (fun
+      | .activated .. => true
+      | _ => false)) &&
+  (f.activationLimits.map Prod.fst) == (f.activationLimits.map Prod.fst).eraseDups &&
   match f.playEffect with
   | none => true
   | some ed => ed.wfBool (f.xCostFactor > 0)

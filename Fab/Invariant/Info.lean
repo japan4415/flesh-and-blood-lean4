@@ -1154,7 +1154,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     unfold activationPlan?
     rw [hz]
     simp only [List.find?_cons, hh, hbanished, hfind]
-    rw [ho, h.characteristics_eq, habilities id, hp, h.playerCount,
+    rw [ho, h.characteristics_eq, habilities id, (h.cardDef_face id).2, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
       simp only [nextActionSurcharge, h.activeEffects]

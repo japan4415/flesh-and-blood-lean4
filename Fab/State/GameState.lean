@@ -51,8 +51,8 @@ structure ActivationPayment where
   owner : PlayerId
   /-- Whether paying for the ability requires destroying its source. -/
   destroySource : Bool
-  /-- Whether a successful payment counts toward a once-per-turn limit. -/
-  oncePerTurn : Bool
+  /-- Whether a successful payment counts toward a per-turn limit. -/
+  tracksTurnUsage : Bool
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
   /-- Whether the announced ability is an Action (CR 8.1.1). -/

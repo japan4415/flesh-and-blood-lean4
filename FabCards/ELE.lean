@@ -373,6 +373,20 @@ def ELE_031 : CardDef := { lexiArsenal ELE_031_meta with status := .full }
 /-- Lexi (young). -/
 def ELE_032 : CardDef := { lexiArsenal ELE_032_meta with status := .full }
 
+/-- Shiver and Voltaire give the chosen arrow a mode after loading it. -/
+def arrowLoadingBow (base : CardDef) (keyword : KeywordInst) (limit : Nat) : CardDef :=
+  { base with
+    front := { base.front with
+      activationLimits := [(0, limit)]
+      abilities := [.activated .instant false { resources := 1 } [] none false {
+        body := .prim (.loadArrowWithBonus keyword) }] } }
+
+/-- Shiver loads a +1 power or dominate arrow once per turn. -/
+def ELE_033 : CardDef := { arrowLoadingBow ELE_033_meta .dominate 1 with status := .full }
+
+/-- Voltaire loads a +1 power or Go Again arrow twice per turn. -/
+def ELE_034 : CardDef := { arrowLoadingBow ELE_034_meta .goAgain 2 with status := .full }
+
 /-- The attack that hits a hero deals a separate instance of generic damage. -/
 def damageOnHeroHit (filter : CardFilter) (controllerOnly once : Bool) (amount : Nat) : Effect :=
   .onAttackHitThisTurn { filter, hitsHero := true, controllerOnly, once, damageFromAttack := true }
@@ -1349,7 +1363,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_031, ELE_032, ELE_035_B, ELE_036_Y, ELE_037_R,
+  ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_031, ELE_032, ELE_033, ELE_034, ELE_035_B, ELE_036_Y, ELE_037_R,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_062, ELE_063, ELE_064_R, ELE_065_Y, ELE_066_B,
   ELE_186_R, ELE_187_Y, ELE_188_B,

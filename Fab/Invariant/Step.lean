@@ -555,7 +555,7 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
     | .attackProxy _ _ => true
     | _ => false
   let info := paid.layerMeta.getD layerId.n { controller := p }
-  let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
+  let uses := if payment.tracksTurnUsage then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
   let base := { paid with activatedThisTurn := uses }
   have hb : StepPreserves paid base :=
