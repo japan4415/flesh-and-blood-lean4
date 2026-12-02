@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,700 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,689 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -694,7 +694,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `AUR_001` | AUR001 | Aurora | `todo` |
 | `AUR_002` | AUR002 | Star Fall | `todo` |
 | `AUR_005` | AUR005 | Aether Crackers | `todo` |
 | `AUR_007_R` | AUR007 | Crackling | `todo` |
@@ -721,7 +720,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_001` | ROS001 | Florian, Rotwood Harbinger | `todo` |
 | `ROS_002` | ROS002 | Florian | `todo` |
 | `ROS_004_B` | ROS004 | Germinate | `todo` |
-| `ROS_007` | ROS007 | Aurora, Shooting Star | `todo` |
 | `ROS_010_Y` | ROS010 | Arc Lightning | `todo` |
 | `ROS_011_Y` | ROS011 | Vaporize | `todo` |
 | `ROS_012_R` | ROS012 | Burn Up | `todo` |
@@ -730,8 +728,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_015` | ROS015 | Staff of Verdant Shoots | `todo` |
 | `ROS_017_Y` | ROS017 | Rampant Growth | `todo` |
 | `ROS_018_R` | ROS018 | Pulsing Aether | `todo` |
-| `ROS_019` | ROS019 | Oscilio, Constella Intelligence | `todo` |
-| `ROS_020` | ROS020 | Oscilio | `todo` |
 | `ROS_021` | ROS021 | Volzar, the Lightning Rod | `todo` |
 | `ROS_023_Y` | ROS023 | Null | `todo` |
 | `ROS_024_R` | ROS024 | Comet Storm | `todo` |
@@ -777,11 +773,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_152_R` | ROS152 | Arcane Cussing | `todo` |
 | `ROS_153_Y` | ROS153 | Arcane Cussing | `todo` |
 | `ROS_154_B` | ROS154 | Arcane Cussing | `todo` |
-| `ROS_155_R` | ROS155 | Deadwood Dirge | `todo` |
-| `ROS_156_Y` | ROS156 | Deadwood Dirge | `todo` |
-| `ROS_157_B` | ROS157 | Deadwood Dirge | `todo` |
 | `ROS_163` | ROS163 | Aether Bindings of the Third Age | `todo` |
-| `ROS_164` | ROS164 | Ink-lined Cloak | `todo` |
 | `ROS_166_B` | ROS166 | Destructive Aethertide | `todo` |
 | `ROS_167_R` | ROS167 | Eternal Inferno | `todo` |
 | `ROS_168_B` | ROS168 | Sigil of Aether | `todo` |
@@ -798,7 +790,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_211` | ROS211 | Arcanite Fortress | `todo` |
 | `ROS_216_R` | ROS216 | Cut Through the Facade | `todo` |
 | `ROS_217_R` | ROS217 | Ten Foot Tall and Bulletproof | `todo` |
-| `ROS_218_B` | ROS218 | Call to the Grave | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |
 | `ROS_220_R` | ROS220 | Hand Behind the Pen | `todo` |
 | `ROS_221_R` | ROS221 | Smash Up | `todo` |
@@ -808,8 +799,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_246` | ROS246 | Adaptive Dissolver | `todo` |
 | `ROS_247_B` | ROS247 | Plan for the Worst | `todo` |
 | `ROS_248_R` | ROS248 | Unsheathed | `todo` |
-| `ROS_249` | ROS249 | Calming Cloak | `todo` |
-| `ROS_251` | ROS251 | Fluttersteps | `todo` |
 | `ROS_252_R` | ROS252 | Dust from the Fertile Fields | `todo` |
 | `ROS_253_B` | ROS253 | Regrowth | `todo` |
 

@@ -364,6 +364,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   transcendedThisTurn : s1.transcendedThisTurn = s2.transcendedThisTurn
   /-- Same colors of cards played this turn. -/
   cardColorsPlayedThisTurn : s1.cardColorsPlayedThisTurn = s2.cardColorsPlayedThisTurn
+  /-- Same publicly played supertypes this turn. -/
+  supertypesPlayedThisTurn : s1.supertypesPlayedThisTurn = s2.supertypesPlayedThisTurn
   /-- Same tournament state. -/
   tournament : s1.tournament = s2.tournament
   /-- Same public history of this turn's limited activations. -/
@@ -1231,6 +1233,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, GameState.isSourceDefending, h.visibleZones .combatChain rfl, h.combat]
       | sourceInBanished => simp only [activationConditionMet, hbanished]
       | playedColorThisTurn color => simp only [activationConditionMet, evalCondition, h.cardColorsPlayedThisTurn]
+      | playedSupertypeThisTurn supertype => simp only [activationConditionMet, h.supertypesPlayedThisTurn]
       | opposingTurn => simp only [activationConditionMet, evalCondition, h.active]
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
@@ -1675,6 +1678,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
+      supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
       ownReservedActivationCostCards := rfl,
       optionalPowerRevealForPlay := rfl,
@@ -1780,6 +1784,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
+      supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
       ownReservedActivationCostCards := rfl,
       optionalPowerRevealForPlay := rfl,

@@ -3,6 +3,7 @@ module
 public import FabCards.FST.Meta
 public import FabCards.WTR
 public import FabCards.TCC
+public import FabCards.ELE
 
 @[expose] public section
 
@@ -77,8 +78,12 @@ def TER_018_Y : CardDef := { seedsOfStrength TER_018_Y_meta 2 with status := .fu
 /-- Seeds of Strength, blue. -/
 def TER_025_B : CardDef := { seedsOfStrength TER_025_B_meta 1 with status := .full }
 
+/-- Young Aurora. -/
+def AUR_001 : CardDef := { ELE.auroraLightning AUR_001_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  AUR_001,
   TER_008_R, TER_014_Y, TER_011_R, TER_015_Y, TER_012_R, TER_016_Y, TER_018_Y, TER_025_B,AUR_008_R, AUR_014_R, AUR_016_Y, AUR_021_Y, AUR_023_Y, TER_020_Y, TER_026_B, TER_027_B]
 
 /-- Logical cards first printed in the two 1st Strike decks. -/

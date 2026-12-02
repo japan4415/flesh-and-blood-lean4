@@ -218,6 +218,7 @@ public import FabTest.EvoRandomPerformanceSimulations
 public import FabTest.EvoClockAndBellonaSimulations
 public import FabTest.EvoStasisSimulations
 public import FabTest.RosettaSurgeRewardSimulations
+public import FabTest.RosettaUtilitySimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
