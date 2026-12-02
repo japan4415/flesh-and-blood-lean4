@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria dual-talent Pulse cards -/
 
@@ -30,14 +32,7 @@ private def volthaven (talent : Talent) (weapon firstTurn : Bool) : Option Bool 
       front := { name := "Test matching talent weapon", types := [.weapon], subtypes := [.oneHanded],
                  supertypes := [.talent talent], power := some 2,
                  abilities := [.activated .action true {} [] none false { body := .prim .weaponAttack }] } }
-  let valid (face : CardFace) :=
-    [Talent.lightning, .ice, .elemental].any fun tag => face.supertypes.contains (.talent tag)
-  let filter : CardFilter := { nameIn := ([eligible, skipped, blade].filter (valid ∘ CardDef.front)).map (·.front.name) }
-  let pulse : CardDef :=
-    { id := ⟨"simulation-pulse-of-several-attack-types"⟩
-      front := { name := "Test next-attack Pulse", types := [.instant], keywords := [.legendary],
-                 supertypes := [.talent .lightning, .talent .ice],
-                 playEffect := some { body := .grant (.nextAttack filter) (.addPower (.const 4)) .thisTurn } } }
+  let pulse ← FabCards.throughEleDB.find? ⟨"ELE_112_R"⟩
   let (armed, sword) ← placeCard (board [pulse, eligible, skipped, blade]) payer .weapon blade
   let (holding, source) ← placeInHand armed payer pulse
   let (withSkip, first) ← placeInHand holding payer skipped
