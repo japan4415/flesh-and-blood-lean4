@@ -213,8 +213,15 @@ def TCC_012_R : CardDef := { liquidCooledMayhem TCC_012_R_meta with status := .f
 /-- Liquid-Cooled Mayhem, blue. -/
 def TCC_023_B : CardDef := { liquidCooledMayhem TCC_023_B_meta with status := .full }
 
+/-- Nom de Plume sacrifices itself to draw a card for each hero. -/
+def TCC_051 : CardDef :=
+  { WTR.draftCard TCC_051_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+        none true { body := .prim .drawForEachHero }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_051,
   TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,

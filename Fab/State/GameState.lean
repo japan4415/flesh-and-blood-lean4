@@ -1710,6 +1710,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
   let modifiers := face.abilities.filterMap fun
     | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.grantKeyword keyword) =>
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>

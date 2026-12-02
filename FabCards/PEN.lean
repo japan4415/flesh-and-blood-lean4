@@ -526,9 +526,15 @@ def PEN_214_R : CardDef :=
   { WTR.draftCard PEN_214_R_meta [] (some { body := .seqL [
       .prim (.gainLife .controller (.const 1)), .decompose (.may search .nop) ] }) with status := .full }
 
+/-- The base chest has two more defense while its controller controls a Hyper Driver. -/
+def PEN_059 : CardDef :=
+  { WTR.draftCard PEN_059_meta [
+      .static_ (some DYN.controlsHyperDriver) .self_ (.addDefense (.const 2)) ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_059,
   PEN_018, PEN_096, PEN_213_R, PEN_214_R,
   PEN_066_B, PEN_106,
   PEN_108,

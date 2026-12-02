@@ -761,8 +761,23 @@ def DYN_131_Y : CardDef := { shred DYN_131_Y_meta 3 with status := .full }
 /-- Shred, blue. -/
 def DYN_132_B : CardDef := { shred DYN_132_B_meta 2 with status := .full }
 
+/-- A Guardian off-hand supplies four additional defense to Shield Wall. -/
+def shieldWall (base : CardDef) : CardDef :=
+  let offHand : CardFilter := { supertypes := [.class_ .guardian], subtypes := [.offHand] }
+  WTR.draftCard base [.static_ (some (.equippedCountGe offHand 1)) .self_ (.addDefense (.const 4))]
+
+/-- Shield Wall, red. -/
+def DYN_036_R : CardDef := { shieldWall DYN_036_R_meta with status := .full }
+
+/-- Shield Wall, yellow. -/
+def DYN_037_Y : CardDef := { shieldWall DYN_037_Y_meta with status := .full }
+
+/-- Shield Wall, blue. -/
+def DYN_038_B : CardDef := { shieldWall DYN_038_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_036_R, DYN_037_Y, DYN_038_B,
   DYN_240_R,
   DYN_095_R, DYN_096_Y, DYN_097_B, DYN_130_R, DYN_131_Y, DYN_132_B,
   DYN_176_R, DYN_177_Y, DYN_178_B, DYN_182_R, DYN_183_Y, DYN_184_B, DYN_185_R, DYN_186_Y, DYN_187_B,

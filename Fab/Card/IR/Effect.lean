@@ -1487,6 +1487,8 @@ inductive ContinuousMod where
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/
   | forbidEquipmentDefenseOnAttack
+  /-- Cards with this subtype cannot defend this attack (CR 7.3.2c). -/
+  | forbidDefendingSubtype (subtype : Subtype)
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
   | forbidHandDefenseAtPowerAtMost (maximum : Nat)
   /-- Meta-static permission to include cards with any hero's Specialization. -/

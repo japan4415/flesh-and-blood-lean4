@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,643 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,636 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -114,9 +114,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_030_R` | DYN030 | Shield Bash | `todo` |
 | `DYN_031_Y` | DYN031 | Shield Bash | `todo` |
 | `DYN_032_B` | DYN032 | Shield Bash | `todo` |
-| `DYN_036_R` | DYN036 | Shield Wall | `todo` |
-| `DYN_037_Y` | DYN037 | Shield Wall | `todo` |
-| `DYN_038_B` | DYN038 | Shield Wall | `todo` |
 | `DYN_039_R` | DYN039 | Reinforce Steel | `todo` |
 | `DYN_040_Y` | DYN040 | Reinforce Steel | `todo` |
 | `DYN_041_B` | DYN041 | Reinforce Steel | `todo` |
@@ -420,7 +417,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_048_B` | TCC048 | Chivalry | `todo` |
 | `TCC_049` | TCC049 | Melody, Sing-along | `todo` |
 | `TCC_050` | TCC050 | Jinglewood, Smash Hit | `todo` |
-| `TCC_051` | TCC051 | Nom de Plume | `todo` |
 | `TCC_052` | TCC052 | Heart-throb | `todo` |
 | `TCC_053` | TCC053 | Fiddle-dee | `todo` |
 | `TCC_054` | TCC054 | Quickstep | `todo` |
@@ -710,7 +706,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_024_R` | ROS024 | Comet Storm | `todo` |
 | `ROS_027` | ROS027 | Sanctuary of Aria | `todo` |
 | `ROS_034_B` | ROS034 | Earth's Embrace | `todo` |
-| `ROS_035_B` | ROS035 | Seeds of Tomorrow | `todo` |
 | `ROS_039_R` | ROS039 | Summer's Fall | `todo` |
 | `ROS_040_Y` | ROS040 | Summer's Fall | `todo` |
 | `ROS_041_B` | ROS041 | Summer's Fall | `todo` |
@@ -743,7 +738,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_174_Y` | ROS174 | Glyph Overlay | `todo` |
 | `ROS_175_B` | ROS175 | Glyph Overlay | `todo` |
 | `ROS_211` | ROS211 | Arcanite Fortress | `todo` |
-| `ROS_216_R` | ROS216 | Cut Through the Facade | `todo` |
 | `ROS_217_R` | ROS217 | Ten Foot Tall and Bulletproof | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |
 | `ROS_220_R` | ROS220 | Hand Behind the Pen | `todo` |
@@ -1301,7 +1295,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_043` | PEN043 | Templar Spellbane | `todo` |
 | `PEN_057` | PEN057 | Synapse Sparkcap | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
-| `PEN_059` | PEN059 | mBrio Base Cortex | `todo` |
 | `PEN_060` | PEN060 | mBrio Base Digits | `todo` |
 | `PEN_078` | PEN078 | Farflight Longbow | `todo` |
 | `PEN_079` | PEN079 | Concealed Nerve Gas | `todo` |
