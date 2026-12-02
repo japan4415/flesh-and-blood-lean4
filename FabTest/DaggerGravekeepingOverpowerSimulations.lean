@@ -88,6 +88,9 @@ private def gravekeepingScenario (card : CardDef) (hidden accept : Bool) : Optio
   let offered ← resolveSingleTrigger cast
   let choose (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
   let legal := legalActions offered
+  if hidden then
+    return !(legal.contains (choose (some theirs))) && !(legal.contains (choose (some mine))) &&
+      (offered.obj? theirs).any (·.faceDown) && (availableBanishedCards offered opponent).isEmpty
   let done ← runActions offered (if accept then [choose (some theirs), choose none] else [choose none])
   return legal.contains (choose (some theirs)) && !(legal.contains (choose (some mine))) &&
     (done.locate theirs).isNone == accept && (done.locate mine).isSome &&
