@@ -999,7 +999,9 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   let queued := queueCardTriggers s
     (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
-  let cleared : GameState := { queued with layerMeta := queued.layerMeta.erase layer.n }
+  let cleared : GameState := { queued with
+    layerMeta := queued.layerMeta.erase layer.n
+    activeEffects := followRebanishingPermanent queued.activeEffects layer events }
   let triggers := permanentEntryTriggers s info.fromArsenal events
   have hg := processGameStateWithDeaths_ttr cleared
   have ha := afterPermanentEntry_turn_tournament_result (processGameStateWithDeaths cleared) triggers rest

@@ -41,7 +41,7 @@ inductive Event where
   | crowdResponded (player : PlayerId) (response : CrowdResponse)
   /-- An arena object lost its last counter of this kind (CR 6.6.5c). -/
   | countersEmptied (source : ObjId) (kind : CounterKind)
-  /-- A private card became public while applying a zone move, independently of reveal effects (CR 3.0.8). -/
+  /-- A private card became public through a zone move or turning it face up (CR 3.0.8). -/
   | madePublic (player : PlayerId) (obj : ObjId) (card : CardId)
   /-- Player `player` pitched object `obj` generating `resources` `{r}` and `chi` `{c}` (CR 1.14.3). -/
   | pitched (player : PlayerId) (obj : ObjId) (resources chi : Nat)

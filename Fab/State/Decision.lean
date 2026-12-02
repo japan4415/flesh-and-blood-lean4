@@ -376,6 +376,8 @@ structure DeckSearchChoice where
   activationCardCost : Option (ObjId × AssetCost × Nat) := none
   /-- Confirm public graveyard targets without moving the selected cards. -/
   declareGraveyardTargets : Option GraveyardPlayDeclaration := none
+  /-- This turn, cards selected into banishment return there if they would enter their owner's graveyard. -/
+  rebanishOnGraveyard : Bool := false
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
   /-- Finish paying a play by charging the selected hand cards. -/

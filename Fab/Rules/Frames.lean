@@ -2227,6 +2227,7 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
         | .onDealDamage minimum heroOnly => amount >= minimum && (!heroOnly || hero.isSome)
         | .onDealDamageAtLeastEquipment =>
           hero.any (fun target => 0 < amount && s.controlledEquipmentCount target ≤ amount)
+        | .onDealDamageToOpponent => 0 < amount && hero.any (· != chars.controller)
         | _ => false) && condition.all (evalCondition s chars.controller source false)).map fun (trigger, once) =>
         let trigger := match trigger.effect with
           | .prim (.createTokenForAttackDamage player token) =>
@@ -3072,13 +3073,26 @@ def afterPermanentEntry (s : GameState) (triggers : List PendingTrigger) (rest :
     nextTimestamp := s.nextTimestamp + queued.length
     pending := flush ++ (afterLayerResolution s :: rest) }
 
+/-- Keep a graveyard replacement attached as a resolving card becomes a permanent (CR 3.0.9). -/
+def followRebanishingPermanent (effects : List ContinuousEffect) (layer : ObjId) (events : List Event) :
+    List ContinuousEffect :=
+  let entered := events.findSome? fun
+    | .moved old current .stack (.player _ .permanent) => if old == layer then some current else none
+    | _ => none
+  match entered with
+  | none => effects
+  | some permanent => effects.map fun effect =>
+    if effect.op == .rebanishOnGraveyard then effect.followPlayedCard layer permanent else effect
+
 /-- Queue abilities from a resolving card's new zone before returning priority (CR 5.3.2, 6.6.6). -/
 def finishResolvedLayer (s : GameState) (layerId : ObjId) (info : LayerInfo)
     (events : List Event) (rest : List Frame) : GameState :=
   let triggers := permanentEntryTriggers s info.fromArsenal events
   let queued := queueCardTriggers s
     (defenseReactionTriggers s info events ++ events.flatMap (graveyardEntryTriggers s))
-  let cleared := { queued with layerMeta := queued.layerMeta.erase layerId.n }
+  let cleared := { queued with
+    layerMeta := queued.layerMeta.erase layerId.n
+    activeEffects := followRebanishingPermanent queued.activeEffects layerId events }
   afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
 
 /-- Read the supported single, required hand-card cost (CR 5.1.9). -/
@@ -3898,8 +3912,10 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
             some (.nop, none, [(first, a), (second, b)])
           else none
         | none => do
-          if secondTarget.isSome then none else
-          let (body, declared) ← activationResolution? s p effect (if usesArsenalCost then none else target)
+          let conditionalTarget := turnArsenalFaceUp && effect.targets == [{ kind := .hero }]
+          if !conditionalTarget && secondTarget.isSome then none else
+          let object := if conditionalTarget then secondTarget else if usesArsenalCost then none else target
+          let (body, declared) ← activationResolution? s p effect object
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
     some (speed, once, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
@@ -3939,7 +3955,11 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
       | .activated _ _ _ extra _ _ effect =>
         if extra.any (fun entry => entry.cost == .turnArsenalFaceUp ||
             entry.cost == .putArsenalCardOnDeckBottom true) then
-          (s.zone (.player p .arsenal)).map (fun id => (source, index, some id, none))
+          let choices := s.zone (.player p .arsenal)
+          if effect.targets == [{ kind := .hero }] && extra.any (·.cost == .turnArsenalFaceUp) then
+            choices.flatMap fun id =>
+              (activationHeroTargetIds s).map fun hero => (source, index, some id, some hero)
+          else choices.map fun id => (source, index, some id, none)
         else if effect.targets.isEmpty then [(source, index, none, none)]
         else if (activationFlickTargets? effect).isSome then
           let weapons := ((activationArenaZones s).flatMap s.zone).filter (canFlickDagger s p)
@@ -3991,7 +4011,7 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
     if canTurnArsenalCardFaceUp s p id then
       let card ← s.cardDefOf? id
       let paid := updateSingleObject s id (fun obj => { obj with faceDown := false })
-      some (paid, [.revealed p id card.id])
+      some (paid, [.madePublic p id card.id])
     else none
   | none, some (p, id) =>
     if !canTurnArsenalCardFaceUp s p id then none else
@@ -4103,6 +4123,24 @@ def payActivationCards (s : GameState) (p : PlayerId) (layerId : ObjId)
     if banished != count then none else
       some (queueRuleEventTriggers paid events (before := some s), events)
 
+mutual
+
+/-- Bind conditional instructions to the card turned face up to pay for the activation. -/
+def Effect.bindArsenalCostFace (face : Option CardFace) : Effect → Effect
+  | .ifThen (.turnedArsenalCardMatches filter) yes no =>
+    if face.any (cardFaceMatches filter) then yes.bindArsenalCostFace face else no.bindArsenalCostFace face
+  | .ifThen condition yes no =>
+    .ifThen condition (yes.bindArsenalCostFace face) (no.bindArsenalCostFace face)
+  | .seq effects => .seq (effects.bindArsenalCostFace face)
+  | other => other
+
+/-- Bind conditional instructions throughout a sequence. -/
+def EffectList.bindArsenalCostFace (face : Option CardFace) : EffectList → EffectList
+  | .nil => .nil
+  | .cons first rest => .cons (first.bindArsenalCostFace face) (rest.bindArsenalCostFace face)
+
+end
+
 /-- Finish an activation after paying its assets and effect-costs (CR 5.2.2b). -/
 def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     (payment : ActivationPayment) (rest : List Frame) : Option (GameState × List Event) := do
@@ -4128,6 +4166,9 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
       finishPaidPlay paid p layerId false none rest
     else
       let queued := queueCardTriggers paid (paidActivationTriggers paid p)
+      let resolvedEffect := match payment.turnArsenalFaceUp with
+        | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
+        | none => info.triggerEffect
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       let tags := (s.characteristics payment.source).map (·.supertypes) |>.getD []
       let consumesGoAgain (effect : ContinuousEffect) : Bool :=
@@ -4139,7 +4180,8 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
         activatedThisTurn := uses
         activeEffects := if payment.isAction then effectsAfterPayingAction remaining p else remaining
         layerMeta := queued.layerMeta.insert layerId.n {
-          info with activationPayment := none, activationCostCards := [], goAgain := info.goAgain || fromNextAction }
+          info with activationPayment := none, activationCostCards := [], triggerEffect := resolvedEffect,
+                    goAgain := info.goAgain || fromNextAction }
         playRollback := none
         pending := flush ++ (.priority p 0 :: rest) }
   return (finished, cardEvents ++ sourceEvents ++ destroyedEvents)
@@ -4163,6 +4205,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     isAttackReactionActivation := plan.payment.isAttackReaction,
     isDefenseReactionActivation := plan.payment.isDefenseReaction,
     activationTarget := plan.target, activationGraveyardTargets := plan.graveyardTargets,
+    activationTargetConditional := plan.payment.turnArsenalFaceUp.isSome && plan.target.isSome,
     activationPayment := some plan.payment }
   let cardCost : Option (ZoneKind × List ObjId × Nat) :=
     if let some count := plan.payment.banishSoulCost then
@@ -4453,20 +4496,27 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let banished := movedToBanished.map Prod.snd
   let playable := banished.filter fun id =>
     search.all (fun choice => (entered.objectFace? id).any (cardFaceMatches choice.playableFilter))
+  let rebanishing := search.any (·.rebanishOnGraveyard)
   let permissions : List ContinuousEffect := ((search.bind (·.playableDuration)).bind fun duration =>
     (searchPlayOp s (search.any (·.playAsInstant)) ((search.map (·.resourceDiscount)).getD 0) duration).map fun op =>
-      playable.zipIdx.map fun (id, index) =>
-        let timestamp := entered.nextTimestamp + index
-        { id := timestamp
-          source := id
-          controller := if duration == .untilEndOfNextTurn then
-            ((entered.obj? id).map (·.owner)).getD p else p
-          target := .obj id
-          op := op
-          duration := duration
-          endAfterTurnOf := if duration == .untilEndOfNextTurn then
-            (entered.obj? id).map (fun object => (object.owner, s.turn)) else none
-          timestamp := ⟨timestamp⟩ }).getD []
+      playable.zipIdx.flatMap fun (id, index) =>
+        let timestamp := entered.nextTimestamp + (if rebanishing then 2 * index else index)
+        let permission : ContinuousEffect :=
+          { id := timestamp
+            source := id
+            controller := if duration == .untilEndOfNextTurn then
+              ((entered.obj? id).map (·.owner)).getD p else p
+            target := .obj id
+            op := op
+            duration := duration
+            endAfterTurnOf := if duration == .untilEndOfNextTurn then
+              (entered.obj? id).map (fun object => (object.owner, s.turn)) else none
+            timestamp := ⟨timestamp⟩ }
+        if rebanishing then
+          [permission, { permission with
+            id := timestamp + 1, timestamp := ⟨timestamp + 1⟩
+            target := .playTrackedCard id, op := .rebanishOnGraveyard }]
+        else [permission]).getD []
   let bonuses : List ContinuousEffect := match search.bind (·.arsenalPowerBonus) with
     | none => []
     | some (source, amount) =>
@@ -5660,7 +5710,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         let eff :=
           if (isDefenseReactionLayer s topId && !canResolveDefenseReaction s topId info) ||
               (info.isDefenseReactionActivation && !canActivateDefenseReaction s info.controller) ||
-              !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target) ||
+              (!info.activationTargetConditional &&
+                !(info.activationTarget.all fun (spec, target) => matchesActivationTarget s info.controller spec target)) ||
               !(info.triggerEquipment.all fun (player, target, counter) =>
                 matchesTriggerEquipment s player target counter) ||
               !(info.triggerAttackTarget.all fun (spec, target) =>

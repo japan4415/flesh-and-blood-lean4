@@ -46,6 +46,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
+  | .heroInGame p => p.wfBool numSlots
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
@@ -176,6 +177,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .createTokenForLifeDifference _ multiplier => decide (0 < multiplier)
+  | .banishGraveyardToPlayAsInstant _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p => p.wfBool numSlots
   | .payChannel _ => true

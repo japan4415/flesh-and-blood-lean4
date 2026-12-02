@@ -446,6 +446,10 @@ inductive Condition where
   | lastDiscardedMatches (f : CardFilter)
   /-- Check the card successfully banished by the enclosing choice (CR 8.5.1). -/
   | chosenBanishMatches (filter : CardFilter)
+  /-- Check the card that was turned face up when paying for this activated ability. -/
+  | turnedArsenalCardMatches (filter : CardFilter)
+  /-- A condition whose effect can only apply to a hero still present in the game. -/
+  | heroInGame (player : PlayerRef)
   /-- Player `p` has at least `n` cards matching `f` in zone `z` (Anothos, Kodachi, Blessing). -/
   | zoneCountGe (p : PlayerRef) (z : ZoneRef) (f : CardFilter) (n : Nat)
   /-- Player `p`'s zone `z` is empty (Last Ditch Effort, Nature's Path Pilgrimage). -/

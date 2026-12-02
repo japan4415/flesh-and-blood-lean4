@@ -113,6 +113,8 @@ structure LayerInfo where
   weaponTarget : Option ObjId := none
   /-- Target and its filter saved before paying for an activated layer (CR 5.2.2b). -/
   activationTarget : Option (TargetSpec × ObjId) := none
+  /-- This declared target is used by a conditional sub-effect of the activation. -/
+  activationTargetConditional : Bool := false
   /-- Graveyard targets declared before paying for an activated layer (CR 5.2.2b). -/
   activationGraveyardTargets : List (TargetSpec × ObjId) := []
   /-- Activation awaiting the payment of assets and effect-costs (CR 5.2.2b). -/

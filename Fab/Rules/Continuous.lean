@@ -270,6 +270,8 @@ inductive EffectOp where
   | cantPitchOrPlayBaseCost (cost : Nat)
   /-- Prevent activations from equipment the affected player controls. -/
   | disableEquipmentActivations
+  /-- Replace the affected card's entry to its owner's graveyard with face-up banishment. -/
+  | rebanishOnGraveyard
   /-- Increase the next ephemeral card-creation batch of the affected player by this amount. -/
   | addToNextEphemeralCreation (copies : Nat)
 deriving DecidableEq, Repr
@@ -286,7 +288,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
@@ -305,7 +307,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .cantGainAttackActionPower
   | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
@@ -358,7 +360,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
