@@ -566,6 +566,8 @@ inductive Prim where
   | destroyArsenal (p : PlayerRef)
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
+  /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/
+  | returnArsenalToHand (p : PlayerRef)
   /-- Turn face up cards in the indicated player's banished zone face down in place. -/
   | concealBanished (p : PlayerRef)
   /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
@@ -853,8 +855,9 @@ inductive Prim where
   | finishCure (scope : CureScope) (award : CureAward) (selected : List ObjId)
   /-- Reveal both decks' top cards and apply an award to the decided heroes (CR 8.5.45). -/
   | clash (opposing : PlayerRef) (award : ClashAward)
-  /-- Put a matching hand card face up into arsenal if any such card is available. -/
+  /-- Put a matching hand card into arsenal if any such card is available. -/
   | putRequiredHandArsenal (player : PlayerRef) (filter : CardFilter) (powerBonus : Option Int := none)
+      (faceDown : Bool := false)
   /-- Reveal a hero's top card after naming one, banishing a match and making a token. -/
   | banishNamedDeckTop (p : PlayerRef) (token : CardId) (chosen : Option String := none)
   /-- Reveal the controller's top card and give this attack a keyword on a match. -/

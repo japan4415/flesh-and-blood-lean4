@@ -2412,9 +2412,9 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       ((s.zone (.player player .deck)).head?).map (.clashWonWith player (otherHero player))
     (first.toList ++ second.toList ++ [.clashed ctrl opposing winner] ++ winningCard.toList, continuation)
 
-/-- Prepare a face-up arsenal placement using the instructed hand filter. -/
-def faceUpArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
-    (filter : CardFilter) (required drawAfter : Bool) (powerBonus : Option Int) : List Frame :=
+/-- Prepare an arsenal placement using the instructed hand filter. -/
+def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
+    (filter : CardFilter) (required drawAfter : Bool) (powerBonus : Option Int) (faceDown : Bool := false) : List Frame :=
   let hand := s.zone (.player player .hand)
   let arsenal := Zone.player player .arsenal
   let matching := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
@@ -2422,7 +2422,7 @@ def faceUpArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
   else
     let choice : DeckSearchChoice :=
       { destination := arsenal, reveal := false, mayFail := !required, shuffleAfter := false,
-        searchesDeck := false, arsenalPowerBonus := powerBonus.map (source, ·) }
+        searchesDeck := false, moveFaceDown := faceDown, arsenalPowerBonus := powerBonus.map (source, ·) }
     [.chooseShuffleCards player 1 matching [] drawAfter (some choice)]
 
 /-- Deduplicate the full card names available to a naming effect (CR 8.5.21). -/
@@ -3897,6 +3897,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (s.zone (.player target .arsenal))
     (after, events, [])
+  | .returnArsenalToHand pref =>
+    let player := evalPlayerRef s ctrl pref
+    let (moved, events) := moveManyObjs s (s.zone (.player player .arsenal)) (.player player .hand) .top false
+    (moved, events, [])
   | .intimidate pref =>
     let target := evalPlayerRef s ctrl pref
     let hand := Zone.player target .hand
@@ -4240,9 +4244,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], if (s.zone (.player player .arsenal)).isEmpty && !(s.zone (.player player .hand)).isEmpty
       then [.chooseArsenal player] else [])
   | .putHandArsenal pref filter drawAfter powerBonus =>
-    (s, [], faceUpArsenalFrames s (evalPlayerRef s ctrl pref) src filter false drawAfter powerBonus)
-  | .putRequiredHandArsenal pref filter powerBonus =>
-    (s, [], faceUpArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false powerBonus)
+    (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter false drawAfter powerBonus)
+  | .putRequiredHandArsenal pref filter powerBonus faceDown =>
+    (s, [], handArsenalFrames s (evalPlayerRef s ctrl pref) src filter true false powerBonus faceDown)
   | .putHandPermanent pref filter entryCounter =>
     let target := evalPlayerRef s ctrl pref
     let hand := s.zone (.player target .hand)
@@ -4927,6 +4931,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
+  | returnArsenalToHand pref =>
+    let player := evalPlayerRef s ctrl pref
+    exact moveManyObjs_inv (.player player .hand) .top false (s.zone (.player player .arsenal)) hwf hok
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -4963,7 +4970,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ =>
+  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
@@ -5614,6 +5621,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishArsenal pref =>
     have h := banishManyObjs_ttr ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | returnArsenalToHand pref =>
+    let player := evalPlayerRef s ctrl pref
+    have h := moveManyObjs_ttr (.player player .hand) .top false (s.zone (.player player .arsenal)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -5645,7 +5656,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases zoneOfRef (evalPlayerRef s ctrl pref) dstRef with
     | none => exact ⟨rfl, rfl, id⟩
     | some _ => exact ⟨rfl, rfl, id⟩
-  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ =>
+  | putHandArsenal _ _ _ _ | putRequiredHandArsenal _ _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | searchDeckToTop _ _ _ | reload _ | lookTopToBanishedAsInstant _ _ _
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
