@@ -53,20 +53,9 @@ private def runEffect (state : GameState) (player : PlayerId) (source : ObjId)
     (effects : List Effect) : Option GameState :=
   ((advance 64 { state with pending := .run player source false [] effects :: state.pending } []).toOption).map Prod.fst
 
-private def controlledWeapon (state : GameState) (id : ObjId) : Bool :=
-  (state.locate id).any (·.isArena) && (state.characteristics id).any fun c =>
-    c.controller == payer && c.types.contains .weapon
-
-private def distribute (state : GameState) (source : ObjId) (limit : Nat)
-    (choices : List (ObjId × Nat)) : Option GameState :=
-  if (choices.map Prod.snd).sum > limit || !(choices.all (controlledWeapon state ∘ Prod.fst)) then none
-  else runEffect state payer source (choices.map fun (id, amount) =>
-    .prim (.addCounter (.declared id) .plusOnePower (.const amount)))
-
 -- MON069–MON071 budget the selected distribution on resolution, then remove
 -- every power counter from the controller's weapons at the beginning of their end phase.
-private def glistenScenario (limit first second : Nat) : Option Bool := do
-  let spell := instant "simulation-counter-distribution" 2
+private def glistenScenario (spell : CardDef) (limit first second : Nat) (offTurn : Bool) : Option Bool := do
   let weapon : CardDef :=
     { id := ⟨"simulation-counter-weapon"⟩
       front := { name := "Test weapon", types := [.weapon], subtypes := [.sword], power := some 2 } }
@@ -77,31 +66,36 @@ private def glistenScenario (limit first second : Nat) : Option Bool := do
   let (withAura, right) ← placeCard equipped payer .permanent temporary
   let (withRival, rival) ← placeCard withAura opponent .weapon weapon
   let modified := installEffect withRival left right payer (.addType .weapon) .thisActionPhase
-  let ready := [left, right, rival].foldl (fun s k => updateSingleObject s k (·.addCounterVal .plusOnePower 1)) modified
-  let paid ← runActions ready (play payer id :: passBoth)
-  let resolved ← distribute paid id limit [(left, first), (right, second)]
+  let turnPlayer := if offTurn then opponent else payer
+  let ready := [left, right, rival].foldl (fun s k => updateSingleObject s k (·.addCounterVal .plusOnePower 1))
+    { modified with active := some turnPlayer, pending := [.priority turnPlayer 0] }
+  let pick (target : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard target⟩
+  let start := if offTurn then [⟨.player opponent, .pass⟩] else []
+  let paid ← runActions ready (start ++ play payer id :: passBoth)
+  let full ← runActions paid (List.replicate limit (pick (some left)))
+  let chosen ← runActions paid (List.replicate first (pick (some left)) ++ List.replicate second (pick (some right)))
+  let resolved ← runActions chosen [pick none]
   let count (state : GameState) (object : ObjId) :=
     (state.obj? object).map (·.counterCount .plusOnePower)
-  let schedule (state : GameState) (ending : PlayerId) :=
-    if ending != payer then state else
-      let effects := state.expireEffects .thisActionPhase
-      let weapons := (activationArenaZones effects).flatMap effects.zone |>.eraseDups
-      let clean := Effect.seqL ((weapons.filter (controlledWeapon effects)).map fun w =>
-        .prim (.removeAllCounters (.declared w) .plusOnePower))
-      registerDelayedEffect effects payer id (.phase .endPhase) clean
-  let staged := schedule resolved payer
-  let other := schedule resolved opponent
-  let opening ← ((advance 64 { staged with pending := [.endPhaseStart payer] } []).toOption).map Prod.fst
+  let staged ← if offTurn then
+    (microStep { resolved with pending := [.endPhaseStart opponent] }).map Prod.fst
+    else some resolved
+  let (armed, later) ← placeCard staged payer .weapon weapon
+  let staged := updateSingleObject armed later (fun obj => (obj.addCounterVal .plusOnePower 2).addCounterVal .aim 1)
+  let opening ← ((advance 64 { staged with active := some payer, pending := [.endPhaseStart payer] } []).toOption).map Prod.fst
   let [trigger] ← some opening.pendingTriggers | none
   let ended ← runActions opening [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
-  return (paid.poolOf payer).resources == 4 && (distribute paid id limit [(left, limit + 1)]).isNone &&
-    (distribute paid id limit [(rival, 1)]).isNone && other.delayedTriggers.isEmpty &&
+  return (paid.poolOf payer).resources == 4 && (runActions full [pick (some left)]).isNone &&
+    (runActions paid [pick (some rival)]).isNone && count chosen left == some 1 &&
+    staged.pendingTriggers.isEmpty && staged.delayedTriggers.length == 1 &&
+    count staged left == some (first + 1) && opening.delayedTriggers.isEmpty &&
     count resolved left == some (first + 1) && count resolved right == some (second + 1) &&
-    count ended left == some 0 && count ended right == some (second + 1) && count ended rival == some 1
+    count ended left == some 0 && count ended right == some (second + 1) && count ended rival == some 1 &&
+    count ended later == some 0 && (ended.obj? later).map (·.counterCount .aim) == some 1
 
-#guard glistenScenario 4 2 2 == some true
-#guard glistenScenario 3 3 0 == some true
-#guard glistenScenario 2 0 0 == some true
+#guard glistenScenario FabCards.MON.MON_069_R 4 2 2 false == some true
+#guard glistenScenario FabCards.MON.MON_070_Y 3 3 0 false == some true
+#guard glistenScenario FabCards.MON.MON_071_B 2 0 0 true == some true
 
 -- MON075–MON077 use the opponent's current-turn banishment events while this
 -- card is defending, even if cards have already moved out of banished.
@@ -459,15 +453,18 @@ private def phantasmaclasmAllyScenario : Option Bool := do
   let attack := FabCards.MON.MON_091_R
   let ally := FabCards.MON.MON_220
   let filler := strike "simulation-phantasmaclasm-ally-filler" 6 3
-  let (holding, card) ← placeInHand (table [attack, ally, filler]) payer attack
+  let drawn := strike "simulation-phantasmaclasm-ally-drawn" 2 2
+  let (holding, card) ← placeInHand (table [attack, ally, filler, drawn]) payer attack
   let (withHand, hand) ← placeInHand holding opponent filler
-  let (withDeck, deck) ← placeCard withHand opponent .deck filler
+  let (withDeck, _) ← placeCard withHand opponent .deck drawn
   let (ready, target) ← placeCard withDeck opponent .permanent ally
   let attacking ← runActions ready ([play payer card, ⟨.player payer, .pickObjectTarget target⟩] ++ passBoth)
-  let resolved ← resolveSingleTrigger attacking
+  let choosing ← resolveSingleTrigger attacking
+  let resolved ← runActions choosing [⟨.player payer, .pickShuffleCard (some hand)⟩,
+    ⟨.player payer, .pickShuffleCard none⟩]
   let link ← activeLink resolved
-  return !link.targetsHero && resolved.zone (.player opponent .hand) == [hand] &&
-    resolved.zone (.player opponent .deck) == [deck]
+  return link.attackRecipient == some (.ally target) &&
+    cardIn resolved opponent .hand drawn && cardIn resolved opponent .deck filler
 
 #guard phantasmaclasmAllyScenario == some true
 

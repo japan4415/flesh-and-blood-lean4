@@ -90,6 +90,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
 inductive DelayedTriggerWatch where
   /-- Trigger once at the beginning of this phase. -/
   | phase (phase : Phase)
+  /-- Trigger once at the beginning of this hero's next end phase. -/
+  | playerEndPhase (player : PlayerId)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/
   | combatClose
   /-- Repeat for the first destruction of each different Disease name during this turn. -/

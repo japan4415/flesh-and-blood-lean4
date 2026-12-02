@@ -715,6 +715,10 @@ inductive Prim where
   | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
+  /-- Allocate up to the indicated number of counters among the controller's weapons. -/
+  | distributeWeaponCounters (kind : CounterKind) (maximum : Nat)
+  /-- Clear these counters from all controlled weapons, immediately or at the next own end phase. -/
+  | clearWeaponCounters (kind : CounterKind) (atNextEndPhase : Bool)
   /-- Choose one matching permanent you control and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
       (includeStack : Bool := false)

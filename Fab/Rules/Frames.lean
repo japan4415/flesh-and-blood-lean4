@@ -2041,6 +2041,22 @@ def PendingTrigger.bindDefendingHero (trigger : PendingTrigger) (p : PlayerId) :
   { trigger with effect := trigger.effect.bindDefendingHero p
                  modes := trigger.modes.map (·.bindDefendingHero p) }
 
+/-- Collect damage triggers of the object that dealt positive damage to a hero. -/
+def sourceHeroDamageTriggers (s : GameState) (target : PlayerId) (amount : Nat) (source : ObjId) :
+    List (PendingTrigger × Bool) :=
+  if !(s.locate source).any (fun zone => zone == .stack || (activationArenaZones s).contains zone) ||
+      !(s.obj? source).any (fun obj => !obj.faceDown) then [] else
+  match s.characteristics source with
+  | some chars =>
+    if chars.abilitiesLost then [] else
+    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+    (matchingCardTriggers s source chars.controller false abilities (damageRecipient := some target)
+      fun trigger condition => match trigger with
+      | .onDealDamage minimum _ =>
+        amount >= minimum && condition.all (evalCondition s chars.controller source false)
+      | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
+  | none => []
+
 /-- Collect a source card's link-wide abilities for one hit against an opposing hero. -/
 def heroHitOnSourceLinkTriggers (s : GameState) (link : ChainLink) (attacker target : PlayerId) :
     List (PendingTrigger × Bool) :=
@@ -2157,7 +2173,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       triggered.map fun (trigger, once) =>
         (trigger.bindDefendingHero opponent, once)
     | .damageDealt p _ amount =>
-      if amount > 0 && s.result.isNone then installedCardTriggers s p (· == .onControllerDamaged)
+      if amount > 0 && s.result.isNone then
+        installedCardTriggers s p (· == .onControllerDamaged) ++
+          source.toList.flatMap (sourceHeroDamageTriggers prior p amount)
       else []
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
       match if origin.isArena then none else s.characteristics id with
@@ -2375,7 +2393,9 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           chainAttackActionHitTriggers withDamage damagedLink ++
           delayedTriggers ++
           (if damagedLink.targetsHero then
-            heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender else [])
+            (link.attackSource.or link.attack).toList.flatMap (sourceHeroDamageTriggers s link.defender amount) ++
+              heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender
+            else [])
         else []
       let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
         installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged)
@@ -2418,7 +2438,7 @@ def finishArcaneBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
     let events := batch.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (.damageDealt target .arcane amount)
     let damaged := checkHeroDefeat (applyArcaneBatchLosses prepared batch)
-    let queued := queueRuleEventTriggers damaged events
+    let queued := queueRuleEventTriggers damaged events (source := some batch.source)
     ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
   else
     ({ prepared with pending := nextArcaneBatchFrame prepared batch ++ rest }, preventionEvents)
@@ -2436,7 +2456,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
         let queued := queueArenaDepartures s settled events
         finishCombatDamage queued id (remainingDamage result.event) rest
       | none =>
-        let queued := queueRuleEventTriggers settled events (before := some s)
+        let queued := queueRuleEventTriggers settled events (before := some s) (source := result.damageSource.map Prod.snd)
         { settled with
           pendingTriggers := queued.pendingTriggers
           nextTimestamp := queued.nextTimestamp
@@ -2538,10 +2558,7 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
     qualifying && condition.all (evalCondition s controller origin fromArsenal)
   let bindDefender (trigger : PendingTrigger) :=
     match s.combat.bind CombatChain.activeLink? with
-    | some link =>
-      if !link.targetsHero && trigger.effect == .prim (.inspectAndBottomHandCardThenDraw .defendingHero) then
-        { trigger with effect := .nop }
-      else trigger.bindDefendingHero link.defender
+    | some link => trigger.bindDefendingHero link.defender
     | none => trigger
   match (s.obj? source).map Object.kind with
   | some (.attackProxy origin _) =>
@@ -4054,10 +4071,13 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let view := if search.any (·.inspectSelected) then acknowledgePrivateCards p selected.reverse else []
   let discard := (search.bind (·.discardSelection)).toList.flatMap fun (owner, draw) =>
     selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
+  let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun (source, kind) =>
+    selected.reverse.eraseDups.map fun id =>
+      Frame.run p source false [] [.prim (.addCounter (.declared id) kind (.const (selected.count id)))]
   let finished := { entered with
     pending := arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ pairDamage ++
-      view ++ discard ++ rest
+      view ++ discard ++ distribution ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ events ++ movedToBanished.map (fun (owner, id) =>
@@ -4867,11 +4887,12 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame) : GameStat
   let phaseState := { s.expireEffects .thisActionPhase with phase := .endPhase }
   let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++ decayTriggers phaseState tp
   let queued := queueCardTriggers phaseState scheduled
-  let selected := s.delayedTriggers.partition fun trigger => trigger.watch == .phase .endPhase
+  let selected := s.delayedTriggers.partition fun trigger =>
+    trigger.watch == .phase .endPhase || trigger.watch == .playerEndPhase tp
   let delayed := selected.1.map fun trigger =>
     { id := trigger.id
       source := trigger.source
-      sourceLki := captureLki s trigger.source trigger.controller
+      sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
       controller := trigger.controller
       abilityIdx := 0
       effect := trigger.effect : PendingTrigger }

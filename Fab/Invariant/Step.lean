@@ -1411,6 +1411,7 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
     have hQueued := queueRuleEventTriggers_preserves hdamaged.wf hdamaged.ownerOk hdamaged.rollbackOk events
+      (source := some batch.source)
     exact hdamaged.trans (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))
   · exact hprepared.trans (pending_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk _)
 

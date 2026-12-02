@@ -49,7 +49,7 @@ def MON_061 : CardDef := { WTR.draftCard MON_061_meta [
     body := .prim (.putHandCardIntoSoul false { drawIf := { supertypes := [.talent .light] } }) } ]
   with status := .full }
 
-/-- Phantasmaclasm chooses a card from the attacked hero's hand before defense. -/
+/-- Phantasmaclasm chooses a card from the defending hero's hand before defense. -/
 def MON_091_R : CardDef := { WTR.draftCard MON_091_R_meta [
   .triggered .onAttack false none none {
     body := .prim (.inspectAndBottomHandCardThenDraw .defendingHero) } ] with status := .full }
@@ -82,6 +82,21 @@ def blindingBeam (base : CardDef) (loss : Int) : CardDef :=
     targets := [{ kind := .attackingOrDefendingCard, filter := .attackAction }]
     resourceDiscountForObjectTarget := some ({ supertypes := [.talent .shadow] }, 1)
     body := .grant (.obj (.slot 0)) (.addPower (.const (-loss))) .thisCombatChain })
+
+/-- Glisten distributes power counters, then removes all such counters from the controller's weapons. -/
+def glisten (base : CardDef) (maximum : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .seqL [.prim (.distributeWeaponCounters .plusOnePower maximum),
+      .prim (.clearWeaponCounters .plusOnePower true)] })
+
+/-- Glisten, red. -/
+def MON_069_R : CardDef := { glisten MON_069_R_meta 4 with status := .full }
+
+/-- Glisten, yellow. -/
+def MON_070_Y : CardDef := { glisten MON_070_Y_meta 3 with status := .full }
+
+/-- Glisten, blue. -/
+def MON_071_B : CardDef := { glisten MON_071_B_meta 2 with status := .full }
 
 /-- Blinding Beam, red. -/
 def MON_084_R : CardDef := { blindingBeam MON_084_R_meta 3 with status := .full }
@@ -1097,6 +1112,13 @@ def MON_207_Y : CardDef := { lunartidePlunderer MON_207_Y_meta with status := .f
 /-- Lunartide Plunderer, blue. -/
 def MON_208_B : CardDef := { lunartidePlunderer MON_208_B_meta with status := .full }
 
+/-- Dread Scythe damages an attacked hero and bars a hero it damages from healing in their next action phase. -/
+def MON_229 : CardDef := { WTR.draftCard MON_229_meta [
+    WTR.weaponAttackAbility 3,
+    .triggered .onAttackHero false none none { body := .prim (.dealDamage .arcane .defendingHero (.const 1)) },
+    .triggered (.onDealDamage 1 true) false none none {
+      body := .grant (.hero .defendingHero) .cantGainLife .nextActionPhase } ] with status := .full }
+
 /-- Aether Ironweave generates resources after both kinds of action card were played this turn. -/
 def MON_230 : CardDef := { WTR.draftCard MON_230_meta [
     .activated .action false {} [{ cost := .destroySelf }] (some .attackAndNonAttackActionPlayedThisTurn) true
@@ -1448,7 +1470,7 @@ def overrides : List CardDef :=
   [
   MON_004_Y, MON_006_Y, MON_007_Y, MON_008_R, MON_009_Y, MON_010_B, MON_020_R, MON_021_Y, MON_022_B,
   MON_057_R, MON_058_Y, MON_059_B, MON_061, MON_062_Y, MON_063_Y, MON_064_Y, MON_065_Y, MON_066_R, MON_067_Y,
-  MON_068_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,
+  MON_068_B, MON_069_R, MON_070_Y, MON_071_B, MON_075_R, MON_076_Y, MON_077_B, MON_084_R, MON_085_Y, MON_086_B,
   MON_174_R, MON_175_Y, MON_176_B,
   MON_177_R, MON_178_Y, MON_179_B,
   MON_254_R, MON_255_Y, MON_256_B,
@@ -1456,7 +1478,7 @@ def overrides : List CardDef :=
   MON_248_R, MON_249_Y, MON_250_B, MON_260_R, MON_261_Y, MON_262_B, MON_266_R, MON_267_Y, MON_268_B,
   MON_272_R, MON_273_Y, MON_274_B, MON_290_R, MON_291_Y, MON_292_B, MON_293_R, MON_294_Y, MON_295_B,
   MON_303_R, MON_304_Y, MON_305_B,
-  MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_230, MON_231_R, MON_238, MON_239,
+  MON_144_R, MON_145_Y, MON_146_B, MON_206_R, MON_207_Y, MON_208_B, MON_229, MON_230, MON_231_R, MON_238, MON_239,
   MON_246_R, MON_251_R, MON_252_Y, MON_253_B, MON_281_R, MON_282_Y, MON_283_B,
   MON_031, MON_105, MON_106, MON_107, MON_108, MON_109_R, MON_113_R, MON_114_Y, MON_115_B,
   MON_119, MON_120, MON_121, MON_122, MON_123_Y, MON_125_R, MON_138_R, MON_139_Y, MON_140_B, MON_155,
