@@ -353,6 +353,60 @@ theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest
   obtain ⟨rfl, -⟩ := hm
   exact finishResolvedLayer_pending _ layerId _ _ rest
 
+private theorem moveObj_pending {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos : Pos}
+    {faceDown : Bool} (moved : moveObj s id dst pos faceDown = some (s', id')) :
+    s'.pending = s.pending := by
+  unfold moveObj at moved
+  split at moved
+  · dsimp only at moved
+    split at moved
+    · cases moved
+    · split at moved <;> cases moved <;> rfl
+  · cases moved
+
+private theorem applyRuleMove_pending {s s' : GameState} {id id' : ObjId} {src dst : Zone}
+    {pos : Pos} {faceDown : Bool} {events : List Event}
+    (moved : applyRuleMove s id src dst pos faceDown = some (s', id', events)) :
+    s'.pending = s.pending := by
+  unfold applyRuleMove at moved
+  cases hmove : moveRuleObj s id dst pos faceDown with
+  | some result =>
+    obtain ⟨next, movedId⟩ := result
+    rw [hmove] at moved
+    cases moved
+    exact moveObj_pending hmove
+  | none =>
+    by_cases revealed : redirectedBanishmentReveals s id src dst pos faceDown = true
+    · simp only [hmove, revealed, ite_true, Option.some.injEq, Prod.mk.injEq] at moved
+      obtain ⟨hstate, _, _⟩ := moved
+      subst s'
+      unfold updateSingleObject
+      split <;> rfl
+    · simp [hmove, revealed] at moved
+
+private theorem moveManyObjs_pending (dest : Zone) (position : Pos) (faceDown : Bool) :
+    ∀ (ids : List ObjId) (s : GameState),
+      (moveManyObjs s ids dest position faceDown).1.pending = s.pending
+  | [], _ => rfl
+  | id :: rest, s => by
+    cases hloc : s.locate id with
+    | none =>
+      simp only [moveManyObjs, hloc]
+      exact moveManyObjs_pending dest position faceDown rest s
+    | some source =>
+      cases hmove : applyRuleMove s id source dest position faceDown with
+      | none =>
+        simp only [moveManyObjs, hloc, hmove]
+        exact moveManyObjs_pending dest position faceDown rest s
+      | some result =>
+        obtain ⟨next, movedId, events⟩ := result
+        simp only [moveManyObjs, hloc, hmove]
+        exact (moveManyObjs_pending dest position faceDown rest next).trans (applyRuleMove_pending hmove)
+
+private theorem clearOrphanedSubcards_pending (s : GameState) :
+    (clearOrphanedSubcards s).1.pending = s.pending :=
+  moveManyObjs_pending (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) s
+
 /-- **I18** (mandatory prompt for optional choices): `microStep` on `Frame.run` with head
 `Effect.may` always prompts `Frame.chooseMay` rather than deciding silently. -/
 theorem run_may_prompts {s : GameState} {ctrl : PlayerId} {src : ObjId} {fa : Bool}
@@ -361,7 +415,7 @@ theorem run_may_prompts {s : GameState} {ctrl : PlayerId} {src : ObjId} {fa : Bo
     (microStep s).map (fun next => next.1.pending) =
       some (.chooseMay ctrl src fa env body ifDone :: .run ctrl src fa env more :: rest) := by
   simp only [microStep, hp, runEffectWithTriggers, resolveAttackPowerTest, interpRunStep,
-    queueRuleEventTriggers, Option.map_some]
+    queueRuleEventTriggers, Option.map_some, clearOrphanedSubcards_pending]
 
 /-- **Play Rollback Exactness**: cancelling a card play during `choosePitch` when `playRollback`
 holds `s0.snapshot` restores the exact pre-play board state `s0` (provided fixed metadata matches

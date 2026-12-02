@@ -1681,6 +1681,12 @@ private theorem beginCombatClose_preserves {s : GameState}
     (s' := (beginCombatClose s chain triggers rest).1) rfl rfl rfl rfl rfl
   exact hs.trans (hc.trans (ht.trans (queued.trans follow)))
 
+private theorem preservesOfOutput {s s' : GameState} {events : List Event}
+    {output : GameState × List Event} (h : some output = some (s', events))
+    (preserved : StepPreserves s output.1) : StepPreserves s s' := by
+  have hs : output.1 = s' := congrArg Prod.fst (Option.some.inj h)
+  exact hs ▸ preserved
+
 private theorem finishCombatClose_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (rest : List Frame) :
     StepPreserves s (finishCombatClose s rest).1 := by
@@ -1736,7 +1742,7 @@ private theorem runEffectWithTriggers_preserves {s : GameState}
     hClear.rollbackOk events (resolvingActionOrActivation s rest) (before := some s)
     (source := some (ctrl, src)) (drawFromActionCard := actionDraw))
 
-set_option maxHeartbeats 8500000 in
+set_option maxHeartbeats 10500000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -2143,23 +2149,17 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
   · -- combatStep .close
     dsimp only at h
     split at h
-    · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-      exact finishCombatClose_preserves hwf hok hrb _
+    · exact preservesOfOutput h (finishCombatClose_preserves hwf hok hrb _)
     · split at h
       · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
         exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
       · split at h
-        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-          exact finishCombatClose_preserves hwf hok hrb _
-        · simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-          exact beginCombatClose_preserves hwf hok hrb _ _ _
+        · exact preservesOfOutput h (finishCombatClose_preserves hwf hok hrb _)
+        · exact preservesOfOutput h (beginCombatClose_preserves hwf hok hrb _ _ _)
   · -- finishCombatClose
-    simp only [Option.some.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact finishCombatClose_preserves hwf hok hrb _
+    exact preservesOfOutput h (finishCombatClose_preserves hwf hok hrb _)
   · -- gameStateProcess
-    dsimp only at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
-    exact processGameStateWithDeaths_preserves hwf hok hrb _
+    exact preservesOfOutput h (processGameStateWithDeaths_preserves hwf hok hrb _)
   · -- run (L4!)
     rename_i ctrl src fromArsenal env todo rest _
     have hs' : (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 = s' :=
