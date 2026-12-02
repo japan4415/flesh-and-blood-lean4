@@ -131,6 +131,7 @@ public import FabTest.UprResourceAndHandSimulations
 public import FabTest.TargetedAuraTriggerSimulations
 public import FabTest.DynastyPuncturePayoutSimulations
 public import FabTest.DynastyHeroSurgeSimulations
+public import FabTest.UprSandCoverSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

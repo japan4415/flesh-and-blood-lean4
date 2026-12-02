@@ -586,7 +586,7 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
-  | .cardInZone .controller .graveyard => true
+  | .cardInZone .controller .graveyard | .permanent _ => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -601,6 +601,8 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
+  else if let .permanent holder := spec.kind then
+    some (permanentDestructionChoices s (evalPlayerRef s p holder) spec.filter)
   else if let some candidates := combatCardTargetCandidates s spec.kind then
     some (candidates.filter (fun id => matchesPublicCombatCard s spec.filter id (spec.kind == .stackCard)) |>.eraseDups)
   else
@@ -5407,6 +5409,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           Event.targetedCombatCard layerId id
         | [{ kind := .cardInZone .controller .graveyard, .. }] => Event.targetedGraveyardCard layerId id
         | { kind := .anyEquipment, .. } :: _ => Event.targetedEquipment layerId id
+        | { kind := .permanent _, .. } :: _ => Event.targetedPermanent layerId id
         | _ => Event.targetedLivingCard layerId id
       let discount := (card.bind (·.front.playEffect)).bind (·.resourceDiscountForObjectTarget)
       let payment := match discount with

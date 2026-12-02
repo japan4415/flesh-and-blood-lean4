@@ -928,9 +928,17 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     funext kind
     cases kind <;> simp only [combatCardTargetCandidates, h.combat, hs,
       h.visibleZones .combatChain rfl, hmatching, h.arenaContents_eq, h.characteristics_eq]
+  have hpermanentChoices (who : PlayerRef) (filter : CardFilter) :
+      permanentDestructionChoices s1 (evalPlayerRef s1 p who) filter =
+        permanentDestructionChoices s2 (evalPlayerRef s2 p who) filter := by
+    have href : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
+      cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
+    have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [permanentDestructionChoices, href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
   have hobjectTarget (card : CardDef) (mode : Option Nat) :
       cardPlayObjectChoices s1 p card mode = cardPlayObjectChoices s2 p card mode := by
-    simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs,
+    simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs, hpermanentChoices,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
       h.visibleZones (.player p .graveyard) rfl]
   have hdiscard (card : CardDef) :

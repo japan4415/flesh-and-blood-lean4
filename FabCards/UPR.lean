@@ -488,11 +488,27 @@ def UPR_198_Y : CardDef := { sift UPR_198_Y_meta 3 with status := .full }
 /-- Sift, blue. -/
 def UPR_199_B : CardDef := { sift UPR_199_B_meta 2 with status := .full }
 
+/-- Sand Cover grants temporary Ward to any Ash its controller controls. -/
+def sandCover (base : CardDef) (ward : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .permanent .controller, filter := { subtypes := [.ash] } }]
+    body := .grant (.obj (.slot 0)) (.grantKeyword (.ward ward)) .thisTurn })
+
+/-- Sand Cover, red. -/
+def UPR_039_R : CardDef := { sandCover UPR_039_R_meta 4 with status := .full }
+
+/-- Sand Cover, yellow. -/
+def UPR_040_Y : CardDef := { sandCover UPR_040_Y_meta 3 with status := .full }
+
+/-- Sand Cover, blue. -/
+def UPR_041_B : CardDef := { sandCover UPR_041_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
   UPR_102,
   UPR_221_R, UPR_222_Y, UPR_223_B,
+  UPR_039_R, UPR_040_Y, UPR_041_B,
   UPR_085, UPR_167, UPR_162_R, UPR_163_Y, UPR_164_B, UPR_197_R, UPR_198_Y, UPR_199_B,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,955 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,952 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -60,9 +60,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_036_R` | UPR036 | Skittering Sands | `todo` |
 | `UPR_037_Y` | UPR037 | Skittering Sands | `todo` |
 | `UPR_038_B` | UPR038 | Skittering Sands | `todo` |
-| `UPR_039_R` | UPR039 | Sand Cover | `todo` |
-| `UPR_040_Y` | UPR040 | Sand Cover | `todo` |
-| `UPR_041_B` | UPR041 | Sand Cover | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |
 | `UPR_047` | UPR047 | Heat Wave | `todo` |

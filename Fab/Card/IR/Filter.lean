@@ -218,6 +218,8 @@ inductive TargetKind where
   | anyEquipment
   /-- A face-up aura permanent controlled by a player. -/
   | aura (p : PlayerRef)
+  /-- A public non-hero permanent controlled by the specified player. -/
+  | permanent (p : PlayerRef)
   /-- A controlled equipment permanent with at least one counter of the specified kind. -/
   | equipmentWithCounter (p : PlayerRef) (counter : CounterKind)
   /-- A defending card on the current chain link. -/
