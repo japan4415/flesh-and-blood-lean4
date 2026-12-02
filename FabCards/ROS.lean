@@ -449,8 +449,52 @@ def ROS_213 : CardDef := { ELE.preventAfterTakingDamage ROS_213_meta with status
 /-- Four Finger Gloves activates after its controller takes damage. -/
 def ROS_214 : CardDef := { ELE.preventAfterTakingDamage ROS_214_meta with status := .full }
 
+/-- Resolve a Decompose effect when the attack goes on the combat chain. -/
+def attackDecompose (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none { body := .decompose reward }]
+
+/-- Blossoming Decay gains life after Decompose. -/
+def blossomingDecay (base : CardDef) : CardDef :=
+  attackDecompose base (.prim (.gainLife .controller (.const 1)))
+
+/-- Blossoming Decay, red. -/
+def ROS_049_R : CardDef := { blossomingDecay ROS_049_R_meta with status := .full }
+
+/-- Blossoming Decay, yellow. -/
+def ROS_050_Y : CardDef := { blossomingDecay ROS_050_Y_meta with status := .full }
+
+/-- Blossoming Decay, blue. -/
+def ROS_051_B : CardDef := { blossomingDecay ROS_051_B_meta with status := .full }
+
+/-- Cadaverous Tilling gets +2 power for its chain link after Decompose. -/
+def cadaverousTilling (base : CardDef) : CardDef :=
+  attackDecompose base (.grant .self_ (.addPower (.const 2)) .thisChainLink)
+
+/-- Cadaverous Tilling, red. -/
+def ROS_052_R : CardDef := { cadaverousTilling ROS_052_R_meta with status := .full }
+
+/-- Cadaverous Tilling, yellow. -/
+def ROS_053_Y : CardDef := { cadaverousTilling ROS_053_Y_meta with status := .full }
+
+/-- Cadaverous Tilling, blue. -/
+def ROS_054_B : CardDef := { cadaverousTilling ROS_054_B_meta with status := .full }
+
+/-- Rootbound Carapace adds to the defending card's defense after Decompose. -/
+def rootboundCarapace (base : CardDef) : CardDef :=
+  WTR.draftCard base [] (some { body := .decompose (.grant .self_ (.addDefense (.const 1)) .thisChainLink) })
+
+/-- Rootbound Carapace, red. -/
+def ROS_042_R : CardDef := { rootboundCarapace ROS_042_R_meta with status := .full }
+
+/-- Rootbound Carapace, yellow. -/
+def ROS_043_Y : CardDef := { rootboundCarapace ROS_043_Y_meta with status := .full }
+
+/-- Rootbound Carapace, blue. -/
+def ROS_044_B : CardDef := { rootboundCarapace ROS_044_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,
   ROS_212, ROS_213, ROS_214,
   ROS_133_B, ROS_182_B, ROS_230_B,
   ROS_176_R, ROS_177_Y, ROS_178_B,

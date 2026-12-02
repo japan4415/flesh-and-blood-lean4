@@ -1185,6 +1185,8 @@ inductive Effect where
   | discardTopOfHand (p : PlayerRef) (f : CardFilter) (ifMatches otherwise : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
+  /-- Optionally banish two Earth cards and one separate action card from the controller's graveyard. -/
+  | decompose (reward : Effect)
   /-- Choose and banish an eligible card, then branch on the face of the card that moved. -/
   | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
       (ifMatches otherwise : Effect) (eligible : CardFilter := .any)
@@ -1470,6 +1472,7 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
   | .ifThen cond yes no =>
     .ifThen cond (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
+  | .decompose reward => .decompose (reward.bindPlayedAttack attack bindCurrent)
   | .rollDie6 var branches after =>
     .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
   | .bindBanishTopCount p count filter var body onlyIfMatched =>
