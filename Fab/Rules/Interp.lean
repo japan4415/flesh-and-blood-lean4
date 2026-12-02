@@ -117,6 +117,11 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     | none => 0
   | .attackHitsOnChain =>
     ((s.combat.map (·.links)).getD []).countP (·.hit)
+  | .weaponHitsOnChain subtype =>
+    let links := (s.combat.map (·.links)).getD []
+    Int.ofNat (links.foldl (fun total link =>
+      total + (if link.hitWeaponSubtypes.contains subtype then 1 else 0) +
+        (if subtype == .dagger then link.flickedDaggerHits.length else 0)) 0)
   | .weaponAttackHitsThisTurn => s.weaponAttackHitsThisTurn.count ctrl
   | .defendingCardsOnChain =>
     let defenders := ((s.combat.map (·.links)).getD []).flatMap (·.defending)

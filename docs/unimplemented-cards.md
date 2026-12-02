@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,952 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,946 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -321,19 +321,13 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_134_Y` | OUT134 | Widowmaker | `todo` |
 | `OUT_135_B` | OUT135 | Widowmaker | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
-| `OUT_141` | OUT141 | Blade Cuff | `todo` |
-| `OUT_142_B` | OUT142 | Stab Wound | `todo` |
 | `OUT_143_B` | OUT143 | Concealed Blade | `todo` |
-| `OUT_144_B` | OUT144 | Knives Out | `todo` |
 | `OUT_145_R` | OUT145 | Bleed Out | `todo` |
 | `OUT_146_Y` | OUT146 | Bleed Out | `todo` |
 | `OUT_147_B` | OUT147 | Bleed Out | `todo` |
 | `OUT_148_R` | OUT148 | Hurl | `todo` |
 | `OUT_149_Y` | OUT149 | Hurl | `todo` |
 | `OUT_150_B` | OUT150 | Hurl | `todo` |
-| `OUT_154_R` | OUT154 | Short and Sharp | `todo` |
-| `OUT_155_Y` | OUT155 | Short and Sharp | `todo` |
-| `OUT_156_B` | OUT156 | Short and Sharp | `todo` |
 | `OUT_157` | OUT157 | Mask of Malicious Manifestations | `todo` |
 | `OUT_159_Y` | OUT159 | Codex of Bloodrot | `todo` |
 | `OUT_160_Y` | OUT160 | Codex of Frailty | `todo` |
