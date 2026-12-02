@@ -1697,7 +1697,24 @@ private theorem closeWithInvalidAttack_preserves {s : GameState} (attack : ObjId
   exact StepPreserves.trans (s2 := moved.1) hm
     (StepPreserves.trans (s2 := queued) ready (markClose queued ready.wf ready.ownerOk ready.rollbackOk))
 
-set_option maxHeartbeats 4000000 in
+private theorem runEffectWithTriggers_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
+    (todo : List Effect) (rest : List Frame) :
+    StepPreserves s (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
+  let ran := interpRunStep s ctrl src fromArsenal env todo rest
+  let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
+  have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
+  have hperm := interpRunStep_physIds hwf hok ctrl src fromArsenal env todo rest
+  have hRun : StepPreserves s ran.1 :=
+    ⟨interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest,
+      interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
+      GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
+  exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
+    ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some (ctrl, src))
+    (drawFromActionCard := actionDraw))
+
+set_option maxHeartbeats 6000000 in
 /-- One `microStep` preserves `WF`, `OwnerOk`, `RollbackOk`, `physIds`, and `config` (L2 + L4). -/
 theorem microStep_preserves {s s' : GameState} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
@@ -1847,10 +1864,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv
     have hPaid : StepPreserves s paidState :=
       ⟨hwf1, hok1, GameState.RollbackOk.preserve hrb hc1 hr1 hp1, hp1, hc1⟩
-    have hQueued := queueRuleEventTriggers_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk events
+    let marked := markRandomDiscards events
+    have hQueued := queueRuleEventTriggers_preserves hPaid.wf hPaid.ownerOk hPaid.rollbackOk marked
     exact hPaid.trans (hQueued.trans
       (finishPaidPlay_preserves_board hQueued.wf hQueued.ownerOk p layerId fromArsenal modeIdx rest _
-        (discardEvents := events)))
+        (discardEvents := marked)))
   · -- payRandomBanish
     rename_i p layerId fromArsenal modeIdx count fromHand rest _
     let ids := (s.zone (randomBanishCostZone p fromHand)).take count
@@ -2102,22 +2120,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
     exact processGameStateWithDeaths_preserves hwf hok hrb _
   · -- run (L4!)
     rename_i ctrl src fromArsenal env todo rest _
-    simp only [Option.some.injEq] at h
-    let ran := interpRunStep s ctrl src fromArsenal env todo rest
-    let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-    have hs' : s' = queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-        (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw) :=
-      congrArg Prod.fst h.symm
-    subst hs'
-    have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
-    have hperm := interpRunStep_physIds hwf hok ctrl src fromArsenal env todo rest
-    have hRun : StepPreserves s ran.1 :=
-      ⟨interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest,
-        interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
-        GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
-    exact hRun.trans (queueRuleEventTriggers_preserves hRun.wf hRun.ownerOk hRun.rollbackOk
-      ran.2 (resolvingActionOrActivation s rest) (before := some s) (source := some (ctrl, src))
-      (drawFromActionCard := actionDraw))
+    have hs' : (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 = s' :=
+      congrArg Prod.fst (Option.some.inj h)
+    exact hs' ▸ runEffectWithTriggers_preserves hwf hok hrb ctrl src fromArsenal env todo rest
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
