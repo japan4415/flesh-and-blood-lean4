@@ -244,6 +244,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- The number and subtypes of weapon attacks are public. -/
   weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
+  /-- Same history of actual attacks by each weapon object. -/
   weaponSourcesAttackedThisTurn : s1.weaponSourcesAttackedThisTurn = s2.weaponSourcesAttackedThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
@@ -292,6 +293,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   /-- Same public record of instant cards moving to each hero's graveyard. -/
   instantsEnteredGraveyardThisTurn :
     s1.instantsEnteredGraveyardThisTurn = s2.instantsEnteredGraveyardThisTurn
+  /-- Same public history of a card entering a graveyard this turn. -/
   cardEnteredGraveyardThisTurn : s1.cardEnteredGraveyardThisTurn = s2.cardEnteredGraveyardThisTurn
   /-- Same public history of Aura plays and creation this turn. -/
   auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
@@ -1081,7 +1083,10 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
-    simp only [matchesActivationTarget, heroRepeatedCardName, h.cardNamesPlayedThisTurn,
+    have hrepeated : heroRepeatedCardName s1 = heroRepeatedCardName s2 := by
+      funext hero
+      simp only [heroRepeatedCardName, h.cardNamesPlayedThisTurn]
+    simp only [matchesActivationTarget, hrepeated,
       h.combat, h.matchingActiveAttack_eq, hcardTarget,
       htargets, h.arenaContents_eq, href, ho, (h.cardDef_face id).2, h.characteristics_eq id,
       hheroTarget, hbanishedTarget, hgraveTarget, htargetDefender, h.matchesAttackOnChainOrQueue_eq,
@@ -1561,7 +1566,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      weaponSourcesAttackedThisTurn := rfl,
+      /-- Same history of actual attacks by each weapon object. -/
+  weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
@@ -1665,7 +1671,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
-      weaponSourcesAttackedThisTurn := rfl,
+      /-- Same history of actual attacks by each weapon object. -/
+  weaponSourcesAttackedThisTurn := rfl,
       attackCardAttackersThisTurn := rfl, attackCardDefendersThisTurn := rfl,
       combatResponseRestricted := hresponses, attacksAboveBasePower := hboosted,
       weaponHitsThisTurn := rfl, arcaneDamageThisTurn := rfl, heroDamageThisTurn := rfl,
