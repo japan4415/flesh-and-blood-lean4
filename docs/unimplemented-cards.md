@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,059 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,053 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -17,7 +17,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
 | `EVR_019` | EVR019 | Valda Brightaxe | `todo` |
 | `EVR_020` | EVR020 | Earthlore Bounty | `todo` |
-| `EVR_022_B` | EVR022 | Imposing Visage | `todo` |
 | `EVR_023_B` | EVR023 | Nerves of Steel | `todo` |
 | `EVR_033_R` | EVR033 | Steadfast | `todo` |
 | `EVR_034_Y` | EVR034 | Steadfast | `todo` |
@@ -40,9 +39,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_070_B` | EVR070 | Micro-processor | `todo` |
 | `EVR_071_B` | EVR071 | Signal Jammer | `todo` |
 | `EVR_072_B` | EVR072 | Teklo Pounder | `todo` |
-| `EVR_073_R` | EVR073 | T-Bone | `todo` |
-| `EVR_074_Y` | EVR074 | T-Bone | `todo` |
-| `EVR_075_B` | EVR075 | T-Bone | `todo` |
 | `EVR_085` | EVR085 | Genis Wotchuneed | `todo` |
 | `EVR_086` | EVR086 | Silver Palms | `todo` |
 | `EVR_104_R` | EVR104 | Runic Reclamation | `todo` |
@@ -67,7 +63,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_145_Y` | EVR145 | Coalescence Mirage | `todo` |
 | `EVR_146_B` | EVR146 | Coalescence Mirage | `todo` |
 | `EVR_156_R` | EVR156 | Bingo | `todo` |
-| `EVR_157_R` | EVR157 | Firebreathing | `todo` |
 | `EVR_158_B` | EVR158 | Cash Out | `todo` |
 | `EVR_159_R` | EVR159 | Knick Knack Bric-a-brac | `todo` |
 | `EVR_160_B` | EVR160 | This Round's on Me | `todo` |
@@ -86,7 +81,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_181_B` | EVR181 | Amulet of Oblation | `todo` |
-| `EVR_184_B` | EVR184 | Potion of Seeing | `todo` |
 | `EVR_185_B` | EVR185 | Potion of Déjà Vu | `todo` |
 | `EVR_186_B` | EVR186 | Potion of Ironhide | `todo` |
 | `EVR_187_B` | EVR187 | Potion of Luck | `todo` |

@@ -80,6 +80,12 @@ def EVR_021_R : CardDef :=
       body := .grant (.firstAttackNextTurn .defendingHero) (.addPower (.const (-4))) .untilEndOfNextTurn } ]
     with status := .full }
 
+/-- Imposing Visage uses the declared X to qualify aura cards for placement into the arena. -/
+def EVR_022_B : CardDef :=
+  { WTR.draftCard EVR_022_B_meta [] (some {
+    body := .prim (.searchDeck .controller { subtypes := [.aura] } (some 1) .arena false none
+      (maxCost := some .xValue)) }) with status := .full }
+
 /-- Thunder Quake, red, uses the standard hidden Heave ability. -/
 def EVR_024_R : CardDef := { EVR_024_R_meta with status := .full }
 
@@ -456,6 +462,32 @@ def EVR_064_Y : CardDef := { inTheSwing EVR_064_Y_meta 2 with status := .full }
 /-- In the Swing, blue. -/
 def EVR_065_B : CardDef := { inTheSwing EVR_065_B_meta 1 with status := .full }
 
+/-- T-Bone requires one piece of equipment when a controlled boosted card is still on the chain. -/
+def tBone (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .requireEquipmentDefenseAfterBoost]
+
+/-- T-Bone, red. -/
+def EVR_073_R : CardDef := { tBone EVR_073_R_meta with status := .full }
+
+/-- T-Bone, yellow. -/
+def EVR_074_Y : CardDef := { tBone EVR_074_Y_meta with status := .full }
+
+/-- T-Bone, blue. -/
+def EVR_075_B : CardDef := { tBone EVR_075_B_meta with status := .full }
+
+/-- Firebreathing can spend one resource per power gained while it is attacking. -/
+def EVR_157_R : CardDef :=
+  { WTR.draftCard EVR_157_R_meta [
+    .activated .instant false { resources := 1 } [] (some .sourceAttacking) false {
+      body := .grant .self_ (.addPower (.const 1)) .thisCombatChain } ] with status := .full }
+
+/-- Potion of Seeing gives its controller a private look at the chosen hero's hand. -/
+def EVR_184_B : CardDef :=
+  { WTR.draftCard EVR_184_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .hero }], body := .prim (.lookAtHand (.ownerOfSlot 0)) } ]
+    with status := .full }
+
 /-- Dreadbore loads an arrow and grants arrows a live restriction on defense reactions from hand. -/
 def EVR_087 : CardDef :=
   let arrows : CardFilter := { subtypes := [.arrow] }
@@ -585,7 +617,8 @@ def EVR_007_B : CardDef := { highRoller EVR_007_B_meta 6 with status := .full }
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
-  EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B,
+  EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B, EVR_022_B,
+  EVR_073_R, EVR_074_Y, EVR_075_B, EVR_157_R, EVR_184_B,
   EVR_050_R, EVR_051_Y, EVR_052_B, EVR_057_R, EVR_058_Y, EVR_059_B,
   EVR_063_R, EVR_064_Y, EVR_065_B, EVR_090_Y,
   EVR_087, EVR_089_B, EVR_094_R, EVR_095_Y, EVR_096_B, EVR_097_R, EVR_098_Y, EVR_099_B,
