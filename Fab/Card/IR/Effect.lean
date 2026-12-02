@@ -1201,6 +1201,8 @@ inductive ContinuousMod where
   | addToNextArcaneCard (amount : NumExpr) (filter : CardFilter := .any)
   /-- Increase each eligible damage event from a matching source. -/
   | addDamageFromMatching (amount : Nat) (kind : Option DamageKind := none) (attacksOnly : Bool := false)
+  /-- Increase each matching arcane damage event by an amount evaluated when the effect resolves. -/
+  | addArcaneDamageFromMatching (amount : NumExpr)
   /-- Permit the next matching action card to be played as though it were an instant. -/
   | nextCardAsInstant (filter : CardFilter) (arcaneBonus : Nat := 0)
   /-- Grant Go Again to the next non-attack action the affected player plays. -/
@@ -1387,6 +1389,7 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
   match effect with
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (effects.bindHeroTarget hero slot).map .seq
+  | .bindNumber bindVar value body => (body.bindHeroTarget hero slot).map (.bindNumber bindVar value)
   | .bindBanishTopCount (.ownerOfSlot index) count filter var body onlyIfMatched =>
     if index != slot then none else
     let bound := (body.bindHeroTarget hero slot).getD body

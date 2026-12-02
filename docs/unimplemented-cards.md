@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,003 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,001 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -25,8 +25,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_104_R` | EVR104 | Runic Reclamation | `todo` |
 | `EVR_105_R` | EVR105 | Swarming Gloomveil | `todo` |
 | `EVR_120` | EVR120 | Iyslander | `todo` |
-| `EVR_121` | EVR121 | Kraken's Aethervein | `todo` |
-| `EVR_123_R` | EVR123 | Aether Wildfire | `todo` |
 | `EVR_124_B` | EVR124 | Scour | `todo` |
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
