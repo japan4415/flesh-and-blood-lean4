@@ -108,7 +108,7 @@ def SEA_200_B : CardDef := { crashDownTheGates SEA_200_B_meta with status := .fu
 def walkThePlank (base : CardDef) : CardDef :=
   { WTR.draftCard base [
       .triggered .onHitHero false none (some (.activeDefenderSupertype (.class_ .pirate))) {
-        body := .prim (.tapHeroOrAlly .defendingHero) } ] with status := .full }
+        body := .prim (.tapHeroOrPermanent .defendingHero { subtypes := [.ally] }) } ] with status := .full }
 
 /-- Walk the Plank, red. -/
 def SEA_235_R : CardDef := { walkThePlank SEA_235_R_meta with status := .full }

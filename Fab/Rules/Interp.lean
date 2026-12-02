@@ -1037,9 +1037,9 @@ private theorem untapOne_ttr (s : GameState) (player : PlayerId) (target : Optio
 def concealCards (s : GameState) (ids : List ObjId) : GameState :=
   ids.foldl (fun state id => updateSingleObject state id Object.conceal) s
 
-/-- The hero and the public Allies under that hero's control. -/
-def heroAndControlledAllies (s : GameState) (player : PlayerId) : List ObjId :=
-  (s.heroTargetObject? player).toList ++ permanentDestructionChoices s player { subtypes := [.ally] }
+/-- The hero and their public permanents that match the required filter. -/
+def heroAndMatchingPermanents (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.heroTargetObject? player).toList ++ permanentDestructionChoices s player filter
 
 /-- Tap permanent `id` (`tapped := true`) (CR 8.2). -/
 def tapObject (s : GameState) (id : ObjId) : GameState :=
@@ -5032,12 +5032,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         else []
         (concealCards s [id], [], reward)
       else (s, [], [])
-  | .tapHeroOrAlly pref selected =>
+  | .tapHeroOrPermanent pref filter selected =>
     let player := evalPlayerRef s ctrl pref
-    let candidates := heroAndControlledAllies s player
+    let candidates := heroAndMatchingPermanents s player filter
     match selected with
     | none =>
-      let choices := candidates.map fun id => Effect.prim (.tapHeroOrAlly (.seated player) (some id))
+      let choices := candidates.map fun id => Effect.prim (.tapHeroOrPermanent (.seated player) filter (some id))
       match choices with
       | [] => (s, [], [])
       | [only] => (s, [], [.run ctrl src false env [only]])
@@ -6609,7 +6609,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv [id] hwf hok
         exact ⟨hw, ho, by rw [hp], hc, hr⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | tapHeroOrAlly _ selected =>
+  | tapHeroOrPermanent _ _ selected =>
     cases selected with
     | none =>
       unfold execPrim
@@ -7510,7 +7510,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       · obtain ⟨ht, hm, hr⟩ := concealCards_ttr [card] s
         exact ⟨ht, hm, fun empty => hr.symm.trans empty⟩
       · exact ⟨rfl, rfl, id⟩
-  | tapHeroOrAlly _ selected =>
+  | tapHeroOrPermanent _ _ selected =>
     cases selected with
     | none =>
       unfold execPrim
