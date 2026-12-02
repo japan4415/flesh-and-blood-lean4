@@ -84,6 +84,8 @@ inductive InstantTiming where
   | afterArcaneDamageToOpponent
   /-- The announcing player has completed a Fusion this turn. -/
   | afterFusion
+  /-- A card has entered the announcing player's soul this turn. -/
+  | afterCardEnteredSoul
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split

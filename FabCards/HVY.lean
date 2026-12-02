@@ -645,8 +645,39 @@ def HVY_066_Y : CardDef := { overTheTop HVY_066_Y_meta with status := .full }
 /-- Over the Top, blue. -/
 def HVY_067_B : CardDef := { overTheTop HVY_067_B_meta with status := .full }
 
+/-- These hero hits check the attack's power when the resulting ability resolves. -/
+def heroHitAboveBaseAtResolution (base : CardDef) (body : Effect) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHeroCheckPower false none none { body }]
+
+/-- Command Respect chooses an arsenal card to destroy after its power condition is met. -/
+def commandRespect (base : CardDef) : CardDef :=
+  heroHitAboveBaseAtResolution base (.prim (.destroyOneArsenal .defendingHero))
+
+/-- Command Respect, red. -/
+def HVY_071_R : CardDef := { commandRespect HVY_071_R_meta with status := .full }
+
+/-- Command Respect, yellow. -/
+def HVY_072_Y : CardDef := { commandRespect HVY_072_Y_meta with status := .full }
+
+/-- Command Respect, blue. -/
+def HVY_073_B : CardDef := { commandRespect HVY_073_B_meta with status := .full }
+
+/-- Concuss makes the hero choose a discard after its power condition is met. -/
+def concuss (base : CardDef) : CardDef :=
+  heroHitAboveBaseAtResolution base (.prim (.discardChoice .defendingHero .any (.const 1)))
+
+/-- Concuss, red. -/
+def HVY_074_R : CardDef := { concuss HVY_074_R_meta with status := .full }
+
+/-- Concuss, yellow. -/
+def HVY_075_Y : CardDef := { concuss HVY_075_Y_meta with status := .full }
+
+/-- Concuss, blue. -/
+def HVY_076_B : CardDef := { concuss HVY_076_B_meta with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_071_R, HVY_072_Y, HVY_073_B, HVY_074_R, HVY_075_Y, HVY_076_B,
   HVY_065_R, HVY_066_Y, HVY_067_B,
   HVY_009, HVY_015_B,
   HVY_018_Y, HVY_019_B,

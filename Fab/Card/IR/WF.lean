@@ -145,7 +145,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardHandPrefix _ _ | .watchRandomDiscardsForReveal _ => true
   | .banishDiscardedThenRevealForDraw _ _ => false
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .destroyArsenal p | .banishArsenal p | .banishOneArsenal p | .concealBanished p => p.wfBool numSlots
+  | .destroyArsenal p | .destroyOneArsenal p | .banishArsenal p | .banishOneArsenal p
+  | .concealBanished p => p.wfBool numSlots
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals => true
   | .chooseBanishedToConceal choice selected =>

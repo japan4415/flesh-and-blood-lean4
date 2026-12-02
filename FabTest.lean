@@ -152,6 +152,7 @@ public import FabTest.EvoScrapSimulations
 public import FabTest.EvoSteamAndTargetSimulations
 public import FabTest.EvoItemActivationSimulations
 public import FabTest.RosettaDecomposeSimulations
+public import FabTest.HitAndLifeConditionSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations
