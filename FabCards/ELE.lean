@@ -263,6 +263,38 @@ def ELE_207_Y : CardDef := { embolden ELE_207_Y_meta 4 with status := .full }
 /-- Embolden, blue. -/
 def ELE_208_B : CardDef := { embolden ELE_208_B_meta 3 with status := .full }
 
+/-- Supply a keyword and a hit ability as long as the attack exceeds its base power. -/
+def attackAboveBasePower (base : CardDef) (keyword : KeywordInst) (heroOnly : Bool) (hit : Effect) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.grantKeywordAboveBasePower keyword),
+    .triggered (.onHitAboveBasePower heroOnly) false none none { body := hit } ]
+
+/-- Thump gains Dominate and forces the hit hero to discard when its power is above base. -/
+def thump (base : CardDef) : CardDef :=
+  attackAboveBasePower base .dominate true (.prim (.discardChoice .defendingHero .any (.const 1)))
+
+/-- Thump, red. -/
+def ELE_209_R : CardDef := { thump ELE_209_R_meta with status := .full }
+
+/-- Thump, yellow. -/
+def ELE_210_Y : CardDef := { thump ELE_210_Y_meta with status := .full }
+
+/-- Thump, blue. -/
+def ELE_211_B : CardDef := { thump ELE_211_B_meta with status := .full }
+
+/-- Bolt'n' Shot gains Go Again and reloads on a hit when its power is above base. -/
+def boltNShot (base : CardDef) : CardDef :=
+  attackAboveBasePower base .goAgain false (.prim (.reload .controller))
+
+/-- Bolt'n' Shot, red. -/
+def ELE_216_R : CardDef := { boltNShot ELE_216_R_meta with status := .full }
+
+/-- Bolt'n' Shot, yellow. -/
+def ELE_217_Y : CardDef := { boltNShot ELE_217_Y_meta with status := .full }
+
+/-- Bolt'n' Shot, blue. -/
+def ELE_218_B : CardDef := { boltNShot ELE_218_B_meta with status := .full }
+
 /-- Materialize a single-talent Fusion as an optional public reveal (CR 8.3.17). -/
 def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Ability)
     (body : Effect := .nop) (targets : List TargetSpec := []) : CardDef :=
@@ -873,6 +905,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
   ELE_112_R, ELE_227_R, ELE_228_Y, ELE_229_B,
   ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
   ELE_140_R, ELE_141_Y, ELE_142_B, ELE_206_R, ELE_207_Y, ELE_208_B, ELE_233, ELE_234, ELE_236,

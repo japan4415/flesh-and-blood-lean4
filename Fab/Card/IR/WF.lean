@@ -319,6 +319,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .entersWithTurnBoostCounters _ => true
   | .addToNextArcaneCard amount _ => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower
+  | .grantKeywordAboveBasePower _
   | .forbidResponsesUnlessDefendedByEqualPower => true
   | .grantTrigger _ cond body targets =>
     let slots := if targets.isEmpty then numSlots else targets.length

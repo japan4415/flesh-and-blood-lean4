@@ -107,6 +107,8 @@ inductive Trigger where
   | onHit
   /-- When this hits a hero specifically (CR 7.5). -/
   | onHitHero
+  /-- While above base power, this has a hit trigger, optionally limited to heroes (CR 7.5). -/
+  | onHitAboveBasePower (heroOnly : Bool)
   /-- An opposing hero was hit on the link on which this source is the attacking card. -/
   | onHeroHitOnSourceLink
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
@@ -1010,6 +1012,8 @@ inductive ContinuousMod where
   | addPowerWithKeyword (keyword : KeywordInst) (amount : Int)
   /-- Gain Go Again unless a defending card's power equals or exceeds this attack's. -/
   | goAgainUnlessDefendedByEqualPower
+  /-- Grant a keyword while the attack's effective power exceeds its base power. -/
+  | grantKeywordAboveBasePower (keyword : KeywordInst)
   /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
   | forbidResponsesUnlessDefendedByEqualPower
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/

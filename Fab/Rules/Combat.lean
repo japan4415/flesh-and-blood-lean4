@@ -378,19 +378,29 @@ def linkHasDefenderWithPowerAtLeast (s : GameState) (link : ChainLink) (power : 
   link.defending.any fun id => (s.zone .combatChain).contains id &&
     (objEffectivePower s id).any (fun defender => decide (power ≤ clampNonNeg defender))
 
-/-- Test Go Again that depends on the attack and its live defenders' power (CR 6.3.3). -/
-def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=
-  link.attack.any fun id =>
-    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any (fun
-      | .static_ none .self_ .goAgainUnlessDefendedByEqualPower => true
-      | _ => false) &&
-    !attackCannotGainGoAgain s link &&
-    !linkHasDefenderWithPowerAtLeast s link (power ())
+/-- Compare an attack power calculation with the live base power or the last known base power. -/
+def linkPowerAboveBase (s : GameState) (link : ChainLink) (power : Nat) : Bool :=
+  let live := (link.attackSource.or link.attack).bind s.characteristics
+  let base := (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
+  Int.ofNat power > base
 
-/-- Check a keyword of the live attack or of its last known information (CR 3.5.4b, 6.3.2). -/
-def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  linkHasKeywordBeforePowerComparison s link kw ||
-    (kw == .goAgain && linkPowerConditionalGoAgain s link (fun _ => linkAttackPowerWithGoAgain s link false))
+/-- Check whether this attack has a keyword grant that depends on its power exceeding its base. -/
+def linkGrantsKeywordAboveBase (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
+  link.attack.any fun id =>
+    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+      | .static_ none .self_ (.grantKeywordAboveBasePower granted) => granted == keyword
+      | _ => false
+
+/-- Test Go Again that depends on the attack's power or its live defenders' power (CR 6.3.3). -/
+def linkPowerConditionalGoAgain (s : GameState) (link : ChainLink) (power : Unit → Nat) : Bool :=
+  let usesDefenderPower := link.attack.any fun id =>
+    (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
+      | .static_ none .self_ .goAgainUnlessDefendedByEqualPower => true
+      | _ => false
+  let usesBasePower := linkGrantsKeywordAboveBase s link .goAgain
+  (usesDefenderPower || usesBasePower) && !attackCannotGainGoAgain s link &&
+    ((usesDefenderPower && !linkHasDefenderWithPowerAtLeast s link (power ())) ||
+      (usesBasePower && linkPowerAboveBase s link (power ())))
 
 /-- Effective attack power of a chain link, clamped to zero (CR 2.0.3, 6.3.2a, 7.5.2). -/
 def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
@@ -401,9 +411,49 @@ def linkAttackPower (s : GameState) (link : ChainLink) : Nat :=
 
 /-- Compare combat power, including modifiers, with the attack card or source's base power. -/
 def linkPowerExceedsBase (s : GameState) (link : ChainLink) : Bool :=
-  let live := (link.attackSource.or link.attack).bind s.characteristics
-  let base := (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
-  Int.ofNat (linkAttackPower s link) > base
+  linkPowerAboveBase s link (linkAttackPower s link)
+
+/-- Whether a stack object represents an attack that can enter the combat chain (CR 7.1, 7.2). -/
+def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
+  match s.obj? id with
+  | none => false
+  | some o =>
+    match o.kind with
+    | .attackProxy _ _ => true
+    | .card _ _ | .createdCard _ =>
+      match s.cardDefOf? id with
+      | some c => c.front.hasType .action && c.front.hasSubtype .attack
+      | none => false
+    | _ => false
+
+/-- Attacks currently above base power on open links or awaiting resolution on the stack. -/
+def attacksAboveBasePower (s : GameState) : List ObjId :=
+  let links := (s.combat.map (·.links)).getD []
+  let linked := links.filterMap fun link => do
+    let id ← link.attack
+    if (s.zone .combatChain).contains id && linkPowerExceedsBase s link then some id else none
+  let pending := (s.zone .stack).filter fun id =>
+    isAttackLayer s id && (objEffectivePower s id).any fun power =>
+      let (source, lkiPower) := match (s.obj? id).map Object.kind with
+        | some (.attackProxy source lki) => (source, lki.bind (·.power))
+        | _ => (id, none)
+      let chars := s.characteristics source
+      let base := (chars.bind (·.basePower)).or lkiPower |>.getD 0
+      let info := s.layerMeta.getD id.n { controller := (s.obj? id).map (·.controller) |>.getD ⟨0⟩ }
+      let suppressed := if chars.any (·.ownOrReactionPowerForbidden) then
+          Int.ofNat info.attackOwnOrReactionPowerGains else 0
+      let bonus := if chars.any (·.powerGainForbidden) then min 0 info.attackPowerBonus
+        else info.attackPowerBonus - suppressed
+      power + bonus > base
+  linked ++ pending
+
+/-- Check a keyword of the live attack or of its last known information (CR 3.5.4b, 6.3.2). -/
+def linkHasKeyword (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+  linkHasKeywordBeforePowerComparison s link kw ||
+    (if kw == .goAgain then
+      linkPowerConditionalGoAgain s link (fun _ => linkAttackPowerWithGoAgain s link false)
+    else
+      linkGrantsKeywordAboveBase s link kw && link.attack.any (attacksAboveBasePower s).contains)
 
 /-- An attack on an open link can restrict responses by that link's original defending hero. -/
 def combatResponseRestricted (s : GameState) (player : PlayerId) : Bool :=

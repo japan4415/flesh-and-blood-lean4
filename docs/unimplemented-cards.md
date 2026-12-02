@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,180 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,174 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -76,15 +76,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_199_Y` | ELE199 | Electrify | `todo` |
 | `ELE_200_B` | ELE200 | Electrify | `todo` |
 | `ELE_201_B` | ELE201 | Amulet of Lightning | `todo` |
-| `ELE_209_R` | ELE209 | Thump | `todo` |
-| `ELE_210_Y` | ELE210 | Thump | `todo` |
-| `ELE_211_B` | ELE211 | Thump | `todo` |
 | `ELE_213` | ELE213 | New Horizon | `todo` |
 | `ELE_214` | ELE214 | Honing Hood | `todo` |
 | `ELE_215_R` | ELE215 | Seek and Destroy | `todo` |
-| `ELE_216_R` | ELE216 | Bolt'n' Shot | `todo` |
-| `ELE_217_Y` | ELE217 | Bolt'n' Shot | `todo` |
-| `ELE_218_B` | ELE218 | Bolt'n' Shot | `todo` |
 | `ELE_222` | ELE222 | Rosetta Thorn | `todo` |
 | `ELE_223` | ELE223 | Duskblade | `todo` |
 | `ELE_224` | ELE224 | Spellbound Creepers | `todo` |

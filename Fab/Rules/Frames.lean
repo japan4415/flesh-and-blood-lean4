@@ -536,20 +536,6 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
       cardFaceMatches filter (if announced then announcedFace s id effective else effective)
     | _, _ => false
 
-/-- Whether object `id` on `Zone.stack` is an Attack layer (Attack Action card or weapon
-`attackProxy`) that enters the Combat Chain on resolution (CR 7.1, 7.2). -/
-def isAttackLayer (s : GameState) (id : ObjId) : Bool :=
-  match s.obj? id with
-  | none => false
-  | some o =>
-    match o.kind with
-    | .attackProxy _ _ => true
-    | .card _ _ | .createdCard _ =>
-      match s.cardDefOf? id with
-      | some c => c.front.hasType .action && c.front.hasSubtype .attack
-      | none => false
-    | _ => false
-
 /-- Check an attack's availability and live printed filter, including earlier links and pending layers. -/
 def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
   let link := s.combat.bind fun chain => chain.links.find? (·.attack == some id)
@@ -2452,6 +2438,8 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         let matchesEvent := match trigger with
           | .onHit => link.hit
           | .onHitHero => link.hit && link.targetsHero
+          | .onHitAboveBasePower heroOnly =>
+            link.hit && (!heroOnly || link.targetsHero) && linkPowerExceedsBase s link
           | .onConsecutiveHitLink minimum => link.hit && minimum ≤ consecutiveChainHits s
           | .onCrush => crushTriggered link
           | _ => false
@@ -3443,27 +3431,6 @@ def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
   linked.orElse fun _ => if (s.zone .stack).contains id && isAttackLayer s id then
     (s.obj? id).map (·.controller)
     else none
-
-/-- Attacks currently above base power on open links or awaiting resolution on the stack. -/
-def attacksAboveBasePower (s : GameState) : List ObjId :=
-  let links := (s.combat.map (·.links)).getD []
-  let linked := links.filterMap fun link => do
-    let id ← link.attack
-    if (s.zone .combatChain).contains id && linkPowerExceedsBase s link then some id else none
-  let pending := (s.zone .stack).filter fun id =>
-    isAttackLayer s id && (objEffectivePower s id).any fun power =>
-      let (source, lkiPower) := match (s.obj? id).map Object.kind with
-        | some (.attackProxy source lki) => (source, lki.bind (·.power))
-        | _ => (id, none)
-      let chars := s.characteristics source
-      let base := (chars.bind (·.basePower)).or lkiPower |>.getD 0
-      let info := s.layerMeta.getD id.n { controller := (s.obj? id).map (·.controller) |>.getD ⟨0⟩ }
-      let suppressed := if chars.any (·.ownOrReactionPowerForbidden) then
-          Int.ofNat info.attackOwnOrReactionPowerGains else 0
-      let bonus := if chars.any (·.powerGainForbidden) then min 0 info.attackPowerBonus
-        else info.attackPowerBonus - suppressed
-      power + bonus > base
-  linked ++ pending
 
 /-- Check an activation's public target (CR 1.8.5, 5.2.2b). -/
 def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (id : ObjId) : Bool :=
