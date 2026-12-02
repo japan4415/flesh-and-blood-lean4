@@ -1951,7 +1951,8 @@ def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger �
         else
           let abilities := ((before.objectFace? source).map (·.abilities)).getD []
           matchingCardTriggers before source chars.controller false abilities fun trigger condition =>
-            ((leftArena && trigger == .onLeaveArena) || (leftChain && trigger == .onLeaveCombatChain)) &&
+            ((leftArena && (trigger == .onLeaveArena || trigger == .onAttackOrLeaveArena)) ||
+              (leftChain && trigger == .onLeaveCombatChain)) &&
               condition.all (evalCondition before chars.controller source false)
       | none => []
     else []
@@ -1975,7 +1976,7 @@ def destructionEventTriggers (before : GameState) (event : Event) : List (Pendin
             chain.links.find? (·.attack == some source))).any (·.playedFromArsenal)
           let abilities := face.abilities ++ granted.getD []
           let triggers := matchingCardTriggers before source chars.controller fromArsenal abilities fun trigger cond =>
-            (trigger == wanted || (ceased && trigger == .onLeaveArena)
+            (trigger == wanted || (ceased && (trigger == .onLeaveArena || trigger == .onAttackOrLeaveArena))
               || (ceased && before.locate source == some .combatChain && trigger == .onLeaveCombatChain)) &&
               cond.all (evalCondition before chars.controller source fromArsenal)
           triggers.map fun (pending, once) =>
@@ -2521,6 +2522,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
   | .prim (.inspectAndBottomHandCardThenDraw .defendingHero) =>
     .prim (.inspectAndBottomHandCardThenDraw (.seated p))
+  | .prim (.revealDeckTop (.banishFromHandOnMatch .defendingHero filter)) =>
+    .prim (.revealDeckTop (.banishFromHandOnMatch (.seated p) filter))
   | .prim (.revealHand .defendingHero) => .prim (.revealHand (.seated p))
   | .prim (.revealHandThenMove .defendingHero filter destination) =>
     .prim (.revealHandThenMove (.seated p) filter destination)
@@ -3345,11 +3348,11 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
 
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
-    (fromArsenal : Bool) (granted : List Ability := []) : List PendingTrigger :=
+    (fromArsenal : Bool) (granted : List Ability := []) : List (PendingTrigger × Bool) :=
   let onAttack (origin : ObjId) (trigger : Trigger) (condition : Option Condition) :=
     let link := s.combat.bind CombatChain.activeLink?
     let qualifying := match trigger with
-      | .onAttack => true
+      | .onAttack | .onAttackOrLeaveArena => true
       | .onAttackHero => link.any ChainLink.targetsHero
       | .onAttackWithKeyword keyword heroOnly => link.any fun attack =>
         (!heroOnly || attack.targetsHero) && linkHasKeyword s attack keyword
@@ -3366,14 +3369,14 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
           (s.characteristics origin).any (fun chars => !chars.abilitiesLost) then
         ((s.objectFace? origin).map (·.abilities)).getD []
       else []
-    let fromSource := collectCardTriggers s origin controller false printed (onAttack origin)
-    let fromProxy := collectCardTriggers s source controller false granted (onAttack source)
-    (fromSource ++ fromProxy).zipIdx.map fun (trigger, index) =>
-      bindDefender { trigger with id := s.nextTimestamp + index }
+    let fromSource := matchingCardTriggers s origin controller false printed (onAttack origin)
+    let fromProxy := matchingCardTriggers s source controller false granted (onAttack source)
+    (fromSource ++ fromProxy).map fun (trigger, once) => (bindDefender trigger, once)
   | _ =>
     let printed := ((s.objectFace? source).map (·.abilities)).getD []
     let fromArena := installedAttackTriggerGrants s source controller
-    (collectCardTriggers s source controller fromArsenal (printed ++ granted ++ fromArena) (onAttack source)).map bindDefender
+    (matchingCardTriggers s source controller fromArsenal (printed ++ granted ++ fromArena) (onAttack source)).map
+      fun (trigger, once) => (bindDefender trigger, once)
 
 /-- Read a single unconditional, mandatory random-discard cost (CR 5.1.8, 5.1.9). -/
 def cardPlayRandomDiscardCost (s : GameState) (layerId : ObjId) : Nat :=
@@ -6782,11 +6785,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
-      let attackTriggers := attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities
-      let triggerFrames := if attackTriggers.isEmpty && s1.pendingTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
-      some ({ s1 with
-                pendingTriggers := s1.pendingTriggers ++ attackTriggers
-                nextTimestamp := s1.nextTimestamp + attackTriggers.length
+      let queued := queueCardTriggers s1
+        (attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities)
+      let triggerFrames := if queued.pendingTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
+      some ({ queued with
                 pending := effFrames ++ [.gameStateProcess] ++ triggerFrames ++
                   [.priority tp 0, .combatStep .defend atkId] ++ rest },
             es)

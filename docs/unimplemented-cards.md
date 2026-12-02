@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,287 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,285 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -47,9 +47,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_005_R` | UPR005 | Burn Them All | `todo` |
 | `UPR_006_R` | UPR006 | Invoke Dracona Optimai | `todo` |
 | `UPR_007_R` | UPR007 | Invoke Tomeltai | `todo` |
-| `UPR_008_R` | UPR008 | Invoke Dominia | `todo` |
 | `UPR_009_R` | UPR009 | Invoke Azvolai | `todo` |
-| `UPR_010_R` | UPR010 | Invoke Cromai | `todo` |
 | `UPR_011_R` | UPR011 | Invoke Kyloria | `todo` |
 | `UPR_012_R` | UPR012 | Invoke Miragai | `todo` |
 | `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |

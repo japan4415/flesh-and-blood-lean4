@@ -117,6 +117,8 @@ inductive Trigger where
   | onFirstReactionCardPlay
   /-- When this attacks (CR 7.2). -/
   | onAttack
+  /-- Trigger when this object attacks or when it leaves the arena. -/
+  | onAttackOrLeaveArena
   /-- The source has the indicated effective keyword as it becomes attacking. -/
   | onAttackWithKeyword (keyword : KeywordInst) (heroOnly : Bool := false)
   /-- When this hits (CR 7.5). -/
@@ -717,6 +719,8 @@ inductive DeckTopRevealEffect where
   | loadArrowAndDestroySource
   /-- Damage the attacking hero or ally on a matching reveal; otherwise bottom the revealed card. -/
   | damageAttackerOrBottom (filter : CardFilter) (damage : Nat)
+  /-- Reveal the controller's top card and inspect and banish a card from the specified hand on a match. -/
+  | banishFromHandOnMatch (owner : PlayerRef) (filter : CardFilter)
 deriving DecidableEq, Repr
 
 /-- Destination for a batch of private choices made by all heroes (CR 1.8.6a). -/
