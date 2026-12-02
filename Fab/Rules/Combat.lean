@@ -691,6 +691,8 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
     let source := current.attackSource.or current.attack
     ((source.bind s.characteristics).map (·.controller)).getD current.attackLki.controller == link.attacker
   abilities.all fun
+    | .static_ none .self_ (.forbidDefendingSubtype subtype) =>
+      !defender.any (fun chars => chars.subtypes.contains subtype)
     | .static_ none .self_ (.onlyActionDefenders attackCards) =>
       defender.any (fun chars =>
         chars.types.contains .action && chars.subtypes.contains .attack == attackCards)

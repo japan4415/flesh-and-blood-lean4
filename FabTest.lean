@@ -226,6 +226,7 @@ public import FabTest.FirstStrikeWeaponSimulations
 public import FabTest.RosettaEarthAuraSimulations
 public import FabTest.RosettaMeldResolutionSimulations
 public import FabTest.RosettaOpposingArcanaSimulations
+public import FabTest.SharedDefenseAndEquipmentSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

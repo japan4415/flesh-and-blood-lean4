@@ -822,8 +822,23 @@ def ROS_253_B : CardDef :=
   let recover := Effect.prim (.recoverGraveyardCard .attackAction false none (some .arcaneDamageToOpposingHeroes))
   { meldWithShock ROS_253_B_meta recover with status := .full }
 
+/-- Seeds of Tomorrow bottoms an arsenal card as a cost for a five-point damage shield. -/
+def ROS_035_B : CardDef :=
+  { WTR.draftCard ROS_035_B_meta [] (some {
+      extraCosts := [{ cost := .putArsenalCardOnDeckBottom }],
+      body := .prim (.preventNextDamage .controller (.const 5) .thisTurn) }) with status := .full }
+
+/-- This attack forbids aura defenders and can destroy one aura controlled by the hit hero. -/
+def ROS_216_R : CardDef :=
+  { WTR.draftCard ROS_216_R_meta [
+      .static_ none .self_ (.forbidDefendingSubtype .aura),
+      .triggered .onHitHero false none none {
+        body := .destroyPermanentChoice .controller { subtypes := [.aura] } true .nop .nop (some .defendingHero) }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_035_B, ROS_216_R,
   ROS_012_R, ROS_013, ROS_014, ROS_253_B,
   ROS_017_Y, ROS_018_R,
   ROS_001, ROS_002, ROS_004_B, ROS_033_R, ROS_130_R, ROS_131_Y, ROS_132_B,

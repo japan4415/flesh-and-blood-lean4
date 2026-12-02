@@ -367,7 +367,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
   | .nextMatchingActionGoAgain _ | .addPowerAgainstHeroTalent _ _ | .playArsenalAsInstantOffTurn _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
-  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .nonBlockDefenseLimit _
+  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _
+  | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .forbidHandDefenseAtPowerAtMost _
   | .allowAnyHeroSpecialization
