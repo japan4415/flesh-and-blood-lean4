@@ -122,12 +122,18 @@ private def honingHood (stored : Nat) (hasHand useReturned : Bool) : Option Bool
   let held := filler "Test Honing Hood hand card"
   let exposed := filler "Test face-up arsenal card"
   let hidden := filler "Test face-down arsenal card"
+  let expansion : CardDef :=
+    { id := ⟨"simulation-honing-hood-arsenal-expansion"⟩
+      front := { name := "Test equipment granting an extra arsenal zone"
+                 types := [.equipment], subtypes := [.chest]
+                 abilities := [.static_ none .self_ .extraArsenalWithFaceUpCard] } }
   let arsenal := Zone.player payer .arsenal
   let hand := Zone.player payer .hand
-  let active := board [hood, held, exposed, hidden]
+  let active := board [hood, held, exposed, hidden, expansion]
   let initial := { active with active := some opponent, pending := [.priority payer 0] }
   let (equipped, source) ← placeCard initial payer .head hood
-  let withHand ← if hasHand then (placeInHand equipped payer held).map Prod.fst else some equipped
+  let (expanded, _) ← placeCard equipped payer .chest expansion
+  let withHand ← if hasHand then (placeInHand expanded payer held).map Prod.fst else some expanded
   let prepared ← ([exposed, hidden].take stored).foldlM (fun state card => do
     let (added, id) ← placeCard state payer .arsenal card
     return if card.id == hidden.id then updateSingleObject added id (fun obj => { obj with faceDown := true })
