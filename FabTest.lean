@@ -266,6 +266,7 @@ import FabTest.AetherBlessing
 import FabTest.SharedCardRules
 import FabTest.InvocationTransforms
 import FabTest.PhysicalMaterialEffects
+import FabTest.DragonTriggerRules
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

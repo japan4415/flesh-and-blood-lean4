@@ -568,6 +568,19 @@ def invokeDragon (base : CardDef) (abilities : List Ability) : CardDef :=
         body := .prim (.transform (.invocation ash (.slot 0))) } }
     back := base.back.map (fun face => { face with abilities }) }
 
+/-- Invoke Dominia, whose hero attack can banish a card after a matching reveal. -/
+def UPR_008_R : CardDef :=
+  { invokeDragon UPR_008_R_meta [
+      .triggered .onAttackHero false none none {
+        body := .prim (.revealDeckTop (.banishFromHandOnMatch .defendingHero { color := some .red })) } ]
+    with status := .full }
+
+/-- Invoke Cromai, whose attack and arena departure share a single use per turn. -/
+def UPR_010_R : CardDef :=
+  { invokeDragon UPR_010_R_meta [
+      .triggered .onAttackOrLeaveArena true none none { body := .prim (.gainAP .controller (.const 1)) } ]
+    with status := .full }
+
 /-- Invoke Ouvia, whose Dragon can transform another Ash at entry and at turn start. -/
 def UPR_014_R : CardDef :=
   { invokeDragon UPR_014_R_meta [
@@ -914,7 +927,7 @@ def overrides : List CardDef :=
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003, UPR_014_R, UPR_016_R, UPR_036_R, UPR_037_Y, UPR_038_B,
+  UPR_001, UPR_002, UPR_003, UPR_008_R, UPR_010_R, UPR_014_R, UPR_016_R, UPR_036_R, UPR_037_Y, UPR_038_B,
   UPR_092_R, UPR_093_R, UPR_098_R,
   UPR_168_B,
   UPR_188_R, UPR_203_R, UPR_204_Y, UPR_205_B,

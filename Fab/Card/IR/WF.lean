@@ -108,6 +108,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .compareAttackPower p _ power => p.wfBool numSlots && power.isNone
     | .grantDefenseOrBottom _ amount => decide (0 < amount)
     | .keepOrBottom p _ => p.wfBool numSlots
+    | .banishFromHandOnMatch owner _ => owner.wfBool numSlots
     | _ => true
   | .resolveFragment _ | .resolveDecay => false
   | .weaponAttack | .allyAttack => true

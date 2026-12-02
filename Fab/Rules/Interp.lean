@@ -4455,6 +4455,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             | none => Effect.prim (.dealDamage .generic (.seated link.attacker) (.const amount))
           else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .banishFromHandOnMatch owner filter =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let body := if (s.objectFace? id).any (cardFaceMatches filter) then
+            [.run ctrl src false env [.prim (.inspectAndBanishFromHand owner false)]]
+          else []
+        (s, [.revealed ctrl id card.id], body)
     | .rewardDamageDealt token =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -6484,7 +6492,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ =>
+    | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permitBanishedAction _ =>
     unfold execPrim
@@ -7630,7 +7638,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-    | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ =>
+    | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | permitBanishedAction _ =>
     unfold execPrim
