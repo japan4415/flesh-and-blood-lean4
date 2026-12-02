@@ -65,6 +65,8 @@ inductive Event where
   | targetedCombatCard (layer target : ObjId)
   /-- The given layer declared an equipment as a target (CR 5.1.4a, 6.6.6a). -/
   | targetedEquipment (layer target : ObjId)
+  /-- A triggered layer declared an aura permanent as a target (CR 6.6.6a). -/
+  | targetedAura (layer target : ObjId)
   /-- The given triggered layer declared a graveyard card as a target (CR 6.6.6a). -/
   | targetedGraveyardCard (layer target : ObjId)
   /-- `amount` damage of kind `kind` (physical or arcane) was dealt to `target`. -/

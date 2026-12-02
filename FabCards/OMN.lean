@@ -557,10 +557,16 @@ def OMN_084_Y : CardDef := { quickSuccession OMN_084_Y_meta 2 with status := .fu
 /-- Quick Succession, blue. -/
 def OMN_085_B : CardDef := { quickSuccession OMN_085_B_meta 1 with status := .full }
 
+/-- Every positive damage event to a hero can declare one of that hero’s auras. -/
+def OMN_087_R : CardDef :=
+  { WTR.draftCard OMN_087_R_meta [.triggered (.onDealDamage 1 true) false none none {
+    targets := [{ kind := .aura .defendingHero }]
+    body := .prim (.destroy (.slot 0)) }] with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_083_R, OMN_084_Y, OMN_085_B,
+  OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,
   OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
   OMN_158_B,
   OMN_148_R,
