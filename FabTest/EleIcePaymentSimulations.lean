@@ -253,9 +253,8 @@ private def amulet (talent : Talent) (fused self accept : Bool) (funds : Funds) 
   [.none, .pool, .pitch].all fun funds => [true, false].all fun accept =>
     amulet talent fused self accept funds == some true
 
--- ELE147 affects only the chosen link. A weapon may be targeted even
--- without printed Go Again, and a later grant is still prohibited.
-private def blizzard (weapon printed accept : Bool) (funds : Funds) : Option Bool := do
+-- ELE147 accepts queued and live attacks, including weapons with no printed Go Again.
+private def blizzard (weapon printed accept queued : Bool) (funds : Funds) : Option Bool := do
   let keywords := if printed then [KeywordInst.goAgain] else []
   let base := attack "Test Ice spell's target attack" 3
   let card := { base with front := { base.front with keywords } }
@@ -264,47 +263,47 @@ private def blizzard (weapon printed accept : Bool) (funds : Funds) : Option Boo
       front := { name := "Test weapon that can gain Go Again", types := [.weapon], subtypes := [.oneHanded],
                  keywords, power := some 3,
                  abilities := [.activated .action true {} [] none false { body := .prim .weaponAttack }] } }
-  let target : TargetSpec := { kind := if weapon then .weaponAttack else .attackAction }
-  let spell : CardDef :=
-    { id := ⟨"simulation-attack-local-go-again-prohibition"⟩
-      front := { name := "Test Ice instant targeting an attack", types := [.instant], supertypes := [.talent .ice],
-                 cost := some {}, playEffect := some { body := .nop, targets := [target] } } }
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_147_B"⟩
   let (armed, weaponId) ← placeCard (board [card, blade, spell, pitching]) payer .weapon blade
   let (held, first) ← placeInHand armed payer card
   let (withSecond, another) ← placeInHand held payer card
   let (withSpell, instant) ← placeInHand withSecond opponent spell
   let (ready, pitch) ← placeFunds withSpell payer funds 2 pitching
   let launch : Action := if weapon then ⟨.player payer, .attackWeapon weaponId⟩ else ⟨.player payer, .playCard first⟩
-  let attacking ← runActions ready (launch :: passBoth)
-  let link ← attacking.combat.bind CombatChain.activeLink?
-  let live ← link.attack
+  let attacking ← runActions ready (launch :: (if queued then [] else passBoth))
+  let link := attacking.combat.bind CombatChain.activeLink?
+  let live ← if queued then (attacking.zone .stack).head? else link.bind (·.attack)
   let window ← runActions attacking [⟨.player payer, .pass⟩]
-  let (paid, es) ← (step 64 window ⟨.player opponent, .playCard instant⟩).toOption
-  let layer ← (paid.zone .stack).head?
-  let halfway ← runActions paid [⟨.player opponent, .pass⟩]
-  let (waiting, _) ← applyFrame halfway ⟨.player payer, .pass⟩
-  let (settled, acceptsCost) ← payOrDecline waiting payer layer 2 accept pitch
-  let (resolved, _) ← (advance 64 settled []).toOption
-  let restrained := if acceptsCost then resolved else
-    applyChainLinkMod resolved opponent layer [] (.obj .currentAttack) .cantGainGoAgain .thisChainLink
-  let suppressed ← restrained.combat.bind CombatChain.activeLink?
-  let trying := applyChainLinkMod restrained payer live [] .self_ (.grantKeyword .goAgain) .thisChainLink
-  let defending ← runActions trying passBoth
+  let selecting ← runActions window [⟨.player opponent, .playCard instant⟩]
+  let layer ← (selecting.zone .stack).head?
+  let (paid, es) ← (step 64 selecting ⟨.player opponent, .pickObjectTarget live⟩).toOption
+  let waiting ← runActions paid passBoth.reverse
+  let acceptsCost := accept && (legalActions waiting).contains ⟨.player payer, .pickMay true⟩
+  let answered ← match waiting.pending with
+    | .chooseEffectPayment payment :: _ =>
+      if payment.payer != payer then none else runActions waiting [⟨.player payer, .pickMay acceptsCost⟩]
+    | _ => some waiting
+  let resolved ← if acceptsCost then
+    pitch.elim (some answered) (fun id => runActions answered [⟨.player payer, .pitchCard id⟩])
+    else some answered
+  let stopped := if queued then (resolved.layerMeta.get? live.n).any (·.attackGoAgainForbidden)
+    else (resolved.combat.bind CombatChain.activeLink?).any (·.goAgainForbidden)
+  let trying := applyChainLinkMod resolved payer live [] (.paidAttack live) (.grantKeyword .goAgain) .thisChainLink
+  let defending ← runActions trying (if queued then passBoth ++ passBoth else passBoth)
   let tested ← defending.combat.bind CombatChain.activeLink?
   let dealt ← damage defending
   let closed ← runActions dealt (passBoth ++ passBoth)
   let follow ← beginAttack closed another
   let nextLink ← follow.combat.bind CombatChain.activeLink?
   return es.contains (.targetedAttack layer live) && acceptsCost == (funds != .none && accept) &&
-    linkHasKeyword attacking link .goAgain == printed &&
-    linkHasKeyword restrained suppressed .goAgain == (printed && acceptsCost) &&
-    !(linkHasKeyword restrained { suppressed with attack := none } .goAgain && !acceptsCost) &&
+    link.all (fun active => linkHasKeyword attacking active .goAgain == printed) && stopped == !acceptsCost &&
     linkHasKeyword defending tested .goAgain == acceptsCost &&
     linkHasKeyword follow nextLink .goAgain == printed &&
     (closed.poolOf payer).actionPoints == (if acceptsCost then 2 else 1) &&
     dealt.lifeOf opponent == 27
 
 #guard [true, false].all fun weapon => [true, false].all fun printed => [true, false].all fun accept =>
-  [.none, .pool, .pitch].all fun funds => blizzard weapon printed accept funds == some true
+  [true, false].all fun queued => [.none, .pool, .pitch].all fun funds =>
+    blizzard weapon printed accept queued funds == some true
 
 end FabTest.EleIcePaymentSimulations

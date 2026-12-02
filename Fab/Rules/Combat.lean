@@ -1525,6 +1525,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       ownOrReactionPowerGains := attackInfo.attackOwnOrReactionPowerGains
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
       grantedKeywords := attackInfo.attackKeywords
+      goAgainForbidden := attackInfo.attackGoAgainForbidden
       grantedAbilities := attackInfo.attackAbilities
       grantedPowerAbilities := attackInfo.attackPowerAbilities }
   let combat := { (s2.combat.getD { step := .attack }) with

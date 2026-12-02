@@ -1,13 +1,15 @@
 module
 
-import FabTest.EleFusionFixtures
-meta import FabTest.EleFusionFixtures
+import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
+meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria next-arrow modifiers with dual Fusion -/
 
 namespace FabTest.EleRangerArrowSupportSimulations
 
-open Fab FabTest.CruSimulationFixtures FabTest.EleFusionFixtures
+open Fab FabTest.CruSimulationFixtures
 
 private def board (cards : List CardDef) : GameState :=
   let initial : GameState :=
@@ -33,21 +35,11 @@ private inductive FusionChoice where
 -- ELE037 buffs the next arrow even after a non-arrow attack. The fused
 -- bonus counts both the original combat damage and the extra hit effect.
 private def iceStorm (choice : FusionChoice) (hits : Bool) : Option Bool := do
-  let arrows : CardFilter := { subtypes := [.arrow] }
-  let bonus := Effect.grant (.nextAttack arrows) (.addPower (.const 3)) .thisTurn
-  let hit := Effect.grant (.nextAttack arrows)
-    (.grantTrigger .onHit none (.prim (.dealDamage .physical (.seated opponent) (.const 1)))) .thisTurn
-  let spell : CardDef :=
-    { id := ⟨"simulation-dual-fusion-arrow-setup"⟩
-      front := { name := "Test two-talent arrow setup", types := [.action], keywords := [.goAgain],
-                 defense := some 2, cost := some { actionPoints := 1 },
-                 playEffect := some { body := .seqL [bonus, .ifThen .additionalCostPaid hit .nop] } } }
+  let spell ← FabCards.throughEleDB.find? ⟨"ELE_037_R"⟩
   let bow : CardDef :=
     { id := ⟨"simulation-dual-fusion-arrow-bow"⟩
       front := { name := "Test bow", types := [.weapon], subtypes := [.bow, .twoHanded] } }
-  let frost : CardDef :=
-    { id := ⟨"simulation-dual-fusion-arrow-frost"⟩
-      front := { name := "Test frost token", types := [.token], subtypes := [.aura] } }
+  let frost ← FabCards.throughEleDB.find? ⟨"ELE_111"⟩
   let material (name : String) (tags : List Talent) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [.action], supertypes := tags.map Supertype.talent } }
   let ice := material "Test Ice reveal" [.ice]
@@ -63,13 +55,16 @@ private def iceStorm (choice : FusionChoice) (hits : Bool) : Option Bool := do
   let (withArrow, first) ← placeCard withDual payer .arsenal arrow
   let (withNonArrow, before) ← placeInHand withArrow payer attacker
   let (ready, block) ← placeInHand withNonArrow opponent attacker
-  let requirements := [Supertype.talent .ice, .talent .lightning]
   let selection := match choice with
     | .decline => []
     | .separate => [i, l]
     | .dual => [d]
   let fused := choice != .decline
-  let (paid, _) ← playWithFusion ready payer source requirements true selection
+  let choosing ← runActions ready [⟨.player payer, .playCard source⟩, ⟨.player payer, .pickMay fused⟩]
+  let reveal := fun id => Action.mk (.player payer) (.pickShuffleCard (some id))
+  let confirm := Action.mk (.player payer) (.pickShuffleCard none)
+  let incompleteRejected := !fused || (runActions choosing [reveal i, confirm]).isNone
+  let paid ← if fused then runActions choosing (selection.map reveal ++ [confirm]) else some choosing
   let resolved ← runActions paid passBoth
   let plain ← start resolved before
   let plainLink ← plain.combat.bind CombatChain.activeLink?
@@ -77,30 +72,29 @@ private def iceStorm (choice : FusionChoice) (hits : Bool) : Option Bool := do
   let next ← runActions firstDamage (passBoth ++ passBoth)
   let buffed ← start next first
   let buffedLink ← buffed.combat.bind CombatChain.activeLink?
-  let live ← buffedLink.attack
   let started ← if hits then some buffed else runActions buffed [⟨.player opponent, .defendCard block⟩]
   let secondDamage ← deal started
   let applied ← secondDamage.combat.bind CombatChain.activeLink?
   let onHit := fused && hits
-  let (triggered, events) ← if onHit then do
-    let [trigger] ← some secondDamage.pendingTriggers | none
-    let passed ← runActions secondDamage [⟨.player payer, .pickTriggerStart payer⟩,
-      ⟨.player payer, .pickTrigger trigger.id⟩, ⟨.player payer, .pass⟩]
-    (step 64 passed ⟨.player opponent, .pass⟩).toOption
+  let (rewarded, events) ← if onHit then do
+    let [hit, tokens] ← some secondDamage.pendingTriggers | none
+    let pick (trigger : PendingTrigger) : Action := ⟨.player payer, .pickTrigger trigger.id⟩
+    let order : Action := ⟨.player payer, .pickTriggerStart payer⟩
+    let passed ← runActions secondDamage [order, pick tokens, pick hit, ⟨.player payer, .pass⟩]
+    let (bonus, events) ← (step 64 passed ⟨.player opponent, .pass⟩).toOption
+    let [extra] ← some bonus.pendingTriggers | none
+    let allTokens ← runActions bonus ([order, pick extra] ++ passBoth ++ passBoth)
+    some (allTokens, events)
     else some (secondDamage, [])
   let secondary := events.foldl (fun total event => match event with
-    | .damageDealt target .physical amount => if target == opponent then total + amount else total
+    | .damageDealt target .generic amount => if target == opponent then total + amount else total
     | _ => total) 0
-  let reward := Frame.run payer live false []
-    [.prim (.createToken (.seated opponent) frost.id (applied.damageDealt + secondary))]
-  let (rewarded, _) ← if fused then (advance 64 { triggered with pending := reward :: triggered.pending } []).toOption
-    else some (triggered, [])
   let turn ← runActions rewarded (passBoth ++ passBoth)
   let (loaded, second) ← placeCard turn payer .arsenal arrow
   let unmodified ← start loaded second
   let laterLink ← unmodified.combat.bind CombatChain.activeLink?
   let finished ← deal unmodified
-  return (playWithFusion ready payer source requirements true [i]).isNone &&
+  return incompleteRejected &&
     (resolved.poolOf payer).actionPoints == 3 && linkAttackPower plain plainLink == 2 &&
     linkAttackPower buffed buffedLink == 5 && linkAttackPower unmodified laterLink == 2 &&
     applied.damageDealt == (if hits then 5 else 0) && secondary == (if onHit then 1 else 0) &&

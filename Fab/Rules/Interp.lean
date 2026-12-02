@@ -387,8 +387,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let others := (allPlayers s.playerCount).filter fun p => p != ctrl && s.lifeOf p > 0
     others.all fun p => compare (s.lifeOf ctrl) (s.lifeOf p) == ordering
   | .crowdResponseThisTurn response => s.crowdResponsesThisTurn.contains (ctrl, response)
-  | .sourceInArena =>
-    (s.locate src).any fun
+  | .sourceInArena bound =>
+    (s.locate (bound.getD src)).any fun
       | .player _ .soul => false
       | zone => zone.isArena
   | .sourceCounterLt k n =>
@@ -2646,7 +2646,8 @@ private theorem performTokenTransformation_inv {s s' : GameState} {player : Play
 
 /-- Whether a layer is eligible to have Go Again under active player restrictions (CR 8.3.5). -/
 def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
-  if !s.hasActionPhaseEffect p .cantGainGoAgain then true else
+  if (s.layerMeta.get? id.n).any (·.attackGoAgainForbidden) then false
+  else if !s.hasActionPhaseEffect p .cantGainGoAgain then true else
   match (s.obj? id).map Object.kind with
   | some (.attackProxy _ _) => false
   | some (.layer _ _ _ triggered) => triggered
@@ -5891,6 +5892,10 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | true, true, _, .grantKeyword kw =>
       if kw == .goAgain && !layerCanGainGoAgain s target info.controller then some (target, info)
       else some (target, { info with attackKeywords := insertUnique kw info.attackKeywords })
+    | true, true, _, .cantGainGoAgain =>
+      some (target, { info with
+        attackGoAgainForbidden := true
+        attackKeywords := info.attackKeywords.filter (· != .goAgain) })
     | false, _, .thisTurn, .grantKeyword .goAgain =>
       if face.any (·.hasType .action) then
         some (target, { info with goAgain := layerCanGainGoAgain s target info.controller })
@@ -5996,7 +6001,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else link
       | _ => link
     let cc' := match scope, mod with
-      | .paidAttack id, .grantKeyword _ | .paidAttack id, .addPower _ =>
+      | .paidAttack id, .grantKeyword _ | .paidAttack id, .addPower _ | .paidAttack id, .cantGainGoAgain =>
         { cc with links := cc.links.map fun link => if link.attack == some id then modify link else link }
       | _, _ => cc.updateActiveLink modify
     { s with combat := some cc' }

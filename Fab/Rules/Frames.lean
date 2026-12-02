@@ -558,6 +558,13 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
     matching && filter.keywords.all keywords.contains
   | _, _ => false)
 
+/-- Controller of the declared attack itself, including an attack in the queue. -/
+def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
+  let linked := (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (·.attacker)
+  linked.orElse fun _ => if (s.zone .stack).contains id && isAttackLayer s id then
+    (s.obj? id).map (·.controller)
+    else none
+
 /-- Public combat card candidates for the supplied target specification. -/
 def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List ObjId)
   | .combatCard => some (s.zone .stack ++ s.zone .combatChain)
@@ -1267,9 +1274,15 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
       let targets := cardPlayTargets card info.modeIdx
+      let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
       if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
-        bindCombatCardTarget (if valid then some target else none)
-          (targets.any (·.kind == .attackOnChainOrQueue)) effect
+        let selected := if valid then some target else none
+        match effect with
+        | .unlessPayResources (.ownerOfSlot 0) amount declined =>
+          let payer := if targetsAttack then selected.bind (declaredAttackController? s) else none
+          (payer.map fun player => Effect.unlessPayResources (.seated player) amount
+            (bindCombatCardTarget selected targetsAttack declined)).getD .nop
+        | _ => bindCombatCardTarget selected targetsAttack effect
       else if !valid then .nop
       else
         let hero := (s.locate target).bind fun
@@ -2192,12 +2205,19 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
   match s.characteristics source with
   | some chars =>
     if chars.abilitiesLost then [] else
-    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+    let link := s.combat.bind fun chain => chain.links.find? (·.attack == some source)
+    let abilities := ((s.objectFace? source).map (·.abilities)).getD [] ++
+      ((link.map (·.grantedAbilities)).getD [])
     (matchingCardTriggers s source chars.controller false abilities (damageRecipient := hero)
       fun trigger condition => match trigger with
       | .onDealDamage minimum heroOnly =>
         amount >= minimum && (!heroOnly || hero.isSome) && condition.all (evalCondition s chars.controller source false)
-      | _ => false).map fun (trigger, once) => ((hero.map trigger.bindDefendingHero).getD trigger, once)
+      | _ => false).map fun (trigger, once) =>
+        let trigger := match trigger.effect with
+          | .prim (.createTokenForAttackDamage player token) =>
+            { trigger with effect := .prim (.createToken player token amount) }
+          | _ => trigger
+        ((hero.map trigger.bindDefendingHero).getD trigger, once)
   | none => []
 
 /-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
@@ -2951,6 +2971,21 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.banishNamedDeckTop (.seated attack.attacker) token name) }, once)
       | _, _ => (trigger, once)
 
+/-- Bind the equipment being sacrificed independently of the attack dealing damage (CR 8.5.3a). -/
+def controlledAttackDefenseTriggers (s : GameState) (link : ChainLink) (attack source : ObjId)
+    (defending : List ObjId) : List (PendingTrigger × Bool) :=
+  if !defending.any link.defendingFromHand.contains then [] else
+  let observed := installedCardTriggers s link.attacker fun
+    | .onControlledAttackDefendedFromHand filter => matchesDamageCard s source filter
+    | _ => false
+  observed.filterMap fun (trigger, once) => match trigger.effect with
+    | .ifThen (.sourceInArena none) (.may (.destroyThen .self_ damage) .nop) .nop =>
+      let gear := trigger.source
+      let reward := Effect.destroyThen (.declared gear) (damage.bindDefendingHero link.defender)
+      let effect := Effect.ifThen (.sourceInArena (some gear)) (.may reward .nop) .nop
+      some ({ trigger with effect, damageOrigin := some (link.attacker, attack) }, once)
+    | _ => none
+
 /-- Collect an attack's abilities for one group of newly defending cards (CR 7.0.5e). -/
 def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (PendingTrigger × Bool) := Id.run do
   let some link := s.combat.bind CombatChain.activeLink? | return []
@@ -2971,12 +3006,13 @@ def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (Pend
     else []
   let triggers := if source == attack then collect source (printed ++ link.grantedAbilities)
     else collect source printed ++ collect attack link.grantedAbilities
-  return triggers.map fun (trigger, once) =>
+  let printed := triggers.map fun (trigger, once) =>
     match trigger.effect with
     | .grant .triggerAttackSource modifier duration =>
       let effect := link.attackSource.map fun weapon => Effect.grant (.obj (.declared weapon)) modifier duration
       ({ trigger with effect := effect.getD .nop }, once)
     | _ => (trigger, once)
+  return printed ++ controlledAttackDefenseTriggers s link attack source defending
 
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
 def defenseReactionTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
@@ -3501,13 +3537,6 @@ def matchingDefenderOnAttack (s : GameState) (source id : ObjId) (filter : CardF
         name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
         keywords := live.keywords, cost := live.baseCost, power := live.power, defense := live.defense }
     | _, _ => false
-
-/-- Controller of the declared attack itself, including an attack in the queue. -/
-def declaredAttackController? (s : GameState) (id : ObjId) : Option PlayerId :=
-  let linked := (s.combat.bind fun chain => chain.links.find? (·.attack == some id)).map (·.attacker)
-  linked.orElse fun _ => if (s.zone .stack).contains id && isAttackLayer s id then
-    (s.obj? id).map (·.controller)
-    else none
 
 /-- Check a declared graveyard target against its public location and card filter (CR 1.8). -/
 def matchesActivationGraveyardTarget (s : GameState) (p : PlayerId) (spec : TargetSpec)

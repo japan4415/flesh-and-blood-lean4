@@ -35,9 +35,9 @@ def ELE_193_Y : CardDef := { ELE_193_Y_meta with status := .full }
 /-- Blue Heaven's Claws. -/
 def ELE_194_B : CardDef := { ELE_194_B_meta with status := .full }
 
-/-- Pay once per turn to add a separate physical damage trigger if Shock Striker hits a hero. -/
+/-- Pay once per turn to deal one generic damage if Shock Striker hits a hero. -/
 def shockStriker (base : CardDef) : CardDef :=
-  let hit := Effect.prim (.dealDamage .physical .defendingHero (.const 1))
+  let hit := Effect.prim (.dealDamage .generic .defendingHero (.const 1))
   WTR.draftCard base [.activated .instant true { resources := 2 } [] (some .sourceAttacking) false {
     body := .grant .self_ (.grantTrigger .onHitHero none hit) .thisChainLink }]
 
@@ -347,10 +347,24 @@ def singleTalentFusion (base : CardDef) (talent : Talent) (abilities : List Abil
     extraCosts := [{ cost := .singleFusion talent, optional := true }]
     body, targets })
 
-/-- The attack that hits a hero deals a separate packet of power damage. -/
+/-- The attack that hits a hero deals a separate instance of generic damage. -/
 def damageOnHeroHit (filter : CardFilter) (controllerOnly once : Bool) (amount : Nat) : Effect :=
   .onAttackHitThisTurn { filter, hitsHero := true, controllerOnly, once, damageFromAttack := true }
-    (.prim (.dealDamage .physical .defendingHero (.const amount)))
+    (.prim (.dealDamage .generic .defendingHero (.const amount)))
+
+/-- Ice Storm strengthens the next arrow and, when fused, rewards each damage event it causes. -/
+def ELE_037_R : CardDef :=
+  let next := ModScope.nextAttack { subtypes := [.arrow] }
+  let hit := Effect.prim (.dealDamage .generic .defendingHero (.const 1))
+  let frost := Effect.prim (.createTokenForAttackDamage .defendingHero ELE_111.id)
+  { WTR.draftCard ELE_037_R_meta [] (some {
+      extraCosts := [{ cost := .fusion { talents := [.ice, .lightning], requiresAll := true }, optional := true }]
+      body := .seqL [
+        .grant next (.addPower (.const 3)) .thisTurn,
+        .ifThen .additionalCostPaid (.seqL [
+          .grant next (.grantTrigger .onHitHero none hit) .thisTurn,
+          .grant next (.grantTrigger (.onDealDamage 1 true) none frost) .thisTurn ]) .nop ] })
+    with status := .full }
 
 /-- A fused Buzz Bolt prepares extra damage from every later attack that hits a hero this turn. -/
 def buzzBolt (base : CardDef) : CardDef :=
@@ -481,6 +495,22 @@ def ELE_146_B : CardDef :=
   { WTR.draftCard ELE_146_B_meta [
       .static_ none .self_ (.addOpposingPaymentCost 1),
       channelMaintenance (.talent .ice) ] with status := .full }
+
+/-- Blizzard removes Go Again from the declared attack unless its controller pays. -/
+def ELE_147_B : CardDef :=
+  { WTR.draftCard ELE_147_B_meta [] (some {
+      targets := [{ kind := .attackOnChainOrQueue }]
+      body := .unlessPayResources (.ownerOfSlot 0) 2
+        (.grant (.obj (.slot 0)) .cantGainGoAgain .thisChainLink) }) with status := .full }
+
+/-- Mark of Lightning can be sacrificed so that the defended attack deals one generic damage. -/
+def ELE_174 : CardDef :=
+  let matching : CardFilter := { anySupertypes := [.talent .lightning, .talent .elemental] }
+  let damage := Effect.prim (.dealDamage .generic .defendingHero (.const 1))
+  let body := Effect.ifThen .sourceInArena (.may (.destroyThen .self_ damage) .nop) .nop
+  { WTR.draftCard ELE_174_meta [
+      .triggered (.onControlledAttackDefendedFromHand matching) false none none { body } ]
+    with status := .full }
 
 /-- Channel Thunder Steppe lets the controller pay to give each action card Go Again. -/
 def ELE_175_Y : CardDef :=
@@ -1207,10 +1237,11 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  ELE_001, ELE_002, ELE_003, ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
+  ELE_001, ELE_002, ELE_003, ELE_037_R,
+  ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
   ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,
-  ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
+  ELE_147_B, ELE_173, ELE_174, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,

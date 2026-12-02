@@ -32,45 +32,47 @@ private def begin (state : GameState) (obj : ObjId) : Option GameState :=
 
 -- ELE174 distinguishes the zone where a defender was declared. The
 -- additional damage is a separate event before ordinary combat damage.
-private def mark (talent : Talent) (fromHand take : Bool) : Option Bool := do
-  let equipment : CardDef :=
-    { id := ⟨"simulation-lightning-defended-from-hand-equipment"⟩
-      front := { name := "Test sacrificial Lightning head equipment", types := [.equipment], subtypes := [.head],
-                 defense := some 0 } }
+private def mark (talent : Talent) (fromHand take removed : Bool) : Option Bool := do
+  let equipment ← FabCards.throughEleDB.find? ⟨"ELE_174"⟩
   let defense : CardDef :=
     { id := ⟨"simulation-lightning-other-zone-defender"⟩
       front := { name := "Test defending equipment in another zone", types := [.equipment], subtypes := [.arms],
                  defense := some 1 } }
   let threat := attack "Test attack defended from hand or arena" talent 5 2
   let wall := attack "Test card defending from hand" .ice 3 1
-  let (equipped, source) ← placeCard (board [equipment, defense, threat, wall]) payer .head equipment
+  let (equipped, source) ← placeCard (board [equipment, defense, threat, wall]) payer .arms equipment
   let (holding, id) ← placeInHand equipped payer threat
   let (ready, block) ← placeCard holding opponent (if fromHand then .hand else .arms) (if fromHand then wall else defense)
   let defending ← begin ready id
   let (blocked, events) ← (step 64 defending ⟨.player opponent, .defendCard block⟩).toOption
   let chain ← blocked.combat.bind CombatChain.activeLink?
-  let live ← chain.attack
   let observes := events.any fun
     | .moved old _ (.player who .hand) .combatChain => old == block && who == opponent
     | _ => false
   let qualifies := observes && lightning chain.attackLki.supertypes
-  let reaction ← runActions blocked (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let declared ← runActions blocked [⟨.player opponent, .defendDone⟩]
   let (prepared, es) ← if qualifies then do
-      let body := Effect.may (.prim (.destroy (.declared source))) (.prim (.dealDamage .physical (.seated opponent) (.const 1)))
-      let work := Frame.run payer live false [] [body]
-      let (choice, _) ← (advance 64 { reaction with pending := work :: reaction.pending } []).toOption
-      (step 64 choice ⟨.player payer, .pickMay take⟩).toOption
-    else some (reaction, [])
-  let damaged ← runActions prepared passBoth
-  let sacrificed := qualifies && take
+      let [trigger] ← some declared.pendingTriggers | none
+      let announced ← runActions declared [⟨.player payer, .pickTriggerStart payer⟩,
+        ⟨.player payer, .pickTrigger trigger.id⟩]
+      let responding ← if removed then
+          (moveRuleObj announced source (.player payer .graveyard)).map Prod.fst
+        else some announced
+      let choice ← runActions responding passBoth
+      if removed then some (choice, []) else (step 64 choice ⟨.player payer, .pickMay take⟩).toOption
+    else some (declared, [])
+  let damaged ← runActions prepared (passBoth ++ passBoth)
+  let sacrificed := qualifies && take && !removed
   return observes == fromHand && qualifies == (fromHand && talent != .earth) &&
-    (prepared.locate source).isNone == sacrificed &&
-    es.contains (.damageDealt opponent .physical 1) == sacrificed &&
+    declared.pendingTriggers.length == (if qualifies then 1 else 0) &&
+    (prepared.locate source).isNone == (sacrificed || (qualifies && removed)) &&
+    es.contains (.damageDealt opponent .generic 1) == sacrificed &&
     prepared.lifeOf opponent == (if sacrificed then 29 else 30) &&
     damaged.lifeOf opponent == (if sacrificed then 25 else 26)
 
 #guard [.lightning, .elemental, .earth].all fun talent =>
-  [true, false].all fun hand => [true, false].all fun take => mark talent hand take == some true
+  [true, false].all fun hand => [true, false].all fun take => [true, false].all fun removed =>
+    mark talent hand take removed == some true
 
 -- ELE186–ELE188 increase qualified positive events before prevention.
 -- A second link sees the effect while the first card remains on the chain.
