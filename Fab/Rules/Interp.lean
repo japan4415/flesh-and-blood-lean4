@@ -486,6 +486,12 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     minimum ≤ s.weaponAttacksThisTurn.countP (fun (player, subtypes) =>
       player == ctrl && subtype.all subtypes.contains)
   | .attackedWithActionCardThisTurn => s.attackCardAttackersThisTurn.contains ctrl
+  | .attackedOrDefendedWithAttackActionThisTurn =>
+    s.attackCardAttackersThisTurn.contains ctrl || s.attackCardDefendersThisTurn.contains ctrl
+  | .dealtLessArcaneThanSourceCounters counter =>
+    let dealt := s.arcaneDamageThisTurn.foldl (fun total hit =>
+      if hit.controller == ctrl then total + hit.amount else total) 0
+    dealt < effectSourceCounterCount s src counter
   | .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink src ctrl defending
   | .defendingWeaponAttack =>

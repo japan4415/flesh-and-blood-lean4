@@ -87,6 +87,8 @@ structure DelayedAttackHit where
   once : Bool := true
   /-- Attribute this delayed damage to the attack that hit. -/
   damageFromAttack : Bool := false
+  /-- Check the hit attack's power against its base as the delayed trigger resolves. -/
+  requirePowerAboveBase : Bool := false
 deriving DecidableEq, Repr
 
 /-- Trigger condition for a triggered ability (CR 6.6). -/
@@ -95,6 +97,8 @@ inductive Trigger where
   | onPlay
   /-- When the controller plays a card matching a filter. -/
   | onPlayCard (filter : CardFilter)
+  /-- Observe the controller's indicated non-attack action card paid this turn. -/
+  | onPlayNthNonAttackAction (ordinal : Nat)
   /-- The controller finished paying to play a card with an arcane damage effect. -/
   | onPlayArcaneCard
   /-- The controller finished paying to play an attack action card with sufficient base power. -/
@@ -199,6 +203,8 @@ inductive Trigger where
   | onControllerLosesLifeDuringOwnTurn
   /-- A controlled source actually dealt positive damage to an opposing hero. -/
   | onControlledSourceDamagesOpponent
+  /-- Observe damage to an opposing hero from a controlled card satisfying the filter. -/
+  | onControlledCardDamagesOpponent (filter : CardFilter)
   /-- A controlled arena object matching any filter was destroyed. Optionally move the
   same card from its destination into soul when the trigger resolves. -/
   | onControlledDestroyed (filters : List CardFilter) (toSoul : Option CardFilter := none)

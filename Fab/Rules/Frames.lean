@@ -2236,9 +2236,14 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
   | none => []
 
 /-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
-def controlledDamageTriggers (s : GameState) (controller target : PlayerId) : List (PendingTrigger × Bool) :=
+def controlledDamageTriggers (s : GameState) (controller target : PlayerId) (source : Option ObjId) :
+    List (PendingTrigger × Bool) :=
   if target == controller then [] else
-    (installedCardTriggers s controller (· == .onControlledSourceDamagesOpponent)
+    let observes := fun
+      | Trigger.onControlledSourceDamagesOpponent => true
+      | .onControlledCardDamagesOpponent filter => source.any (matchesDamageCard s · filter)
+      | _ => false
+    (installedCardTriggers s controller observes
       (includeAttackingAuras := true)).map fun (trigger, once) =>
       (trigger.bindDefendingHero target, once)
 
@@ -2384,7 +2389,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             let abilitySource := match (prior.obj? id).map Object.kind with
               | some (.attackProxy weapon _) => weapon
               | _ => id
-            sourceDamageTriggers prior (some p) amount abilitySource ++ controlledDamageTriggers s controller p ++
+            sourceDamageTriggers prior (some p) amount abilitySource ++
+              controlledDamageTriggers s controller p (some id) ++
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
@@ -2600,16 +2606,17 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
         attackActionHitsThisTurn := cardHit.toList ++ s.attackActionHitsThisTurn
         delayedTriggers := selected.2 }
       let delayedTriggers := selected.1.map fun trigger =>
-        let damageOrigin := match trigger.watch with
+        let (damageOrigin, attackPowerCheck) := match trigger.watch with
           | .attackHitThisTurn _ watch =>
-            if watch.damageFromAttack then
-              damagedLink.attack.map (damagedLink.attacker, ·)
-            else none
-          | _ => none
+            let origin := if watch.damageFromAttack then damagedLink.attack.map (damagedLink.attacker, ·) else none
+            let power := if watch.requirePowerAboveBase then
+              damagedLink.attack.map (·, linkPowerExceedsBase withDamage damagedLink) else none
+            (origin, power)
+          | _ => (none, none)
         ({ id := trigger.id, source := trigger.source,
            sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller),
            controller := trigger.controller,
-           damageOrigin,
+           damageOrigin, attackPowerCheck,
            effect := trigger.effect.bindDefendingHero damagedLink.defender : PendingTrigger }, false)
       let hitTriggers := if hit && withDamage.result.isNone then
         (attackDamageTriggers withDamage damagedLink).map (fun trigger => (trigger, false)) ++
@@ -2628,6 +2635,7 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
         installedCardTriggers withDamage damagedLink.defender (· == .onControllerDamaged) ++
           ownTurnLifeLossTriggers withDamage damagedLink.defender amount ++
           controlledDamageTriggers withDamage (controller.getD link.attacker) damagedLink.defender
+            (link.attackSource.or link.attack)
         else []
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }
@@ -2894,6 +2902,9 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
     | some face =>
       let triggers := installedCardTriggers s p fun
         | .onPlayCard filter => cardFaceMatches filter face
+        | .onPlayNthNonAttackAction ordinal =>
+          face.hasType .action && !face.hasSubtype .attack &&
+            s.nonAttackActionsThisTurn.count p + 1 == ordinal
         | .onPlayArcaneCard => dealsArcane
         | .onFirstActionOfKindPlayedFromBanishment =>
           (s.obj? layerId).any (·.kind.isCard) && face.hasType .action &&
@@ -3713,6 +3724,8 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .sourceDefending => s.isSourceDefending source
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
+  | some .attackedOrDefendedWithAttackActionThisTurn =>
+    evalCondition s p source false .attackedOrDefendedWithAttackActionThisTurn
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
   | some (.heroNamed moniker) => heroNamed s p moniker
   | some .controllerSharpenedSword => s.hasSharpenedSword p
@@ -4544,6 +4557,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
         | some (target, _) => (bindLivingCardTarget target (activationHeroTarget? s target) trig.effect).getD .nop
         | none => declared.getD .nop)
       triggerDamageOrigin := trig.damageOrigin
+      triggerAttackPowerCheck := trig.attackPowerCheck
       triggerLivingTarget := living
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
@@ -4890,8 +4904,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     if defender = q ∧ (defendingOptions s defender).2 = true then
       let tp := s.active.getD ⟨0⟩
       let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
+      let defenders := if declared.any (matchesDamageCard s · .attackAction) then
+          insertUnique defender s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
+      let recorded := { s with attackCardDefendersThisTurn := defenders }
       let queued := queueCombatStateTriggers
-        (queueCardTriggers s (declared.flatMap (fun id =>
+        (queueCardTriggers recorded (declared.flatMap (fun id =>
           defendingCardTriggers s defender id (together := declared)) ++ attackDefendedTriggers s declared))
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
@@ -5651,6 +5668,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               !(info.triggerLivingTarget.all fun (target, opposingOnly) =>
                 (livingCardChoices s info.controller opposingOnly).contains target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
+              !(info.triggerAttackPowerCheck.all fun (attack, known) =>
+                let hit := s.combat.bind fun chain => chain.links.find? (·.attack == some attack)
+                (hit.map (linkPowerExceedsBase s)).getD known) ||
               !(info.triggerOpposingHero.all fun target =>
                 target != info.controller && s.turnOrder.contains target) then
             .nop
@@ -5928,6 +5948,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []
+      attackCardDefendersThisTurn := []
       triggeredThisTurn := [] }
     let draws := endPhaseDrawFrames s2 tp
     some ({ s2 with pending := draws ++ [.endTurnFinish] ++ rest }, [])
