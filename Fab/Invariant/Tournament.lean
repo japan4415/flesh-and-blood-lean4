@@ -1389,7 +1389,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               | none => exact ⟨rfl, rfl, rfl⟩
               | some _ => exact moveObj_turn_tournament_result hm
       · exact ⟨rfl, rfl, rfl⟩
-    obtain ⟨ht, htn, hr⟩ := finishResolvedLayer_ttr p2.1 layerId info p2.2 rest
+    let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
+    obtain ⟨ht, htn, hr⟩ := finishResolvedLayer_ttr queued layerId info p2.2 rest
     exact timeLimitBounded_of_eq hb (ht.trans (h2.1.trans h1.1))
       (htn.trans (h2.2.1.trans h1.2.1))
       (fun noneResult => by simpa only [h2.2.2, h1.2.2] using hr noneResult)
