@@ -156,7 +156,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .concealBanished p => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
   | .concealSourceInGraveyard => true
-  | .concealGraveyardCard p _ _ selected | .tapHeroOrAlly p selected =>
+  | .concealGraveyardCard p _ _ selected | .tapHeroOrPermanent p _ selected =>
     p.wfBool numSlots && selected.isNone
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true

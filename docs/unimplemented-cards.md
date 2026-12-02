@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,451 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,435 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -1366,23 +1366,13 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_036_B` | OMN036 | Crackle from Afar | `todo` |
 | `OMN_037_B` | OMN037 | Fleeing Starbreeze | `todo` |
 | `OMN_040_B` | OMN040 | Fractal Creation | `todo` |
-| `OMN_051_R` | OMN051 | Tempestuous Kiss | `todo` |
 | `OMN_052_B` | OMN052 | Arcanic Reproach | `todo` |
-| `OMN_053_Y` | OMN053 | Dashing Flashfoot | `todo` |
-| `OMN_054_Y` | OMN054 | Electryn Mindmeld | `todo` |
-| `OMN_055_Y` | OMN055 | Prophetic Quickstep | `todo` |
 | `OMN_059_R` | OMN059 | Mercurial Skies | `todo` |
 | `OMN_060_Y` | OMN060 | Mercurial Skies | `todo` |
 | `OMN_061_B` | OMN061 | Mercurial Skies | `todo` |
 | `OMN_065_R` | OMN065 | Path of Same Ends | `todo` |
 | `OMN_066_Y` | OMN066 | Path of Same Ends | `todo` |
 | `OMN_067_B` | OMN067 | Path of Same Ends | `todo` |
-| `OMN_071_R` | OMN071 | Singeing Flowstride | `todo` |
-| `OMN_072_Y` | OMN072 | Singeing Flowstride | `todo` |
-| `OMN_073_B` | OMN073 | Singeing Flowstride | `todo` |
-| `OMN_074_R` | OMN074 | Stunning Swipe | `todo` |
-| `OMN_075_Y` | OMN075 | Stunning Swipe | `todo` |
-| `OMN_076_B` | OMN076 | Stunning Swipe | `todo` |
 | `OMN_088_R` | OMN088 | Arcanic Cunning | `todo` |
 | `OMN_089_Y` | OMN089 | Arcanic Cunning | `todo` |
 | `OMN_090_B` | OMN090 | Arcanic Cunning | `todo` |
@@ -1397,12 +1387,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_124_R` | OMN124 | Tap Lessons Past | `todo` |
 | `OMN_125_Y` | OMN125 | Tap Lessons Past | `todo` |
 | `OMN_126_B` | OMN126 | Tap Lessons Past | `todo` |
-| `OMN_127_R` | OMN127 | Cosmic Suture | `todo` |
-| `OMN_128_Y` | OMN128 | Cosmic Suture | `todo` |
-| `OMN_129_B` | OMN129 | Cosmic Suture | `todo` |
-| `OMN_130_Y` | OMN130 | Constella Contemplation | `todo` |
-| `OMN_131_Y` | OMN131 | Constella Flowslide | `todo` |
-| `OMN_132_Y` | OMN132 | Constella Uplift | `todo` |
 | `OMN_134_R` | OMN134 | Aethersling | `todo` |
 | `OMN_135_R` | OMN135 | Nucleus Aetherbolt | `todo` |
 | `OMN_136_R` | OMN136 | Turn to Mindfire | `todo` |

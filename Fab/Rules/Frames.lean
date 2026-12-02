@@ -2368,7 +2368,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
   | .prim (.concealGraveyardCard .defendingHero filter token selected) =>
     .prim (.concealGraveyardCard (.seated p) filter token selected)
-  | .prim (.tapHeroOrAlly .defendingHero selected) => .prim (.tapHeroOrAlly (.seated p) selected)
+  | .prim (.tapHeroOrPermanent .defendingHero filter selected) =>
+    .prim (.tapHeroOrPermanent (.seated p) filter selected)
   | .destroyDeckTop player filter reward =>
     .destroyDeckTop (if player == .defendingHero then .seated p else player) filter (reward.bindDefendingHero p)
   | .prim (.destroyItemsForDamage .defendingHero selected confirmed) =>
@@ -2488,6 +2489,7 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
       fun trigger condition =>
         (match trigger with
         | .onDealDamage minimum heroOnly => amount >= minimum && (!heroOnly || hero.isSome)
+        | .onDealDamageToHeroWithTalent talent => amount > 0 && hero.any (s.heroHasTalent · talent)
         | .onDealDamageAtLeastEquipment =>
           hero.any (fun target => 0 < amount && s.controlledEquipmentCount target ≤ amount)
         | .onDealDamageToOpponent => 0 < amount && hero.any (· != chars.controller)
@@ -3229,7 +3231,8 @@ def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerI
     let qualifying := match trigger with
       | .onAttack => true
       | .onAttackHero => link.any ChainLink.targetsHero
-      | .onAttackWithKeyword keyword => link.any (fun attack => linkHasKeyword s attack keyword)
+      | .onAttackWithKeyword keyword heroOnly => link.any fun attack =>
+        (!heroOnly || attack.targetsHero) && linkHasKeyword s attack keyword
       | _ => false
     qualifying && condition.all (evalCondition s controller origin fromArsenal)
   let bindDefender (trigger : PendingTrigger) :=

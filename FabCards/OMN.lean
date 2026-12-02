@@ -682,6 +682,95 @@ def OMN_028_Y : CardDef := { auricShards OMN_028_Y_meta 3 with status := .full }
 /-- Auric Shards, blue. -/
 def OMN_029_B : CardDef := { auricShards OMN_029_B_meta 2 with status := .full }
 
+/-- Create the conditional Quickstrike ability and the first qualifying damage trigger. -/
+def quickstrikeDamage (base : CardDef) (power : Int) (event : Trigger) (reward : Effect) : CardDef :=
+  let bonus := if power == 0 then [] else [.static_ none .self_ (.addPowerWithKeyword .goAgain power)]
+  WTR.draftCard base (bonus ++ [
+    .triggered (.onAttackWithKeyword .goAgain true) false none none {
+      body := .prim (.dealDamage .arcane .defendingHero (.const 1)) },
+    .triggered event true none none { body := reward } ])
+
+/-- Tempestuous Kiss makes the damaged hero discard one card. -/
+def OMN_051_R : CardDef :=
+  { quickstrikeDamage OMN_051_R_meta 1 (.onDealDamage 1 true)
+      (.prim (.discardChoice .defendingHero .any (.const 1))) with status := .full }
+
+/-- Dashing Flashfoot creates an Embodiment of Lightning. -/
+def OMN_053_Y : CardDef :=
+  { quickstrikeDamage OMN_053_Y_meta 1 (.onDealDamage 1 true)
+      (.prim (.createToken .controller ELE.ELE_110.id 1)) with status := .full }
+
+/-- Electryn Mindmeld may return an instant from its controller's graveyard. -/
+def OMN_054_Y : CardDef :=
+  { quickstrikeDamage OMN_054_Y_meta 1 (.onDealDamage 1 true)
+      (.prim (.putGraveyardCardOnDeck .controller { types := [.instant] } true true)) with status := .full }
+
+/-- Prophetic Quickstep creates a Ponder. -/
+def OMN_055_Y : CardDef :=
+  { quickstrikeDamage OMN_055_Y_meta 1 (.onDealDamage 1 true)
+      (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
+
+/-- Singeing Flowstride, red. -/
+def OMN_071_R : CardDef :=
+  { quickstrikeDamage OMN_071_R_meta 0 (.onDealDamage 1 true)
+      (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Singeing Flowstride, yellow. -/
+def OMN_072_Y : CardDef :=
+  { quickstrikeDamage OMN_072_Y_meta 0 (.onDealDamage 1 true)
+      (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Singeing Flowstride, blue. -/
+def OMN_073_B : CardDef :=
+  { quickstrikeDamage OMN_073_B_meta 0 (.onDealDamage 1 true)
+      (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Stunning Swipe, red. -/
+def OMN_074_R : CardDef :=
+  { quickstrikeDamage OMN_074_R_meta 0 (.onDealDamageToHeroWithTalent .lightning)
+      (.prim (.tapHeroOrPermanent .defendingHero { types := [.weapon] })) with status := .full }
+
+/-- Stunning Swipe, yellow. -/
+def OMN_075_Y : CardDef :=
+  { quickstrikeDamage OMN_075_Y_meta 0 (.onDealDamageToHeroWithTalent .lightning)
+      (.prim (.tapHeroOrPermanent .defendingHero { types := [.weapon] })) with status := .full }
+
+/-- Stunning Swipe, blue. -/
+def OMN_076_B : CardDef :=
+  { quickstrikeDamage OMN_076_B_meta 0 (.onDealDamageToHeroWithTalent .lightning)
+      (.prim (.tapHeroOrPermanent .defendingHero { types := [.weapon] })) with status := .full }
+
+/-- Keep the primary spell effect, then check Starfall with its hero declared at play time. -/
+def starfallSpell (base : CardDef) (primary : Effect) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [primary, .ifThen .instantEnteredGraveyardThisTurn
+      (.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))) .nop] })
+
+/-- Cosmic Suture, red. -/
+def OMN_127_R : CardDef := { starfallSpell OMN_127_R_meta
+  (.prim (.preventNextDamage .controller (.const 4) .thisTurn)) with status := .full }
+
+/-- Cosmic Suture, yellow. -/
+def OMN_128_Y : CardDef := { starfallSpell OMN_128_Y_meta
+  (.prim (.preventNextDamage .controller (.const 3) .thisTurn)) with status := .full }
+
+/-- Cosmic Suture, blue. -/
+def OMN_129_B : CardDef := { starfallSpell OMN_129_B_meta
+  (.prim (.preventNextDamage .controller (.const 2) .thisTurn)) with status := .full }
+
+/-- Constella Contemplation creates Ponder before checking Starfall. -/
+def OMN_130_Y : CardDef := { starfallSpell OMN_130_Y_meta
+  (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
+
+/-- Constella Flowslide creates Lightning Flow before checking Starfall. -/
+def OMN_131_Y : CardDef := { starfallSpell OMN_131_Y_meta
+  (.prim (.createToken .controller OMN_203.id 1)) with status := .full }
+
+/-- Constella Uplift readies a controlled Staff before checking Starfall. -/
+def OMN_132_Y : CardDef := { starfallSpell OMN_132_Y_meta
+  (.prim (.untapPermanents .controller { subtypes := [.staff] } 1 false)) with status := .full }
+
 /-- Arcbane Grasp creates Spellbane Aegis when equipped. -/
 def OMN_236_B : CardDef :=
   { WTR.draftCard OMN_236_B_meta [.triggered .onEquipped false none none {
@@ -691,6 +780,8 @@ def OMN_236_B : CardDef :=
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
+  OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
   OMN_236_B,
   OMN_005_B, OMN_006_R, OMN_012_R, OMN_013_Y, OMN_014_B, OMN_027_R, OMN_028_Y, OMN_029_B, OMN_030_R, OMN_031_Y, OMN_032_B,
   OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,

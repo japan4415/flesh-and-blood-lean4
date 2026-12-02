@@ -114,7 +114,7 @@ inductive Trigger where
   /-- When this attacks (CR 7.2). -/
   | onAttack
   /-- The source has the indicated effective keyword as it becomes attacking. -/
-  | onAttackWithKeyword (keyword : KeywordInst)
+  | onAttackWithKeyword (keyword : KeywordInst) (heroOnly : Bool := false)
   /-- When this hits (CR 7.5). -/
   | onHit
   /-- When this hits a hero specifically (CR 7.5). -/
@@ -129,6 +129,8 @@ inductive Trigger where
   | onCrush
   /-- General damage threshold trigger: deals at least `minDmg` damage. -/
   | onDealDamage (minDmg : Nat) (toHero : Bool)
+  /-- The source dealt positive damage to a hero with this talent. -/
+  | onDealDamageToHeroWithTalent (talent : Talent)
   /-- Observe a damage event to a hero whose equipment count is at most the damage dealt. -/
   | onDealDamageAtLeastEquipment
   /-- Observe a positive damage event caused by this card to an opposing hero. -/
@@ -707,8 +709,8 @@ inductive Prim where
   | copyHeroUntilNextTurn (target : ObjRef)
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
-  /-- Choose and tap the indicated hero or an Ally they control. -/
-  | tapHeroOrAlly (p : PlayerRef) (selected : Option ObjId := none)
+  /-- Tap the indicated hero or a matching permanent they control. -/
+  | tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
   | crowdRespond (audience : CrowdAudience) (response : CrowdResponse)
   /-- Increase every opposing hero's card and ability payments until this turn ends. -/
