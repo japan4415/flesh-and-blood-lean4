@@ -6140,6 +6140,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addIntellect d => some (.addIntellect d)
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
+      | .extraBowInstantActivation => some .extraBowInstantActivation
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
       | .cantReceiveOpposingTokens => some .cantReceiveOpposingTokens
       | .onlyPlayFromArsenal =>
@@ -6267,6 +6268,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
+        | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)

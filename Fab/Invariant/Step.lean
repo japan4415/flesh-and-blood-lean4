@@ -544,12 +544,16 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   unfold finishPaidActivation at h
   obtain ⟨⟨handPaid, handEvents⟩, hhand, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨committed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
   have hand := payActivationCards_preserves hwf hok hrb hhand
   have first := hand.trans (payActivationSource_preserves hand.wf hand.ownerOk hand.rollbackOk hsource)
-  have hp := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
+  have hc := first.trans (payActivationPermanents_preserves first.wf first.ownerOk first.rollbackOk hpay)
+  let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
+  let paid := { committed with extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed }
+  have hp : StepPreserves s paid :=
+    hc.trans (sameBoard_preserves hc.wf hc.ownerOk hc.rollbackOk rfl rfl rfl rfl rfl)
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
     | .attackProxy _ _ => true

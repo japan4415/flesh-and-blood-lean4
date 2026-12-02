@@ -835,11 +835,13 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   unfold finishPaidActivation at h
   obtain ⟨⟨handPaid, handEvents⟩, hhand, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨⟨sourcePaid, sourceEvents⟩, hsource, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨⟨paid, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨committed, spent⟩, hpay, h⟩ := Option.bind_eq_some_iff.mp h
   simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
   obtain ⟨h, -⟩ := h
   obtain ⟨ht, htn, hr⟩ := payActivationSource_turn_tournament_result hsource
   obtain ⟨ht', htn', hr'⟩ := payActivationPermanents_ttr hpay
+  let newUses := payment.extraBowUse.toList.map fun (grant, index) => (payment.source, grant, index)
+  let paid := { committed with extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed }
   let isAttackProxy := (paid.obj? layerId).any fun layer =>
     match layer.kind with
     | .attackProxy _ _ => true

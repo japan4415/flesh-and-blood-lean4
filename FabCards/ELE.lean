@@ -426,6 +426,21 @@ def ELE_037_R : CardDef :=
           .grant next (.grantTrigger (.onDealDamage 1 true) none frost) .thisTurn ]) .nop ] })
     with status := .full }
 
+/-- Fused Snap Shot grants one extra instant-speed use to every bow ability this turn. -/
+def snapShot (base : CardDef) : CardDef :=
+  singleTalentFusion base .lightning [.triggered .onAttack false none none {
+    body := .ifThen (.fusedWith .lightning)
+      (.grant (.player .controller) .extraBowInstantActivation .thisTurn) .nop }]
+
+/-- Snap Shot, red. -/
+def ELE_041_R : CardDef := { snapShot ELE_041_R_meta with status := .full }
+
+/-- Snap Shot, yellow. -/
+def ELE_042_Y : CardDef := { snapShot ELE_042_Y_meta with status := .full }
+
+/-- Snap Shot, blue. -/
+def ELE_043_B : CardDef := { snapShot ELE_043_B_meta with status := .full }
+
 /-- A fused Buzz Bolt prepares extra damage from every later attack that hits a hero this turn. -/
 def buzzBolt (base : CardDef) : CardDef :=
   singleTalentFusion base .lightning [.triggered .onAttack false none none {
@@ -1364,6 +1379,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 def overrides : List CardDef :=
   [
   ELE_001, ELE_002, ELE_003, ELE_004_R, ELE_006_B, ELE_031, ELE_032, ELE_033, ELE_034, ELE_035_B, ELE_036_Y, ELE_037_R,
+  ELE_041_R, ELE_042_Y, ELE_043_B,
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_062, ELE_063, ELE_064_R, ELE_065_Y, ELE_066_B,
   ELE_186_R, ELE_187_Y, ELE_188_B,

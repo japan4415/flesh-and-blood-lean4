@@ -345,6 +345,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   tournament : s1.tournament = s2.tournament
   /-- Same public history of this turn's limited activations. -/
   activatedThisTurn : s1.activatedThisTurn = s2.activatedThisTurn
+  /-- Extra bow activations are public along with their grants. -/
+  extraBowActivationsUsed : s1.extraBowActivationsUsed = s2.extraBowActivationsUsed
   /-- Same active continuous effects. -/
   activeEffects : s1.activeEffects = s2.activeEffects
   /-- Same pending triggers. -/
@@ -1146,6 +1148,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [printedAndGrantedActivations, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have hoptions (id : ObjId) : activationOptions s1 id = activationOptions s2 id := by
+    simp only [activationOptions, habilities, h.characteristics_eq, h.activeEffects]
   have hplan (id : ObjId) (index : Nat) (target secondTarget : Option ObjId) :
       activationPlan? s1 p id index target secondTarget =
         activationPlan? s2 p id index target secondTarget := by
@@ -1154,8 +1158,9 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     unfold activationPlan?
     rw [hz]
     simp only [List.find?_cons, hh, hbanished, hfind]
-    rw [ho, h.characteristics_eq, habilities id, (h.cardDef_face id).2, hp, h.playerCount,
-      h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn, h.canTakeAction_eq]
+    rw [ho, h.characteristics_eq, hoptions id, (h.cardDef_face id).2, hp, h.playerCount,
+      h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn,
+      h.extraBowActivationsUsed, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by
       simp only [nextActionSurcharge, h.activeEffects]
     have hpayment : paymentResourceSurcharge s1 p = paymentResourceSurcharge s2 p := by
@@ -1183,7 +1188,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
-  simp only [hz, hsources, habilities, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
+  simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
     hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
@@ -1530,7 +1535,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
-      activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
+      activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
+      boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
@@ -1630,7 +1636,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       physicalDamageParticipantsThisTurn := rfl,
       sharpenedThisTurn := rfl, intimidatedOpponentsThisTurn := rfl,
       tournament := rfl, chargedThisTurn := rfl, fusedTalentsThisTurn := rfl,
-      activatedThisTurn := rfl, activeEffects := rfl, boostsThisTurn := rfl, boostsOnChain := rfl,
+      activatedThisTurn := rfl, extraBowActivationsUsed := rfl, activeEffects := rfl,
+      boostsThisTurn := rfl, boostsOnChain := rfl,
       boostBanishedThisTurn := rfl, banishedSixPowerThisTurn := rfl,
       discardedSixPowerThisTurn := rfl, itemsDestroyedThisTurn := rfl, attackRecipientsThisTurn := rfl, pitchedCardFacesThisTurn := rfl,
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,

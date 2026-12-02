@@ -53,6 +53,8 @@ structure ActivationPayment where
   destroySource : Bool
   /-- Whether a successful payment counts toward a per-turn limit. -/
   tracksTurnUsage : Bool
+  /-- Grant timestamp and original index for an extra instant-speed bow activation. -/
+  extraBowUse : Option (Nat × Nat) := none
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
   /-- Whether the announced ability is an Action (CR 8.1.1). -/
@@ -318,6 +320,8 @@ structure BoardSnapshot where
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Saved once-per-turn activated ability usages `(objId, abilityIdx)`. -/
   activatedThisTurn : List (ObjId × Nat) := []
+  /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
+  extraBowActivationsUsed : List (ObjId × Nat × Nat) := []
   /-- Saved weapon hit history, one entry for each successful hit. -/
   weaponHitsThisTurn : List ObjId := []
   /-- Saved weapon attacks and their subtypes at the attack event. -/
@@ -468,6 +472,8 @@ structure GameState where
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse) := []
   /-- Once-per-turn activated abilities already used this turn (CR 5.2). -/
   activatedThisTurn : List (ObjId × Nat) := []
+  /-- Extra bow activations already used, keyed by bow, grant, and original ability index. -/
+  extraBowActivationsUsed : List (ObjId × Nat × Nat) := []
   /-- Weapon objects that have hit this turn, one entry per hit (CR 7.5.3). -/
   weaponHitsThisTurn : List ObjId := []
   /-- Controller and subtypes of each actual weapon attack this turn (CR 7.2.3). -/
@@ -976,6 +982,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     destroyedDiseaseNamesThisTurn := s.destroyedDiseaseNamesThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
     activatedThisTurn := s.activatedThisTurn
+    extraBowActivationsUsed := s.extraBowActivationsUsed
     weaponHitsThisTurn := s.weaponHitsThisTurn
     weaponAttacksThisTurn := s.weaponAttacksThisTurn
     weaponAttackHitsThisTurn := s.weaponAttackHitsThisTurn
@@ -1044,6 +1051,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     destroyedDiseaseNamesThisTurn := snap.destroyedDiseaseNamesThisTurn
     crowdResponsesThisTurn := snap.crowdResponsesThisTurn
     activatedThisTurn := snap.activatedThisTurn
+    extraBowActivationsUsed := snap.extraBowActivationsUsed
     weaponHitsThisTurn := snap.weaponHitsThisTurn
     weaponAttacksThisTurn := snap.weaponAttacksThisTurn
     weaponAttackHitsThisTurn := snap.weaponAttackHitsThisTurn

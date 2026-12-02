@@ -341,7 +341,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _ => true
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
-  | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations => true
+  | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
+  | .extraBowInstantActivation => true
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ => true
