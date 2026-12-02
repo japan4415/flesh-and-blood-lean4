@@ -408,6 +408,8 @@ inductive ModScope where
   | nextAttackWithCost (kind : AttackCostKind)
   /-- Every attack matching `f` made by controller during the duration. -/
   | allAttacks (f : CardFilter)
+  /-- Attacks that choose the specified player as their recipient. -/
+  | attacksTargetingHero (p : PlayerRef)
   /-- All live attacks on the current combat chain, including earlier links. -/
   | chainAttacks
   /-- Apply to currently attacking cards, matching the filter by base power. -/
@@ -574,6 +576,18 @@ structure SoulEntryReward where
   tokenIf : Option (CardFilter × CardId) := none
 deriving DecidableEq, Repr
 
+/-- A draw instruction while its mandatory replacement effects are being resolved. -/
+structure DrawReplacementRequest where
+  /-- Player whose draw is being replaced. -/
+  recipient : PlayerId
+  /-- Number of cards still requested by the event. -/
+  count : Nat
+  /-- Replacements already applied to this event. -/
+  applied : List ObjId := []
+  /-- A replacement selected by the affected player. -/
+  chosen : Option ObjId := none
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Name a card, then prohibit its use while the source is in the arena (CR 8.5.21). -/
@@ -610,6 +624,8 @@ inductive Prim where
   | untapSelected (p : PlayerId) (filter : CardFilter) (selected : ObjId) (remaining : Nat)
   /-- Player `p` draws `n` cards (CR 8.5.7). -/
   | draw (p : PlayerRef) (n : NumExpr)
+  /-- Runtime continuation of a draw after a mandatory replacement. -/
+  | finishDraw (request : DrawReplacementRequest)
   /-- Draw once when the controller's next attack action card hits during this turn. -/
   | drawOnNextAttackActionHit (amount : Nat)
   /-- Player `p` discards `n` random cards from hand. -/
@@ -1206,6 +1222,8 @@ inductive ContinuousMod where
   | suppressPhantasm
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
+  /-- Destroy this source to reduce an opponent's draw during the controller's action phase. -/
+  | reduceOpposingActionPhaseDraw (byAmount : Nat)
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/

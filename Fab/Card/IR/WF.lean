@@ -76,7 +76,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .hero p | .player p => p.wfBool numSlots
   | .firstActionNextTurn p => p.wfBool numSlots
   | .firstAttackNextTurn p | .firstAttackActionNextTurn p => p.wfBool numSlots
-  | .playerActionsAndAttacks p => p.wfBool numSlots
+  | .playerActionsAndAttacks p | .attacksTargetingHero p => p.wfBool numSlots
   | .weaponAndArsenalAttacks | .defendingCards | .matchingDefenders _ => true
 
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
@@ -127,6 +127,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseOpposingTokensStep _ _ _ _ | .selectCure _ _ | .finishCure _ _ _ => false
   | .clash opposing _ => opposing.wfBool numSlots
   | .draw p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .finishDraw _ => false
   | .untapHero p => p.wfBool numSlots
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
@@ -351,6 +352,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
+  | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .discountPlayAttackingInfectedHero _ amount => decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
