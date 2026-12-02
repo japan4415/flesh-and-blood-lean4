@@ -213,6 +213,7 @@ public import FabTest.EvoLiveScriptSimulations
 public import FabTest.EvoEquippedThresholdSimulations
 public import FabTest.EvoMaxxSimulations
 public import FabTest.EvoOffZoneSimulations
+public import FabTest.EvoCogwerxSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

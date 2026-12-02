@@ -803,8 +803,33 @@ def EVO_240_B : CardDef :=
   { WTR.draftCard EVO_240_B_meta [] (some {
       body := .prim (.exposeArsenalDefenseReaction none) }) with status := .full }
 
+/-- Cogwerx equipment loads one steam counter on equip and spends it after a paid Boost. -/
+def cogwerxBase (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onEquipped false none none { body := .prim (.addCounter .self_ .steam (.const 1)) },
+    .activated .instant true { resources := 1 } [{ cost := .removeCounters .steam 1 }]
+      (some (.boostedThisTurn 1)) false { body := reward }]
+
+/-- Cogwerx Base Head recycles a face-up banished Mechanologist attack action card. -/
+def EVO_014 : CardDef :=
+  { cogwerxBase EVO_014_meta (.prim (.shuffleOneBanishedCard mechanologistAttackActions)) with status := .full }
+
+/-- Cogwerx Base Chest gains two resources when activated. -/
+def EVO_015 : CardDef :=
+  { cogwerxBase EVO_015_meta (.prim (.gainResource .controller (.const 2))) with status := .full }
+
+/-- Cogwerx Base Arms gives the next Mechanologist attack one power. -/
+def EVO_016 : CardDef :=
+  let filter : CardFilter := { supertypes := [.class_ .mechanologist] }
+  { cogwerxBase EVO_016_meta (.grant (.nextAttack filter) (.addPower (.const 1)) .thisTurn) with status := .full }
+
+/-- Cogwerx Base Legs gains an action point when activated. -/
+def EVO_017 : CardDef :=
+  { cogwerxBase EVO_017_meta (.prim (.gainAP .controller (.const 1))) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_014, EVO_015, EVO_016, EVO_017,
   EVO_138_R, EVO_155_R, EVO_236_R, EVO_240_B,
   EVO_004, EVO_005, EVO_006, EVO_234,
   EVO_009, EVO_054_R, EVO_055_R, EVO_056_R, EVO_243_B,
