@@ -312,6 +312,36 @@ deriving DecidableEq, Repr
 def BanishPlaySelection.accepts (payment : BanishPlaySelection) (count : Nat) : Bool :=
   decide (payment.minimum ≤ count ∧ count ≤ payment.maximum)
 
+/-- Resolution choices and reward for one Decompose effect. -/
+structure DecomposeSelection where
+  /-- Cards that can satisfy one of the Earth requirements. -/
+  earth : List ObjId
+  /-- Cards that can satisfy the action requirement. -/
+  actions : List ObjId
+  /-- Source of the effect resumed after banishment. -/
+  source : ObjId
+  /-- Whether the resolving source was played from arsenal. -/
+  fromArsenal : Bool
+  /-- Numeric bindings available to the reward effect. -/
+  env : List (VarId × Int)
+  /-- Effect that runs once all three selected cards are banished. -/
+  reward : Effect
+deriving DecidableEq, Repr
+
+/-- A legal completion assigns one distinct card to the action requirement and two to Earth. -/
+def DecomposeSelection.canComplete (plan : DecomposeSelection) (selected available : List ObjId) : Bool :=
+  let eligible := selected ++ available
+  eligible.any fun action =>
+    plan.actions.contains action &&
+      let earthChosen := selected.erase action
+      earthChosen.length ≤ 2 && earthChosen.all plan.earth.contains &&
+        2 ≤ (eligible.erase action).countP plan.earth.contains
+
+/-- Retain cards that can belong to a valid three-card payment with the current selection. -/
+def DecomposeSelection.continuations (plan : DecomposeSelection) (selected candidates : List ObjId) :
+    List ObjId :=
+  candidates.filter fun id => plan.canComplete (id :: selected) (candidates.erase id)
+
 /-- Completion instructions for moving selected cards, including deck searches (CR 8.5.19). -/
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
@@ -402,6 +432,8 @@ structure DeckSearchChoice where
   declareHeave : Bool := false
   /-- Finish playing a card by banishing selected cards as a cost. -/
   banishPayment : Option BanishPlaySelection := none
+  /-- Move exactly three distinct cards satisfying a Decompose effect, or decline without moving any. -/
+  decomposing : Option DecomposeSelection := none
   /-- Finish paying a play by charging the selected hand cards. -/
   chargePayment : Option (ObjId × Bool × Option Nat) := none
   /-- Source and kind of counter to add once per selection, allowing repeated choices. -/
@@ -428,6 +460,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       selected.length == count
     else if let some payment := choice.banishPayment then
       payment.accepts selected.length
+    else if let some plan := choice.decomposing then
+      selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
     else if let some (count, _, _, _) := choice.revealHandChoice then
       selected.length == count
     else if let some count := choice.topSelection then
@@ -443,7 +477,9 @@ def shuffleSelectionRemaining (search : Option DeckSearchChoice) (selected candi
     (id : ObjId) : List ObjId :=
   if search.any (·.counterDistribution.isSome) then candidates else
   let remaining := candidates.filter (· != id)
-  match search.bind (·.fusion) with
+  if let some plan := search.bind (·.decomposing) then
+    plan.continuations (id :: selected) remaining
+  else match search.bind (·.fusion) with
   | some fusion => fusion.continuations (id :: selected) remaining
   | none =>
     match search.bind (·.sameNameDeck) with

@@ -513,10 +513,16 @@ def PEN_096 : CardDef :=
   { WTR.draftCard PEN_096_meta
       [.static_ (some (.dealtArcaneDamageThisTurn false)) .self_ (.addDefense (.const 1))] with status := .full }
 
+/-- Chorus of Rotwood always makes three Runechants, and adds an Embodiment for Decompose. -/
+def PEN_213_R : CardDef :=
+  { WTR.draftCard PEN_213_R_meta [] (some { body := .seqL [
+      .decompose (.prim (.createToken .controller ELE.ELE_109.id 1)),
+      .prim (.createToken .controller ARC.ARC_112.id 3) ] }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_018, PEN_096,
+  PEN_018, PEN_096, PEN_213_R,
   PEN_066_B, PEN_106,
   PEN_108,
   PEN_147_R, PEN_148_Y, PEN_149_B,

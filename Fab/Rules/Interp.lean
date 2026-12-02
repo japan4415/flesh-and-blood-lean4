@@ -7320,6 +7320,19 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let extra := if choices.isEmpty then [] else
       [.chooseDiscard player 1 choices [] (some ⟨ctrl, src, fromArsenal, env, classify, ifMatches, otherwise⟩)]
     ({ s with pending := extra ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
+  | .decompose reward :: more =>
+    let graveyard := (s.zone (.player ctrl .graveyard)).filter fun id =>
+      (s.obj? id).any (fun object => object.kind.isCard && !object.faceDown)
+    let earth := graveyard.filter fun id =>
+      (s.characteristics id).any (·.supertypes.contains (.talent .earth))
+    let actions := graveyard.filter fun id => (s.characteristics id).any (·.types.contains .action)
+    let plan : DecomposeSelection := { earth, actions, source := src, fromArsenal, env, reward }
+    let candidates := plan.continuations [] graveyard
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .banished, reveal := false, mayFail := true,
+        shuffleAfter := false, searchesDeck := false, decomposing := some plan }
+    let follow := if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 3 candidates [] false (some choice)]
+    ({ s with pending := follow ++ [.run ctrl src fromArsenal env more] ++ rest }, [])
   | .banishChosen pref zone optional classify ifMatches otherwise eligible :: more =>
     let player := evalPlayerRef s ctrl pref
     let publicZone := zone == .soul || zone == .graveyard
@@ -7413,7 +7426,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
@@ -7460,7 +7473,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
@@ -7508,7 +7521,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ _ =>
@@ -7557,7 +7570,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
-    | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
+    | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ _ =>

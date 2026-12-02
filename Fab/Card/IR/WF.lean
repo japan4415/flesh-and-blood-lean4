@@ -301,6 +301,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .onNextTalentFusionThisTurn _ body => body.wfBool 1 [] false
   | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
+  | .decompose reward => reward.wfBool numSlots env hasX
   | .banishChosen p zone _ _ ifMatches otherwise _ =>
     (zone == .hand || zone == .arsenal || zone == .soul || zone == .graveyard) && p.wfBool numSlots &&
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX

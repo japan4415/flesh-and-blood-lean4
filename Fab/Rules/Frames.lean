@@ -4950,6 +4950,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     let face := entered.objectFace? id
     let branch := if face.any (cardFaceMatches plan.classify) then plan.ifMatches else plan.otherwise
     Frame.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face]).toList
+  let decomposition := (search.bind (·.decomposing)).toList.flatMap fun plan =>
+    if movedToBanished.length == 3 then [.run p plan.source plan.fromArsenal plan.env [plan.reward]] else []
   let pairDamage : List Frame := match search.bind (·.banishedActionPairDamage), movedToBanished with
     | some (source, amount), [(owner, first), (otherOwner, second)] =>
       let kinds := [first, second].filterMap entered.objectFace?
@@ -4996,7 +4998,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     combat
     attackCardDefendersThisTurn := actionDefenders
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
-      afterBanish ++ pairDamage ++ recoveryReward ++
+      afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }

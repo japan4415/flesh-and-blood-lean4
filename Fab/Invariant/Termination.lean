@@ -45,7 +45,7 @@ def effectSize : Effect → Nat
   | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f =>
     1 + max (effectSize t) (effectSize f)
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
-  | .destroyThen _ reward | .destroyDeckTop _ _ reward =>
+  | .destroyThen _ reward | .destroyDeckTop _ _ reward | .decompose reward =>
     1 + effectSize reward
   | .grant _ _ _ => 1
   | .custom _ _ => 1
@@ -126,7 +126,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
     simp [todoSize, effectSize] <;> omega
   | prim _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _
+  | banishChosen _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _
   | finishDestroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _
   | payDestroyedPermanents _ _ _ _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
     simp [Effect.isPureAuto] at hpure

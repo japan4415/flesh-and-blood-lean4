@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,786 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,776 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -802,15 +802,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_039_R` | ROS039 | Summer's Fall | `todo` |
 | `ROS_040_Y` | ROS040 | Summer's Fall | `todo` |
 | `ROS_041_B` | ROS041 | Summer's Fall | `todo` |
-| `ROS_042_R` | ROS042 | Rootbound Carapace | `todo` |
-| `ROS_043_Y` | ROS043 | Rootbound Carapace | `todo` |
-| `ROS_044_B` | ROS044 | Rootbound Carapace | `todo` |
-| `ROS_049_R` | ROS049 | Blossoming Decay | `todo` |
-| `ROS_050_Y` | ROS050 | Blossoming Decay | `todo` |
-| `ROS_051_B` | ROS051 | Blossoming Decay | `todo` |
-| `ROS_052_R` | ROS052 | Cadaverous Tilling | `todo` |
-| `ROS_053_Y` | ROS053 | Cadaverous Tilling | `todo` |
-| `ROS_054_B` | ROS054 | Cadaverous Tilling | `todo` |
 | `ROS_058_R` | ROS058 | Strength of Four Seasons | `todo` |
 | `ROS_059_Y` | ROS059 | Strength of Four Seasons | `todo` |
 | `ROS_060_B` | ROS060 | Strength of Four Seasons | `todo` |
@@ -1587,7 +1578,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_204_R` | PEN204 | Voltic Veil | `todo` |
 | `PEN_205_R` | PEN205 | Elemental Strike | `todo` |
 | `PEN_206_R` | PEN206 | Colors of Aria | `todo` |
-| `PEN_213_R` | PEN213 | Chorus of Rotwood | `todo` |
 | `PEN_214_R` | PEN214 | Sowing Thorns | `todo` |
 | `PEN_217_Y` | PEN217 | Channel the Skybreaker | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
