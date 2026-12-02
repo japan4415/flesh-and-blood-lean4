@@ -235,6 +235,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true
   | .removeAllCounters o _ => o.wfBool numSlots env
+  | .choosePermanentCounterRemoval p _ | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
   | .preventNextDamage p n _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .shieldDamageFromChosenSource p amount _ selected => p.wfBool numSlots && 0 < amount && selected.isNone
   | .preventDamageOnce p n => p.wfBool numSlots && n.wfBool numSlots env hasX

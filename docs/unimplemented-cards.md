@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,959 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,955 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -249,14 +249,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_175_B` | DYN175 | Looming Doom | `todo` |
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
 | `DYN_193` | DYN193 | Seerstone | `todo` |
-| `DYN_194_Y` | DYN194 | Mind Warp | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_200_R` | DYN200 | Blessing of Aether | `todo` |
 | `DYN_201_Y` | DYN201 | Blessing of Aether | `todo` |
 | `DYN_202_B` | DYN202 | Blessing of Aether | `todo` |
-| `DYN_206_R` | DYN206 | Sap | `todo` |
-| `DYN_207_Y` | DYN207 | Sap | `todo` |
-| `DYN_208_B` | DYN208 | Sap | `todo` |
 | `DYN_212_Y` | DYN212 | Invoke Suraya | `todo` |
 | `DYN_213` | DYN213 | Celestial Kimono | `todo` |
 | `DYN_215_Y` | DYN215 | Phantasmal Symbiosis | `todo` |

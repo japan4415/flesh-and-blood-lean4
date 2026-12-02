@@ -882,6 +882,8 @@ inductive Prim where
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
   | removeAllCounters (o : ObjRef) (k : CounterKind)
+  /-- The effect controller may remove one counter from a permanent controlled by this player. -/
+  | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
   | preventNextDamage (p : PlayerRef) (n : NumExpr) (dur : Duration)
       (onlyKind : Option DamageKind := none)
@@ -924,6 +926,8 @@ inductive Prim where
   | putPitchOnTop
   /-- Shuffle the controller's hand and arsenal into their deck, then draw one per card moved. -/
   | shuffleHandAndArsenalThenDraw
+  /-- Shuffle all cards in this player's hand into their deck, then draw that many minus the reduction. -/
+  | shuffleHandThenDrawFewer (player : PlayerRef) (reduction : Nat)
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
   | banishTopDeckForEachHero (count : Nat)
   /-- Each living hero who lost life this turn banishes one card from the indicated zone. -/
@@ -1444,6 +1448,10 @@ where
     if index == slot then some (.revealHandSubset (.seated hero) count allOffTurn followUp) else none
   | .shieldDamageFromChosenSource (.ownerOfSlot index) amount life selected =>
     if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
+  | .shuffleHandThenDrawFewer (.ownerOfSlot index) reduction =>
+    if index == slot then some (.shuffleHandThenDrawFewer (.seated hero) reduction) else none
+  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind =>
+    if index == slot then some (.choosePermanentCounterRemoval (.seated hero) kind) else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
   | .lookAtHand (.ownerOfSlot index) =>
