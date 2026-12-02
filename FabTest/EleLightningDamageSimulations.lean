@@ -80,7 +80,7 @@ private def nextHit (amount : Nat) (equipment arsenal expires : Bool) : Option B
   let more ← runActions afterHit (play third :: (passBoth ++ passBoth))
   let done ← deal more
   let separate := es.filterMap fun
-    | .damageDealt player .physical amount => if player == opponent then some amount else none
+    | .damageDealt player .generic amount => if player == opponent then some amount else none
     | _ => none
   return charms.status == .full && spell.status == .full &&
     (paid.poolOf payer).resources == (if equipment then 2 else 5) &&
@@ -152,7 +152,7 @@ private def shockStriker (cardId : String) (power : Int) (accept hits : Bool) : 
     armed.activatedThisTurn.contains (live, 0) == accept &&
     (armed.poolOf payer).resources == (if accept then 3 else 5) &&
     landed.pendingTriggers.length == (if accept && hits then 1 else 0) &&
-    es.contains (.damageDealt opponent .physical 1) == (accept && hits) &&
+    es.contains (.damageDealt opponent .generic 1) == (accept && hits) &&
     finished.lifeOf opponent == (if hits then 30 - power - (if accept then 1 else 0) else 30)
 
 #guard [("ELE_195_R", 5), ("ELE_196_Y", 4), ("ELE_197_B", 3)].all fun (id, power) =>
