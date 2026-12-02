@@ -173,6 +173,8 @@ inductive Trigger where
   | onStartOfTurn
   /-- At the start of its owner's turn while this instance is in their graveyard. -/
   | onStartOfTurnInGraveyard
+  /-- At the start of the owner's turn while this card is face down in arsenal. -/
+  | onStartOfTurnFaceDownInArsenal
   /-- At the start of a turn taken by one of the controller's opponents (CR 4.2.2). -/
   | onOpponentStartOfTurn
   /-- At the beginning of controller's action phase (Guardian Auras, Seismic Surge). -/
@@ -204,6 +206,8 @@ inductive Trigger where
   | onPlayAttackOrWeapon
   /-- When the controller plays an attack action card. -/
   | onPlayAttackAction
+  /-- This hero creates the indicated token. -/
+  | onCreateToken (card : CardId)
   /-- When the first action card of its kind (attack or non-attack) is played from banishment. -/
   | onFirstActionOfKindPlayedFromBanishment
   /-- When an attack action card you control is the `minLink`-th or higher chain link in a row to hit (Mask of Momentum). -/
@@ -575,7 +579,9 @@ inductive Prim where
   /-- Deal arcane damage to two declared heroes simultaneously. Targets may repeat. -/
   | dealArcaneDamageToPair (first second : PlayerRef) (amount : Nat)
   /-- Deal arcane damage to all living opponents simultaneously. -/
-  | dealArcaneDamageToOpponents (amount : Nat)
+  | dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := false)
+  /-- Turn this instance face up in its owner's arsenal. -/
+  | revealSelfInArsenal
   /-- Player `p` gains `n` life `{h}` (CR 8.5). -/
   | gainLife (p : PlayerRef) (n : NumExpr)
   /-- Player `p` loses `n` life `{h}`. -/
@@ -921,6 +927,9 @@ inductive Effect where
   | bindRevealTopCount (p : PlayerRef) (n : Nat) (f : CardFilter) (bindVar : VarId) (cont : Effect)
   /-- Banish up to n cards from the top of a deck face up, then bind the number that match f (CR 8.5.1). -/
   | bindBanishTopCount (p : PlayerRef) (n : Nat) (f : CardFilter) (bindVar : VarId) (cont : Effect)
+      (onlyIfMatched : Bool := false)
+  /-- Evaluate a number now and bind it for a later instruction. -/
+  | bindNumber (bindVar : VarId) (value : NumExpr) (cont : Effect)
   /-- Reveal the top deck card and run the continuation with its pitch. An empty deck skips the
   continuation unless the effect supplies a fallback value. -/
   | bindRevealTopPitch (p : PlayerRef) (bindVar : VarId) (cont : Effect)
@@ -1173,9 +1182,9 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
   | .prim op => (bindPrimitive op).map .prim
   | .seq effects => (effects.bindHeroTarget hero).map .seq
-  | .bindBanishTopCount (.ownerOfSlot 0) count filter var body =>
+  | .bindBanishTopCount (.ownerOfSlot 0) count filter var body onlyIfMatched =>
     let bound := (body.bindHeroTarget hero).getD body
-    some (.bindBanishTopCount (.seated hero) count filter var bound)
+    some (.bindBanishTopCount (.seated hero) count filter var bound onlyIfMatched)
   | .destroyPermanentChoice chooser filter optional yes no (some (.ownerOfSlot 0)) =>
     let yes := (yes.bindHeroTarget hero).getD yes
     let no := (no.bindHeroTarget hero).getD no
@@ -1238,7 +1247,7 @@ mutual
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
-  | .prim (.dealArcaneDamageToOpponents _) | .prim (.revealTopWithArcaneAndBanish _ _ _)
+  | .prim (.dealArcaneDamageToOpponents _ _) | .prim (.revealTopWithArcaneAndBanish _ _ _)
   | .prim (.banishGraveyardActionsForArcane _ _)
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true
@@ -1247,7 +1256,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
   | .banishChosen _ _ _ _ first second _ =>
     first.hasArcaneDamage || second.hasArcaneDamage
-  | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next
+  | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next _ | .bindNumber _ _ next
   | .bindRevealTopPitch _ _ next _ =>
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage

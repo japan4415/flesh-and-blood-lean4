@@ -35,7 +35,7 @@ def effectSize : Effect → Nat
   | .may b d => 1 + effectSize b + effectSize d
   | .chooseOne ms _ => 1 + effectListSize ms
   | .rollDie6 _ _ c => 1 + effectSize c
-  | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c
+  | .bindRevealTopCount _ _ _ _ c | .bindBanishTopCount _ _ _ _ c _ | .bindNumber _ _ c
   | .bindRevealTopPitch _ _ c _ => 1 + effectSize c
   | .onAttackHitThisTurn _ body | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body | .onCombatClose body => 1 + effectSize body
@@ -120,7 +120,7 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
   | prim _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
-  | bindBanishTopCount _ _ _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
+  | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
   | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _
   | finishDestroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _
   | payDestroyedPermanents _ _ _ _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ =>

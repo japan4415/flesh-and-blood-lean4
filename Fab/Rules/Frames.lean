@@ -1507,6 +1507,22 @@ def installedCardTriggers (s : GameState) (p : PlayerId) (matchesEvent : Trigger
         matchesEvent event && (cond.map (evalCondition s p source false)).getD true
     else []
 
+/-- Match the printed abilities of a mentor in its owner's arsenal (Monarch errata). -/
+def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
+    (matchesEvent : Trigger → Bool) : List (PendingTrigger × Bool) :=
+  (s.zone (.player p .arsenal)).flatMap fun source =>
+    if (s.obj? source).any (fun object => object.faceDown == facingDown) then
+      match s.objectFace? source with
+      | some face =>
+        if !face.hasType .mentor || (s.characteristics source).any (·.abilitiesLost) then [] else
+        let matched := matchingCardTriggers s source p false face.abilities fun event condition =>
+          matchesEvent event && condition.all (evalCondition s p source false)
+        if facingDown then matched.map (fun (trigger, once) =>
+          ({ trigger with sourceLki := { cardId := none, name := "", owner := p, controller := p } }, once))
+        else matched
+      | none => []
+    else []
+
 /-- Find arena abilities triggered by the card just discarded (CR 3.10, 6.6.5). -/
 def discardEventTriggers (s : GameState) (p : PlayerId) (discarded : ObjId) :
     List (PendingTrigger × Bool) :=
@@ -2230,7 +2246,7 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
       | .onConsecutiveHitLink minimum => minimum ≤ streak
       | _ => false
     else []
-  own ++ consecutive
+  own ++ consecutive ++ mentorArsenalTriggers after controller false (· == .onWeaponAttackHit)
 
 /-- Collect abilities triggered by life loss during the affected hero's turn (CR 8.5.3, 8.5.12). -/
 def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
@@ -2328,6 +2344,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             (cond.map (evalCondition s owner id false)).getD true
       else []
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
+    | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
       controlledDestructionTriggers prior s events event)).getD [] ++
@@ -2370,12 +2387,13 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
     let isWeapon := link.attackSource.isSome && attack.types.contains .weapon
     let streak := consecutiveChainHits s
     let count := s.attackActionHitsThisTurn.count attack.controller
-    installedCardTriggers s attack.controller (matchesOrdinal := fun ordinal => ordinal.all (· == count)) fun
+    let arena := installedCardTriggers s attack.controller (matchesOrdinal := fun ordinal => ordinal.all (· == count)) fun
       | .onConsecutiveHitLink minLink => isAction && link.flickedDaggerHits.isEmpty && minLink ≤ streak
       | .onWeaponAttackHit => isWeapon
       | .onAttackActionHit => isAction
       | .onAttackActionHitWithSupertype kind => isAction && attack.supertypes.contains kind
       | _ => false
+    arena ++ if isWeapon then mentorArsenalTriggers s attack.controller false (· == .onWeaponAttackHit) else []
   | none => []
 
 /-- Identify the live weapon that sourced the link's attack (CR 1.4.3, 7.5.3). -/
@@ -2731,6 +2749,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
   | .rollDie6 var branches after =>
     .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
+  | .bindBanishTopCount p count filter var body onlyIfMatched =>
+    .bindBanishTopCount p count filter var (body.bindPlayedAttack attack bindCurrent) onlyIfMatched
   | effect => effect
 
 /-- Bind an attack reference throughout a sequence of triggered effects. -/
@@ -2797,12 +2817,17 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
             chars.types.contains .action && chars.subtypes.contains .attack &&
               chars.basePower.any (fun power => decide (minimum ≤ power))
         | _ => false
-      triggers.map fun (trigger, once) =>
+      let arena := triggers.map fun (trigger, once) =>
         let body := match trigger.effect with
           | .prim (.offerArcaneDamageIncrease none cost amount) =>
             .prim (.offerArcaneDamageIncrease (some layerId) cost amount)
           | other => other.bindPlayedAttack layerId false
         ({ trigger with effect := body }, once)
+      let mentors := mentorArsenalTriggers s p false fun
+        | .onPlayAttackAction => face.hasType .action && face.hasSubtype .attack
+        | .onPlayCard filter => cardFaceMatches filter face
+        | _ => false
+      arena ++ mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once))
 
 /-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/
 def fragmentDefendTriggers (s : GameState) (defendingCard : ObjId) :
@@ -5376,7 +5401,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       else []
     let queued := queueCardTriggers starting
       (initialCounters ++ installedCardTriggers starting tp (· == .onStartOfTurn) ++
-        graveyardStartOfTurnTriggers starting tp ++ others)
+        graveyardStartOfTurnTriggers starting tp ++ others ++
+        mentorArsenalTriggers starting tp true (· == .onStartOfTurnFaceDownInArsenal))
     let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
     let defeat := if s.lifeOf tp > 0 && starting.lifeOf tp == 0 then [.gameStateProcess] else []
     some ({ queued with pending := defeat ++ triggers ++ rest }, [])

@@ -195,6 +195,10 @@ def Zone.isSecretTo (p : PlayerId) : Zone → Bool
   | .player q .inventory => q != p
   | _ => false
 
+/-- The public cards in an arsenal, independently of any face-down cards there. -/
+def faceUpArsenalContents (s : GameState) (owner : PlayerId) : List ObjId :=
+  (s.zone (.player owner .arsenal)).filter fun id => (s.obj? id).any (!·.faceDown)
+
 /-- Equivalence relation capturing hidden-information indistinguishability for observer `p`
 (**I10**): `s1` and `s2` agree on all public metadata, object table, all zones not secret to `p`,
 and the length of `p`'s own deck, while allowing changes to hidden zone contents and order
@@ -338,6 +342,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   pendingTriggers : s1.pendingTriggers = s2.pendingTriggers
   /-- Same contents on every zone that is NOT secret to `p`. -/
   visibleZones : ∀ z : Zone, z.isSecretTo p = false → s1.zone z = s2.zone z
+  /-- Same public cards in each arsenal, even though the zone may contain private cards. -/
+  faceUpArsenal : ∀ owner, faceUpArsenalContents s1 owner = faceUpArsenalContents s2 owner
   /-- Same deck length for `p` (deck order/contents remain completely secret!). -/
   ownDeckLen : (s1.zone (.player p .deck)).length = (s2.zone (.player p .deck)).length
 
@@ -513,13 +519,41 @@ private theorem HiddenEquiv.controlledChainLinkCount_eq {p : PlayerId} {s1 s2 : 
   simp only [GameState.controlledChainLinkCount, GameState.liveChainLinkChars,
     h.combat, hobj, hface, h.activeEffects]
 
+private theorem faceUpArsenalEffects (s : GameState) (defending participating : Bool) (ids : List ObjId) :
+    ((ids.filter fun id => (s.obj? id).any (!·.faceDown)).flatMap
+      (s.arenaCombatSourceEffects defending participating · true)) =
+    ids.flatMap (s.arenaCombatSourceEffects defending participating · true) := by
+  induction ids with
+  | nil => rfl
+  | cons id rest ih =>
+    cases hobj : s.obj? id with
+    | none =>
+      have invisible : (s.obj? id).any (!·.faceDown) = false := by simp [hobj]
+      have empty : s.arenaCombatSourceEffects defending participating id true = [] := by
+        simp [GameState.arenaCombatSourceEffects, hobj]
+      simp [invisible, empty, ih]
+    | some obj =>
+      cases hdown : obj.faceDown with
+      | false =>
+        have visible : (s.obj? id).any (!·.faceDown) = true := by simp [hobj, hdown]
+        simp [visible, ih]
+      | true =>
+        have invisible : (s.obj? id).any (!·.faceDown) = false := by simp [hobj, hdown]
+        have empty : s.arenaCombatSourceEffects defending participating id true = [] := by
+          unfold GameState.arenaCombatSourceEffects
+          rw [hobj]
+          cases s.cardDefOf? id with
+          | none => rfl
+          | some _ => simp [hdown]
+        simp [invisible, empty, ih]
+
 set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
     s1.characteristics id = s2.characteristics id := by
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
-  have hsource : s1.arenaCombatSourceEffects = s2.arenaCombatSourceEffects := by
-    funext defending participating source
+  have hsource : @GameState.arenaCombatSourceEffects s1 = @GameState.arenaCombatSourceEffects s2 := by
+    funext defending participating source inArsenal
     have hobj : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
     unfold GameState.arenaCombatSourceEffects
     rw [hobj, (h.cardDef_face source).1, h.activeEffects]
@@ -528,9 +562,28 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
     simp only [GameState.defendingAgainstPowerEffects, h.combat, h.visibleZones .combatChain rfl,
       hobj, hface, h.activeEffects]
+  have harsenal (defending participating enabled : Bool) :
+      (if enabled then (allPlayers s1.playerCount).flatMap (fun owner => s1.zone (.player owner .arsenal))
+        else []).flatMap (s1.arenaCombatSourceEffects defending participating · true) =
+      (if enabled then (allPlayers s2.playerCount).flatMap (fun owner => s2.zone (.player owner .arsenal))
+        else []).flatMap (s2.arenaCombatSourceEffects defending participating · true) := by
+    cases enabled with
+    | false => rfl
+    | true =>
+      simp only [h.playerCount, ↓reduceIte]
+      induction allPlayers s2.playerCount with
+      | nil => rfl
+      | cons owner owners ih =>
+        simp only [List.flatMap_cons, List.flatMap_append, ih]
+        rw [← faceUpArsenalEffects s1 defending participating (s1.zone (.player owner .arsenal)),
+          ← faceUpArsenalEffects s2 defending participating (s2.zone (.player owner .arsenal))]
+        change (faceUpArsenalContents s1 owner).flatMap _ ++ _ = (faceUpArsenalContents s2 owner).flatMap _ ++ _
+        rw [h.faceUpArsenal, hsource]
   have hstatic : s1.arenaCombatEffects id = s2.arenaCombatEffects id := by
     unfold GameState.arenaCombatEffects
-    rw [h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl, hsource, hpower, h.activeEffects]
+    simp only [h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
+      h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects]
+    simp only [hsource]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op
     simp only [GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
@@ -1458,6 +1511,10 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         have hne : z ≠ .player q .deck := by
           intro he; subst he; simp [Zone.isSecretTo] at hns
         exact GameState.zone_setZone_ne s hne l,
+      faceUpArsenal := fun owner => by
+        unfold faceUpArsenalContents GameState.reorder
+        rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .deck from by
+          intro he; cases he) l] <;> rfl,
       ownDeckLen := by
         by_cases hqp : p = q
         · subst hqp
@@ -1553,6 +1610,10 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         have hnez : z ≠ .player q .hand := by
           intro he; subst he; simp [Zone.isSecretTo, hne] at hns
         exact GameState.zone_setZone_ne s hnez l,
+      faceUpArsenal := fun owner => by
+        unfold faceUpArsenalContents
+        rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .hand from by
+          intro he; cases he) l] <;> rfl,
       ownDeckLen := by
         have hnez : Zone.player p .deck ≠ Zone.player q .hand := by intro he; cases he
         rw [GameState.zone_setZone_ne s hnez l] }
