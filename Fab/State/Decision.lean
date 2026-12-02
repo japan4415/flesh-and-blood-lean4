@@ -182,6 +182,8 @@ inductive DeckBottomSelection where
   | moveToBottom (count : Nat)
   /-- The chooser may move any number from zero through this limit to the bottom. -/
   | moveUpToBottom (maximum : Nat)
+  /-- Leave the viewed deck-top card in place or reorder it to the bottom. -/
+  | viewedTop (owner : PlayerId)
 deriving DecidableEq, Repr
 
 /-- One possible hand-card payment and the Fusion talents it satisfies. -/
@@ -467,7 +469,7 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
     choice.heldCardBatch.isSome ||
     match choice.bottomSelection with
-    | some (.order _) => true
+    | some (.order _) | some (.viewedTop _) => true
     | _ => false
 
 /-- Order choices require every card; searches may fail if their completion instructions permit it. -/

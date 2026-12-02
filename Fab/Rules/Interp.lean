@@ -5464,9 +5464,27 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     if deck.Valid s.playerCount then
       (s.reorder deck (optDeckOrder (s.zone deck) 0 id true), [], [])
     else (s, [], [])
-  | .lookAtDeckTop owner =>
-    let deck := Zone.player (evalPlayerRef s ctrl owner) .deck
-    (s, [], acknowledgePrivateCards ctrl ((s.zone deck).take 1))
+  | .lookAtDeckTop who mode =>
+    let owner := evalPlayerRef s ctrl who
+    let valid := who != .defendingHero || (s.combat.bind CombatChain.activeLink?).any ChainLink.targetsHero
+    let top := if valid then (s.zone (.player owner .deck)).take 1 else []
+    let next := match mode with
+      | .look => acknowledgePrivateCards ctrl top
+      | .lookThenMayBottom =>
+        let choice : DeckSearchChoice := {
+          destination := .player owner .deck, reveal := false, mayFail := true
+          shuffleAfter := false, searchesDeck := false, viewedCards := some top
+          bottomSelection := some (.viewedTop owner) }
+        if top.isEmpty then [] else [.chooseShuffleCards ctrl 1 top [] false (some choice)]
+      | .mayLookAndMayBottom =>
+        if top.isEmpty then [] else
+          [.chooseModal ctrl src false env [
+            .prim (.lookAtDeckTop (.seated owner) .mayBottomBlind),
+            .prim (.lookAtDeckTop (.seated owner) .lookThenMayBottom) ]]
+      | .mayBottomBlind =>
+        if top.isEmpty then [] else
+          [.chooseMay ctrl src false env (.prim (.putChosenDeckCardsOnBottom (.seated owner) top)) .nop]
+    (s, [], next)
   | .lookAtHand pref =>
     let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)
     (s, [], acknowledgePrivateCards ctrl hand)
@@ -6865,7 +6883,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToBanish _ _ _ _ _ | banishSameNameFromDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | arsenalEffect effect => cases effect <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | lookAtDeckTop _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
@@ -7802,7 +7820,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have ht := moveManyObjs_ttr (.player player .hand) .top false ids s
     exact ⟨ht.1, ht.2.1, fun hr => ht.2.2 ▸ hr⟩
   | arsenalEffect effect => cases effect <;> exact ⟨rfl, rfl, id⟩
-  | lookAtDeckTop _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
+  | lookAtDeckTop _ _ | lookAtHand _ | lookAtPrivateEquipmentOrArsenal _ | inspectAndBanishFromHand _ _
   | inspectAndDiscardFromHand _ _ _ | inspectAndBottomHandCardThenDraw _ | putHandCardIntoSoul _ _
   | revealActionPairsForArcane _ _ | revealHand _ | revealOpposingHands | revealHandThenMove _ _ _
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _

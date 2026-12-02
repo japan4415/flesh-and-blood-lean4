@@ -234,7 +234,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
   | .searchDeckToTop p _ bound _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
-  | .lookAtDeckTop player => player.wfBool numSlots
+  | .lookAtDeckTop player _ => player.wfBool numSlots
   | .lookAtHand player => player.wfBool numSlots
   | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots
   | .putHandCardIntoSoul _ _ => true

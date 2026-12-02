@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,361 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,355 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -141,14 +141,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_109_B` | DYN109 | Urgent Delivery | `todo` |
 | `DYN_111_Y` | DYN111 | Hyper Driver | `todo` |
 | `DYN_112_B` | DYN112 | Hyper Driver | `todo` |
-| `DYN_113` | DYN113 | Arakni, Huntsman | `todo` |
-| `DYN_114` | DYN114 | Arakni | `todo` |
 | `DYN_115` | DYN115 | Spider's Bite | `todo` |
 | `DYN_120_R` | DYN120 | Leave No Witnesses | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
-| `DYN_148_R` | DYN148 | Cut to the Chase | `todo` |
-| `DYN_149_Y` | DYN149 | Cut to the Chase | `todo` |
-| `DYN_150_B` | DYN150 | Cut to the Chase | `todo` |
 | `DYN_154_R` | DYN154 | Immobilizing Shot | `todo` |
 | `DYN_171` | DYN171 | Amethyst Tiara | `todo` |
 | `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
@@ -156,7 +151,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_174_R` | DYN174 | Diabolic Ultimatum | `todo` |
 | `DYN_175_B` | DYN175 | Looming Doom | `todo` |
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
-| `DYN_193` | DYN193 | Seerstone | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_200_R` | DYN200 | Blessing of Aether | `todo` |
 | `DYN_201_Y` | DYN201 | Blessing of Aether | `todo` |

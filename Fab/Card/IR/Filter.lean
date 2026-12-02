@@ -151,6 +151,8 @@ structure CardFilter where
   keywords : List KeywordInst := []
   /-- Require a specialization keyword, regardless of its hero name. -/
   requiresSpecialization : Bool := false
+  /-- Limit to cards with a Contract ability. -/
+  requiresContract : Bool := false
   /-- When non-empty, card name must appear in this list (e.g., Lord of Wind, Nimblism). -/
   nameIn : List String := []
   /-- Match a case-insensitive phrase of whole words in a printed or alternate card name (CR 2.7.5). -/
