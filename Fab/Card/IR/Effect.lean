@@ -1246,6 +1246,10 @@ deriving DecidableEq, Repr
 
 namespace Prim
 
+/-- Privately look at the top card of the controller's own deck (CR 8.5.11). -/
+abbrev lookAtOwnDeckTop : Prim :=
+  .lookAtDeckTop .controller
+
 /-- Each hero puts a card from hand or arsenal at the bottom of their deck. -/
 def eachHeroBottomsCard (fromArsenal : Bool := false) : Prim :=
   .eachHeroMovesHeldCard .bottomDeck fromArsenal
