@@ -348,6 +348,7 @@ def hasPlayedOtherNonAttackAction (s : GameState) (ctrl : PlayerId) (src : ObjId
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
     Condition → Bool
   | .always => true
+  | .attackMatchesAtStart filter => (s.objectFace? src).any (cardFaceMatches filter)
   | .playedFromArsenal => fromArsenal
   | .hasDestructionChoice filter => !(permanentDestructionChoices s ctrl filter).isEmpty
   | .controlledPermanentCountGe filter minimum =>
@@ -3379,6 +3380,14 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           (layer, { effect with target := .playTrackedCard layerId } :: rest)
         | .halveBasePowerRoundedUp =>
           (layer, { effect with target := .playTrackedCard layerId } :: rest)
+        | .grantAttackAbility (.static_ (some (.attackMatchesAtStart filter)) .self_ (.addPower (.const bonus))) =>
+          if cardFaceMatches filter face then
+            (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), spent)
+          else (layer, spent)
+        | .grantAttackAbility (.static_ (some (.attackMatchesAtStart filter)) .self_ (.grantKeyword keyword)) =>
+          if cardFaceMatches filter face && (keyword != .goAgain || layerCanGainGoAgain s layerId info.controller) then
+            ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, spent)
+          else (layer, spent)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
           else (layer.addAttackPower (powerDelta bonus) (effect.isOwnOrReaction layerId), rest)
@@ -5961,12 +5970,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let ids := (s.zone (.player player .deck)).take 1 ++ defender.toList
         let (after, events) := banishManyObjs s ctrl false ids
         (after, events, [])
-  | .banishTopForAttackPower =>
+  | .banishTopForAttackPower losePitch =>
     let (after, events) := banishManyObjs s ctrl false ((s.zone (.player ctrl .deck)).take 1)
     let id := events.findSome? fun
       | .banished _ banished false _ => some banished
       | _ => none
-    let power := (id.bind after.characteristics).bind (·.basePower)
+    let power := if losePitch then
+      ((id.bind after.objectFace?).bind (·.pitch)).map (fun pitch => -(Int.ofNat pitch))
+    else (id.bind after.characteristics).bind (·.basePower)
     let reward := power.toList.map fun amount =>
       Frame.run ctrl src false env [.grant .self_ (.addPower (.const amount)) .thisChainLink]
     (after, events, reward)
@@ -6946,7 +6957,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         rw [checkHeroDefeat_physIds]
         exact hp,
       metadata.1.trans hc, metadata.2.trans hr⟩
-  | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower =>
+  | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower _ =>
     exact banishManyObjs_inv ctrl false _ hwf hok
   | destroyHitLinkDefenders link =>
     exact destroyManyObjs_inv (link.toList.flatMap (fun id => currentDefendingCards s (some id))) hwf hok
@@ -7829,7 +7840,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       · exact ⟨rfl, rfl, id⟩
       · obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false _ s
         exact ⟨turn, tournament, fun empty => result ▸ empty⟩
-  | banishTopForAttackPower =>
+  | banishTopForAttackPower _ =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishTopWithPlayPermission _ _ =>
@@ -8179,9 +8190,11 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .conditionalPower .fusedForPlay amount =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const amount))))
-      | .conditionalPower condition@(.defendedByMatching _) amount =>
+      | .conditionalPower condition@(.defendedByMatching _) amount
+      | .conditionalPower condition@(.attackMatchesAtStart _) amount =>
         some (.grantAttackAbility (.static_ (some condition) .self_ (.addPower (.const amount))))
-      | .conditionalKeyword condition@(.defendedByMatching _) keyword =>
+      | .conditionalKeyword condition@(.defendedByMatching _) keyword
+      | .conditionalKeyword condition@(.attackMatchesAtStart _) keyword =>
         some (.grantAttackAbility (.static_ (some condition) .self_ (.grantKeyword keyword)))
       | .conditionalKeyword .fusedForPlay keyword =>
         some (.grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.grantKeyword keyword)))

@@ -844,8 +844,15 @@ def HNT_061_R : CardDef :=
 def HNT_259_R : CardDef :=
   { DTD.afterLifeLossAction HNT_259_R_meta (.prim (.eachHeroBanishesCard false)) with status := .full }
 
+/-- Trot Along gives the next attack of base power three or lower Go Again. -/
+def HNT_240_B : CardDef :=
+  { WTR.draftCard HNT_240_B_meta [] (some {
+    body := .grant (.nextAttack { maxPower := some 3 }) (.grantKeyword .goAgain) .thisTurn })
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_240_B,
   HNT_259_R,
   HNT_017_R, HNT_018_Y, HNT_019_B, HNT_061_R, HNT_064_R, HNT_080_R, HNT_081_Y, HNT_082_B,
   HNT_125_Y, HNT_127_B, HNT_188_R, HNT_189_Y, HNT_190_B,

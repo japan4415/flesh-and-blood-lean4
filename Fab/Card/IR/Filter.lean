@@ -403,6 +403,8 @@ deriving DecidableEq, Repr
 inductive Condition where
   /-- Always true. -/
   | always
+  /-- The attack matches the filter when a prepared modifier is applied to it. -/
+  | attackMatchesAtStart (filter : CardFilter)
   /-- `Combo`: previous chain link attack had name `name` (CR 8.3.6). -/
   | prevChainLinkNamed (name : String)
   /-- The attack immediately before the source on this combat chain hit (CR 3.5.4, 7.5.3). -/

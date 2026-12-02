@@ -247,6 +247,7 @@ public import FabTest.QuickstrikeStarfallSimulations
 public import FabTest.SilverRecoverySimulations
 import FabTest.ShadowRuneGateSimulations
 import FabTest.ShadowBanishPrevention
+import FabTest.PreparedAttackModifiers
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

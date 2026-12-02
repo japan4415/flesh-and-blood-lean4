@@ -780,8 +780,18 @@ def HVY_217_Y : CardDef := { printedWager HVY_217_Y_meta (.tokens [DYN.DYN_243.i
 /-- Wage Gold, blue. -/
 def HVY_218_B : CardDef := { printedWager HVY_218_B_meta (.tokens [DYN.DYN_243.id]) with status := .full }
 
+/-- Good Time Chapeau spends Gold to give the next attack a mandatory two-token wager. -/
+def HVY_055 : CardDef :=
+  let gold : CardFilter := { types := [.token], nameIn := ["Gold"] }
+  let wager := Effect.prim (.wager .currentAttack (.tokens [TCC.TCC_105.id, TCC.TCC_107.id]))
+  { WTR.draftCard HVY_055_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroyPermanent gold 1 }] none true {
+      body := .grant (.nextAttack .any) (.grantTrigger .onAttackHero none wager) .thisTurn }
+    ] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_055,
   HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
   HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,
   HVY_010,

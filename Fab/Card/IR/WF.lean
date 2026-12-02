@@ -127,7 +127,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishTopDeckForAttackDamage | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
   | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
   | .bottomGraveyardCardForEachOtherHero _ => true
-  | .banishAllDefendingCards | .banishTopForAttackPower => true
+  | .banishAllDefendingCards | .banishTopForAttackPower _ => true
   | .banishAttackAndDefendingCards link | .destroyHitLinkDefenders link => link.isNone
   | .banishTopAndLinkDefender hero link selected => hero.isNone && link.isNone && selected.isNone
   | .banishFromHeroesWithLifeLoss zone => zone == .hand || zone == .arsenal || zone == .deck

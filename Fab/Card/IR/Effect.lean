@@ -1139,7 +1139,7 @@ inductive Prim where
   | banishTopAndLinkDefender (hero : Option PlayerId := none) (link : Option LinkId := none)
       (selected : Option ObjId := none)
   /-- Banish the controller's top card and give the source attack its banished card's base power. -/
-  | banishTopForAttackPower
+  | banishTopForAttackPower (losePitch : Bool := false)
   /-- Create the named token for each living hero, optionally skipping the controller. -/
   | createTokenForEachHero (token : CardId) (includeController : Bool := true)
   /-- Each living hero creates their own token (CR 1.9.2c). -/
