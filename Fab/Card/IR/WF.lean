@@ -43,7 +43,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v
   | .soulCount p => p.wfBool numSlots
   | .banishedCount p | .arcaneDamageDealtTo p | .lifeGainedThisTurn p | .nonAttackCardsPlayedThisTurn p
-  | .zoneCountPlus p _ _ _ => p.wfBool numSlots
+  | .zoneCountPlus p _ _ _ | .controlledCardCountPlus p _ _ _ => p.wfBool numSlots
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
@@ -222,6 +222,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .freezeHeroAndEquipment p | .freezeChosenCard p _ _ => p.wfBool numSlots
   | .freezeChosenObject _ => false
   | .chooseHeroToFreeze => true
+  | .destroyFrozenArsenal player => player.wfBool numSlots
+  | .destroyFrozenAlly target => target.wfBool numSlots env
   | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _ _

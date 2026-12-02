@@ -193,6 +193,20 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .sourceArcaneDamageSince previous =>
     Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
+  | .controlledCardCountPlus pref filters includeFrozen base =>
+    let player := evalPlayerRef s ctrl pref
+    let cards := ((.stack :: activationArenaZones s).flatMap s.zone).eraseDups
+    base + Int.ofNat (cards.countP fun id =>
+      (s.obj? id).any (fun object => object.kind.cardId?.isSome && !object.faceDown) &&
+      match s.objectFace? id, s.characteristics id with
+      | some face, some current =>
+        current.controller == player &&
+          ((includeFrozen && s.isFrozen id) || filters.any fun criterion =>
+            cardFaceMatches criterion { face with
+              name := current.name, color := current.color, types := current.types, subtypes := current.subtypes
+              supertypes := current.supertypes, power := current.power, defense := current.defense
+              cost := current.cost, keywords := current.keywords })
+      | _, _ => false)
   | .zoneCountPlus pref zone filter base =>
     base + Int.ofNat (countMatchingInZone s (evalPlayerRef s ctrl pref) zone filter)
   | .subtractBanishedWithKeyword base keyword =>
@@ -3258,6 +3272,12 @@ def freezeCandidates (s : GameState) (player : PlayerId) (choices : FreezeChoice
   | .ally => allies ()
   | .arsenalOrAlly => arsenal ++ allies ()
 
+/-- Recheck the exact frozen Ally at resolution, in case it left during the damage effect. -/
+def frozenAllyTargets (s : GameState) (source : ObjId) (ref : ObjRef) : List ObjId :=
+  (evalObjRef source ref).toList.filter fun id =>
+    s.isFrozen id && (livingPermanent? s id).isSome &&
+      (s.characteristics id).any (·.subtypes.contains .ally)
+
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
     (announced : Bool := false) : Bool :=
@@ -4435,6 +4455,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let current := s.locate id |>.toList.filter fun zone =>
       zone.isArena || (match zone with | .player _ .arsenal => true | _ => false)
     (freezeObjects s ctrl src (current.map (fun _ => id)), [], [])
+  | .destroyFrozenArsenal pref =>
+    let player := evalPlayerRef s ctrl pref
+    let targets := (s.zone (.player player .arsenal)).filter s.isFrozen
+    let options := targets.map fun id => Effect.prim (.destroy (.declared id))
+    let next := match options with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
+  | .destroyFrozenAlly ref =>
+    let (destroyed, events) := destroyManyObjs s (frozenAllyTargets s src ref)
+    (destroyed, events, [])
   | .chooseHeroToFreeze =>
     let options := (heroEffectOrder s ctrl).map fun player => Effect.seqL [
       .prim (.freezeChosenCard (.seated player) .arsenal true),
@@ -5360,6 +5392,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           change (updateSingleObject moved current transfer).physIds.Perm s.physIds
           rw [updateSingleObject_physIds moved current (f := transfer) (fun _ => rfl)]
           exact preserved
+  | destroyFrozenAlly ref => exact destroyManyObjs_inv (frozenAllyTargets s src ref) hwf hok
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -5661,7 +5694,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
-  | freezeChosenCard _ _ _ | chooseHeroToFreeze
+  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6148,6 +6181,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           have fields := moveObj_ttr_core hm
           unfold updateSingleObject
           split <;> exact ⟨fields.1, fields.2.1, fun unchanged => fields.2.2 ▸ unchanged⟩
+  | destroyFrozenAlly ref =>
+    have h := destroyManyObjs_ttr (frozenAllyTargets s src ref) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | destroy oref =>
     unfold execPrim; dsimp only
     cases evalObjRef src oref with
@@ -6454,6 +6490,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
+  | destroyFrozenArsenal _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
