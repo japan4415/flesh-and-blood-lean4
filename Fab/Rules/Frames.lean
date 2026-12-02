@@ -852,14 +852,19 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
 /-- Read payment surcharges from currently functional installed cards. -/
 def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
   ((installedArenaZones s).flatMap s.zone).foldl (fun total source =>
-    if (s.obj? source).any (fun object => !object.faceDown) &&
-        (s.characteristics source).any (fun chars => chars.controller == p && !chars.abilitiesLost) then
+    if !(s.obj? source).any (fun object => !object.faceDown) then total else
+    match s.characteristics source with
+    | some chars =>
+      if chars.abilitiesLost then total else
       let abilities := ((s.objectFace? source).map (·.abilities)).getD []
       abilities.foldl (fun running ability =>
         match ability with
-        | .static_ none (.player .controller) (.addPaymentCost amount) => running + amount
+        | .static_ none (.player .controller) (.addPaymentCost amount) =>
+          if chars.controller == p then running + amount else running
+        | .static_ none .self_ (.addOpposingPaymentCost amount) =>
+          if chars.controller != p then running + amount else running
         | _ => running) total
-    else total) 0
+    | none => total) 0
 
 /-- Add the increases applying to every card play and activation by this player (CR 5.1.7, 5.2.2b). -/
 def paymentResourceSurcharge (s : GameState) (p : PlayerId) : Nat :=
@@ -2086,6 +2091,9 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count) => .prim (.createToken (.seated p) token count)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
+  | .prim (.discardHand .defendingHero) => .prim (.discardHand (.seated p))
+  | .onPlayerEndPhase who body =>
+    .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
@@ -2775,6 +2783,8 @@ mutual
 def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effect → Effect
   | .grant (.obj .currentAttack) mod duration =>
     .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
+  | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
+  | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
     .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
   | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
@@ -4390,10 +4400,15 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun (source, kind) =>
     selected.reverse.eraseDups.map fun id =>
       Frame.run p source false [] [.prim (.addCounter (.declared id) kind (.const (selected.count id)))]
+  let unpaid := (search.bind (·.destroySourceUnlessBottomed)).toList.flatMap fun (source, count) =>
+    let paid := events.countP fun
+      | .moved _ _ (.player owner .pitch) (.player receiver .deck) => owner == p && receiver == p
+      | _ => false
+    if paid == count then [] else [Frame.run p source false [] [.prim (.destroy .self_)]]
   let finished := { entered with
     pending := arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ pairDamage ++
-      view ++ discard ++ distribution ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ events ++ movedToBanished.map (fun (owner, id) =>

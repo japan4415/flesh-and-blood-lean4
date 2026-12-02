@@ -247,6 +247,15 @@ def ELE_220_Y : CardDef := { overFlex ELE_220_Y_meta 3 with status := .full }
 /-- Over Flex, blue. -/
 def ELE_221_B : CardDef := { overFlex ELE_221_B_meta 2 with status := .full }
 
+/-- Seek and Destroy strengthens the next arrow and clears the hit hero's cards in their next end phase. -/
+def ELE_215_R : CardDef :=
+  let arrow : CardFilter := { subtypes := [.arrow] }
+  let cleanup := Effect.onPlayerEndPhase .defendingHero (.seqL [
+    .prim (.discardHand .defendingHero), .prim (.destroyArsenal .defendingHero) ])
+  { WTR.draftCard ELE_215_R_meta [] (some { body := .seqL [
+      .grant (.nextAttack arrow) (.addPower (.const 3)) .thisTurn,
+      .grant (.nextAttack arrow) (.grantTrigger .onHitHero none cleanup) .thisTurn ] }) with status := .full }
+
 /-- Prepare a Guardian attack with power, dominate, and a two-card discard on a hero hit. -/
 def ELE_205_B : CardDef :=
   let guardian : CardFilter := { supertypes := [.class_ .guardian] }
@@ -405,6 +414,30 @@ def ELE_187_Y : CardDef := { ballLightning ELE_187_Y_meta with status := .full }
 
 /-- Ball Lightning, blue. -/
 def ELE_188_B : CardDef := { ballLightning ELE_188_B_meta with status := .full }
+
+/-- Channel adds a flow counter before choosing whether to keep the aura. -/
+def channelMaintenance (tag : Supertype) : Ability :=
+  .triggered .onStartOfEndPhase false none none {
+    body := .seqL [.prim (.addCounter .self_ (.named "flow") (.const 1)), .prim (.payChannel tag)] }
+
+/-- Channel Mount Heroic supplies a live power bonus to controlled attack action cards. -/
+def ELE_117_R : CardDef :=
+  { WTR.draftCard ELE_117_R_meta [
+      .static_ none (.allMatching .controller .attackAction) (.addPower (.const 3)),
+      channelMaintenance (.talent .earth) ] with status := .full }
+
+/-- Channel Lake Frigid taxes opposing card plays and activations while the aura remains. -/
+def ELE_146_B : CardDef :=
+  { WTR.draftCard ELE_146_B_meta [
+      .static_ none .self_ (.addOpposingPaymentCost 1),
+      channelMaintenance (.talent .ice) ] with status := .full }
+
+/-- Channel Thunder Steppe lets the controller pay to give each action card Go Again. -/
+def ELE_175_Y : CardDef :=
+  { WTR.draftCard ELE_175_Y_meta [
+      .triggered (.onPlayCard { types := [.action] }) false none none {
+        body := .mayPayResources .controller 1 (.grant .playedCard (.grantKeyword .goAgain) .thisTurn) },
+      channelMaintenance (.talent .lightning) ] with status := .full }
 
 /-- Shock Charmers can prepare multiple separate rewards for the same hit. -/
 def ELE_173 : CardDef :=
@@ -1126,6 +1159,7 @@ def overrides : List CardDef :=
   [
   ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
+  ELE_117_R, ELE_146_B, ELE_175_Y,
   ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
@@ -1150,7 +1184,7 @@ def overrides : List CardDef :=
   ELE_053_R, ELE_054_Y, ELE_055_B, ELE_056_R, ELE_057_Y, ELE_058_B,
   ELE_094_R, ELE_095_Y, ELE_096_B, ELE_097_R, ELE_098_Y, ELE_099_B,
   ELE_100_R, ELE_101_Y, ELE_102_B,
-  ELE_205_B, ELE_219_R, ELE_220_Y, ELE_221_B, ELE_131_R, ELE_132_Y, ELE_133_B,
+  ELE_205_B, ELE_215_R, ELE_219_R, ELE_220_Y, ELE_221_B, ELE_131_R, ELE_132_Y, ELE_133_B,
    ELE_111, ELE_157_R, ELE_158_Y, ELE_159_B,
    ELE_148_R, ELE_149_Y, ELE_150_B,
    ELE_177_R, ELE_178_Y, ELE_179_B,
