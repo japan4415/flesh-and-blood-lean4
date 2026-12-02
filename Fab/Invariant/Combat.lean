@@ -272,10 +272,13 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
   rw [hp] at hm
   simp only [Option.some.injEq, Prod.mk.injEq] at hm
   obtain ⟨rfl, -⟩ := hm
-  have hfp := gspRun_fixed_point hwf
+  let cleared := clearOrphanedSubcards s
+  have hClear : cleared.1.WF :=
+    moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf
+  have hfp := gspRun_fixed_point hClear
   unfold processGameStateWithDeaths
-  generalize gspRun s = t at hfp ⊢
-  let deaths := queueCardTriggers t (allyDeathTriggers s t)
+  generalize gspRun cleared.1 = t at hfp ⊢
+  let deaths := queueCardTriggers t (allyDeathTriggers s t ++ cleared.2.flatMap (graveyardEntryTriggers t))
   let queued := queueCombatStateTriggers deaths
   let mirage := (t.combat.map (mirageDefenders deaths)).getD []
   let active := (t.combat.map (defendedThresholdTriggers deaths)).getD []

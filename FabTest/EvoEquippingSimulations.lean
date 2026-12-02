@@ -1,0 +1,192 @@
+module
+
+import FabCards.EVO
+import FabCards.MST
+import FabCards.OMN
+import FabTest.CruSimulationFixtures
+meta import FabCards.EVO
+meta import FabCards.MST
+meta import FabCards.OMN
+meta import FabTest.CruSimulationFixtures
+
+namespace FabTest.EvoEquippingSimulations
+
+open Fab FabCards FabTest.CruSimulationFixtures
+
+private def baseFor (slot : Subtype) : CardDef :=
+  { id := ⟨"fixture-base"⟩
+    front := {
+      name := "Fixture Base", types := [.equipment], subtypes := [.base, slot]
+      defense := some 1, keywords := [.battleworn] } }
+
+private def hero : CardDef :=
+  { id := ⟨"fixture-evo-hero"⟩
+    front := { name := "Fixture hero", types := [.hero], life := some 40, intellect := some 4 } }
+
+private def attack : CardDef :=
+  { id := ⟨"fixture-evo-attack"⟩
+    front := {
+      name := "Fixture attack", types := [.action], subtypes := [.attack]
+      power := some 5, cost := some { actionPoints := 1, resources := 3 }
+      defense := some 3 } }
+
+private def destroyEvo : CardDef :=
+  { id := ⟨"fixture-destroy-evo"⟩
+    front := { name := "Fixture destroy Evo", types := [.instant], playEffect := some {
+      body := .destroyPermanentChoice .controller { subtypes := [.evo] } false .nop .nop } } }
+
+private def fixture (cards : List CardDef) : GameState :=
+  let game : GameState := {
+    config := .ccDuel, cards := ⟨[hero, attack, destroyEvo, DYN.DYN_246] ++ cards⟩,
+    active := some payer, turn := 5, phase := .actionPhase, turnOrder := [payer, opponent],
+    pending := [.priority payer 0] }
+  ((game.setLife payer 40).setLife opponent 40).setPool payer { actionPoints := 6, resources := 15 }
+
+private def act (kind : ActionKind) : Action := ⟨.player payer, kind⟩
+private def other (kind : ActionKind) : Action := ⟨.player opponent, kind⟩
+
+private def cast (s : GameState) (card : CardDef) : Option GameState := do
+  let (s, id) ← placeInHand s payer card
+  runActions s (act (.playCard id) :: passBoth)
+
+private def transform (card : CardDef) (zone : ZoneKind) (slot : EquipSlot) (tag : Subtype) : Option Bool := do
+  let base := baseFor tag
+  let start := fixture [base, card]
+  let (inventory, reserve) ← placeCard start payer .inventory card
+  let (withBase, before) ← placeCard start payer zone base
+  let worn := updateSingleObject withBase before (·.addCounterVal .minusOneDefense 1)
+  let equipped ← cast worn card
+  let [id] := equipped.zone (.player payer zone) | none
+  let [under] := underlyingEquipment equipped payer slot | none
+  let noBase ← cast start card
+  let cleared ← cast equipped destroyEvo
+  return loadoutCanAddDeck inventory payer reserve && (loadoutEquipDest? inventory payer reserve).isNone &&
+    (equipped.locate before).isNone && under != before &&
+    (equipped.obj? under).any (fun o => o.minusDefenseCounters == 0 && o.subCardOf == some id) &&
+    (equipped.cardDefOf? id).any (·.id == card.id) &&
+    (noBase.zone (.player payer zone)).isEmpty && (noBase.zone (.player payer .graveyard)).length == 1 &&
+    (cleared.zone (.player payer zone)).isEmpty && (cleared.zone (.player payer .subcards)).isEmpty &&
+    (cleared.zone (.player payer .graveyard)).countP (fun card =>
+      (cleared.cardDefOf? card).any (·.id == base.id)) == 1
+
+#guard [
+  (EVO.EVO_042_R, ZoneKind.head, EquipSlot.head, Subtype.head),
+  (EVO.EVO_043_R, .chest, .chest, .chest),
+  (EVO.EVO_044_R, .arms, .arms, .arms),
+  (EVO.EVO_045_R, .legs, .legs, .legs)
+].all fun (card, zone, slot, tag) => transform card zone slot tag == some true
+
+private def zoom (accept : Bool) : Option Bool := do
+  let card := EVO.EVO_050_Y
+  let base := baseFor .head
+  let (s, _) ← placeCard (fixture [base, card]) payer .head base
+  let (s, drawId) ← placeCard s payer .deck attack
+  let (s, choice) ← placeInHand s payer attack
+  let equipped ← cast s card
+  let choosing ← resolveSingleTrigger equipped
+  let selected ← if accept then runActions choosing [act (.pickShuffleCard (some choice))] else some choosing
+  let done ← runActions selected [act (.pickShuffleCard none)]
+  return (done.zone (.player payer .banished)).length == (if accept then 1 else 0) &&
+    (done.locate choice).isNone == accept && (done.locate drawId).isNone == accept &&
+    (done.zone (.player payer .hand)).length == 1
+
+#guard [false, true].all fun accept => zoom accept == some true
+
+private def buzz : Option Bool := do
+  let card := EVO.EVO_051_Y
+  let sentry := EVO.EVO_043_R
+  let base := baseFor .chest
+  let (s, _) ← placeCard (fixture [base, card, sentry]) payer .chest base
+  let first ← cast s sentry
+  let [previous] := first.zone (.player payer .chest) | none
+  let second ← cast first card
+  let finished ← resolveSingleTrigger second
+  let materials := underlyingEquipment finished payer .chest
+  return (finished.locate previous).isNone && materials.length == 2 &&
+    materials.any (fun id => (finished.cardDefOf? id).any (·.id == sentry.id)) &&
+    materials.any (fun id => (finished.cardDefOf? id).any (·.id == base.id)) &&
+    (finished.poolOf payer).resources == 14
+
+#guard buzz == some true
+
+private def targetAttack (card : CardDef) (tag : Subtype) (zone : ZoneKind) (isPower choose : Bool) : Option Bool := do
+  let base := baseFor tag
+  let (s, _) ← placeCard (fixture [base, card]) payer zone base
+  let attacking ← cast s attack
+  let id ← (attacking.combat.bind CombatChain.activeLink?).bind (·.attack)
+  let equipped ← cast attacking card
+  let [trigger] := equipped.pendingTriggers | none
+  let stacked ← runActions equipped [act (.pickTriggerStart payer),
+    act (.pickTrigger trigger.id none (if choose then some id else none))]
+  let finished ← runActions stacked passBoth
+  let link ← finished.combat.bind CombatChain.activeLink?
+  return (trigger.targetChoices equipped).contains (none, none) &&
+    (trigger.targetChoices equipped).contains (none, some id) &&
+    linkAttackPower finished link == (if choose && isPower then 6 else 5) &&
+    linkHasKeyword finished link .goAgain == (choose && !isPower)
+
+#guard [false, true].all fun choose =>
+  targetAttack EVO.EVO_052_Y .arms .arms true choose == some true &&
+  targetAttack EVO.EVO_053_Y .legs .legs false choose == some true
+
+private def heartdrive : Option Bool := do
+  let card := MST.MST_229_B
+  let base := baseFor .chest
+  let (s, _) ← placeCard (fixture [base, card]) payer .chest base
+  let equipped ← cast s card
+  let charged ← resolveSingleTrigger equipped
+  let attacking ← cast charged attack
+  let finished ← runActions attacking (passBoth ++ [other .defendDone] ++ passBoth ++ passBoth ++ passBoth)
+  let next ← cast finished attack
+  return (attacking.poolOf payer).resources == 13 && (next.poolOf payer).resources == 10
+
+#guard heartdrive == some true
+
+private def shortcircuit : Option Bool := do
+  let card := MST.MST_230_B
+  let base := baseFor .arms
+  let (s, _) ← placeCard (fixture [base, card]) payer .arms base
+  let (s, target) ← placeCard s opponent .hero hero
+  let equipped ← cast s card
+  let [trigger] := equipped.pendingTriggers | none
+  let stacked ← runActions equipped [act (.pickTriggerStart payer), act (.pickTrigger trigger.id none (some target))]
+  let finished ← runActions stacked passBoth
+  return finished.lifeOf opponent == 39
+
+#guard shortcircuit == some true
+
+private def arcbane : Option Bool := do
+  let card := OMN.OMN_236_B
+  let base := baseFor .arms
+  let (s, _) ← placeCard (fixture [base, card]) payer .arms base
+  let equipped ← cast s card
+  let finished ← resolveSingleTrigger equipped
+  return (finished.zone (.player payer .permanent)).any fun id =>
+    (finished.cardDefOf? id).any (·.id == DYN.DYN_246.id)
+
+#guard arcbane == some true
+
+
+private def transformDefendingBase : Option Bool := do
+  let card := EVO.EVO_051_Y
+  let base := baseFor .chest
+  let (s, baseId) ← placeCard (fixture [base, card]) opponent .chest base
+  let (s, evoId) ← placeInHand s opponent card
+  let starting ← cast s attack
+  let defending ← runActions starting passBoth
+  let guarded ← runActions defending [other (.defendCard baseId), other .defendDone]
+  let window ← if (legalActions guarded).contains (other (.playCard evoId)) then some guarded
+    else runActions guarded [act .pass]
+  let announced ← runActions window [other (.playCard evoId)]
+  let passes := if (legalActions announced).contains (act .pass) then passBoth else passBoth.reverse
+  let equipped ← runActions announced passes
+  let link ← equipped.combat.bind CombatChain.activeLink?
+  let [newEvo] := equipped.zone (.player opponent .chest) | none
+  let finished ← resolveSingleTrigger equipped
+  return (finished.locate baseId).isNone && linkTotalDefense equipped link == 0 &&
+    (finished.cardDefOf? newEvo).any (·.id == card.id) &&
+    (underlyingEquipment finished opponent .chest).length == 1
+
+#guard transformDefendingBase == some true
+
+end FabTest.EvoEquippingSimulations

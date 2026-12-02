@@ -1243,6 +1243,36 @@ def moveManyObjs (s : GameState) (ids : List ObjId) (dst : Zone) (pos : Pos) (fd
     let (s2, es2) := moveManyObjs s1 rest dst pos fd
     (s2, es1 ++ es2)
 
+/-- Rule moves preserve structural well-formedness even before owner validity is established. -/
+theorem moveManyObjs_wf (dst : Zone) (pos : Pos) (fd : Bool) :
+    ∀ (ids : List ObjId) {s : GameState}, s.WF → (moveManyObjs s ids dst pos fd).1.WF
+  | [], _, hwf => hwf
+  | id :: rest, s, hwf => by
+    unfold moveManyObjs
+    have before : let first := match s.locate id with
+        | some origin =>
+          match applyRuleMove s id origin dst pos fd with
+          | some (next, _, events) => (next, events)
+          | none => (s, [])
+        | none => (s, [])
+        first.1.WF := by
+      cases s.locate id with
+      | none => exact hwf
+      | some origin =>
+        dsimp only
+        unfold applyRuleMove
+        cases hm : moveRuleObj s id dst pos fd with
+        | none =>
+          by_cases reveal : redirectedBanishmentReveals s id origin dst pos fd = true
+          · simp only [reveal, ite_true]
+            exact updateSingleObject_wf hwf id _
+          · simp only [reveal]
+            exact hwf
+        | some moved =>
+          obtain ⟨next, current⟩ := moved
+          exact moveObj_wf hwf hm
+    exact moveManyObjs_wf dst pos fd rest before
+
 /-- `moveManyObjs` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem moveManyObjs_inv (dst : Zone) (pos : Pos) (fd : Bool) :
     ∀ (ids : List ObjId) {s : GameState}, s.WF → s.OwnerOk →
@@ -2927,6 +2957,177 @@ def equipSlotZone (p : PlayerId) : EquipSlot → Zone
   | .arms => .player p .arms
   | .legs => .player p .legs
 
+/-- Physical sub-cards in their owners' rule-storage zones (CR 3.0.14). -/
+def physicalSubcards (s : GameState) : List ObjId :=
+  (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .subcards)
+
+/-- Sub-cards whose top-card ceased to exist are cleared with that top-card (CR 3.0.14e). -/
+def orphanedSubcards (s : GameState) : List ObjId :=
+  (physicalSubcards s).filter fun id =>
+    !(s.obj? id).any fun card => card.subCardOf.any fun host =>
+      (s.locate host).any fun zone => zone.isArena && !(match zone with
+        | .player _ .soul => true
+        | _ => false)
+
+/-- Clear each orphaned sub-card to its owner's graveyard or replacement destination. -/
+def clearOrphanedSubcards (s : GameState) : GameState × List Event :=
+  moveManyObjs s (orphanedSubcards s) (.player ⟨0⟩ .graveyard) .top false
+
+/-- The armor equipped to a slot may be defending on the combat chain (CR 7.3). -/
+def equippedArmor? (s : GameState) (player : PlayerId) (slot : EquipSlot) : Option ObjId :=
+  let zone := equipSlotZone player slot
+  (s.zone zone).head?.orElse fun _ =>
+    (s.combat.toList.flatMap (·.links)).findSome? fun link =>
+      link.defendingEquipmentOrigins.findSome? fun (id, origin) =>
+        if origin == zone && (s.zone .combatChain).contains id then some id else none
+
+/-- Physical sub-cards under the equipment currently at this slot. -/
+def underlyingEquipment (s : GameState) (player : PlayerId) (slot : EquipSlot) : List ObjId :=
+  match equippedArmor? s player slot with
+  | none => []
+  | some host => (physicalSubcards s).filter fun id => (s.obj? id).any (·.subCardOf == some host)
+
+/-- The new sub-card and the materials that were already under the previous permanent. -/
+def evoSubcardIds (s : GameState) (oldBase newBase : ObjId) : List ObjId :=
+  (physicalSubcards s).filter fun id => id == newBase || (s.obj? id).any (·.subCardOf == some oldBase)
+
+/-- Assign physical sub-cards to their new top-card in order (CR 3.0.14). -/
+def rehostSubcards (s : GameState) (cards : List ObjId) (host : ObjId) : GameState :=
+  cards.foldl (fun state id => updateSingleObject state id (fun card => { card with subCardOf := some host })) s
+
+/-- Rehosting changes only the physical sub-cards' top-card reference. -/
+theorem rehostSubcards_inv (cards : List ObjId) (host : ObjId) {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) :
+    let after := rehostSubcards s cards host
+    after.WF ∧ after.OwnerOk ∧ after.physIds = s.physIds ∧
+    after.config = s.config ∧ after.playRollback = s.playRollback := by
+  induction cards generalizing s with
+  | nil => exact ⟨hwf, hok, rfl, rfl, rfl⟩
+  | cons card cards ih =>
+    let attach (object : Object) : Object := { object with subCardOf := some host }
+    have ⟨hw, ho, hp, hc, hr⟩ := ih (updateSingleObject_wf hwf card attach)
+      (updateSingleObject_ownerOk hok card (f := attach) (fun _ => rfl))
+    have hp' := updateSingleObject_physIds s card (f := attach) (fun _ => rfl)
+    have fields := updateSingleObject_meta s card attach
+    exact ⟨hw, ho, hp.trans hp', hc.trans fields.1, hr.trans fields.2⟩
+
+/-- Rehosting does not change the turn, result, or tournament data. -/
+theorem rehostSubcards_ttr (s : GameState) (cards : List ObjId) (host : ObjId) :
+    let after := rehostSubcards s cards host
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  induction cards generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons card cards ih =>
+    let attach (object : Object) : Object := { object with subCardOf := some host }
+    have h := ih (updateSingleObject s card attach)
+    unfold rehostSubcards
+    simp only [List.foldl_cons]
+    unfold updateSingleObject at h ⊢
+    cases lookup : s.objects[card.n]? <;> simp only [lookup] at h ⊢ <;> exact h
+
+/-- Find the base and its original zone and owner at the time the Evo resolves. -/
+def eligibleEvoBase? (s : GameState) (player : PlayerId) (slot : EquipSlot) :
+    Option (ObjId × Zone × PlayerId) := do
+  let base ← equippedArmor? s player slot
+  let object ← s.obj? base
+  let chars ← s.characteristics base
+  if object.faceDown || !chars.types.contains .equipment || !chars.subtypes.contains .base ||
+      chars.controller != player then none else return (base, ← s.locate base, object.owner)
+
+/-- Transform the equipped Base into the Evo and put the Base and its materials under it (CR 8.5.36). -/
+def equipEvo (s : GameState) (player : PlayerId) (evo : ObjId) (slot : EquipSlot) :
+    Option (GameState × ObjId × List Event) :=
+  match s.locate evo, s.cardDefOf? evo, eligibleEvoBase? s player slot with
+  | some origin, some next, some (base, baseOrigin, owner) =>
+    if next.isEvoDeckEquipment && next.equipSlot? == some slot then
+      let subcards := Zone.player owner .subcards
+      let destination := equipSlotZone player slot
+      match moveObj s base subcards .top false with
+      | none => none
+      | some (transformed, newBase) =>
+        match moveObj transformed evo destination .top false with
+        | none => none
+        | some (equipped, newEvo) =>
+          let installed := updateSingleObject equipped newEvo (fun card => { card with controller := player })
+          some (rehostSubcards installed (evoSubcardIds installed base newBase) newEvo, newEvo,
+            [.moved base newBase baseOrigin subcards, .moved evo newEvo origin destination])
+    else none
+  | _, _, _ => none
+
+/-- Transforming a Base preserves physical identities and structural state invariants. -/
+theorem equipEvo_inv {s s' : GameState} {p : PlayerId} {evo newEvo : ObjId} {slot : EquipSlot}
+    {events : List Event} (hwf : s.WF) (hok : s.OwnerOk)
+    (h : equipEvo s p evo slot = some (s', newEvo, events)) :
+    s'.WF ∧ s'.OwnerOk ∧ s'.physIds.Perm s.physIds ∧
+    s'.config = s.config ∧ s'.playRollback = s.playRollback := by
+  unfold equipEvo at h
+  split at h
+  · rename_i origin next base baseOrigin owner hOrigin hCard hEligible
+    split at h
+    · dsimp only at h
+      split at h
+      · cases h
+      · rename_i transformed newBase hBase
+        try dsimp only at h
+        split at h
+        · cases h
+        · rename_i equipped newEvo hEvo
+          try dsimp only at h
+          simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl, rfl⟩ := h
+          let control (card : Object) : Object := { card with controller := p }
+          let installed := updateSingleObject equipped newEvo control
+          have wfBase := moveObj_wf hwf hBase
+          have wfEvo := moveObj_wf wfBase hEvo
+          have ownEvo := moveObj_ownerOk wfBase (moveObj_ownerOk hwf hok hBase) hEvo
+          have hChange := updateSingleObject_meta equipped newEvo control
+          have hIdentity := updateSingleObject_physIds equipped newEvo (f := control) (fun _ => rfl)
+          have hMetaBase := moveObj_config_rollback hBase
+          have hMetaEvo := moveObj_config_rollback hEvo
+          have ⟨hw, ho, hp, hc, hr⟩ := rehostSubcards_inv (evoSubcardIds installed base newBase) newEvo
+            (updateSingleObject_wf wfEvo newEvo control)
+            (updateSingleObject_ownerOk ownEvo newEvo (f := control) (fun _ => rfl))
+          refine ⟨hw, ho, ?_, hc.trans (hChange.1.trans (hMetaEvo.1.trans hMetaBase.1)),
+            hr.trans (hChange.2.trans (hMetaEvo.2.trans hMetaBase.2))⟩
+          rw [hp, hIdentity]
+          exact (moveObj_physIds wfBase hEvo).trans (moveObj_physIds hwf hBase)
+    · cases h
+  · cases h
+
+/-- Transforming a Base preserves turn, tournament, and result. -/
+theorem equipEvo_ttr {s s' : GameState} {p : PlayerId} {evo newEvo : ObjId} {slot : EquipSlot}
+    {events : List Event} (h : equipEvo s p evo slot = some (s', newEvo, events)) :
+    s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
+  unfold equipEvo at h
+  split at h
+  · rename_i origin next base baseOrigin owner hOrigin hCard hEligible
+    split at h
+    · dsimp only at h
+      split at h
+      · cases h
+      · rename_i transformed newBase hBase
+        try dsimp only at h
+        split at h
+        · cases h
+        · rename_i equipped newEvo hEvo
+          try dsimp only at h
+          simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl, rfl⟩ := h
+          let control (card : Object) : Object := { card with controller := p }
+          let installed := updateSingleObject equipped newEvo control
+          have hControl : installed.turn = equipped.turn ∧ installed.tournament = equipped.tournament ∧
+              installed.result = equipped.result := by
+            unfold installed updateSingleObject
+            cases equipped.objects[newEvo.n]? <;> exact ⟨rfl, rfl, rfl⟩
+          have hBase := moveObj_ttr_core hBase
+          have hEvo := moveObj_ttr_core hEvo
+          have hMaterial := rehostSubcards_ttr installed (evoSubcardIds installed base newBase) newEvo
+          exact ⟨hMaterial.1.trans (hControl.1.trans (hEvo.1.trans hBase.1)),
+            hMaterial.2.1.trans (hControl.2.1.trans (hEvo.2.1.trans hBase.2.1)),
+            hMaterial.2.2.trans (hControl.2.2.trans (hEvo.2.2.trans hBase.2.2))⟩
+    · cases h
+  · cases h
+
 /-- Whether a weapon zone currently holds a two-handed weapon (CR 3.16). -/
 def GameState.hasTwoHandedEquipped (s : GameState) (p : PlayerId) : Bool :=
   (s.zone (.player p .weapon)).any fun wid =>
@@ -4111,6 +4312,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [only] => [Frame.run ctrl src false env [only]]
       | _ => [.chooseModal ctrl src false env (.nop :: options)]
     (s, [], follow)
+  | .equipEvo slot =>
+    match equipEvo s ctrl src slot with
+    | none => (s, [], [])
+    | some (equipped, _, events) => (equipped, events, [])
   | .equipSelfFromGraveyard =>
     match returningEquipmentZone? s ctrl src with
     | none => (s, [], [])
@@ -5930,6 +6135,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         have hperm : (updateSingleObject s id hurt).physIds.Perm s.physIds := by rw [hp]
         exact ⟨GameState.WF.congr hw rfl rfl rfl rfl, GameState.OwnerOk.congr ho rfl rfl,
           hperm, hm.1, hm.2⟩
+  | equipEvo slot =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · rename_i equipped id events he
+      exact equipEvo_inv hwf hok he
   | equipSelfFromGraveyard =>
     simp only [execPrim]
     split
@@ -6733,7 +6945,7 @@ private theorem performTokenTransformation_ttr {s s' : GameState} {player : Play
           created.2.1.trans (removed.2.1.trans hAdd.2.1),
           created.2.2.trans (removed.2.2.trans hAdd.2.2)⟩
 
-set_option maxHeartbeats 350000 in
+set_option maxHeartbeats 450000 in
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -6896,6 +7108,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       · exact ⟨rfl, rfl, id⟩
       · unfold updateSingleObject
         split <;> exact ⟨rfl, rfl, id⟩
+  | equipEvo slot =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · rename_i equipped id events he
+      have h := equipEvo_ttr he
+      exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
   | equipSelfFromGraveyard =>
     simp only [execPrim]
     split

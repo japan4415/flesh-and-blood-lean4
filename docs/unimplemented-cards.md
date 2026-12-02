@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,462 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,451 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -411,18 +411,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_035_Y` | EVO035 | Evo Engine Room | `todo` |
 | `EVO_036_Y` | EVO036 | Evo Smoothbore | `todo` |
 | `EVO_037_Y` | EVO037 | Evo Thruster | `todo` |
-| `EVO_042_R` | EVO042 | Evo Sentry Base Head | `todo` |
-| `EVO_043_R` | EVO043 | Evo Sentry Base Chest | `todo` |
-| `EVO_044_R` | EVO044 | Evo Sentry Base Arms | `todo` |
-| `EVO_045_R` | EVO045 | Evo Sentry Base Legs | `todo` |
 | `EVO_046_Y` | EVO046 | Evo Data Mine | `todo` |
 | `EVO_047_Y` | EVO047 | Evo Battery Pack | `todo` |
 | `EVO_048_Y` | EVO048 | Evo Cogspitter | `todo` |
 | `EVO_049_Y` | EVO049 | Evo Charging Rods | `todo` |
-| `EVO_050_Y` | EVO050 | Evo Zoom Call | `todo` |
-| `EVO_051_Y` | EVO051 | Evo Buzz Hive | `todo` |
-| `EVO_052_Y` | EVO052 | Evo Whizz Bang | `todo` |
-| `EVO_053_Y` | EVO053 | Evo Zip Line | `todo` |
 | `EVO_057_R` | EVO057 | Demolition Protocol | `todo` |
 | `EVO_058_Y` | EVO058 | Pulsewave Protocol | `todo` |
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |
@@ -612,8 +604,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_226_B` | MST226 | Visit the Golden Anvil | `todo` |
 | `MST_227_B` | MST227 | Supercell | `todo` |
 | `MST_228_B` | MST228 | Evo Recall | `todo` |
-| `MST_229_B` | MST229 | Evo Heartdrive | `todo` |
-| `MST_230_B` | MST230 | Evo Shortcircuit | `todo` |
 | `MST_231_B` | MST231 | Evo Speedslip | `todo` |
 | `MST_232` | MST232 | Longdraw Half-glove | `todo` |
 | `MST_233_R` | MST233 | Murky Water | `todo` |
@@ -1443,7 +1433,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_233_B` | OMN233 | Razor Ring | `todo` |
 | `OMN_234_B` | OMN234 | Stun Star | `todo` |
 | `OMN_235_R` | OMN235 | Gear Turner | `todo` |
-| `OMN_236_B` | OMN236 | Arcbane Grasp | `todo` |
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |

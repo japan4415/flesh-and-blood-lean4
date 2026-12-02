@@ -276,12 +276,16 @@ def CardDef.equipSlot? (c : CardDef) : Option EquipSlot :=
   else
     none
 
+/-- Action and Instant Evo Equipment start in a deck and can be played as cards (CR 1.3.2c). -/
+def CardDef.isEvoDeckEquipment (c : CardDef) : Bool :=
+  c.isEquipment && c.front.hasSubtype .evo && (c.front.hasType .action || c.front.hasType .instant)
+
 /-- Whether a card is an arena-card (Hero, Weapon, Equipment, Demi-Hero, Companion, Token, or
 Macro) rather than a deck-card (CR 1.3.2, 4.1.4). -/
 def CardDef.isArenaCard (c : CardDef) : Bool :=
   c.front.hasType .hero ||
   c.front.hasType .weapon ||
-  c.front.hasType .equipment ||
+  (c.front.hasType .equipment && !c.isEvoDeckEquipment) ||
   c.front.hasType .demiHero ||
   c.front.hasType .companion ||
   c.front.hasType .token ||

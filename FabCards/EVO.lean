@@ -865,8 +865,51 @@ def EVO_073_B : CardDef :=
         body := .prim (.preventEquipmentDefense none) }]
     with status := .full }
 
+/-- Evo Sentry Base Head transforms the equipped Base. -/
+def EVO_042_R : CardDef :=
+  { WTR.draftCard EVO_042_R_meta [] (some { body := .prim (.equipEvo .head) }) with status := .full }
+
+/-- Evo Sentry Base Chest transforms the equipped Base. -/
+def EVO_043_R : CardDef :=
+  { WTR.draftCard EVO_043_R_meta [] (some { body := .prim (.equipEvo .chest) }) with status := .full }
+
+/-- Evo Sentry Base Arms transforms the equipped Base. -/
+def EVO_044_R : CardDef :=
+  { WTR.draftCard EVO_044_R_meta [] (some { body := .prim (.equipEvo .arms) }) with status := .full }
+
+/-- Evo Sentry Base Legs transforms the equipped Base. -/
+def EVO_045_R : CardDef :=
+  { WTR.draftCard EVO_045_R_meta [] (some { body := .prim (.equipEvo .legs) }) with status := .full }
+
+/-- Evo Zoom Call can turn a hand card into a draw once equipped. -/
+def EVO_050_Y : CardDef :=
+  { WTR.draftCard EVO_050_Y_meta [.triggered .onEquipped false none none {
+    body := .banishChosen .controller .hand true .any (.prim (.draw .controller (.const 1))) .nop
+    }] (some { body := .prim (.equipEvo .head) }) with status := .full }
+
+/-- Evo Buzz Hive generates one resource when equipped. -/
+def EVO_051_Y : CardDef :=
+  { WTR.draftCard EVO_051_Y_meta [
+    .triggered .onEquipped false none none { body := .prim (.gainResource .controller (.const 1)) }
+    ] (some { body := .prim (.equipEvo .chest) }) with status := .full }
+
+/-- Evo Whizz Bang may strengthen an attack when equipped. -/
+def EVO_052_Y : CardDef :=
+  { WTR.draftCard EVO_052_Y_meta [.triggered .onEquipped false none none {
+    targets := [{ kind := .attackOnChainOrQueue, minCount := 0 }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink
+    }] (some { body := .prim (.equipEvo .arms) }) with status := .full }
+
+/-- Evo Zip Line may grant Go Again to an attack when equipped. -/
+def EVO_053_Y : CardDef :=
+  { WTR.draftCard EVO_053_Y_meta [.triggered .onEquipped false none none {
+    targets := [{ kind := .attackOnChainOrQueue, minCount := 0 }]
+    body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink
+    }] (some { body := .prim (.equipEvo .legs) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_042_R, EVO_043_R, EVO_044_R, EVO_045_R, EVO_050_Y, EVO_051_Y, EVO_052_Y, EVO_053_Y,
   EVO_073_B,
   EVO_074_R, EVO_247,
   EVO_237_Y,

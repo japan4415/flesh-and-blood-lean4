@@ -506,8 +506,22 @@ def MST_201_Y : CardDef := { gravekeeping MST_201_Y_meta with status := .full }
 /-- Gravekeeping, blue. -/
 def MST_202_B : CardDef := { gravekeeping MST_202_B_meta with status := .full }
 
+/-- Evo Heartdrive discounts the next attack action card played this turn. -/
+def MST_229_B : CardDef :=
+  { WTR.draftCard MST_229_B_meta [.triggered .onEquipped false none none {
+    body := .grant (.nextCardCosts .attackAction 1) (.modifyCost (-1)) .thisTurn
+    }] (some { body := .prim (.equipEvo .chest) }) with status := .full }
+
+/-- Evo Shortcircuit deals one damage to a living target when equipped. -/
+def MST_230_B : CardDef :=
+  { WTR.draftCard MST_230_B_meta [.triggered .onEquipped false none none {
+    targets := [{ kind := .livingCard false }]
+    body := .prim (.dealDamageToLiving .generic (.slot 0) (.const 1))
+    }] (some { body := .prim (.equipEvo .arms) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  MST_229_B, MST_230_B,
   MST_200_R, MST_201_Y, MST_202_B,
   MST_091_B,
 

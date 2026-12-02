@@ -552,10 +552,11 @@ private theorem processGameStateWithDeaths_ttr (s : GameState) :
     let next := processGameStateWithDeaths s
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   unfold processGameStateWithDeaths
-  let settled := gspRun s
-  have fields := gspRun_turn_tournament s
-  have result : settled.result = none → s.result = none := gspRun_result_none
-  exact ⟨fields.1, fields.2, result⟩
+  let cleared := (clearOrphanedSubcards s).1
+  have move := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) s
+  have fields := gspRun_turn_tournament cleared
+  exact ⟨fields.1.trans move.1, fields.2.trans move.2.1,
+    fun empty => move.2.2.symm.trans (gspRun_result_none empty)⟩
 
 set_option maxHeartbeats 800000 in
 private theorem timeLimitBounded_processGameStateWithDeaths {deadline : Nat} {s s1 : GameState}
@@ -1116,13 +1117,17 @@ private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : 
   let todo := resolveAttackPowerTest s src todo
   let ran := interpRunStep s ctrl src fromArsenal env todo rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-  let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+  let cleared := clearOrphanedSubcards ran.1
+  let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
+  let queued := queueRuleEventTriggers cleared.1 events (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
   have hi := interpRunStep_ttr s ctrl src fromArsenal env todo rest
-  have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest)
+  have hc := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards ran.1) ran.1
+  have hq := queueRuleEventTriggers_fields cleared.1 events (resolvingActionOrActivation s rest)
     (some s) (some (ctrl, src)) actionDraw
-  exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
-    (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
+  exact timeLimitBounded_of_eq (s' := queued) hb
+    (hq.1.trans (hc.1.trans hi.1)) (hq.2.1.trans (hc.2.1.trans hi.2.1))
+    (fun hr => hi.2.2 (hc.2.2.symm.trans (hq.2.2.symm.trans hr)))
 
 set_option maxHeartbeats 8500000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
