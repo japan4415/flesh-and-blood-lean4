@@ -73,6 +73,22 @@ def EVR_015_Y : CardDef := { badBeats EVR_015_Y_meta 5 with status := .full }
 /-- Blue Bad Beats. -/
 def EVR_016_B : CardDef := { badBeats EVR_016_B_meta 6 with status := .full }
 
+/-- Pulverize reduces the next turn's first attack by the hero it hits. -/
+def EVR_021_R : CardDef :=
+  { WTR.draftCard EVR_021_R_meta [
+    .triggered .onHitHero false none none {
+      body := .grant (.firstAttackNextTurn .defendingHero) (.addPower (.const (-4))) .untilEndOfNextTurn } ]
+    with status := .full }
+
+/-- Thunder Quake, red, uses the standard hidden Heave ability. -/
+def EVR_024_R : CardDef := { EVR_024_R_meta with status := .full }
+
+/-- Thunder Quake, yellow. -/
+def EVR_025_Y : CardDef := { EVR_025_Y_meta with status := .full }
+
+/-- Thunder Quake, blue. -/
+def EVR_026_B : CardDef := { EVR_026_B_meta with status := .full }
+
 /-- Red Macho Grande uses the standard Dominate rule. -/
 def EVR_027_R : CardDef := { EVR_027_R_meta with status := .full }
 
@@ -461,7 +477,8 @@ def overrides : List CardDef :=
   EVR_091_R, EVR_092_Y, EVR_093_B,
   EVR_100_R, EVR_101_Y, EVR_102_B,
   EVR_000_B, EVR_003_B, EVR_004_R, EVR_008_R, EVR_009_Y, EVR_010_B, EVR_011_R, EVR_012_Y, EVR_013_B,
-   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_018, EVR_027_R, EVR_028_Y, EVR_029_B,
+   EVR_014_R, EVR_015_Y, EVR_016_B, EVR_018, EVR_021_R, EVR_024_R, EVR_025_Y, EVR_026_B,
+   EVR_027_R, EVR_028_Y, EVR_029_B,
    EVR_030_R, EVR_031_Y, EVR_032_B, EVR_044_R, EVR_045_Y, EVR_046_B, EVR_155, EVR_195]
 
 /-- Logical cards first printed in Everfest. -/

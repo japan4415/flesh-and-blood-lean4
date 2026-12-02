@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,094 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,084 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -21,12 +21,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
 | `EVR_019` | EVR019 | Valda Brightaxe | `todo` |
 | `EVR_020` | EVR020 | Earthlore Bounty | `todo` |
-| `EVR_021_R` | EVR021 | Pulverize | `todo` |
 | `EVR_022_B` | EVR022 | Imposing Visage | `todo` |
 | `EVR_023_B` | EVR023 | Nerves of Steel | `todo` |
-| `EVR_024_R` | EVR024 | Thunder Quake | `todo` |
-| `EVR_025_Y` | EVR025 | Thunder Quake | `todo` |
-| `EVR_026_B` | EVR026 | Thunder Quake | `todo` |
 | `EVR_033_R` | EVR033 | Steadfast | `todo` |
 | `EVR_034_Y` | EVR034 | Steadfast | `todo` |
 | `EVR_035_B` | EVR035 | Steadfast | `todo` |
@@ -1583,12 +1579,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_079_R` | MPG079 | Grind Them Down | `todo` |
 | `MPG_080_Y` | MPG080 | Grind Them Down | `todo` |
 | `MPG_081_B` | MPG081 | Grind Them Down | `todo` |
-| `MPG_082_R` | MPG082 | Rubble Raiser | `todo` |
-| `MPG_083_Y` | MPG083 | Rubble Raiser | `todo` |
-| `MPG_084_B` | MPG084 | Rubble Raiser | `todo` |
-| `MPG_091_R` | MPG091 | Overswing | `todo` |
-| `MPG_092_Y` | MPG092 | Overswing | `todo` |
-| `MPG_093_B` | MPG093 | Overswing | `todo` |
 | `MPG_103_R` | MPG103 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_104_Y` | MPG104 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_105_B` | MPG105 | Geyser of Seismic Stirrings | `todo` |

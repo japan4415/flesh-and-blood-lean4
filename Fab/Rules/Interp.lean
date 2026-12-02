@@ -3782,6 +3782,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .loadEmptyArsenals =>
     let loaded := loadEmptyArsenals s (allPlayers s.playerCount)
     (loaded.1, loaded.2, [])
+  | .heaveToArsenal surge count =>
+    let hand := Zone.player ctrl .hand
+    let arsenal := Zone.player ctrl .arsenal
+    if !(s.zone hand).contains src || !s.hasArsenalSpace ctrl then (s, [], []) else
+    match moveObj s src arsenal .top false with
+    | none => (s, [], [])
+    | some (loaded, id) =>
+      (loaded, [.moved src id hand arsenal], [.run ctrl id false env [.prim (.createToken .controller surge count)]])
   | .cycleArsenal pref subtype keyword selected =>
     let player := evalPlayerRef s ctrl pref
     let arsenal := Zone.player player .arsenal
@@ -4924,6 +4932,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putCardIntoSoul _ _ _ => exact moveManyObjs_inv _ _ _ _ hwf hok
   | loadEmptyArsenals => exact loadEmptyArsenals_inv (allPlayers s.playerCount) hwf hok
+  | heaveToArsenal _ _ =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · cases hm : moveObj s src (.player ctrl .arsenal) .top false with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some _ =>
+        have hmeta := moveObj_config_rollback hm
+        exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, hmeta.1, hmeta.2⟩
   | cycleArsenal pref subtype _ _ =>
     unfold execPrim
     dsimp only
@@ -5644,6 +5662,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | loadEmptyArsenals =>
     obtain ⟨turn, tournament, result⟩ := loadEmptyArsenals_ttr (allPlayers s.playerCount) s
     exact ⟨turn, tournament, fun h => result ▸ h⟩
+  | heaveToArsenal _ _ =>
+    unfold execPrim
+    dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · cases hm : moveObj s src (.player ctrl .arsenal) .top false with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some _ =>
+        obtain ⟨turn, tournament, result⟩ := moveObj_ttr_core hm
+        exact ⟨turn, tournament, fun h => result ▸ h⟩
   | cycleArsenal pref subtype _ _ =>
     unfold execPrim
     dsimp only
@@ -6596,6 +6624,13 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       { payer := evalPlayerRef s ctrl pref, controller := ctrl, source := src,
         fromArsenal, env, amount, otherwise := .nop, whenPaid }
     ({ s with pending := .chooseEffectPayment payment :: .run ctrl src fromArsenal env more :: rest }, [])
+  | .heave amount surge :: more =>
+    let next := .run ctrl src fromArsenal env more :: rest
+    let ready := (s.zone (.player ctrl .hand)).contains src && s.hasArsenalSpace ctrl
+    let payment : EffectResourcePayment :=
+      { payer := ctrl, controller := ctrl, source := src, fromArsenal, env, amount, otherwise := .nop
+        whenPaid := .prim (.heaveToArsenal surge amount), reservedHandCard := some src }
+    ({ s with pending := (if ready then .chooseEffectPayment payment :: next else next) }, [])
 
 /-- **L4** (`WF` preservation for `interpRunStep`): stepping any `Effect` preserves `WF`. -/
 theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -6611,7 +6646,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -6654,7 +6689,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -6698,7 +6733,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact List.Perm.refl _
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -6744,7 +6779,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact ⟨rfl, rfl⟩
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref

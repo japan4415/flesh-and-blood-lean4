@@ -75,6 +75,29 @@ def MPG_077_Y : CardDef := { flattenTheField MPG_077_Y_meta with status := .full
 /-- Flatten the Field, blue. -/
 def MPG_078_B : CardDef := { flattenTheField MPG_078_B_meta with status := .full }
 
+/-- Rubble Raiser, red, uses the standard hidden Heave ability. -/
+def MPG_082_R : CardDef := { MPG_082_R_meta with status := .full }
+
+/-- Rubble Raiser, yellow. -/
+def MPG_083_Y : CardDef := { MPG_083_Y_meta with status := .full }
+
+/-- Rubble Raiser, blue. -/
+def MPG_084_B : CardDef := { MPG_084_B_meta with status := .full }
+
+/-- Strengthen the next Guardian attack action card in addition to the printed Heave. -/
+def overswing (base : CardDef) (amount : Int) : CardDef :=
+  let attack : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .guardian] }
+  WTR.draftCard base [] (some { body := .grant (.nextCardPlayed attack) (.addPower (.const amount)) .thisTurn })
+
+/-- Overswing, red. -/
+def MPG_091_R : CardDef := { overswing MPG_091_R_meta 3 with status := .full }
+
+/-- Overswing, yellow. -/
+def MPG_092_Y : CardDef := { overswing MPG_092_Y_meta 2 with status := .full }
+
+/-- Overswing, blue. -/
+def MPG_093_B : CardDef := { overswing MPG_093_B_meta 1 with status := .full }
+
 /-- Solid Ground costs one fewer resource per Seismic Surge currently controlled. -/
 def MPG_019_B : CardDef :=
   { WTR.draftCard MPG_019_B_meta [
@@ -94,6 +117,7 @@ def mpgCards : List CardDef :=
   MPG_007,
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B,
+  MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,
   MPG_012,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base

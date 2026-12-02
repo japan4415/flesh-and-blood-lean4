@@ -682,6 +682,8 @@ inductive Prim where
   | putHandOnTop (p : PlayerRef) (count : NumExpr)
   /-- Each living hero with an empty arsenal puts their top deck card there face down. -/
   | loadEmptyArsenals
+  /-- Place a paid Heave source face up in arsenal, then create the specified tokens. -/
+  | heaveToArsenal (surge : CardId) (count : Nat)
   /-- Put a card from player `p`'s arsenal on the bottom of its owner's deck (Disable). -/
   | putArsenalOnDeckBottom (p : PlayerRef)
   /-- Put an arsenal card on the bottom of the deck, then put the new top card face up
@@ -1024,6 +1026,8 @@ inductive Effect where
   | unlessPayResources (payer : PlayerRef) (cost : Nat) (otherwise : Effect)
   /-- The player may pay generic resources to resolve the following instruction. -/
   | mayPayResources (payer : PlayerRef) (cost : Nat) (whenPaid : Effect)
+  /-- Resolve the optional paired resource and arsenal payment for a hidden Heave trigger. -/
+  | heave (cost : Nat) (surge : CardId)
   /-- Generate a delayed effect for one or every later Contract completion this turn. -/
   | onContractCompletedThisTurn (once : Bool) (body : Effect)
 deriving DecidableEq, Repr

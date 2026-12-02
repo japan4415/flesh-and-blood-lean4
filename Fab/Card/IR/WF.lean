@@ -198,7 +198,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .searchDeck p _ _ _ _ _ _ price maximum =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
-  | .loadEmptyArsenals => true
+  | .loadEmptyArsenals | .heaveToArsenal _ _ => true
   | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtOwnDeckTop => true
   | .lookAtHand player => player.wfBool numSlots
@@ -287,6 +287,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .custom id _ => !id.val.isEmpty
   | .unlessPayResources payer _ body | .mayPayResources payer _ body =>
     payer.wfBool numSlots && body.wfBool numSlots env hasX
+  | .heave _ _ => true
 
 /-- Static well-formedness check for `EffectList`. -/
 def EffectList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : EffectList → Bool

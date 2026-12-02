@@ -1054,7 +1054,17 @@ def potentialResourceEnergy (s : GameState) (p : PlayerId) (reserved : Option Ob
 
 /-- Whether this answer is affordable in the pool or by pitching. -/
 def canAnswerEffectPayment (s : GameState) (payment : EffectResourcePayment) (accept : Bool) : Bool :=
-  !accept || decide (payment.amount ≤ potentialResourceEnergy s payment.payer)
+  !accept || decide (payment.amount ≤ potentialResourceEnergy s payment.payer payment.reservedHandCard)
+
+/-- A resolving effect may reserve a card for another part of its payment. -/
+def canPitchForEffect (s : GameState) (p : PlayerId) (id : ObjId) (rest : List Frame) : Bool :=
+  canPitchCard s p id && match rest with
+    | .payEffectResources payment :: _ => payment.reservedHandCard != some id
+    | _ => true
+
+/-- Hand cards that can still be pitched for a resolving payment or for prevention. -/
+def effectPitchableCards (s : GameState) (p : PlayerId) (rest : List Frame) : List ObjId :=
+  (s.zone (.player p .hand)).filter (fun id => canPitchForEffect s p id rest)
 
 /-- Bound the offered X choices by the energy available to pay the printed cost (CR 5.1.3a). -/
 def printedXLimit (s : GameState) (p : PlayerId) (card : CardDef)
@@ -1382,7 +1392,7 @@ def payEffectResources (s : GameState) (payment : EffectResourcePayment) (rest :
       else .run payment.controller payment.source payment.fromArsenal payment.env [payment.whenPaid] :: rest
     { paid with pending := next }
   | none =>
-    if canPitchForCost s payment.payer cost then
+    if canPitchForCost s payment.payer cost payment.reservedHandCard then
       { s with pending := .choosePreventionPitch payment.payer :: .payEffectResources payment :: rest }
     else { s with pending := payment.onDecline :: rest }
 
@@ -4481,6 +4491,13 @@ def EffectList.bindChosenBanishFace (face : Option CardFace) : EffectList → Ef
 
 end
 
+/-- Read the cost printed on a hand card's hidden Heave ability (CR 8.3.18). -/
+def heaveCost? (s : GameState) (id : ObjId) : Option Nat :=
+  (s.objectFace? id).bind fun face =>
+    face.keywords.findSome? fun
+      | .heave amount => some amount
+      | _ => none
+
 /-- Finish a deck selection after moving its objects and applying any entry counter. -/
 def finishShuffleSelection (s entered : GameState) (events : List Event) (p : PlayerId)
     (selected : List ObjId) (drawSame : Bool) (search : Option DeckSearchChoice)
@@ -4488,6 +4505,14 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let deck := Zone.player p .deck
   let revealed := if search.any (·.reveal) then selected.reverse.filterMap (fun id =>
     (s.cardDefOf? id).map (fun card => Event.revealed p id card.id)) else []
+  let heaves := if search.any (·.declareHeave) then selected.reverse.filterMap fun id => do
+      let amount ← heaveCost? s id
+      let card ← s.cardDefOf? id
+      let trigger : PendingTrigger :=
+        { id := 0, source := id, sourceLki := captureLki s id p, controller := p
+          effect := .heave amount ⟨"WTR_075"⟩ }
+      some ((trigger, false), Event.madePublic p id card.id)
+    else []
   let putOnTop := search.any (·.putOnTopAfterShuffle)
   let placeOnTop := if putOnTop then selected.head?.toList.map (fun id =>
       Frame.run p id false [] [.prim (.putChosenDeckCardOnTop (.seated p) id)])
@@ -4633,9 +4658,10 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
-  let recorded := revealed ++ events ++ movedToBanished.map (fun (owner, id) =>
+  let recorded := revealed ++ heaves.map Prod.snd ++ events ++ movedToBanished.map (fun (owner, id) =>
     .banished owner id false credit)
-  (queueRuleEventTriggers finished recorded (resolvingActionOrActivation s rest) (before := some s), recorded)
+  let queued := queueCardTriggers finished (heaves.map Prod.fst)
+  (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest) (before := some s), recorded)
 
 /-- Resolve a confirmed search or shuffle selection, then schedule shuffle and draw (CR 8.5.19, 8.5.20b). -/
 def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
@@ -5419,7 +5445,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         stackPendingTrigger s p trig none none (id :: selected).reverse rem rest
     else none
   | .choosePreventionPitch p :: rest, .player q, .pitchCard id =>
-    if p = q ∧ canPitchCard s p id = true then
+    if p = q ∧ canPitchForEffect s p id rest = true then
       match pitchOne s p id with
       | none => none
       | some (s1, pitched, es) =>
@@ -5510,13 +5536,21 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
       abilityIdx := 0
       effect := trigger.effect : PendingTrigger }
   let pendingTriggers := queued.pendingTriggers ++ delayed
-  let triggerFrames := if pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
+  let candidates := if phaseState.hasArsenalSpace tp then
+      (phaseState.zone (.player tp .hand)).filter (fun id => (heaveCost? phaseState id).isSome)
+    else []
+  let heaves : List Frame := if candidates.isEmpty then [] else
+    let choice : DeckSearchChoice :=
+      { destination := .player tp .arsenal, reveal := false, mayFail := true, shuffleAfter := false
+        searchesDeck := false, declareHeave := true }
+    [.chooseShuffleCards tp candidates.length candidates [] false (some choice)]
+  let triggerFrames := if pendingTriggers.isEmpty && heaves.isEmpty then [] else [.flushTriggers, .resolveStack]
   { phaseState with
     nextTimestamp := queued.nextTimestamp
     triggeredThisTurn := queued.triggeredThisTurn
     delayedTriggers := selected.2
     pendingTriggers := pendingTriggers
-    pending := triggerFrames ++ [.endPhaseArsenal tp] ++
+    pending := heaves ++ triggerFrames ++ [.endPhaseArsenal tp] ++
       s.turnOrder.map Frame.returnPitch ++ [.endTurnCleanup tp] ++ rest }
 
 /-- Settle a declared play-cost selection, preserving the distinction between additional and alternative costs. -/
