@@ -4658,7 +4658,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [one] => [.run ctrl src false env [one]]
       | _ => [.chooseModal ctrl src false env options none]
     (s, [], frames)
-  | .createTokenForAttackDamage _ _ | .gainLifeForAttackDamage _ | .banishTopDeckForAttackDamage =>
+  | .attackHitReward (.damageAnotherAlly hit) =>
+    let damage := hit.toList.flatMap fun (player, previous, amount) =>
+      (permanentDestructionChoices s player { subtypes := [.ally] }).filterMap fun id =>
+        if previous == some id || (livingPermanent? s id).isNone then none
+        else some (Effect.prim (.dealDamageToLiving .generic (.declared id) (.const (Int.ofNat amount))))
+    (s, [], if damage.isEmpty then [] else [.chooseModal ctrl src false env (damage ++ [.nop])])
+  | .attackHitReward (.destroyEquipmentWithDefenseCounter player) =>
+    let owner := evalPlayerRef s ctrl player
+    let candidates := (arenaEquipment s).filterMap fun id =>
+      if (s.characteristics id).any (·.controller == owner) &&
+          (s.obj? id).any (fun obj => 0 < obj.counterCount .minusOneDefense) then
+        some (Effect.prim (.destroy (.declared id)))
+      else none
+    let next := match candidates with
+      | [] => []
+      | [only] => [Frame.run ctrl src false env [only]]
+      | _ => [Frame.chooseModal ctrl src false env candidates]
+    (s, [], next)
+  | .attackHitReward _ =>
     (s, [], [])
   | .banishTopDeckForEachHero count =>
     let players := (rotateTurnOrderFrom s.turnOrder ctrl).filter fun player => decide (0 < s.lifeOf player)
@@ -6235,12 +6253,14 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src _ hwf hok
   | finishDraw request =>
     exact finishDrawEffect_inv ctrl src request hwf hok
-  | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
+  | attackHitReward reward =>
+    cases reward <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
+  | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroySelfAtEndPhase | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -7253,12 +7273,14 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | finishDraw request =>
     have h := finishDrawEffect_ttr s ctrl src request
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | attackHitReward reward =>
+    cases reward <;> exact ⟨rfl, rfl, id⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
-  | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _ | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
+  | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ =>
     exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected =>

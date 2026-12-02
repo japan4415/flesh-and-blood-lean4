@@ -258,6 +258,7 @@ import FabTest.DaggerDefenseDebuffs
 import FabTest.DynastyWeaponsAndTarpit
 import FabTest.GuardianOffhandEffects
 import FabTest.AimRestrictions
+import FabTest.AttackHitRewards
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

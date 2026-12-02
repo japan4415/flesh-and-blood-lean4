@@ -1024,11 +1024,29 @@ def DYN_193 : CardDef :=
         .prim (.lookAtDeckTop .controller .lookThenMayBottom),
         .prim (.createToken .controller DYN_244.id 1) ] } ] with status := .full }
 
+/-- Buckle boosts the next Guardian attack and gives it a hero-hit reward. -/
+def DYN_028_B : CardDef :=
+  let scope := ModScope.nextAttack { supertypes := [.class_ .guardian] }
+  { WTR.draftCard DYN_028_B_meta [] (some { body := .seqL [
+      .grant scope (.addPower (.const 1)) .thisTurn,
+      .grant scope (.grantKeyword .dominate) .thisTurn,
+      .grant scope (.grantTrigger .onHitHero none
+        (.prim (.attackHitReward (.destroyEquipmentWithDefenseCounter .defendingHero)))) .thisTurn ] })
+    with status := .full }
+
+/-- Cleave boosts the next axe attack and may repeat its hit damage to another ally. -/
+def DYN_071_R : CardDef :=
+  let scope := ModScope.nextAttack { CardFilter.weaponAttack with subtypes := [.axe] }
+  { WTR.draftCard DYN_071_R_meta [] (some { body := .seqL [
+      .grant scope (.addPower (.const 4)) .thisTurn,
+      .grant scope (.grantTrigger .onHit none (.prim (.attackHitReward (.damageAnotherAlly none)))) .thisTurn ] })
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
-  DYN_045, DYN_067, DYN_068,
+  DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
