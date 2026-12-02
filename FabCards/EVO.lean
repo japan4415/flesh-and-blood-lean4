@@ -396,8 +396,31 @@ def EVO_062_Y : CardDef := { heavyArtillery EVO_062_Y_meta with status := .full 
 /-- Heavy Artillery, blue. -/
 def EVO_063_B : CardDef := { heavyArtillery EVO_063_B_meta with status := .full }
 
+/-- Add one power for each equipment on this attack's link. -/
+def powerPerEquipmentDefender (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.addPowerPerEquipmentDefender 1)]
+
+/-- Fender Bender, red. -/
+def EVO_210_R : CardDef := { powerPerEquipmentDefender EVO_210_R_meta with status := .full }
+
+/-- Fender Bender, yellow. -/
+def EVO_211_Y : CardDef := { powerPerEquipmentDefender EVO_211_Y_meta with status := .full }
+
+/-- Fender Bender, blue. -/
+def EVO_212_B : CardDef := { powerPerEquipmentDefender EVO_212_B_meta with status := .full }
+
+/-- Panel Beater, red. -/
+def EVO_213_R : CardDef := { powerPerEquipmentDefender EVO_213_R_meta with status := .full }
+
+/-- Panel Beater, yellow. -/
+def EVO_214_Y : CardDef := { powerPerEquipmentDefender EVO_214_Y_meta with status := .full }
+
+/-- Panel Beater, blue. -/
+def EVO_215_B : CardDef := { powerPerEquipmentDefender EVO_215_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_210_R, EVO_211_Y, EVO_212_B, EVO_213_R, EVO_214_Y, EVO_215_B,
   EVO_153_R, EVO_238_B,
   EVO_060_B, EVO_061_R, EVO_062_Y, EVO_063_B, EVO_068_Y,
 

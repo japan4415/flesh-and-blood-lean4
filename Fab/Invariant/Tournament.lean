@@ -480,7 +480,7 @@ theorem closeCombatChainStep_ttr (s : GameState) :
     (closeCombatChainStep s).1.tournament = s.tournament ∧
     (closeCombatChainStep s).1.result = s.result := by
   unfold closeCombatChainStep
-  exact closeChainList_turn_tournament_result s (s.zone .combatChain)
+  exact closeChainList_turn_tournament_result s (combatCloseOrder s)
 
 /-- Helper: `applyPhantasmClose` preserves `turn`, `tournament`, and `result`. -/
 theorem applyPhantasmClose_ttr (s : GameState) :
@@ -1100,9 +1100,7 @@ private theorem finishCombatClose_ttr (s : GameState) (rest : List Frame) :
     (finishCombatClose s rest).1.turn = s.turn ∧
     (finishCombatClose s rest).1.tournament = s.tournament ∧
     ((finishCombatClose s rest).1.result = none → s.result = none) := by
-  have hc : (closeCombatChainStep s).1.turn = s.turn ∧ (closeCombatChainStep s).1.tournament = s.tournament ∧
-      (closeCombatChainStep s).1.result = s.result :=
-    closeChainList_turn_tournament_result s (s.zone .combatChain)
+  have hc := closeCombatChainStep_ttr s
   unfold finishCombatClose
   generalize closeCombatChainStep s = outcome at hc ⊢
   rcases outcome with ⟨closed, events⟩

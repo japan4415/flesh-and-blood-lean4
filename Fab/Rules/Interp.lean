@@ -3286,8 +3286,9 @@ def frozenAllyTargets (s : GameState) (source : ObjId) (ref : ObjRef) : List Obj
 
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
-    (announced : Bool := false) : Bool :=
-  (s.obj? id).any (fun obj => !obj.faceDown && obj.kind.isCard) &&
+    (announced : Bool := false) (includeTokens : Bool := false) : Bool :=
+  (s.obj? id).any (fun obj => !obj.faceDown &&
+      (if includeTokens then obj.kind.cardId?.isSome else obj.kind.isCard)) &&
     match s.objectFace? id, s.characteristics id with
     | some face, some live =>
       let effective := { face with

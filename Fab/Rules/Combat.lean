@@ -69,6 +69,10 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
           match ability with
           | .static_ none scope (.addPowerPerNonEquipmentDefender delta) =>
             if scope.isSelf then total + adjust (delta * Int.ofNat defenders) else total
+          | .static_ none scope (.addPowerPerEquipmentDefender delta) =>
+            let armor := attack.defending.countP fun id =>
+              (s.zone .combatChain).contains id && (s.characteristics id).any (·.types.contains .equipment)
+            if scope.isSelf then total + adjust (delta * Int.ofNat armor) else total
           | .static_ none scope (.addPowerPerDefenderWithPower minimum delta) =>
             let qualifying := attack.defending.countP fun defender =>
               (s.zone .combatChain).contains defender &&
@@ -1223,11 +1227,17 @@ def closeChainList (s : GameState) : List ObjId → GameState × List Event
     let (s2, es2) := closeChainList s1 rest
     (s2, es1 ++ es2)
 
+/-- Settle defending equipment before clearing the attacks that can modify its defense (CR 7.7). -/
+def combatCloseOrder (s : GameState) : List ObjId :=
+  let (equipment, others) := (s.zone .combatChain).partition fun id =>
+    (s.cardDefOf? id).any CardDef.isEquipment
+  equipment ++ others
+
 /-- Complete Close Step (CR 7.7): wear/return equipment and weapons, send non-equipment cards to
 owner's graveyard, remove attack-proxies, expire chain-scoped continuous effects, and clear
 `s.combat := none`. -/
 def closeCombatChainStep (s : GameState) : GameState × List Event :=
-  let (s1, es) := closeChainList s (s.zone .combatChain)
+  let (s1, es) := closeChainList s (combatCloseOrder s)
   let s2 := (s1.expireEffects .thisChainLink).expireEffects .thisCombatChain
   ({ s2 with combat := none, boostsOnChain := [] }, es)
 
@@ -1406,8 +1416,8 @@ theorem closeCombatChainStep_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) 
     (closeCombatChainStep s).1.config = s.config ∧
     (closeCombatChainStep s).1.playRollback = s.playRollback := by
   unfold closeCombatChainStep
-  have hinv := closeChainList_inv (s.zone .combatChain) hwf hok
-  cases hcl : closeChainList s (s.zone .combatChain) with
+  have hinv := closeChainList_inv (combatCloseOrder s) hwf hok
+  cases hcl : closeChainList s (combatCloseOrder s) with
   | mk s1 es =>
     rw [hcl] at hinv
     obtain ⟨hwf1, hok1, hp1, hc1, hr1⟩ := hinv

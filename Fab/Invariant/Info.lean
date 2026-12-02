@@ -597,7 +597,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     funext defending participating source inArsenal
     have hobj : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
     unfold GameState.arenaCombatSourceEffects
-    rw [hobj, (h.cardDef_face source).1, h.activeEffects]
+    rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl]
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -937,9 +937,9 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
     unfold cardPlayLivingChoices
     simp only [h.livingCardChoices_eq]
-  have hmatching (filter : CardFilter) (identifier : ObjId) (announced : Bool) :
-      matchesPublicCombatCard s1 filter identifier announced =
-        matchesPublicCombatCard s2 filter identifier announced := by
+  have hmatching (filter : CardFilter) (identifier : ObjId) (announced includeTokens : Bool) :
+      matchesPublicCombatCard s1 filter identifier announced includeTokens =
+        matchesPublicCombatCard s2 filter identifier announced includeTokens := by
     simp only [matchesPublicCombatCard, GameState.obj?, h.objects, (h.cardDef_face identifier).2,
       h.characteristics_eq identifier, announcedFace, h.declaredCardX]
   have hchoices : combatCardTargetCandidates s1 = combatCardTargetCandidates s2 := by

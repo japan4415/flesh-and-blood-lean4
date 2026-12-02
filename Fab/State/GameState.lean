@@ -1160,6 +1160,11 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if inArsenal then none else some (fun player => (.matchingCard player filter, .addDefense bonus))
       | .static_ none (.allMatching .controller filter) (.addDefenseWhileDefending bonus) =>
         if !inArsenal && defending then some (fun player => (.matchingCard player filter, .addDefense bonus)) else none
+      | .static_ (some .sourceAttacking) (.matchingDefenders filter) (.addDefense (.const delta)) =>
+        if !inArsenal && defending && (s.zone .combatChain).contains source &&
+            s.combat.any (fun chain => chain.links.any (·.attack == some source)) then
+          some (fun _ => (.matchingAllCards filter, .addDefense delta))
+        else none
       | .static_ none .self_ (.modifyOpposingCombatPower filter delta) =>
         if !inArsenal && participating then
           some (fun player => (.matchingOpposingCards player filter,

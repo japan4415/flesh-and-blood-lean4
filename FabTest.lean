@@ -145,6 +145,7 @@ public import FabTest.RevealedHandSimulations
 public import FabTest.UprFreezeSimulations
 public import FabTest.SeaWateryGraveSimulations
 public import FabTest.DaggerGravekeepingOverpowerSimulations
+public import FabTest.DefendingEquipmentSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations
