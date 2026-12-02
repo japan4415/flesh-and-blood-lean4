@@ -124,6 +124,7 @@ public import FabTest.EvrHandRevealSimulations
 public import FabTest.EvrReactionEquipmentSimulations
 public import FabTest.EvrArcaneRewardSimulations
 public import FabTest.IyslanderSimulations
+public import FabTest.SourceBoundShieldSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

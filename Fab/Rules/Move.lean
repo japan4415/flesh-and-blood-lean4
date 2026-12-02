@@ -151,6 +151,11 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
                 objects := (s.objects.erase id.n).insert id'.n o',
                 nextId := s.nextId + 1,
                 nextTimestamp := s.nextTimestamp + 1,
+                activeReplacements := if src == .stack && dst.isArena && !o.faceDown && !faceDown then
+                  s.activeReplacements.map (fun effect =>
+                    if effect.onlyDamageSource == some id then { effect with onlyDamageSource := some id' }
+                    else effect)
+                  else s.activeReplacements,
                 cardsEnteredBanishedThisTurn := banishedThisTurn
                 banishedSixPowerThisTurn := sixPowerThisTurn
                 cardsEnteredSoulThisTurn := soulThisTurn
@@ -276,6 +281,7 @@ def SameMeta (s s' : GameState) : Prop :=
       nextTimestamp := s.nextTimestamp
       pools := s.pools
       heroLife := s.heroLife
+      activeReplacements := s.activeReplacements
       cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
       banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
       cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
@@ -294,7 +300,8 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
   have := congrArg (fun x : GameState =>
     ({ x with
          objects := s.objects, zones := s.zones, nextId := s.nextId,
-         nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife,
+         nextTimestamp := s.nextTimestamp, pools := s.pools, heroLife := s.heroLife
+         activeReplacements := s.activeReplacements
          cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
          banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
          cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn

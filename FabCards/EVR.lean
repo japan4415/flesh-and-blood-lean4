@@ -923,9 +923,23 @@ def iyslander (base : CardDef) : CardDef :=
 /-- The young Iyslander from Everfest. -/
 def EVR_120 : CardDef := { iyslander EVR_120_meta with status := .full }
 
+/-- Steadfast wards off damage from one chosen source for the rest of the turn. -/
+def steadfast (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.shieldDamageFromChosenSource .controller amount) })
+
+/-- Steadfast, red. -/
+def EVR_033_R : CardDef := { steadfast EVR_033_R_meta 6 with status := .full }
+
+/-- Steadfast, yellow. -/
+def EVR_034_Y : CardDef := { steadfast EVR_034_Y_meta 5 with status := .full }
+
+/-- Steadfast, blue. -/
+def EVR_035_B : CardDef := { steadfast EVR_035_B_meta 4 with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_033_R, EVR_034_Y, EVR_035_B,
   EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
   EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
   EVR_053, EVR_122_B, EVR_178_B,

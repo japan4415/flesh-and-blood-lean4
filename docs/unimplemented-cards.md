@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,999 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,993 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -15,9 +15,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `EVR_017` | EVR017 | Bravo, Star of the Show | `todo` |
 | `EVR_023_B` | EVR023 | Nerves of Steel | `todo` |
-| `EVR_033_R` | EVR033 | Steadfast | `todo` |
-| `EVR_034_Y` | EVR034 | Steadfast | `todo` |
-| `EVR_035_B` | EVR035 | Steadfast | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
 | `EVR_085` | EVR085 | Genis Wotchuneed | `todo` |
@@ -173,9 +170,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_200_R` | UPR200 | Strategic Planning | `todo` |
 | `UPR_201_Y` | UPR201 | Strategic Planning | `todo` |
 | `UPR_202_B` | UPR202 | Strategic Planning | `todo` |
-| `UPR_221_R` | UPR221 | Oasis Respite | `todo` |
-| `UPR_222_Y` | UPR222 | Oasis Respite | `todo` |
-| `UPR_223_B` | UPR223 | Oasis Respite | `todo` |
 | `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 
 ## DYN

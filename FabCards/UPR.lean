@@ -433,10 +433,26 @@ def UPR_165 : CardDef :=
 /-- The adult Iyslander from Uprising. -/
 def UPR_102 : CardDef := { FabCards.EVR.iyslander UPR_102_meta with status := .full }
 
+/-- Oasis Respite shields a chosen hero and can offer them life when they are alone at the lowest total. -/
+def oasisRespite (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .prim (.shieldDamageFromChosenSource (.ownerOfSlot 0) amount true) })
+
+/-- Oasis Respite, red. -/
+def UPR_221_R : CardDef := { oasisRespite UPR_221_R_meta 4 with status := .full }
+
+/-- Oasis Respite, yellow. -/
+def UPR_222_Y : CardDef := { oasisRespite UPR_222_Y_meta 3 with status := .full }
+
+/-- Oasis Respite, blue. -/
+def UPR_223_B : CardDef := { oasisRespite UPR_223_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
   UPR_102,
+  UPR_221_R, UPR_222_Y, UPR_223_B,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,

@@ -1886,6 +1886,12 @@ theorem settleDamage_ttr (s : GameState) (p : PlayerId) (kind : DamageKind) (dam
       obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr [dagger] recorded
       exact ⟨ht'.trans ht, htn'.trans htn, fun empty => hr (hr'.symm.trans empty)⟩
 
+/-- An attack or an ability deals damage through the public card that is its source (CR 1.2.4). -/
+def damageSourceCardId (s : GameState) (id : ObjId) : ObjId :=
+  match (s.obj? id).map Object.kind with
+  | some (.attackProxy source _) | some (.layer source _ _ _) => source
+  | _ => id
+
 /-- Mandatory printed prevention from public permanents controlled by the affected player. -/
 def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind := .physical)
     (origin : Option (PlayerId × ObjId) := none) : List ReplacementEffect :=
@@ -1916,8 +1922,11 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               if runeChants.isEmpty then none else some (source, .permanentPrevent runeChants)
             | _ => none
       | none => []
+  let damageSource := origin.map fun (_, id) => damageSourceCardId s id
+  let applicable := s.activeReplacements.filter fun effect =>
+    effect.onlyDamageSource.all (fun id => some id == damageSource)
   let active := withMatchingDamageReplacements s kind origin
-    (s.activeReplacements ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
+    (applicable ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
   active ++ shields.zipIdx.map fun ((source, action), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
@@ -3328,6 +3337,11 @@ private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (so
     · exact drawEffectCards_ttr s request.recipient request.count
     · exact ⟨rfl, rfl, rfl⟩
 
+/-- Cards and macros in public arena and stack zones may be chosen as damage sources (CR 1.2.4). -/
+def publicDamageSources (s : GameState) : List ObjId :=
+  (((activationArenaZones s).flatMap s.zone) ++ s.zone .stack ++ s.zone .combatChain).eraseDups.filter fun id =>
+    (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome)
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4669,6 +4683,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | none => (s, revealed, [])
       else
         (s, revealed, [])
+  | .shieldDamageFromChosenSource recipient amount offerLife selected =>
+    let player := evalPlayerRef s ctrl recipient
+    let sources := publicDamageSources s
+    match selected with
+    | none =>
+      let choice : DeckSearchChoice :=
+        { destination := .stack, reveal := false, mayFail := false, shuffleAfter := false,
+          searchesDeck := false, sourceShield := some (src, player, amount, offerLife) }
+      (s, [], if sources.isEmpty then [] else [.chooseShuffleCards ctrl 1 sources [] false (some choice)])
+    | some source =>
+      if !sources.contains source || amount == 0 then (s, [], []) else
+      let protection : ReplacementEffect :=
+        { id := s.nextTimestamp, source := src, controller := player, stage := .prevention,
+          action := .shieldPrevent amount, onlyDamageSource := some source }
+      let low := s.turnOrder.all fun other =>
+        other == player || decide (s.lifeOf other ≤ 0) || decide (s.lifeOf player < s.lifeOf other)
+      let choices : List Effect := [.prim (.gainLife (.seated player) (.const 1)), .nop]
+      let next := if offerLife && low then [.chooseModal ctrl src false env choices (some player)] else []
+      ({ s with activeReplacements := s.activeReplacements ++ [protection], nextTimestamp := s.nextTimestamp + 1 },
+        [], next)
   | .preventNextDamage pref n _ _ | .preventDamageOnce pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -5533,6 +5567,13 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
               hload.1.trans hmeta.1, hload.2.trans hmeta.2⟩
           · exact ⟨movedWF, movedOwner, movedPhys, hmeta.1, hmeta.2⟩
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | shieldDamageFromChosenSource _ _ _ choice =>
+    cases choice <;> unfold execPrim <;> dsimp only
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+          List.Perm.refl _, rfl, rfl⟩
   | preventNextDamage pref n _ _ | preventDamageOnce pref n =>
     unfold execPrim; dsimp only
     split
@@ -6243,6 +6284,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             · exact fun hr => h.2.2 ▸ hr
           · exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
       · exact ⟨rfl, rfl, id⟩
+  | shieldDamageFromChosenSource _ _ _ choice =>
+    cases choice <;> unfold execPrim <;> dsimp only
+    · exact ⟨rfl, rfl, id⟩
+    · split <;> exact ⟨rfl, rfl, id⟩
   | preventNextDamage _ _ _ _ | preventDamageOnce _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | charge pref =>

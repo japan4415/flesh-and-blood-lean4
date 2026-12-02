@@ -342,6 +342,8 @@ structure DeckSearchChoice where
   drawOnSelection : Nat := 0
   /-- Controller and source of a draw triggered by this selection. -/
   drawSource : Option (PlayerId × ObjId) := none
+  /-- Controller and parameters of a shield that still needs its damage source. -/
+  sourceShield : Option (ObjId × PlayerId × Nat × Bool) := none
   /-- Complete a public reveal after the specified number of hand cards is chosen. -/
   revealHandChoice : Option (Nat × PlayerId × ObjId × HandRevealFollowUp) := none
   /-- Recipient of a selection's draw when it differs from the chooser. -/
@@ -400,7 +402,7 @@ deriving DecidableEq, Repr
 
 /-- These selections leave the chosen objects in their current zones. -/
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
-  choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome ||
+  choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
     match choice.bottomSelection with
