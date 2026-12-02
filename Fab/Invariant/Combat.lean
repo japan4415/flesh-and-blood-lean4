@@ -260,31 +260,23 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
   simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
     replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
 
-set_option maxHeartbeats 1000000 in
-/-- **I12a + I17**: stepping a `.gameStateProcess` frame always reaches a GSP fixed point
-(`gspStep s' = none`). -/
-theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es : List Event}
-    (hwf : s.WF)
-    (hp : s.pending = .gameStateProcess :: rest)
-    (hm : microStep s = some (s', es)) :
-    gspStep s' = none := by
-  unfold microStep at hm
-  rw [hp] at hm
-  simp only [Option.some.injEq, Prod.mk.injEq] at hm
-  obtain ⟨rfl, -⟩ := hm
-  let cleared := clearOrphanedSubcards s
-  have hClear : cleared.1.WF :=
-    moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf
-  have hfp := gspRun_fixed_point hClear
-  unfold processGameStateWithDeaths
-  generalize gspRun cleared.1 = t at hfp ⊢
-  let deaths := queueCardTriggers t (allyDeathTriggers s t ++ cleared.2.flatMap (graveyardEntryTriggers t))
-  let queued := queueCombatStateTriggers deaths
+set_option maxHeartbeats 1600000 in
+private theorem gameStateProcess_bookkeeping_fixedPoint (before t : GameState)
+    (events : List Event) (rest : List Frame) (hfp : gspStep t = none) :
+    let deaths := queueCardTriggers t (allyDeathTriggers before t ++ events.flatMap (graveyardEntryTriggers t))
+    let queued := queueCombatStateTriggers deaths
+    let flush := if before.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
+    let pending := if t.result.isSome then [] else flush ++ rest
+    gspStep { t with
+      combat := queued.combat
+      pendingTriggers := queued.pendingTriggers
+      triggeredThisTurn := queued.triggeredThisTurn
+      nextTimestamp := queued.nextTimestamp
+      pending } = none := by
+  intro deaths queued flush pending
   let mirage := (t.combat.map (mirageDefenders deaths)).getD []
   let active := (t.combat.map (defendedThresholdTriggers deaths)).getD []
   let thresholds := active.map (fun candidate => (candidate.1.source, candidate.1.abilityIdx))
-  let flush := if s.pendingTriggers.length < queued.pendingTriggers.length then [Frame.flushTriggers] else []
-  let pending := if t.result.isSome then [] else flush ++ rest
   let ready : GameState := { t with
     combat := t.combat.map (fun (chain : CombatChain) => { chain with mirageDefenders := mirage, defendedThresholds := thresholds })
     pendingTriggers := queued.pendingTriggers
@@ -375,6 +367,44 @@ theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es 
             cases hm : moveRuleObj ready id (.player o.owner .graveyard) .top false with
             | none => rfl
             | some _ => rw [hm] at hm_eq; simp at hm_eq
+
+attribute [local irreducible] gspRun clearOrphanedSubcards processGameStateWithDeaths
+
+set_option maxHeartbeats 2000000 in
+/-- **I12a + I17**: stepping a `.gameStateProcess` frame always reaches a GSP fixed point
+(`gspStep s' = none`). -/
+theorem gameStateProcess_fixed_point {s s' : GameState} {rest : List Frame} {es : List Event}
+    (hwf : s.WF)
+    (hp : s.pending = .gameStateProcess :: rest)
+    (hm : microStep s = some (s', es)) :
+    gspStep s' = none := by
+  unfold microStep at hm
+  rw [hp] at hm
+  let processed := processGameStateWithDeaths s
+  let flush := if s.pendingTriggers.length < processed.pendingTriggers.length then [Frame.flushTriggers] else []
+  let final : GameState := { processed with pending := if processed.result.isSome then [] else flush ++ rest }
+  have hfinal : final = s' := congrArg Prod.fst (Option.some.inj hm)
+  rw [← hfinal]
+  let cleared := clearOrphanedSubcards s
+  have hClear : cleared.1.WF := by
+    unfold cleared clearOrphanedSubcards
+    exact moveManyObjs_wf (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards s) hwf
+  let settled := gspRun cleared.1
+  let deaths := queueCardTriggers settled (allyDeathTriggers s settled ++ cleared.2.flatMap (graveyardEntryTriggers settled))
+  let queued := queueCombatStateTriggers deaths
+  have hprocessed : processed = { settled with
+    combat := queued.combat
+    pendingTriggers := queued.pendingTriggers
+    triggeredThisTurn := queued.triggeredThisTurn
+    nextTimestamp := queued.nextTimestamp } := by
+    unfold processed processGameStateWithDeaths
+    rfl
+  have hFixed : gspStep settled = none := gspRun_fixed_point (s := cleared.1) hClear
+  dsimp only [final, flush]
+  rw [hprocessed]
+  exact gameStateProcess_bookkeeping_fixedPoint s settled cleared.2 rest hFixed
+
+attribute [local semireducible] gspRun clearOrphanedSubcards processGameStateWithDeaths
 
 /-- **I5** (Progress on `defendPick`): the defender can either declare a defender or finish. -/
 theorem progress_defendPick {s : GameState} {defender : PlayerId} {rest : List Frame}
