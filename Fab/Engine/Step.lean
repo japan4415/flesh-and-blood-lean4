@@ -111,7 +111,7 @@ def legalFrameActions (s : GameState) : List Action :=
     [⟨.player p, .pickGraveyardCost none⟩, ⟨.player p, .cancelPlay⟩] ++
       candidates.map fun id => ⟨.player p, .pickGraveyardCost (some id)⟩
   | .chooseHandCardCost p _ _ _ cost :: _ =>
-    (((s.zone (.player p .hand)).filter (canPickHandCostCard s p cost)).map fun id =>
+    (((s.zone (.player p cost.zoneKind)).filter (canPickHandCostCard s p cost)).map fun id =>
       ⟨.player p, .pickHandCostCard id⟩) ++ [⟨.player p, .cancelPlay⟩]
   | .chooseMay ctrl _ _ _ _ _ :: _ =>
     [⟨.player ctrl, .pickMay true⟩, ⟨.player ctrl, .pickMay false⟩]

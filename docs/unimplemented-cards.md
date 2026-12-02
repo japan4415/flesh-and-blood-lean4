@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,129 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,127 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -32,8 +32,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_066_B` | ELE066 | Force of Nature | `todo` |
 | `ELE_093_B` | ELE093 | Exposed to the Elements | `todo` |
 | `ELE_113_Y` | ELE113 | Pulse of Candlehold | `todo` |
-| `ELE_115` | ELE115 | Crown of Seeds | `todo` |
-| `ELE_118_B` | ELE118 | Tome of Harvests | `todo` |
 | `ELE_147_B` | ELE147 | Blizzard | `todo` |
 | `ELE_174` | ELE174 | Mark of Lightning | `todo` |
 | `ELE_213` | ELE213 | New Horizon | `todo` |

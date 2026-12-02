@@ -276,6 +276,8 @@ inductive ExtraCost where
   | discardChoice (f : CardFilter) (n : Nat)
   /-- Put a card from hand on the bottom of deck (Enlightened Strike). -/
   | putHandCardOnDeckBottom
+  /-- Put a card from arsenal on the bottom of the deck, optionally requiring a face-down card. -/
+  | putArsenalCardOnDeckBottom (faceDownOnly : Bool := false)
   /-- Put a chosen hand card on top of the deck as a play cost. -/
   | putHandCardOnDeckTop
   /-- Banish one card selected from the payer's hand face down (CR 3.3, 5.2.2b). -/

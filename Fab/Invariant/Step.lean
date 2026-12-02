@@ -292,7 +292,7 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
       exact created.trans (queueRuleEventTriggers_preserves created.wf created.ownerOk created.rollbackOk costEvents
         (before := some s))
   · split at h
-    · rename_i p id _
+    · rename_i _ p id _
       split at h
       · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
         cases h
@@ -304,6 +304,11 @@ private theorem payActivationSourceCosts_preserves {s paid : GameState}
         have hperm : (updateSingleObject s id expose).physIds.Perm s.physIds := by rw [hp]
         exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hm.1 hm.2 hperm, hperm, hm.1⟩
       · cases h
+    · split at h
+      · cases h
+      · obtain ⟨⟨next, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+        cases h
+        exact moveObj_preserves hwf hok hrb hm
     · split at h
       · rename_i p _
         let movedFromHand := payHandSource s p payment.source payment.banishHandSource
@@ -766,7 +771,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
     unfold paySelectedHandCardCost at h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  | putOnDeck position =>
+  | putOnDeck position arsenalCost =>
     unfold paySelectedHandCardCost at h
     cases hm : moveObj s id (.player p .deck) position false with
     | none => simp [hm] at h
@@ -775,7 +780,7 @@ private theorem selectedHandCardCost_preserves {s s' : GameState} {p : PlayerId}
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
       have movedOk := moveObj_preserves hwf hok hrb hm
-      let paid := recordTopDeckAdditionalCost moved p layerId
+      let paid := recordTopDeckAdditionalCost moved p layerId arsenalCost
       have recorded : StepPreserves moved paid :=
         sameBoard_preserves movedOk.wf movedOk.ownerOk movedOk.rollbackOk rfl rfl rfl rfl rfl
       exact movedOk.trans (recorded.trans
@@ -2481,7 +2486,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
           cases choice <;> simp <;> grind
     | chooseHandCardCost p _ _ _ cost =>
       have hmem (id : ObjId) (hcan : canPickHandCostCard s p cost id = true) :
-          id ∈ s.zone (.player p .hand) := by
+          id ∈ s.zone (.player p cost.zoneKind) := by
         simp only [canPickHandCostCard, Bool.and_eq_true, List.contains_iff_mem] at hcan
         exact hcan.1
       cases actor with
@@ -3088,17 +3093,21 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           cases cost with
           | reserveForActivation _ => rfl
           | banish _ => dsimp only; split <;> rfl
-          | putOnDeck position =>
+          | putOnDeck position arsenalCost =>
             dsimp only
+            let origin := (HandCardCost.putOnDeck position arsenalCost).zoneKind
             have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
             have hm : (moveObj s id (.player q .deck) position false).isSome = true := by
-              apply moveObj_isSome hwf (Zone.valid_player hq .hand) hmem
+              apply moveObj_isSome hwf (Zone.valid_player hq origin) hmem
               intro o ho
-              have hown : o.owner = q := hok.owner q .hand rfl id hmem o ho
+              have hnona : origin.isArena = false := by cases arsenalCost <;> rfl
+              have hown : o.owner = q := hok.owner q origin hnona id hmem o ho
               have hnorm : Zone.normalize o.owner (.player q .deck) = .player q .deck := by
                 simp [Zone.normalize, ZoneKind.isArena, hown]
               rw [hnorm]
-              exact ⟨Zone.valid_player hq .deck, by intro heq; cases heq⟩
+              exact ⟨Zone.valid_player hq .deck, by
+                intro heq
+                cases arsenalCost <;> simp [origin, HandCardCost.zoneKind] at heq⟩
             cases heq : moveObj s id (.player q .deck) position false with
             | none => simp [heq] at hm
             | some pair => cases pair; rfl

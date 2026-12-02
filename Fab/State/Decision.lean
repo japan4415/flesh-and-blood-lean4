@@ -151,10 +151,10 @@ structure Action where
   kind : ActionKind
 deriving DecidableEq, Repr
 
-/-- Additional cost paid by choosing a card in hand (CR 5.1.9). -/
+/-- Additional cost paid by choosing a card in hand or arsenal (CR 5.1.9). -/
 inductive HandCardCost where
-  /-- Place the chosen card on the bottom of the deck. -/
-  | putOnDeck (position : Pos)
+  /-- Place the chosen card in the deck at the given position. -/
+  | putOnDeck (position : Pos) (fromArsenal : Bool := false)
   /-- Reserve a card to put at the bottom of its owner's deck during activation payment. -/
   | reserveForActivation (assets : AssetCost)
   /-- Put the chosen card into the hero's soul by charging. -/
@@ -166,6 +166,11 @@ inductive HandCardCost where
   /-- Reveal the chosen card and keep it in hand. -/
   | reveal (filter : CardFilter)
 deriving DecidableEq, Repr
+
+/-- The player's private zone that provides this play cost. -/
+def HandCardCost.zoneKind : HandCardCost → ZoneKind
+  | .putOnDeck _ true => .arsenal
+  | _ => .hand
 
 /-- Stages of selecting one viewed deck card and ordering those left for the bottom. -/
 inductive DeckBottomSelection where

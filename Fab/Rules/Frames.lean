@@ -615,6 +615,13 @@ def hasPermanentPlayCost (s : GameState) (p : PlayerId) (card : CardDef) : Bool 
   (singlePermanentPlayCost? card).all fun (filter, count) =>
     decide (count ≤ (permanentDestructionChoices s p filter).length)
 
+/-- A required arsenal cost is only payable with an arsenal card other than the announced card. -/
+def hasArsenalBottomPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) : Bool :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .putArsenalCardOnDeckBottom false, optional := false, cond := none }], .. } =>
+    (s.zone (.player p .arsenal)).any (· != id)
+  | _ => true
+
 /-- Whether player `p` may announce playing card `id` from an allowed zone while holding priority
 (CR 5.1.1, 4.3, 3.2.2, 7.1, 7.4, 7.6).
 - Instants: playable anytime on priority.
@@ -669,7 +676,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c || !hasPermanentPlayCost s p c ||
-          !canReserveRandomBanishCost s p id c ||
+          !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedResponse ||
@@ -3019,6 +3026,8 @@ def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
     match (s.cardDefOf? layerId).bind (·.front.playEffect) with
     | some { extraCosts := [{ cost := .putHandCardOnDeckBottom, optional := false, cond := none }], .. } =>
       some (.putOnDeck .bottom)
+    | some { extraCosts := [{ cost := .putArsenalCardOnDeckBottom false, optional := false, cond := none }], .. } =>
+      some (.putOnDeck .bottom true)
     | some { extraCosts := [{ cost := .revealHandCard f, optional := false, cond := none }], .. } =>
       some (.reveal f)
     | _ => (s.cardDefOf? layerId).bind singleDiscardPlayCost? |>.map HandCardCost.discard
@@ -3028,11 +3037,11 @@ def revealCostCard? (s : GameState) (id : ObjId) (filter : CardFilter) : Option 
   let face ← s.objectFace? id
   if cardFaceMatches filter face then (s.cardDefOf? id).map (·.id) else none
 
-/-- A cost card must be in the payer's current hand (CR 5.1.9). -/
+/-- A cost card must be in the payer's corresponding private zone (CR 5.1.9). -/
 def canPickHandCostCard (s : GameState) (p : PlayerId) (cost : HandCardCost) (id : ObjId) : Bool :=
-  (s.zone (.player p .hand)).contains id &&
+  (s.zone (.player p cost.zoneKind)).contains id &&
     match cost with
-    | .putOnDeck _ | .charge => true
+    | .putOnDeck _ _ | .charge => true
     | .reserveForActivation assets => (s.poolOf p).canPay assets || canPitchForCost s p assets (some id)
     | .reveal filter | .discard filter | .banish filter => (revealCostCard? s id filter).isSome
 
@@ -3779,6 +3788,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | _ => none
     let turnArsenalFaceUp := extra == [{ cost := .turnArsenalFaceUp }]
     let arsenalCard := if turnArsenalFaceUp then target.filter (canTurnArsenalCardFaceUp s p) else none
+    let bottomArsenal := extra == [{ cost := .putArsenalCardOnDeckBottom true }]
+    let bottomCard := if bottomArsenal then target.filter (canTurnArsenalCardFaceUp s p) else none
+    let usesArsenalCost := turnArsenalFaceUp || bottomArsenal
     let canRemove := removeCounters.any fun (kind, n) => decide (n ≤ obj.counterCount kind)
     let surcharge := activationPermanentSurcharge s p extra
     let disease : CardFilter := { subtypes := [.disease] }
@@ -3797,7 +3809,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         (once && s.activatedThisTurn.contains (source, index)) ||
         !tap.all (canPayTapCost s p) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
-          destroy || canRemove || addCounters.isSome || arsenalCard.isSome ||
+          destroy || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome || createToken.isSome) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
         effect.body == .prim .weaponAttack ||
@@ -3810,7 +3822,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let (body, declared, graveyard) ←
       match activationFlickTargets? effect with
       | some specs => do
-        if turnArsenalFaceUp then none else
+        if usesArsenalCost then none else
         let (body, declared) ← activationFlickResolution? s p specs target secondTarget
         some (body, declared, [])
       | none =>
@@ -3818,19 +3830,19 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         | some (first, second) => do
           let a ← target
           let b ← secondTarget
-          if !turnArsenalFaceUp && a != b && matchesActivationGraveyardTarget s p first a &&
+          if !usesArsenalCost && a != b && matchesActivationGraveyardTarget s p first a &&
               matchesActivationGraveyardTarget s p second b then
             some (.nop, none, [(first, a), (second, b)])
           else none
         | none => do
           if secondTarget.isSome then none else
-          let (body, declared) ← activationResolution? s p effect (if turnArsenalFaceUp then none else target)
+          let (body, declared) ← activationResolution? s p effect (if usesArsenalCost then none else target)
           some (body, declared, [])
     let cost := { cost with resources := cost.resources + surcharge.getD 0 }
-    some (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
+    some (speed, once, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
       discardHandCost, banishSoulCost))
-  let (speed, once, cost, destroy, removeCounters, arsenalCard, goAgain, body, declared, graveyard,
+  let (speed, once, cost, destroy, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
     discardHandCost, banishSoulCost) := terms
   let isAction := speed == .action
@@ -3847,6 +3859,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let payment : ActivationPayment :=
       { source, index, origin, owner := obj.owner, destroySource := destroy, oncePerTurn := once,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
+        bottomFaceDownArsenal := bottomCard.map (p, ·)
         isAttackReaction := speed == .attackReaction
         isDefenseReaction := speed == .defenseReaction
         tapTarget := tap.map (p, ·), banishHandSource := banishHand, destroyPermanents
@@ -3861,7 +3874,8 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
     (printedAndGrantedActivations s source).zipIdx.flatMap fun (ability, index) =>
       match ability with
       | .activated _ _ _ extra _ _ effect =>
-        if extra.any (fun entry => entry.cost == .turnArsenalFaceUp) then
+        if extra.any (fun entry => entry.cost == .turnArsenalFaceUp ||
+            entry.cost == .putArsenalCardOnDeckBottom true) then
           (s.zone (.player p .arsenal)).map (fun id => (source, index, some id, none))
         else if effect.targets.isEmpty then [(source, index, none, none)]
         else if (activationFlickTargets? effect).isSome then
@@ -3909,14 +3923,19 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
       let events := List.replicate created (.tokenCreated controller controller token)
       some (queueRuleEventTriggers paid events (before := some s), events)
   else
-  match payment.turnArsenalFaceUp with
-  | some (p, id) =>
+  match payment.turnArsenalFaceUp, payment.bottomFaceDownArsenal with
+  | some (p, id), _ =>
     if canTurnArsenalCardFaceUp s p id then
       let card ← s.cardDefOf? id
       let paid := updateSingleObject s id (fun obj => { obj with faceDown := false })
       some (paid, [.revealed p id card.id])
     else none
-  | none =>
+  | none, some (p, id) =>
+    if !canTurnArsenalCardFaceUp s p id then none else
+    let deck := Zone.player p .deck
+    let (paid, moved) ← moveObj s id deck .bottom true
+    some (paid, [.moved id moved (.player p .arsenal) deck])
+  | none, none =>
     match payment.origin with
     | .player p .hand =>
       let (paid, events) := payHandSource s p payment.source payment.banishHandSource
@@ -4512,14 +4531,15 @@ def recordBeatChestPayment (before after : GameState) (payer : PlayerId) (layerI
   { after with beatenChestThisTurn := if completed then insertUnique payer after.beatenChestThisTurn
       else after.beatenChestThisTurn }
 
-/-- Record the optional cost after its hand card reaches the deck. -/
-def recordTopDeckAdditionalCost (s : GameState) (p : PlayerId) (layerId : ObjId) : GameState :=
+/-- Record the required arsenal or optional hand cost after its card reaches the deck. -/
+def recordTopDeckAdditionalCost (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (arsenalCost : Bool := false) : GameState :=
   let info := s.layerMeta.getD layerId.n { controller := p }
-  { s with layerMeta := if info.payTopDeckAdditionalCost then
+  { s with layerMeta := if arsenalCost || info.payTopDeckAdditionalCost then
       s.layerMeta.insert layerId.n { info with additionalCostPaid := true }
     else s.layerMeta }
 
-/-- Resolve a hand-card payment after verifying the selected card is eligible. -/
+/-- Resolve a private card payment after verifying the selected card is eligible. -/
 def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     (fromArsenal : Bool) (modeIdx : Option Nat) (cost : HandCardCost) (rest : List Frame) :
     Option (GameState × List Event) :=
@@ -4529,12 +4549,13 @@ def paySelectedHandCardCost (s : GameState) (p : PlayerId) (layerId id : ObjId)
     some ({ s with
       layerMeta := s.layerMeta.insert layerId.n { info with activationHandCard := some id }
       pending := .playPayCost p layerId false none assets :: rest }, [])
-  | .putOnDeck position =>
+  | .putOnDeck position arsenalCost =>
     let deck := Zone.player p .deck
     match moveObj s id deck position false with
     | some (moved, newId) =>
-      some (finishPaidPlay (recordTopDeckAdditionalCost moved p layerId) p layerId fromArsenal modeIdx rest,
-        [.moved id newId (.player p .hand) deck])
+      let recorded := recordTopDeckAdditionalCost moved p layerId arsenalCost
+      some (finishPaidPlay recorded p layerId fromArsenal modeIdx rest,
+        [.moved id newId (.player p (if arsenalCost then .arsenal else .hand)) deck])
     | none => none
   | .charge =>
     let soul := Zone.player p .soul
@@ -5507,7 +5528,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       else
       match cardPlayHandCost? s layerId with
       | some handCost =>
-        if (s1.zone (.player p .hand)).any (canPickHandCostCard s1 p handCost) then
+        if (s1.zone (.player p handCost.zoneKind)).any (canPickHandCostCard s1 p handCost) then
           some ({ s1 with pending := .chooseHandCardCost p layerId fromArsenal modeIdx handCost :: rest }, [])
         else
           some (rollbackPlay s rest, [])

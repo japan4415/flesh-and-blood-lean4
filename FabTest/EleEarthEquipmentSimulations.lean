@@ -17,49 +17,49 @@ private def board (cards : List CardDef) : GameState :=
       turnOrder := [payer, opponent], phase := .actionPhase, pending := [.priority payer 0] }
   ((initial.setLife payer 30).setLife opponent 30).setPool payer { resources := 2, actionPoints := 1 }
 
-private def crownPay (state : GameState) (crown card : ObjId) : Option GameState := do
-  let origin := Zone.player payer .arsenal
-  if state.locate card != some origin || !(state.obj? card).any (·.faceDown) then none else
-    let (announced, events) ← applyFrame state ⟨.player payer, .activateAbility crown 0 none⟩
-    let (moved, id) ← moveObj announced card (.player payer .deck) .bottom true
-    let event := Event.moved card id origin (.player payer .deck)
-    ((advance 64 moved (events ++ [event])).toOption).map Prod.fst
-
 -- ELE115 uses a face-down arsenal card as part of the cost. An empty
 -- deck returns that same physical card. The shield applies to damage, not life loss.
-private def crownOfSeeds (empty arcane fresh : Bool) : Option Bool := do
-  let shield : Effect := .prim (.preventNextDamage .controller (.const 1) .thisTurn none)
-  let crown : CardDef :=
-    { id := ⟨"simulation-hidden-arsenal-defense-equipment"⟩
-      front := { name := "Test defensive head equipment", types := [.equipment], subtypes := [.head],
-                 defense := some 0, supertypes := [.talent .earth],
-                 abilities := [.activated .instant true { resources := 1 } [] none false
-                   { body := .seqL [.prim (.draw .controller (.const 1)), shield] }] } }
+private def crownOfSeeds (empty arcane fresh usePitch : Bool) : Option Bool := do
+  let crown ← FabCards.throughEleDB.find? ⟨"ELE_115"⟩
   let marker (name : String) : CardDef := { id := ⟨name⟩, front := { name, types := [.action] } }
   let stored := marker "Test paid face-down card"
   let top := marker "Test initial deck card"
-  let (equipped, source) ← placeCard (board [crown, stored, top]) payer .head crown
+  let pitchCard := marker "Test pitched card"
+  let red := { pitchCard with front := { pitchCard.front with pitch := some 1 } }
+  let initial := (board [crown, stored, top, red]).setPool payer
+    { resources := if usePitch then 0 else 2, actionPoints := 1 }
+  let (withPitch, pitch) ← placeInHand initial payer red
+  let (equipped, source) ← placeCard withPitch payer .head crown
   let (withCard, id) ← placeCard equipped payer .arsenal stored
   let original ← withCard.obj? id >>= (·.kind.phys?)
   let hidden := updateSingleObject withCard id (fun obj => { obj with faceDown := true })
   let (ready, topId) ← if empty then some (hidden, none) else do
     let (filled, id) ← placeCard hidden payer .deck top
     some (filled, some id)
-  let paid ← crownPay ready source id
+  let use (card : Option ObjId) : Action := ⟨.player payer, .activateAbility source 0 card⟩
+  let started ← runActions ready [use (some id)]
+  let (paid, rolledBack) ← if usePitch then do
+    let cancelled ← runActions started [⟨.player payer, .cancelPlay⟩]
+    let paid ← runActions started [⟨.player payer, .pitchCard pitch⟩]
+    some (paid, cancelled.locate id == some (.player payer .arsenal) &&
+      (cancelled.obj? id).any (·.faceDown) && (cancelled.zone .stack).isEmpty)
+    else some (started, true)
   let resolved ← runActions paid passBoth
-  let [drawn] ← some (resolved.zone (.player payer .hand)) | none
+  let [drawn] ← some ((resolved.zone (.player payer .hand)).filter (· != pitch)) | none
   let actual ← resolved.obj? drawn >>= (·.kind.phys?)
   let lifeLoss := (execPrim resolved payer source [] (.loseLife .controller (.const 1))).1
-  let expired := { lifeLoss with activeReplacements := [], turn := lifeLoss.turn + 1 }
+  let (expired, _) ← (advance 64 { lifeLoss with pending := [.endTurnCleanup payer] } []).toOption
   let tracking := if fresh then lifeLoss else expired
   let kind := if arcane then DamageKind.arcane else .physical
   let (hurt, _) := applyDamageWithPrevention tracking payer kind 2
   let (again, _) := applyDamageWithPrevention hurt payer kind 1
   let (extra, second) ← placeCard resolved payer .arsenal stored
   let restored := updateSingleObject extra second (fun obj => { obj with faceDown := true })
-  return (crownPay withCard source id).isNone && (crownPay equipped source id).isNone &&
-    (paid.poolOf payer).resources == 1 && (resolved.poolOf payer).actionPoints == 1 &&
-    paid.activatedThisTurn.contains (source, 0) && (crownPay restored source second).isNone &&
+  return !(legalActions withCard).contains (use (some id)) &&
+    !(legalActions equipped).contains (use none) && rolledBack &&
+    (paid.zone (.player payer .arsenal)).isEmpty &&
+    (paid.poolOf payer).resources == (if usePitch then 0 else 1) && (resolved.poolOf payer).actionPoints == 1 &&
+    paid.activatedThisTurn.contains (source, 0) && !(legalActions restored).contains (use (some second)) &&
     lifeLoss.lifeOf payer == 29 && hurt.lifeOf payer == (if fresh then 28 else 27) &&
     again.lifeOf payer == (if fresh then 27 else 26) &&
     (if empty then actual == original else actual != original) &&
@@ -67,7 +67,7 @@ private def crownOfSeeds (empty arcane fresh : Bool) : Option Bool := do
     (resolved.zone (.player payer .deck)).length == (if topId.isSome then 1 else 0)
 
 #guard [true, false].all fun empty => [true, false].all fun arcane =>
-  [true, false].all fun fresh => crownOfSeeds empty arcane fresh == some true
+  [true, false].all fun fresh => [true, false].all fun usePitch => crownOfSeeds empty arcane fresh usePitch == some true
 
 -- ELE116 pays three resources and sacrifices its source. Verify both
 -- eligible card types and recheck the target after a response changes zones.
