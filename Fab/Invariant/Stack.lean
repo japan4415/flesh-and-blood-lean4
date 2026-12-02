@@ -148,6 +148,26 @@ private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}
           have hand : (s.setPool p pool).zone (.player p .hand) = s.zone (.player p .hand) := rfl
           simpa [hfuse, hpower, hhand, hbanish, hand] using h
 
+set_option maxHeartbeats 1800000 in
+private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
+    (id : ObjId) : (s.setPool p pool).characteristics id = s.characteristics id := by
+  rfl
+
+private theorem usurpPaymentFrame_after_setPool (s : GameState) (p : PlayerId) (pool : AssetPool)
+    (layer : ObjId) : usurpPaymentFrame? (s.setPool p pool) p layer = usurpPaymentFrame? s p layer := by
+  have hcharacteristics : (s.setPool p pool).characteristics = s.characteristics :=
+    funext (characteristics_after_setPool s p pool)
+  have hface : (s.setPool p pool).objectFace? = s.objectFace? := funext (fun _ => rfl)
+  have hobj : (s.setPool p pool).obj? = s.obj? := rfl
+  have hzone : (s.setPool p pool).zone = s.zone := rfl
+  have harena : activationArenaZones (s.setPool p pool) = activationArenaZones s := rfl
+  have hmeta : (s.setPool p pool).layerMeta = s.layerMeta := rfl
+  have hrune : isControlledRunechant (s.setPool p pool) p = isControlledRunechant s p := by
+    funext id
+    simp only [isControlledRunechant, hcharacteristics, hface, hobj]
+  simp only [usurpPaymentFrame?, usurpChoices, controlledRunechants,
+    hcharacteristics, hzone, harena, hmeta, hrune]
+
 set_option maxHeartbeats 2600000 in
 /-- **I9** (priority retention & no over-pitching): when `p`'s pool can already pay `cost`
 and card payment has no remaining choice or discard to pay,
@@ -198,7 +218,7 @@ theorem playPayCost_retains_priority {s : GameState} {p : PlayerId} {layerId : O
   rw [show spendAssetCost s p (attackRecipientPaymentCost s p layerId cost) =
       some (s.setPool p pool') from hspend]
   have husurpPaid : usurpPaymentFrame? (s.setPool p pool') p layerId = none := by
-    exact husurp
+    rw [usurpPaymentFrame_after_setPool, husurp]
   have hselectionPaid := noCardSelection_after_setPool pool' hselection
   simp only [hcard, hpermanent, hgrave, hhand, hdiscard, hbanish, husurpPaid, hselectionPaid, ↓reduceIte]
   have hpriority (empty : Bool) :
