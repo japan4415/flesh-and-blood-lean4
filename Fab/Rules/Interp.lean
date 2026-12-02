@@ -489,6 +489,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
   | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
   | .previousAttackNamedThisTurn name => s.attackNamesThisTurn[1]? == some name
+  | .sourceWeaponAttackCount count => s.weaponSourcesAttackedThisTurn.count src == count
   | .weaponAttacksThisTurn minimum subtype =>
     minimum ≤ s.weaponAttacksThisTurn.countP (fun (player, subtypes) =>
       player == ctrl && subtype.all subtypes.contains)
@@ -6338,7 +6339,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
         | .obj (.slot 0), .extraBowActivations _ =>
           (weaponTarget.map EffectTarget.obj).getD (.objects [])
-        | .obj (.declared id), .extraBowActivations _ => .obj id
+        | .obj (.declared id), .extraBowActivations _ | .obj (.declared id), .allowWeaponAttack => .obj id
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)

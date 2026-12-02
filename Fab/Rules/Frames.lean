@@ -2370,6 +2370,25 @@ def compoundRevealTriggers (s : GameState) (events : List Event) : List (Pending
     players.flatMap fun player =>
       triggers.map fun (trigger, once) => ({ trigger with modalBeneficiary := some player }, once)
 
+/-- Observe a live weapon attack gaining a keyword, including as it first becomes attacking. -/
+def weaponAttackKeywordGainTriggers (before after : GameState) : List (PendingTrigger × Bool) := Id.run do
+  let some chain := after.combat | return []
+  let some link := chain.activeLink? | return []
+  if chain.step == .close || !linkAttackExists after link || after.result.isSome then return []
+  let some weapon := link.attackSource | return []
+  if !(after.characteristics weapon).any (·.types.contains .weapon) then return []
+  let previous := (before.combat.bind CombatChain.activeLink?).filter fun prior => prior.attack == link.attack
+  let triggers := installedCardTriggers after link.attacker fun
+    | .onWeaponAttackGainsKeyword filter keyword =>
+      matchesPublicCombatCard after filter weapon && linkHasKeyword after link keyword &&
+        !previous.any (fun prior => linkHasKeyword before prior keyword)
+    | _ => false
+  return triggers.map fun (trigger, once) =>
+    let effect := match trigger.effect with
+      | .grant .triggerAttackSource modifier duration => .grant (.obj (.declared weapon)) modifier duration
+      | other => other
+    ({ trigger with effect }, once)
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -2476,7 +2495,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       banishedEntryPowerTriggers prior observed event ++
       (source.map (fun (_, origin) => sourceBanishTriggers prior s origin event)).getD [] ++
       (if fromActionOrActivation then faceUpDeckMoveTriggers s event else [])))
-  let queued := queueCombatStateTriggers queued
+  let queued := queueCombatStateTriggers (queueCardTriggers queued (weaponAttackKeywordGainTriggers prior queued))
   { s with
     combat := queued.combat
     banishedSixPowerThisTurn := observed.banishedSixPowerThisTurn
@@ -4899,6 +4918,18 @@ def useDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat) (source 
   else nextDieReroll queued batch rolled remaining
   ({ queued with pending := next :: rest }, events)
 
+/-- Resolve one completed discard selection before resuming its effect. -/
+def finishChosenDiscard (s : GameState) (p : PlayerId) (chosen : List ObjId)
+    (resume : Option SelectionContinuation) (rest : List Frame) : GameState × List Event :=
+  let (discarded, events) := discardManyObjs s p chosen
+  let continuation := resume.bind fun plan =>
+    (events.findSome? fun
+      | .discarded _ moved => discarded.objectFace? moved
+      | _ => none).map fun face =>
+        let effect := if cardFaceMatches plan.classify face then plan.ifMatches else plan.otherwise
+        Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
+  ({ queueRuleEventTriggers discarded events with pending := continuation.toList ++ rest }, events)
+
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
   match s.pending, a.actor, a.kind with
@@ -5351,14 +5382,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .chooseDiscard p remaining candidates selected resume :: rest, .player q, .pickDiscardCard id =>
     if q = p ∧ 0 < remaining ∧ id ∈ candidates then
       if remaining = 1 then
-        let (discarded, events) := discardManyObjs s p (id :: selected).reverse
-        let continuation := resume.bind fun plan =>
-          (events.findSome? fun
-            | .discarded _ moved => discarded.objectFace? moved
-            | _ => none).map fun face =>
-              let effect := if cardFaceMatches plan.classify face then plan.ifMatches else plan.otherwise
-              Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
-        some ({ queueRuleEventTriggers discarded events with pending := continuation.toList ++ rest }, events)
+        some (finishChosenDiscard s p (id :: selected).reverse resume rest)
       else
         some ({ s with pending :=
           .chooseDiscard p (remaining - 1) (candidates.erase id) (id :: selected) resume :: rest }, [])
@@ -5924,7 +5948,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           | none => (s1, [])
       else
         (s1, [])
-    some (finishResolvedLayer s2 layerId info es rest, es)
+    let queued := queueCardTriggers s2 (weaponAttackKeywordGainTriggers s s2)
+    some (finishResolvedLayer queued layerId info es rest, es)
   | .combatStep .layer _ :: rest =>
     some ({ s with pending := rest }, [])
   | .combatStep .attack layerId :: rest =>
@@ -5933,12 +5958,13 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       some (closeWithInvalidAttack s layerId rest)
     else
       let eff := cardLayerEffect s layerId info
-      let (s1, atkId, es) := enterAttackStep s layerId info.controller
+      let (entered, atkId, es) := enterAttackStep s layerId info.controller
+      let s1 := queueCardTriggers entered (weaponAttackKeywordGainTriggers s entered)
       let tp := s1.active.getD ⟨0⟩
       let effFrames :=
         if eff == .nop then [] else [.run info.controller atkId info.fromArsenal [] [eff]]
       let attackTriggers := attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities
-      let triggerFrames := if attackTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
+      let triggerFrames := if attackTriggers.isEmpty && s1.pendingTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
       some ({ s1 with
                 pendingTriggers := s1.pendingTriggers ++ attackTriggers
                 nextTimestamp := s1.nextTimestamp + attackTriggers.length
@@ -6120,6 +6146,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       extraBowActivationsUsed := []
       weaponHitsThisTurn := []
       weaponAttacksThisTurn := []
+      weaponSourcesAttackedThisTurn := []
       weaponAttackHitsThisTurn := []
       attackActionHitsThisTurn := []
       nonAttackActionsThisTurn := []

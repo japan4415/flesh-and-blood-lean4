@@ -1238,6 +1238,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · split at h
       · rename_i p _ _ selected _ _ _ id _ _ _ _ _
         have hinv := discardManyObjs_inv p ((id :: selected).reverse) hwf hok
+        unfold finishChosenDiscard at h
         dsimp only at h
         generalize discardManyObjs s p (id :: selected).reverse = outcome at h hinv
         rcases outcome with ⟨discarded, events⟩
@@ -1938,8 +1939,11 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
               | some res => exact moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
       · exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
-    exact hp1.trans (hp2.trans
-      (finishResolvedLayer_preserves hp2.wf hp2.ownerOk hp2.rollbackOk layerId info p2.2 rest))
+    let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
+    have hq : StepPreserves p2.1 queued :=
+      sameBoard_preserves hp2.wf hp2.ownerOk hp2.rollbackOk rfl rfl rfl rfl rfl
+    exact hp1.trans (hp2.trans (hq.trans
+      (finishResolvedLayer_preserves hq.wf hq.ownerOk hq.rollbackOk layerId info p2.2 rest)))
   · -- combatStep .layer
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
