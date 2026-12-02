@@ -254,6 +254,7 @@ import FabTest.RangerArsenalSupport
 import FabTest.ArsenalAttackSupport
 import FabTest.ContractDeckTop
 import FabTest.RiptideTraps
+import FabTest.DaggerDefenseDebuffs
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

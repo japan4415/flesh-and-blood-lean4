@@ -775,6 +775,25 @@ def OUT_226_Y : CardDef := { scoutThePeriphery OUT_226_Y_meta 2 with status := .
 /-- Scout the Periphery, blue. -/
 def OUT_227_B : CardDef := { scoutThePeriphery OUT_227_B_meta 1 with status := .full }
 
+/-- Nerve Scalpel lowers defense for the first matching group of reaction cards. -/
+def OUT_005 : CardDef :=
+  { DYN.defenseDebuffDagger OUT_005_meta { anyTypes := [.attackReaction, .defenseReaction] } with status := .full }
+
+/-- Orbitoclast lowers defense for the first group of non-attack action cards. -/
+def OUT_007 : CardDef :=
+  { DYN.defenseDebuffDagger OUT_007_meta { types := [.action], excludeSubtypes := [.attack] } with status := .full }
+
+/-- Scale Peeler lowers defense for the first group of defending equipment. -/
+def OUT_009 : CardDef :=
+  { DYN.defenseDebuffDagger OUT_009_meta { types := [.equipment] } with status := .full }
+
+/-- Boulder Trap puts a defense counter on one equipment controlled by a buffed attacker. -/
+def OUT_106_Y : CardDef :=
+  { WTR.draftCard OUT_106_Y_meta [
+    .triggered (.onDefendAttack .attackAboveBasePower) false none none {
+      body := .prim (.addCounterToControlledPermanent { types := [.equipment] } .minusOneDefense
+        1 false false .attackingHero) } ] with status := .full }
+
 /-- Riptide loads a card after a play from hand and punishes the attacker when a Trap triggers. -/
 def riptide (hero : CardDef) : CardDef :=
   WTR.draftCard hero [
@@ -809,6 +828,7 @@ def OUT_107_Y : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_005, OUT_007, OUT_009, OUT_106_Y,
   OUT_091, OUT_092, OUT_103_B, OUT_104_B, OUT_107_Y,
   OUT_184_R, OUT_188_R, OUT_192_R, OUT_193_Y, OUT_194_B, OUT_225_R, OUT_226_Y, OUT_227_B,
   OUT_093, OUT_094, OUT_095, OUT_096, OUT_097, OUT_098, OUT_099,

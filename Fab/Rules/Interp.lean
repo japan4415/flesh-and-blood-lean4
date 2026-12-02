@@ -4759,12 +4759,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .tokensPerDisease token amount => .prim (.createToken .controller token (amount * cured.length))
     let extra := if cured.isEmpty then [] else [.run ctrl src false [] [followUp]]
     (after, destroyed ++ cured, extra)
-  | .addCounterToControlledPermanent filter kind amount includeStack optional =>
+  | .addCounterToControlledPermanent filter kind amount includeStack optional owner =>
+    let player := evalPlayerRef s ctrl owner
     let zones := if includeStack then .stack :: activationArenaZones s else activationArenaZones s
     let candidates := (zones.flatMap s.zone).filter fun id =>
       (s.obj? id).any (fun obj => !obj.faceDown) &&
         (s.characteristics id).any (fun chars =>
-          chars.controller == ctrl && chars.types.any (fun type => type != .hero) &&
+          chars.controller == player && chars.types.any (fun type => type != .hero) &&
             (s.objectFace? id).any (fun base => cardFaceMatches filter { base with
               name := chars.name, supertypes := chars.supertypes, types := chars.types,
               subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
@@ -6286,7 +6287,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | resolveFragment _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | addCounterToControlledPermanent _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
+  | addCounterToControlledPermanent _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | galvanize _ =>
     unfold execPrim
@@ -7286,7 +7287,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | resolveFragment _ =>
     exact ⟨rfl, rfl, id⟩
-  | addCounterToControlledPermanent _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
+  | addCounterToControlledPermanent _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨rfl, rfl, id⟩
   | galvanize _ =>
     unfold execPrim
@@ -8356,6 +8357,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardCosts filter _, .addCostRes _
         | .nextCardCosts filter _, .subCostRes _ => .cardPlaysBy ctrl filter true
         | .nextDefend filter, .addDefense _ => .nextDefend filter
+        | .nextDefendGroup who filter, .addDefense _ =>
+          .nextDefendGroup (evalPlayerRef s ctrl who) filter
         | .matchingDefenders filter, .addDefense _ => .matchingDefenders filter
         | .allAttacks filter, .addPower _
         | .allAttacks filter, .grantAttackAbility _
