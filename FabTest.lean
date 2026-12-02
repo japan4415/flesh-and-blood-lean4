@@ -249,6 +249,7 @@ import FabTest.ShadowRuneGateSimulations
 import FabTest.ShadowBanishPrevention
 import FabTest.PreparedAttackModifiers
 import FabTest.AimedArrowEffects
+import FabTest.ArsenalAimSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

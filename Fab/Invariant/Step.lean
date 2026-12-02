@@ -107,26 +107,21 @@ theorem loadoutEquipDest?_spec {s : GameState} {p : PlayerId} {id : ObjId} {dst 
         | none =>
           simp only [hs] at h
           split at h
-          · split at h
-            · simp only [Option.some.injEq] at h; subst h; exact ⟨.weapon, rfl, rfl⟩
-            · cases h
+          · simp only [Option.some.injEq] at h; subst h; exact ⟨.weapon, rfl, rfl⟩
           · split at h
             · split at h
-              · simp only [Option.some.injEq] at h; subst h; exact ⟨.weapon, rfl, rfl⟩
-              · cases h
-            · split at h
+              · simp only [Option.some.injEq] at h; subst h; exact ⟨.head, rfl, rfl⟩
               · split at h
-                · simp only [Option.some.injEq] at h; subst h; exact ⟨.head, rfl, rfl⟩
+                · simp only [Option.some.injEq] at h; subst h; exact ⟨.chest, rfl, rfl⟩
                 · split at h
-                  · simp only [Option.some.injEq] at h; subst h; exact ⟨.chest, rfl, rfl⟩
+                  · simp only [Option.some.injEq] at h; subst h; exact ⟨.arms, rfl, rfl⟩
                   · split at h
-                    · simp only [Option.some.injEq] at h; subst h; exact ⟨.arms, rfl, rfl⟩
-                    · split at h
-                      · simp only [Option.some.injEq] at h; subst h; exact ⟨.legs, rfl, rfl⟩
-                      · cases h
-              · split at h
-                · simp only [Option.some.injEq] at h; subst h; exact ⟨.permanent, rfl, rfl⟩
-                · cases h
+                    · simp only [Option.some.injEq] at h; subst h; exact ⟨.legs, rfl, rfl⟩
+                    · cases h
+            · split at h
+              · simp only [Option.some.injEq] at h; subst h; exact ⟨.permanent, rfl, rfl⟩
+              · cases h
+
   · cases h
 
 /-- Helper: `loadoutCanAddDeck` implies `id` is in `p`'s inventory. -/

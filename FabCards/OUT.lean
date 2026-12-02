@@ -683,8 +683,24 @@ def OUT_105_R : CardDef :=
     .grant arrow (.addPower (.const 4)) .thisTurn,
     .grant arrow (.grantTrigger .onHitHero (some aimed) onHit) .thisTurn ] }) with status := .full }
 
+/-- Barbed Castaway has separate once-per-turn abilities for loading and turning an arrow. -/
+def OUT_093 : CardDef :=
+  { WTR.draftCard OUT_093_meta [
+    .activated .instant true { resources := 1 } [] none false
+      { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } false) },
+    .activated .instant true { resources := 1 } [] none false
+      { body := .prim (.arsenalArrow .turnFaceUp) } ] with status := .full }
+
+/-- Crow's Nest can mark each face-up arrow loaded from the deck for one resource. -/
+def OUT_097 : CardDef :=
+  { WTR.draftCard OUT_097_meta [
+    .triggered .onArrowLoadedFromDeck false none none
+      { body := .mayPayResources .controller 1 (.prim (.arsenalArrow (.addAim none))) } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_093, OUT_097,
   OUT_105_R, OUT_109_R, OUT_110_Y, OUT_111_B,
   OUT_130_R, OUT_131_Y, OUT_132_B, OUT_133_R, OUT_134_Y, OUT_135_B,
   OUT_198_R, OUT_199_Y, OUT_200_B,

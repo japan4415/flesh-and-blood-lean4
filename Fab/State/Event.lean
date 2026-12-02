@@ -75,6 +75,8 @@ inductive Event where
   | targetedPermanent (layer target : ObjId)
   /-- The given triggered layer declared a graveyard card as a target (CR 6.6.6a). -/
   | targetedGraveyardCard (layer target : ObjId)
+  /-- A layer declared a face-up arsenal card as a target (CR 5.1.4a). -/
+  | targetedArsenalCard (layer target : ObjId)
   /-- `amount` damage of kind `kind` (physical or arcane) was dealt to `target`. -/
   | damageDealt (target : PlayerId) (kind : DamageKind) (amount : Nat)
   /-- Independent hit event produced by an effect for a hero on this attack's active link. -/

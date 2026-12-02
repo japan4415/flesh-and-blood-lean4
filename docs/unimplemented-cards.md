@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,382 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,376 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -149,13 +149,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_148_R` | DYN148 | Cut to the Chase | `todo` |
 | `DYN_149_Y` | DYN149 | Cut to the Chase | `todo` |
 | `DYN_150_B` | DYN150 | Cut to the Chase | `todo` |
-| `DYN_151` | DYN151 | Sandscour Greatbow | `todo` |
 | `DYN_152` | DYN152 | Hornet's Sting | `todo` |
 | `DYN_153_R` | DYN153 | Heat Seeker | `todo` |
 | `DYN_154_R` | DYN154 | Immobilizing Shot | `todo` |
-| `DYN_168_R` | DYN168 | Point the Tip | `todo` |
-| `DYN_169_Y` | DYN169 | Point the Tip | `todo` |
-| `DYN_170_B` | DYN170 | Point the Tip | `todo` |
 | `DYN_171` | DYN171 | Amethyst Tiara | `todo` |
 | `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
 | `DYN_173_Y` | DYN173 | Cryptic Crossing | `todo` |
@@ -207,11 +203,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_070_B` | OUT070 | Be Like Water | `todo` |
 | `OUT_091` | OUT091 | Riptide, Lurker of the Deep | `todo` |
 | `OUT_092` | OUT092 | Riptide | `todo` |
-| `OUT_093` | OUT093 | Barbed Castaway | `todo` |
 | `OUT_094` | OUT094 | Trench of Sunken Treasure | `todo` |
 | `OUT_095` | OUT095 | Quiver of Abyssal Depths | `todo` |
 | `OUT_096` | OUT096 | Quiver of Rustling Leaves | `todo` |
-| `OUT_097` | OUT097 | Crow's Nest | `todo` |
 | `OUT_098` | OUT098 | Driftwood Quiver | `todo` |
 | `OUT_099` | OUT099 | Wayfinder's Crest | `todo` |
 | `OUT_100_Y` | OUT100 | Amplifying Arrow | `todo` |

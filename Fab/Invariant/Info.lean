@@ -530,14 +530,12 @@ theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : Hid
     cases (s2.zone (.player p .hero)).head? with
     | none => rfl
     | some hero => simp [(h.cardDef_face hero).2]
-  have h2h : s1.hasTwoHandedEquipped p = s2.hasTwoHandedEquipped p := by
-    unfold GameState.hasTwoHandedEquipped
-    rw [hwe]
-    congr 1; funext wid
-    rw [(h.cardDef_face wid).1]
+  have hweapon (card : CardDef) : s1.canEquipInWeaponZone p card = s2.canEquipInWeaponZone p card := by
+    have hcard : s1.cardDefOf? = s2.cardDefOf? := funext (fun id => (h.cardDef_face id).1)
+    simp only [GameState.canEquipInWeaponZone, hwe, hcard]
   unfold loadoutEquipDest? loadoutDeckHasRoom
-  rw [hinv, (h.cardDef_face id).1, hhe, hch, har, hle, hwe, h2h, hp, h.config, h.ownDeckLen]
-  simp only [hstart]
+  rw [hinv, (h.cardDef_face id).1, hhe, hch, har, hle, hp, h.config, h.ownDeckLen]
+  simp only [hstart, hweapon]
 
 private theorem HiddenEquiv.installedArenaContents_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -1033,7 +1031,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [cardPlayObjectChoices, hchoices, hmatching, hliving, hs, hpermanentChoices,
       h.destructionCandidates_eq, h.equipmentItemOrWeaponChoices_eq, h.characteristics_eq,
       h.visibleZones .combatChain rfl, h.matchesAttackOnChainOrQueue_eq,
-      h.visibleZones (.player p .graveyard) rfl]
+      h.visibleZones (.player p .graveyard) rfl, ha]
   have hdiscard (card : CardDef) :
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2

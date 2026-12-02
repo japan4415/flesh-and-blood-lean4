@@ -73,11 +73,7 @@ def loadoutEquipDest? (s : GameState) (p : PlayerId) (id : ObjId) : Option Zone 
       | some .legs =>
         if (s.zone (.player p .legs)).isEmpty then some (.player p .legs) else none
       | none =>
-        let ws := s.zone (.player p .weapon)
-        if c.isTwoHanded then
-          if ws.isEmpty then some (.player p .weapon) else none
-        else if c.isOneHanded || c.isOffHand then
-          if ws.length < 2 && !s.hasTwoHandedEquipped p then some (.player p .weapon) else none
+        if s.canEquipInWeaponZone p c then some (.player p .weapon)
         else if c.isEquipment && c.front.keywords.contains .modular then
           if (s.zone (.player p .head)).isEmpty then some (.player p .head)
           else if (s.zone (.player p .chest)).isEmpty then some (.player p .chest)
@@ -593,7 +589,8 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
-  | .cardInZone .controller .graveyard | .permanent _ | .anyPermanent | .equipmentItemOrWeapon => true
+  | .cardInZone .controller .graveyard | .cardInZone .controller .arsenal
+  | .permanent _ | .anyPermanent | .equipmentItemOrWeapon => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -608,6 +605,8 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
+  else if spec.kind == .cardInZone .controller .arsenal then
+    some ((s.zone (.player p .arsenal)).filter (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .anyPermanent then
     some ((destructionCandidates s spec.filter).filter fun id =>
       (s.characteristics id).any (fun chars => !chars.types.contains .hero))
@@ -2822,8 +2821,19 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             matchingCardTriggers s id chars.controller false abilities (fun trigger condition =>
               trigger == .onEnterArena && condition.all (evalCondition s chars.controller id false))
       | none => []
-    | .moved _ id _ (.player owner .arsenal) =>
-      arsenalFaceUp owner id
+    | .moved _ id origin (.player owner .arsenal) =>
+      let loaded := if origin == .player owner .deck &&
+          matchesPublicArsenalFilter s { subtypes := [.arrow] } id then
+        (installedCardTriggers s owner (· == .onArrowLoadedFromDeck)).map fun (trigger, once) =>
+          let effect := match trigger.effect with
+            | .prim (.arsenalArrow (.addAim none)) =>
+              .prim (.arsenalArrow (.addAim (some id)))
+            | .mayPayResources payer amount (.prim (.arsenalArrow (.addAim none))) =>
+              .mayPayResources payer amount (.prim (.arsenalArrow (.addAim (some id))))
+            | other => other
+          ({ trigger with effect }, once)
+        else []
+      arsenalFaceUp owner id ++ loaded
     | .madePublic owner id _ =>
       if prior.locate id == some (.player owner .arsenal) && (prior.obj? id).any (·.faceDown) then
         arsenalFaceUp owner id
@@ -5812,6 +5822,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | [{ kind := .combatCard, .. }] | [{ kind := .attackingOrDefendingCard, .. }] =>
           Event.targetedCombatCard layerId id
         | [{ kind := .cardInZone .controller .graveyard, .. }] => Event.targetedGraveyardCard layerId id
+        | [{ kind := .cardInZone .controller .arsenal, .. }] => Event.targetedArsenalCard layerId id
         | { kind := .anyEquipment, .. } :: _ => Event.targetedEquipment layerId id
         | { kind := .permanent _, .. } :: _ => Event.targetedPermanent layerId id
         | _ => Event.targetedLivingCard layerId id
