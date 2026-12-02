@@ -640,6 +640,11 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
         split <;> exact ⟨rfl, rfl, rfl⟩
       · cases h
     · split at h
+      · cases h
+      · obtain ⟨⟨next, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+        cases h
+        exact moveObj_turn_tournament_result hm
+    · split at h
       · rename_i p _
         let movedFromHand := payHandSource s p payment.source payment.banishHandSource
         change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
@@ -1629,7 +1634,7 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
     unfold paySelectedHandCardCost at h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨rfl, rfl, rfl⟩
-  | putOnDeck position =>
+  | putOnDeck position arsenalCost =>
     unfold paySelectedHandCardCost at h
     cases hm : moveObj s id (.player p .deck) position false with
     | none => simp [hm] at h
@@ -1637,7 +1642,8 @@ private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
       rcases outcome with ⟨moved, newId⟩
       simp only [hm, Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
-      have paid := finishPaidPlay_ttr (recordTopDeckAdditionalCost moved p layerId) p layerId fromArsenal modeIdx rest
+      have paid := finishPaidPlay_ttr (recordTopDeckAdditionalCost moved p layerId arsenalCost)
+        p layerId fromArsenal modeIdx rest
       obtain ⟨ht, htn, hr⟩ := moveObj_turn_tournament_result hm
       exact ⟨paid.1.trans ht, paid.2.1.trans htn, paid.2.2.trans hr⟩
   | charge =>

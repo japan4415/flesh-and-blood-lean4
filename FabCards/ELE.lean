@@ -444,6 +444,13 @@ def ELE_114_B : CardDef :=
   { WTR.draftCard ELE_114_B_meta [] (some {
       body := .grant (.matchingDefenders filter) (.addDefense (.const 1)) .thisTurn }) with status := .full }
 
+/-- Crown of Seeds pays with a face-down arsenal card before drawing and applying prevention. -/
+def ELE_115 : CardDef :=
+  { WTR.draftCard ELE_115_meta [
+      .activated .instant true { resources := 1 } [{ cost := .putArsenalCardOnDeckBottom true }] none false {
+        body := .seqL [.prim (.draw .controller (.const 1)),
+          .prim (.preventNextDamage .controller (.const 1) .thisTurn)] } ] with status := .full }
+
 /-- Sacrifice Plume of Evergrowth to recover a declared Earth action or instant. -/
 def ELE_116 : CardDef :=
   let filter : CardFilter := { anyTypes := [.action, .instant], supertypes := [.talent .earth] }
@@ -462,6 +469,12 @@ def ELE_117_R : CardDef :=
   { WTR.draftCard ELE_117_R_meta [
       .static_ none (.allMatching .controller .attackAction) (.addPower (.const 3)),
       channelMaintenance (.talent .earth) ] with status := .full }
+
+/-- Tome of Harvests draws three cards after paying with an arsenal card. -/
+def ELE_118_B : CardDef :=
+  { WTR.draftCard ELE_118_B_meta [] (some {
+      extraCosts := [{ cost := .putArsenalCardOnDeckBottom }]
+      body := .prim (.draw .controller (.const 3)) }) with status := .full }
 
 /-- Channel Lake Frigid taxes opposing card plays and activations while the aura remains. -/
 def ELE_146_B : CardDef :=
@@ -1196,7 +1209,7 @@ def overrides : List CardDef :=
   [
   ELE_001, ELE_002, ELE_003, ELE_044_R, ELE_045_Y, ELE_046_B, ELE_047_R, ELE_048_Y, ELE_049_B, ELE_050_R, ELE_051_Y, ELE_052_B,
   ELE_059_R, ELE_060_Y, ELE_061_B, ELE_065_Y, ELE_186_R, ELE_187_Y, ELE_188_B,
-  ELE_114_B, ELE_116, ELE_117_R, ELE_146_B, ELE_175_Y,
+  ELE_114_B, ELE_115, ELE_116, ELE_117_R, ELE_118_B, ELE_146_B, ELE_175_Y,
   ELE_173, ELE_198_R, ELE_199_Y, ELE_200_B,
   ELE_067_R, ELE_068_Y, ELE_069_B, ELE_085_R, ELE_086_Y, ELE_087_B, ELE_226_B,
   ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,

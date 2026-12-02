@@ -896,6 +896,9 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       hasSingleDiscardPlayCost s1 p id card = hasSingleDiscardPlayCost s2 p id card := by
     have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2
     simp only [hasSingleDiscardPlayCost, hh, hface]
+  have harsenal (card : CardDef) :
+      hasArsenalBottomPlayCost s1 p id card = hasArsenalBottomPlayCost s2 p id card := by
+    simp only [hasArsenalBottomPlayCost, ha]
   have hpermanent (card : CardDef) :
       hasPermanentPlayCost s1 p card = hasPermanentPlayCost s2 p card := by
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
@@ -920,7 +923,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     GameState.tookDamage, h.heroDamageThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, hobjectTarget, hdiscard, hpermanent, h.canReserveRandomBanishCost_eq,
+    hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq,
     hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
     h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
@@ -1394,19 +1397,26 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
             dsimp only
             by_cases hqp : q = p
             · subst hqp
+              have visible : (Zone.player q cost.zoneKind).isSecretTo q = false := by
+                cases cost with
+                | putOnDeck _ arsenalCost => cases arsenalCost <;> simp [HandCardCost.zoneKind, Zone.isSecretTo]
+                | _ => simp [HandCardCost.zoneKind, Zone.isSecretTo]
+              have hzone := h.visibleZones _ visible
               have hh := h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo])
               have hf : canPickHandCostCard s1 q cost = canPickHandCostCard s2 q cost := by
                 funext id
+                unfold canPickHandCostCard
+                rw [hzone]
                 cases cost with
-                | putOnDeck _ | charge => simp [canPickHandCostCard, hh]
+                | putOnDeck _ _ | charge => rfl
                 | reserveForActivation _ =>
                   have hpitch : canPitchCard s1 q = canPitchCard s2 q := funext h.canPitchCard_eq
-                  simp only [canPickHandCostCard, hh, canPitchForCost, GameState.poolOf, h.pools,
+                  simp only [hh, canPitchForCost, GameState.poolOf, h.pools,
                     pitchableCards, hpitch] <;> rfl
                 | reveal filter | discard filter | banish filter =>
-                  simp [canPickHandCostCard, revealCostCard?, hh,
+                  simp [revealCostCard?,
                     (h.cardDef_face id).1, (h.cardDef_face id).2]
-              rw [hh, hf]
+              rw [hzone, hf]
             · have hne : (Actor.player q == Actor.player p) = false := by simp [hqp]
               simp only [List.filter_append, List.filter_cons, List.filter_nil, hne]
               have hnil : ∀ (l : List ObjId),
