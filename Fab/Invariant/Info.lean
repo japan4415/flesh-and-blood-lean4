@@ -244,6 +244,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   weaponAttackersThisTurn : s1.weaponAttackersThisTurn = s2.weaponAttackersThisTurn
   /-- The number and subtypes of weapon attacks are public. -/
   weaponAttacksThisTurn : s1.weaponAttacksThisTurn = s2.weaponAttacksThisTurn
+  /-- Same history of actual attacks by each weapon object. -/
   weaponSourcesAttackedThisTurn : s1.weaponSourcesAttackedThisTurn = s2.weaponSourcesAttackedThisTurn
   /-- Same attack action card participation during combat this turn. -/
   attackCardAttackersThisTurn : s1.attackCardAttackersThisTurn = s2.attackCardAttackersThisTurn
