@@ -1076,12 +1076,28 @@ def DYN_111_Y : CardDef := { ARC.hyperDriver DYN_111_Y_meta 2 with status := .fu
 /-- Blue Hyper Driver enters with one steam counter. -/
 def DYN_112_B : CardDef := { ARC.hyperDriver DYN_112_B_meta 1 with status := .full }
 
+/-- Hanabi Blaster loads on the third card played with Boost and spends two steam to attack. -/
+def DYN_088 : CardDef :=
+  { WTR.draftCard DYN_088_meta [
+      .activated .action true { actionPoints := 1 }
+        [{ cost := .removeCounters .steam 2 }] none false { body := .prim .weaponAttack },
+      .triggered (.onPlayNthBoostCard 3) false none none
+        { body := .prim (.addCounter .self_ .steam (.const 1)) } ] with status := .full }
+
+/-- Bios Update boosts one paid-Boost attack and recovers the first suitable Boost banishment. -/
+def DYN_091_R : CardDef :=
+  { WTR.draftCard DYN_091_R_meta [] (some { body := .seqL [
+      .grant (.nextAttackWithCost .boost) (.addPower (.const 3)) .thisTurn,
+      .installNextBoostBanishThisTurn {
+        supertypes := [.class_ .mechanologist], subtypes := [.item], maxCost := some 2 } ] })
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
   DYN_039_R, DYN_040_Y, DYN_041_B, DYN_042_R, DYN_043_Y, DYN_044_B,
   DYN_028_B, DYN_045, DYN_067, DYN_068, DYN_071_R,
-  DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
+  DYN_088, DYN_091_R, DYN_098_R, DYN_099_Y, DYN_100_B, DYN_107_R, DYN_108_Y, DYN_109_B, DYN_111_Y, DYN_112_B,
   DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_120_R, DYN_151, DYN_152, DYN_153_R, DYN_154_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,

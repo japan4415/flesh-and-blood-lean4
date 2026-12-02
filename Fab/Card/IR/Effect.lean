@@ -101,6 +101,8 @@ inductive Trigger where
   | onTalentFusion (talent : Talent)
   /-- When the controller plays a card matching a filter. -/
   | onPlayCard (filter : CardFilter)
+  /-- This player played the specified ordinal card with Boost during this turn. -/
+  | onPlayNthBoostCard (ordinal : Nat)
   /-- The defending card observes its controller playing a matching card. -/
   | onPlayCardWhileDefending (filter : CardFilter)
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
@@ -1393,6 +1395,8 @@ inductive Effect where
       (fallbackPitch : Option Nat := none)
   /-- Trigger this body each time the controller boosts later in the same turn (CR 6.6.3, 8.3.9). -/
   | onBoostThisTurn (body : Effect)
+  /-- When the controller next banishes a matching card as a Boost cost, put it into the arena. -/
+  | installNextBoostBanishThisTurn (filter : CardFilter)
   /-- Repeat after each actual weapon attack declared by the controller this turn. -/
   | onWeaponAttackThisTurn (body : Effect)
   /-- Observe the controller's next or every attack targeting a marked hero this turn. -/

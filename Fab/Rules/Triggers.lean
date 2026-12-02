@@ -114,6 +114,8 @@ inductive DelayedTriggerWatch where
   | firstDiseaseDestructionThisTurn (turn : Nat)
   /-- Trigger every time the controller pays a boost cost in the specified turn. -/
   | boostThisTurn (turn : Nat)
+  /-- Observe the first card matching the filter banished to pay for Boost this turn. -/
+  | nextBoostBanishThisTurn (turn : Nat) (filter : CardFilter)
   /-- Repeat on each matching random discard from the controller's hand this turn. -/
   | randomDiscardForRevealThisTurn (turn : Nat) (filter : CardFilter)
   /-- Repeat when the controller declares a weapon attack this turn. -/
