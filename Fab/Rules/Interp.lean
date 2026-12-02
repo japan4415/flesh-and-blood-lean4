@@ -8438,10 +8438,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
-      | .addToNextArcaneCard amount filter =>
+      | .addToNextArcaneCard amount filter consumeWithoutArcane =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
         | 0 => none
-        | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter)
+        | bonus + 1 => some (.addToNextArcaneCard (bonus + 1) filter consumeWithoutArcane)
       | .nextCardAsInstant filter bonus => some (.nextCardAsInstant filter bonus)
       | .addDamageFromMatching amount kind attacksOnly => some (.addDamageFromMatching amount kind attacksOnly)
       | .addArcaneDamageFromMatching amount =>
@@ -8570,7 +8570,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .discountPlayAttackingInfectedHero _ _
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
         | .player player, .addToNextEphemeralCreation _
-        | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _
+        | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
         | .player player, .nextActionGoAgain
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
