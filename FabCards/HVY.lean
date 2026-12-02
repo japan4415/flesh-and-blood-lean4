@@ -617,8 +617,24 @@ def HVY_019_B : CardDef :=
   { WTR.draftCard HVY_019_B_meta
       [.static_ (some (.intimidatedOpponentThisTurn)) .self_ (.addPower (.const 2))] with status := .full }
 
-/-- Card definitions with native behavior in the simulation database. -/
+/-- Knucklehead sets the hero's base intellect to the settled roll result for this turn. -/
+def HVY_009 : CardDef :=
+  { WTR.draftCard HVY_009_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none false {
+      body := .rollDie6 ⟨0⟩ .nil (.grant (.hero .controller) (.setBaseIntellect (.varVal ⟨0⟩)) .thisTurn) } ]
+    with status := .full }
+
+/-- Reckless Charge gains action points and checks all settled rolls this turn for a six. -/
+def HVY_015_B : CardDef :=
+  { WTR.draftCard HVY_015_B_meta [] (some {
+    body := .rollDie6 ⟨0⟩ .nil (.seqL [
+      .prim (.gainAP .controller (.halfRoundDown ⟨0⟩)),
+      .ifThen (.rolledDieResult 6 6) (.prim (.draw .controller (.const 1))) .nop ]) })
+    with status := .full }
+
+/-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_009, HVY_015_B,
   HVY_018_Y, HVY_019_B,
 
   HVY_013_R,

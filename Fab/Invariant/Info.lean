@@ -121,6 +121,8 @@ structure PlayerView where
   fusedTalentsThisTurn : List (PlayerId × Talent)
   /-- Cheers and boos the audience observed this turn (CR 8.5.57). -/
   crowdResponsesThisTurn : List (PlayerId × CrowdResponse)
+  /-- Final die results are public. -/
+  dieResultsThisTurn : List (PlayerId × Nat)
   /-- Public token creation by each player on the current turn. -/
   tokensCreatedThisTurn : List (PlayerId × CardId)
   /-- Successful plays from banishment on the current turn. -/
@@ -161,6 +163,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     chargedThisTurn := s.chargedThisTurn
     fusedTalentsThisTurn := s.fusedTalentsThisTurn
     crowdResponsesThisTurn := s.crowdResponsesThisTurn
+    dieResultsThisTurn := s.dieResultsThisTurn
     tokensCreatedThisTurn := s.tokensCreatedThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     tournament := s.tournament
@@ -292,6 +295,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   auraActivityThisTurn : s1.auraActivityThisTurn = s2.auraActivityThisTurn
   /-- Same cheers and boos during the current turn. -/
   crowdResponsesThisTurn : s1.crowdResponsesThisTurn = s2.crowdResponsesThisTurn
+  /-- Visible roll results agree, including after rerolls. -/
+  dieResultsThisTurn : s1.dieResultsThisTurn = s2.dieResultsThisTurn
   /-- Both states agree on public token creation this turn. -/
   tokensCreatedThisTurn : s1.tokensCreatedThisTurn = s2.tokensCreatedThisTurn
   /-- Same public history of non-attack action plays this turn. -/
@@ -975,6 +980,7 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn]
   rw [h.characteristics_eq, hdisabled]
+  simp only [GameState.rolledDieResult, h.dieResultsThisTurn]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/
 theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1138,7 +1144,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       | _ =>
         first
         | rfl
-        | simp only [activationConditionMet, hasWeaponHitThisTurn, h.weaponAttackersThisTurn,
+        | simp only [activationConditionMet, GameState.rolledDieResult, h.dieResultsThisTurn,
+            hasWeaponHitThisTurn, h.weaponAttackersThisTurn,
             h.weaponHitsThisTurn, h.characteristics_eq, h.boostsThisTurn,
             h.attackActionCardsPlayedThisTurn, h.nonAttackActionsThisTurn, h.cardNamesPlayedThisTurn,
             h.drewCardThisTurn,
@@ -1584,6 +1591,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      dieResultsThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,
@@ -1686,6 +1694,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
+      dieResultsThisTurn := rfl,
       tokensCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
       pendingTriggers := rfl, nonAttackActionsThisTurn := rfl, cardNamesPlayedThisTurn := rfl,
       nonAttackActionSupertypesThisTurn := rfl,

@@ -437,8 +437,16 @@ def DTD_042_Y : CardDef := { celestialResolve DTD_042_Y_meta 4 with status := .f
 /-- Celestial Resolve, blue. -/
 def DTD_043_B : CardDef := { celestialResolve DTD_043_B_meta 3 with status := .full }
 
-/-- Card definitions with native behavior in the simulation database. -/
+/-- Rugged Roller can be activated after a settled roll of six this turn. -/
+def DTD_199 : CardDef :=
+  { WTR.draftCard DTD_199_meta [
+    .activated .action true { resources := 1, actionPoints := 1 } []
+      (some (.rolledDieResult 6 6)) false { body := .prim .weaponAttack } ]
+    with status := .full }
+
+/-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_199,
   DTD_227_R,
   DTD_212_R,
   DTD_200,

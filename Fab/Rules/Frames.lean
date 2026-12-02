@@ -2422,6 +2422,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let queued := queueCardTriggers (queueContractCompletions observed completions) (deaths ++ copied ++ reveals ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id
+    | .dieRolled p result => installedCardTriggers s p fun
+      | .onDieResult minimum maximum => decide (minimum ≤ result ∧ result ≤ maximum)
+      | _ => false
     | .charged p id =>
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
       let charge := matchingCardTriggers s id p false abilities fun trigger cond =>
@@ -3790,6 +3793,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .sourceDefending => s.isSourceDefending source
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
+  | some (.rolledDieResult minimum maximum) => s.rolledDieResult p minimum maximum
   | some .attackedOrDefendedWithAttackActionThisTurn =>
     evalCondition s p source false .attackedOrDefendedWithAttackActionThisTurn
   | some .anyWeaponAttackedThisTurn => !s.weaponAttackersThisTurn.isEmpty
@@ -4869,7 +4873,7 @@ def dieRerollController? (s : GameState) (id : ObjId) : Option PlayerId := do
 def finishDie6 (batch : Die6Roll) (rolled : List Nat) : Frame :=
   let kept := rolled.foldl max 0
   .run batch.controller batch.source batch.fromArsenal ((batch.bindVar, Int.ofNat kept) :: batch.env)
-    [batch.branches.select kept, batch.continuation]
+    [.prim (.recordDieResult kept), batch.branches.select kept, batch.continuation]
 
 /-- Offer the next living player's available rerolls in the chosen replacement order. -/
 def nextDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat)
@@ -6121,6 +6125,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       beatenChestThisTurn := []
       destroyedDiseaseNamesThisTurn := []
       crowdResponsesThisTurn := []
+      dieResultsThisTurn := []
       activatedThisTurn := []
       extraBowActivationsUsed := []
       weaponHitsThisTurn := []

@@ -238,6 +238,8 @@ inductive EffectOp where
   | setBaseDefense (v : Int)
   /-- Stage 7: set base generic resource cost `{r}` to `v` (CR 6.3.2g). -/
   | setBaseCostRes (v : Nat)
+  /-- Replace the base intellect of a hero. -/
+  | setBaseIntellect (v : Int)
   /-- Stage 8 (restrict): lock power so subsequent Stage 8 power modifiers have no effect (CR 6.3.3). -/
   | lockPower
   /-- Stage 8 (mulDiv): multiply power by `factor` (CR 6.3.2h). -/
@@ -303,7 +305,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextMatchingActionGoAgain _ | .suppressPhantasm => .stage6Ability
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
-  | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
+  | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
@@ -322,7 +324,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
-  | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
+  | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
   | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
@@ -391,6 +393,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
     let power := c.basePower.map fun original => (original + 1) / 2
     { c with basePower := power, power }
   | .setBaseDefense v => { c with baseDefense := some v, defense := some v }
+  | .setBaseIntellect v => { c with intellect := some v }
   | .setBaseCostRes v =>
     let newCost := match c.baseCost with
       | some ac => some { ac with resources := v }
@@ -476,6 +479,8 @@ inductive EffectTarget where
   | attackingCards (controller : Option PlayerId) (filter : CardFilter)
   /-- A numbered attack chosen by its subtypes at the time it attacked. -/
   | attackSubtypeOrdinal (ordinal : Nat) (subtypes : List Subtype)
+  /-- Currently active attacks matching a card filter. -/
+  | liveAttacks (filter : CardFilter)
   /-- Applies to each matching attack announced face up from arsenal while active. -/
   | allFaceUpArsenalAttacks (filter : CardFilter)
   /-- Applies to cards defending one identified attack, while its link is active. -/
@@ -498,7 +503,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
   | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .allFaceUpArsenalAttacks _ | .chainAttacks
-  | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ => false
+  | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power
   | .matchingAllCards filter | .matchingDefenders filter => matchesCard filter c.power

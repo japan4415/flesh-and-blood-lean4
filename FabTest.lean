@@ -104,6 +104,7 @@ public import FabTest.EleGenericEquipmentSimulations
 public import FabTest.EvrCatalog
 public import FabTest.EvrOpeningSimulations
 public import FabTest.EvrDiceSimulations
+public import FabTest.DieResultCardSimulations
 public import FabTest.EvrGuardianSimulations
 public import FabTest.EvrHeaveSimulations
 public import FabTest.EvrAttackOrderSimulations

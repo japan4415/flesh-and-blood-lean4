@@ -557,9 +557,35 @@ def EVR_151_Y : CardDef :=
 def EVR_152_B : CardDef :=
   { WTR.illusionistAttackPreparation EVR_152_B_meta (.addPower (.const 2)) (some (.prim (.draw .controller (.const 1)))) with status := .full }
 
-/-- Card definitions with behavior available in the simulation database. -/
+/-- Skull Crushers reacts only to the final outcome of each die roll. -/
+def EVR_001 : CardDef :=
+  let brute : CardFilter := { supertypes := [.class_ .brute] }
+  { WTR.draftCard EVR_001_meta [
+    .triggered (.onDieResult 5 6) false none none {
+      body := .grant (.liveAttacks brute) (.addPower (.const 1)) .thisTurn },
+    .triggered (.onDieResult 1 1) false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- High Roller applies Intimidate twice to the declared hero if a settled roll met its threshold. -/
+def highRoller (base : CardDef) (minimum : Nat) : CardDef :=
+  let intimidate := Effect.prim (.intimidate (.ownerOfSlot 0))
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .ifThen (.rolledDieResult minimum 6) (.seqL [intimidate, intimidate]) intimidate })
+
+/-- High Roller, red. -/
+def EVR_005_R : CardDef := { highRoller EVR_005_R_meta 4 with status := .full }
+
+/-- High Roller, yellow. -/
+def EVR_006_Y : CardDef := { highRoller EVR_006_Y_meta 5 with status := .full }
+
+/-- High Roller, blue. -/
+def EVR_007_B : CardDef := { highRoller EVR_007_B_meta 6 with status := .full }
+
+/-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B,
   EVR_050_R, EVR_051_Y, EVR_052_B, EVR_057_R, EVR_058_Y, EVR_059_B,
   EVR_063_R, EVR_064_Y, EVR_065_B, EVR_090_Y,
   EVR_087, EVR_089_B, EVR_094_R, EVR_095_Y, EVR_096_B, EVR_097_R, EVR_098_Y, EVR_099_B,
