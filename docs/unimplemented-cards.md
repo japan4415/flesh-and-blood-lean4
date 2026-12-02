@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,904 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,895 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -89,18 +89,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_110_R` | UPR110 | Succumb to Winter | `todo` |
 | `UPR_111_Y` | UPR111 | Succumb to Winter | `todo` |
 | `UPR_112_B` | UPR112 | Succumb to Winter | `todo` |
-| `UPR_113_R` | UPR113 | Aether Icevein | `todo` |
-| `UPR_114_Y` | UPR114 | Aether Icevein | `todo` |
-| `UPR_115_B` | UPR115 | Aether Icevein | `todo` |
 | `UPR_116_R` | UPR116 | Brain Freeze | `todo` |
 | `UPR_117_Y` | UPR117 | Brain Freeze | `todo` |
 | `UPR_118_B` | UPR118 | Brain Freeze | `todo` |
 | `UPR_119_R` | UPR119 | Icebind | `todo` |
 | `UPR_120_Y` | UPR120 | Icebind | `todo` |
 | `UPR_121_B` | UPR121 | Icebind | `todo` |
-| `UPR_122_R` | UPR122 | Polar Cap | `todo` |
-| `UPR_123_Y` | UPR123 | Polar Cap | `todo` |
-| `UPR_124_B` | UPR124 | Polar Cap | `todo` |
 | `UPR_125` | UPR125 | Conduit of Frostburn | `todo` |
 | `UPR_126_B` | UPR126 | Frost Hex | `todo` |
 | `UPR_136` | UPR136 | Coronet Peak | `todo` |
@@ -124,9 +118,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_161_R` | UPR161 | Take the Tempo | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
 | `UPR_169_B` | UPR169 | Rewind | `todo` |
-| `UPR_170_R` | UPR170 | Dampen | `todo` |
-| `UPR_171_Y` | UPR171 | Dampen | `todo` |
-| `UPR_172_B` | UPR172 | Dampen | `todo` |
 | `UPR_179_R` | UPR179 | Singe | `todo` |
 | `UPR_180_Y` | UPR180 | Singe | `todo` |
 | `UPR_181_B` | UPR181 | Singe | `todo` |

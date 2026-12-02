@@ -1274,13 +1274,22 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
       | none => .prim (.dealDamageToLiving kind (.declared target) amount))
+  | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
+    match hero with
+    | none => bindLivingCardTarget target none no
+    | some player =>
+      some (.ifThen (.heroInGame (.seated player))
+        ((yes.bindHeroTarget player).getD yes) ((no.bindHeroTarget player).getD no))
   | .ifThen condition yes no => do
     let granted ← bindLivingCardTarget target hero yes
     let otherwise ← bindLivingCardTarget target hero no
     return .ifThen condition granted otherwise
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
+  | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
   | .prim (.createToken .controller token amount) => some (.prim (.createToken .controller token amount))
+  | .prim (.preventNextDamage .controller count duration kind) =>
+    some (.prim (.preventNextDamage .controller count duration kind))
   | .nop => some .nop
   | _ => none
 
