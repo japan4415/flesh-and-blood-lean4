@@ -627,8 +627,38 @@ def OUT_199_Y : CardDef := { wreckHavoc OUT_199_Y_meta with status := .full }
 /-- Wreck Havoc, blue. -/
 def OUT_200_B : CardDef := { wreckHavoc OUT_200_B_meta with status := .full }
 
+/-- Reorder the top two cards after Spire Sniping is placed or turned face-up in arsenal. -/
+def spireSniping (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onArsenalFaceUp false none none {
+    body := .prim (.orderDeckTop .controller 2) }]
+
+/-- Spire Sniping, red. -/
+def OUT_130_R : CardDef := { spireSniping OUT_130_R_meta with status := .full }
+
+/-- Spire Sniping, yellow. -/
+def OUT_131_Y : CardDef := { spireSniping OUT_131_Y_meta with status := .full }
+
+/-- Spire Sniping, blue. -/
+def OUT_132_B : CardDef := { spireSniping OUT_132_B_meta with status := .full }
+
+/-- Widowmaker's bonus counts all defending cards, including equipment. -/
+def widowmaker (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ .forbidDefenseReactionsOnAttack,
+    .static_ (some (.not_ (.sourceDefendedByAtLeast 2))) .self_ (.addPower (.const 3)) ]
+
+/-- Widowmaker, red. -/
+def OUT_133_R : CardDef := { widowmaker OUT_133_R_meta with status := .full }
+
+/-- Widowmaker, yellow. -/
+def OUT_134_Y : CardDef := { widowmaker OUT_134_Y_meta with status := .full }
+
+/-- Widowmaker, blue. -/
+def OUT_135_B : CardDef := { widowmaker OUT_135_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_130_R, OUT_131_Y, OUT_132_B, OUT_133_R, OUT_134_Y, OUT_135_B,
   OUT_198_R, OUT_199_Y, OUT_200_B,
   OUT_228_R, OUT_229_Y, OUT_230_B, OUT_231_R, OUT_232_Y, OUT_233_B,
   OUT_013_R,
