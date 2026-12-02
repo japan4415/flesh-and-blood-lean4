@@ -721,8 +721,26 @@ def ROS_171_Y : CardDef := { chorus ROS_171_Y_meta 3 with status := .full }
 /-- Chorus of the Amphitheater, blue. -/
 def ROS_172_B : CardDef := { chorus ROS_172_B_meta 2 with status := .full }
 
+/-- Second Strike checks dealt damage when its attack trigger resolves. -/
+def secondStrike (base : CardDef) : CardDef :=
+  let bonus := Effect.seqL [
+    .grant .self_ (.addPower (.const 1)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen .dealtDamageThisTurn bonus .nop }]
+
+/-- Second Strike, red. -/
+def ROS_101_R : CardDef := { secondStrike ROS_101_R_meta with status := .full }
+
+/-- Second Strike, yellow. -/
+def ROS_102_Y : CardDef := { secondStrike ROS_102_Y_meta with status := .full }
+
+/-- Second Strike, blue. -/
+def ROS_103_B : CardDef := { secondStrike ROS_103_B_meta with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_101_R, ROS_102_Y, ROS_103_B,
   ROS_166_B, ROS_167_R, ROS_168_B, ROS_170_R, ROS_171_Y, ROS_172_B,
   ROS_028, ROS_029, ROS_030, ROS_058_R, ROS_059_Y, ROS_060_B, ROS_179_R, ROS_180_Y, ROS_181_B,
   ROS_007, ROS_019, ROS_020, ROS_155_R, ROS_156_Y, ROS_157_B, ROS_164, ROS_218_B, ROS_249, ROS_251,

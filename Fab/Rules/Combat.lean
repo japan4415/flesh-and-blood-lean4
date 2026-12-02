@@ -202,6 +202,23 @@ def linkDamagePreventable (s : GameState) (link : ChainLink) : Bool :=
         condition.all (evalCondition s link.attacker (source.getD ⟨0⟩) link.playedFromArsenal)
       | _ => false))
 
+/-- Find the weapon's live abilities for this exact attack, with its own pitched cards (CR 1.4.3a). -/
+def sourceWeaponAttackModifiers (s : GameState) (link : ChainLink) : List ContinuousMod :=
+  let modifiers : Option (List ContinuousMod) := do
+    let id ← link.attackSource
+    let weapon ← s.obj? id
+    let chars ← s.characteristics id
+    let face ← s.objectFace? id
+    if weapon.faceDown || chars.abilitiesLost || !chars.types.contains .weapon ||
+        !(link.attack.any (s.zone .combatChain).contains) then return []
+    let applies : Condition → Bool
+      | .pitchedForCurrentPlay filter => link.pitchedForPlay.any (cardFaceMatches filter)
+      | other => evalCondition s chars.controller id false other
+    return face.abilities.filterMap fun
+      | .static_ condition .sourceWeaponAttacks modifier => if condition.all applies then some modifier else none
+      | _ => none
+  modifiers.getD []
+
 /-- A weapon proxy inherits Go Again from the source's current static abilities (CR 1.4.3a). -/
 def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
   let hasGoAgain : Option Bool := do
@@ -209,7 +226,7 @@ def weaponAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
     let .attackProxy source _ := attack.kind | none
     let chars ← s.characteristics source
     return (weaponStaticModifiers s source chars).contains (.grantKeyword .goAgain)
-  hasGoAgain.getD false
+  hasGoAgain.getD false || (sourceWeaponAttackModifiers s link).contains (.grantKeyword .goAgain)
 
 /-- Check conditional Go Again on attack cards based on their defenders or preceding links. -/
 def linkDefenseConditionalGoAgain (s : GameState) (link : ChainLink) : Bool :=
@@ -416,7 +433,14 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
     match op with
     | .addPower bonus => total + permittedPowerDelta allForbidden bonus
     | _ => total) 0
-  clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower +
+  let printedWeaponPower := if (link.attackSource.bind s.characteristics).any (·.powerLocked) then 0
+    else (sourceWeaponAttackModifiers s link).foldl (fun total modifier =>
+      match modifier with
+      | .addPower amount =>
+        total + permittedPowerDelta (allForbidden || ownOrReactionForbidden)
+          (evalNumExpr s link.attacker [] amount)
+      | _ => total) 0
+  clampNonNeg (basePow + link.powerBonus - suppressed + conditionalPower + weaponPower + printedWeaponPower +
     heroAttackPower s link + attackOriginPower s link + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkContinuousPower s link)

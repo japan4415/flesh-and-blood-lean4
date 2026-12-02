@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,661 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,656 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -694,8 +694,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `AUR_002` | AUR002 | Star Fall | `todo` |
-| `TER_002` | TER002 | Redwood Hammer | `todo` |
 | `TER_017_Y` | TER017 | Flourish | `todo` |
 | `TER_019_Y` | TER019 | Thrive | `todo` |
 | `TER_024_B` | TER024 | Flourish | `todo` |
@@ -738,9 +736,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_085_R` | ROS085 | Electromagnetic Somersault | `todo` |
 | `ROS_086_Y` | ROS086 | Electromagnetic Somersault | `todo` |
 | `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
-| `ROS_101_R` | ROS101 | Second Strike | `todo` |
-| `ROS_102_Y` | ROS102 | Second Strike | `todo` |
-| `ROS_103_B` | ROS103 | Second Strike | `todo` |
 | `ROS_115` | ROS115 | Bloodtorn Bodice | `todo` |
 | `ROS_118_B` | ROS118 | Machinations of Dominion | `todo` |
 | `ROS_119_Y` | ROS119 | Succumb to Temptation | `todo` |

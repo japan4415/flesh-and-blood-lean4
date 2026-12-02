@@ -154,8 +154,22 @@ def TER_006 : CardDef :=
   { WTR.draftCard TER_006_meta [.triggered (.onPlayCard .attackAction) false none none {
       body := .may (.destroyThen .self_ power) .nop }] with status := .full }
 
+/-- Star Fall's attack benefits immediately when its controller plays a Lightning card. -/
+def AUR_002 : CardDef :=
+  { WTR.draftCard AUR_002_meta [
+      WTR.weaponAttackAbility 1,
+      .static_ (some lightningFlow) .sourceWeaponAttacks (.addPower (.const 1)),
+      .static_ (some lightningFlow) .sourceWeaponAttacks (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Redwood Hammer's attack uses the Earth cards pitched to pay for that attack. -/
+def TER_002 : CardDef :=
+  { WTR.draftCard TER_002_meta [
+      WTR.weaponAttackAbility 3,
+      .static_ (some pitchedEarth) .sourceWeaponAttacks (.addPower (.const 1)) ] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  AUR_002, TER_002,
   AUR_005, AUR_007_R, AUR_015_Y, AUR_011_R, AUR_024_B, AUR_012_R, AUR_019_Y,
   AUR_013_R, AUR_020_Y, AUR_022_Y, AUR_025_B, TER_001, TER_006,
   AUR_001,

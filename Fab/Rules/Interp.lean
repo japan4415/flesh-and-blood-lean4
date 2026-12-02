@@ -536,6 +536,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     discarded.any (cardFaceMatches filter)
   | .weaponHitThisTurn => hasWeaponHitThisTurn s ctrl
   | .tookDamageThisTurn => s.tookDamage ctrl
+  | .dealtDamageThisTurn => 0 < s.damageDealtThisTurn ctrl
   | .dealtDamageToDefendingHeroThisTurn => s.attackControllerDamagedDefendingHero src
   | .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains ctrl
   | .previousAttackNamedThisTurn name => s.attackNamesThisTurn[1]? == some name
