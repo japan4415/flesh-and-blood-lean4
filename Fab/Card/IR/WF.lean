@@ -82,7 +82,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
 /-- Check whether a `TargetKind` stays within `numSlots` target slots. -/
 def TargetKind.wfBool (numSlots : Nat) : TargetKind → Bool
   | .weapon p => p.wfBool numSlots
-  | .equipment p | .equipmentWithCounter p _ | .aura p => p.wfBool numSlots
+  | .equipment p | .equipmentWithCounter p _ | .aura p | .permanent p => p.wfBool numSlots
   | .cardInZone p _ => p.wfBool numSlots
   | _ => true
 
