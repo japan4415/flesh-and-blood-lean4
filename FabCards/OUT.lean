@@ -610,8 +610,26 @@ def OUT_232_Y : CardDef := { peaceOfMind OUT_232_Y_meta 3 with status := .full }
 /-- Peace of Mind, blue. -/
 def OUT_233_B : CardDef := { peaceOfMind OUT_233_B_meta 2 with status := .full }
 
+/-- Wreck Havoc forbids defense reaction cards and can expose one card before destroying a reaction. -/
+def wreckHavoc (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ .forbidDefenseReactionsOnAttack,
+    .triggered .onHitHero false none none { body := .seqL [
+      .prim (.chooseArsenalToTurnFaceUp .defendingHero true),
+      .prim (.destroyOneArsenal .defendingHero (some { types := [.defenseReaction] })) ] }]
+
+/-- Wreck Havoc, red. -/
+def OUT_198_R : CardDef := { wreckHavoc OUT_198_R_meta with status := .full }
+
+/-- Wreck Havoc, yellow. -/
+def OUT_199_Y : CardDef := { wreckHavoc OUT_199_Y_meta with status := .full }
+
+/-- Wreck Havoc, blue. -/
+def OUT_200_B : CardDef := { wreckHavoc OUT_200_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_198_R, OUT_199_Y, OUT_200_B,
   OUT_228_R, OUT_229_Y, OUT_230_B, OUT_231_R, OUT_232_Y, OUT_233_B,
   OUT_013_R,
   OUT_001, OUT_002, OUT_014_Y, OUT_139,

@@ -3652,12 +3652,26 @@ def publicDamageSources (s : GameState) : List ObjId :=
 
 /-- Choose one card from a hero's arsenal without exposing any face-down identities. -/
 def arsenalCardChoice (s : GameState) (ctrl target : PlayerId) (src : ObjId)
-    (env : List (VarId × Int)) (effect : ObjId → Effect) : List Frame :=
-  let options := (s.zone (.player target .arsenal)).map effect
+    (env : List (VarId × Int)) (effect : ObjId → Effect)
+    (eligible : ObjId → Bool := fun _ => true) (mayDecline : Bool := false) : List Frame :=
+  let candidates := (s.zone (.player target .arsenal)).filter eligible
+  let options := if mayDecline && !candidates.isEmpty then .nop :: candidates.map effect
+    else candidates.map effect
   match options with
   | [] => []
   | [only] => [.run ctrl src false env [only]]
   | _ => [.chooseModal ctrl src false env options]
+
+/-- A filtered removal can only use public arsenal characteristics. -/
+def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId) : Bool :=
+  (s.obj? id).any (!·.faceDown) &&
+    match s.objectFace? id, s.characteristics id with
+    | some face, some chars => cardFaceMatches filter
+        { face with
+          name := chars.name, types := chars.types, subtypes := chars.subtypes,
+          supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
+          keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
+    | _, _ => false
 
 /-- Obtain one private choice per eligible hero before applying any of those movements (CR 1.8.6a). -/
 def heldBottomBatchFrames (s : GameState) (batch : HeldBottomBatch) : List Frame :=
@@ -4686,14 +4700,29 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
     (s1, events, [])
-  | .destroyOneArsenal pref =>
-    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env fun id =>
-      .prim (.destroy (.declared id))
+  | .destroyOneArsenal pref filter =>
+    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
+      (fun id => .prim (.destroy (.declared id))) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
     (s, [], next)
-  | .banishOneArsenal pref =>
-    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env fun id =>
-      .prim (.banish (.declared id) false)
+  | .banishOneArsenal pref filter =>
+    let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
+      (fun id => .prim (.banish (.declared id) false)) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
     (s, [], next)
+  | .chooseArsenalToTurnFaceUp pref mayDecline selected =>
+    let target := evalPlayerRef s ctrl pref
+    let hidden (id : ObjId) := (s.obj? id).any (·.faceDown)
+    match selected with
+    | none =>
+      let next := arsenalCardChoice s ctrl target src env
+        (fun id => .prim (.chooseArsenalToTurnFaceUp pref mayDecline (some id))) hidden mayDecline
+      (s, [], next)
+    | some id =>
+      if s.locate id != some (.player target .arsenal) || !hidden id then (s, [], []) else
+      match s.cardDefOf? id with
+      | none => (s, [], [])
+      | some card =>
+        let exposed := updateSingleObject s id (fun obj => { obj with faceDown := false })
+        (exposed, [.madePublic target id card.id], [])
   | .banishArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (s.zone (.player target .arsenal))
@@ -5852,7 +5881,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           obtain ⟨w, o, p, c, r⟩ := settleCardCrank_inv cw co recipient id (pay.getD false)
           exact ⟨w, o, p.trans (cp.trans (moveObj_physIds hwf hm)), c.trans (cc.trans moveMeta.1),
             r.trans (cr.trans moveMeta.2)⟩
-  | exposeArsenalDefenseReaction selected =>
+  | chooseArsenalToTurnFaceUp _ _ selected | exposeArsenalDefenseReaction selected =>
     cases selected with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
@@ -5861,15 +5890,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · split
-        · let expose (o : Object) := { o with faceDown := false }
-          have hm := updateSingleObject_meta s id expose
-          exact ⟨updateSingleObject_wf hwf id expose,
-            updateSingleObject_ownerOk hok id (f := expose) (fun _ => rfl),
-            by
-              change (updateSingleObject s id expose).physIds.Perm s.physIds
-              rw [updateSingleObject_physIds s id (f := expose) (fun _ => rfl)],
-            hm.1, hm.2⟩
-        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        all_goals first
+          | exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+          | let expose (o : Object) := { o with faceDown := false }
+            have hm := updateSingleObject_meta s id expose
+            exact ⟨updateSingleObject_wf hwf id expose,
+              updateSingleObject_ownerOk hok id (f := expose) (fun _ => rfl),
+              by
+                change (updateSingleObject s id expose).physIds.Perm s.physIds
+                rw [updateSingleObject_physIds s id (f := expose) (fun _ => rfl)],
+              hm.1, hm.2⟩
   | finishTokenEntry _ token count cranked counters =>
     have hm := createTokens_meta ctrl token count s (min count cranked) .permanent counters
     exact ⟨createTokens_wf _ _ _ hwf _ .permanent counters, createTokens_ownerOk _ _ _ hwf hok _ .permanent counters,
@@ -6237,7 +6267,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
-  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _ | destroyOneArsenal _
+  | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
+  | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6738,7 +6769,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           obtain ⟨ct, cn, cr⟩ := countedFields
           obtain ⟨pt, pn, pr⟩ := settleCardCrank_ttr counted recipient id (pay.getD false)
           exact ⟨pt.trans (ct.trans mt), pn.trans (cn.trans mn), fun none => (pr.trans (cr.trans mr)).symm.trans none⟩
-  | exposeArsenalDefenseReaction selected =>
+  | chooseArsenalToTurnFaceUp _ _ selected | exposeArsenalDefenseReaction selected =>
     cases selected with
     | none => exact ⟨rfl, rfl, id⟩
     | some id =>
@@ -6747,9 +6778,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       split
       · exact ⟨rfl, rfl, fun empty => empty⟩
       · split
-        · unfold updateSingleObject
-          cases s.objects[id.n]? <;> exact ⟨rfl, rfl, fun empty => empty⟩
-        · exact ⟨rfl, rfl, fun empty => empty⟩
+        all_goals first
+          | exact ⟨rfl, rfl, fun empty => empty⟩
+          | unfold updateSingleObject
+            cases s.objects[id.n]? <;> exact ⟨rfl, rfl, fun empty => empty⟩
   | finishTokenEntry _ token count cranked counters =>
     have h := createTokens_ttr ctrl token count s (min count cranked) .permanent counters
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -7107,7 +7139,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putFromAnyGraveyardOnBottom _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
-  | banishOneArsenal _ | destroyOneArsenal _
+  | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _

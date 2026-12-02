@@ -878,9 +878,26 @@ def ROS_120_R : CardDef :=
 def ROS_169_B : CardDef :=
   { discardPreventionReward ROS_169_B_meta DYN.DYN_244.id with status := .full }
 
+/-- On a hero hit, expose one arsenal card before choosing a public card to banish. -/
+def exposeThenBanishFromArsenal (base : CardDef) (filter : CardFilter) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none none { body := .seqL [
+    .prim (.chooseArsenalToTurnFaceUp .defendingHero false),
+    .prim (.banishOneArsenal .defendingHero (some filter)) ] }]
+
+/-- Hand Behind the Pen removes one non-attack action card. -/
+def ROS_220_R : CardDef := { exposeThenBanishFromArsenal ROS_220_R_meta
+    { types := [.action], excludeSubtypes := [.attack] } with status := .full }
+
+/-- Smash Up removes one attack action card. -/
+def ROS_221_R : CardDef := { exposeThenBanishFromArsenal ROS_221_R_meta .attackAction with status := .full }
+
+/-- Tongue Tied removes one instant card. -/
+def ROS_222_R : CardDef := { exposeThenBanishFromArsenal ROS_222_R_meta
+    { types := [.instant] } with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  ROS_120_R, ROS_169_B,
+  ROS_120_R, ROS_169_B, ROS_220_R, ROS_221_R, ROS_222_R,
   ROS_248_R,
   ROS_119_Y, ROS_217_R, ROS_244_R,
   ROS_035_B, ROS_216_R,

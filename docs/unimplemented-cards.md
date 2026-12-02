@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,579 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,573 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -264,9 +264,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_195_R` | OUT195 | Looking for a Scrap | `todo` |
 | `OUT_196_Y` | OUT196 | Looking for a Scrap | `todo` |
 | `OUT_197_B` | OUT197 | Looking for a Scrap | `todo` |
-| `OUT_198_R` | OUT198 | Wreck Havoc | `todo` |
-| `OUT_199_Y` | OUT199 | Wreck Havoc | `todo` |
-| `OUT_200_B` | OUT200 | Wreck Havoc | `todo` |
 | `OUT_225_R` | OUT225 | Scout the Periphery | `todo` |
 | `OUT_226_Y` | OUT226 | Scout the Periphery | `todo` |
 | `OUT_227_B` | OUT227 | Scout the Periphery | `todo` |
@@ -715,9 +712,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_175_B` | ROS175 | Glyph Overlay | `todo` |
 | `ROS_211` | ROS211 | Arcanite Fortress | `todo` |
 | `ROS_219_B` | ROS219 | Truce | `todo` |
-| `ROS_220_R` | ROS220 | Hand Behind the Pen | `todo` |
-| `ROS_221_R` | ROS221 | Smash Up | `todo` |
-| `ROS_222_R` | ROS222 | Tongue Tied | `todo` |
 | `ROS_243_R` | ROS243 | Splatter Skull | `todo` |
 | `ROS_246` | ROS246 | Adaptive Dissolver | `todo` |
 | `ROS_247_B` | ROS247 | Plan for the Worst | `todo` |
