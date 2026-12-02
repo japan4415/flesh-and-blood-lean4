@@ -67,7 +67,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextCardPlayed _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
-  | .allAttacks _ | .chainAttacks | .attackingCards _ _ | .liveAttacks _ | .allFaceUpArsenalAttacks _ => true
+  | .allAttacks _ | .chainAttacks | .attackingCards _ _ | .liveAttacks _ _ | .allFaceUpArsenalAttacks _ => true
   | .attackOrdinal n => decide (0 < n)
   | .attackSubtypeOrdinal n subtypes => decide (0 < n) && !subtypes.isEmpty
   | .nextDefend _ => true

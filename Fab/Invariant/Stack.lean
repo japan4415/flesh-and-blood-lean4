@@ -360,7 +360,8 @@ theorem run_may_prompts {s : GameState} {ctrl : PlayerId} {src : ObjId} {fa : Bo
     (hp : s.pending = .run ctrl src fa env (.may body ifDone :: more) :: rest) :
     (microStep s).map (fun next => next.1.pending) =
       some (.chooseMay ctrl src fa env body ifDone :: .run ctrl src fa env more :: rest) := by
-  simp only [microStep, hp, runEffectWithTriggers, interpRunStep, queueRuleEventTriggers, Option.map_some]
+  simp only [microStep, hp, runEffectWithTriggers, resolveAttackPowerTest, interpRunStep,
+    queueRuleEventTriggers, Option.map_some]
 
 /-- **Play Rollback Exactness**: cancelling a card play during `choosePitch` when `playRollback`
 holds `s0.snapshot` restores the exact pre-play board state `s0` (provided fixed metadata matches

@@ -1141,6 +1141,7 @@ private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : 
     (hb : TimeLimitBounded deadline s) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
     TimeLimitBounded deadline (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
+  let todo := resolveAttackPowerTest s src todo
   let ran := interpRunStep s ctrl src fromArsenal env todo rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)

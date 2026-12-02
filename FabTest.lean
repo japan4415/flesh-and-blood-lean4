@@ -229,6 +229,7 @@ public import FabTest.RosettaOpposingArcanaSimulations
 public import FabTest.SharedDefenseAndEquipmentSimulations
 public import FabTest.RosettaHandAndWagerSimulations
 public import FabTest.SharedInstrumentAndEquipmentSimulations
+public import FabTest.LiveAttackModifierSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

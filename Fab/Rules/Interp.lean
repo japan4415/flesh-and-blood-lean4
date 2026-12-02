@@ -479,7 +479,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       s.combat.any (fun chain => chain.links.any (fun link =>
         link.attack == some src || link.attackSource == some src || link.defending.contains src))
   | .sourceAttacking => s.isSourceAttacking src
-  | .weaponAttackAboveDoubleBase => false
+  | .weaponAttackAboveDoubleBase | .sourceAttackAboveDoubleBase => false
   | .sourceDefending => s.isSourceDefending src
   | .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains ctrl
   | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src
@@ -7537,7 +7537,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .attackingCards filter controllerOnly, .addPower _ =>
           .attackingCards (if controllerOnly then some ctrl else none) filter
         | .attackSubtypeOrdinal ordinal subtypes, .addPower _ => .attackSubtypeOrdinal ordinal subtypes
-        | .liveAttacks filter, .addPower _ => .liveAttacks filter
+        | .liveAttacks filter only, .addPower _
+        | .liveAttacks filter only, .grantKeyword _ => .liveAttacks filter only
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>
           if s.locate src == some .stack || (s.locate src == some (.player ctrl .arsenal) &&
