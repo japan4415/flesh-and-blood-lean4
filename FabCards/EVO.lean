@@ -827,8 +827,14 @@ def EVO_016 : CardDef :=
 def EVO_017 : CardDef :=
   { cogwerxBase EVO_017_meta (.prim (.gainAP .controller (.const 1))) with status := .full }
 
+/-- Smashing Performance destroys a random Item after the actual discard has at least six power. -/
+def EVO_237_Y : CardDef :=
+  { WTR.draftCard EVO_237_Y_meta [.triggered .onAttack false none none {
+      body := WTR.drawAndCheckRandomDiscard (.prim .destroyRandomArenaItem) }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_237_Y,
   EVO_014, EVO_015, EVO_016, EVO_017,
   EVO_138_R, EVO_155_R, EVO_236_R, EVO_240_B,
   EVO_004, EVO_005, EVO_006, EVO_234,

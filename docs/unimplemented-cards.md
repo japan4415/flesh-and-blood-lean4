@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,716 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,715 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -479,7 +479,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_145_Y` | EVO145 | System Reset | `todo` |
 | `EVO_146_R` | EVO146 | Fabricate | `todo` |
 | `EVO_235` | EVO235 | Shriek Razors | `todo` |
-| `EVO_237_Y` | EVO237 | Smashing Performance | `todo` |
 | `EVO_245_R` | EVO245 | Tome of Imperial Flame | `todo` |
 | `EVO_246_R` | EVO246 | Dust from the Chrome Caverns | `todo` |
 | `EVO_247` | EVO247 | Warband of Bellona | `todo` |

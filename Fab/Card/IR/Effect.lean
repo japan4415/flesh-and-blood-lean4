@@ -714,6 +714,8 @@ inductive Prim where
   | putTopIntoArsenal
   /-- Destroy every card in all arsenals in a single instruction. -/
   | destroyAllArsenals
+  /-- Destroy one uniformly selected Item in the arena. -/
+  | destroyRandomArenaItem
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
   /-- Banish one card chosen by the effect's controller from the specified arsenal. -/

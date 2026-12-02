@@ -5753,6 +5753,10 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       some ({ s with pending := .run ctrl src fromArsenal env [chosen] :: rest }, [])
     else
       none
+  | .chanceEffect ctrl src fromArsenal env outcomes :: rest, .chance, .pickMode index =>
+    if h : index < outcomes.length then
+      some ({ s with pending := .run ctrl src fromArsenal env [outcomes[index]] :: rest }, [])
+    else none
   | .chanceDie6 batch extra rolled rerolls :: rest, .chance, .die6Roll roll =>
     if 1 ≤ roll ∧ roll ≤ 6 then
       let seen := roll :: rolled

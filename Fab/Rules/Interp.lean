@@ -4509,6 +4509,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let cards := (allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)
     let (s1, events) := destroyManyObjs s cards
     (s1, events, [])
+  | .destroyRandomArenaItem =>
+    let items := destructionCandidates s { subtypes := [.item] }
+    let outcomes := items.map fun id => Effect.prim (.destroy (.declared id))
+    let pending := match outcomes with
+      | [] => []
+      | [only] => [Frame.run ctrl src false env [only]]
+      | _ => [Frame.chanceEffect ctrl src false env outcomes]
+    (s, [], pending)
   | .destroyArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
@@ -5968,6 +5976,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact moveManyObjs_inv (.player ctrl .arsenal) .top true _ hwf hok
   | destroyAllArsenals =>
     exact destroyManyObjs_inv ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)) hwf hok
+  | destroyRandomArenaItem => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyArsenal pref =>
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | banishArsenal pref =>
@@ -6802,6 +6811,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | destroyAllArsenals =>
     have h := destroyManyObjs_ttr ((allPlayers s.playerCount).flatMap fun p => s.zone (.player p .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | destroyRandomArenaItem => exact ⟨rfl, rfl, id⟩
   | destroyArsenal pref =>
     have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -7651,7 +7661,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
             power := live.power, cost := live.cost, color := live.color, defense := live.baseDefense }
         | _, _ => false
     let next := if matched then ifMatches else otherwise
-    ({ discarded with pending := .run ctrl src fromArsenal env (next :: more) :: rest }, events)
+    ({ discarded with pending := .run ctrl src fromArsenal env (next :: more) :: rest }, markRandomDiscards events)
   | .discardChosen pref eligible classify ifMatches otherwise :: more =>
     let player := evalPlayerRef s ctrl pref
     let choices := (s.zone (.player player .hand)).filter fun id =>

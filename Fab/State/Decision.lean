@@ -696,6 +696,9 @@ inductive Frame where
   /-- Player decision: choose 1 branch from `Effect.chooseOne` (CR 1.7). -/
   | chooseModal (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
       (modes : List Effect) (chooser : Option PlayerId := none)
+  /-- Chance selects one outcome from an equally likely list of effects. -/
+  | chanceEffect (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
+      (outcomes : List Effect)
   /-- Chance decision: roll the next die. Keep individual faces until rerolls are settled. -/
   | chanceDie6 (batch : Die6Roll) (extra : Nat) (rolled : List Nat)
       (rerolls : Option (List (PlayerId × ObjId)) := none)

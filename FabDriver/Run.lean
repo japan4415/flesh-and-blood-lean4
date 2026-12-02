@@ -76,6 +76,9 @@ def nextSetupAction (r : Rng) (s : GameState) : Option (Action × Rng) :=
   | .chanceShuffle z :: _ =>
     let (perm, r1) := r.shuffle (s.zone z)
     some (⟨.chance, .shuffleOrder perm⟩, r1)
+  | .chanceEffect _ _ _ _ (first :: rest) :: _ =>
+    let (index, r1) := r.nextNat (first :: rest).length
+    some (⟨.chance, .pickMode index⟩, r1)
   | _ => none
 
 /-- Pick the next action for pass-only play (extends `nextSetupAction` with passing priority,

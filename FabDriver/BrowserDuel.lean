@@ -45,6 +45,9 @@ private def chanceInput (duel : BrowserDuel) : Option (ActionKind × Rng) :=
   | .chanceDie6 .. :: _ =>
     let (roll, rng) := duel.rng.nextNat 6
     some (.die6Roll (roll + 1), rng)
+  | .chanceEffect _ _ _ _ (first :: rest) :: _ =>
+    let (index, rng) := duel.rng.nextNat (first :: rest).length
+    some (.pickMode index, rng)
   | _ => none
 
 private def chance : Nat → BrowserDuel → Option BrowserDuel
