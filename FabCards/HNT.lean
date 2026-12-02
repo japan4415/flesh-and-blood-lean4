@@ -633,8 +633,25 @@ def HNT_250 : CardDef :=
       .activated .instant false {} [{ cost := .destroySelf }] none false {
         body := .ifThen (.boostedThisTurn 1) (shield 2) (shield 1) }] with status := .full }
 
+/-- Cut Through gains power and Go Again while its controller has a dagger hit on this chain. -/
+def cutThrough (base : CardDef) : CardDef :=
+  let hit := some (Condition.hitWithWeaponThisChain .dagger)
+  WTR.draftCard base [
+    .static_ hit .self_ (.addPower (.const 1)),
+    .static_ hit .self_ (.grantKeyword .goAgain) ]
+
+/-- Cut Through, red. -/
+def HNT_176_R : CardDef := { cutThrough HNT_176_R_meta with status := .full }
+
+/-- Cut Through, yellow. -/
+def HNT_177_Y : CardDef := { cutThrough HNT_177_Y_meta with status := .full }
+
+/-- Cut Through, blue. -/
+def HNT_178_B : CardDef := { cutThrough HNT_178_B_meta with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_176_R, HNT_177_Y, HNT_178_B,
   HNT_250,
   HNT_156_R,
   HNT_205_R, HNT_206_Y, HNT_207_B, HNT_208_R, HNT_209_Y, HNT_210_B,

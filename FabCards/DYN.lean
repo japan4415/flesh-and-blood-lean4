@@ -808,8 +808,23 @@ def DYN_086_Y : CardDef := { visitImperialForge DYN_086_Y_meta 2 with status := 
 /-- Visit the Imperial Forge, blue. -/
 def DYN_087_B : CardDef := { visitImperialForge DYN_087_B_meta 1 with status := .full }
 
+/-- Aimed Hemorrhage Bore destroys one card in the hit hero's arsenal. -/
+def hemorrhageBore (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onHitHero false none (some (.not_ (.sourceCounterLt .aim 1))) {
+    body := .prim (.destroyOneArsenal .defendingHero) }]
+
+/-- Hemorrhage Bore, red. -/
+def DYN_162_R : CardDef := { hemorrhageBore DYN_162_R_meta with status := .full }
+
+/-- Hemorrhage Bore, yellow. -/
+def DYN_163_Y : CardDef := { hemorrhageBore DYN_163_Y_meta with status := .full }
+
+/-- Hemorrhage Bore, blue. -/
+def DYN_164_B : CardDef := { hemorrhageBore DYN_164_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_162_R, DYN_163_Y, DYN_164_B,
   DYN_085_R, DYN_086_Y, DYN_087_B,
   DYN_026, DYN_234, DYN_235,
   DYN_036_R, DYN_037_Y, DYN_038_B,

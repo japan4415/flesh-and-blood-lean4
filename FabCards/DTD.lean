@@ -458,8 +458,37 @@ def DTD_086_Y : CardDef := { blessingOfSalvation DTD_086_Y_meta 2 with status :=
 /-- Blessing of Salvation, blue. -/
 def DTD_087_B : CardDef := { blessingOfSalvation DTD_087_B_meta 1 with status := .full }
 
+/-- A Soul attack's bonus uses the current soul of the hero being attacked. -/
+def soulAttack (base : CardDef) (bonus : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.static_ (some .attackingHeroWithSoul) .self_ bonus]
+
+/-- Soul Butcher gains two power while the attacked hero has a card in soul. -/
+def soulButcher (base : CardDef) : CardDef := soulAttack base (.addPower (.const 2))
+
+/-- Soul Butcher, red. -/
+def DTD_181_R : CardDef := { soulButcher DTD_181_R_meta with status := .full }
+
+/-- Soul Butcher, yellow. -/
+def DTD_182_Y : CardDef := { soulButcher DTD_182_Y_meta with status := .full }
+
+/-- Soul Butcher, blue. -/
+def DTD_183_B : CardDef := { soulButcher DTD_183_B_meta with status := .full }
+
+/-- Soul Cleaver gains Go Again while the attacked hero has a card in soul. -/
+def soulCleaver (base : CardDef) : CardDef := soulAttack base (.grantKeyword .goAgain)
+
+/-- Soul Cleaver, red. -/
+def DTD_184_R : CardDef := { soulCleaver DTD_184_R_meta with status := .full }
+
+/-- Soul Cleaver, yellow. -/
+def DTD_185_Y : CardDef := { soulCleaver DTD_185_Y_meta with status := .full }
+
+/-- Soul Cleaver, blue. -/
+def DTD_186_B : CardDef := { soulCleaver DTD_186_B_meta with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_181_R, DTD_182_Y, DTD_183_B, DTD_184_R, DTD_185_Y, DTD_186_B,
   DTD_085_R, DTD_086_Y, DTD_087_B,
   DTD_199,
   DTD_227_R,

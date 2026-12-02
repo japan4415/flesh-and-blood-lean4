@@ -376,6 +376,12 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
           if link.pitchedForPlay.any (cardFaceMatches filter) then total + adjust amount else total
         | .static_ (some (.defendedByMatching filter)) .self_ (.addPower (.const amount)) =>
           if linkDefendedByMatching s link filter then total + adjust amount else total
+        | .static_ (some (.not_ (.sourceDefendedByAtLeast minimum))) .self_ (.addPower (.const amount)) =>
+          let defenders := link.defending.countP (s.zone .combatChain).contains
+          if defenders < minimum then total + adjust amount else total
+        | .static_ (some .attackingHeroWithSoul) .self_ (.addPower (.const amount)) =>
+          if link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty then
+            total + adjust amount else total
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower amount) =>
           if (s.combat.bind (·.prevLinkOf? source)).any (fun link => link.attackLki.name == name) then
             total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total

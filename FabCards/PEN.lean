@@ -531,9 +531,24 @@ def PEN_059 : CardDef :=
   { WTR.draftCard PEN_059_meta [
       .static_ (some DYN.controlsHyperDriver) .self_ (.addDefense (.const 2)) ] with status := .full }
 
+/-- Insult to Injury checks the life totals when the attack is declared against a hero. -/
+def insultToInjury (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttackHero false none (some (.compareLifeToDefendingHero .gt)) {
+    body := .grant .self_ (.grantKeyword .goAgain) .thisChainLink }]
+
+/-- Insult to Injury, red. -/
+def PEN_303_R : CardDef := { insultToInjury PEN_303_R_meta with status := .full }
+
+/-- Insult to Injury, yellow. -/
+def PEN_304_Y : CardDef := { insultToInjury PEN_304_Y_meta with status := .full }
+
+/-- Insult to Injury, blue. -/
+def PEN_305_B : CardDef := { insultToInjury PEN_305_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_303_R, PEN_304_Y, PEN_305_B,
   PEN_059,
   PEN_018, PEN_096, PEN_213_R, PEN_214_R,
   PEN_066_B, PEN_106,

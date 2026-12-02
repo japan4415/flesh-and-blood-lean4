@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,570 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,549 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -155,9 +155,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_152` | DYN152 | Hornet's Sting | `todo` |
 | `DYN_153_R` | DYN153 | Heat Seeker | `todo` |
 | `DYN_154_R` | DYN154 | Immobilizing Shot | `todo` |
-| `DYN_162_R` | DYN162 | Hemorrhage Bore | `todo` |
-| `DYN_163_Y` | DYN163 | Hemorrhage Bore | `todo` |
-| `DYN_164_B` | DYN164 | Hemorrhage Bore | `todo` |
 | `DYN_168_R` | DYN168 | Point the Tip | `todo` |
 | `DYN_169_Y` | DYN169 | Point the Tip | `todo` |
 | `DYN_170_B` | DYN170 | Point the Tip | `todo` |
@@ -231,12 +228,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_109_R` | OUT109 | Fletch a Red Tail | `todo` |
 | `OUT_110_Y` | OUT110 | Fletch a Yellow Tail | `todo` |
 | `OUT_111_B` | OUT111 | Fletch a Blue Tail | `todo` |
-| `OUT_130_R` | OUT130 | Spire Sniping | `todo` |
-| `OUT_131_Y` | OUT131 | Spire Sniping | `todo` |
-| `OUT_132_B` | OUT132 | Spire Sniping | `todo` |
-| `OUT_133_R` | OUT133 | Widowmaker | `todo` |
-| `OUT_134_Y` | OUT134 | Widowmaker | `todo` |
-| `OUT_135_B` | OUT135 | Widowmaker | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
 | `OUT_143_B` | OUT143 | Concealed Blade | `todo` |
 | `OUT_145_R` | OUT145 | Bleed Out | `todo` |
@@ -349,12 +340,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_172_R` | DTD172 | Hungering Demigon | `todo` |
 | `DTD_173_Y` | DTD173 | Hungering Demigon | `todo` |
 | `DTD_174_B` | DTD174 | Hungering Demigon | `todo` |
-| `DTD_181_R` | DTD181 | Soul Butcher | `todo` |
-| `DTD_182_Y` | DTD182 | Soul Butcher | `todo` |
-| `DTD_183_B` | DTD183 | Soul Butcher | `todo` |
-| `DTD_184_R` | DTD184 | Soul Cleaver | `todo` |
-| `DTD_185_Y` | DTD185 | Soul Cleaver | `todo` |
-| `DTD_186_B` | DTD186 | Soul Cleaver | `todo` |
 | `DTD_187_R` | DTD187 | Beseech the Demigon | `todo` |
 | `DTD_188_Y` | DTD188 | Beseech the Demigon | `todo` |
 | `DTD_189_B` | DTD189 | Beseech the Demigon | `todo` |
@@ -796,9 +781,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_173` | HNT173 | Danger Digits | `todo` |
 | `HNT_174_R` | HNT174 | Pain in the Backside | `todo` |
 | `HNT_175_B` | HNT175 | Throw Dagger | `todo` |
-| `HNT_176_R` | HNT176 | Cut Through | `todo` |
-| `HNT_177_Y` | HNT177 | Cut Through | `todo` |
-| `HNT_178_B` | HNT178 | Cut Through | `todo` |
 | `HNT_179_R` | HNT179 | Up Sticks and Run | `todo` |
 | `HNT_180_Y` | HNT180 | Up Sticks and Run | `todo` |
 | `HNT_181_B` | HNT181 | Up Sticks and Run | `todo` |
@@ -1439,9 +1421,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 | `PEN_301_B` | PEN301 | Leave 'Em Speechless | `todo` |
 | `PEN_302_R` | PEN302 | Snarky Prick | `todo` |
-| `PEN_303_R` | PEN303 | Insult to Injury | `todo` |
-| `PEN_304_Y` | PEN304 | Insult to Injury | `todo` |
-| `PEN_305_B` | PEN305 | Insult to Injury | `todo` |
 | `PEN_322_B` | PEN322 | Rockyard Rodeo | `todo` |
 | `PEN_323_B` | PEN323 | High Current Currency | `todo` |
 | `PEN_327_B` | PEN327 | Ransack and Raze | `todo` |
