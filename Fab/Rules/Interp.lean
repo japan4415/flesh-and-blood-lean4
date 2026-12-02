@@ -6320,6 +6320,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onAttackHitThisTurn watch body :: more =>
     let registered := registerDelayedEffect s ctrl src (.attackHitThisTurn s.turn watch) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .onHeroDamagedByAttackThisTurn body :: more =>
+    let registered := registerDelayedEffect s ctrl src (.heroDamagedByAttackThisTurn s.turn) body
+    ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onBoostThisTurn body :: more =>
     let s1 := registerDelayedEffect s ctrl src (.boostThisTurn s.turn) body
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -6429,7 +6432,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -6472,7 +6475,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -6516,7 +6519,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -6562,7 +6565,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>

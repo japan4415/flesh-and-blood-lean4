@@ -258,7 +258,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX
   | .bindNumber v value cont =>
     value.wfBool numSlots env hasX && cont.wfBool numSlots (v :: env) hasX
-  | .onCombatClose body | .onAttackHitThisTurn _ body
+  | .onCombatClose body | .onAttackHitThisTurn _ body | .onHeroDamagedByAttackThisTurn body
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise _ =>

@@ -32,18 +32,17 @@ private def resolveTrigger (state : GameState) : Option GameState := do
   let [trigger] ← some state.pendingTriggers | none
   runActions state ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
 
-private def runFor (state : GameState) (source : ObjId) (effects : List Effect) :
-    Option GameState :=
-  ((advance 64 { state with pending := .run opponent source false [] effects :: state.pending } []).toOption).map Prod.fst
-
 -- ELE044–ELE052 check the same-turn rider on the initial arrow and another
 -- attack. Neither a fully blocked attack nor a later turn triggers the rider.
 private def damageRider (power : Int) (rider : Rider) (fused hits funded accept : Bool) :
     Option Bool := do
   let talent := if rider == .shock then Talent.lightning else .ice
-  let arrow ← if rider == .shock then
-    FabCards.throughEleDB.find? ⟨if power == 5 then "ELE_047_R" else if power == 4 then "ELE_048_Y" else "ELE_049_B"⟩
-    else some (attack "Test arrow granting a turn-long rider" power true)
+  let printings := match rider with
+    | .frost => ["ELE_044_R", "ELE_045_Y", "ELE_046_B"]
+    | .shock => ["ELE_047_R", "ELE_048_Y", "ELE_049_B"]
+    | .discard => ["ELE_050_R", "ELE_051_Y", "ELE_052_B"]
+  let id ← printings[(5 - power).toNat]?
+  let arrow ← FabCards.throughEleDB.find? ⟨id⟩
   let followUp := attack "Test non-arrow qualifying for the rider" 3 false
   let bow : CardDef :=
     { id := ⟨"simulation-turn-damage-bow"⟩
@@ -51,9 +50,7 @@ private def damageRider (power : Int) (rider : Rider) (fused hits funded accept 
   let material : CardDef :=
     { id := ⟨"simulation-turn-damage-reveal"⟩
       front := { name := "Test reveal for damage rider", types := [.action], supertypes := [.talent talent] } }
-  let token : CardDef :=
-    { id := ⟨"simulation-turn-damage-frost"⟩
-      front := { name := "Test aura created after dealing damage", types := [.token], subtypes := [.aura] } }
+  let token ← FabCards.throughEleDB.find? ⟨"ELE_111"⟩
   let wall : CardDef :=
     { id := ⟨"simulation-turn-damage-wall"⟩
       front := { name := "Test optional full block", types := [.action], defense := some 10 } }
@@ -66,52 +63,36 @@ private def damageRider (power : Int) (rider : Rider) (fused hits funded accept 
   let (withSecondWall, afterFollowUp) ← placeInHand withWall opponent wall
   let (withDiscard, firstPayment) ← placeInHand withSecondWall opponent material
   let (ready, secondPayment) ← placeInHand withDiscard opponent material
-  let (paid, _) ← if rider == .shock then playSingleFusion ready payer source proof fused else
-    playWithFusion ready payer source [.talent talent] true (if fused then [proof] else [])
+  let (paid, _) ← playSingleFusion ready payer source proof fused
   let paidLayer ← (paid.zone .stack).head?
   let fusePaid := (paid.layerMeta.get? paidLayer.n).any (·.additionalCostPaid)
   let observes (current : GameState) (live : ObjId) (block : Option ObjId) (payment : ObjId) (extraDamage : Bool) :
       Option (GameState × Bool × Bool) := do
     let defending ← runActions current passBoth
     let canTrigger := fusePaid && current.turn == ready.turn
-    let effect := match rider with
-      | .frost => Effect.prim (.createToken (.seated opponent) token.id 1)
-      | .shock | .discard => .nop
-    let staged := if canTrigger && rider != .shock then
-      applyChainLinkMod defending payer live [] (.obj .currentAttack) (.grantTrigger .onHit none effect) .thisChainLink
-      else defending
     let blocks := block.toList.map fun id => Action.mk (.player opponent) (.defendCard id)
-    let result ← runActions staged (blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
+    let result ← runActions defending (blocks ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
     let link ← result.combat.bind CombatChain.activeLink?
     let trigger := canTrigger && link.hit
     let resolved ← if trigger then resolveTrigger result else some result
-    let pays := trigger && rider == .discard && accept && (resolved.poolOf opponent).resources > 0
-    let discard (state : GameState) : Option GameState := do
-      let choosing ← runFor state live [.prim (.discardChoice .controller .any (.const 1))]
-      runActions choosing [⟨.player opponent, .pickDiscardCard payment⟩]
-    let afterTax ← if trigger && rider == .discard then do
-      if (resolved.poolOf opponent).resources == 0 then
-        discard resolved
-      else do
-        let offering ← runFor resolved live [.may .nop .nop]
-        let chosen ← runActions offering [⟨.player opponent, .pickMay accept⟩]
-        if pays then spendAssetCost chosen opponent { resources := 1 } else discard chosen
-      else some resolved
+    let answered ← match resolved.pending with
+      | .chooseEffectPayment _ :: _ =>
+        let pays := accept && (legalActions resolved).contains ⟨.player opponent, .pickMay true⟩
+        runActions resolved [⟨.player opponent, .pickMay pays⟩]
+      | _ => some resolved
+    let afterTax ← match answered.pending with
+      | .chooseDiscard .. :: _ => runActions answered [⟨.player opponent, .pickDiscardCard payment⟩]
+      | _ => some answered
     let afterExtra ← if extraDamage && link.hit then do
         let damage := Frame.run payer live false [] [.prim (.dealDamage .physical (.seated opponent) (.const 1))]
-        let (damaged, events) ← (advance 64 { afterTax with pending := damage :: afterTax.pending } []).toOption
-        let count := events.countP fun
-          | .damageDealt player .physical amount => player == opponent && amount > 0
-          | _ => false
-        if canTrigger && rider == .frost then
-          runFor damaged live [.prim (.createToken .controller token.id count)]
-        else some damaged
+        let (damaged, _) ← (advance 64 { afterTax with pending := damage :: .flushTriggers :: afterTax.pending } []).toOption
+        if canTrigger && rider == .frost then resolveTrigger damaged else some damaged
       else some afterTax
     let finished ← runActions afterExtra (passBoth ++ passBoth)
     let origins := rider != .shock || result.pendingTriggers.all (·.damageOrigin == some (payer, live))
     return (finished, link.hit, origins && result.pendingTriggers.length == (if trigger then 1 else 0))
   let launched ← runActions paid passBoth
-  let attacking ← if rider == .shock then resolveTrigger launched else some launched
+  let attacking ← resolveTrigger launched
   let firstLink ← (attacking.combat.bind CombatChain.activeLink?).bind (·.attack)
   let (afterFirst, firstHit, firstTriggers) ← observes attacking firstLink (if hits then none else some afterArrow) firstPayment false
   let follow ← runActions afterFirst (⟨.player payer, .playCard second⟩ :: passBoth)
@@ -176,6 +157,39 @@ private def buzzBoltWeapon : Option Bool := do
     again.source == weapon && hit.lifeOf opponent == 24 && after.lifeOf opponent == 23
 
 #guard buzzBoltWeapon == some true
+
+-- A combat hit under Stamp Authority suppresses the delayed Blizzard Bolt trigger.
+-- A separate damage event from the same arrow is still observed.
+private def blizzardBoltStamp : Option Bool := do
+  let arrow ← FabCards.throughEleDB.find? ⟨"ELE_044_R"⟩
+  let frostbite ← FabCards.throughEleDB.find? ⟨"ELE_111"⟩
+  let stamp ← FabCards.throughEleDB.find? ⟨"CRU_028_B"⟩
+  let bow : CardDef :=
+    { id := ⟨"simulation-stamp-authority-arrow-bow"⟩
+      front := { name := "Test bow for the Blizzard Bolt ruling", types := [.weapon], subtypes := [.bow, .twoHanded] } }
+  let ice : CardDef :=
+    { id := ⟨"simulation-stamp-authority-ice-payment"⟩
+      front := { name := "Test Ice Fusion card", types := [.action], supertypes := [.talent .ice] } }
+  let (withStamp, _) ← placeCard (board [arrow, frostbite, stamp, bow, ice] false) opponent .permanent stamp
+  let (armed, _) ← placeCard withStamp payer .weapon bow
+  let (loaded, source) ← placeCard armed payer .arsenal arrow
+  let (ready, proof) ← placeInHand loaded payer ice
+  let (paid, _) ← playSingleFusion ready payer source proof true
+  let launching ← runActions paid passBoth
+  let prepared ← resolveTrigger launching
+  let defending ← runActions prepared passBoth
+  let hit ← runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth))
+  let link ← hit.combat.bind CombatChain.activeLink?
+  let live ← link.attack
+  let direct := Frame.run payer live false [] [.prim (.dealDamage .physical (.seated opponent) (.const 1))]
+  let (damaged, _) ← (advance 64 { hit with pending := direct :: .flushTriggers :: hit.pending } []).toOption
+  let completed ← resolveTrigger damaged
+  return link.hit && hit.pendingTriggers.isEmpty && hit.lifeOf opponent == 25 &&
+    damaged.pendingTriggers.length == 1 && completed.lifeOf opponent == 24 &&
+    (completed.zone (.player opponent .permanent)).any fun id =>
+      (completed.cardDefOf? id).any (·.id == frostbite.id)
+
+#guard blizzardBoltStamp == some true
 
 -- ELE059–ELE061 change proposed damage before prevention. Zero proposed
 -- damage is still zero, and a direct effect is not a qualifying attack.

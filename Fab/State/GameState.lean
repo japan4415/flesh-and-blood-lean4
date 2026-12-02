@@ -1338,6 +1338,17 @@ def isSourceAttacking (s : GameState) (id : ObjId) : Bool :=
   (s.zone .combatChain).contains id && s.combat.any fun chain =>
     chain.links.any (fun link => link.attack == some id || link.attackSource == some id)
 
+/-- Whether the damage comes from an attack card or attack proxy (CR 1.4.1). -/
+def isAttackDamageSource (s : GameState) (source : ObjId) : Bool :=
+  if (s.zone .stack).contains source then
+    match (s.obj? source).map Object.kind with
+    | some (.attackProxy _ _) => true
+    | some kind => kind.isCard && (s.objectFace? source).any (·.hasSubtype .attack)
+    | none => false
+  else
+    (s.zone .combatChain).contains source &&
+      s.combat.any (fun chain => chain.links.any (·.attack == some source))
+
 /-- Whether this object is still a defender on an open chain link. -/
 def isSourceDefending (s : GameState) (id : ObjId) : Bool :=
   (s.zone .combatChain).contains id && s.combat.any fun chain =>

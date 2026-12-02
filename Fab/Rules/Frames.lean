@@ -2247,6 +2247,17 @@ def ownTurnLifeLossTriggers (s : GameState) (p : PlayerId) (amount : Nat) :
     installedCardTriggers s p (· == .onControllerLosesLifeDuringOwnTurn) (includeAttackingAuras := true)
   else []
 
+/-- Repeated delayed effects observing damage from any attack to a hero this turn. -/
+def heroDamagedByAttackTriggers (s : GameState) (hero : PlayerId) : List (PendingTrigger × Bool) :=
+  s.delayedTriggers.filterMap fun trigger =>
+    if trigger.watch != .heroDamagedByAttackThisTurn s.turn then none else
+    some ({
+      id := trigger.id
+      source := trigger.source
+      controller := trigger.controller
+      sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+      effect := trigger.effect.bindDefendingHero hero }, false)
+
 /-- Queue supported rule-event triggers in event order (CR 6.6). -/
 def queueRuleEventTriggers (s : GameState) (events : List Event)
     (fromActionOrActivation : Bool := false) (before : Option GameState := none)
@@ -2318,7 +2329,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
             let abilitySource := match (prior.obj? id).map Object.kind with
               | some (.attackProxy weapon _) => weapon
               | _ => id
-            sourceDamageTriggers prior (some p) amount abilitySource ++ controlledDamageTriggers s controller p)
+            sourceDamageTriggers prior (some p) amount abilitySource ++ controlledDamageTriggers s controller p ++
+              (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | .moved _ id (.player _ origin) (.player _ .permanent) =>
@@ -2552,7 +2564,8 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           ((link.attackSource.or link.attack).toList.flatMap
             (sourceDamageTriggers s (if damagedLink.targetsHero then some link.defender else none) amount)) ++
           (if damagedLink.targetsHero then
-            heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender
+            heroHitOnSourceLinkTriggers withDamage damagedLink damagedLink.attacker damagedLink.defender ++
+              heroDamagedByAttackTriggers s damagedLink.defender
             else [])
         else []
       let damageTriggers := if hit && withDamage.result.isNone && damagedLink.targetsHero then
@@ -5749,6 +5762,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       delayedTriggers := s.delayedTriggers.filter fun trigger =>
         match trigger.watch with
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
+        | .heroDamagedByAttackThisTurn turn
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created => hero != tp || s.turn <= created

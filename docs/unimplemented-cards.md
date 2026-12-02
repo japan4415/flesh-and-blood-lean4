@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,151 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,145 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -29,12 +29,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_041_R` | ELE041 | Snap Shot | `todo` |
 | `ELE_042_Y` | ELE042 | Snap Shot | `todo` |
 | `ELE_043_B` | ELE043 | Snap Shot | `todo` |
-| `ELE_044_R` | ELE044 | Blizzard Bolt | `todo` |
-| `ELE_045_Y` | ELE045 | Blizzard Bolt | `todo` |
-| `ELE_046_B` | ELE046 | Blizzard Bolt | `todo` |
-| `ELE_050_R` | ELE050 | Chilling Icevein | `todo` |
-| `ELE_051_Y` | ELE051 | Chilling Icevein | `todo` |
-| `ELE_052_B` | ELE052 | Chilling Icevein | `todo` |
 | `ELE_059_R` | ELE059 | Frazzle | `todo` |
 | `ELE_060_Y` | ELE060 | Frazzle | `todo` |
 | `ELE_061_B` | ELE061 | Frazzle | `todo` |
