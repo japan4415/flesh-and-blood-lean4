@@ -219,8 +219,30 @@ def TCC_051 : CardDef :=
       .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
         none true { body := .prim .drawForEachHero }] with status := .full }
 
+/-- Sacrifice an instrument to let each hero create its own token. -/
+def sharedInstrument (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [
+    .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      none true { body := .prim (.eachHeroCreatesToken token) }]
+
+/-- Heart-throb gives each hero a Vigor. -/
+def TCC_052 : CardDef := { sharedInstrument TCC_052_meta TCC_107.id with status := .full }
+
+/-- Fiddle-dee gives each hero a Might. -/
+def TCC_053 : CardDef := { sharedInstrument TCC_053_meta TCC_105.id with status := .full }
+
+/-- Quickstep gives each hero a Quicken. -/
+def TCC_054 : CardDef := { sharedInstrument TCC_054_meta WTR.WTR_225.id with status := .full }
+
+/-- Encore returns one Bard attack action card from the controller's graveyard. -/
+def TCC_061_Y : CardDef :=
+  let bardAttack : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .bard] }
+  { WTR.draftCard TCC_061_Y_meta [] (some {
+      body := .prim (.recoverGraveyardCard bardAttack false) }) with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_052, TCC_053, TCC_054, TCC_061_Y,
   TCC_051,
   TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,

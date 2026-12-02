@@ -4369,11 +4369,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             (granted, events ++ [.moved top loadedId deck arsenal], [])
   | .privateCardMove mode =>
     let arsenal := s.zone (.player ctrl .arsenal)
-    let candidates := if mode == .cycleHandOrArsenal then s.zone (.player ctrl .hand) ++ arsenal else arsenal
+    let candidates := match mode with
+      | .cycleHand => s.zone (.player ctrl .hand)
+      | .cycleHandOrArsenal => s.zone (.player ctrl .hand) ++ arsenal
+      | .cycleArsenal | .recoverArsenal => arsenal
     let recover := mode == .recoverArsenal
     let destination := if recover then ZoneKind.hand else .deck
     let choice : DeckSearchChoice :=
-      { destination := .player ctrl destination, reveal := false, mayFail := !recover,
+      { destination := .player ctrl destination, reveal := false, mayFail := !recover && mode != .cycleHand,
         shuffleAfter := false, searchesDeck := false, drawOnSelection := if recover then 0 else 1
         bottomSelection := if recover then none else some (.moveToBottom 1) }
     let frames : List Frame := if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]

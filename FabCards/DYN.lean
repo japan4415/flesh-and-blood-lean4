@@ -775,8 +775,27 @@ def DYN_037_Y : CardDef := { shieldWall DYN_037_Y_meta with status := .full }
 /-- Shield Wall, blue. -/
 def DYN_038_B : CardDef := { shieldWall DYN_038_B_meta with status := .full }
 
+/-- Equipping Seasoned Saviour adds two permanent defense counters. -/
+def DYN_026 : CardDef :=
+  { WTR.draftCard DYN_026_meta [.triggered .onEquipped false none none {
+      body := .prim (.addCounter .self_ .minusOneDefense (.const 2)) }] with status := .full }
+
+/-- Crown of Dominion grants Royal and creates one Gold when equipped. -/
+def DYN_234 : CardDef :=
+  { WTR.draftCard DYN_234_meta [
+      .static_ none (.hero .controller) (.addSupertype (.talent .royal)),
+      .triggered .onEquipped false none none { body := .prim (.createToken .controller DYN_243.id 1) }]
+    with status := .full }
+
+/-- Ornate Tessen exchanges a card in hand for a draw after its destruction cost is paid. -/
+def DYN_235 : CardDef :=
+  { WTR.draftCard DYN_235_meta [
+      .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+        body := .prim (.privateCardMove .cycleHand) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_026, DYN_234, DYN_235,
   DYN_036_R, DYN_037_Y, DYN_038_B,
   DYN_240_R,
   DYN_095_R, DYN_096_Y, DYN_097_B, DYN_130_R, DYN_131_Y, DYN_132_B,

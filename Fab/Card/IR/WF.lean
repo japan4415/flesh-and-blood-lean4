@@ -383,7 +383,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .goAgainUnlessDefendedByEqualPower
-  | .grantKeywordAboveBasePower _
+  | .grantKeywordAboveBasePower _ | .addSupertype _
   | .forbidResponsesUnlessDefendedByEqualPower => true
   | .grantTrigger _ cond body targets =>
     let slots := if targets.isEmpty then numSlots else targets.length
