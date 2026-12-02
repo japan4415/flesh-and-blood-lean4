@@ -5223,6 +5223,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [only] => [.run ctrl src false env [only]]
       | _ => [.chooseModal ctrl src false env options]
     (s, [], next)
+  | .putBanishedCardOnDeckTop pref filter =>
+    let player := evalPlayerRef s ctrl pref
+    let candidates := (s.faceUpBanishedContents player).filter fun id =>
+      (s.obj? id).any (·.kind.isCard) && (s.objectFace? id).any (cardFaceMatches filter)
+    let choice : DeckSearchChoice :=
+      { destination := .player player .deck, reveal := false, mayFail := true,
+        shuffleAfter := false, searchesDeck := false, moveFaceDown := true }
+    (s, [], if candidates.isEmpty then [] else
+      [.chooseShuffleCards player 1 candidates [] false (some choice)])
   | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.faceUpGraveyardContents player).filter fun id =>
@@ -6690,6 +6699,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
+  | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
@@ -7623,6 +7633,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealHandSubset _ _ _ _ | finishHandReveal _ _ _
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
+  | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
