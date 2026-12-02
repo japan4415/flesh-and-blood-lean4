@@ -665,6 +665,8 @@ inductive Condition where
   | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The controller has at least this many equipped cards matching the filter. -/
+  | equippedCountGe (filter : CardFilter) (minimum : Nat)
   /-- The hero who controls the active attack has the indicated supertype. -/
   | activeAttackerSupertype (supertype : Supertype)
 deriving DecidableEq, Repr

@@ -901,6 +901,11 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
       name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
       keywords := live.keywords, power := live.power }
   let staticModifier := (face.map (installedWeaponAttackCostModifier s p)).getD 0
+  let sourceModifier := ((s.characteristics weapon).map fun chars =>
+    (weaponStaticModifiers s weapon chars).foldl (fun total modifier =>
+      match modifier with
+      | .modifyCost delta => total + delta
+      | _ => total) 0).getD 0
   (s.activeEffects.foldl (fun total effect =>
     let applies := match effect.target with
       | .nextWeaponAttack id => id == weapon
@@ -911,7 +916,7 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
       | .addCostRes amount => total + Int.ofNat amount
       | .subCostRes amount => total - Int.ofNat amount
       | _ => total
-    else total) (Int.ofNat base + staticModifier)).toNat
+    else total) (Int.ofNat base + staticModifier + sourceModifier)).toNat
 
 /-- Read payment surcharges from currently functional installed cards. -/
 def installedPaymentSurcharge (s : GameState) (p : PlayerId) : Nat :=
@@ -947,13 +952,6 @@ def controlledPermanentCount (s : GameState) (p : PlayerId) (card : CardId) : Na
     (s.obj? obj).any (fun o => !o.faceDown && o.kind.cardId? == some card) &&
       (s.characteristics obj).any (fun chars => chars.controller == p)).length
 
-/-- Count matching equipment actually in this player's equipped slots (CR 3.0.14b). -/
-def matchingEquippedCount (s : GameState) (p : PlayerId) (filter : CardFilter) : Nat :=
-  let slots : List ZoneKind := [.head, .chest, .arms, .legs, .weapon]
-  (slots.flatMap fun slot => (s.zone (.player p slot)).take (if slot == .weapon then 2 else 1)).countP
-    fun id => (s.obj? id).any (fun object => !object.faceDown && object.controller == p) &&
-      (s.objectFace? id).any (cardFaceMatches filter)
-
 /-- Count the specified counters on matching visible permanents controlled by this player. -/
 def controlledMatchingCounterTotal (s : GameState) (p : PlayerId) (filter : CardFilter)
     (kind : CounterKind) : Nat :=
@@ -970,7 +968,9 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     | .static_ none .self_ (.modifyPlayCostPerMatchingPermanent filter delta) =>
       total + delta * Int.ofNat (s.visibleControlledPermanentCount p filter)
     | .static_ none .self_ (.modifyPlayCostPerEquipped filter delta) =>
-      total + delta * Int.ofNat (matchingEquippedCount s p filter)
+      total + delta * Int.ofNat (s.countMatchingEquippedCards p filter)
+    | .static_ (some (.equippedCountGe filter minimum)) .self_ (.modifyCost delta) =>
+      if minimum ≤ s.countMatchingEquippedCards p filter then total + delta else total
     | .static_ none .self_ (.modifyPlayCostPerRunechant delta) =>
       total + delta * Int.ofNat (controlledRunechants s p).length
     | .static_ none .self_ (.modifyPlayCostPerCharge delta) =>
@@ -2810,6 +2810,8 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
         { trigger with effect := .prim (.banishTopDeck (.seated link.defender) link.damageDealt false) }
       | .prim (.banishAttackAndDefendingCards none) =>
         { trigger with effect := .prim (.banishAttackAndDefendingCards (some link.linkId)) }
+      | .prim (.destroyHitLinkDefenders none) =>
+        { trigger with effect := .prim (.destroyHitLinkDefenders (some link.linkId)) }
       | .prim (.sharpen .currentAttack) =>
         { trigger with effect := (link.attackSource.map fun weapon =>
             .prim (.sharpen (.declared weapon))).getD .nop }
@@ -4067,6 +4069,8 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     (s.combat.bind CombatChain.activeLink?).any (fun link => link.targetsHero && s.isInfected link.defender)
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
+  | some (.equippedCountGe filter minimum) =>
+    decide (minimum ≤ s.countMatchingEquippedCards p filter)
   | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)
   | some (.playedColorThisTurn color) => evalCondition s p source false (.playedColorThisTurn color)
   | some .opposingTurn => evalCondition s p source false .opposingTurn

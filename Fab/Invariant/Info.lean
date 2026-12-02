@@ -588,6 +588,22 @@ private theorem HiddenEquiv.auraWeaponGrant_eq {p : PlayerId} {s1 s2 : GameState
   simp only [GameState.auraWeaponGrant?, hobj, h.copiableObjectFace_eq, h.propertyStaticFace_eq,
     h.withOwnedHeroClasses_eq, h.phase, h.active, h.playerCount, h.activeEffects, h.arenaContents_eq, hweapons]
 
+private theorem HiddenEquiv.equippedCardIds_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) :
+    s1.equippedCardIds player = s2.equippedCardIds player := by
+  simp only [GameState.equippedCardIds, h.combat, h.visibleZones .combatChain rfl,
+    ZoneKind.equipmentSlots, List.flatMap_cons, List.flatMap_nil,
+    h.visibleZones (.player player .head) rfl, h.visibleZones (.player player .chest) rfl,
+    h.visibleZones (.player player .arms) rfl, h.visibleZones (.player player .legs) rfl,
+    h.visibleZones (.player player .weapon) rfl]
+
+private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) (filter : CardFilter) :
+    s1.countMatchingEquippedCards player filter = s2.countMatchingEquippedCards player filter := by
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+  simp only [GameState.countMatchingEquippedCards, h.equippedCardIds_eq, hobj, h.copiableObjectFace_eq,
+    h.withOwnedHeroClasses_eq, h.propertyStaticFace_eq, h.activeEffects]
+
 set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
@@ -703,7 +719,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
-        GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries]
+        GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq]
     unfold GameState.conditionalSelfStaticEffects
     rw [h.visibleZones .combatChain rfl, h.combat, h.effectCostBanishedForCard,
       show s1.conditionalSelfStaticApplies id obj = s2.conditionalSelfStaticApplies id obj from funext happlies]
@@ -852,23 +868,6 @@ private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 :
     linkCanAddNonBlockDefense s1 link = linkCanAddNonBlockDefense s2 link := by
   simp only [linkCanAddNonBlockDefense, h.activeAttackPrintedAbilities_eq, h.characteristics_eq]
 
-private theorem HiddenEquiv.equippedCardIds_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (player : PlayerId) :
-    equippedCardIds s1 player = equippedCardIds s2 player := by
-  simp only [equippedCardIds, h.combat, h.visibleZones .combatChain rfl,
-    ZoneKind.equipmentSlots, List.flatMap_cons, List.flatMap_nil,
-    h.visibleZones (.player player .head) rfl, h.visibleZones (.player player .chest) rfl,
-    h.visibleZones (.player player .arms) rfl, h.visibleZones (.player player .legs) rfl,
-    h.visibleZones (.player player .weapon) rfl]
-
-private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (player : PlayerId) (filter : CardFilter) :
-    countMatchingEquippedCards s1 player filter = countMatchingEquippedCards s2 player filter := by
-  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
-  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
-  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [countMatchingEquippedCards, h.equippedCardIds_eq, hobj, hface, hchars]
-
 private theorem HiddenEquiv.destructionCandidates_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (filter : CardFilter) :
     destructionCandidates s1 filter = destructionCandidates s2 filter := by
@@ -881,7 +880,7 @@ private theorem HiddenEquiv.equipmentItemOrWeaponChoices_eq {p : PlayerId} {s1 s
     (h : HiddenEquiv p s1 s2) :
     equipmentItemOrWeaponChoices s1 = equipmentItemOrWeaponChoices s2 := by
   have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
-  have hequip : equippedCardIds s1 = equippedCardIds s2 := funext h.equippedCardIds_eq
+  have hequip : s1.equippedCardIds = s2.equippedCardIds := funext h.equippedCardIds_eq
   simp only [equipmentItemOrWeaponChoices, hobj, h.destructionCandidates_eq, hequip,
     h.visibleZones .stack rfl, h.playerCount, h.characteristics_eq]
 
@@ -1066,7 +1065,7 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn]
   rw [h.characteristics_eq, hdisabled, h.isFrozen_eq wid]
-  simp only [GameState.rolledDieResult, h.dieResultsThisTurn]
+  simp only [GameState.rolledDieResult, h.dieResultsThisTurn, h.countMatchingEquippedCards_eq]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/
 theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1235,6 +1234,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | handCountEq count | handCountAtLeast count => simp only [activationConditionMet, hhand]
       | fusedThisTurn talent => simp only [activationConditionMet, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn]
+      | equippedCountGe filter minimum =>
+        simp only [activationConditionMet, h.countMatchingEquippedCards_eq]
       | zoneCountGe player zone filter count =>
         cases player <;> cases zone <;> simp only [activationConditionMet, countMatchingInZone,
           zoneOfRef, h.visibleZones (.player p .pitch) rfl, hfaces] <;> rfl

@@ -1055,6 +1055,8 @@ inductive Prim where
   | banishAttackAndDefendingCards (link : Option LinkId := none)
   /-- Banish every card still defending on the combat chain. -/
   | banishAllDefendingCards
+  /-- Destroy cards still defending the combat link that caused this hit. -/
+  | destroyHitLinkDefenders (link : Option LinkId := none)
   /-- Banish the controller's top card and give the source attack its banished card's base power. -/
   | banishTopForAttackPower
   /-- Create the named token for each living hero, optionally skipping the controller. -/
