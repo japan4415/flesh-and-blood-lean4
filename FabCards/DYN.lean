@@ -884,6 +884,17 @@ def DYN_169_Y : CardDef := { pointTheTip DYN_169_Y_meta 2 with status := .full }
 /-- Point the Tip, blue. -/
 def DYN_170_B : CardDef := { pointTheTip DYN_170_B_meta 1 with status := .full }
 
+/-- A dagger attack weakens the next matching group of its hit hero's defenders. -/
+def defenseDebuffDagger (card : CardDef) (filter : CardFilter) : CardDef :=
+  WTR.draftCard card [
+    .activated .action true { actionPoints := 1, resources := 2 } [] none true
+      { body := .prim .weaponAttack },
+    .triggered .onHitHero false none none
+      { body := .grant (.nextDefendGroup .defendingHero filter) (.addDefense (.const (-1))) .thisTurn } ]
+
+/-- Spider's Bite weakens the first group of attack action cards the hit hero defends with. -/
+def DYN_115 : CardDef := { defenseDebuffDagger DYN_115_meta .attackAction with status := .full }
+
 /-- Arakni observes paid plays with Contract and may inspect an opposing deck. -/
 def arakniContractHero (hero : CardDef) : CardDef :=
   WTR.draftCard hero [.triggered .onPlayContractCard false none none {
@@ -924,7 +935,7 @@ def DYN_193 : CardDef :=
 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
-  DYN_113, DYN_114, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
+  DYN_113, DYN_114, DYN_115, DYN_148_R, DYN_149_Y, DYN_150_B, DYN_193,
   DYN_151, DYN_152, DYN_153_R, DYN_168_R, DYN_169_Y, DYN_170_B,
   DYN_117, DYN_118,
   DYN_162_R, DYN_163_Y, DYN_164_B,

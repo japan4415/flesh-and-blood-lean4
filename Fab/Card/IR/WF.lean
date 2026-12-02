@@ -71,6 +71,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .attackOrdinal n => decide (0 < n)
   | .attackSubtypeOrdinal n subtypes => decide (0 < n) && !subtypes.isEmpty
   | .nextDefend _ => true
+  | .nextDefendGroup who _ => who.wfBool numSlots
   | .allMatching p _ => p.wfBool numSlots
   | .allMatchingCards _ => true
   | .allOwnedMatchingCards p _ => p.wfBool numSlots
@@ -213,7 +214,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
   | .payChannel _ => true
-  | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ _ | .revealTopAndRecoverSameColorItem => true
+  | .addCounterToControlledPermanent _ _ _ _ _ player => player.wfBool numSlots
+  | .galvanize _ | .revealTopAndRecoverSameColorItem => true
   | .finishGalvanize _ _ => false
   | .banish o _ => o.wfBool numSlots env
   | .moveCard o _ _ _ => o.wfBool numSlots env

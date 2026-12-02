@@ -490,6 +490,8 @@ inductive EffectTarget where
   | nextHeroEndPhase (player : PlayerId) (heroes : List ObjId)
   /-- Waits for the controller's next defending card and applies if it matches the filter. -/
   | nextDefend (filter : CardFilter)
+  /-- Waits for the affected player to defend with one or more cards matching the filter. -/
+  | nextDefendGroup (player : PlayerId) (filter : CardFilter)
   /-- An effect on one card that follows the card when it is played. -/
   | playTrackedCard (id : ObjId)
   /-- Applies to each paid attack matching the filter while the effect is active. -/
@@ -525,7 +527,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attacksTargetingHero _
+  | .nextWeaponAttack _ | .nextDefend _ | .nextDefendGroup _ _ | .allAttacks _ | .attacksTargetingHero _
   | .allFaceUpArsenalAttacks _ | .chainAttacks | .nextHeroEndPhase _ _
   | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>

@@ -1451,6 +1451,18 @@ def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInf
       !linkForbidsDefenseReactions s link
         (if info.fromArsenal then .arsenal else if info.fromBanished then .banished else .hand)
 
+/-- Bind pending defense modifiers to all matching cards in the same defense event (CR 7.0.5e). -/
+def nextDefendGroupEffects (s : GameState) (player : PlayerId) (defenders : List ObjId)
+    (effects : List ContinuousEffect) : List ContinuousEffect :=
+  effects.map fun effect =>
+    match effect.target with
+    | .nextDefendGroup affected filter =>
+      if affected != player || effect.waitsForNextTurn then effect else
+      let matching := defenders.filter fun id => matchesPublicCombatCard s filter id (includeTokens := true)
+      if matching.isEmpty then effect else
+        { effect with target := .objects matching, duration := .thisCombatChain }
+    | _ => effect
+
 /-- Apply a next-defender effect to the first defending card, in declaration order (CR 7.3.2c). -/
 def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer : Option ObjId := none) :
     List ContinuousEffect :=
@@ -1459,7 +1471,7 @@ def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer :
     | some printed, some effective =>
       cardFaceMatches filter { printed with keywords := effective.keywords }
     | _, _ => false
-  s.activeEffects.filterMap fun effect =>
+  let adjusted := s.activeEffects.filterMap fun effect =>
     match effect.target with
     | .nextDefend filter =>
       if effect.controller != p || sourceLayer == some effect.source then some effect
@@ -1467,6 +1479,7 @@ def nextDefendEffects (s : GameState) (p : PlayerId) (id : ObjId) (sourceLayer :
         some { effect with target := .obj id, duration := .thisChainLink }
       else none
     | _ => some effect
+  if sourceLayer.isSome then nextDefendGroupEffects s p [id] adjusted else adjusted
 
 /-- Keep a defense reaction's card-specific modifier when it becomes a defender. The engine
 rekeys the object on this move, while its defense effect still applies (CR 3.0.9, 5.3.6b). -/
@@ -2461,6 +2474,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .grant (.player .defendingHero) mod dur => .grant (.player (.seated p)) mod dur
   | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
     .grant (.playerActionsAndAttacks (.seated p)) mod dur
+  | .grant (.nextDefendGroup .defendingHero filter) mod dur =>
+    .grant (.nextDefendGroup (.seated p) filter) mod dur
   | .grant (.firstAttackNextTurn .defendingHero) mod dur =>
     .grant (.firstAttackNextTurn (.seated p)) mod dur
   | .grant (.firstAttackActionNextTurn .defendingHero) mod dur =>
@@ -3478,6 +3493,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
       | .prim (.clash .attackingHero award), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award) }, once)
+      | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero), some attack =>
+        ({ trigger with effect := .prim (.addCounterToControlledPermanent filter kind amount stack optional
+            (.seated attack.attacker)) }, once)
       | .prim (.discardHand .attackingHero drawFewer), some attack =>
         ({ trigger with effect := .prim (.discardHand (.seated attack.attacker) drawFewer) }, once)
       | .prim (.deckTopToGraveyard .attackingHero count losesLife), some attack =>
@@ -5322,7 +5340,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let combat := entered.combat.map fun chain => chain.updateActiveLink fun link =>
     defenders.foldl (fun current id => current.addDefender id false
       ((entered.objectFace? id).any (·.hasType .action))) link
-  let defenseEffects := (defenders.head?.map (nextDefendEffects entered p ·)).getD entered.activeEffects
+  let individualDefense := (defenders.head?.map (nextDefendEffects entered p ·)).getD entered.activeEffects
+  let defenseEffects := nextDefendGroupEffects entered p defenders individualDefense
   let actionDefenders := if defenders.any (fun id => matchesPublicCombatCard entered .attackAction id)
     then insertUnique p entered.attackCardDefendersThisTurn else entered.attackCardDefendersThisTurn
   let finished := { entered with
@@ -5783,10 +5802,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let declared := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
       let defenders := if declared.any (matchesDamageCard s · .attackAction) then
           insertUnique defender s.attackCardDefendersThisTurn else s.attackCardDefendersThisTurn
-      let recorded := { s with attackCardDefendersThisTurn := defenders }
+      let recorded := { s with
+        attackCardDefendersThisTurn := defenders
+        activeEffects := nextDefendGroupEffects s defender declared s.activeEffects }
       let queued := queueCombatStateTriggers
         (queueCardTriggers recorded (declared.flatMap (fun id =>
-          defendingCardTriggers s defender id (together := declared)) ++ attackDefendedTriggers s declared))
+          defendingCardTriggers recorded defender id (together := declared)) ++ attackDefendedTriggers recorded declared))
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       some ({ queued with pending := flush ++ (.gameStateProcess :: .priority tp 0 :: rest) }, [])
     else

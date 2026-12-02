@@ -470,6 +470,8 @@ inductive ModScope where
   | attackOrdinal (ordinal : Nat)
   /-- The next card matching `f` controller defends with during the duration (Flic Flak). -/
   | nextDefend (f : CardFilter)
+  /-- All matching cards in the affected hero's next matching defense event. -/
+  | nextDefendGroup (player : PlayerRef) (filter : CardFilter)
   /-- All cards/objects matching `f` controlled by player `p` (Forged for War, Stonewall Confidence). -/
   | allMatching (p : PlayerRef) (f : CardFilter)
   /-- Cards matching the filter regardless of their controller. -/
@@ -1085,9 +1087,9 @@ inductive Prim where
   | distributeWeaponCounters (kind : CounterKind) (maximum : Nat)
   /-- Clear these counters from all controlled weapons, immediately or at the next own end phase. -/
   | clearWeaponCounters (kind : CounterKind) (atNextEndPhase : Bool)
-  /-- Choose one matching permanent you control and put counters on it. -/
+  /-- Choose one matching permanent controlled by the specified hero and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
-      (includeStack : Bool := false) (optional : Bool := false)
+      (includeStack : Bool := false) (optional : Bool := false) (owner : PlayerRef := .controller)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/

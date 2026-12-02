@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,347 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,342 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -141,7 +141,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_109_B` | DYN109 | Urgent Delivery | `todo` |
 | `DYN_111_Y` | DYN111 | Hyper Driver | `todo` |
 | `DYN_112_B` | DYN112 | Hyper Driver | `todo` |
-| `DYN_115` | DYN115 | Spider's Bite | `todo` |
 | `DYN_120_R` | DYN120 | Leave No Witnesses | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
 | `DYN_154_R` | DYN154 | Immobilizing Shot | `todo` |
@@ -170,9 +169,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `OUT_000_Y` | OUT000 | Plague Hive | `todo` |
 | `OUT_003` | OUT003 | Arakni, Solitary Confinement | `todo` |
-| `OUT_005` | OUT005 | Nerve Scalpel | `todo` |
-| `OUT_007` | OUT007 | Orbitoclast | `todo` |
-| `OUT_009` | OUT009 | Scale Peeler | `todo` |
 | `OUT_011` | OUT011 | Redback Shroud | `todo` |
 | `OUT_012_R` | OUT012 | Infiltrate | `todo` |
 | `OUT_049` | OUT049 | Mask of Many Faces | `todo` |
@@ -196,7 +192,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_100_Y` | OUT100 | Amplifying Arrow | `todo` |
 | `OUT_101_R` | OUT101 | Barbed Undertow | `todo` |
 | `OUT_102_B` | OUT102 | Buzzsaw Trap | `todo` |
-| `OUT_106_Y` | OUT106 | Boulder Trap | `todo` |
 | `OUT_108_Y` | OUT108 | Tarpit Trap | `todo` |
 | `OUT_140` | OUT140 | Mask of Shifting Perspectives | `todo` |
 | `OUT_143_B` | OUT143 | Concealed Blade | `todo` |
