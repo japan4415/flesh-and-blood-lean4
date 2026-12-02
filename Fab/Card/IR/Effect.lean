@@ -890,6 +890,8 @@ inductive Prim where
   | tokenForAbilityActivations (p : PlayerRef) (token : CardId)
   /-- Immediately close the combat chain (Phantasm, Spectra) (CR 7.7). -/
   | closeCombatChain
+  /-- Runtime marker for a Phantasm layer created when a defender joins during reactions. -/
+  | reactionPhantasm (attack : ObjId)
   /-- Charge: put a card from player `p`'s hand into their hero's Soul (CR 3.9, 8.5). -/
   | charge (p : PlayerRef)
   /-- Banish up to `n` cards from player `p`'s Soul (MON: Boltyn / Light) (CR 3.9). -/

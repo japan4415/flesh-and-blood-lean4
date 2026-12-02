@@ -130,4 +130,31 @@ private def sigil : Option Bool := do
 
 #guard sigil == some true
 
+private def reactionPhantasm (reducePower : Bool) : Option Bool := do
+  let base := action false
+  let attack := { base with front := { base.front with keywords := [.phantasm] } }
+  let rally := FabCards.MON.MON_281_R
+  let (armed, amulet) ← placeCard (board [EVR_178_B, rally, attack]) opponent .permanent EVR_178_B
+  let (stock, rallyId) ← placeCard armed opponent .deck rally
+  let (ready, source) ← placeInHand stock payer attack
+  let guarding ← enterAttack ready source
+  let reacting ← reactions guarding
+  let priority ← runActions reacting [⟨.player payer, .pass⟩]
+  let active ← runActions priority (⟨.player opponent, .activateAbility amulet 0⟩ :: passBoth.reverse)
+  let pick (id : Option ObjId) : Action := ⟨.player opponent, .pickShuffleCard id⟩
+  let shuffled ← runActions active [pick (some rallyId), pick none, ⟨.chance, .shuffleOrder []⟩]
+  let [layer] := shuffled.pendingTriggers | none
+  let link ← shuffled.combat.bind CombatChain.activeLink?
+  let [defender] := link.defending | none
+  let stacked ← runActions shuffled [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger layer.id⟩]
+  let changed := if reducePower then applyChainLinkMod stacked payer layer.source []
+    (.obj (.declared defender)) (.addPower (.const (-1))) .thisTurn
+    else stacked
+  let settled ← runActions changed passBoth
+  return settled.combat.isSome == reducePower &&
+    (settled.zone .combatChain).contains defender == reducePower &&
+    (settled.zone .stack).isEmpty && settled.lifeOf opponent == 40
+
+#guard [false, true].all fun reducePower => reactionPhantasm reducePower == some true
+
 end FabTest.EvrReactionEquipmentSimulations
