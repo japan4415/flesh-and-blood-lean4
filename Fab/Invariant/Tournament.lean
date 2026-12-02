@@ -731,7 +731,10 @@ private theorem payActivationPermanents_ttr {s s' : GameState} {p : PlayerId}
   · obtain ⟨selected, _, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨⟨destroyed, spent⟩, paid, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-    exact destroySelectedCostPermanents_ttr (s' := destroyed) paid
+    have done := destroySelectedCostPermanents_ttr (s := s) (s' := destroyed) (events := spent) paid
+    let recorded := spent ++ if payment.cureController.isSome then curedEvents s destroyed selected else []
+    have queued := queueRuleEventTriggers_fields destroyed recorded (before := some s)
+    exact ⟨queued.1.trans done.1, queued.2.1.trans done.2.1, queued.2.2.trans done.2.2⟩
 
 private theorem payActivationSingleHand_ttr {s s' : GameState} {p : PlayerId}
     {layerId : ObjId} {payment : ActivationPayment} {events : List Event}
@@ -924,7 +927,9 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
     obtain ⟨ht, htn, hr⟩ := completedArcaneBatch_ttr prepared completed rest
     exact ⟨ht.trans beforeDamage.1, htn.trans beforeDamage.2.1,
       fun noneResult => beforeDamage.2.2.symm.trans (hr noneResult)⟩
-  · exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
+  · change prepared.turn = s.turn ∧ prepared.tournament = s.tournament ∧
+      (prepared.result = none → s.result = none)
+    exact ⟨beforeDamage.1, beforeDamage.2.1, fun hr => beforeDamage.2.2.symm.trans hr⟩
 
 private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
     (effects : List ReplacementEffect) (damage : ReplacementState) (rest : List Frame)
@@ -1299,7 +1304,11 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
           (discardEvents := events) = s' :=
       congrArg Prod.fst (Option.some.inj h)
     rw [← finished]
-    exact timeLimitBounded_of_eq hb hinv.1 hinv.2.1 (fun hr => hinv.2.2 ▸ hr)
+    have observed := queueRuleEventTriggers_fields paidState events
+    have fields := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest discarded (discardEvents := events)
+    exact timeLimitBounded_of_eq hb (fields.1.trans (observed.1.trans hinv.1))
+      (fields.2.1.trans (observed.2.1.trans hinv.2.1))
+      (fun hr => hinv.2.2.symm.trans (observed.2.2.symm.trans (fields.2.2.symm.trans hr)))
   · -- payRandomBanish
     rename_i p layerId fromArsenal modeIdx count fromHand rest _
     let ids := (s.zone (randomBanishCostZone p fromHand)).take count
@@ -1390,10 +1399,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               | some _ => exact moveObj_turn_tournament_result hm
       · exact ⟨rfl, rfl, rfl⟩
     let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
+    have hq : queued.turn = p2.1.turn ∧ queued.tournament = p2.1.tournament ∧
+        queued.result = p2.1.result := ⟨rfl, rfl, rfl⟩
     obtain ⟨ht, htn, hr⟩ := finishResolvedLayer_ttr queued layerId info p2.2 rest
-    exact timeLimitBounded_of_eq hb (ht.trans (h2.1.trans h1.1))
-      (htn.trans (h2.2.1.trans h1.2.1))
-      (fun noneResult => by simpa only [h2.2.2, h1.2.2] using hr noneResult)
+    exact timeLimitBounded_of_eq hb (ht.trans (hq.1.trans (h2.1.trans h1.1)))
+      (htn.trans (hq.2.1.trans (h2.2.1.trans h1.2.1)))
+      (fun noneResult => h1.2.2.symm.trans (h2.2.2.symm.trans (hq.2.2.symm.trans (hr noneResult))))
   · -- combatStep .layer
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
@@ -1821,21 +1832,40 @@ private theorem stackPendingTrigger_turn_tournament_result
     obtain ⟨hturn, htournament, hresult⟩ := addObject_turn_tournament_result ha
     exact ⟨hturn, htournament, hresult⟩
 
+set_option maxHeartbeats 1500000 in
 private theorem useDieReroll_turn_tournament_result
     {s s' : GameState} {batch : Die6Roll} {rolled : List Nat} {source : ObjId}
     {remaining : List (PlayerId × ObjId)} {rest : List Frame} {events : List Event}
     (h : some (useDieReroll s batch rolled source remaining rest) = some (s', events)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
-  have hstate := congrArg Prod.fst (Option.some.inj h)
-  change _ = s' at hstate
-  rw [← hstate]
   have stable := destroyManyObjs_ttr [source] s
-  unfold useDieReroll
-  rcases hremoved : destroyManyObjs s [source] with ⟨board, removedEvents⟩
-  rw [hremoved] at stable
-  exact stable
+  unfold useDieReroll at h
+  generalize destroyManyObjs s [source] = outcome at h stable
+  rcases outcome with ⟨board, removedEvents⟩
+  dsimp only at stable h
+  obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+  let controller := (dieRerollController? s source).getD batch.controller
+  let queued := queueRuleEventTriggers board removedEvents (before := some s) (source := some (controller, source))
+  change queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result
+  have fields := queueRuleEventTriggers_fields board removedEvents (before := some s)
+    (source := some (controller, source))
+  exact ⟨fields.1.trans stable.1, fields.2.1.trans stable.2.1, fields.2.2.trans stable.2.2⟩
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 1500000 in
+private theorem finishChosenDiscard_ttr (s : GameState) (p : PlayerId) (chosen : List ObjId)
+    (resume : Option SelectionContinuation) (rest : List Frame) :
+    let next := (finishChosenDiscard s p chosen resume rest).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  have moved := discardManyObjs_ttr p chosen s
+  unfold finishChosenDiscard
+  generalize discardManyObjs s p chosen = outcome at moved ⊢
+  rcases outcome with ⟨board, events⟩
+  let queued := queueRuleEventTriggers board events
+  change queued.turn = s.turn ∧ queued.tournament = s.tournament ∧ queued.result = s.result
+  have fields := queueRuleEventTriggers_fields board events
+  exact ⟨fields.1.trans moved.1, fields.2.1.trans moved.2.1, fields.2.2.trans moved.2.2⟩
+
+set_option maxHeartbeats 8500000 in
 /-- Helper: `applyFrame` preserves `turn`, `tournament`, and `result`. -/
 theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : List Event}
     (h : applyFrame s a = some (s', es)) :
@@ -2104,11 +2134,8 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
   · -- chooseDiscard pickDiscardCard
     split at h
     · split at h
-      · rename_i p _ _ selected _ _ _ id _ _ _ _ _
-        have ht := discardManyObjs_ttr p ((id :: selected).reverse) s
-        dsimp only at h
-        cases h
-        exact ⟨ht.1, ht.2.1, ht.2.2⟩
+      · obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
+        exact finishChosenDiscard_ttr s _ _ _ _
       · cases h
         exact ⟨rfl, rfl, rfl⟩
     · cases h
