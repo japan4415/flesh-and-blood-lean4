@@ -453,6 +453,8 @@ inductive EffectTarget where
   | allFaceUpArsenalAttacks (filter : CardFilter)
   /-- Applies to cards defending one identified attack, while its link is active. -/
   | attackDefenders (attack : ObjId)
+  /-- A matching card while it is defending a link of the open combat chain. -/
+  | matchingDefenders (filter : CardFilter)
   /-- The next paid attack with the specified weapon. -/
   | nextWeaponAttack (weapon : ObjId)
 deriving DecidableEq, Repr
@@ -472,7 +474,7 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .attackDefenders _ | .nextAttackWithCost _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power
-  | .matchingAllCards filter => matchesCard filter c.power
+  | .matchingAllCards filter | .matchingDefenders filter => matchesCard filter c.power
   | .matchingOpposingCards controller filter => c.controller != controller && matchesCard filter c.power
   | .attackingCards controller filter => c.controller == controller && matchesCard filter c.basePower
   | .matching ctrl reqT reqSub reqSup reqMinP reqName =>

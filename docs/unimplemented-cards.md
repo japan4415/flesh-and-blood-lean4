@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,134 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,129 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -14,9 +14,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `ELE_000` | ELE000 | Korshem, Crossroad of Elements | `todo` |
-| `ELE_001` | ELE001 | Oldhim, Grandfather of Eternity | `todo` |
-| `ELE_002` | ELE002 | Oldhim | `todo` |
-| `ELE_003` | ELE003 | Winter's Wail | `todo` |
 | `ELE_004_R` | ELE004 | Endless Winter | `todo` |
 | `ELE_006_B` | ELE006 | Awakening | `todo` |
 | `ELE_031` | ELE031 | Lexi, Livewire | `todo` |
@@ -35,9 +32,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ELE_066_B` | ELE066 | Force of Nature | `todo` |
 | `ELE_093_B` | ELE093 | Exposed to the Elements | `todo` |
 | `ELE_113_Y` | ELE113 | Pulse of Candlehold | `todo` |
-| `ELE_114_B` | ELE114 | Pulse of Isenloft | `todo` |
 | `ELE_115` | ELE115 | Crown of Seeds | `todo` |
-| `ELE_116` | ELE116 | Plume of Evergrowth | `todo` |
 | `ELE_118_B` | ELE118 | Tome of Harvests | `todo` |
 | `ELE_147_B` | ELE147 | Blizzard | `todo` |
 | `ELE_174` | ELE174 | Mark of Lightning | `todo` |

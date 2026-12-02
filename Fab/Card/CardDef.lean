@@ -152,6 +152,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
   (f.anySupertypes.isEmpty || f.anySupertypes.any (face.supertypes.contains ·)) &&
   f.types.all (face.types.contains ·) &&
+  (f.anyTypes.isEmpty || f.anyTypes.any (face.types.contains ·)) &&
   f.subtypes.all (face.subtypes.contains ·) &&
   f.excludeSubtypes.all (fun t => !face.subtypes.contains t) &&
   (f.anySubtypes.isEmpty || f.anySubtypes.any (face.subtypes.contains ·)) &&

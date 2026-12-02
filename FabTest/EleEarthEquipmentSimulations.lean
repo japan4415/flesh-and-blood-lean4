@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Earth equipment payments and prevention -/
 
@@ -70,41 +72,35 @@ private def crownOfSeeds (empty arcane fresh : Bool) : Option Bool := do
 -- ELE116 pays three resources and sacrifices its source. Verify both
 -- eligible card types and recheck the target after a response changes zones.
 private def plume (isInstant usePitch moves : Bool) : Option Bool := do
-  let equipment : CardDef :=
-    { id := ⟨"simulation-targeted-earth-recovery-equipment"⟩
-      front := { name := "Test Earth graveyard recovery equipment", types := [.equipment], subtypes := [.head],
-                 defense := some 0, supertypes := [.talent .earth],
-                 abilities := [.activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false
-                   { body := .nop }] } }
+  let equipment ← FabCards.throughEleDB.find? ⟨"ELE_116"⟩
   let card (name : String) (type : CardType) (talent : Talent) : CardDef :=
     { id := ⟨name⟩, front := { name, types := [type], supertypes := [.talent talent], pitch := some 3 } }
   let target := card "Test card to recover" (if isInstant then .instant else .action) .earth
   let rejected := card "Test talent mismatch" .action .elemental
+  let wrongType := card "Test Earth card with an ineligible card type" .defenseReaction .earth
   let offered := card "Test pitch payment for equipment" .action .ice
   let graveyard := Zone.player payer .graveyard
   let costPool := if usePitch then { actionPoints := 1 } else { resources := 3, actionPoints := 1 }
-  let start := (board [equipment, target, rejected, offered]).setPool payer costPool
+  let start := (board [equipment, target, rejected, wrongType, offered]).setPool payer costPool
   let (equipped, source) ← placeCard start payer .head equipment
   let (withEligible, selected) ← placeCard equipped payer .graveyard target
   let (withMismatch, wrong) ← placeCard withEligible payer .graveyard rejected
-  let (withOther, foe) ← placeCard withMismatch opponent .graveyard target
+  let (withWrongType, reaction) ← placeCard withMismatch payer .graveyard wrongType
+  let (withHidden, hidden) ← placeCard withWrongType payer .graveyard target
+  let publicTargets := updateSingleObject withHidden hidden (fun object => { object with faceDown := true })
+  let (withOther, foe) ← placeCard publicTargets opponent .graveyard target
   let (ready, pitch) ← placeInHand withOther payer offered
-  let eligible (state : GameState) (id : ObjId) :=
-    state.locate id == some graveyard && (state.objectFace? id).any fun face =>
-      face.supertypes.contains (.talent .earth) && (face.hasType .action || face.hasType .instant)
-  let activate : Action := ⟨.player payer, .activateAbility source 0 none⟩
-  let paying ← runActions ready [activate]
+  let activate (id : Option ObjId) : Action := ⟨.player payer, .activateAbility source 0 id⟩
+  let (paying, events) ← (step 64 ready (activate (some selected))).toOption
   let announced ← if usePitch then runActions paying [⟨.player payer, .pitchCard pitch⟩] else some paying
   let layer ← (announced.zone .stack).head?
   let responding ← if moves then (moveObj announced selected (.player payer .banished) .top false).map Prod.fst
     else some announced
-  let info ← responding.layerMeta.get? layer.n
-  let retrieval := if eligible responding selected then Effect.prim (.moveCard (.declared selected) .hand .top false)
-    else .nop
-  let modified := { responding with layerMeta := responding.layerMeta.insert layer.n { info with triggerEffect := some retrieval } }
-  let resolved ← runActions modified passBoth
+  let resolved ← runActions responding passBoth
   let hand := (resolved.zone (.player payer .hand)).filter fun id => (resolved.cardDefOf? id).any (·.id == target.id)
-  return eligible ready selected && !eligible ready wrong && !eligible ready foe &&
+  let legal := legalActions ready
+  return legal.contains (activate (some selected)) && events.contains (.targetedGraveyardCard layer selected) &&
+    [none, some wrong, some reaction, some hidden, some foe].all (fun id => !legal.contains (activate id)) &&
     (if usePitch then paying.locate source == some (.player payer .head) else true) &&
     (announced.zone (.player payer .head)).isEmpty && (announced.poolOf payer).resources == 0 &&
     (announced.zone (.player payer .pitch)).length == (if usePitch then 1 else 0) &&
