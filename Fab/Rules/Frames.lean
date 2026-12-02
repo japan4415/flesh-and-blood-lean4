@@ -4981,6 +4981,18 @@ def useDieReroll (s : GameState) (batch : Die6Roll) (rolled : List Nat) (source 
   else nextDieReroll queued batch rolled remaining
   ({ queued with pending := next :: rest }, events)
 
+/-- Resolve one completed discard selection before resuming its effect. -/
+def finishChosenDiscard (s : GameState) (p : PlayerId) (chosen : List ObjId)
+    (resume : Option SelectionContinuation) (rest : List Frame) : GameState × List Event :=
+  let (discarded, events) := discardManyObjs s p chosen
+  let continuation := resume.bind fun plan =>
+    (events.findSome? fun
+      | .discarded _ moved => discarded.objectFace? moved
+      | _ => none).map fun face =>
+        let effect := if cardFaceMatches plan.classify face then plan.ifMatches else plan.otherwise
+        Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
+  ({ queueRuleEventTriggers discarded events with pending := continuation.toList ++ rest }, events)
+
 /-- Apply a decision answer to the top frame of `s.pending` (CR 1.11, 4.1-4.4, 5.1). -/
 def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :=
   match s.pending, a.actor, a.kind with
@@ -5433,14 +5445,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .chooseDiscard p remaining candidates selected resume :: rest, .player q, .pickDiscardCard id =>
     if q = p ∧ 0 < remaining ∧ id ∈ candidates then
       if remaining = 1 then
-        let (discarded, events) := discardManyObjs s p (id :: selected).reverse
-        let continuation := resume.bind fun plan =>
-          (events.findSome? fun
-            | .discarded _ moved => discarded.objectFace? moved
-            | _ => none).map fun face =>
-              let effect := if cardFaceMatches plan.classify face then plan.ifMatches else plan.otherwise
-              Frame.run plan.controller plan.source plan.fromArsenal plan.env [effect]
-        some ({ queueRuleEventTriggers discarded events with pending := continuation.toList ++ rest }, events)
+        some (finishChosenDiscard s p (id :: selected).reverse resume rest)
       else
         some ({ s with pending :=
           .chooseDiscard p (remaining - 1) (candidates.erase id) (id :: selected) resume :: rest }, [])
