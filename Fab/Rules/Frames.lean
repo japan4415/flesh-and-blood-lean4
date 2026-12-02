@@ -479,6 +479,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
     effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
       match effect.op with
       | .allowBanishedPlayAsInstant _ => true
+      | .allowDiscountedBanishedPlay _ => !asInstant
       | .allowBanishedPlay attack =>
         !asInstant && attack.all (fun source => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)) == some source)
       | _ => false
@@ -504,11 +505,11 @@ def canPlayFromBanished (s : GameState) (p : PlayerId) (id : ObjId) (asInstant :
 
 /-- Resource discount granted by this player's instant-speed permission for a banished card. -/
 def banishedPlayDiscount (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
-  if canPlayFromBanished s p id true then
+  if canPlayFromBanished s p id then
     s.activeEffects.foldl (fun amount effect =>
+      if effect.controller != p || effect.target != .obj id || effect.waitsForNextTurn then amount else
       match effect.op with
-      | .allowBanishedPlayAsInstant discount =>
-        if effect.controller == p && effect.target == .obj id then amount + discount else amount
+      | .allowBanishedPlayAsInstant discount | .allowDiscountedBanishedPlay discount => amount + discount
       | _ => amount) 0
   else 0
 
@@ -4542,7 +4543,9 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
 /-- The scope of a deck-search play permission (CR 5.1.1a). -/
 def searchPlayOp (s : GameState) (asInstant : Bool) (discount : Nat) : Duration → Option EffectOp
   | .thisTurn =>
-    some (if asInstant then .allowBanishedPlayAsInstant discount else .allowBanishedPlay none)
+    if asInstant then some (.allowBanishedPlayAsInstant discount)
+    else if discount > 0 then some (.allowDiscountedBanishedPlay discount)
+    else some (.allowBanishedPlay none)
   | .thisCombatChain | .untilEndOfNextTurn => some (.allowBanishedPlay none)
   | .thisChainLink =>
     ((s.combat.bind CombatChain.activeLink?).bind (·.attack)).map
@@ -4858,6 +4861,16 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
         { id := timestamp, source, controller := p, target := .playTrackedCard id
           op := .addPower amount, attackReactionSource := attackReactionEffectSource entered source
           timestamp := ⟨timestamp⟩ }
+  let bonuses := bonuses ++ (search.bind (·.banishedAttackBonus)).toList.flatMap fun (source, bonus) =>
+    let op := match bonus with
+      | .power amount => some (EffectOp.addPower amount)
+      | .keyword keyword => some (.grantKeyword keyword)
+      | .resourceDiscount _ => none
+    op.toList.flatMap fun modifier =>
+      playable.zipIdx.map fun (id, index) =>
+        let timestamp := entered.nextTimestamp + permissions.length + bonuses.length + index
+        { id := timestamp, source, controller := p, target := .playTrackedCard id
+          op := modifier, duration := .thisTurn, timestamp := ⟨timestamp⟩ }
   let continuation := search.bind (·.banishContinuation)
   let afterBanish := (continuation.bind fun plan => banished.head?.map fun id =>
     let face := entered.objectFace? id

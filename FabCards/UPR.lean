@@ -503,12 +503,85 @@ def UPR_040_Y : CardDef := { sandCover UPR_040_Y_meta 3 with status := .full }
 /-- Sand Cover, blue. -/
 def UPR_041_B : CardDef := { sandCover UPR_041_B_meta 2 with status := .full }
 
+/-- The current number of chain links controlled by the Draconic effect's controller. -/
+def draconicLinkCount : NumExpr := .chainLinksWithSupertype (.talent .draconic)
+
+/-- When this hits, resolve an effect that uses the controller's actual open chain. -/
+def draconicHit (base : CardDef) (reward : Prim) : CardDef :=
+  WTR.draftCard base [.triggered .onHit false none none { body := .prim reward }]
+
+/-- Engulfing Flamewave, red. -/
+def UPR_051_R : CardDef :=
+  { draconicHit UPR_051_R_meta (.revealTopAttackForPlay draconicLinkCount) with status := .full }
+
+/-- Engulfing Flamewave, yellow. -/
+def UPR_052_Y : CardDef :=
+  { draconicHit UPR_052_Y_meta (.revealTopAttackForPlay draconicLinkCount) with status := .full }
+
+/-- Engulfing Flamewave, blue. -/
+def UPR_053_B : CardDef :=
+  { draconicHit UPR_053_B_meta (.revealTopAttackForPlay draconicLinkCount) with status := .full }
+
+/-- Mounting Anger, red. -/
+def UPR_054_R : CardDef :=
+  { draconicHit UPR_054_R_meta (.banishHandAttackForPlay draconicLinkCount (.power 1)) with status := .full }
+
+/-- Mounting Anger, yellow. -/
+def UPR_055_Y : CardDef :=
+  { draconicHit UPR_055_Y_meta (.banishHandAttackForPlay draconicLinkCount (.power 1)) with status := .full }
+
+/-- Mounting Anger, blue. -/
+def UPR_056_B : CardDef :=
+  { draconicHit UPR_056_B_meta (.banishHandAttackForPlay draconicLinkCount (.power 1)) with status := .full }
+
+/-- Rise from the Ashes prepares a matching attack and optionally recovers a Phoenix Flame. -/
+def riseFromAshes (base : CardDef) (amount : Int) : CardDef :=
+  let attack := { CardFilter.attackAction with anySupertypes := [.talent .draconic, .class_ .ninja] }
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextCardPlayed attack) (.addPower (.const amount)) .thisTurn,
+    .prim (.recoverGraveyardCard { nameIn := ["Phoenix Flame"] } true)] })
+
+/-- Rise from the Ashes, red. -/
+def UPR_057_R : CardDef := { riseFromAshes UPR_057_R_meta 3 with status := .full }
+
+/-- Rise from the Ashes, yellow. -/
+def UPR_058_Y : CardDef := { riseFromAshes UPR_058_Y_meta 2 with status := .full }
+
+/-- Rise from the Ashes, blue. -/
+def UPR_059_B : CardDef := { riseFromAshes UPR_059_B_meta 1 with status := .full }
+
+/-- Rising Resentment, red. -/
+def UPR_075_R : CardDef :=
+  { draconicHit UPR_075_R_meta (.banishHandAttackForPlay draconicLinkCount (.resourceDiscount 1)) with status := .full }
+
+/-- Rising Resentment, yellow. -/
+def UPR_076_Y : CardDef :=
+  { draconicHit UPR_076_Y_meta (.banishHandAttackForPlay draconicLinkCount (.resourceDiscount 1)) with status := .full }
+
+/-- Rising Resentment, blue. -/
+def UPR_077_B : CardDef :=
+  { draconicHit UPR_077_B_meta (.banishHandAttackForPlay draconicLinkCount (.resourceDiscount 1)) with status := .full }
+
+/-- Soaring Strike, red. -/
+def UPR_081_R : CardDef :=
+  { draconicHit UPR_081_R_meta (.banishHandAttackForPlay draconicLinkCount (.keyword .goAgain)) with status := .full }
+
+/-- Soaring Strike, yellow. -/
+def UPR_082_Y : CardDef :=
+  { draconicHit UPR_082_Y_meta (.banishHandAttackForPlay draconicLinkCount (.keyword .goAgain)) with status := .full }
+
+/-- Soaring Strike, blue. -/
+def UPR_083_B : CardDef :=
+  { draconicHit UPR_083_B_meta (.banishHandAttackForPlay draconicLinkCount (.keyword .goAgain)) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
   UPR_102,
   UPR_221_R, UPR_222_Y, UPR_223_B,
   UPR_039_R, UPR_040_Y, UPR_041_B,
+  UPR_051_R, UPR_052_Y, UPR_053_B, UPR_054_R, UPR_055_Y, UPR_056_B, UPR_057_R, UPR_058_Y, UPR_059_B,
+  UPR_075_R, UPR_076_Y, UPR_077_B, UPR_081_R, UPR_082_Y, UPR_083_B,
   UPR_085, UPR_167, UPR_162_R, UPR_163_Y, UPR_164_B, UPR_197_R, UPR_198_Y, UPR_199_B,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,
