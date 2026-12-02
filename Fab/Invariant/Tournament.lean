@@ -1360,6 +1360,14 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- finishResolve
     rename_i layerId rest _
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
+      let marked := { s with layerMeta := s.layerMeta.insert layerId.n { info with meldRightResolved := true } }
+      have hSettled := processGameStateWithDeaths_ttr marked
+      have hNext := afterPermanentEntry_turn_tournament_result (processGameStateWithDeaths marked) [] rest
+      exact timeLimitBounded_of_eq hb (hNext.1.trans hSettled.1) (hNext.2.1.trans hSettled.2.1)
+        (fun noneResult => hSettled.2.2 (hNext.2.2.symm.trans noneResult))
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId

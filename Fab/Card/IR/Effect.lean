@@ -1057,6 +1057,8 @@ inductive Prim where
   | dealDamageToLiving (kind : DamageKind) (target : ObjRef) (amount : NumExpr)
   /-- Increase the next arcane damage event controlled by this player during this turn (CR 8.5.47). -/
   | amp (p : PlayerRef) (amount : Nat)
+  /-- Register Amp with an amount calculated when this effect resolves. -/
+  | ampAmount (p : PlayerRef) (amount : NumExpr)
   /-- Sharpen the indicated arena card and schedule removal of its power counters (CR 8.5.58). -/
   | sharpen (target : ObjRef)
   /-- Sharpen all face-up permanents that match the filter and are controlled by the player. -/

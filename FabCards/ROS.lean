@@ -23,10 +23,10 @@ def ROS_045_B : CardDef := { sigilEmbodiment ROS_045_B_meta ELE.ELE_109.id with 
 def ROS_088_B : CardDef := { sigilEmbodiment ROS_088_B_meta ELE.ELE_110.id with status := .full }
 
 /-- Give a Meld card its left effect and the shared Life effect. -/
-def meldWithLife (card : CardDef) (left : Effect) : CardDef :=
+def meldWithLife (card : CardDef) (left : Effect) (targets : List TargetSpec := []) : CardDef :=
   let life : EffectDef := { body := .prim (.gainLife .controller (.const 1)) }
   { card with
-    front := { card.front with playEffect := some { body := left } }
+    front := { card.front with playEffect := some { targets, body := left } }
     splitRight := card.splitRight.map fun face => { face with playEffect := some life } }
 
 /-- Thistle Bloom counts the controller's accumulated life gains, including Life when melded. -/
@@ -783,8 +783,18 @@ def ROS_131_Y : CardDef := { maleficIncantation ROS_131_Y_meta 2 with status := 
 /-- Malefic Incantation, blue. -/
 def ROS_132_B : CardDef := { maleficIncantation ROS_132_B_meta 1 with status := .full }
 
+/-- Rampant Growth counts life gained when that half resolves, including Life when melded. -/
+def ROS_017_Y : CardDef :=
+  { meldWithLife ROS_017_Y_meta (.prim (.ampAmount .controller (.lifeGainedThisTurn .controller)))
+    with status := .full }
+
+/-- Pulsing Aether targets a hero or an Ally. The Life half requires no target. -/
+def ROS_018_R : CardDef :=
+  { meldWithLife ROS_018_R_meta (arcaneToLiving 4) [{ kind := .livingCard }] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_017_Y, ROS_018_R,
   ROS_001, ROS_002, ROS_004_B, ROS_033_R, ROS_130_R, ROS_131_Y, ROS_132_B,
   ROS_101_R, ROS_102_Y, ROS_103_B,
   ROS_166_B, ROS_167_R, ROS_168_B, ROS_170_R, ROS_171_Y, ROS_172_B,

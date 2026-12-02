@@ -3687,6 +3687,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let modifier : ReplacementEffect :=
       { id := s.nextTimestamp, source := src, controller, stage := .standard, action := .ampDamage amount }
     ({ s with activeReplacements := s.activeReplacements ++ [modifier], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .ampAmount player amount =>
+    let count := clampNonNeg (evalNumExpr s ctrl env amount (some src))
+    let follow := if count == 0 then [] else [.run ctrl src false env [.prim (.amp player count)]]
+    (s, [], follow)
   | .dealArcaneDamageToPair first second amount =>
     let p := evalPlayerRef s ctrl first
     let q := evalPlayerRef s ctrl second
@@ -5518,6 +5522,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _ | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
+  | ampAmount _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForAttackDamage | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -6532,7 +6537,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact applyDamageWithPrevention_ttr s (evalPlayerRef s ctrl pref) kind
         (modifiedDamageAmount s src kind (clampNonNeg (evalNumExpr s ctrl env n (some src))))
         (some (ctrl, src))
-  | amp _ _ | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ _ => exact ⟨rfl, rfl, id⟩
+  | amp _ _ | ampAmount _ _ | dealArcaneDamageToPair _ _ _ | dealArcaneDamageToOpponents _ _ => exact ⟨rfl, rfl, id⟩
   | revealSelfInArsenal =>
     unfold execPrim
     dsimp only
