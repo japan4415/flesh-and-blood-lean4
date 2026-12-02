@@ -95,8 +95,8 @@ def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardF
 def faceUpObjectHasKeyword (s : GameState) (keyword : KeywordInst) (id : ObjId) : Bool :=
   (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.keywords.contains keyword)
 
-/-- Count only the cards equipped to slots, including those temporarily defending on the chain. -/
-def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
+/-- The cards equipped to slots, including those temporarily defending on the chain. -/
+def equippedCardIds (s : GameState) (player : PlayerId) : List ObjId :=
   let remote := ((s.combat.map (·.links)).getD []).flatMap fun link =>
     link.defendingEquipmentOrigins.filter fun (id, origin) => match origin with
       | .player owner _ =>
@@ -107,7 +107,11 @@ def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : Car
     let capacity := if slot == .weapon then 2 else 1
     let occupied := remote.countP (·.2 == zone)
     (s.zone zone).take (capacity - occupied)
-  (installed ++ remote.map Prod.fst).eraseDups.countP fun id =>
+  (installed ++ remote.map Prod.fst).eraseDups
+
+/-- Count equipped cards that match a filter. -/
+def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
+  (equippedCardIds s player).countP fun id =>
     (s.obj? id).any (!·.faceDown) &&
       match s.objectFace? id, s.characteristics id with
       | some face, some live => live.controller == player && cardFaceMatches filter
@@ -3230,6 +3234,30 @@ def heroEffectOrder (s : GameState) (controller : PlayerId) (includeController :
   (rotateTurnOrderFrom s.turnOrder controller).filter fun player =>
     decide (0 < s.lifeOf player) && (includeController || player != controller)
 
+/-- Freeze the chosen objects independently through the start of the controller's next turn. -/
+def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : List ObjId) : GameState :=
+  let effects : List ContinuousEffect := objects.zipIdx.map fun (id, index) =>
+    let timestamp := s.nextTimestamp + index
+    { id := timestamp
+      source := source
+      controller := ctrl
+      target := .obj id
+      op := .freeze
+      duration := .untilStartOfNextTurn
+      timestamp := ⟨timestamp⟩ }
+  { s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }
+
+/-- Find freeze candidates without exposing the faces of arsenal cards. -/
+def freezeCandidates (s : GameState) (player : PlayerId) (choices : FreezeChoices) : List ObjId :=
+  let arsenal := s.zone (.player player .arsenal)
+  let allies (_ : Unit) := ((activationArenaZones s).flatMap s.zone).filter fun id =>
+    (livingPermanent? s id).any (·.1 == player) &&
+      (s.characteristics id).any (·.subtypes.contains .ally)
+  match choices with
+  | .arsenal => arsenal
+  | .ally => allies ()
+  | .arsenalOrAlly => arsenal ++ allies ()
+
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
     (announced : Bool := false) : Bool :=
@@ -4385,6 +4413,33 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       shuffleAfter := false, searchesDeck := false,
       keywordOnHandMove := keywordOnRecovery.map (src, ·) }
     (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
+  | .freezeHeroAndEquipment target =>
+    let player := evalPlayerRef s ctrl target
+    let permanents := (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)
+    let candidates := equippedCardIds s player ++ permanents ++ s.zone .combatChain
+    let armor := candidates.filter fun id =>
+      (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun live =>
+        live.types.contains .equipment && live.controller == player
+    let ids := (s.heroTargetObject? player).toList ++ armor
+    (freezeObjects s ctrl src ids.eraseDups, [], [])
+  | .freezeChosenCard target choices mayDecline =>
+    let candidates := freezeCandidates s (evalPlayerRef s ctrl target) choices
+    let choices := candidates.map fun id => Effect.prim (.freezeChosenObject id)
+    let options := choices ++ (if mayDecline then [.nop] else [])
+    let next := match options with
+      | [] => []
+      | [choice] => [.run ctrl src false env [choice]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
+  | .freezeChosenObject id =>
+    let current := s.locate id |>.toList.filter fun zone =>
+      zone.isArena || (match zone with | .player _ .arsenal => true | _ => false)
+    (freezeObjects s ctrl src (current.map (fun _ => id)), [], [])
+  | .chooseHeroToFreeze =>
+    let options := (heroEffectOrder s ctrl).map fun player => Effect.seqL [
+      .prim (.freezeChosenCard (.seated player) .arsenal true),
+      .prim (.freezeChosenCard (.seated player) .ally true)]
+    (s, [], if options.isEmpty then [] else [.chooseModal ctrl src false env options])
   | .putDeclaredGraveyardOnDeckTop filter =>
     let graveyard := s.zone (.player ctrl .graveyard)
     let declared := ((s.layerMeta.get? src.n).map (·.playGraveyardTargets)).getD []
@@ -5010,7 +5065,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .weaponAttack | .allyAttack =>
     (s, [], [])
 
-set_option maxHeartbeats 300000 in
+set_option maxHeartbeats 400000 in
 /-- **L4** (bundled preservation for `execPrim`): every primitive preserves `WF`, `OwnerOk`,
 `physIds` (I1), `config`, and `playRollback`. -/
 theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -5509,6 +5564,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact discardManyObjs_inv ctrl _ hwf hok
   | banishDiscardedThenRevealForDraw discarded _ =>
     exact banishManyObjs_inv ctrl false ((s.zone (.player ctrl .graveyard)).filter (· == discarded)) hwf hok
+  | freezeHeroAndEquipment _ | freezeChosenObject _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
   | revealTopAttackForPlay limit =>
     obtain ⟨hwf', hok', hphys, hcfg, hrb⟩ := banishManyObjs_inv ctrl false
       (topAttackBelowCost s ctrl (evalNumExpr s ctrl env limit (some src))) hwf hok
@@ -5603,6 +5661,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
+  | freezeChosenCard _ _ _ | chooseHeroToFreeze
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
@@ -6394,6 +6453,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
+  | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _

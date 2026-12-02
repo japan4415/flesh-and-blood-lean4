@@ -93,6 +93,47 @@ def UPR_123_Y : CardDef := { polarCap UPR_123_Y_meta 3 with status := .full }
 /-- Polar Cap, blue. -/
 def UPR_124_B : CardDef := { polarCap UPR_124_B_meta 2 with status := .full }
 
+/-- Encase freezes a hero and their equipment when it was fused and deals damage to that hero. -/
+def UPR_104_R : CardDef :=
+  { iceFusionWithHeroDamageReward UPR_104_R_meta 3
+      (.prim (.freezeHeroAndEquipment (.ownerOfSlot 0))) with status := .full }
+
+/-- Fused Icebind freezes an arsenal card after damaging its hero. -/
+def icebind (base : CardDef) (amount : Nat) : CardDef :=
+  iceFusionWithHeroDamageReward base amount (.prim (.freezeChosenCard (.ownerOfSlot 0) .arsenal))
+
+/-- Icebind, red. -/
+def UPR_119_R : CardDef := { icebind UPR_119_R_meta 3 with status := .full }
+
+/-- Icebind, yellow. -/
+def UPR_120_Y : CardDef := { icebind UPR_120_Y_meta 2 with status := .full }
+
+/-- Icebind, blue. -/
+def UPR_121_B : CardDef := { icebind UPR_121_B_meta 1 with status := .full }
+
+/-- Cold Snap offers a payment before freezing an arsenal card or Ally, and rewards arsenal plays. -/
+def coldSnap (base : CardDef) (cost : Nat) : CardDef :=
+  let hero := PlayerRef.ownerOfSlot 0
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [
+      .unlessPayResources hero cost (.prim (.freezeChosenCard hero .arsenalOrAlly)),
+      .ifThen .playedFromArsenal (.prim (.draw .controller (.const 1))) .nop ] })
+
+/-- Cold Snap, red. -/
+def UPR_147_R : CardDef := { coldSnap UPR_147_R_meta 3 with status := .full }
+
+/-- Cold Snap, yellow. -/
+def UPR_148_Y : CardDef := { coldSnap UPR_148_Y_meta 2 with status := .full }
+
+/-- Cold Snap, blue. -/
+def UPR_149_B : CardDef := { coldSnap UPR_149_B_meta 1 with status := .full }
+
+/-- Glacial Horns freezes up to one arsenal card and up to one Ally of the same chosen hero. -/
+def UPR_137 : CardDef :=
+  { WTR.draftCard UPR_137_meta [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
+      none true { body := .prim .chooseHeroToFreeze }] with status := .full }
+
 /-- Dampen shields only against arcane damage, in the amount its own damage dealt. -/
 def dampen (base : CardDef) (amount : Nat) : CardDef :=
   let previous : VarId := ⟨0⟩
@@ -668,6 +709,7 @@ def UPR_100_R : CardDef :=
 def overrides : List CardDef :=
   [
   UPR_102,
+  UPR_104_R, UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
   UPR_113_R, UPR_114_Y, UPR_115_B, UPR_122_R, UPR_123_Y, UPR_124_B, UPR_170_R, UPR_171_Y, UPR_172_B,
   UPR_221_R, UPR_222_Y, UPR_223_B,
   UPR_039_R, UPR_040_Y, UPR_041_B,

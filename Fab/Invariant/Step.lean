@@ -142,7 +142,7 @@ theorem mem_weaponCandidates_of_canAttackWithWeapon {s : GameState} {p : PlayerI
     wid ∈ weaponAttackCandidateIds s p := by
   unfold canAttackWithWeapon at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1.1.2
+  exact h.1.1.1.2
 
 /-- Helper: `canDefendWith` implies `id` is in `defendCandidateIds s p`. -/
 theorem mem_defendCandidates_of_canDefendWith {s : GameState} {link : ChainLink}
@@ -163,9 +163,9 @@ theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {
   dsimp only at h
   split at h
   · rename_i hor
-    simp only [Bool.or_eq_true, decide_eq_true_eq] at hor
+    simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hor
     simp only [playCardCandidateIds, List.mem_append]
-    rcases hor with (hh | ha) | hb
+    rcases hor.2 with (hh | ha) | hb
     · exact Or.inl (Or.inl hh)
     · exact Or.inl (Or.inr ha)
     · simp only [canPlayFromBanished, Bool.and_eq_true, List.contains_iff_mem] at hb

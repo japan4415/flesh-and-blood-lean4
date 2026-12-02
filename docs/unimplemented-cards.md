@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,889 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,881 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -74,7 +74,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_091_R` | UPR091 | Rise Up | `todo` |
 | `UPR_094_R` | UPR094 | Burn Away | `todo` |
 | `UPR_099_R` | UPR099 | Searing Touch | `todo` |
-| `UPR_104_R` | UPR104 | Encase | `todo` |
 | `UPR_105_R` | UPR105 | Freezing Point | `todo` |
 | `UPR_106_R` | UPR106 | Sigil of Permafrost | `todo` |
 | `UPR_107_Y` | UPR107 | Sigil of Permafrost | `todo` |
@@ -86,22 +85,15 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_116_R` | UPR116 | Brain Freeze | `todo` |
 | `UPR_117_Y` | UPR117 | Brain Freeze | `todo` |
 | `UPR_118_B` | UPR118 | Brain Freeze | `todo` |
-| `UPR_119_R` | UPR119 | Icebind | `todo` |
-| `UPR_120_Y` | UPR120 | Icebind | `todo` |
-| `UPR_121_B` | UPR121 | Icebind | `todo` |
 | `UPR_125` | UPR125 | Conduit of Frostburn | `todo` |
 | `UPR_126_B` | UPR126 | Frost Hex | `todo` |
 | `UPR_136` | UPR136 | Coronet Peak | `todo` |
-| `UPR_137` | UPR137 | Glacial Horns | `todo` |
 | `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
 | `UPR_139_B` | UPR139 | Hypothermia | `todo` |
 | `UPR_140_B` | UPR140 | Insidious Chill | `todo` |
 | `UPR_141_R` | UPR141 | Isenhowl Weathervane | `todo` |
 | `UPR_142_Y` | UPR142 | Isenhowl Weathervane | `todo` |
 | `UPR_143_B` | UPR143 | Isenhowl Weathervane | `todo` |
-| `UPR_147_R` | UPR147 | Cold Snap | `todo` |
-| `UPR_148_Y` | UPR148 | Cold Snap | `todo` |
-| `UPR_149_B` | UPR149 | Cold Snap | `todo` |
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |
 | `UPR_152` | UPR152 | Silent Stilettos | `todo` |
 | `UPR_153_R` | UPR153 | Frightmare | `todo` |

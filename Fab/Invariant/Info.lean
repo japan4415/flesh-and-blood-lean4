@@ -845,11 +845,24 @@ private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 :
     linkCanAddNonBlockDefense s1 link = linkCanAddNonBlockDefense s2 link := by
   simp only [linkCanAddNonBlockDefense, h.activeAttackPrintedAbilities_eq, h.characteristics_eq]
 
+private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) (filter : CardFilter) :
+    countMatchingEquippedCards s1 player filter = countMatchingEquippedCards s2 player filter := by
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
+  have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+  have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
+  simp only [countMatchingEquippedCards, equippedCardIds, h.combat, h.visibleZones .combatChain rfl,
+    ZoneKind.equipmentSlots, List.flatMap_cons, List.flatMap_nil, hobj, hface, hchars,
+    h.visibleZones (.player player .head) rfl, h.visibleZones (.player player .chest) rfl,
+    h.visibleZones (.player player .arms) rfl, h.visibleZones (.player player .legs) rfl,
+    h.visibleZones (.player player .weapon) rfl]
+
 private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (link : ChainLink) (id : ObjId) :
     linkAllowsDefender s1 link id = linkAllowsDefender s2 link id := by
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars]
+  simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars,
+    h.countMatchingEquippedCards_eq]
 
 private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -880,6 +893,10 @@ private theorem HiddenEquiv.canReserveRandomBanishCost_eq {p : PlayerId} {s1 s2 
       s1.zone (randomBanishCostZone p fromHand) = s2.zone (randomBanishCostZone p fromHand) := by
     cases fromHand <;> apply h.visibleZones <;> simp [randomBanishCostZone, Zone.isSecretTo]
   simp only [canReserveRandomBanishCost, hz]
+
+private theorem HiddenEquiv.isFrozen_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) : s1.isFrozen id = s2.isFrozen id := by
+  simp only [GameState.isFrozen, GameState.obj?, h.objects, h.activeEffects]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPlayCard s p id`. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
@@ -975,7 +992,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [heroAllowsArsenalInstant, h.active, h.visibleZones (.player p .hero) rfl,
       GameState.obj?, h.objects, h.characteristics_eq, hfaces]
   unfold canPlayCard
-  simp only [hbanished]
+  simp only [hbanished, h.isFrozen_eq id]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
@@ -1018,7 +1035,7 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
   rw [h.combat, h.phase, h.active, hs, hp, h.weaponAttackCandidateIds_eq, hlimit,
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn]
-  rw [h.characteristics_eq, hdisabled]
+  rw [h.characteristics_eq, hdisabled, h.isFrozen_eq wid]
   simp only [GameState.rolledDieResult, h.dieResultsThisTurn]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/
@@ -1224,7 +1241,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     unfold activationPlan?
     rw [hz]
     simp only [List.find?_cons, hh, hbanished, hfind]
-    rw [ho, h.characteristics_eq, hoptions id, (h.cardDef_face id).2, hp, h.playerCount,
+    rw [ho, h.isFrozen_eq id, h.characteristics_eq, hoptions id, (h.cardDef_face id).2, hp, h.playerCount,
       h.phase, h.active, h.combat, h.visibleZones .stack rfl, h.activatedThisTurn,
       h.extraBowActivationsUsed, h.canTakeAction_eq]
     have hcost : nextActionSurcharge s1 p = nextActionSurcharge s2 p := by

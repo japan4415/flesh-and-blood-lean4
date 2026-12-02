@@ -927,6 +927,7 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
   1 ≤ (s.poolOf p).actionPoints &&
   s.canTakeAction p &&
   (weaponId ∈ weaponAttackCandidateIds s p) &&
+  !s.isFrozen weaponId &&
   !(s.characteristics weaponId).any s.equipmentActivationsDisabled &&
   match weaponAttackCardDef? s weaponId with
   | some c =>

@@ -1879,6 +1879,11 @@ def controlledEquipmentCount (s : GameState) (p : PlayerId) : Nat :=
   ((activationArenaZones s).flatMap s.zone).countP fun id =>
     (s.characteristics id).any (fun chars => chars.types.contains .equipment && chars.controller == p)
 
+/-- Freeze is a public rules restriction on the same object, even for a face-down arsenal card. -/
+def isFrozen (s : GameState) (id : ObjId) : Bool :=
+  (s.obj? id).isSome && s.activeEffects.any fun effect =>
+    effect.target == .obj id && effect.op == .freeze && !effect.waitsForNextTurn
+
 /-- Check whether an equipment's controller is under a restriction on its activations. -/
 def equipmentActivationsDisabled (s : GameState) (chars : DerivedChars) : Bool :=
   chars.types.contains .equipment && s.activeEffects.any fun effect =>
