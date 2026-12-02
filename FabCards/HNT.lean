@@ -649,8 +649,23 @@ def HNT_177_Y : CardDef := { cutThrough HNT_177_Y_meta with status := .full }
 /-- Cut Through, blue. -/
 def HNT_178_B : CardDef := { cutThrough HNT_178_B_meta with status := .full }
 
+/-- The declared dagger attack gets the higher bonus if its defender is marked. -/
+def toThePoint (base : CardDef) (power : Int) : CardDef :=
+  let bonus (amount : Int) := Effect.grant (.obj (.slot 0)) (.addPower (.const amount)) .thisChainLink
+  daggerReaction base (.ifThen .activeDefenderMarked (bonus (power + 1)) (bonus power))
+
+/-- To the Point, red. -/
+def HNT_199_R : CardDef := { toThePoint HNT_199_R_meta 3 with status := .full }
+
+/-- To the Point, yellow. -/
+def HNT_200_Y : CardDef := { toThePoint HNT_200_Y_meta 2 with status := .full }
+
+/-- To the Point, blue. -/
+def HNT_201_B : CardDef := { toThePoint HNT_201_B_meta 1 with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_199_R, HNT_200_Y, HNT_201_B,
   HNT_176_R, HNT_177_Y, HNT_178_B,
   HNT_250,
   HNT_156_R,

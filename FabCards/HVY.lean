@@ -700,8 +700,89 @@ def HVY_197 : CardDef :=
       .activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false {
         body := .prim (.preventDamageOnce .controller (.const 2)) }] with status := .full }
 
+/-- Add power to the declared attack on its current link. -/
+def reactionPower (amount : Int) : Effect :=
+  .grant (.obj (.slot 0)) (.addPower (.const amount)) .thisChainLink
+
+/-- Modify a Warrior attack and apply an additional reward if an attack action card is defending it. -/
+def engagement (base : CardDef) (power : Int) (reward : Effect) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack, filter := { supertypes := [.class_ .warrior] } }]
+    body := .seqL [reactionPower power, .ifThen (.targetAttackDefendedBy .attackAction) reward .nop] })
+
+/-- After drawing, bottom a single card from either of the controller's held zones. -/
+def cutTheDeck (base : CardDef) (power : Int) : CardDef :=
+  engagement base power (.seqL [
+    .prim (.draw .controller (.const 1)),
+    .prim (.putHeldCardsOnDeckBottom .controller true (some 1)) ])
+
+/-- The restriction is checked before announcing this reaction and does not govern resolution. -/
+def situationalAttackReaction (base : CardDef) (power : Int) (requirement : PlayRequirement) : CardDef :=
+  let targeted := WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack }], body := reactionPower power })
+  { targeted with front := { targeted.front with playRequirement := some requirement } }
+
+/-- Grant the printed token to the reaction's controller. -/
+def engagementToken (base : CardDef) (power : Int) (token : CardId) : CardDef :=
+  engagement base power (.prim (.createToken .controller token 1))
+
+/-- Cut the Deck, red. -/
+def HVY_106_R : CardDef := { cutTheDeck HVY_106_R_meta 3 with status := .full }
+
+/-- Cut the Deck, yellow. -/
+def HVY_107_Y : CardDef := { cutTheDeck HVY_107_Y_meta 2 with status := .full }
+
+/-- Cut the Deck, blue. -/
+def HVY_108_B : CardDef := { cutTheDeck HVY_108_B_meta 1 with status := .full }
+
+/-- Fatal Engagement, red. -/
+def HVY_109_R : CardDef := { situationalAttackReaction HVY_109_R_meta 5 (.activeLinkDefender .attackAction) with status := .full }
+
+/-- Fatal Engagement, yellow. -/
+def HVY_110_Y : CardDef := { situationalAttackReaction HVY_110_Y_meta 4 (.activeLinkDefender .attackAction) with status := .full }
+
+/-- Fatal Engagement, blue. -/
+def HVY_111_B : CardDef := { situationalAttackReaction HVY_111_B_meta 3 (.activeLinkDefender .attackAction) with status := .full }
+
+/-- Take the Upper Hand, red. -/
+def HVY_112_R : CardDef := { situationalAttackReaction HVY_112_R_meta 3 .wageredOnActiveLink with status := .full }
+
+/-- Take the Upper Hand, yellow. -/
+def HVY_113_Y : CardDef := { situationalAttackReaction HVY_113_Y_meta 2 .wageredOnActiveLink with status := .full }
+
+/-- Take the Upper Hand, blue. -/
+def HVY_114_B : CardDef := { situationalAttackReaction HVY_114_B_meta 1 .wageredOnActiveLink with status := .full }
+
+/-- Agile Engagement, red. -/
+def HVY_115_R : CardDef := { engagementToken HVY_115_R_meta 3 HVY_240.id with status := .full }
+
+/-- Agile Engagement, yellow. -/
+def HVY_116_Y : CardDef := { engagementToken HVY_116_Y_meta 2 HVY_240.id with status := .full }
+
+/-- Agile Engagement, blue. -/
+def HVY_117_B : CardDef := { engagementToken HVY_117_B_meta 1 HVY_240.id with status := .full }
+
+/-- Vigorous Engagement, red. -/
+def HVY_118_R : CardDef := { engagementToken HVY_118_R_meta 3 TCC.TCC_107.id with status := .full }
+
+/-- Vigorous Engagement, yellow. -/
+def HVY_119_Y : CardDef := { engagementToken HVY_119_Y_meta 2 TCC.TCC_107.id with status := .full }
+
+/-- Vigorous Engagement, blue. -/
+def HVY_120_B : CardDef := { engagementToken HVY_120_B_meta 1 TCC.TCC_107.id with status := .full }
+
+/-- Wage Gold, red. -/
+def HVY_216_R : CardDef := { printedWager HVY_216_R_meta (.tokens [DYN.DYN_243.id]) with status := .full }
+
+/-- Wage Gold, yellow. -/
+def HVY_217_Y : CardDef := { printedWager HVY_217_Y_meta (.tokens [DYN.DYN_243.id]) with status := .full }
+
+/-- Wage Gold, blue. -/
+def HVY_218_B : CardDef := { printedWager HVY_218_B_meta (.tokens [DYN.DYN_243.id]) with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
   HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,
   HVY_010,
   HVY_071_R, HVY_072_Y, HVY_073_B, HVY_074_R, HVY_075_Y, HVY_076_B,

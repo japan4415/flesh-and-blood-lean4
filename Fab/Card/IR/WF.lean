@@ -52,7 +52,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
-  | .targetWeaponCounterGe _ _ => decide (0 < numSlots)
+  | .targetWeaponCounterGe _ _ | .targetAttackDefendedBy _ => decide (0 < numSlots)
   | .and_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .or_ a b => a.wfBool numSlots && b.wfBool numSlots
   | .not_ c => c.wfBool numSlots
@@ -216,7 +216,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putCardIntoSoul card _ observed => card.wfBool numSlots env && observed.isNone
   | .putHandOnTop p count => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .cycleArsenal p _ _ _ => p.wfBool numSlots
-  | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
+  | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ _ => p.wfBool numSlots
   | .eachHeroBottomsCard _ => true
   | .bottomChosenHeldCards _ => false
   | .putRandomHandCardsOnBottom player count sampled =>
@@ -263,6 +263,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
   | .revealTopForDamageReward _ => true
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
+  | .addCounterToAttackWeapon _ count => decide (0 < numSlots ∧ 0 < count)
   | .distributeWeaponCounters _ _ | .clearWeaponCounters _ _ => true
   | .removeAllCounters o _ | .removeSteamCountersAndDamage o => o.wfBool numSlots env
   | .chooseSteamCounterRemoval p => p.wfBool numSlots
