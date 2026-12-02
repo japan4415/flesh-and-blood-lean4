@@ -790,10 +790,71 @@ def UPR_097_R : CardDef :=
 def UPR_100_R : CardDef :=
   { draconicHit UPR_100_R_meta (.recoverGraveyardCard phoenixFlame true (some .goAgain)) with status := .full }
 
+/-- Burn Away can banish Phoenix Flame as an additional play cost to gain power and Go Again. -/
+def UPR_094_R : CardDef :=
+  let phoenix : CardFilter := { nameIn := ["Phoenix Flame"] }
+  let reward : Effect := .seqL [
+    .grant .self_ (.addPower (.const 2)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink]
+  { WTR.draftCard UPR_094_R_meta [] (some {
+      extraCosts := [{ cost := .banishFromGraveyard phoenix 1, optional := true }]
+      body := .ifThen .additionalCostPaid reward .nop }) with status := .full }
+
+/-- Coronet Peak puts the resource-or-discard choice to the declared hero. -/
+def UPR_136 : CardDef :=
+  let target := PlayerRef.ownerOfSlot 0
+  { WTR.draftCard UPR_136_meta [
+      .activated .action false { actionPoints := 1, resources := 3 } [] none false {
+        targets := [{ kind := .hero }]
+        body := .unlessPayResources target 1 (.prim (.discardChoice target .any (.const 1))) }]
+    with status := .full }
+
+/-- Helio's Mitre shields against the chosen source and schedules its destruction. -/
+def UPR_183 : CardDef :=
+  { WTR.draftCard UPR_183_meta [
+      .activated .instant false { resources := 2 } [] none false {
+        body := .seqL [.prim (.shieldDamageFromChosenSource .controller 1 false), .prim .destroySelfAtEndPhase] }]
+    with status := .full }
+
+/-- Flex may spend two resources on attack or defense for a power bonus. -/
+def flex (base : CardDef) : CardDef :=
+  let power := Effect.grant .self_ (.addPower (.const 2)) .thisTurn
+  let pay := Effect.mayPayResources .controller 2 power
+  WTR.draftCard base [
+    .triggered .onAttack false none none { body := pay },
+    .triggered .onDefend false none none { body := pay }]
+
+/-- Strategic Planning moves a selected graveyard card and schedules a draw in the current end phase. -/
+def strategicPlanning (base : CardDef) (maxCost : Nat) : CardDef :=
+  let filter : CardFilter := { types := [.action], maxCost := some maxCost }
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.putFromAnyGraveyardOnBottom filter),
+    .onPlayerEndPhase .turnPlayer (.prim (.draw .controller (.const 1))) ] })
+
+/-- Flex, red. -/
+def UPR_191_R : CardDef := { flex UPR_191_R_meta with status := .full }
+
+/-- Flex, yellow. -/
+def UPR_192_Y : CardDef := { flex UPR_192_Y_meta with status := .full }
+
+/-- Flex, blue. -/
+def UPR_193_B : CardDef := { flex UPR_193_B_meta with status := .full }
+
+/-- Strategic Planning, red. -/
+def UPR_200_R : CardDef := { strategicPlanning UPR_200_R_meta 2 with status := .full }
+
+/-- Strategic Planning, yellow. -/
+def UPR_201_Y : CardDef := { strategicPlanning UPR_201_Y_meta 1 with status := .full }
+
+/-- Strategic Planning, blue. -/
+def UPR_202_B : CardDef := { strategicPlanning UPR_202_B_meta 0 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
   UPR_102,
+  UPR_094_R, UPR_136, UPR_183, UPR_191_R, UPR_192_Y, UPR_193_B,
+  UPR_200_R, UPR_201_Y, UPR_202_B,
   UPR_104_R, UPR_105_R, UPR_109_B, UPR_110_R, UPR_111_Y, UPR_112_B,
   UPR_140_B, UPR_141_R, UPR_142_Y, UPR_143_B,
   UPR_116_R, UPR_117_Y, UPR_118_B, UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,

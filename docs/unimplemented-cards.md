@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,825 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,816 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -72,14 +72,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
 | `UPR_091_R` | UPR091 | Rise Up | `todo` |
-| `UPR_094_R` | UPR094 | Burn Away | `todo` |
 | `UPR_099_R` | UPR099 | Searing Touch | `todo` |
 | `UPR_106_R` | UPR106 | Sigil of Permafrost | `todo` |
 | `UPR_107_Y` | UPR107 | Sigil of Permafrost | `todo` |
 | `UPR_108_B` | UPR108 | Sigil of Permafrost | `todo` |
 | `UPR_125` | UPR125 | Conduit of Frostburn | `todo` |
 | `UPR_126_B` | UPR126 | Frost Hex | `todo` |
-| `UPR_136` | UPR136 | Coronet Peak | `todo` |
 | `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
 | `UPR_139_B` | UPR139 | Hypothermia | `todo` |
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |
@@ -95,16 +93,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_179_R` | UPR179 | Singe | `todo` |
 | `UPR_180_Y` | UPR180 | Singe | `todo` |
 | `UPR_181_B` | UPR181 | Singe | `todo` |
-| `UPR_183` | UPR183 | Helio's Mitre | `todo` |
 | `UPR_187_R` | UPR187 | Erase Face | `todo` |
 | `UPR_189_Y` | UPR189 | That All You Got? | `todo` |
 | `UPR_190_Y` | UPR190 | Fog Down | `todo` |
-| `UPR_191_R` | UPR191 | Flex | `todo` |
-| `UPR_192_Y` | UPR192 | Flex | `todo` |
-| `UPR_193_B` | UPR193 | Flex | `todo` |
-| `UPR_200_R` | UPR200 | Strategic Planning | `todo` |
-| `UPR_201_Y` | UPR201 | Strategic Planning | `todo` |
-| `UPR_202_B` | UPR202 | Strategic Planning | `todo` |
 | `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 
 ## DYN

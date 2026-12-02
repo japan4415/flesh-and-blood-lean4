@@ -4433,6 +4433,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       { destination := deck, reveal := true, mayFail := true, putOnTopAfterShuffle := true }
     (s, [], if (s.zone deck).isEmpty then [.chanceShuffle deck]
       else [.chooseShuffleCards player 1 candidates [] false (some choice)])
+  | .putFromAnyGraveyardOnBottom filter =>
+    let cards := (allPlayers s.playerCount).flatMap fun player => s.zone (.player player .graveyard)
+    let candidates := cards.filter (matchesPublicCombatCard s filter ·)
+    let options := candidates.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom true)
+    let next := match options with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env options]
+    (s, [], next)
   | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.zone (.player player .graveyard)).filter fun id =>
@@ -5728,6 +5737,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
+  | putFromAnyGraveyardOnBottom _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _ | banishOneArsenal _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
@@ -6524,6 +6534,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardToPlayAsInstant _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ | banishHandAttackForPlay _ _
+  | putFromAnyGraveyardOnBottom _
   | freezeHeroAndEquipment _ | freezeChosenCard _ _ _ | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _

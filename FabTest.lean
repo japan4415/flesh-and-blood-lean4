@@ -128,6 +128,7 @@ public import FabTest.SourceBoundShieldSimulations
 public import FabTest.DynastyRewardSimulations
 public import FabTest.EvrDamageRewardSimulations
 public import FabTest.UprResourceAndHandSimulations
+public import FabTest.UprResourcesAndGraveyardSimulations
 public import FabTest.TargetedAuraTriggerSimulations
 public import FabTest.DynastyPuncturePayoutSimulations
 public import FabTest.DynastyHeroSurgeSimulations
