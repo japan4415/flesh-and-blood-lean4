@@ -1938,7 +1938,9 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard
               match moveRuleObj s1 layerId dst .top false with
-              | some (sMoved, id') => (sMoved, ruleMoveEvents s1 layerId id' .stack dst)
+              | some (sMoved, id') =>
+                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (isPerm && info.crankOnEntry)
+                (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
       else
@@ -1968,7 +1970,16 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
               dsimp only
               cases hm : moveRuleObj s1 layerId _ .top false with
               | none => exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
-              | some res => exact moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
+              | some res =>
+                have moved := moveObj_preserves hp1.wf hp1.ownerOk hp1.rollbackOk hm
+                let isPermanent := match s1.cardDefOf? layerId with
+                  | some card => card.front.hasSubtype .aura || card.front.hasSubtype .item ||
+                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally
+                  | none => false
+                let payCrank := isPermanent && info.crankOnEntry
+                have crank := settleCardCrank_inv moved.wf moved.ownerOk info.controller res.2 payCrank
+                obtain ⟨w, o, p, c, r⟩ := crank
+                exact moved.trans ⟨w, o, GameState.RollbackOk.preserve moved.rollbackOk c r p, p, c⟩
       · exact StepPreserves.refl hp1.wf hp1.ownerOk hp1.rollbackOk
     let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
     have hq : StepPreserves p2.1 queued :=

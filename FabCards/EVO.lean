@@ -562,8 +562,60 @@ def EVO_244_B : CardDef :=
   { WTR.draftCard EVO_244_B_meta [.triggered (.onControlledDestroyed [illusionist]) false none none {
       body := .prim (.addCounter .self_ .plusOnePower (.const 1)) }] with status := .full }
 
+/-- Items with Crank can spend a steam counter when entering and again at each upkeep. -/
+def crankItem (base : CardDef) (steam : Nat) (abilities : List Ability) : CardDef :=
+  let upkeep : Effect := .ifThen (.sourceInArena none) (.ifThen (.sourceCounterLt .steam 1)
+    (.prim (.destroy .self_)) (.chooseOne (EffectList.ofList [
+      .prim (.removeCounter .self_ .steam (.const 1)), .prim (.destroy .self_)]))) .nop
+  let counted := { base with front := { base.front with entryCounters := [(.steam, steam)] } }
+  WTR.draftCard counted (.triggered .onStartOfTurn false none none { body := upkeep } :: abilities)
+
+/-- Grinding Gears can remove the top card of its declared hero's deck. -/
+def EVO_070_B : CardDef :=
+  { crankItem EVO_070_B_meta 1 [.activated .action false {} [] none false {
+      targets := [{ kind := .hero }]
+      body := .destroyDeckTop (.ownerOfSlot 0) .any .nop }] with status := .full }
+
+/-- Quantum Processor puts a qualifying Mechanologist item from hand into the arena. -/
+def EVO_072_Y : CardDef :=
+  let filter : CardFilter := { subtypes := [.item], supertypes := [.class_ .mechanologist], maxCost := some 1 }
+  { crankItem EVO_072_Y_meta 1 [.activated .instant true {} [] none false {
+      body := .prim (.putHandPermanent .controller filter) }] with status := .full }
+
+/-- Backup Protocol recovers a Mechanologist attack action card of the specified color. -/
+def backupProtocol (base : CardDef) (color : ColorStrip) : CardDef :=
+  let filter := { CardFilter.attackAction with supertypes := [.class_ .mechanologist], color := some color }
+  crankItem base 1 [.activated .instant false { resources := 2 } [{ cost := .destroySelf }] none false {
+    body := .prim (.recoverGraveyardCard filter false) }]
+
+/-- Backup Protocol: RED. -/
+def EVO_081_R : CardDef := { backupProtocol EVO_081_R_meta .red with status := .full }
+
+/-- Backup Protocol: YEL. -/
+def EVO_082_Y : CardDef := { backupProtocol EVO_082_Y_meta .yellow with status := .full }
+
+/-- Backup Protocol: BLU. -/
+def EVO_083_B : CardDef := { backupProtocol EVO_083_B_meta .blue with status := .full }
+
+/-- Dissolving Shield uses a steam counter to prevent damage, then checks for its own destruction. -/
+def dissolvingShield (base : CardDef) (steam : Nat) : CardDef :=
+  crankItem base steam [.activated .instant false {} [{ cost := .removeCounters .steam 1 }] none false {
+    body := .seqL [
+      .prim (.preventNextDamage .controller (.const 1) .thisTurn none),
+      .ifThen (.sourceCounterLt .steam 1) (.prim (.destroy .self_)) .nop ] }]
+
+/-- Dissolving Shield, red. -/
+def EVO_087_R : CardDef := { dissolvingShield EVO_087_R_meta 3 with status := .full }
+
+/-- Dissolving Shield, yellow. -/
+def EVO_088_Y : CardDef := { dissolvingShield EVO_088_Y_meta 2 with status := .full }
+
+/-- Dissolving Shield, blue. -/
+def EVO_089_B : CardDef := { dissolvingShield EVO_089_B_meta 1 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_070_B, EVO_072_Y, EVO_081_R, EVO_082_Y, EVO_083_B, EVO_087_R, EVO_088_Y, EVO_089_B,
   EVO_075_B, EVO_076_B, EVO_077_B, EVO_244_B,
   EVO_144_Y, EVO_150_R, EVO_151_Y, EVO_152_B, EVO_239_B, EVO_242_B, EVO_248_R,
   EVO_101_R, EVO_102_R, EVO_103_Y, EVO_104_B, EVO_108_R, EVO_109_Y,
