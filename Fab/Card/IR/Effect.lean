@@ -779,6 +779,8 @@ inductive Transformation where
   | chooseTokens (filter : CardFilter) (result : CardId) (count : Nat)
   /-- Recheck and transform the selected material, then continue the remaining selections. -/
   | selectedToken (filter : CardFilter) (result : CardId) (selected : ObjId) (remaining : Nat)
+  /-- Transform the declared target and increase the new permanent's power this turn. -/
+  | targetedToken (filter : CardFilter) (result : CardId) (target : ObjRef) (power : Int)
   /-- Resolve a double-faced invocation into the arena with the selected material underneath. -/
   | invocation (filter : CardFilter) (target : ObjRef)
 deriving DecidableEq, Repr
@@ -1501,6 +1503,10 @@ inductive ContinuousMod where
   | replacePitchWithResources (filter : CardFilter) (additional : Nat)
   /-- This sub-card gives its top-card the indicated keyword while it remains underneath (CR 8.4.5). -/
   | materialKeyword (keyword : KeywordInst)
+  /-- Give the top-card a keyword unless it has the stated name. -/
+  | materialKeywordUnlessNamed (keyword : KeywordInst) (name : String)
+  /-- Modify the top-card's power while this card is underneath it. -/
+  | materialPower (amount : Int)
   /-- Give a matching ally a once-per-turn attack ability with the specified resource cost. -/
   | grantAllyAttack (filter : CardFilter) (resources : Nat)
   /-- While the attack has the given keyword, increase its live power. -/

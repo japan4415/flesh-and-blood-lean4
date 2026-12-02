@@ -4647,6 +4647,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let next := if remaining == 0 then []
         else [Frame.run ctrl src false env [.prim (.transformTokens filter result remaining)]]
       (changed, created ++ events, next)
+  | .transform (.targetedToken filter result target power) =>
+    match evalObjRef src target with
+    | none => (s, [], [])
+    | some material =>
+      match performTokenTransformation s ctrl material filter result with
+      | none => (s, [], [])
+      | some (transformed, host, count, events) =>
+        let reward := Effect.grant (.obj (.declared host)) (.addPower (.const power)) .thisTurn
+        (transformed, List.replicate count (.tokenCreated ctrl ctrl result) ++ events,
+          [.run ctrl src false env [reward]])
   | .transform (.invocation filter target) =>
     match evalObjRef src target with
     | none => (s, [], [])
@@ -6614,6 +6624,18 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       | some outcome =>
         obtain ⟨state, top, count, events⟩ := outcome
         exact performTokenTransformation_inv hwf hok chosen
+    | targetedToken filter result target _ =>
+      unfold execPrim
+      dsimp only
+      cases evalObjRef src target with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some material =>
+        dsimp only
+        cases chosen : performTokenTransformation s ctrl material filter result with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some outcome =>
+          obtain ⟨state, host, count, events⟩ := outcome
+          exact performTokenTransformation_inv hwf hok chosen
     | invocation filter target =>
       unfold execPrim
       dsimp only
@@ -7716,6 +7738,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         obtain ⟨state, top, count, events⟩ := outcome
         obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
         exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
+    | targetedToken filter result target _ =>
+      unfold execPrim
+      dsimp only
+      cases evalObjRef src target with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some material =>
+        dsimp only
+        cases chosen : performTokenTransformation s ctrl material filter result with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some outcome =>
+          obtain ⟨state, host, count, events⟩ := outcome
+          obtain ⟨ht, htn, hr⟩ := performTokenTransformation_ttr chosen
+          exact ⟨ht, htn, fun noneResult => hr ▸ noneResult⟩
     | invocation filter target =>
       unfold execPrim
       dsimp only

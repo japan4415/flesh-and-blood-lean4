@@ -1372,6 +1372,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
   | .prim (.destroy (.slot 0)) =>
     (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
+  | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
+    (target.map fun id => Effect.prim (.transform (.targetedToken filter card (.declared id) power))).getD .nop
   | .prim (.transform (.invocation filter (.slot 0))) =>
     (target.map fun id => Effect.prim (.transform (.invocation filter (.declared id)))).getD .nop
   | .prim (.removeSteamCountersAndDamage (.slot 0)) =>

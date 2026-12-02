@@ -265,6 +265,7 @@ import FabTest.MechanologistEntryAndHits
 import FabTest.AetherBlessing
 import FabTest.SharedCardRules
 import FabTest.InvocationTransforms
+import FabTest.PhysicalMaterialEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
