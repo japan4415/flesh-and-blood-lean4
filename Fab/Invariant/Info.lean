@@ -348,6 +348,7 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   fusedTalentsThisTurn : s1.fusedTalentsThisTurn = s2.fusedTalentsThisTurn
   /-- Same public history of paid boost costs this turn. -/
   boostsThisTurn : s1.boostsThisTurn = s2.boostsThisTurn
+  /-- Cards played with Boost are counted independently of whether their costs were paid. -/
   boostCardsPlayedThisTurn : s1.boostCardsPlayedThisTurn = s2.boostCardsPlayedThisTurn
   /-- Same public history of players paying a Crank entry cost. -/
   crankedThisTurn : s1.crankedThisTurn = s2.crankedThisTurn
