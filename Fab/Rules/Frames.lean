@@ -702,6 +702,10 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .damagedThisTurn => s.tookDamage p
         | .dealtPhysicalDamageThisTurn => s.combatDamageDealersThisTurn.contains p
         | .pitchedMatchingThisTurn filter => s.pitchedMatchingThisTurn p filter
+        | .activeLinkDefender filter =>
+          (s.combat.bind CombatChain.activeLink?).any fun link => linkDefendedByMatching s link filter
+        | .wageredOnActiveLink =>
+          (s.combat.bind CombatChain.activeLink?).any fun link => link.pendingWagers.any (·.controller == p)
       -- An arrow can only be played from arsenal while its player controls a bow (CR 8.2.6).
       let arrowAllowed :=
         if (s.characteristics id).any (fun chars => chars.subtypes.contains .arrow) then
@@ -993,6 +997,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     | .static_ (some .attackSourceSharpened) .self_ (.modifyCost delta) =>
       let weapon := (s.combat.bind CombatChain.activeLink?).bind (·.attackSource)
       if weapon.any (fun id => s.sharpenedThisTurn.any (·.target == id)) then total + delta else total
+    | .static_ (some condition@(.compareLifeToOtherHeroes _)) .self_ (.modifyCost delta) =>
+      if evalCondition s p ⟨0⟩ false condition then total + delta else total
     | .static_ (some .drewCardThisTurn) .self_ (.modifyCost delta) =>
       if s.drewCardThisTurn.contains p then total + delta else total
     | .static_ (some .playedFromBanished) .self_ (.modifyCost delta) =>

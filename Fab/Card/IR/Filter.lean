@@ -423,6 +423,10 @@ inductive Condition where
   | pitchPowerExceedsSourceBase
   /-- The source is still attacking with at least this many live defending cards (CR 7.0.5). -/
   | sourceDefendedByAtLeast (minimum : Nat)
+  /-- The declared attack is still active and has a live matching defending card. -/
+  | targetAttackDefendedBy (filter : CardFilter)
+  /-- The active link's defending hero is marked. -/
+  | activeDefenderMarked
   /-- At least one card from hand is still defending this source's link (CR 7.0.5). -/
   | sourceDefendedByHandCard
   /-- The combat chain still has a link on which an effect can apply. -/

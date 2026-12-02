@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,549 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,519 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -287,9 +287,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_060_R` | DTD060 | V for Valor | `todo` |
 | `DTD_061_Y` | DTD061 | V for Valor | `todo` |
 | `DTD_062_B` | DTD062 | V for Valor | `todo` |
-| `DTD_069_R` | DTD069 | Resounding Courage | `todo` |
-| `DTD_070_Y` | DTD070 | Resounding Courage | `todo` |
-| `DTD_071_B` | DTD071 | Resounding Courage | `todo` |
 | `DTD_075` | DTD075 | Radiant View | `todo` |
 | `DTD_076` | DTD076 | Radiant Raiment | `todo` |
 | `DTD_077` | DTD077 | Radiant Touch | `todo` |
@@ -478,21 +475,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_103_B` | HVY103 | Up the Ante | `todo` |
 | `HVY_104_R` | HVY104 | Commanding Performance | `todo` |
 | `HVY_105_Y` | HVY105 | Raise an Army | `todo` |
-| `HVY_106_R` | HVY106 | Cut the Deck | `todo` |
-| `HVY_107_Y` | HVY107 | Cut the Deck | `todo` |
-| `HVY_108_B` | HVY108 | Cut the Deck | `todo` |
-| `HVY_109_R` | HVY109 | Fatal Engagement | `todo` |
-| `HVY_110_Y` | HVY110 | Fatal Engagement | `todo` |
-| `HVY_111_B` | HVY111 | Fatal Engagement | `todo` |
-| `HVY_112_R` | HVY112 | Take the Upper Hand | `todo` |
-| `HVY_113_Y` | HVY113 | Take the Upper Hand | `todo` |
-| `HVY_114_B` | HVY114 | Take the Upper Hand | `todo` |
-| `HVY_115_R` | HVY115 | Agile Engagement | `todo` |
-| `HVY_116_Y` | HVY116 | Agile Engagement | `todo` |
-| `HVY_117_B` | HVY117 | Agile Engagement | `todo` |
-| `HVY_118_R` | HVY118 | Vigorous Engagement | `todo` |
-| `HVY_119_Y` | HVY119 | Vigorous Engagement | `todo` |
-| `HVY_120_B` | HVY120 | Vigorous Engagement | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
 | `HVY_142_R` | HVY142 | Wall of Meat and Muscle | `todo` |
 | `HVY_161_R` | HVY161 | Run into Trouble | `todo` |
@@ -509,9 +491,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_213_R` | HVY213 | Down But Not Out | `todo` |
 | `HVY_214_Y` | HVY214 | Down But Not Out | `todo` |
 | `HVY_215_B` | HVY215 | Down But Not Out | `todo` |
-| `HVY_216_R` | HVY216 | Wage Gold | `todo` |
-| `HVY_217_Y` | HVY217 | Wage Gold | `todo` |
-| `HVY_218_B` | HVY218 | Wage Gold | `todo` |
 | `HVY_245` | HVY245 | Graven Call | `todo` |
 | `HVY_246_B` | HVY246 | Coercive Tendency | `todo` |
 | `HVY_247_B` | HVY247 | Ancestral Harmony | `todo` |
@@ -797,9 +776,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_196` | HNT196 | Starting Point | `todo` |
 | `HNT_197_Y` | HNT197 | Perforate | `todo` |
 | `HNT_198_R` | HNT198 | Savor Bloodshed | `todo` |
-| `HNT_199_R` | HNT199 | To the Point | `todo` |
-| `HNT_200_Y` | HNT200 | To the Point | `todo` |
-| `HNT_201_B` | HNT201 | To the Point | `todo` |
 | `HNT_211_R` | HNT211 | Take a Stab | `todo` |
 | `HNT_212_Y` | HNT212 | Take a Stab | `todo` |
 | `HNT_213_B` | HNT213 | Take a Stab | `todo` |
@@ -1284,9 +1260,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |
 | `PEN_050_B` | PEN050 | Rend Flesh | `todo` |
-| `PEN_051_R` | PEN051 | Display of Craftsmanship | `todo` |
-| `PEN_052_Y` | PEN052 | Display of Craftsmanship | `todo` |
-| `PEN_053_B` | PEN053 | Display of Craftsmanship | `todo` |
 | `PEN_054_R` | PEN054 | Cut n' Carve | `todo` |
 | `PEN_055_Y` | PEN055 | Cut n' Carve | `todo` |
 | `PEN_056_B` | PEN056 | Cut n' Carve | `todo` |
@@ -1411,9 +1384,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_286_Y` | PEN286 | Energy of the Audience | `todo` |
 | `PEN_289_B` | PEN289 | By the Book | `todo` |
 | `PEN_290_Y` | PEN290 | Emboldened by the Crowd | `todo` |
-| `PEN_291_R` | PEN291 | Hulk Up | `todo` |
-| `PEN_292_Y` | PEN292 | Hulk Up | `todo` |
-| `PEN_293_B` | PEN293 | Hulk Up | `todo` |
 | `PEN_294_R` | PEN294 | Stadium Security | `todo` |
 | `PEN_295_Y` | PEN295 | Stadium Security | `todo` |
 | `PEN_296_B` | PEN296 | Stadium Security | `todo` |

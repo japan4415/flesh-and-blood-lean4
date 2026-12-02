@@ -545,9 +545,40 @@ def PEN_304_Y : CardDef := { insultToInjury PEN_304_Y_meta with status := .full 
 /-- Insult to Injury, blue. -/
 def PEN_305_B : CardDef := { insultToInjury PEN_305_B_meta with status := .full }
 
+/-- Add a counter to the actual sharpened weapon that made the target attack. -/
+def displayOfCraftsmanship (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [WTR.targetWeaponAttack]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink,
+      .ifThen .attackSourceSharpened (.prim (.addCounterToAttackWeapon .plusOnePower 1)) .nop ] })
+
+/-- A strict last-place life total reduces the play's resource payment by one. -/
+def hulkUp (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ (some (.compareLifeToOtherHeroes .lt)) .self_ (.modifyCost (-1))]
+
+/-- Display of Craftsmanship, red. -/
+def PEN_051_R : CardDef := { displayOfCraftsmanship PEN_051_R_meta 4 with status := .full }
+
+/-- Display of Craftsmanship, yellow. -/
+def PEN_052_Y : CardDef := { displayOfCraftsmanship PEN_052_Y_meta 3 with status := .full }
+
+/-- Display of Craftsmanship, blue. -/
+def PEN_053_B : CardDef := { displayOfCraftsmanship PEN_053_B_meta 2 with status := .full }
+
+/-- Hulk Up, red. -/
+def PEN_291_R : CardDef := { hulkUp PEN_291_R_meta with status := .full }
+
+/-- Hulk Up, yellow. -/
+def PEN_292_Y : CardDef := { hulkUp PEN_292_Y_meta with status := .full }
+
+/-- Hulk Up, blue. -/
+def PEN_293_B : CardDef := { hulkUp PEN_293_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,
   PEN_303_R, PEN_304_Y, PEN_305_B,
   PEN_059,
   PEN_018, PEN_096, PEN_213_R, PEN_214_R,

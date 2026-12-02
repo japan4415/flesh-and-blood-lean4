@@ -231,9 +231,18 @@ def matchingActiveAttack (s : GameState) (link : ChainLink) (spec : TargetSpec) 
       let face ← s.objectFace? id
       let chars ← s.characteristics id
       let keywords := if chars.abilitiesLost then [] else chars.keywords ++ link.grantedKeywords
-      if cardFaceMatches spec.filter { face with keywords } then some attack else none
+      if cardFaceMatches spec.filter { face with supertypes := chars.supertypes, keywords } then some attack else none
     | _, _ => none
 
+
+/-- Recheck the identity and eligibility of the declared attack before applying a targeted effect. -/
+def declaredAttackStillMatches (s : GameState) (src : ObjId) (link : ChainLink) : Bool :=
+  (do
+    let info ← s.layerMeta.get? src.n
+    let target ← info.attackTarget
+    let card ← s.cardDefOf? src
+    let spec ← singleAttackTargetSpec card info.modeIdx
+    pure (matchingActiveAttack s link spec == some target) : Option Bool).getD false
 
 /-- Match the attacking card itself rather than an attack-proxy which represents it (CR 7.2.2b). -/
 def matchingActiveAttackingCard? (s : GameState) (filter : CardFilter) : Option ObjId := do
@@ -484,6 +493,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains ctrl
   | .pitchPowerExceedsSourceBase => s.pitchPowerExceedsBase ctrl src
   | .sourceDefendedByAtLeast minimum => sourceDefendedByAtLeast s src minimum
+  | .targetAttackDefendedBy filter =>
+    (s.combat.bind CombatChain.activeLink?).any fun link =>
+      declaredAttackStillMatches s src link && linkDefendedByMatching s link filter
+  | .activeDefenderMarked =>
+    (s.combat.bind CombatChain.activeLink?).any (fun link => isPlayerMarked s link.defender)
   | .sourceDefendedByHandCard =>
     s.combat.any fun chain => chain.links.any fun link =>
       link.attack == some src && link.defendingFromHand.any ((s.zone .combatChain).contains)
@@ -2481,15 +2495,6 @@ def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
       watch := watch
       effect := body }
   { s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }
-
-/-- Recheck the identity and eligibility of the declared attack before applying a targeted effect. -/
-def declaredAttackStillMatches (s : GameState) (src : ObjId) (link : ChainLink) : Bool :=
-  (do
-    let info ← s.layerMeta.get? src.n
-    let target ← info.attackTarget
-    let card ← s.cardDefOf? src
-    let spec ← singleAttackTargetSpec card info.modeIdx
-    pure (matchingActiveAttack s link spec == some target) : Option Bool).getD false
 
 /-- Resolve the wager's attack using a declared target or the active link. -/
 def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option (CombatChain × ChainLink × ObjId) := do
@@ -4531,6 +4536,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | some oid =>
       let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
       (updateSingleObject s oid (fun o => o.addCounterVal k amt), [], [])
+  | .addCounterToAttackWeapon kind count =>
+    let weapon := (s.combat.bind CombatChain.activeLink?).filter (declaredAttackStillMatches s src) |>.bind (·.attackSource)
+    let next := weapon.map fun id => Frame.run ctrl src false env [
+      .prim (.addCounter (.declared id) kind (.const count)) ]
+    (s, [], next.toList)
   | .distributeWeaponCounters kind maximum =>
     let candidates := controlledWeapons s ctrl
     let choice : DeckSearchChoice :=
@@ -5179,14 +5189,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .bottomChosenHeldCards cards =>
     let (moved, events) := moveManyObjs s cards (.player ctrl .deck) .bottom true
     (moved, events, [])
-  | .putHeldCardsOnDeckBottom pref includeHand =>
+  | .putHeldCardsOnDeckBottom pref includeHand limit =>
     let player := evalPlayerRef s ctrl pref
     let hand := if includeHand then s.zone (.player player .hand) else []
     let cards := hand ++ s.zone (.player player .arsenal)
+    let count := min cards.length (limit.getD cards.length)
     let choice : DeckSearchChoice :=
       { destination := .player player .deck, reveal := false, mayFail := false
-        shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom cards.length) }
-    (s, [], if cards.isEmpty then [] else [.chooseShuffleCards player cards.length cards [] false (some choice)])
+        shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom count) }
+    (s, [], if count == 0 then [] else [.chooseShuffleCards player count cards [] false (some choice)])
   | .createDistinctTokenCopies sourceController targetController subtype =>
     let source := evalPlayerRef s ctrl sourceController
     let target := evalPlayerRef s ctrl targetController
@@ -6273,7 +6284,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | putFromAnyGraveyardOnBottom _
   | freezeChosenCard _ _ _ | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
-  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _
+  | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroBottomsCard _
+  | addCounterToAttackWeapon _ _
   | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -7145,7 +7157,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _
-  | putHeldCardsOnDeckBottom _ _ | eachHeroBottomsCard _ | putHandOnTop _ _ | orderDeckTop _ _
+  | putHeldCardsOnDeckBottom _ _ _ | eachHeroBottomsCard _ | putHandOnTop _ _ | orderDeckTop _ _
+  | addCounterToAttackWeapon _ _
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩

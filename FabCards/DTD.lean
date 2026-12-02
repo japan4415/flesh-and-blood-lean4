@@ -486,8 +486,26 @@ def DTD_185_Y : CardDef := { soulCleaver DTD_185_Y_meta with status := .full }
 /-- Soul Cleaver, blue. -/
 def DTD_186_B : CardDef := { soulCleaver DTD_186_B_meta with status := .full }
 
+/-- Resounding Courage modifies a Light Warrior attack and rewards Charge independently. -/
+def resoundingCourage (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .anyAttack, filter := { supertypes := [.class_ .warrior, .talent .light] } }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink,
+      .ifThen .chargedThisTurn (.prim (.createToken .controller DTD_232.id 1)) .nop ] })
+
+/-- Resounding Courage, red. -/
+def DTD_069_R : CardDef := { resoundingCourage DTD_069_R_meta 3 with status := .full }
+
+/-- Resounding Courage, yellow. -/
+def DTD_070_Y : CardDef := { resoundingCourage DTD_070_Y_meta 2 with status := .full }
+
+/-- Resounding Courage, blue. -/
+def DTD_071_B : CardDef := { resoundingCourage DTD_071_B_meta 1 with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_069_R, DTD_070_Y, DTD_071_B,
   DTD_181_R, DTD_182_Y, DTD_183_B, DTD_184_R, DTD_185_Y, DTD_186_B,
   DTD_085_R, DTD_086_Y, DTD_087_B,
   DTD_199,

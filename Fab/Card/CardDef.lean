@@ -72,6 +72,10 @@ inductive PlayRequirement where
   | dealtPhysicalDamageThisTurn
   /-- A card matching this filter was pitched before the play is announced. -/
   | pitchedMatchingThisTurn (filter : CardFilter)
+  /-- At least one currently defending card on the active link must match this filter. -/
+  | activeLinkDefender (filter : CardFilter)
+  /-- The player has already made a wager on the active chain link. -/
+  | wageredOnActiveLink
 deriving DecidableEq, Repr
 
 /-- Printed conditions that grant an action card instant timing (CR 8.1.1d). -/

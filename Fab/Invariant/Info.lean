@@ -979,6 +979,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [linkForbidsDefenseReactions, h.activeAttackPrintedAbilities_eq,
       arenaForbidsDefenseReactions, hobj, hface, h.characteristics_eq, h.arenaContents_eq]
+  have hlinkDefenders (link : ChainLink) (filter : CardFilter) :
+      linkDefendedByMatching s1 link filter = linkDefendedByMatching s2 link filter := by
+    have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
+    simp only [linkDefendedByMatching, h.visibleZones .combatChain rfl,
+      GameState.obj?, h.objects, hface, h.characteristics_eq] <;> rfl
   have hweapon (card : CardDef) : cardWeaponTargetChoices s1 p card = cardWeaponTargetChoices s2 p card := by
     have hobj (id : ObjId) : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
     have hface (id : ObjId) : s1.objectFace? id = s2.objectFace? id := (h.cardDef_face id).2
@@ -1060,6 +1065,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
+    hlinkDefenders,
     hnonAttackLimit, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.characteristics_eq,
     h.nameRestricted_eq id (some mode) (forPlay := true), h.arenaContents_eq,

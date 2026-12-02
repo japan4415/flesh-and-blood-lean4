@@ -986,6 +986,8 @@ inductive Prim where
   | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/
   | addCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
+  /-- Put counters on the live weapon that is the source of the declared target attack. -/
+  | addCounterToAttackWeapon (kind : CounterKind) (count : Nat)
   /-- Allocate up to the indicated number of counters among the controller's weapons. -/
   | distributeWeaponCounters (kind : CounterKind) (maximum : Nat)
   /-- Clear these counters from all controlled weapons, immediately or at the next own end phase. -/
@@ -1057,7 +1059,7 @@ inductive Prim where
   /-- Banish up to `n` cards matching `f` from player `p`'s graveyard (MON: Levia / Shadow Brute) (CR 3.3). -/
   | banishFromGraveyard (p : PlayerRef) (f : CardFilter) (n : Nat)
   /-- Move every arsenal card, and optionally the hand, to the deck bottom in the player's chosen order. -/
-  | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false)
+  | putHeldCardsOnDeckBottom (p : PlayerRef) (includeHand : Bool := false) (limit : Option Nat := none)
   /-- Each hero chooses one card in their specified zone. After all choose, put them on deck bottom. -/
   | eachHeroBottomsCard (fromArsenal : Bool := false)
   /-- Commit the private choices of an effect affecting all heroes' hands or arsenals. -/
