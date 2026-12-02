@@ -370,6 +370,8 @@ structure DeckSearchChoice where
   banishedAttackPower : Option (ObjId × Talent × Int) := none
   /-- Source and printed modifier for the exact chosen attack card after it is banished. -/
   banishedAttackBonus : Option (ObjId × BanishedAttackBonus) := none
+  /-- Grant a keyword to the source only if the effect actually recovers a card into hand. -/
+  keywordOnHandMove : Option (ObjId × KeywordInst) := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
   /-- Source destroyed if this selection does not move the full number of pitch cards to deck bottom. -/
