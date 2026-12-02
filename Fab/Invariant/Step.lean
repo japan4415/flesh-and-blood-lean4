@@ -3554,7 +3554,9 @@ theorem microStep_isSome {s : GameState} {f : Frame} {rest : List Frame}
     split
     · split <;> rfl
     · rfl
-  | finishResolve _ => rfl
+  | finishResolve _ =>
+    dsimp only
+    split <;> rfl
   | combatStep cs _ =>
     cases cs with
     | layer => rfl
