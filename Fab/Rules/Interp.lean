@@ -1229,6 +1229,12 @@ def discardManyObjs (s : GameState) (p : PlayerId) : List ObjId → GameState ×
     let (s2, es2) := discardManyObjs s1 p rest
     (s2, es1 ++ es2)
 
+/-- Preserve the public discard event and record that its instruction selected at random. -/
+def markRandomDiscards (events : List Event) : List Event :=
+  events.flatMap fun
+    | event@(.discarded player object) => [event, .discardedAtRandom player object]
+    | event => [event]
+
 /-- `discardManyObjs` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
 theorem discardManyObjs_inv (p : PlayerId) :
     ∀ (ids : List ObjId) {s : GameState}, s.WF → s.OwnerOk →
@@ -4153,13 +4159,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let cnt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     let hand := Zone.player target .hand
     if 0 < cnt ∧ cnt < (s.zone hand).length then
-      (s, [], [.chanceShuffle hand, .run target src false [] [.prim (.discardHandPrefix cnt)]])
+      (s, [], [.chanceShuffle hand, .run target src false [] [.prim (.discardHandPrefix cnt true)]])
     else
       let (s1, es) := discardManyObjs s target ((s.zone hand).take cnt)
-      (s1, es, [])
-  | .discardHandPrefix cnt =>
+      (s1, markRandomDiscards es, [])
+  | .discardHandPrefix cnt atRandom =>
     let (s1, es) := discardManyObjs s ctrl ((s.zone (.player ctrl .hand)).take cnt)
-    (s1, es, [])
+    (s1, if atRandom then markRandomDiscards es else es, [])
+  | .watchRandomDiscardsForReveal filter =>
+    (registerDelayedEffect s ctrl src (.randomDiscardForRevealThisTurn s.turn filter) .nop, [], [])
+  | .banishDiscardedThenRevealForDraw discarded filter =>
+    let choices := (s.zone (.player ctrl .graveyard)).filter (· == discarded)
+    let (banished, events) := banishManyObjs s ctrl false choices
+    let didBanish := events.any fun
+      | .banished .. => true
+      | _ => false
+    let revealed := if didBanish then (revealedDeckTop banished ctrl).toList else []
+    let reveals := revealed.map fun (id, card) => Event.revealed ctrl id card.id
+    let draw := if revealed.any (fun (_, card) => cardFaceMatches filter card.front) then
+      [effectDrawFrame ctrl src ctrl 1] else []
+    (banished, events ++ reveals, draw)
   | .discardHand pref =>
     let player := evalPlayerRef s ctrl pref
     let (discarded, events) := discardManyObjs s player (s.zone (.player player .hand))
@@ -4969,7 +4988,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases name <;> (unfold execPrim; dsimp only; split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩)
-  | drawOnNextAttackActionHit _ =>
+  | drawOnNextAttackActionHit _ | watchRandomDiscardsForReveal _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
   | crowdRespond _ _ =>
@@ -5427,8 +5446,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact discardManyObjs_inv owner _ hwf hok
   | revealAndDiscardHand pref _ _ =>
     exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
-  | discardHandPrefix _ =>
+  | discardHandPrefix _ _ =>
     exact discardManyObjs_inv ctrl _ hwf hok
+  | banishDiscardedThenRevealForDraw discarded _ =>
+    exact banishManyObjs_inv ctrl false ((s.zone (.player ctrl .graveyard)).filter (· == discarded)) hwf hok
   | discardHand pref =>
     exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | discardChoice pref f n =>
@@ -5820,7 +5841,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | finishDraw request =>
     have h := finishDrawEffect_ttr s ctrl src request
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | crowdRespond _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
+  | crowdRespond _ _ | drawOnNextAttackActionHit _ | watchRandomDiscardsForReveal _
+  | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
@@ -6174,8 +6196,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     have h := discardManyObjs_ttr player
       ((s.zone (.player player .hand)).filter fun id => (s.objectFace? id).any (cardFaceMatches filter)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | discardHandPrefix cnt =>
+  | discardHandPrefix cnt _ =>
     have h := discardManyObjs_ttr ctrl ((s.zone (.player ctrl .hand)).take cnt) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishDiscardedThenRevealForDraw discarded _ =>
+    have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .graveyard)).filter (· == discarded)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardHand pref =>
     let player := evalPlayerRef s ctrl pref

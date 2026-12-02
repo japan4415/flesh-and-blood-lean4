@@ -169,6 +169,8 @@ inductive Trigger where
   | onPitch
   /-- The source itself was discarded (CR 3.10). -/
   | onSelfDiscard
+  /-- The source itself was discarded by an instruction that specifies a random choice. -/
+  | onSelfDiscardAtRandom
   /-- This card was discarded as part of paying for a card matching the filter. -/
   | onSelfDiscardToPayFor (filter : CardFilter)
   /-- The source's controller pitched a matching public card (CR 1.14.3, 6.6.5). -/
@@ -187,6 +189,8 @@ inductive Trigger where
   | onEnterGraveyardOutsideCombat
   /-- Whenever controller discards a card matching `f` (Rhinar, Romping Club). -/
   | onDiscard (f : CardFilter) (duringActionPhase : Bool)
+  /-- The source's controller discarded a matching card at random. -/
+  | onDiscardAtRandom (filter : CardFilter)
   /-- At the start of controller's turn (Fyendal's Spring Tunic). -/
   | onStartOfTurn
   /-- At the start of its owner's turn while this instance is in their graveyard. -/
@@ -644,8 +648,12 @@ inductive Prim where
   | drawOnNextAttackActionHit (amount : Nat)
   /-- Player `p` discards `n` random cards from hand. -/
   | discardRandom (p : PlayerRef) (n : NumExpr)
-  /-- Discard the first `n` cards of the controller's hand after a chance permutation. -/
-  | discardHandPrefix (n : Nat)
+  /-- Discard the first `n` cards of the controller's hand, optionally after a chance permutation. -/
+  | discardHandPrefix (n : Nat) (atRandom : Bool := false)
+  /-- Until end of turn, qualifying random discards can be banished to reveal and draw. -/
+  | watchRandomDiscardsForReveal (filter : CardFilter)
+  /-- Banish the actual discarded card and, if successful, reveal the top card and draw on a match. -/
+  | banishDiscardedThenRevealForDraw (discarded : ObjId) (filter : CardFilter)
   /-- Player `p` chooses and discards `n` cards matching `f` from hand. -/
   | discardChoice (p : PlayerRef) (f : CardFilter) (n : NumExpr)
   /-- Discard every card in the affected player's hand. -/

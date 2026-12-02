@@ -49,6 +49,8 @@ inductive Event where
   | pitched (player : PlayerId) (obj : ObjId) (resources chi : Nat)
   /-- Player `player` discarded object `obj` from hand, including a replaced destination (CR 8.5.5c). -/
   | discarded (player : PlayerId) (obj : ObjId)
+  /-- The rules instruction that caused this discard selected the card at random. -/
+  | discardedAtRandom (player : PlayerId) (obj : ObjId)
   /-- A card was charged to the hero's soul, creating the indicated new object (CR 8.5.29). -/
   | charged (player : PlayerId) (obj : ObjId)
   /-- An object was banished to its owner's zone, with the performing player when known (CR 8.5.1). -/
