@@ -890,12 +890,34 @@ def EVR_178_B : CardDef :=
       body := .prim (.searchDeck .controller { nameIn := ["Rally the Rearguard"] }
         (some 1) .combatChain false none) }] with status := .full }
 
+/-- Kraken's Aethervein draws according to the damage dealt by this use of its ability. -/
+def EVR_121 : CardDef :=
+  let previous : VarId := ⟨0⟩
+  { WTR.draftCard EVR_121_meta [
+    .activated .instant true { resources := 3 } [] none false {
+      targets := [{ kind := .opposingHero }]
+      body := .bindNumber previous .sourceArcaneDamage (.seqL [
+        .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)),
+        .prim (.draw .controller (.sourceArcaneDamageSince previous)) ]) }] with status := .full }
+
+/-- Aether Wildfire's off-turn damage increases arcane damage from either player's action cards. -/
+def EVR_123_R : CardDef :=
+  let previous : VarId := ⟨0⟩
+  let bonus := Effect.grant (.allMatchingCards { types := [.action] })
+    (.addArcaneDamageFromMatching (.sourceArcaneDamageSince previous)) .thisTurn
+  { WTR.draftCard EVR_123_R_meta [] (some {
+      targets := [{ kind := .opposingHero }]
+      body := .bindNumber previous .sourceArcaneDamage (.seqL [
+        .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 4)),
+        .ifThen .opposingTurn bonus .nop ]) }) with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
   EVR_069_Y, EVR_070_B, EVR_071_B, EVR_072_B,
   EVR_128_R, EVR_129_Y, EVR_130_B, EVR_156_R,
   EVR_053, EVR_122_B, EVR_178_B,
+  EVR_121, EVR_123_R,
   EVR_177_B, EVR_181_B, EVR_189_B,
   EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
