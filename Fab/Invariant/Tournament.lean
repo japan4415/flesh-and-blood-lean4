@@ -352,7 +352,8 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
     | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _
-    | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onPlayerEndPhase _ _ | heave _ _ =>
+    | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onPlayerEndPhase _ _
+    | onNextTalentFusionThisTurn _ _ | heave _ _ =>
       exact ⟨rfl, rfl, id⟩
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
@@ -699,6 +700,16 @@ private theorem payActivationSource_turn_tournament_result {s paid : GameState}
       exact ⟨hTurn.trans hTap.1, hTournament.trans hTap.2.1, hResult.trans hTap.2.2⟩
     · cases ht
 
+set_option maxHeartbeats 1200000 in
+private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
+    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
+    (revealedHandCost : Bool := false) (discardEvents : List Event := [])
+    (boostPaid : Option Bool := none) (boostBanished : List CardFace := []) :
+    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded boostPaid boostBanished
+      (revealedHandCost := revealedHandCost) (discardEvents := discardEvents)
+    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
+  ⟨rfl, rfl, rfl⟩
+
 private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId : ObjId}
     {fa : Bool} {modeIdx : Option Nat} {rest : List Frame} {es : List Event}
     (h : finishBoostedPlay s p layerId fa modeIdx rest = (s', es)) :
@@ -707,11 +718,9 @@ private theorem finishBoostedPlay_ttr {s s' : GameState} {p : PlayerId} {layerId
   let count := ((s.layerMeta.get? layerId.n).map (·.boostsChosen)).getD 0
   let state := (payDeclaredBoosts p layerId count s).state
   have fields := payDeclaredBoosts_ttr p layerId count s
-  have finished (board : GameState) (ga : Option Bool) (faces : List CardFace) :
-      let next := finishPaidPlay board p layerId fa modeIdx rest none ga faces
-      next.turn = board.turn ∧ next.tournament = board.tournament ∧ next.result = board.result := by
-    exact ⟨rfl, rfl, rfl⟩
-  have paid := finished state (payDeclaredBoosts p layerId count s).paid (payDeclaredBoosts p layerId count s).faces
+  have paid := finishPaidPlay_ttr state p layerId fa modeIdx rest
+    (boostPaid := (payDeclaredBoosts p layerId count s).paid)
+    (boostBanished := (payDeclaredBoosts p layerId count s).faces)
   rw [← heq]
   exact ⟨paid.1.trans fields.1, paid.2.1.trans fields.2.1, paid.2.2.trans fields.2.2⟩
 
@@ -1004,14 +1013,6 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     (finished.result = none → s.result = none)
   exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2.1,
     fun noneResult => hg.2.2 (ha.2.2.symm.trans noneResult)⟩
-
-private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
-    (fromArsenal : Bool) (modeIdx : Option Nat) (rest : List Frame) (discarded : Option CardFace := none)
-    (revealedHandCost : Bool := false) (discardEvents : List Event := []) :
-    let paid := finishPaidPlay s p layerId fromArsenal modeIdx rest discarded
-      (revealedHandCost := revealedHandCost) (discardEvents := discardEvents)
-    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
-  ⟨rfl, rfl, rfl⟩
 
 set_option maxHeartbeats 2000000 in
 private theorem selectedPermanentCost_ttr {s s' : GameState} {p : PlayerId}

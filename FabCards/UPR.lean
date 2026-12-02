@@ -156,6 +156,33 @@ def UPR_117_Y : CardDef := { brainFreeze UPR_117_Y_meta 1 with status := .full }
 /-- Brain Freeze, blue. -/
 def UPR_118_B : CardDef := { brainFreeze UPR_118_B_meta 0 with status := .full }
 
+/-- Insidious Chill spends a frost counter for each Ice Fusion and destroys itself when emptied. -/
+def UPR_140_B : CardDef :=
+  let hero := PlayerRef.ownerOfSlot 0
+  let frost := CounterKind.named "frost"
+  let active := Condition.and_ (.sourceInArena none) (.not_ (.sourceCounterLt frost 1))
+  let payment := Effect.unlessPayResources hero 2 (.prim (.discardChoice hero .any (.const 1)))
+  let base := WTR.draftCard UPR_140_B_meta [
+    .triggered (.onCountersEmptied frost) false none none { body := .prim (.destroy .self_) },
+    .triggered (.onTalentFusion .ice) false none none {
+      targets := [{ kind := .hero }]
+      body := .ifThen active (.seqL [.prim (.removeCounter .self_ frost (.const 1)), payment]) .nop } ]
+  { base with front := { base.front with entryCounters := [(frost, 3)] }, status := .full }
+
+/-- On the next Ice Fusion this turn, the caster chooses which hero receives Frostbites. -/
+def isenhowlWeathervane (base : CardDef) (count : Nat) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .onNextTalentFusionThisTurn .ice (.prim (.createToken (.ownerOfSlot 0) ELE.ELE_111.id count)) })
+
+/-- Isenhowl Weathervane, red. -/
+def UPR_141_R : CardDef := { isenhowlWeathervane UPR_141_R_meta 4 with status := .full }
+
+/-- Isenhowl Weathervane, yellow. -/
+def UPR_142_Y : CardDef := { isenhowlWeathervane UPR_142_Y_meta 3 with status := .full }
+
+/-- Isenhowl Weathervane, blue. -/
+def UPR_143_B : CardDef := { isenhowlWeathervane UPR_143_B_meta 2 with status := .full }
+
 /-- Fused Icebind freezes an arsenal card after damaging its hero. -/
 def icebind (base : CardDef) (amount : Nat) : CardDef :=
   iceFusionWithHeroDamageReward base amount (.prim (.freezeChosenCard (.ownerOfSlot 0) .arsenal))
@@ -768,6 +795,7 @@ def overrides : List CardDef :=
   [
   UPR_102,
   UPR_104_R, UPR_105_R, UPR_109_B, UPR_110_R, UPR_111_Y, UPR_112_B,
+  UPR_140_B, UPR_141_R, UPR_142_Y, UPR_143_B,
   UPR_116_R, UPR_117_Y, UPR_118_B, UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
   UPR_113_R, UPR_114_Y, UPR_115_B, UPR_122_R, UPR_123_Y, UPR_124_B, UPR_170_R, UPR_171_Y, UPR_172_B,
   UPR_221_R, UPR_222_Y, UPR_223_B,

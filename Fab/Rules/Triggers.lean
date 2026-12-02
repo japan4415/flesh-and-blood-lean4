@@ -117,6 +117,8 @@ inductive DelayedTriggerWatch where
   | heroDamagedByAttackThisTurn (turn : Nat)
   /-- Trigger once after playing an action card whose base cost is at least `minCost`. -/
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
+  /-- Trigger once when the controller completes a Fusion of this talent during the turn. -/
+  | nextTalentFusionThisTurn (turn : Nat) (talent : Talent)
   /-- Watch each action card played by the hero through the end of their next turn. -/
   | actionCardThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
   /-- Watch the hero's completed ability activations through the end of their next turn. -/

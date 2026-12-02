@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,829 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,825 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -82,10 +82,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_136` | UPR136 | Coronet Peak | `todo` |
 | `UPR_138_B` | UPR138 | Channel the Bleak Expanse | `todo` |
 | `UPR_139_B` | UPR139 | Hypothermia | `todo` |
-| `UPR_140_B` | UPR140 | Insidious Chill | `todo` |
-| `UPR_141_R` | UPR141 | Isenhowl Weathervane | `todo` |
-| `UPR_142_Y` | UPR142 | Isenhowl Weathervane | `todo` |
-| `UPR_143_B` | UPR143 | Isenhowl Weathervane | `todo` |
 | `UPR_151` | UPR151 | Ghostly Touch | `todo` |
 | `UPR_152` | UPR152 | Silent Stilettos | `todo` |
 | `UPR_153_R` | UPR153 | Frightmare | `todo` |

@@ -3615,6 +3615,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       match trigger.watch with
       | .nextActionCardThisTurn turn minCost =>
         turn == s.turn && paidActionCost.any (fun cost => decide (minCost ≤ cost))
+      | .nextTalentFusionThisTurn turn talent =>
+        turn == s.turn && updatedInfo.fusedTalents.contains talent
       | .nextBanishedCardThisTurn turn filter =>
         turn == s.turn && updatedInfo.fromBanished &&
           card.any (fun definition => cardFaceMatches filter (announcedFace s layerId definition.front))
@@ -3635,6 +3637,10 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
   let instant := (s.obj? layerId).any (·.kind.isCard) &&
     (s.characteristics layerId).any (·.types.contains .instant)
   let reactionTriggers := if reaction then firstReactionCardPlayTriggers s p else []
+  let fusionTriggers := if updatedInfo.fusedTalents.isEmpty then [] else
+    installedCardTriggers s p fun
+      | .onTalentFusion talent => updatedInfo.fusedTalents.contains talent
+      | _ => false
   let costTriggers := if discardEvents.isEmpty then [] else
     (s.objectFace? layerId).toList.flatMap fun printed =>
       let paid := face.elim printed fun live =>
@@ -3646,7 +3652,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
   let queued := queueCardTriggers s
     (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane playedPower ++ delayed ++
-      reactionTriggers ++ costTriggers)
+      reactionTriggers ++ costTriggers ++ fusionTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
@@ -6414,6 +6420,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .boostThisTurn turn | .nextAttackActionHitThisTurn turn | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
+        | .nextTalentFusionThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
