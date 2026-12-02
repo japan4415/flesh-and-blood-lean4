@@ -1539,7 +1539,7 @@ def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option Player
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
-      (effect.body.bindOpposingHeroDamage ⟨0⟩).isSome) ||
+      (effect.body.bindOpposingHeroTarget ⟨0⟩).isSome) ||
     (damageRecipient.isSome && ((equipmentTriggerCounter? effect).isSome || (auraTriggerFilter? effect).isSome))
 
 /-- Find matching triggers and their once-per-turn flags (CR 6.6). -/
