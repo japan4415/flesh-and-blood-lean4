@@ -2327,14 +2327,16 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.destroyArsenal .defendingHero) => .prim (.destroyArsenal (.seated p))
   | .prim (.destroyItemsForDamage .defendingHero selected confirmed) =>
     .prim (.destroyItemsForDamage (.seated p) selected confirmed)
-  | .prim (.destroyOneArsenal .defendingHero) => .prim (.destroyOneArsenal (.seated p))
+  | .prim (.destroyOneArsenal .defendingHero filter) => .prim (.destroyOneArsenal (.seated p) filter)
+  | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected) =>
+    .prim (.chooseArsenalToTurnFaceUp (.seated p) mayDecline selected)
   | .prim (.discardHand .defendingHero) => .prim (.discardHand (.seated p))
   | .prim (.chooseSteamCounterRemoval .defendingHero) =>
     .prim (.chooseSteamCounterRemoval (.seated p))
   | .onPlayerEndPhase who body =>
     .onPlayerEndPhase (if who == .defendingHero then .seated p else who) (body.bindDefendingHero p)
   | .prim (.banishArsenal .defendingHero) => .prim (.banishArsenal (.seated p))
-  | .prim (.banishOneArsenal .defendingHero) => .prim (.banishOneArsenal (.seated p))
+  | .prim (.banishOneArsenal .defendingHero filter) => .prim (.banishOneArsenal (.seated p) filter)
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))

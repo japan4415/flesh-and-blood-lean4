@@ -719,7 +719,9 @@ inductive Prim where
   /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
   | destroyArsenal (p : PlayerRef)
   /-- The effect's controller chooses and destroys one card in the specified hero's arsenal. -/
-  | destroyOneArsenal (p : PlayerRef)
+  | destroyOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
+  /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
+  | chooseArsenalToTurnFaceUp (p : PlayerRef) (mayDecline : Bool) (selected : Option ObjId := none)
   /-- Destroy all Runechants the controller controls, including permanents that count as Runechants. -/
   | destroyControlledRunechants
   /-- Put the controller's top deck card face down in an available arsenal zone. -/
@@ -733,7 +735,7 @@ inductive Prim where
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
   /-- Banish one card chosen by the effect's controller from the specified arsenal. -/
-  | banishOneArsenal (p : PlayerRef)
+  | banishOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
   /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/
   | returnArsenalToHand (p : PlayerRef)
   /-- Keep the source by putting one matching pitch card on deck bottom per flow counter. -/
@@ -1645,8 +1647,12 @@ where
     if index == slot then some (.draw (.seated hero) amount) else none
   | .destroyFrozenArsenal (.ownerOfSlot index) =>
     if index == slot then some (.destroyFrozenArsenal (.seated hero)) else none
-  | .destroyOneArsenal (.ownerOfSlot index) =>
-    if index == slot then some (.destroyOneArsenal (.seated hero)) else none
+  | .destroyOneArsenal (.ownerOfSlot index) filter =>
+    if index == slot then some (.destroyOneArsenal (.seated hero) filter) else none
+  | .banishOneArsenal (.ownerOfSlot index) filter =>
+    if index == slot then some (.banishOneArsenal (.seated hero) filter) else none
+  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected =>
+    if index == slot then some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected) else none
   | .freezeHeroAndEquipment (.ownerOfSlot index) =>
     if index == slot then some (.freezeHeroAndEquipment (.seated hero)) else none
   | .freezeChosenCard (.ownerOfSlot index) choices mayDecline =>
