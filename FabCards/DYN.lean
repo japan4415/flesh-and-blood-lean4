@@ -722,8 +722,18 @@ def DYN_186_Y : CardDef := { runicReaping DYN_186_Y_meta 2 with status := .full 
 /-- Runic Reaping, blue. -/
 def DYN_187_B : CardDef := { runicReaping DYN_187_B_meta 1 with status := .full }
 
+/-- Imperial Edict forbids plays of the named card until the activator's next turn. -/
+def DYN_240_R : CardDef :=
+  { WTR.draftCard DYN_240_R_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .seqL [
+          .ifThen (.controllerHasTalent .royal) (.prim .revealOpposingHands) .nop,
+          .prim (.restrictNamedCard none .playUntilNextTurn) ] }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_240_R,
   DYN_176_R, DYN_177_Y, DYN_178_B, DYN_182_R, DYN_183_Y, DYN_184_B, DYN_185_R, DYN_186_Y, DYN_187_B,
   DYN_122_B, DYN_155_Y,
   DYN_214,

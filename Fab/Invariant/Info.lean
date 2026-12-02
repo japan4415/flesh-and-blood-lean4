@@ -760,8 +760,9 @@ theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
   simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq]
 
 private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (id : ObjId) (mode : Option MeldMode := none) :
-    s1.isCardNameRestricted id mode = s2.isCardNameRestricted id mode := by
+    (h : HiddenEquiv p s1 s2) (id : ObjId) (mode : Option MeldMode := none)
+    (forPlay : Bool := false) :
+    s1.isCardNameRestricted id mode forPlay = s2.isCardNameRestricted id mode forPlay := by
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   delta GameState.isCardNameRestricted
   rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id]
@@ -1006,7 +1007,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
     hnonAttackLimit, hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
     h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
-    h.nameRestricted_eq id (some mode), h.arenaContents_eq,
+    h.nameRestricted_eq id (some mode) (forPlay := true), h.arenaContents_eq,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
     GameState.obj?, h.objects] <;> rfl
 

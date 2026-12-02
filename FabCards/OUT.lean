@@ -574,8 +574,17 @@ def OUT_014_Y : CardDef :=
   { WTR.draftCard OUT_014_Y_meta [] (some {
       body := .prim (.createTokenForDefendingCards OUT_234.id) }) with status := .full }
 
+/-- Shake Down gains a hero-hit hand disruption trigger when an attack reaction was used. -/
+def OUT_013_R : CardDef :=
+  let choose := ([ColorStrip.red, .yellow, .blue]).map fun color =>
+    Effect.prim (.revealHandThenMove .defendingHero { color := some color } .banished)
+  { WTR.draftCard OUT_013_R_meta [
+      .triggered .onHitHero false none (some .attackReactionUsedOnLink) { body := .chooseOneL choose }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_013_R,
   OUT_001, OUT_002, OUT_014_Y, OUT_139,
   OUT_074_R, OUT_075_Y, OUT_076_B,
   OUT_018_R, OUT_019_Y, OUT_020_B, OUT_021_R, OUT_022_R, OUT_023_R, OUT_158,

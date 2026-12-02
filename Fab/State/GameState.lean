@@ -1902,7 +1902,8 @@ def pitchPowerExceedsBase (s : GameState) (controller : PlayerId) (id : ObjId) :
       ((s.characteristics pitched).bind (·.power)).any (fun power => decide (base < power))
 
 /-- Whether an arena source forbids using the indicated card by name (CR 2.7.5, 6.2.2a). -/
-def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none) : Bool :=
+def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option MeldMode := none)
+    (forPlay : Bool := false) : Bool :=
   let mode := declaration.or ((s.obj? id).bind (·.splitPlay))
   let names := match s.baseCardDefOf? id with
     | some card =>
@@ -1911,8 +1912,9 @@ def isCardNameRestricted (s : GameState) (id : ObjId) (declaration : Option Meld
     | none => ((s.characteristics id).map DerivedChars.name).toList
   s.activeEffects.any fun effect =>
     match effect.op with
-    | .restrictCardName name =>
-      ((activationArenaZones s).flatMap s.zone).contains effect.source &&
+    | .restrictCardName name playOnly =>
+      (if playOnly then forPlay && !effect.waitsForNextTurn
+        else ((activationArenaZones s).flatMap s.zone).contains effect.source) &&
         names.any (fun exposedName => exposedName.toLower == name.toLower)
     | _ => false
 

@@ -96,7 +96,7 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 
 /-- Check whether a `Prim` stays within `numSlots`, `env`, and `hasX`. -/
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
-  | .restrictNamedCard name => name.all fun value => !value.isEmpty
+  | .restrictNamedCard name _ => name.all fun value => !value.isEmpty
   | .nameCardForChain name | .banishNamedOpposingGraveyardCards name => name.isNone
   | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
@@ -225,9 +225,11 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
   | .banishHandAttackForPlay limit _ | .revealTopAttackForPlay limit => limit.wfBool numSlots env hasX
+  | .revealOpposingHands => true
   | .putChosenDeckCardOnTop p _ | .reload p
   | .putGraveyardCardOnDeck p _ _ _
-  | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _
+  | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandThenMove p _ _
+  | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _
   | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
   | .revealTopToHandIf p _ _ | .banishTopForInstantIf p _

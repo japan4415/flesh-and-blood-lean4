@@ -141,6 +141,7 @@ public import FabTest.EvoUpgradeAndBoulderDropSimulations
 public import FabTest.UprDraconicBanishSimulations
 public import FabTest.UprArcaneFusionSimulations
 public import FabTest.UprPhoenixSupportSimulations
+public import FabTest.RevealedHandSimulations
 public import FabTest.UprFreezeSimulations
 public import FabTest.SeaWateryGraveSimulations
 public import FabTest.DaggerGravekeepingOverpowerSimulations

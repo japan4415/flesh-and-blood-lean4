@@ -137,6 +137,25 @@ def UPR_111_Y : CardDef := { succumbToWinter UPR_111_Y_meta 4 with status := .fu
 /-- Succumb to Winter, blue. -/
 def UPR_112_B : CardDef := { succumbToWinter UPR_112_B_meta 3 with status := .full }
 
+/-- Brain Freeze reveals the chosen opponent's hand and makes a mandatory choice when fused. -/
+def brainFreeze (base : CardDef) (maxCost : Nat) : CardDef :=
+  let opponent := PlayerRef.ownerOfSlot 0
+  let eligible : CardFilter := { types := [.action], maxCost := some maxCost }
+  ELE.singleTalentFusion base .ice []
+    (.ifThen (.fusedWith .ice)
+      (.prim (.revealHandThenMove opponent eligible .topOfDeck))
+      (.prim (.revealHand opponent)))
+    [{ kind := .opposingHero }]
+
+/-- Brain Freeze, red. -/
+def UPR_116_R : CardDef := { brainFreeze UPR_116_R_meta 2 with status := .full }
+
+/-- Brain Freeze, yellow. -/
+def UPR_117_Y : CardDef := { brainFreeze UPR_117_Y_meta 1 with status := .full }
+
+/-- Brain Freeze, blue. -/
+def UPR_118_B : CardDef := { brainFreeze UPR_118_B_meta 0 with status := .full }
+
 /-- Fused Icebind freezes an arsenal card after damaging its hero. -/
 def icebind (base : CardDef) (amount : Nat) : CardDef :=
   iceFusionWithHeroDamageReward base amount (.prim (.freezeChosenCard (.ownerOfSlot 0) .arsenal))
@@ -749,7 +768,7 @@ def overrides : List CardDef :=
   [
   UPR_102,
   UPR_104_R, UPR_105_R, UPR_109_B, UPR_110_R, UPR_111_Y, UPR_112_B,
-  UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
+  UPR_116_R, UPR_117_Y, UPR_118_B, UPR_119_R, UPR_120_Y, UPR_121_B, UPR_137, UPR_147_R, UPR_148_Y, UPR_149_B,
   UPR_113_R, UPR_114_Y, UPR_115_B, UPR_122_R, UPR_123_Y, UPR_124_B, UPR_170_R, UPR_171_Y, UPR_172_B,
   UPR_221_R, UPR_222_Y, UPR_223_B,
   UPR_039_R, UPR_040_Y, UPR_041_B,
