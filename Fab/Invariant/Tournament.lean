@@ -1360,6 +1360,7 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       exact timeLimitBounded_of_eq hb rfl rfl id
   · -- finishResolve
     rename_i layerId rest _
+    dsimp only at h
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
