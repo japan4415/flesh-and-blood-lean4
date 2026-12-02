@@ -510,6 +510,8 @@ inductive PrivateCardMove where
   | cycleArsenal
   /-- Optionally bottom a card from hand or arsenal and draw if it moves. -/
   | cycleHandOrArsenal
+  /-- Bottom a hand card if possible and draw if it moves. -/
+  | cycleHand
   /-- Return a card from arsenal to the controller's hand. -/
   | recoverArsenal
 deriving DecidableEq, Repr
@@ -1307,6 +1309,8 @@ inductive ContinuousMod where
   | goAgainUnlessDefendedByEqualPower
   /-- Grant a keyword while the attack's effective power exceeds its base power. -/
   | grantKeywordAboveBasePower (keyword : KeywordInst)
+  /-- Add a supertype to an object without replacing its existing supertypes. -/
+  | addSupertype (supertype : Supertype)
   /-- The defending hero cannot use instants or defense reactions unless a defender matches this power. -/
   | forbidResponsesUnlessDefendedByEqualPower
   /-- Define the card's base power through a property-static ability (CR 5.4.5). -/

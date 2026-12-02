@@ -1206,6 +1206,9 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if !inArsenal && defending then some (fun player => (.matchingCard player filter, .addDefense bonus)) else none
       | .static_ none (.allMatching .controller filter) (.grantKeyword keyword) =>
         if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .grantKeyword keyword))
+      | .static_ none (.hero .controller) (.addSupertype supertype) =>
+        if inArsenal then none else
+          some (fun player => (.matchingControlledCard player { types := [.hero] }, .addSupertype supertype))
       | .static_ none (.allMatchingCards filter) (.addIntellect delta) =>
         if inArsenal then none else some (fun _ => (.matchingAllCards filter, .addIntellect delta))
       | .static_ none .self_ (.wardByCounter kind) =>

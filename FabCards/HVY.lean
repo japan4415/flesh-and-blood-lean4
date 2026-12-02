@@ -675,8 +675,16 @@ def HVY_075_Y : CardDef := { concuss HVY_075_Y_meta with status := .full }
 /-- Concuss, blue. -/
 def HVY_076_B : CardDef := { concuss HVY_076_B_meta with status := .full }
 
+/-- Monstrous Veil draws before discarding a random card from the resulting hand. -/
+def HVY_010 : CardDef :=
+  { WTR.draftCard HVY_010_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
+        body := .seqL [.prim (.draw .controller (.const 1)), .prim (.discardRandom .controller (.const 1))] }]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_010,
   HVY_071_R, HVY_072_Y, HVY_073_B, HVY_074_R, HVY_075_Y, HVY_076_B,
   HVY_065_R, HVY_066_Y, HVY_067_B,
   HVY_009, HVY_015_B,

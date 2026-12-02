@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,633 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,625 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -108,7 +108,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_004_R` | DYN004 | Dust from the Shadow Crypts | `todo` |
 | `DYN_005` | DYN005 | Rok | `todo` |
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
-| `DYN_026` | DYN026 | Seasoned Saviour | `todo` |
 | `DYN_028_B` | DYN028 | Buckle | `todo` |
 | `DYN_029_B` | DYN029 | Never Yield | `todo` |
 | `DYN_030_R` | DYN030 | Shield Bash | `todo` |
@@ -182,8 +181,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_221_R` | DYN221 | Tranquil Passing | `todo` |
 | `DYN_222_Y` | DYN222 | Tranquil Passing | `todo` |
 | `DYN_223_B` | DYN223 | Tranquil Passing | `todo` |
-| `DYN_234` | DYN234 | Crown of Dominion | `todo` |
-| `DYN_235` | DYN235 | Ornate Tessen | `todo` |
 | `DYN_241_R` | DYN241 | Imperial Ledger | `todo` |
 | `DYN_242_R` | DYN242 | Imperial Warhorn | `todo` |
 
@@ -417,11 +414,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_048_B` | TCC048 | Chivalry | `todo` |
 | `TCC_049` | TCC049 | Melody, Sing-along | `todo` |
 | `TCC_050` | TCC050 | Jinglewood, Smash Hit | `todo` |
-| `TCC_052` | TCC052 | Heart-throb | `todo` |
-| `TCC_053` | TCC053 | Fiddle-dee | `todo` |
-| `TCC_054` | TCC054 | Quickstep | `todo` |
 | `TCC_058_R` | TCC058 | Interlude | `todo` |
-| `TCC_061_Y` | TCC061 | Encore | `todo` |
 | `TCC_062_Y` | TCC062 | Interlude | `todo` |
 | `TCC_075_B` | TCC075 | Interlude | `todo` |
 | `TCC_079` | TCC079 | Mask of Three Tails | `todo` |
@@ -484,7 +477,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_001` | HVY001 | Kayo, Armed and Dangerous | `todo` |
 | `HVY_002` | HVY002 | Kayo | `todo` |
 | `HVY_007` | HVY007 | Mini Meataxe | `todo` |
-| `HVY_010` | HVY010 | Monstrous Veil | `todo` |
 | `HVY_012_Y` | HVY012 | Send Packing | `todo` |
 | `HVY_014_R` | HVY014 | Cast Bones | `todo` |
 | `HVY_016_R` | HVY016 | No Fear | `todo` |
