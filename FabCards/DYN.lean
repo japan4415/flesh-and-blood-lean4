@@ -731,9 +731,40 @@ def DYN_240_R : CardDef :=
           .prim (.restrictNamedCard none .playUntilNextTurn) ] }]
     with status := .full }
 
+/-- Reduce equipment defense while the source is attacking on any link of this combat chain. -/
+def scramblePulse (base : CardDef) : CardDef :=
+  let equipment : CardFilter := { types := [.equipment] }
+  WTR.draftCard base [.static_ (some .sourceAttacking) (.matchingDefenders equipment) (.addDefense (.const (-1)))]
+
+/-- Give a card defending an Assassin attack a defense penalty for this combat chain. -/
+def shred (base : CardDef) (amount : Int) : CardDef :=
+  let assassin : CardFilter := { supertypes := [.class_ .assassin] }
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .cardDefendingAttack assassin }]
+    body := .grant (.obj (.slot 0)) (.addDefense (.const (-amount))) .thisCombatChain })
+
+/-- Scramble Pulse, red. -/
+def DYN_095_R : CardDef := { scramblePulse DYN_095_R_meta with status := .full }
+
+/-- Scramble Pulse, yellow. -/
+def DYN_096_Y : CardDef := { scramblePulse DYN_096_Y_meta with status := .full }
+
+/-- Scramble Pulse, blue. -/
+def DYN_097_B : CardDef := { scramblePulse DYN_097_B_meta with status := .full }
+
+/-- Shred, red. -/
+def DYN_130_R : CardDef := { shred DYN_130_R_meta 4 with status := .full }
+
+/-- Shred, yellow. -/
+def DYN_131_Y : CardDef := { shred DYN_131_Y_meta 3 with status := .full }
+
+/-- Shred, blue. -/
+def DYN_132_B : CardDef := { shred DYN_132_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_240_R,
+  DYN_095_R, DYN_096_Y, DYN_097_B, DYN_130_R, DYN_131_Y, DYN_132_B,
   DYN_176_R, DYN_177_Y, DYN_178_B, DYN_182_R, DYN_183_Y, DYN_184_B, DYN_185_R, DYN_186_Y, DYN_187_B,
   DYN_122_B, DYN_155_Y,
   DYN_214,

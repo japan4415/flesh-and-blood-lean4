@@ -579,7 +579,8 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
       (fun link => link.attackingCard?.toList ++ link.defending) |>.filter (s.zone .combatChain).contains)
   | .stackCard => some (s.zone .stack)
   | .cardDefendingAttack filter => some ((s.combat.map (·.links)).getD [] |>.flatMap fun link =>
-    if (link.attackSource.or link.attack).any (fun id => matchesPublicCombatCard s filter id) then
+    if (link.attackSource.or link.attack).any (fun id =>
+        matchesPublicCombatCard s filter id (includeTokens := true)) then
       link.defending.filter (s.zone .combatChain).contains
     else [])
   | _ => none

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,841 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,829 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -153,9 +153,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_092_Y` | DYN092 | Construct Nitro Mechanoid | `todo` |
 | `DYN_093_R` | DYN093 | Plasma Mainline | `todo` |
 | `DYN_094_B` | DYN094 | Powder Keg | `todo` |
-| `DYN_095_R` | DYN095 | Scramble Pulse | `todo` |
-| `DYN_096_Y` | DYN096 | Scramble Pulse | `todo` |
-| `DYN_097_B` | DYN097 | Scramble Pulse | `todo` |
 | `DYN_098_R` | DYN098 | Blessing of Ingenuity | `todo` |
 | `DYN_099_Y` | DYN099 | Blessing of Ingenuity | `todo` |
 | `DYN_100_B` | DYN100 | Blessing of Ingenuity | `todo` |
@@ -171,9 +168,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_118` | DYN118 | Mask of Perdition | `todo` |
 | `DYN_120_R` | DYN120 | Leave No Witnesses | `todo` |
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
-| `DYN_130_R` | DYN130 | Shred | `todo` |
-| `DYN_131_Y` | DYN131 | Shred | `todo` |
-| `DYN_132_B` | DYN132 | Shred | `todo` |
 | `DYN_148_R` | DYN148 | Cut to the Chase | `todo` |
 | `DYN_149_Y` | DYN149 | Cut to the Chase | `todo` |
 | `DYN_150_B` | DYN150 | Cut to the Chase | `todo` |
@@ -564,12 +558,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_151_Y` | EVO151 | Spring a Leak | `todo` |
 | `EVO_152_B` | EVO152 | Spring a Leak | `todo` |
 | `EVO_155_R` | EVO155 | Smash and Grab | `todo` |
-| `EVO_210_R` | EVO210 | Fender Bender | `todo` |
-| `EVO_211_Y` | EVO211 | Fender Bender | `todo` |
-| `EVO_212_B` | EVO212 | Fender Bender | `todo` |
-| `EVO_213_R` | EVO213 | Panel Beater | `todo` |
-| `EVO_214_Y` | EVO214 | Panel Beater | `todo` |
-| `EVO_215_B` | EVO215 | Panel Beater | `todo` |
 | `EVO_234` | EVO234 | Hyper Driver | `todo` |
 | `EVO_235` | EVO235 | Shriek Razors | `todo` |
 | `EVO_236_R` | EVO236 | Already Dead | `todo` |
