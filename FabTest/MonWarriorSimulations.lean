@@ -261,84 +261,62 @@ private def reactionScenario (reaction : CardDef) (bonus : Int) (charged withWea
     reactionScenario card amount charged weapon == some true
 #guard reactionScenario FabCards.MON.MON_057_R 3 false true true == some true
 
-private def heroPowerBonus (state : GameState) (hero : ObjId) (link : ChainLink) : Int :=
-  if evalCondition state link.attacker hero false .chargedThisTurn &&
-      link.defending.any (fun id => (state.characteristics id).any fun defender =>
-        defender.types.contains .action && defender.subtypes.contains .attack) then 1 else 0
-
-private def activateBoostedAttack (state : GameState) (hero cost : ObjId)
-    (printedPower : Nat) : Option GameState := do
-  let link ← state.combat.bind CombatChain.activeLink?
-  let attack ← link.attack
-  if linkAttackPower state link <= printedPower || state.locate cost != some (.player payer .soul) then none
-  else do
-    let paid ← runActions state [⟨.player payer, .activateAbility hero 0 (some attack)⟩]
-    let (banished, _, _) ← banishOne paid cost false
-    return banished
-
-private def resolveBoostedAttack (state : GameState) (printedPower : Nat) : Option GameState := do
-  let link ← state.combat.bind CombatChain.activeLink?
-  let [layer] ← some (state.zone .stack) | none
-  -- The current engine's activation target filter does not compare current and base power.
-  let checked := if linkAttackPower state link > printedPower then state else
-    let info := state.layerMeta.getD layer.n { controller := payer }
-    { state with layerMeta := state.layerMeta.insert layer.n { info with triggerEffect := some .nop } }
-  runActions checked passBoth
+private def activateBoostedAttack (state : GameState) (hero attack cost : ObjId) : Option GameState :=
+  runActions state [⟨.player payer, .activateAbility hero 1 (some attack)⟩,
+    ⟨.player payer, .pickShuffleCard (some cost)⟩, ⟨.player payer, .pickShuffleCard none⟩]
 
 -- MON029 and MON030 add power against an attack-action block after Charge.
 -- Repeated Soul payments can grant Go Again, but only the final resolution adds an action point.
-private def warriorHeroScenario (life : Int) (young : Bool) : Option Bool := do
-  let reward := Effect.grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink
-  let hero : CardDef :=
-    { id := ⟨"simulation-warrior-reaction-hero"⟩
-      front := { name := "Test warrior hero", types := [.hero], subtypes := if young then [.young] else []
-                 supertypes := [.talent .light, .class_ .warrior], life := some life
-                 abilities := [.activated .attackReaction false {} [] none false
-                   { targets := [{ kind := .attackAction }], body := reward }] } }
+private def warriorHeroScenario (hero : CardDef) (life : Int) (young withWeapon : Bool) : Option Bool := do
   let strike := attackFixture 4 0
+  let weapon := weaponFixture 4
   let payment := paymentCard "simulation-warrior-reaction-soul" true
   let guard := paymentCard "simulation-opposing-block" false
   let blockingAttack := { guard with front := { guard.front with subtypes := [.attack] } }
   let armor : CardDef :=
     { id := ⟨"simulation-unrelated-warrior-armor"⟩
       front := { name := "Test defending armor", types := [.equipment], subtypes := [.chest], defense := some 1 } }
-  let board := (table [hero, strike, payment, blockingAttack, armor]).setLife payer life
+  let board := (table [hero, strike, weapon, payment, blockingAttack, armor]).setLife payer life
   let (seated, source) ← placeCard board payer .hero hero
   let (holding, cost1) ← placeInHand seated payer payment
-  let (charged, _, _) ← chargeFromHand holding payer cost1
-  let recorded := { charged with chargedThisTurn := [payer] }
+  let recorded ← chargeCard holding cost1
   let [soul1] ← some (recorded.zone (.player payer .soul)) | none
   let (withSoul, soul2) ← placeCard recorded payer .soul payment
   let (withStrike, id) ← placeInHand withSoul payer strike
-  let (withBlock, blockId) ← placeInHand withStrike opponent blockingAttack
+  let (equipped, weaponId) ← placeCard withStrike payer .weapon weapon
+  let (withBlock, blockId) ← placeInHand equipped opponent blockingAttack
   let (ready, armorId) ← placeCard withBlock opponent .chest armor
-  let defending ← runActions ready (play id :: (passBoth ++ passBoth))
+  let swing := if withWeapon then ⟨.player payer, .attackWeapon weaponId⟩ else play id
+  let defending ← runActions ready (swing :: (passBoth ++ passBoth))
   let armorBlock ← runActions defending [⟨.player opponent, .defendCard armorId⟩]
   let armorLink ← armorBlock.combat.bind CombatChain.activeLink?
   let withAttackBlock ← runActions defending [⟨.player opponent, .defendCard blockId⟩]
   let attackLink ← withAttackBlock.combat.bind CombatChain.activeLink?
+  let live ← attackLink.attack
   let reacting ← openReactions withAttackBlock
-  let bonus := heroPowerBonus withAttackBlock source attackLink
-  let enhanced := applyChainLinkMod reacting payer source [] (.obj .currentAttack) (.addPower (.const bonus)) .thisChainLink
-  let first ← activateBoostedAttack enhanced source soul1 4
+  let againstArmor ← openReactions armorBlock
+  let first ← activateBoostedAttack reacting source live soul1
   let diminished := applyChainLinkMod first payer source [] (.obj .currentAttack) (.addPower (.const (-1))) .thisChainLink
-  let fizzled ← resolveBoostedAttack diminished 4
+  let fizzled ← runActions diminished passBoth
   let fizzleLink ← fizzled.combat.bind CombatChain.activeLink?
-  let resolved ← resolveBoostedAttack first 4
-  let second ← activateBoostedAttack resolved source soul2 4
-  let twice ← resolveBoostedAttack second 4
+  let resolved ← runActions first passBoth
+  let onceLink ← resolved.combat.bind CombatChain.activeLink?
+  let second ← activateBoostedAttack resolved source live soul2
+  let twice ← runActions second passBoth
   let damaged ← runActions twice passBoth
   let finished ← runActions damaged passBoth
-  return hero.isYoungHero == young && finished.lifeOf payer == life &&
-    heroPowerBonus armorBlock source armorLink == 0 && bonus == 1 &&
-    heroPowerBonus { withAttackBlock with chargedThisTurn := [] } source attackLink == 0 &&
-    (activateBoostedAttack reacting source soul1 4).isNone &&
+  return hero.isYoungHero == young && hero.front.life == some life && finished.lifeOf payer == life &&
+    linkAttackPower armorBlock armorLink == 4 && linkAttackPower withAttackBlock attackLink == 5 &&
+    linkAttackPower { withAttackBlock with chargedThisTurn := [] } attackLink == 4 &&
+    (activateBoostedAttack againstArmor source live soul1).isNone &&
+    (activateBoostedAttack { reacting with chargedThisTurn := [] } source live soul1).isNone &&
     soulCount first payer == 1 && soulCount twice payer == 0 &&
+    hasCard first .banished payment && linkHasKeyword resolved onceLink .goAgain &&
     !(linkHasKeyword fizzled fizzleLink .goAgain) && soulCount fizzled payer == 1 &&
     damaged.lifeOf opponent == 16 && (finished.poolOf payer).actionPoints == 1
 
-#guard warriorHeroScenario 40 false == some true
-#guard warriorHeroScenario 20 true == some true
+#guard warriorHeroScenario FabCards.MON.MON_029 40 false false == some true
+#guard warriorHeroScenario FabCards.MON.MON_030 20 true true == some true
 
 private def paySoul (state : GameState) (ids : List ObjId) : Option GameState := do
   if ids.isEmpty || ids.eraseDups != ids then none else

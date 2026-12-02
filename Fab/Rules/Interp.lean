@@ -5733,7 +5733,7 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
 def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain
 
-/-- Apply combat buffs to a pending attack card or the active `ChainLink`, and register
+/-- Apply combat buffs to a pending attack or a combat-chain link, and register
 turn- and chain-scoped continuous effects in `s.activeEffects` (CR 6.2-6.3, 7.4). -/
 def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) : GameState :=
@@ -5743,7 +5743,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
   else match dur, s.combat with
   | .thisChainLink, some cc =>
-    let cc' := cc.updateActiveLink fun link =>
+    let modify := fun (link : ChainLink) =>
       let targetSlotOk := match scope with
         | .obj (.slot i) => i == 0 && declaredAttackStillMatches s src link
         | .paidAttack id => link.attack == some id
@@ -5794,6 +5794,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
               [.triggered trigger false none cond { body := body, targets }] }
         else link
       | _ => link
+    let cc' := match scope, mod with
+      | .paidAttack id, .grantKeyword _ =>
+        { cc with links := cc.links.map fun link => if link.attack == some id then modify link else link }
+      | _, _ => cc.updateActiveLink modify
     { s with combat := some cc' }
   | .nextActionPhase, _ =>
     match actionPhaseRestriction? scope mod with
