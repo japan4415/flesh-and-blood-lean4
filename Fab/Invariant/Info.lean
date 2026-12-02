@@ -913,6 +913,9 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       funext card
       simp only [isFaceUpBloodDebt, faceUpObjectHasKeyword, GameState.obj?, h.objects, h.characteristics_eq]
     simp only [bloodDebtCount, hb, hmatches]
+  have hcost : s1.prohibitsPitchOrPlayCost p = s2.prohibitsPitchOrPlayCost p := by
+    funext cost
+    simp only [GameState.prohibitsPitchOrPlayCost, h.activeEffects]
   unfold canPlayCard
   simp only [hbanished]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
@@ -923,7 +926,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     GameState.tookDamage, h.heroDamageThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
-    hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq,
+    hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
     hasSelectedBanishPlayCost, h.visibleZones (.player p .soul) rfl,
     h.visibleZones (.player p .graveyard) rfl, h.characteristics_eq,
     h.nameRestricted_eq id (some mode), h.arenaContents_eq,
@@ -948,10 +951,14 @@ theorem HiddenEquiv.canAttackWithWeapon_eq {p : PlayerId} {s1 s2 : GameState}
     simp only [weaponAttackCardDef?, h.ruleCardDef_eq, h.auraWeaponGrant_eq]
   have hlimit : weaponAttackLimit s1 s1.activeEffects p wid = weaponAttackLimit s2 s2.activeEffects p wid := by
     simp only [weaponAttackLimit, h.activeEffects, h.characteristics_eq]
+  have hdisabled : s1.equipmentActivationsDisabled = s2.equipmentActivationsDisabled := by
+    funext chars
+    simp only [GameState.equipmentActivationsDisabled, h.activeEffects]
   unfold canAttackWithWeapon
   rw [h.combat, h.phase, h.active, hs, hp, h.weaponAttackCandidateIds_eq, hlimit,
       hdef, h.activatedThisTurn, h.activeEffects, hwid, h.canTakeAction_eq,
       h.playedFromBanishmentThisTurn]
+  rw [h.characteristics_eq, hdisabled]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPitchCard s p id`. -/
 theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
@@ -962,8 +969,11 @@ theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
   have haf : ∀ o, s1.activeFace? o = s2.activeFace? o := by
     intro o; unfold GameState.activeFace?; rw [h.cards]
+  have hcost : s1.prohibitsPitchOrPlayCost p = s2.prohibitsPitchOrPlayCost p := by
+    funext cost
+    simp only [GameState.prohibitsPitchOrPlayCost, h.activeEffects]
   unfold canPitchCard
-  rw [hh, ho, h.nameRestricted_eq id]
+  rw [hh, ho, h.nameRestricted_eq id, hcost]
   cases s2.obj? id with
   | none => rfl
   | some o => simp [haf]
@@ -1161,7 +1171,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
-      hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards] <;> rfl
+      hhero, htaps, hattackOwner, hcures, htokens, tokenCanCrank, h.cards,
+      GameState.equipmentActivationsDisabled, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations

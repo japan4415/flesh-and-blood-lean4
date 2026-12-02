@@ -847,8 +847,7 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
-  let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
-  let base := { activated with activatedThisTurn := uses }
+  let base := { paid with activatedThisTurn := uses }
   have hand := payActivationCards_ttr hhand
   have fields : paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result :=
     ⟨ht'.trans (ht.trans hand.1), htn'.trans (htn.trans hand.2.1), hr'.trans (hr.trans hand.2.2)⟩

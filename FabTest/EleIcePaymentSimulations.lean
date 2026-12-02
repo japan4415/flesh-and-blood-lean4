@@ -306,4 +306,55 @@ private def blizzard (weapon printed accept queued : Bool) (funds : Funds) : Opt
   [true, false].all fun queued => [.none, .pool, .pitch].all fun funds =>
     blizzard weapon printed accept queued funds == some true
 
+-- The tax applies even without Fusion. The hit restriction uses the printed
+-- base cost and survives until the hit hero has completed their next turn.
+private def frostLock (fused hits : Bool) : Option Bool := do
+  let arrow ← FabCards.throughEleDB.find? ⟨"ELE_035_B"⟩
+  let bow : CardDef :=
+    { id := ⟨"simulation-frost-lock-bow"⟩
+      front := { name := "Test Frost Lock bow", types := [.weapon], subtypes := [.bow, .twoHanded] } }
+  let ice := attack "Test Ice reveal for Frost Lock" 1
+  let wall := { fodder with front := { fodder.front with defense := some 6 } }
+  let instant (name : String) (cost : Nat) : CardDef :=
+    { id := ⟨name⟩, front := { name, types := [.instant], cost := some { resources := cost }, pitch := some 3 } }
+  let zero := instant "Test zero-base-cost card" 0
+  let nonzero := instant "Test nonzero-base-cost card" 1
+  let xCost := instant "Test X-base-cost card" 0
+  let xCost := { xCost with front := { xCost.front with xCostFactor := 1 } }
+  let (armed, _) ← placeCard (board [arrow, bow, ice, zero, nonzero, xCost, wall]) payer .weapon bow
+  let (loaded, source) ← placeCard armed payer .arsenal arrow
+  let (withIce, proof) ← placeInHand loaded payer ice
+  let (withZero, free) ← placeInHand withIce opponent zero
+  let (withCost, priced) ← placeInHand withZero opponent nonzero
+  let (withVariable, variableCostCard) ← placeInHand withCost opponent xCost
+  let (ready, defense) ← placeInHand withVariable opponent wall
+  let (paid, _) ← playSingleFusion ready payer source proof fused
+  let launched ← runActions paid passBoth
+  let order : Action := ⟨.player payer, .pickTriggerStart payer⟩
+  let picks := launched.pendingTriggers.map fun trigger => Action.mk (.player payer) (.pickTrigger trigger.id)
+  let stacked ← runActions launched (order :: picks)
+  let powered ← runActions stacked ((List.replicate picks.length passBoth).flatten)
+  let defending ← runActions powered passBoth
+  let link ← defending.combat.bind CombatChain.activeLink?
+  let prepared ← if hits then some defending else runActions defending [⟨.player opponent, .defendCard defense⟩]
+  let damaged ← damage prepared
+  let suffered ← if fused && hits then resolveTrigger damaged else some damaged
+  let locked := fused && hits
+  let reply (state : GameState) := { state.setPool opponent { resources := 3 } with pending := [.priority opponent 0] }
+  let canPlay (state : GameState) (id : ObjId) :=
+    (legalActions (reply state)).contains ⟨.player opponent, .playCard id⟩
+  let nextTurn := { suffered.finishTurnEffects with turn := suffered.turn + 1, active := some opponent }
+  let finished := nextTurn.finishTurnEffects
+  return picks.length == (if fused then 2 else 1) && paymentResourceSurcharge paid opponent == 0 &&
+    paymentResourceSurcharge powered opponent == 1 && paymentResourceSurcharge powered payer == 0 &&
+    linkAttackPower defending link == (if fused then 4 else 3) &&
+    damaged.lifeOf opponent == (if hits then if fused then 26 else 27 else 30) &&
+    [free, variableCostCard].all (fun id =>
+      canPitchCard suffered opponent id == !locked && canPlay suffered id == !locked) &&
+    canPitchCard suffered opponent priced && canPlay suffered priced &&
+    canPitchCard nextTurn opponent free == !locked && canPlay nextTurn free == !locked &&
+    canPitchCard finished opponent free && canPlay finished free
+
+#guard [true, false].all fun fused => [true, false].all fun hits => frostLock fused hits == some true
+
 end FabTest.EleIcePaymentSimulations

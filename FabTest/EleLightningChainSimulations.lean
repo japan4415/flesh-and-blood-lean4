@@ -1,15 +1,15 @@
 module
 
-import FabTest.CruSimulationFixtures
+import FabTest.EleFusionFixtures
 import FabCards.ThroughEle
-meta import FabTest.CruSimulationFixtures
+meta import FabTest.EleFusionFixtures
 meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Lightning events on an open combat chain -/
 
 namespace FabTest.EleLightningChainSimulations
 
-open Fab FabTest.CruSimulationFixtures
+open Fab FabTest.CruSimulationFixtures FabTest.EleFusionFixtures
 
 private def board (cards : List CardDef) : GameState :=
   let initial : GameState :=
@@ -113,5 +113,71 @@ private def ball (power : Int) (talent : Talent) (block : Bool) : Option Bool :=
 
 #guard [3, 2, 1].all fun power => [.lightning, .elemental, .earth].all fun talent =>
   [true, false].all fun block => ball power talent block == some true
+
+private def resolveLightTriggers (state : GameState) (fuel : Nat) : Option (GameState × List Event) := do
+  if (state.zone .stack).isEmpty && state.pendingTriggers.isEmpty then return (state, [])
+  let remaining + 1 := fuel | none
+  let ready ← if state.pendingTriggers.isEmpty then some state else
+    let order : Action := ⟨.player payer, .pickTriggerStart payer⟩
+    let picks := state.pendingTriggers.map fun trigger => Action.mk (.player payer) (.pickTrigger trigger.id)
+    runActions state (order :: picks)
+  let passed ← runActions ready [⟨.player payer, .pass⟩]
+  let (resolved, events) ← (step 64 passed ⟨.player opponent, .pass⟩).toOption
+  let (finished, later) ← resolveLightTriggers resolved remaining
+  return (finished, events ++ later)
+
+-- The same event must meet the threshold by itself. Equipment on the
+-- combat chain still counts, and equipment entering later is also affected.
+private def lightItUp (fused : Bool) (block : Nat) : Option Bool := do
+  let arrow ← FabCards.throughEleDB.find? ⟨"ELE_036_Y"⟩
+  let bow : CardDef :=
+    { id := ⟨"simulation-light-it-up-bow"⟩
+      front := { name := "Test Light it Up bow", types := [.weapon], subtypes := [.bow, .twoHanded] } }
+  let gear (name : String) (kind : Subtype) : CardDef :=
+    { id := ⟨name⟩
+      front :=
+        { name, types := [.equipment], subtypes := [kind], defense := some 3
+          abilities := [.activated .instant false {} [] none false { body := .nop }] } }
+  let arms := gear "Test Light it Up chain equipment" .arms
+  let boots := gear "Test Light it Up arena equipment" .legs
+  let helm := gear "Test Light it Up later equipment" .head
+  let hero : CardDef :=
+    { id := ⟨"simulation-light-it-up-hero"⟩
+      front := { boots.front with name := "Test Light it Up hero", types := [.hero], subtypes := [] } }
+  let lightning := attack "Test Lightning reveal card" .lightning 1 1
+  let wall := attack "Test fully blocking card" .earth 1 4
+  let base := (board [arrow, bow, arms, boots, helm, hero, lightning, wall]).setPool payer
+    { actionPoints := 1, resources := 1 }
+  let (armed, _) ← placeCard base payer .weapon bow
+  let (loaded, source) ← placeCard armed payer .arsenal arrow
+  let (holding, proof) ← placeInHand loaded payer lightning
+  let (withArms, armId) ← placeCard holding opponent .arms arms
+  let (withBoots, bootId) ← placeCard withArms opponent .legs boots
+  let (withHero, heroId) ← placeCard withBoots opponent .hero hero
+  let (ready, blocker) ← placeInHand withHero opponent wall
+  let (paid, _) ← playSingleFusion ready payer source proof fused
+  let defending ← runActions paid (passBoth ++ passBoth)
+  let blocks := if block == 2 then [blocker] else if block == 1 then [armId] else []
+  let guard := blocks.map fun id => Action.mk (.player opponent) (.defendCard id)
+  let dealt ← runActions defending (guard ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth)
+  let (resolved, events) ← resolveLightTriggers dealt 5
+  let (equipped, helmId) ← placeCard resolved opponent .head helm
+  let allowed (s : GameState) (id : ObjId) :=
+    let priority := { s with pending := [.priority opponent 0] }
+    (legalActions priority).contains ⟨.player opponent, .activateAbility id 0 none⟩
+  let combatDamage := if block == 0 then 4 else if block == 1 then 1 else 0
+  let bonus := if fused && combatDamage > 0 then 2 else 0
+  let locked := combatDamage >= 2 || bonus == 2
+  let nextTurn := { equipped.finishTurnEffects with turn := equipped.turn + 1, active := some opponent }
+  return dealt.controlledEquipmentCount opponent == 2 && dealt.lifeOf opponent == 30 - combatDamage &&
+    resolved.lifeOf opponent == 30 - combatDamage - bonus &&
+    (events.filterMap fun event => match event with
+      | .damageDealt target .generic amount => if target == opponent then some amount else none
+      | _ => none) == (if bonus == 0 then [] else [2]) &&
+    allowed equipped bootId == !locked && allowed equipped helmId == !locked && allowed equipped heroId &&
+    allowed nextTurn bootId == !locked && allowed nextTurn.finishTurnEffects bootId &&
+    (resolved.characteristics bootId).any (!·.abilitiesLost)
+
+#guard [true, false].all fun fused => [0, 1, 2].all fun block => lightItUp fused block == some true
 
 end FabTest.EleLightningChainSimulations

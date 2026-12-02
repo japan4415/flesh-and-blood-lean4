@@ -666,6 +666,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         else (s.characteristics id).bind (·.basePower)
       let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
         basePower.any (s.prohibitsAttackActionPower p)
+      let restrictedCost := c.front.cost.any (s.prohibitsPitchOrPlayCost p)
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) ||
@@ -673,7 +674,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
-          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedResponse ||
+          !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost || restrictedResponse ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
@@ -1524,6 +1525,18 @@ def installedCardTriggers (s : GameState) (p : PlayerId) (matchesEvent : Trigger
         matchesEvent event && (cond.map (evalCondition s p source false)).getD true
     else []
 
+/-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
+def paidActivationTriggers (s : GameState) (p : PlayerId) : List (PendingTrigger × Bool) :=
+  let recurring := s.delayedTriggers.filterMap fun trigger =>
+    match trigger.watch with
+    | .activatedAbilityThroughNextTurn hero _ =>
+      if hero != p then none else
+        some ({ id := trigger.id, source := trigger.source, controller := trigger.controller
+                sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+                effect := trigger.effect }, false)
+    | _ => none
+  installedCardTriggers s p (· == .onActivateAbility) ++ recurring
+
 /-- Match the printed abilities of a mentor in its owner's arsenal (Monarch errata). -/
 def mentorArsenalTriggers (s : GameState) (p : PlayerId) (facingDown : Bool)
     (matchesEvent : Trigger → Bool) : List (PendingTrigger × Bool) :=
@@ -2133,10 +2146,15 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishSoulAndLoseLife .defendingHero) => .prim (.banishSoulAndLoseLife (.seated p))
   | .prim (.loseLifeForActionPlays .defendingHero amount) =>
     .prim (.loseLifeForActionPlays (.seated p) amount)
+  | .prim (.tokenForAbilityActivations .defendingHero token) =>
+    .prim (.tokenForAbilityActivations (.seated p) token)
+  | .prim (.dealDamage kind .defendingHero (.controlledEquipment .defendingHero)) =>
+    .prim (.dealDamage kind (.seated p) (.controlledEquipment (.seated p)))
   | .prim (.dealDamage kind .defendingHero amount) => .prim (.dealDamage kind (.seated p) amount)
   | .prim (.putRandomHandCardsOnBottom .defendingHero count sampled) =>
     .prim (.putRandomHandCardsOnBottom (.seated p) count sampled)
   | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
+  | .grant (.player .defendingHero) mod dur => .grant (.player (.seated p)) mod dur
   | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
     .grant (.playerActionsAndAttacks (.seated p)) mod dur
   | .grant (.firstAttackNextTurn .defendingHero) mod dur =>
@@ -2204,10 +2222,12 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
     let abilities := ((s.objectFace? source).map (·.abilities)).getD [] ++
       ((link.map (·.grantedAbilities)).getD [])
     (matchingCardTriggers s source chars.controller false abilities (damageRecipient := hero)
-      fun trigger condition => match trigger with
-      | .onDealDamage minimum heroOnly =>
-        amount >= minimum && (!heroOnly || hero.isSome) && condition.all (evalCondition s chars.controller source false)
-      | _ => false).map fun (trigger, once) =>
+      fun trigger condition =>
+        (match trigger with
+        | .onDealDamage minimum heroOnly => amount >= minimum && (!heroOnly || hero.isSome)
+        | .onDealDamageAtLeastEquipment =>
+          hero.any (fun target => 0 < amount && s.controlledEquipmentCount target ≤ amount)
+        | _ => false) && condition.all (evalCondition s chars.controller source false)).map fun (trigger, once) =>
         let trigger := match trigger.effect with
           | .prim (.createTokenForAttackDamage player token) =>
             { trigger with effect := .prim (.createToken player token amount) }
@@ -2867,7 +2887,7 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
 def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
     (dealsArcane : Bool) : List (PendingTrigger × Bool) :=
   match (s.obj? layerId).map Object.kind with
-  | some (.attackProxy _ _) => installedCardTriggers s p (· == .onActivateAbility)
+  | some (.attackProxy _ _) => paidActivationTriggers s p
   | _ =>
     match s.objectFace? layerId with
     | none => []
@@ -2988,26 +3008,31 @@ def attackDefendedTriggers (s : GameState) (defending : List ObjId) : List (Pend
   if defending.isEmpty || !linkAttackExists s link then return []
   let source := link.attackSource.getD attack
   let printed := ((s.objectFace? source).map (·.abilities)).getD []
-  let collect := fun id abilities =>
+  let collect := fun id abilities (matchesEvent : Trigger → Bool) =>
     let available := (s.obj? id).any fun obj =>
       !obj.faceDown && match obj.kind with
       | .attackProxy _ _ => (s.characteristics id).all (fun chars => !chars.abilitiesLost)
       | _ => (s.characteristics id).any (fun chars => !chars.abilitiesLost)
     if available then
       matchingCardTriggers s id link.attacker link.playedFromArsenal abilities fun event condition =>
-        (match event with
-        | .onDefendedBy filter => linkDefendedByMatching s { link with defending } filter
-        | _ => false) && condition.all (evalCondition s link.attacker id link.playedFromArsenal)
+        matchesEvent event && condition.all (evalCondition s link.attacker id link.playedFromArsenal)
     else []
-  let triggers := if source == attack then collect source (printed ++ link.grantedAbilities)
-    else collect source printed ++ collect attack link.grantedAbilities
+  let gather := fun matchesEvent =>
+    if source == attack then collect source (printed ++ link.grantedAbilities) matchesEvent
+    else collect source printed matchesEvent ++ collect attack link.grantedAbilities matchesEvent
+  let triggers := gather fun
+    | .onDefendedBy filter => linkDefendedByMatching s { link with defending } filter
+    | _ => false
+  let eachDefendingCard := gather (· == .onEachDefendingCard)
+  let individually := defending.flatMap fun _ =>
+    eachDefendingCard.map fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
   let printed := triggers.map fun (trigger, once) =>
     match trigger.effect with
     | .grant .triggerAttackSource modifier duration =>
       let effect := link.attackSource.map fun weapon => Effect.grant (.obj (.declared weapon)) modifier duration
       ({ trigger with effect := effect.getD .nop }, once)
     | _ => (trigger, once)
-  return printed ++ controlledAttackDefenseTriggers s link attack source defending
+  return printed ++ individually ++ controlledAttackDefenseTriggers s link attack source defending
 
 /-- Collect defense triggers for a reaction that joined the active link (CR 7.4.2d). -/
 def defenseReactionTriggers (s : GameState) (info : LayerInfo) (events : List Event) :
@@ -3828,7 +3853,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | [{ cost := .destroyPermanent filter (n + 1), optional := false, cond := none }] =>
         if n + 1 ≤ (permanentDestructionChoices s p filter).length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
-    if !timely || !canReserveHand || chars.abilitiesLost ||
+    if !timely || !canReserveHand || chars.abilitiesLost || s.equipmentActivationsDisabled chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
         (once && s.activatedThisTurn.contains (source, index)) ||
@@ -4079,8 +4104,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     | .attackProxy _ _ => true
     | _ => false
   let finished := if isAttackProxy && info.triggerEffect == some (.prim .allyAttack) then
-      let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
-      let attack := finishPaidPlay { activated with activatedThisTurn := uses } p layerId false none
+      let attack := finishPaidPlay { paid with activatedThisTurn := uses } p layerId false none
         (dropPendingClose rest)
       if info.goAgain then
         let announced := attack.layerMeta.getD layerId.n { controller := p }
@@ -4090,7 +4114,7 @@ def finishPaidActivation (s : GameState) (p : PlayerId) (layerId : ObjId)
     else if isAttackProxy then
       finishPaidPlay paid p layerId false none rest
     else
-      let queued := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
+      let queued := queueCardTriggers paid (paidActivationTriggers paid p)
       let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
       let tags := (s.characteristics payment.source).map (·.supertypes) |>.getD []
       let consumesGoAgain (effect : ContinuousEffect) : Bool :=
@@ -5866,7 +5890,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .heroDamagedByAttackThisTurn turn
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
-        | .actionCardThroughNextTurn hero created => hero != tp || s.turn <= created
+        | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
+          hero != tp || s.turn <= created
         | _ => true
       banishedSixPowerThisTurn := []
       discardedSixPowerThisTurn := []

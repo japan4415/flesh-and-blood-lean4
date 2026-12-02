@@ -110,6 +110,8 @@ inductive DelayedTriggerWatch where
   | nextActionCardThisTurn (turn : Nat) (minCost : Nat)
   /-- Watch each action card played by the hero through the end of their next turn. -/
   | actionCardThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
+  /-- Watch the hero's completed ability activations through the end of their next turn. -/
+  | activatedAbilityThroughNextTurn (hero : PlayerId) (createdTurn : Nat)
   /-- The next matching card paid from banishment by this effect's controller. -/
   | nextBanishedCardThisTurn (turn : Nat) (filter : CardFilter)
   /-- Watch qualifying completions on the same turn, optionally consuming the first. -/

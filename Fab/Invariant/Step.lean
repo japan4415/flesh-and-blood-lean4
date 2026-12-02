@@ -142,7 +142,7 @@ theorem mem_weaponCandidates_of_canAttackWithWeapon {s : GameState} {p : PlayerI
     wid ∈ weaponAttackCandidateIds s p := by
   unfold canAttackWithWeapon at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1.2
+  exact h.1.1.2
 
 /-- Helper: `canDefendWith` implies `id` is in `defendCandidateIds s p`. -/
 theorem mem_defendCandidates_of_canDefendWith {s : GameState} {link : ChainLink}
@@ -557,8 +557,7 @@ private theorem finishPaidActivation_preserves {s s' : GameState} {p : PlayerId}
   let info := paid.layerMeta.getD layerId.n { controller := p }
   let uses := if payment.oncePerTurn then (payment.source, payment.index) :: paid.activatedThisTurn
     else paid.activatedThisTurn
-  let activated := queueCardTriggers paid (installedCardTriggers paid p (· == .onActivateAbility))
-  let base := { activated with activatedThisTurn := uses }
+  let base := { paid with activatedThisTurn := uses }
   have hb : StepPreserves paid base :=
     sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl
   have ha := finishPaidPlay_preserves_board hb.wf hb.ownerOk p layerId false none (dropPendingClose rest)
