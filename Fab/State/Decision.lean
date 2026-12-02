@@ -180,6 +180,8 @@ inductive DeckBottomSelection where
   | order (count : Nat)
   /-- The chooser must put all these cards from other zones on the bottom of the deck. -/
   | moveToBottom (count : Nat)
+  /-- The chooser may move any number from zero through this limit to the bottom. -/
+  | moveUpToBottom (maximum : Nat)
 deriving DecidableEq, Repr
 
 /-- One possible hand-card payment and the Fusion talents it satisfies. -/
@@ -427,6 +429,7 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
     else match choice.bottomSelection with
     | some (.order count) => selected.length == count
     | some (.moveToBottom count) => selected.length == count || (choice.mayFail && selected.isEmpty)
+    | some (.moveUpToBottom maximum) => selected.length ≤ maximum
     | _ => choice.mayFail || !selected.isEmpty
 
 /-- Keep only choices that can still satisfy the selection's restrictions. -/
@@ -447,7 +450,7 @@ def shuffleSelectionPosition (search : Option DeckSearchChoice) : Pos :=
   match search with
   | none => .bottom
   | some choice => match choice.bottomSelection with
-    | some (.moveToBottom _) => .bottom
+    | some (.moveToBottom _) | some (.moveUpToBottom _) => .bottom
     | _ => .top
 
 /-- Order the actual movements so the first top selection ends up on top. -/

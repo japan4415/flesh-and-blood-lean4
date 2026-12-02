@@ -127,6 +127,7 @@ public import FabTest.IyslanderSimulations
 public import FabTest.SourceBoundShieldSimulations
 public import FabTest.DynastyRewardSimulations
 public import FabTest.EvrDamageRewardSimulations
+public import FabTest.UprResourceAndHandSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

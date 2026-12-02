@@ -845,6 +845,8 @@ inductive Prim where
   | banishTopForInstantIf (p : PlayerRef) (filter : CardFilter)
   /-- Put the chosen deck cards on the bottom in the given order. -/
   | putChosenDeckCardsOnBottom (p : PlayerRef) (cards : List ObjId)
+  /-- The controller may put up to this many hand cards on the deck bottom, then draws that many. -/
+  | cycleHandOnDeckBottom (maximum : Nat)
   /-- If the arsenal is empty, optionally put a card from hand into it face down. -/
   | reload (p : PlayerRef)
   /-- Optionally put one matching card from hand into the arena with an additional entry counter. -/

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,974 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,966 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -89,7 +89,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_082_Y` | UPR082 | Soaring Strike | `todo` |
 | `UPR_083_B` | UPR083 | Soaring Strike | `todo` |
 | `UPR_084` | UPR084 | Flamescale Furnace | `todo` |
-| `UPR_085` | UPR085 | Sash of Sandikai | `todo` |
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
@@ -142,11 +141,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_159` | UPR159 | Tide Flippers | `todo` |
 | `UPR_160_R` | UPR160 | Double Strike | `todo` |
 | `UPR_161_R` | UPR161 | Take the Tempo | `todo` |
-| `UPR_162_R` | UPR162 | Rapid Reflex | `todo` |
-| `UPR_163_Y` | UPR163 | Rapid Reflex | `todo` |
-| `UPR_164_B` | UPR164 | Rapid Reflex | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
-| `UPR_167` | UPR167 | Spellfire Cloak | `todo` |
 | `UPR_169_B` | UPR169 | Rewind | `todo` |
 | `UPR_170_R` | UPR170 | Dampen | `todo` |
 | `UPR_171_Y` | UPR171 | Dampen | `todo` |
@@ -161,9 +156,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_191_R` | UPR191 | Flex | `todo` |
 | `UPR_192_Y` | UPR192 | Flex | `todo` |
 | `UPR_193_B` | UPR193 | Flex | `todo` |
-| `UPR_197_R` | UPR197 | Sift | `todo` |
-| `UPR_198_Y` | UPR198 | Sift | `todo` |
-| `UPR_199_B` | UPR199 | Sift | `todo` |
 | `UPR_200_R` | UPR200 | Strategic Planning | `todo` |
 | `UPR_201_Y` | UPR201 | Strategic Planning | `todo` |
 | `UPR_202_B` | UPR202 | Strategic Planning | `todo` |
