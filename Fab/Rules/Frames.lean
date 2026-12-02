@@ -4837,6 +4837,16 @@ def heaveCost? (s : GameState) (id : ObjId) : Option Nat :=
       | .heave amount => some amount
       | _ => none
 
+/-- A chosen card that must offer Crank before a face-up arena entrance. -/
+def chosenCrankPermanent? (s : GameState) (search : Option DeckSearchChoice) (selected : List ObjId) :
+    Option (PlayerId × ObjId × Option CounterKind) := do
+  let [id] := selected | none
+  let choice ← search
+  let .player recipient .permanent := choice.destination | none
+  if !choice.moveFaceDown && physicalCardCanCrank s id recipient choice.entryCounter then
+    some (recipient, id, choice.entryCounter)
+  else none
+
 /-- Finish a deck selection after moving its objects and applying any entry counter. -/
 def finishShuffleSelection (s entered : GameState) (events : List Event) (p : PlayerId)
     (selected : List ObjId) (drawSame : Bool) (search : Option DeckSearchChoice)
@@ -4983,6 +4993,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     let face := entered.objectFace? id
     let branch := if face.any (cardFaceMatches plan.classify) then plan.ifMatches else plan.otherwise
     Frame.run plan.controller plan.source plan.fromArsenal plan.env [branch.bindChosenBanishFace face]).toList
+  let crankEntry := (chosenCrankPermanent? s search selected).toList.map fun (player, card, kind) =>
+    Frame.run player card false [] [.prim (.putCrankPermanent card player kind)]
   let decomposition := (search.bind (·.decomposing)).toList.flatMap fun plan =>
     if movedToBanished.length == 3 then [.run p plan.source plan.fromArsenal plan.env [plan.reward]] else []
   let pairDamage : List Frame := match search.bind (·.banishedActionPairDamage), movedToBanished with
@@ -5031,7 +5043,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     combat
     attackCardDefendersThisTurn := actionDefenders
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
-      afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++
+      afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
@@ -5054,7 +5066,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
 /-- The selected deck card can join the active link only if no rule forbids that defense (CR 7.0.5b). -/
 def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option DeckSearchChoice)
     (selected : List ObjId) : List ObjId :=
-  let movers := shuffleSelectionMovers search selected
+  let movers := if (chosenCrankPermanent? s search selected).isSome then []
+    else shuffleSelectionMovers search selected
   if !search.any (fun choice => choice.destination == .combatChain) then movers else
     match s.combat.bind CombatChain.activeLink? with
     | some link =>
@@ -6273,8 +6286,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             | none => cardLayerEffect s topId info
         let (controller, source) := info.triggerDamageOrigin.getD
           (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
+        let crank := if (s.cardDefOf? topId).any (·.front.hasSubtype .item) &&
+            physicalCardCanCrank s topId controller then
+          [Effect.may (.prim (.declareCardCrank topId)) .nop] else []
         some ({ s with
-                  pending := .run controller source info.fromArsenal [] [eff] ::
+                  pending := .run controller source info.fromArsenal [] (eff :: crank) ::
                     .finishResolve topId :: rest },
               [])
     | [] =>
@@ -6316,7 +6332,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard
               match moveRuleObj s1 layerId dst .top false with
-              | some (sMoved, id') => (sMoved, ruleMoveEvents s1 layerId id' .stack dst)
+              | some (sMoved, id') =>
+                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (isPerm && info.crankOnEntry)
+                (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
       else

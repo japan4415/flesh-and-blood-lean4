@@ -1103,6 +1103,11 @@ inductive Prim where
   | finishGalvanize (reward : GalvanizeReward) (chosen : ObjId)
   /-- Commit an already adjusted token batch with the chosen number of Crank payments. -/
   | finishTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
+  /-- Record an announced Crank payment for the card currently resolving on the stack. -/
+  | declareCardCrank (card : ObjId)
+  /-- Complete or ask for Crank before a card is put into the arena by an effect. -/
+  | putCrankPermanent (card : ObjId) (recipient : PlayerId) (extraCounter : Option CounterKind)
+      (pay : Option Bool := none)
   /-- Choose a private card for a printed arsenal or hand exchange (CR 8.5.15). -/
   | privateCardMove (mode : PrivateCardMove)
   /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
@@ -1512,6 +1517,10 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     if index != slot then none else
     let bound := (body.bindHeroTarget hero slot).getD body
     some (.bindBanishTopCount (.seated hero) count filter var bound onlyIfMatched)
+  | .destroyDeckTop (.ownerOfSlot index) filter reward =>
+    if index == slot then
+      some (.destroyDeckTop (.seated hero) filter ((reward.bindHeroTarget hero slot).getD reward))
+    else none
   | .destroyPermanentChoice chooser filter optional yes no (some (.ownerOfSlot index)) =>
     if index != slot then none else
     let yes := (yes.bindHeroTarget hero slot).getD yes

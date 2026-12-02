@@ -93,6 +93,8 @@ deriving DecidableEq, Repr
 structure LayerInfo where
   /-- Player who played or activated this layer. -/
   controller : PlayerId
+  /-- Whether the controller chose to remove a steam counter as this card enters. -/
+  crankOnEntry : Bool := false
   /-- Whether this card-layer was played from the player's arsenal (Tome of Fyendal, Unmovable). -/
   fromArsenal : Bool := false
   /-- The card was face up just before it was announced from arsenal. -/

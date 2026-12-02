@@ -2494,6 +2494,59 @@ def curedEvents (before after : GameState) (ids : List ObjId) : List Event :=
     if (after.locate id).any Zone.isArena then none
     else (before.characteristics id).map fun chars => .cured chars.controller id
 
+/-- Check whether a card can remove a steam counter as it enters the arena (CR 8.3.29). -/
+def physicalCardCanCrank (s : GameState) (card : ObjId) (controller : PlayerId)
+    (extraCounter : Option CounterKind := none) : Bool :=
+  (s.obj? card).any (·.kind.isCard) &&
+    (s.locate card).any (!·.isArena) &&
+    (s.characteristics card).any (fun chars => !chars.abilitiesLost && chars.keywords.contains .crank) &&
+    (extraCounter == some .steam ||
+      (s.locate card == some .stack && (s.obj? card).any (fun object => 0 < object.counterCount .steam)) ||
+      (arenaEntryCounters s card controller).any (fun (kind, count) => kind == .steam && 0 < count))
+
+/-- The entry payment consumes a counter and grants the recipient its action point when allowed. -/
+def settleCardCrank (s : GameState) (controller : PlayerId) (card : ObjId) (pay : Bool) :
+    GameState × List Event :=
+  if pay && (s.locate card == some (.player controller .permanent)) &&
+      (s.obj? card).any (fun object => 0 < object.counterCount .steam) then
+    let drained := updateSingleObject s card (·.removeCounterVal .steam 1)
+    let paid := if s.active == some controller && s.phase == .actionPhase then
+        drained.setPool controller ((drained.poolOf controller).addActionPoints 1)
+      else drained
+    (paid, [.cranked controller card])
+  else (s, [])
+
+/-- Crank changes only an arena object's counters and the controlling player's assets. -/
+theorem settleCardCrank_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (controller : PlayerId) (card : ObjId) (pay : Bool) :
+    let after := (settleCardCrank s controller card pay).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  unfold settleCardCrank
+  split
+  · let drain (object : Object) := object.removeCounterVal .steam 1
+    have hw := updateSingleObject_wf hwf card drain
+    have ho := updateSingleObject_ownerOk hok card (Object.removeCounterVal_owner · .steam 1)
+    have hp := updateSingleObject_physIds s card (Object.removeCounterVal_kind · .steam 1)
+    have hm := updateSingleObject_meta s card drain
+    dsimp only
+    split
+    · exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
+        GameState.OwnerOk.congr ho rfl rfl, by change (updateSingleObject s card drain).physIds.Perm s.physIds; rw [hp],
+        hm.1, hm.2⟩
+    · exact ⟨hw, ho, by rw [hp], hm.1, hm.2⟩
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+/-- Settling Crank preserves turn, tournament state, and the outcome. -/
+theorem settleCardCrank_ttr (s : GameState) (controller : PlayerId) (card : ObjId) (pay : Bool) :
+    let after := (settleCardCrank s controller card pay).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  unfold settleCardCrank
+  split
+  · dsimp only
+    split <;> unfold updateSingleObject <;> split <;> exact ⟨rfl, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl⟩
+
 /-- Can this token's printed entry counters pay its optional Crank? -/
 def tokenCanCrank (s : GameState) (token : CardId) : Bool :=
   (s.cards.find? token).any fun card =>
@@ -3889,6 +3942,25 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (equipped, List.replicate created (.tokenCreated ctrl ctrl token), [])
   | .finishTokenEntry creator token count cranked =>
     finishTokenEntry s src creator ctrl token count (min count cranked)
+  | .declareCardCrank card =>
+    let metadata := if let some info := s.layerMeta.get? card.n then
+      s.layerMeta.insert card.n { info with crankOnEntry := true } else s.layerMeta
+    ({ s with layerMeta := metadata }, [], [])
+  | .putCrankPermanent card recipient extraCounter pay =>
+    if pay.isNone && physicalCardCanCrank s card recipient extraCounter then
+      let choices := [false, true].map fun accept =>
+        Effect.prim (.putCrankPermanent card recipient extraCounter (some accept))
+      (s, [], [.chooseModal recipient card false [] choices])
+    else
+      let destination := Zone.player recipient .permanent
+      match s.locate card, moveRuleObj s card destination .top false with
+      | some origin, some (moved, id) =>
+        let counted := match extraCounter with
+          | some kind => updateSingleObject moved id (·.addCounterVal kind 1)
+          | none => moved
+        let (paid, events) := settleCardCrank counted recipient id (pay.getD false)
+        (paid, ruleMoveEvents s card id origin destination ++ events, [])
+      | _, _ => (s, [], [])
   | .createTokenAmount pref tokId amount =>
     let target := evalPlayerRef s ctrl pref
     let n := clampNonNeg (evalNumExpr s ctrl env amount (some src))
@@ -4883,9 +4955,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .revealTopToArenaIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     let revealed := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
-    let (placed, events) := moveManyObjs s (matchingRevealedDeckTop s player filter)
-      (.player player .permanent) .top false
-    (placed, revealed ++ events, [])
+    let cards := matchingRevealedDeckTop s player filter
+    match cards.find? (physicalCardCanCrank s · player) with
+    | some card => (s, revealed, [.run ctrl src false env [.prim (.putCrankPermanent card player none)]])
+    | none =>
+      let (placed, events) := moveManyObjs s cards (.player player .permanent) .top false
+      (placed, revealed ++ events, [])
   | .revealTopToSoulOrBottom filter life =>
     match revealedDeckTop s ctrl with
     | none => (s, [], [])
@@ -4978,8 +5053,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false }
     (s, [], if matching.isEmpty then [] else [.chooseShuffleCards player 1 matching [] false (some choice)])
   | .installBanishedEventCard card =>
-    let (moved, events) := moveManyObjs s (banishedEventCard s ctrl card) (.player ctrl .permanent) .top false
-    (moved, events, [])
+    let cards := banishedEventCard s ctrl card
+    match cards.find? (physicalCardCanCrank s · ctrl) with
+    | some item => (s, [], [.run ctrl src false env [.prim (.putCrankPermanent item ctrl none)]])
+    | none =>
+      let (moved, events) := moveManyObjs s cards (.player ctrl .permanent) .top false
+      (moved, events, [])
   | .shuffleZone pref ref =>
     (s, [], ((zoneOfRef (evalPlayerRef s ctrl pref) ref).map Frame.chanceShuffle).toList)
   | .shuffleZoneIntoDeck pref srcRef f maxCount drawSame =>
@@ -5455,6 +5534,41 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     have hm := createTokens_meta ctrl token count s 0 .weapon
     exact ⟨createTokens_wf _ _ _ hwf 0 .weapon, createTokens_ownerOk _ _ _ hwf hok 0 .weapon,
       createTokens_physIds _ _ _ hwf 0 .weapon, hm.1, hm.2⟩
+  | declareCardCrank _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
+  | putCrankPermanent card recipient extra pay =>
+    unfold execPrim; dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · cases location : s.locate card with
+      | none =>
+        cases moveRuleObj s card (.player recipient .permanent) .top false <;>
+          exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some origin =>
+        cases hm : moveRuleObj s card (.player recipient .permanent) .top false with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some pair =>
+          obtain ⟨moved, id⟩ := pair
+          let counted := match extra with
+            | some kind => updateSingleObject moved id (·.addCounterVal kind 1)
+            | none => moved
+          have moveMeta := moveObj_config_rollback hm
+          have countPreserves : counted.WF ∧ counted.OwnerOk ∧ counted.physIds.Perm moved.physIds ∧
+              counted.config = moved.config ∧ counted.playRollback = moved.playRollback := by
+            cases extra with
+            | none => exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, List.Perm.refl _, rfl, rfl⟩
+            | some kind =>
+              let applyCounter := fun object : Object => object.addCounterVal kind 1
+              have hmeta := updateSingleObject_meta moved id applyCounter
+              exact ⟨updateSingleObject_wf (moveObj_wf hwf hm) id applyCounter,
+                updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) id (Object.addCounterVal_owner · kind 1),
+                by rw [updateSingleObject_physIds moved id (Object.addCounterVal_kind · kind 1)],
+                hmeta.1, hmeta.2⟩
+          obtain ⟨cw, co, cp, cc, cr⟩ := countPreserves
+          obtain ⟨w, o, p, c, r⟩ := settleCardCrank_inv cw co recipient id (pay.getD false)
+          exact ⟨w, o, p.trans (cp.trans (moveObj_physIds hwf hm)), c.trans (cc.trans moveMeta.1),
+            r.trans (cr.trans moveMeta.2)⟩
   | finishTokenEntry _ token count cranked =>
     have hm := createTokens_meta ctrl token count s (min count cranked)
     exact ⟨createTokens_wf _ _ _ hwf _, createTokens_ownerOk _ _ _ hwf hok _,
@@ -5839,7 +5953,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact moveManyObjs_inv (.player player .hand) .top false (matchingRevealedDeckTop s player filter) hwf hok
   | revealTopToArenaIf pref filter =>
     let player := evalPlayerRef s ctrl pref
-    exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
+    unfold execPrim; dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
   | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ | revealTopForDamageReward _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | reorderDeckPrefix pref order =>
@@ -5886,7 +6003,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | installBanishedEventCard card =>
-    exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
+    unfold execPrim; dsimp only
+    split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
   | shuffleZone _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount drawSame =>
     unfold execPrim; dsimp only
@@ -6270,6 +6390,35 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | equipWeaponTokens token limit =>
     have h := createTokens_ttr ctrl token (equippedWeaponTokenCount s ctrl token limit) s 0 .weapon
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | declareCardCrank _ => exact ⟨rfl, rfl, id⟩
+  | putCrankPermanent card recipient extra pay =>
+    unfold execPrim; dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · cases location : s.locate card with
+      | none => cases moveRuleObj s card (.player recipient .permanent) .top false <;> exact ⟨rfl, rfl, id⟩
+      | some origin =>
+        cases hm : moveRuleObj s card (.player recipient .permanent) .top false with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some pair =>
+          obtain ⟨moved, id⟩ := pair
+          let counted := match extra with
+            | some kind => updateSingleObject moved id (·.addCounterVal kind 1)
+            | none => moved
+          have countedFields : counted.turn = moved.turn ∧ counted.tournament = moved.tournament ∧
+              counted.result = moved.result := by
+            cases extra with
+            | none => exact ⟨rfl, rfl, rfl⟩
+            | some kind =>
+              change (updateSingleObject moved id (·.addCounterVal kind 1)).turn = moved.turn ∧
+                (updateSingleObject moved id (·.addCounterVal kind 1)).tournament = moved.tournament ∧
+                (updateSingleObject moved id (·.addCounterVal kind 1)).result = moved.result
+              unfold updateSingleObject
+              cases moved.objects[id.n]? <;> exact ⟨rfl, rfl, rfl⟩
+          obtain ⟨mt, mn, mr⟩ := moveObj_ttr_core hm
+          obtain ⟨ct, cn, cr⟩ := countedFields
+          obtain ⟨pt, pn, pr⟩ := settleCardCrank_ttr counted recipient id (pay.getD false)
+          exact ⟨pt.trans (ct.trans mt), pn.trans (cn.trans mn), fun none => (pr.trans (cr.trans mr)).symm.trans none⟩
   | finishTokenEntry _ token count cranked =>
     have h := createTokens_ttr ctrl token count s (min count cranked)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -6581,8 +6730,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | revealTopToArenaIf pref filter =>
     let player := evalPlayerRef s ctrl pref
-    have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
-    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+    unfold execPrim; dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ | revealTopForDamageReward _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | banishTopForInstantIf pref filter =>
@@ -6631,8 +6783,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | putHandPermanent _ _ _ | putBanishedPermanent _ _ => exact ⟨rfl, rfl, id⟩
   | installBanishedEventCard card =>
-    have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
-    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+    unfold execPrim; dsimp only
+    split
+    · exact ⟨rfl, rfl, id⟩
+    · have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | shuffleZone _ _ => exact ⟨rfl, rfl, id⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount _ =>
     unfold execPrim; dsimp only

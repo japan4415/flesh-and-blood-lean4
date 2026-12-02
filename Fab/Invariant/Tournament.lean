@@ -1395,7 +1395,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               let dst := if isPerm then Zone.player info.controller .permanent
                          else Zone.player o.owner .graveyard
               match moveRuleObj s1 layerId dst .top false with
-              | some (sMoved, id') => (sMoved, ruleMoveEvents s1 layerId id' .stack dst)
+              | some (sMoved, id') =>
+                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (isPerm && info.crankOnEntry)
+                (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
       else (s1, [])
@@ -1418,7 +1420,10 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               dsimp only
               cases hm : moveRuleObj s1 layerId _ .top false with
               | none => exact ⟨rfl, rfl, rfl⟩
-              | some _ => exact moveObj_turn_tournament_result hm
+              | some res =>
+                obtain ⟨mt, mn, mr⟩ := moveObj_turn_tournament_result hm
+                obtain ⟨ct, cn, cr⟩ := settleCardCrank_ttr res.1 info.controller res.2 _
+                exact ⟨ct.trans mt, cn.trans mn, cr.trans mr⟩
       · exact ⟨rfl, rfl, rfl⟩
     let queued := queueCardTriggers p2.1 (weaponAttackKeywordGainTriggers s p2.1)
     have hq : queued.turn = p2.1.turn ∧ queued.tournament = p2.1.tournament ∧
