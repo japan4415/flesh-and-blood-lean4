@@ -1312,8 +1312,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
-  | .prim (.preventNextDamage .controller count duration kind) =>
-    some (.prim (.preventNextDamage .controller count duration kind))
+  | .prim (.preventNextDamage .controller count duration kind token) =>
+    some (.prim (.preventNextDamage .controller count duration kind token))
   | .nop => some .nop
   | _ => none
 
@@ -2167,20 +2167,37 @@ def attackPowerChecksAfterDepartures (before after : GameState) (events : List E
       | none => metadata
     | none => metadata) after.layerMeta
 
+/-- Record creation history shared by ordinary effects and rewards from damage prevention. -/
+def creationHistory (s : GameState) (events : List Event) : List PlayerId × List (PlayerId × CardId) :=
+  events.foldl (fun (auraActivity, tokens) event =>
+    let addAura (creator : PlayerId) (card : CardId) :=
+      if (s.cards.find? card).any (fun c => c.front.hasSubtype .aura) then insertUnique creator auraActivity
+      else auraActivity
+    match event with
+    | .tokenCreated creator _ card => (addAura creator card, insertUnique (creator, card) tokens)
+    | .cardCreated creator _ _ card _ => (addAura creator card, tokens)
+    | _ => (auraActivity, tokens)) (s.auraActivityThisTurn, s.tokensCreatedThisTurn)
+
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   let (names, copied) := firstDiseaseDestructionTriggers before after events
+  let creations := creationHistory after events
+  let creationTriggers := events.flatMap fun
+    | .tokenCreated creator _ card => mentorArsenalTriggers after creator false (· == .onCreateToken card)
+    | _ => []
   let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
       controlledDestructionTriggers before after events event ++
       graveyardEntryTriggers after event ++ wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++
-      banishedEntryPowerTriggers before after event))
+      banishedEntryPowerTriggers before after event) ++ creationTriggers)
   { after with
     layerMeta := attackPowerChecksAfterDepartures before after events
     itemsDestroyedThisTurn := itemDestructionControllers before events after.itemsDestroyedThisTurn
     destroyedCardsThisTurn := destructionHistory before after events
     banishedSixPowerThisTurn := recordBanishedEntryPowers before after events
     destroyedDiseaseNamesThisTurn := names
+    auraActivityThisTurn := creations.1
+    tokensCreatedThisTurn := creations.2
     triggeredThisTurn := queued.triggeredThisTurn
     pendingTriggers := queued.pendingTriggers
     nextTimestamp := queued.nextTimestamp }
@@ -2620,20 +2637,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       if !players.contains p && (s.objectFace? id).any (fun face =>
         face.power.any (fun power => decide (6 ≤ power))) then p :: players else players
     | _ => players) s.discardedSixPowerThisTurn
-  let auraActivity := events.foldl (fun players event =>
-    let creation := match event with
-      | .tokenCreated creator _ card => some (creator, card)
-      | .cardCreated creator _ _ card _ => some (creator, card)
-      | _ => none
-    match creation with
-    | some (creator, card) =>
-      if (s.cards.find? card).any (fun c => c.front.hasSubtype .aura) then
-        insertUnique creator players else players
-    | none => players) s.auraActivityThisTurn
-  let creations := events.foldl (fun created event =>
-    match event with
-    | .tokenCreated creator _ card => insertUnique (creator, card) created
-    | _ => created) s.tokensCreatedThisTurn
+  let creations := creationHistory s events
   let crankPayments := events.foldl (fun cranked event =>
     match event with
     | .cranked player _ => insertUnique player cranked
@@ -2647,9 +2651,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     itemsDestroyedThisTurn := itemDestructions
     destroyedCardsThisTurn := destructionHistory prior s events
     discardedSixPowerThisTurn := history
-    auraActivityThisTurn := auraActivity
+    auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
-    tokensCreatedThisTurn := creations }
+    tokensCreatedThisTurn := creations.2 }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
@@ -2745,9 +2749,9 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     destroyedCardsThisTurn := observed.destroyedCardsThisTurn
     discardedSixPowerThisTurn := history
     destroyedDiseaseNamesThisTurn := names
-    auraActivityThisTurn := auraActivity
+    auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
-    tokensCreatedThisTurn := creations
+    tokensCreatedThisTurn := creations.2
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
@@ -3062,6 +3066,8 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           itemsDestroyedThisTurn := queued.itemsDestroyedThisTurn
           destroyedCardsThisTurn := queued.destroyedCardsThisTurn
           destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
+          auraActivityThisTurn := queued.auraActivityThisTurn
+          tokensCreatedThisTurn := queued.tokensCreatedThisTurn
           pending := if settled.result.isSome then [] else rest }
     (finished, events)
 

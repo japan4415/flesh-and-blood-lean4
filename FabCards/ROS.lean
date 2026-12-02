@@ -865,8 +865,22 @@ def ROS_248_R : CardDef :=
       .grant sword (.addPower (.const 3)) .thisTurn,
       .grant sword (.grantTrigger .onAttack none goAgain) .thisTurn ] }) with status := .full }
 
+/-- Discard this card to install a two-point shield with a first-prevention reward. -/
+def discardPreventionReward (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.discardFromHand {
+    body := .prim (.preventNextDamage .controller (.const 2) .thisTurn none (some token)) }]
+
+/-- Haunting Rendition awards one Runechant the first time its shield works. -/
+def ROS_120_R : CardDef :=
+  { discardPreventionReward ROS_120_R_meta ARC.ARC_112.id with status := .full }
+
+/-- Mental Block awards one Ponder the first time its shield works. -/
+def ROS_169_B : CardDef :=
+  { discardPreventionReward ROS_169_B_meta DYN.DYN_244.id with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_120_R, ROS_169_B,
   ROS_248_R,
   ROS_119_Y, ROS_217_R, ROS_244_R,
   ROS_035_B, ROS_216_R,

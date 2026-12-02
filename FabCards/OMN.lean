@@ -577,9 +577,55 @@ def OMN_042_Y : CardDef := { clearConscience OMN_042_Y_meta with status := .full
 /-- Clear Conscience, blue. -/
 def OMN_043_B : CardDef := { clearConscience OMN_043_B_meta with status := .full }
 
+/-- A pooled shield with one token awarded on its first positive prevention. -/
+def rewardedShield (amount : Nat) (token : CardId) : Effect :=
+  .prim (.preventNextDamage .controller (.const amount) .thisTurn none (some token))
+
+/-- Destroy equipment for one point of prevention and a token if it works. -/
+def preventionEquipment (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.activated .instant false { resources := 2 } [{ cost := .destroySelf }] none false {
+    body := rewardedShield 1 token }]
+
+/-- Constella Tiara gives a Ponder when its shield prevents damage. -/
+def OMN_142 : CardDef := { preventionEquipment OMN_142_meta DYN.DYN_244.id with status := .full }
+
+/-- Starflow Robes gives a Lightning Flow when its shield prevents damage. -/
+def OMN_143 : CardDef := { preventionEquipment OMN_143_meta OMN_203.id with status := .full }
+
+/-- Laced Lightning gives an Embodiment of Lightning when its shield prevents damage. -/
+def OMN_144 : CardDef := { preventionEquipment OMN_144_meta ELE.ELE_110.id with status := .full }
+
+/-- Pay one resource and discard this card to set a shield with a Lightning Flow reward. -/
+def glideThroughStarlight (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false { resources := 1 } [{ cost := .discardSelf }] none false {
+    body := rewardedShield 1 OMN_203.id }]
+
+/-- Glide Through Starlight, red. -/
+def OMN_169_R : CardDef := { glideThroughStarlight OMN_169_R_meta with status := .full }
+
+/-- Glide Through Starlight, yellow. -/
+def OMN_170_Y : CardDef := { glideThroughStarlight OMN_170_Y_meta with status := .full }
+
+/-- Glide Through Starlight, blue. -/
+def OMN_171_B : CardDef := { glideThroughStarlight OMN_171_B_meta with status := .full }
+
+/-- Calmveil pays its printed cost to set a pooled Lightning Flow shield. -/
+def calmveil (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := rewardedShield amount OMN_203.id })
+
+/-- Calmveil of Volthaven, red. -/
+def OMN_184_R : CardDef := { calmveil OMN_184_R_meta 3 with status := .full }
+
+/-- Calmveil of Volthaven, yellow. -/
+def OMN_185_Y : CardDef := { calmveil OMN_185_Y_meta 2 with status := .full }
+
+/-- Calmveil of Volthaven, blue. -/
+def OMN_186_B : CardDef := { calmveil OMN_186_B_meta 1 with status := .full }
+
 /-- Logical cards first printed in Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,
   OMN_041_R, OMN_042_Y, OMN_043_B,
   OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,
   OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,

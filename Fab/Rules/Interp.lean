@@ -1803,6 +1803,27 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
     heroDamageThisTurn := dealt
     physicalDamageParticipantsThisTurn := physicalDamageParticipants s kind amount (origin.map Prod.fst) (some target) }
 
+/-- Creating tokens preserves the turn, tournament, and game result. -/
+theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
+    (entryCounters : List (CounterKind × Nat) := []) :
+    (createTokens st p tokId k cranked zone entryCounters).turn = st.turn ∧
+    (createTokens st p tokId k cranked zone entryCounters).tournament = st.tournament ∧
+    (createTokens st p tokId k cranked zone entryCounters).result = st.result := by
+  induction k generalizing st cranked with
+  | zero => exact ⟨rfl, rfl, rfl⟩
+  | succ k ih =>
+    unfold createTokens
+    cases ha : addObject st (.player p zone)
+        (enteringToken st p tokId (decide (0 < cranked)) entryCounters) .top with
+    | none => exact ⟨rfl, rfl, rfl⟩
+    | some res =>
+      have h1 : res.1.turn = st.turn ∧ res.1.tournament = st.tournament ∧ res.1.result = st.result := by
+        unfold addObject at ha; split at ha
+        · simp only [Option.some.injEq] at ha; subst ha; exact ⟨rfl, rfl, rfl⟩
+        · cases ha
+      have h2 := ih res.1 (cranked - 1)
+      exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+
 /-- Consume used shields and register the delayed destruction of paid Quell sources (CR 8.3.19). -/
 def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameState :=
   let sources := result.quellMarked.filterMap fun source => do
@@ -1825,11 +1846,49 @@ def removeDamageCounters (s : GameState) : List (ObjId × CounterKind × Nat) �
     let (settled, events) := removeDamageCounters changed rest
     (settled, counterRemovalEvents s source kind amount ++ events)
 
+/-- Create the tokens awarded by prevention, applying live token-creation modifiers. -/
+def settlePreventionRewards (s : GameState) : List (PlayerId × CardId) → GameState × List Event
+  | [] => (s, [])
+  | (player, token) :: rest =>
+    let count := tokenCreationCount s player token 1 (some player)
+    let created := createTokens s player token count
+    let (after, events) := settlePreventionRewards created rest
+    (after, List.replicate (created.nextId - s.nextId) (.tokenCreated player player token) ++ events)
+
+private theorem settlePreventionRewards_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (rewards : List (PlayerId × CardId)) :
+    let after := (settlePreventionRewards s rewards).1
+    after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
+      after.playRollback = s.playRollback := by
+  induction rewards generalizing s with
+  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons reward rest ih =>
+    obtain ⟨player, token⟩ := reward
+    let count := tokenCreationCount s player token 1 (some player)
+    obtain ⟨hw, ho, hp, hc, hr⟩ := ih (createTokens_wf player token count hwf)
+      (createTokens_ownerOk player token count hwf hok)
+    have phys := createTokens_physIds player token count hwf
+    have metadata := createTokens_meta player token count s
+    exact ⟨hw, ho, hp.trans phys, hc.trans metadata.1, hr.trans metadata.2⟩
+
+private theorem settlePreventionRewards_ttr (s : GameState) (rewards : List (PlayerId × CardId)) :
+    let after := (settlePreventionRewards s rewards).1
+    after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
+  induction rewards generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons reward rest ih =>
+    obtain ⟨player, token⟩ := reward
+    let count := tokenCreationCount s player token 1 (some player)
+    obtain ⟨ht, htn, hr⟩ := ih (createTokens s player token count)
+    have fields := createTokens_ttr player token count s
+    exact ⟨ht.trans fields.1, htn.trans fields.2.1, hr.trans fields.2.2⟩
+
 /-- Settle costs and consumed effects before making the life change of a damage event. -/
 def settleDamagePrevention (s : GameState) (result : ReplacementState) : GameState × List Event :=
   let (paid, spent) := removeDamageCounters (damagePreventionBoard s result) result.counterRemovals
   let (settled, destroyed) := destroyManyObjs paid result.destroyedSources
-  (settled, spent ++ destroyed)
+  let (rewarded, created) := settlePreventionRewards settled result.preventionRewards
+  (rewarded, spent ++ destroyed ++ created)
 
 private theorem removeDamageCounters_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
     (removals : List (ObjId × CounterKind × Nat)) :
@@ -1873,7 +1932,8 @@ theorem settleDamagePrevention_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk
     (GameState.WF.congr (s2 := board) hwf rfl rfl rfl rfl)
     (GameState.OwnerOk.congr (s2 := board) hok rfl rfl) result.counterRemovals
   obtain ⟨hw', ho', hp', hc', hr'⟩ := destroyManyObjs_inv result.destroyedSources hw ho
-  exact ⟨hw', ho', hp ▸ hp', hc'.trans hc, hr'.trans hr⟩
+  obtain ⟨hw'', ho'', hp'', hc'', hr''⟩ := settlePreventionRewards_inv hw' ho' result.preventionRewards
+  exact ⟨hw'', ho'', hp ▸ (hp''.trans hp'), hc''.trans (hc'.trans hc), hr''.trans (hr'.trans hr)⟩
 
 /-- Settling prevention costs preserves turn, tournament, and game result. -/
 theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
@@ -1883,7 +1943,9 @@ theorem settleDamagePrevention_ttr (s : GameState) (result : ReplacementState) :
   let paid := (removeDamageCounters board result.counterRemovals).1
   obtain ⟨ht, htn, hr⟩ := removeDamageCounters_ttr board result.counterRemovals
   obtain ⟨ht', htn', hr'⟩ := destroyManyObjs_ttr result.destroyedSources paid
-  exact ⟨ht'.trans ht, htn'.trans htn, hr'.trans hr⟩
+  obtain ⟨ht'', htn'', hr''⟩ :=
+    settlePreventionRewards_ttr (destroyManyObjs paid result.destroyedSources).1 result.preventionRewards
+  exact ⟨ht''.trans (ht'.trans ht), htn''.trans (htn'.trans htn), hr''.trans (hr'.trans hr)⟩
 
 /-- Commit damage after replacement choices, consuming shields and destroying prevention sources
 before updating life (CR 6.4, 6.5). -/
@@ -2184,9 +2246,9 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       effect.eligible .prevention { damage with availResources := offeredEnergy }
     let canRequireOrder := candidates.any fun effect =>
       match effect.action with
-      | .fixedPrevent _ | .fixedPreventAll | .exactPrevent _ | .wardPrevent _ | .counterPrevent _ _
+      | .fixedPrevent _ _ | .fixedPreventAll | .exactPrevent _ | .boundedPrevent _ | .wardPrevent _ | .counterPrevent _ _
       | .shieldPrevent _ (some _) => true
-      | _ => false
+      | _ => effect.rewardToken.isSome
     let needsChoice := candidates.any fun effect =>
       match effect.action with
       | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _ | .permanentPrevent _ => true
@@ -5286,7 +5348,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let next := if offerLife && low then [.chooseModal ctrl src false env choices (some player)] else []
       ({ s with activeReplacements := s.activeReplacements ++ [protection], nextTimestamp := s.nextTimestamp + 1 },
         [], next)
-  | .preventNextDamage pref n _ _ | .preventDamageOnce pref n =>
+  | .preventNextDamage pref n _ onlyKind token | .preventDamageOnce pref n onlyKind token =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     if amt = 0 then
@@ -5298,12 +5360,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           controller := target
           stage := .prevention
           action := match p with
-            | .preventNextDamage _ _ _ onlyKind => .shieldPrevent amt onlyKind
-            | _ => .fixedPrevent amt
+            | .preventNextDamage .. => .shieldPrevent amt onlyKind
+            | _ => .fixedPrevent amt onlyKind
+          rewardToken := token.map fun card => (ctrl, card)
           optional := false }
       ({ s with
           activeReplacements := s.activeReplacements ++ [re]
           nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .preventDamageAtMost pref maximum =>
+    let target := evalPlayerRef s ctrl pref
+    let re : ReplacementEffect := {
+      id := s.nextTimestamp, source := src, controller := target, stage := .prevention
+      action := .boundedPrevent maximum }
+    ({ s with activeReplacements := s.activeReplacements ++ [re], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .reactionPhantasm _ => (s, [], [])
   | .closeCombatChain =>
     (s, [], [.combatStep .close src])
@@ -6290,7 +6359,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
           List.Perm.refl _, rfl, rfl⟩
-  | preventNextDamage pref n _ _ | preventDamageOnce pref n =>
+  | preventDamageAtMost _ _ =>
+    exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | preventNextDamage pref n _ _ _ | preventDamageOnce pref n _ _ =>
     unfold execPrim; dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -6389,27 +6460,6 @@ theorem execPrim_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Pla
     (execPrim s ctrl src env p).1.config = s.config ∧
     (execPrim s ctrl src env p).1.playRollback = s.playRollback :=
   ⟨(execPrim_inv hwf hok ctrl src env p).2.2.2.1, (execPrim_inv hwf hok ctrl src env p).2.2.2.2⟩
-
-/-- Creating tokens preserves the turn, tournament, and game result. -/
-theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-    (entryCounters : List (CounterKind × Nat) := []) :
-    (createTokens st p tokId k cranked zone entryCounters).turn = st.turn ∧
-    (createTokens st p tokId k cranked zone entryCounters).tournament = st.tournament ∧
-    (createTokens st p tokId k cranked zone entryCounters).result = st.result := by
-  induction k generalizing st cranked with
-  | zero => exact ⟨rfl, rfl, rfl⟩
-  | succ k ih =>
-    unfold createTokens
-    cases ha : addObject st (.player p zone)
-        (enteringToken st p tokId (decide (0 < cranked)) entryCounters) .top with
-    | none => exact ⟨rfl, rfl, rfl⟩
-    | some res =>
-      have h1 : res.1.turn = st.turn ∧ res.1.tournament = st.tournament ∧ res.1.result = st.result := by
-        unfold addObject at ha; split at ha
-        · simp only [Option.some.injEq] at ha; subst ha; exact ⟨rfl, rfl, rfl⟩
-        · cases ha
-      have h2 := ih res.1 (cranked - 1)
-      exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
 
 private theorem performTokenTransformation_ttr {s s' : GameState} {player : PlayerId} {id newId : ObjId}
     {filter : CardFilter} {result : CardId} {count : Nat}
@@ -7113,7 +7163,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     cases choice <;> unfold execPrim <;> dsimp only
     · exact ⟨rfl, rfl, id⟩
     · split <;> exact ⟨rfl, rfl, id⟩
-  | preventNextDamage _ _ _ _ | preventDamageOnce _ _ =>
+  | preventDamageAtMost _ _ => exact ⟨rfl, rfl, id⟩
+  | preventNextDamage _ _ _ _ _ | preventDamageOnce _ _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | charge pref =>
     unfold execPrim; dsimp only

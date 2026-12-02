@@ -626,8 +626,16 @@ def HNT_156_R : CardDef :=
   { WTR.draftCard HNT_156_R_meta [] (some {
       body := .grant (.liveAttacks draconic false) (.addPower (.const 1)) .thisTurn }) with status := .full }
 
+/-- Misfire Dampener prevents one or two arcane damage based on actual Boost plays this turn. -/
+def HNT_250 : CardDef :=
+  let shield (amount : Int) := Effect.prim (.preventNextDamage .controller (.const amount) .thisTurn (some .arcane))
+  { WTR.draftCard HNT_250_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        body := .ifThen (.boostedThisTurn 1) (shield 2) (shield 1) }] with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_250,
   HNT_156_R,
   HNT_205_R, HNT_206_Y, HNT_207_B, HNT_208_R, HNT_209_Y, HNT_210_B,
   HNT_035_R, HNT_036_Y, HNT_037_B,

@@ -25,6 +25,11 @@ def draftCard (base : CardDef) (abilities : List Ability := [])
     front := { base.front with abilities := abilities, playEffect := playEffect }
     status := .drafted }
 
+/-- A play effect that awards a token if it prevents damage from the next event. -/
+def preventionRewardCard (base : CardDef) (amount : Nat) (token : CardId) : CardDef :=
+  draftCard base [] (some {
+    body := .prim (.preventDamageOnce .controller (.const amount) none (some token)) })
+
 /-- Mark a vanilla or keyword-only card (no additional text abilities) as `.drafted`. -/
 def draftVanilla (base : CardDef) : CardDef :=
   { base with status := .drafted }
