@@ -993,8 +993,11 @@ private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)
     layerMeta := queued.layerMeta.erase layer.n
     activeEffects := followRebanishingPermanent queued.activeEffects layer events }
   let triggers := permanentEntryTriggers s info.fromArsenal events
+  let finished := afterPermanentEntry (processGameStateWithDeaths cleared) triggers rest
   have hg := processGameStateWithDeaths_ttr cleared
   have ha := afterPermanentEntry_turn_tournament_result (processGameStateWithDeaths cleared) triggers rest
+  change finished.turn = s.turn ∧ finished.tournament = s.tournament ∧
+    (finished.result = none → s.result = none)
   exact ⟨ha.1.trans hg.1, ha.2.1.trans hg.2.1,
     fun noneResult => hg.2.2 (ha.2.2.symm.trans noneResult)⟩
 
