@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,603 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,579 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -270,12 +270,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_225_R` | OUT225 | Scout the Periphery | `todo` |
 | `OUT_226_Y` | OUT226 | Scout the Periphery | `todo` |
 | `OUT_227_B` | OUT227 | Scout the Periphery | `todo` |
-| `OUT_228_R` | OUT228 | Brush Off | `todo` |
-| `OUT_229_Y` | OUT229 | Brush Off | `todo` |
-| `OUT_230_B` | OUT230 | Brush Off | `todo` |
-| `OUT_231_R` | OUT231 | Peace of Mind | `todo` |
-| `OUT_232_Y` | OUT232 | Peace of Mind | `todo` |
-| `OUT_233_B` | OUT233 | Peace of Mind | `todo` |
 
 ## DTD
 
@@ -521,14 +515,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_119_Y` | HVY119 | Vigorous Engagement | `todo` |
 | `HVY_120_B` | HVY120 | Vigorous Engagement | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
-| `HVY_140_R` | HVY140 | Battered Not Broken | `todo` |
 | `HVY_142_R` | HVY142 | Wall of Meat and Muscle | `todo` |
-| `HVY_160_R` | HVY160 | Take it on the Chin | `todo` |
 | `HVY_161_R` | HVY161 | Run into Trouble | `todo` |
 | `HVY_176_R` | HVY176 | Double Down | `todo` |
-| `HVY_180_R` | HVY180 | Slap-Happy | `todo` |
 | `HVY_195` | HVY195 | Balance of Justice | `todo` |
-| `HVY_197` | HVY197 | Sheltered Cove | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |
 | `HVY_201` | HVY201 | Overcome Adversity | `todo` |
@@ -713,7 +703,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
 | `ROS_115` | ROS115 | Bloodtorn Bodice | `todo` |
 | `ROS_118_B` | ROS118 | Machinations of Dominion | `todo` |
-| `ROS_120_R` | ROS120 | Haunting Rendition | `todo` |
 | `ROS_127_R` | ROS127 | Condemn to Slaughter | `todo` |
 | `ROS_128_Y` | ROS128 | Condemn to Slaughter | `todo` |
 | `ROS_129_B` | ROS129 | Condemn to Slaughter | `todo` |
@@ -721,7 +710,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_153_Y` | ROS153 | Arcane Cussing | `todo` |
 | `ROS_154_B` | ROS154 | Arcane Cussing | `todo` |
 | `ROS_163` | ROS163 | Aether Bindings of the Third Age | `todo` |
-| `ROS_169_B` | ROS169 | Mental Block | `todo` |
 | `ROS_173_R` | ROS173 | Glyph Overlay | `todo` |
 | `ROS_174_Y` | ROS174 | Glyph Overlay | `todo` |
 | `ROS_175_B` | ROS175 | Glyph Overlay | `todo` |
@@ -863,7 +851,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
 | `HNT_249_B` | HNT249 | Retrace the Past | `todo` |
-| `HNT_250` | HNT250 | Misfire Dampener | `todo` |
 | `HNT_251_B` | HNT251 | Null Time Zone | `todo` |
 | `HNT_252` | HNT252 | Enchanted Quiver | `todo` |
 | `HNT_253_Y` | HNT253 | Chain Reaction | `todo` |
@@ -1485,9 +1472,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_094` | OMN094 | Oscilio, Forked Continuum | `todo` |
 | `OMN_095` | OMN095 | Oscilio, Scion of the Third Age | `todo` |
 | `OMN_141` | OMN141 | Plutonic Starplate | `todo` |
-| `OMN_142` | OMN142 | Constella Tiara | `todo` |
-| `OMN_143` | OMN143 | Starflow Robes | `todo` |
-| `OMN_144` | OMN144 | Laced Lightning | `todo` |
 | `OMN_204` | OMN204 | Boots of Omnis Ward | `todo` |
 | `OMN_227` | OMN227 | Omens of Arcana | `todo` |
 | `OMN_242` | OMN242 | Fortitude of Anvilheim | `todo` |
@@ -1557,12 +1541,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_153_R` | OMN153 | Meteoric Rise | `todo` |
 | `OMN_154_R` | OMN154 | Voltic Impact | `todo` |
 | `OMN_159_R` | OMN159 | Livewire Press | `todo` |
-| `OMN_169_R` | OMN169 | Glide Through Starlight | `todo` |
-| `OMN_170_Y` | OMN170 | Glide Through Starlight | `todo` |
-| `OMN_171_B` | OMN171 | Glide Through Starlight | `todo` |
-| `OMN_184_R` | OMN184 | Calmveil of Volthaven | `todo` |
-| `OMN_185_Y` | OMN185 | Calmveil of Volthaven | `todo` |
-| `OMN_186_B` | OMN186 | Calmveil of Volthaven | `todo` |
 | `OMN_190_R` | OMN190 | Stormshard | `todo` |
 | `OMN_191_Y` | OMN191 | Stormshatter | `todo` |
 | `OMN_192_B` | OMN192 | Stormwhirl | `todo` |
@@ -1636,8 +1614,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_063_Y` | MPW063 | Blade Rush | `todo` |
 | `MPW_066_B` | MPW066 | Off Beat | `todo` |
 | `MPW_068_R` | MPW068 | Shatter the Weakpoint | `todo` |
-| `MPW_073_R` | MPW073 | Take the Lead | `todo` |
-| `MPW_074_R` | MPW074 | Toe the Line | `todo` |
 | `MPW_075_B` | MPW075 | A Moment's Peace | `todo` |
 | `MPW_079_Y` | MPW079 | Carve Up | `todo` |
 | `MPW_083_B` | MPW083 | Dice Up | `todo` |

@@ -682,8 +682,27 @@ def HVY_010 : CardDef :=
         body := .seqL [.prim (.draw .controller (.const 1)), .prim (.discardRandom .controller (.const 1))] }]
     with status := .full }
 
+/-- Battered Not Broken produces Might if its prevention works. -/
+def HVY_140_R : CardDef :=
+  { WTR.preventionRewardCard HVY_140_R_meta 2 TCC.TCC_105.id with status := .full }
+
+/-- Take it on the Chin produces Agility if its prevention works. -/
+def HVY_160_R : CardDef :=
+  { WTR.preventionRewardCard HVY_160_R_meta 2 HVY_240.id with status := .full }
+
+/-- Slap-Happy produces Vigor if its prevention works. -/
+def HVY_180_R : CardDef :=
+  { WTR.preventionRewardCard HVY_180_R_meta 2 TCC.TCC_107.id with status := .full }
+
+/-- Sheltered Cove is destroyed to prevent up to two damage from the next event. -/
+def HVY_197 : CardDef :=
+  { WTR.draftCard HVY_197_meta [
+      .activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false {
+        body := .prim (.preventDamageOnce .controller (.const 2)) }] with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_140_R, HVY_160_R, HVY_180_R, HVY_197,
   HVY_010,
   HVY_071_R, HVY_072_Y, HVY_073_B, HVY_074_R, HVY_075_Y, HVY_076_B,
   HVY_065_R, HVY_066_Y, HVY_067_B,

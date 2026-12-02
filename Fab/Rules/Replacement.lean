@@ -74,11 +74,13 @@ inductive ReplacementAction where
   /-- Stage C: prevent the next `amt` points of damage (CR 6.4.10a). -/
   | shieldPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Stage C: prevent up to `amt` damage from one eligible event (CR 6.4.10i). -/
-  | fixedPrevent (amt : Nat)
+  | fixedPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
   | fixedPreventAll
   /-- Mandatory prevention of an exact amount of damage. -/
   | exactPrevent (amount : Nat)
+  /-- Prevent all damage from the next event that is no larger than this amount. -/
+  | boundedPrevent (maximum : Nat)
   /-- Remove up to the incoming damage amount of one kind of counter from the source. -/
   | counterPrevent (kind : CounterKind) (available : Nat)
   /-- Destroy one eligible permanent per point of incoming damage. -/
@@ -103,6 +105,8 @@ structure ReplacementEffect where
   optional : Bool := false
   /-- For a source-specific shield, the exact card whose damage it can prevent. -/
   onlyDamageSource : Option ObjId := none
+  /-- One token for the controller of the effect after its first positive prevention. -/
+  rewardToken : Option (PlayerId × CardId) := none
 deriving DecidableEq, Repr
 
 /-- Whether `e` is mandatory; Ward is always mandatory even if `optional` were set (CR 8.3.21). -/
@@ -131,6 +135,8 @@ structure ReplacementState where
   usedIds : List Nat := []
   /-- Remaining amounts of damage shields used in this event (CR 6.4.10a). -/
   shieldRemainders : List (Nat × Nat) := []
+  /-- Token creation due to prevention that actually reduced the proposed damage. -/
+  preventionRewards : List (PlayerId × CardId) := []
   /-- Counters that paid for prevention, committed before damage is dealt. -/
   counterRemovals : List (ObjId × CounterKind × Nat) := []
   /-- Sources destroyed as part of Ward / Spellvoid prevention (CR 8.3.11, 8.3.21). -/
@@ -188,10 +194,14 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
       decide (0 < dmg) && decide (amt ≤ st.availResources)
   | .shieldPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
-  | .fixedPrevent _, .damage target _ dmg _ | .fixedPreventAll, .damage target _ dmg _ =>
+  | .fixedPrevent _ onlyKind, .damage target kind dmg _ =>
+    e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
+  | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
   | .exactPrevent (amount + 1), .damage target _ dmg _ =>
     e.controller == target && dmg == amount + 1 && !(st.destroyedSources.contains e.source)
+  | .boundedPrevent maximum, .damage target _ dmg _ =>
+    e.controller == target && decide (0 < dmg ∧ dmg ≤ maximum)
   | .counterPrevent _ available, .damage target _ dmg _ =>
     e.controller == target && !(st.destroyedSources.contains e.source) && decide (0 < min available dmg)
   | .permanentPrevent candidates, .damage target _ dmg _ =>
@@ -205,6 +215,9 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
 def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : ReplacementState :=
   let stUsed := { st with usedIds := e.id :: st.usedIds }
   let remaining (damage amount : Nat) := if st.damagePreventable then damage - amount else damage
+  let rewards (damage amount : Nat) :=
+    if remaining damage amount < damage then st.preventionRewards ++ e.rewardToken.toList
+    else st.preventionRewards
   match e.action, st.event with
   | .modifyDamage delta, .damage target kind amt tag =>
     { stUsed with event := .damage target kind (clampNonNeg (Int.ofNat amt + delta)) tag }
@@ -237,10 +250,12 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
   | .shieldPrevent amt _, .damage target kind dmg tag =>
     { stUsed with
       event := .damage target kind (remaining dmg amt) tag
+      preventionRewards := rewards dmg amt
       shieldRemainders := (e.id, if st.damagePreventable then amt - dmg else amt) :: stUsed.shieldRemainders }
-  | .fixedPrevent amt, .damage target kind dmg tag =>
-    { stUsed with event := .damage target kind (remaining dmg amt) tag }
-  | .fixedPreventAll, .damage target kind dmg tag | .exactPrevent _, .damage target kind dmg tag =>
+  | .fixedPrevent amt _, .damage target kind dmg tag =>
+    { stUsed with event := .damage target kind (remaining dmg amt) tag, preventionRewards := rewards dmg amt }
+  | .fixedPreventAll, .damage target kind dmg tag
+  | .exactPrevent _, .damage target kind dmg tag | .boundedPrevent _, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg dmg) tag }
   | .counterPrevent counter available, .damage target kind dmg tag =>
     let amount := min available dmg
@@ -264,8 +279,10 @@ def keepDamageReplacements (effects : List ReplacementEffect) (result : Replacem
   effects.filterMap fun effect =>
     if !result.usedIds.contains effect.id then some effect
     else match result.shieldRemainders.lookup effect.id, effect.action with
-    | some (amount + 1), .shieldPrevent _ onlyKind =>
-      some { effect with action := .shieldPrevent (amount + 1) onlyKind }
+    | some (amount + 1), .shieldPrevent original onlyKind =>
+      some { effect with
+        action := .shieldPrevent (amount + 1) onlyKind
+        rewardToken := if amount + 1 < original then none else effect.rewardToken }
     | _, _ => none
 
 /-- Choose the next eligible replacement effect in `stage` respecting the affected player's

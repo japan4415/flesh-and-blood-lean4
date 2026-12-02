@@ -1003,9 +1003,12 @@ inductive Prim where
   | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
   | preventNextDamage (p : PlayerRef) (n : NumExpr) (dur : Duration)
-      (onlyKind : Option DamageKind := none)
+      (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
   /-- Prevent up to `n` damage from the next single event this turn (CR 6.4.10i). -/
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
+      (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
+  /-- Prevent the next positive damage event at or below this amount, in full. -/
+  | preventDamageAtMost (p : PlayerRef) (maximum : Nat)
   /-- Select a source at resolution and shield the recipient against its damage this turn. -/
   | shieldDamageFromChosenSource (recipient : PlayerRef) (amount : Nat)
       (offerLifeToLowest : Bool := false) (selected : Option ObjId := none)

@@ -582,8 +582,37 @@ def OUT_013_R : CardDef :=
       .triggered .onHitHero false none (some .attackReactionUsedOnLink) { body := .chooseOneL choose }]
     with status := .full }
 
+/-- Brush Off waits for a damage event at or below the card's threshold. -/
+def brushOff (base : CardDef) (maximum : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.preventDamageAtMost .controller maximum) })
+
+/-- Brush Off, red. -/
+def OUT_228_R : CardDef := { brushOff OUT_228_R_meta 3 with status := .full }
+
+/-- Brush Off, yellow. -/
+def OUT_229_Y : CardDef := { brushOff OUT_229_Y_meta 2 with status := .full }
+
+/-- Brush Off, blue. -/
+def OUT_230_B : CardDef := { brushOff OUT_230_B_meta 1 with status := .full }
+
+/-- Peace of Mind creates a Ponder and shields against one physical damage event. -/
+def peaceOfMind (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.preventDamageOnce .controller (.const amount) (some .physical)),
+    .prim (.createToken .controller DYN.DYN_244.id 1) ] })
+
+/-- Peace of Mind, red. -/
+def OUT_231_R : CardDef := { peaceOfMind OUT_231_R_meta 4 with status := .full }
+
+/-- Peace of Mind, yellow. -/
+def OUT_232_Y : CardDef := { peaceOfMind OUT_232_Y_meta 3 with status := .full }
+
+/-- Peace of Mind, blue. -/
+def OUT_233_B : CardDef := { peaceOfMind OUT_233_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_228_R, OUT_229_Y, OUT_230_B, OUT_231_R, OUT_232_Y, OUT_233_B,
   OUT_013_R,
   OUT_001, OUT_002, OUT_014_Y, OUT_139,
   OUT_074_R, OUT_075_Y, OUT_076_B,

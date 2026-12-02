@@ -366,8 +366,17 @@ def MPW_142 : CardDef := { oldeLeather MPW_142_meta with status := .full }
 /-- Olde Leather Boots. -/
 def MPW_143 : CardDef := { oldeLeather MPW_143_meta with status := .full }
 
+/-- Take the Lead awards Blade Dance after its prevention works. -/
+def MPW_073_R : CardDef :=
+  { WTR.preventionRewardCard MPW_073_R_meta 2 MPW_134.id with status := .full }
+
+/-- Toe the Line awards Flurry after its prevention works. -/
+def MPW_074_R : CardDef :=
+  { WTR.preventionRewardCard MPW_074_R_meta 2 MPW_135.id with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_073_R, MPW_074_R,
   MPW_140, MPW_141, MPW_142, MPW_143,
   MPW_071_B,
   MPW_106_R, MPW_107_Y, MPW_108_B,

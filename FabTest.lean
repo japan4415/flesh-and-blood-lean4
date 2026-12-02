@@ -232,6 +232,7 @@ public import FabTest.SharedInstrumentAndEquipmentSimulations
 public import FabTest.LiveAttackModifierSimulations
 public import FabTest.HighSeasWateryGraveSimulations
 public import FabTest.HighSeasGoldkissSimulations
+public import FabTest.PreventionRewardSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
