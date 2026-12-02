@@ -3881,6 +3881,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .discardHandPrefix cnt =>
     let (s1, es) := discardManyObjs s ctrl ((s.zone (.player ctrl .hand)).take cnt)
     (s1, es, [])
+  | .discardHand pref =>
+    let player := evalPlayerRef s ctrl pref
+    let (discarded, events) := discardManyObjs s player (s.zone (.player player .hand))
+    (discarded, events, [])
   | .discardChoice pref f n =>
     let target := evalPlayerRef s ctrl pref
     let cnt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -3947,6 +3951,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let player := evalPlayerRef s ctrl pref
     let (moved, events) := moveManyObjs s (s.zone (.player player .arsenal)) (.player player .hand) .top false
     (moved, events, [])
+  | .payChannel tag =>
+    let remaining := effectSourceCounterCount s src (.named "flow")
+    let candidates := (s.zone (.player ctrl .pitch)).filter fun id =>
+      (s.objectFace? id).any (fun face => face.supertypes.contains tag)
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .deck, reveal := false, mayFail := true, shuffleAfter := false,
+        searchesDeck := false, bottomSelection := some (.moveToBottom remaining),
+        destroySourceUnlessBottomed := some (src, remaining) }
+    let frames := if remaining == 0 then []
+      else if remaining ≤ candidates.length then
+        [.chooseShuffleCards ctrl remaining candidates [] false (some choice)]
+      else [.run ctrl src false env [.prim (.destroy .self_)]]
+    (s, [], frames)
   | .intimidate pref =>
     let target := evalPlayerRef s ctrl pref
     let hand := Zone.player target .hand
@@ -4947,6 +4964,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | discardHandPrefix _ =>
     exact discardManyObjs_inv ctrl _ hwf hok
+  | discardHand pref =>
+    exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
   | discardChoice pref f n =>
     unfold execPrim; dsimp only
     split
@@ -4980,6 +4999,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | returnArsenalToHand pref =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .hand) .top false (s.zone (.player player .arsenal)) hwf hok
+  | payChannel _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -5633,6 +5653,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | discardHandPrefix cnt =>
     have h := discardManyObjs_ttr ctrl ((s.zone (.player ctrl .hand)).take cnt) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | discardHand pref =>
+    let player := evalPlayerRef s ctrl pref
+    have h := discardManyObjs_ttr player (s.zone (.player player .hand)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardChoice pref f n =>
     unfold execPrim; dsimp only
     split
@@ -5671,6 +5695,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .hand) .top false (s.zone (.player player .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | payChannel _ => exact ⟨rfl, rfl, id⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -6370,6 +6395,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .onHeroDamagedByAttackThisTurn body :: more =>
     let registered := registerDelayedEffect s ctrl src (.heroDamagedByAttackThisTurn s.turn) body
     ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
+  | .onPlayerEndPhase player body :: more =>
+    let registered := registerDelayedEffect s ctrl src (.playerEndPhase (evalPlayerRef s ctrl player)) body
+    ({ registered with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .onBoostThisTurn body :: more =>
     let s1 := registerDelayedEffect s ctrl src (.boostThisTurn s.turn) body
     ({ s1 with pending := .run ctrl src fromArsenal env more :: rest }, [])
@@ -6479,7 +6507,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -6522,7 +6550,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -6566,7 +6594,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>
@@ -6612,7 +6640,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     cases eff with
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
-    | onCombatClose _ | onHeroDamagedByAttackThisTurn _
+    | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ =>

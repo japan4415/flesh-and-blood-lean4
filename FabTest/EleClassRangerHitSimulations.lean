@@ -38,14 +38,7 @@ private def hitTrigger (state : GameState) : Option GameState := do
 -- ELE215 checks the delayed effect against the defending hero's next
 -- end phase, using their live hand and arsenal at that point.
 private def seek (hits : Bool) : Option Bool := do
-  let arrows : CardFilter := { subtypes := [.arrow] }
-  let body := Effect.seqL [
-    .grant (.nextAttack arrows) (.addPower (.const 3)) .thisTurn,
-    .grant (.nextAttack arrows) (.grantTrigger .onHit none .nop) .thisTurn ]
-  let action : CardDef :=
-    { id := ⟨"simulation-ranger-arrow-hit-delayed-discard"⟩
-      front := { name := "Test action setting up later discard", types := [.action], keywords := [.goAgain],
-                 cost := some { actionPoints := 1 }, defense := some 2, playEffect := some { body } } }
+  let action ← FabCards.throughEleDB.find? ⟨"ELE_215_R"⟩
   let arrow := attack "Test arrow carrying delayed effect" 2 2 true
   let marker := attack "Test cards moved at later end phase" 1 8 false
   let (armed, _) ← placeCard (board [action, arrow, marker, bow]) payer .weapon bow
@@ -68,14 +61,8 @@ private def seek (hits : Bool) : Option Bool := do
   let ownEnd := beginEndPhase withArsenal payer []
   let nextTurn := { withArsenal with active := some opponent, turn := withArsenal.turn + 1 }
   let opEnd := beginEndPhase nextTurn opponent []
-  let pending : PendingTrigger :=
-    { id := opEnd.nextTimestamp, source := live, controller := payer, sourceLki := link.attackLki,
-      effect := .seqL [
-        .prim (.discardChoice (.seated opponent) .any (.const ((opEnd.zone (.player opponent .hand)).length))),
-        .prim (.destroyArsenal (.seated opponent)) ] }
   let changed := if scheduled then
-    let queued := queueCardTriggers opEnd [(pending, false)]
-    { queued with pending := [.flushTriggers, .resolveStack] }
+    { opEnd with pending := [.flushTriggers, .resolveStack] }
     else { opEnd with pending := [] }
   let (rest, _) ← (advance 64 changed []).toOption
   let finished ← if scheduled then do
@@ -83,6 +70,9 @@ private def seek (hits : Bool) : Option Bool := do
     runActions rest [⟨.player opponent, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger choice.id⟩]
     else some rest
   return linkAttackPower defending link == 5 && scheduled == hits &&
+    closed.delayedTriggers.any (fun trigger => trigger.source == live && trigger.watch == .playerEndPhase opponent) == hits &&
+    opEnd.pendingTriggers.length == (if hits then 1 else 0) &&
+    finished.delayedTriggers.isEmpty &&
     ownEnd.pendingTriggers.isEmpty && ownEnd.locate later == some (.player opponent .hand) &&
     (finished.locate later).isNone == hits && (finished.locate stored).isNone == hits &&
     finished.locate ownCard == some (.player payer .hand) &&

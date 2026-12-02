@@ -1,7 +1,9 @@
 module
 
 import FabTest.CruSimulationFixtures
+import FabCards.ThroughEle
 meta import FabTest.CruSimulationFixtures
+meta import FabCards.ThroughEle
 
 /-! # Tales of Aria Channel maintenance -/
 
@@ -27,36 +29,25 @@ private def channel (state : GameState) (source : ObjId) (talent : Talent) (main
   let shortened := { endPhase with pending := [.flushTriggers, .resolveStack] }
   let (ready, _) ← (advance 64 shortened []).toOption
   let bumped ← runActions ready [⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩]
-  let current ← (bumped.obj? source).map (·.counterCount flow)
+  let current := ((state.obj? source).map (·.counterCount flow)).getD 0 + 1
   let pitch := Zone.player payer .pitch
   let candidates := (bumped.zone pitch).filter fun id =>
     (bumped.objectFace? id).any (fun card => card.supertypes.contains (.talent talent))
-  let search : DeckSearchChoice :=
-    { destination := pitch, reveal := false, mayFail := true, shuffleAfter := false, searchesDeck := false }
-  let staged := { bumped with pending := [.chooseShuffleCards payer current candidates [] false (some search)] }
-  let canMaintain := current <= candidates.length
-  let selected := if maintain && canMaintain then candidates.take current else []
+  if candidates.length < current then return (bumped, current, (bumped.locate source).isNone)
+  let .chooseShuffleCards _ count offered [] _ _ :: _ := bumped.pending | none
+  let selected := if maintain then candidates.take current else []
   let pick (id : Option ObjId) : Action := ⟨.player payer, .pickShuffleCard id⟩
-  let choosing ← runActions staged (selected.map fun id => pick (some id))
-  let secured ← runActions choosing [pick none]
-  let remaining := if selected.length == current then selected.map (fun id =>
-    Effect.prim (.moveCard (.declared id) .deck .bottom true)) else [.prim (.destroy .self_)]
-  let work := Frame.run payer source false [] remaining
-  let (result, _) ← (advance 64 { secured with pending := [work] } []).toOption
+  let choosing ← runActions bumped (selected.map fun id => pick (some id))
+  let result ← runActions choosing [pick none]
   let excluded := (bumped.zone pitch).filter fun id => !candidates.contains id
-  return (result, current, excluded.all (fun id => !(legalActions staged).contains (pick (some id))))
+  let hadCounter := (bumped.obj? source).any (·.counterCount flow == current)
+  return (result, current, hadCounter && count == current && offered == candidates &&
+    excluded.all (fun id => !(legalActions bumped).contains (pick (some id))))
 
 -- ELE117 pays for one Earth card at its first owner's end phase and two
 -- at the second. The attack bonus persists only while the aura survives.
 private def heroic (enough keep : Bool) : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-escalating-earth-channel-aura"⟩
-      front := { name := "Test Earth Channel aura", types := [.action], subtypes := [.aura],
-                 supertypes := [.talent .earth], defense := some 3,
-                 keywords := [.channel (.talent .earth), .goAgain],
-                 cost := some { resources := 3, actionPoints := 1 },
-                 abilities := [.triggered .onStartOfEndPhase false none none
-                   { body := .prim (.addCounter .self_ flow (.const 1)) }] } }
+  let aura ← FabCards.throughEleDB.find? ⟨"ELE_117_R"⟩
   let attack : CardDef :=
     { id := ⟨"simulation-earth-channel-supported-attack"⟩
       front := { name := "Test attack action with arena bonus", types := [.action], subtypes := [.attack],
@@ -81,10 +72,7 @@ private def heroic (enough keep : Bool) : Option Bool := do
   let attackIn (state : GameState) : Option Nat := do
     let actionState := { state with phase := .actionPhase, pending := [.priority payer 0] }
     let (held, src) ← placeInHand actionState payer attack
-    let prepared := if held.locate source == some (.player payer .permanent) then
-        applyChainLinkMod held payer source [] (.allMatching .controller .attackAction) (.addPower (.const 3)) .thisTurn
-      else held
-    let defending ← runActions prepared (⟨.player payer, .playCard src⟩ :: (passBoth ++ passBoth))
+    let defending ← runActions held (⟨.player payer, .playCard src⟩ :: (passBoth ++ passBoth))
     let link ← defending.combat.bind CombatChain.activeLink?
     return linkAttackPower defending link
   let firstPower ← attackIn before
@@ -102,14 +90,7 @@ private def heroic (enough keep : Bool) : Option Bool := do
 -- ELE146 shares the escalating Channel requirement, but only Ice
 -- material pays it. The surcharge remains while the aura is in the arena.
 private def frigid : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-ice-channel-payment-source"⟩
-      front := { name := "Test Ice Channel aura", types := [.action], subtypes := [.aura],
-                 supertypes := [.talent .ice], defense := some 3,
-                 keywords := [.channel (.talent .ice), .goAgain],
-                 cost := some { resources := 2, actionPoints := 1 },
-                 abilities := [.triggered .onStartOfEndPhase false none none
-                   { body := .prim (.addCounter .self_ flow (.const 1)) }] } }
+  let aura ← FabCards.throughEleDB.find? ⟨"ELE_146_B"⟩
   let instant : CardDef :=
     { id := ⟨"simulation-ice-channel-taxed-card"⟩
       front := { name := "Test instant paid during Channel", types := [.instant], cost := some { resources := 1 } } }
@@ -127,11 +108,7 @@ private def frigid : Option Bool := do
   let (ready, response) ← placeInHand armed opponent instant
   let entered ← runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
   let [source] ← some (entered.zone (.player payer .permanent)) | none
-  let tax : ContinuousEffect :=
-    { id := entered.nextTimestamp, source, controller := payer, target := .player opponent,
-      op := .addCostRes 1, duration := .whileSourceInArena, timestamp := ⟨entered.nextTimestamp⟩ }
-  let openAura := { entered with activeEffects := [tax], nextTimestamp := entered.nextTimestamp + 1 }
-  let (kept, firstFlow, firstFiltered) ← channel openAura source .ice true
+  let (kept, firstFlow, firstFiltered) ← channel entered source .ice true
   let (afterPitch, _) ← moveObj kept wrong (.player payer .deck) .bottom true
   let reply (state : GameState) : GameState :=
     let turn := { state with
@@ -159,15 +136,7 @@ private def frigid : Option Bool := do
 -- ELE175 offers payment for either kind of action card, resumes the
 -- played layer, and needs Lightning material to stay in the arena.
 private def steppe (attackCard printed accept : Bool) : Option Bool := do
-  let aura : CardDef :=
-    { id := ⟨"simulation-lightning-channel-action-go-again"⟩
-      front := { name := "Test action-granting Lightning Channel aura", types := [.action], subtypes := [.aura],
-                 supertypes := [.talent .lightning], defense := some 3,
-                 keywords := [.channel (.talent .lightning), .goAgain],
-                 cost := some { resources := 1, actionPoints := 1 },
-                 abilities := [.triggered .onStartOfEndPhase false none none
-                   { body := .prim (.addCounter .self_ flow (.const 1)) },
-                   .triggered (.onPlayCard { types := [.action] }) false none none { body := .may .nop .nop }] } }
+  let aura ← FabCards.throughEleDB.find? ⟨"ELE_175_Y"⟩
   let probe : CardDef :=
     { id := ⟨"simulation-lightning-channel-qualifying-action"⟩
       front := { name := "Test action paid while Channel is live", types := [.action],
@@ -188,18 +157,13 @@ private def steppe (attackCard printed accept : Bool) : Option Bool := do
   let quickPaid ← runActions started [⟨.player payer, .playCard instant⟩]
   let observed ← runActions quickPaid passBoth
   let paid ← runActions observed [⟨.player payer, .playCard card⟩]
-  let layer ← (paid.zone .stack).head?
   let [trigger] ← some paid.pendingTriggers | none
   let deciding ← runActions paid ([⟨.player payer, .pickTriggerStart payer⟩, ⟨.player payer, .pickTrigger trigger.id⟩] ++ passBoth)
-  let chosen ← runActions deciding [⟨.player payer, .pickMay accept⟩]
-  let funded ← if accept then spendAssetCost chosen payer { resources := 1 } else some chosen
-  let info ← funded.layerMeta.get? layer.n
-  let grant := if attackCard then { info with attackKeywords := [.goAgain] } else { info with goAgain := true }
-  let staged := if accept then { funded with layerMeta := funded.layerMeta.insert layer.n grant } else funded
+  let funded ← runActions deciding [⟨.player payer, .pickMay accept⟩]
   let ended ← if attackCard then do
-    let defending ← runActions staged (passBoth ++ passBoth)
+    let defending ← runActions funded (passBoth ++ passBoth)
     runActions defending (⟨.player opponent, .defendDone⟩ :: (passBoth ++ passBoth ++ passBoth ++ passBoth))
-    else runActions staged passBoth
+    else runActions funded passBoth
   let (kept, n1, filterOK) ← channel ended source .lightning true
   let following := { kept with turn := kept.turn + 2 }
   let (lost, n2, _) ← channel following source .lightning true

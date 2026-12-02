@@ -57,7 +57,7 @@ def Condition.wfBool (numSlots : Nat) : Condition → Bool
 
 /-- Check whether a `ModScope` stays within `numSlots` target slots and bound variables `env`. -/
 def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
-  | .self_ | .triggerAttackSource => true
+  | .self_ | .triggerAttackSource | .playedCard => true
   | .obj ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
@@ -176,6 +176,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishUntilPowerOrDefeat _ => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroy o => o.wfBool numSlots env
+  | .discardHand p => p.wfBool numSlots
+  | .payChannel _ => true
   | .galvanize _ | .addCounterToControlledPermanent _ _ _ _ => true
   | .finishGalvanize _ _ => false
   | .banish o _ => o.wfBool numSlots env
@@ -261,6 +263,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .onCombatClose body | .onAttackHitThisTurn _ body | .onHeroDamagedByAttackThisTurn body
   | .onBoostThisTurn body | .onNextActionCardThisTurn _ body | .onNextBanishedCardThisTurn _ body
   | .onContractCompletedThisTurn _ body => body.wfBool 0 [] false
+  | .onPlayerEndPhase p body => p.wfBool numSlots && body.wfBool 0 [] false
   | .banishChosen p zone _ _ ifMatches otherwise _ =>
     (zone == .hand || zone == .arsenal || zone == .soul || zone == .graveyard) && p.wfBool numSlots &&
       ifMatches.wfBool numSlots env hasX && otherwise.wfBool numSlots env hasX
@@ -302,7 +305,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .setBaseDefense _ => true
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
-  | .modifyCost _ | .addPaymentCost _ | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
+  | .modifyCost _ | .addPaymentCost _ | .addOpposingPaymentCost _
+  | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true

@@ -343,6 +343,8 @@ structure DeckSearchChoice where
   banishedAttackPower : Option (ObjId × Talent × Int) := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
+  /-- Source destroyed if this selection does not move the full number of pitch cards to deck bottom. -/
+  destroySourceUnlessBottomed : Option (ObjId × Nat) := none
   /-- The exact number of cards chosen in top-to-bottom order to put on top of the deck. -/
   topSelection : Option Nat := none
   /-- Keep the selected deck prefix in place and reorder it after selection. -/

@@ -1067,6 +1067,8 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
     let mods : List (PlayerId → EffectTarget × EffectOp) := face.abilities.filterMap fun
       | .static_ (some .sourceInFaceUpArsenal) (.allMatching .controller filter) (.addPower (.const bonus)) =>
         if inArsenal then some (fun player => (.matchingCard player filter, .addPower bonus)) else none
+      | .static_ none (.allMatching .controller filter) (.addPower (.const bonus)) =>
+        if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .addPower bonus))
       | .static_ none (.allMatching .controller filter) (.addDefense (.const bonus)) =>
         if inArsenal then none else some (fun player => (.matchingCard player filter, .addDefense bonus))
       | .static_ none (.allMatching .controller filter) (.addDefenseWhileDefending bonus) =>

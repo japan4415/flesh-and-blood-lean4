@@ -350,6 +350,8 @@ inductive ModScope where
   | obj (ref : ObjRef)
   /-- The paid attack layer bound to an attack-play trigger at runtime (CR 6.6.5). -/
   | paidAttack (id : ObjId)
+  /-- The card whose completed play caused this triggered ability or effect. -/
+  | playedCard
   /-- The weapon or permanent that produced the attack whose defend event triggered the effect. -/
   | triggerAttackSource
   /-- Every attack from the weapon declared in the card's target slot. -/
@@ -564,12 +566,16 @@ inductive Prim where
   | discardHandPrefix (n : Nat)
   /-- Player `p` chooses and discards `n` cards matching `f` from hand. -/
   | discardChoice (p : PlayerRef) (f : CardFilter) (n : NumExpr)
+  /-- Discard every card in the affected player's hand. -/
+  | discardHand (p : PlayerRef)
   /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
   | destroyArsenal (p : PlayerRef)
   /-- Banish every card in the affected player's arsenal (CR 8.5.1). -/
   | banishArsenal (p : PlayerRef)
   /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/
   | returnArsenalToHand (p : PlayerRef)
+  /-- Keep the source by putting one matching pitch card on deck bottom per flow counter. -/
+  | payChannel (supertype : Supertype)
   /-- Turn face up cards in the indicated player's banished zone face down in place. -/
   | concealBanished (p : PlayerRef)
   /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
@@ -949,6 +955,8 @@ inductive Effect where
   | onAttackHitThisTurn (watch : DelayedAttackHit) (body : Effect)
   /-- Observe each damage event from an attack to a hero this turn. -/
   | onHeroDamagedByAttackThisTurn (body : Effect)
+  /-- Generate a delayed effect for the next end phase of the specified player. -/
+  | onPlayerEndPhase (player : PlayerRef) (body : Effect)
   /-- Generate a delayed trigger for the next combat-chain Close Step (CR 6.6.3a). -/
   | onCombatClose (body : Effect)
   /-- Trigger once after the controller next plays an action card meeting the base cost threshold. -/
@@ -1159,6 +1167,8 @@ inductive ContinuousMod where
   | addToNextEphemeralCreation (copies : Nat)
   /-- Increase the resource cost the player pays to play cards and activate abilities. -/
   | addPaymentCost (amount : Nat)
+  /-- Opponents pay this additional amount to play cards and activate abilities. -/
+  | addOpposingPaymentCost (amount : Nat)
   /-- Add this much power per live non-equipment defender on the same attack. -/
   | addPowerPerNonEquipmentDefender (amount : Int)
   /-- Add power for every live defender with at least the specified effective power. -/
