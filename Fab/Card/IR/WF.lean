@@ -34,7 +34,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .xValue => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _ => true
   | .varVal v => env.contains v
-  | .handCount p | .controlledEquipment p => p.wfBool numSlots
+  | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
   | .chainBoostCount | .turnBoostCount
   | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ => true
@@ -344,6 +344,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .forbidHandDefenseAtPowerAtMost _
   | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
+  | .minimumAttackDefenderCostByEquipped _
   | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
   | .destroySelfToPreventDamage amount | .preventDamagePerEvent amount _ | .preventExactDamage amount =>
     decide (0 < amount)

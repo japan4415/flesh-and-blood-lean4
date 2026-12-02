@@ -104,6 +104,30 @@ def TCC_032 : CardDef := { civicToken TCC_032_meta TCC_105.id with status := .fu
 /-- Civic Steps creates a Quicken under another hero's control. -/
 def TCC_033 : CardDef := { civicToken TCC_033_meta WTR.WTR_225.id with status := .full }
 
+/-- Filters equipped Evo cards for Evo Upgrade effects (CR 8.4.11). -/
+def equippedEvo : CardFilter := { subtypes := [.evo] }
+
+/-- Mechanical Strength continuously gets one power for each equipped Evo. -/
+def mechanicalStrength (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.addPower (.equippedCount .controller equippedEvo))]
+
+/-- Mechanical Strength, first printed in Round the Table in red. -/
+def TCC_013_R : CardDef := { mechanicalStrength TCC_013_R_meta with status := .full }
+
+/-- Mechanical Strength, first printed in Round the Table in blue. -/
+def TCC_024_B : CardDef := { mechanicalStrength TCC_024_B_meta with status := .full }
+
+/-- Boulder Drop's Crush makes the damaged hero put one hand card on top of their deck. -/
+def boulderDrop (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onCrush false none none {
+    body := .prim (.putHandOnDeck .defendingHero .top) }]
+
+/-- Boulder Drop, yellow. -/
+def TCC_039_Y : CardDef := { boulderDrop TCC_039_Y_meta with status := .full }
+
+/-- Boulder Drop, blue. -/
+def TCC_044_B : CardDef := { boulderDrop TCC_044_B_meta with status := .full }
+
 /-- Pouncing Paws can be sacrificed at instant speed to create a playable Tiger. -/
 def TCC_082 : CardDef :=
   { WTR.draftCard TCC_082_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
@@ -195,6 +219,7 @@ def overrides : List CardDef := [
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
   TCC_030, TCC_031, TCC_032, TCC_033,
+  TCC_013_R, TCC_024_B, TCC_039_Y, TCC_044_B,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
   TCC_064_B, TCC_065_B, TCC_066_B, TCC_067_B, TCC_068_B, TCC_069_B,
   TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,

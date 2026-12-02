@@ -2251,6 +2251,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.dealDamage kind .defendingHero amount) => .prim (.dealDamage kind (.seated p) amount)
   | .prim (.putRandomHandCardsOnBottom .defendingHero count sampled) =>
     .prim (.putRandomHandCardsOnBottom (.seated p) count sampled)
+  | .prim (.putHandOnDeck .defendingHero position) => .prim (.putHandOnDeck (.seated p) position)
   | .grant (.hero .defendingHero) mod dur => .grant (.hero (.seated p)) mod dur
   | .grant (.player .defendingHero) mod dur => .grant (.player (.seated p)) mod dur
   | .grant (.playerActionsAndAttacks .defendingHero) mod dur =>
@@ -5326,8 +5327,11 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         let isAction := match s.objectFace? id with | some f => f.hasType .action | none => false
         match s.locate id, moveObj s id .combatChain .top false with
         | some srcZ, some (s1, id') =>
+          let equippedAt := match srcZ with
+            | .player _ zone => if ZoneKind.equipmentSlots.contains zone then some srcZ else none
+            | _ => none
           let cc' := s1.combat.map fun cc => cc.updateActiveLink fun l =>
-            l.addDefender id' fromHand isAction
+            l.addDefender id' fromHand isAction equippedAt
           some ({ s1 with
                     combat := cc'
                     activeEffects := nextDefendEffects s1 defender id'

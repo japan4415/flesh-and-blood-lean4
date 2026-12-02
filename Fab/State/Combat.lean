@@ -160,6 +160,8 @@ structure ChainLink where
   defendedFromHandCount : Nat := 0
   /-- Cards still defending on this link that came from hand, for Dominate (CR 8.3.4). -/
   defendingFromHand : List ObjId := []
+  /-- Equipped defenders keep their original slot while they are on the combat chain. -/
+  defendingEquipmentOrigins : List (ObjId × Zone) := []
   /-- Number of action cards defending on this link for Overpower (CR 8.3.26). -/
   defendedActionCount : Nat := 0
   /-- Whether this link's attack hit during the Damage Step (CR 7.5.3). -/
@@ -202,11 +204,13 @@ def ChainLink.targetsHero (link : ChainLink) : Bool :=
   | _ => false
 
 /-- Record a defending card and its origin (CR 7.3.2, 7.4.2). -/
-def ChainLink.addDefender (link : ChainLink) (id : ObjId) (fromHand isAction : Bool) : ChainLink :=
+def ChainLink.addDefender (link : ChainLink) (id : ObjId) (fromHand isAction : Bool)
+    (equippedAt : Option Zone := none) : ChainLink :=
   { link with
     defending := link.defending ++ [id]
     defendedFromHandCount := link.defendedFromHandCount + (if fromHand then 1 else 0)
     defendingFromHand := if fromHand then id :: link.defendingFromHand else link.defendingFromHand
+    defendingEquipmentOrigins := (equippedAt.map (id, ·)).toList ++ link.defendingEquipmentOrigins
     defendedActionCount := link.defendedActionCount + (if isAction then 1 else 0) }
 
 /-- Remove a defending card while preserving the link's defense history. -/
@@ -214,6 +218,7 @@ def ChainLink.removeDefender (link : ChainLink) (id : ObjId) (isAction : Bool) :
   { link with
     defending := link.defending.filter (· != id)
     defendingFromHand := link.defendingFromHand.filter (· != id)
+    defendingEquipmentOrigins := link.defendingEquipmentOrigins.filter (·.1 != id)
     defendedActionCount := link.defendedActionCount - (if isAction then 1 else 0) }
 
 /-- Active Combat Chain state while a combat chain is open (CR 3.5, 7.0).

@@ -1364,6 +1364,8 @@ inductive ContinuousMod where
   | capDefenderBasePowerByChainLinks
   /-- A card with a cost below the attacker's link count cannot defend this link. -/
   | minimumDefenderCostByChainLinks
+  /-- Only attack action cards below the attacker's matching equipped count are barred. -/
+  | minimumAttackDefenderCostByEquipped (filter : CardFilter)
   /-- Restrict the number of defending cards whose type is not Block. -/
   | nonBlockDefenseLimit (maximum : Nat)
 deriving DecidableEq, Repr

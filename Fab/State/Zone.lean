@@ -64,6 +64,9 @@ def ZoneKind.all : List ZoneKind :=
   [ .hero, .soul, .head, .chest, .arms, .legs, .weapon, .permanent,
     .deck, .hand, .arsenal, .pitch, .graveyard, .banished, .inventory, .outside ]
 
+/-- Slots to which a permanent can be equipped (CR 8.5.41). -/
+def ZoneKind.equipmentSlots : List ZoneKind := [.head, .chest, .arms, .legs, .weapon]
+
 /-- Distinct ordinal below 16 for each `ZoneKind`. -/
 def ZoneKind.idx : ZoneKind → Nat
   | .hero => 0

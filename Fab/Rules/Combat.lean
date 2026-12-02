@@ -79,6 +79,8 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
             if scope.isSelf then total + adjust (evalNumExpr s chars.controller [] .chainHits) else total
           | .static_ none scope (.addPower (.handCount .controller)) =>
             if scope.isSelf then total + adjust (evalNumExpr s chars.controller [] (.handCount .controller)) else total
+          | .static_ none .self_ (.addPower (.equippedCount .controller filter)) =>
+            total + adjust (Int.ofNat (countMatchingEquippedCards s chars.controller filter))
           | .static_ none scope (.addPower .chainBoostCount) =>
             if scope.isSelf then total + adjust (evalNumExpr s chars.controller [] .chainBoostCount) else total
           | .static_ (some (.defendedByFewerNonEquip limit)) scope (.addPower (.const delta)) =>
@@ -96,7 +98,17 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
 /-- Effective defense `{d}` of an object on the board via the 8-stage continuous-effect evaluator
 (including `-1{d}` counters) (CR 2.3, 6.3.2). -/
 def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
-  (s.characteristics id).bind (·.defense)
+  do
+    let chars ← s.characteristics id
+    let defense ← chars.defense
+    let defending := s.locate id == some .combatChain &&
+      s.combat.any (fun chain => chain.links.any (·.defending.contains id))
+    if !defending || chars.abilitiesLost || !(s.obj? id).any (!·.faceDown) then return defense
+    let abilities := ((s.objectFace? id).map (·.abilities)).getD []
+    return abilities.foldl (fun total ability => match ability with
+      | .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller filter)) =>
+        total + Int.ofNat (countMatchingEquippedCards s chars.controller filter)
+      | _ => total) defense
 
 /-- Modifiers bound to the particular weapon that sourced this link (CR 1.4.3d). -/
 def linkWeaponAttackModifiers (s : GameState) (link : ChainLink) : List EffectOp :=
@@ -660,6 +672,10 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
     | .static_ (some (.prevChainLinkNamed name)) .self_ .minimumDefenderCostByChainLinks =>
       preceding != some name ||
         !((defender.bind (·.baseCost)).any fun cost => decide (cost.resources < countLinks ()))
+    | .static_ none .self_ (.minimumAttackDefenderCostByEquipped filter) =>
+      !defender.any fun chars =>
+        chars.types.contains .action && chars.subtypes.contains .attack &&
+          chars.baseCost.any fun cost => decide (cost.resources < countMatchingEquippedCards s link.attacker filter)
     | _ => true
 
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
