@@ -3177,6 +3177,11 @@ def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
       cardFaceMatches filter (if announced then announcedFace s id effective else effective)
     | _, _ => false
 
+/-- Find the owner's matching public cards that remain on the combat chain (CR 3.5). -/
+def ownedCombatCardsMatching (s : GameState) (owner : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.zone .combatChain).filter fun id =>
+    (s.obj? id).any (·.owner == owner) && matchesPublicCombatCard s filter id
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4584,6 +4589,40 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward := power.toList.map fun amount =>
       Frame.run ctrl src false env [.grant .self_ (.addPower (.const amount)) .thisChainLink]
     (after, events, reward)
+  | .banishTopToPlayThroughNextTurn =>
+    let (banished, events) := banishManyObjs s ctrl false ((s.zone (.player ctrl .deck)).take 1)
+    let played := events.findSome? fun
+      | .banished owner id false _ => if owner == ctrl then some id else none
+      | _ => none
+    let allowed := match played with
+      | none => banished
+      | some id =>
+        let permission : ContinuousEffect :=
+          { id := banished.nextTimestamp, source := src, controller := ctrl, target := .obj id
+            op := .allowBanishedPlay none, duration := .untilEndOfNextTurn, endAfterTurnOf := some (ctrl, s.turn)
+            timestamp := ⟨banished.nextTimestamp⟩ }
+        { banished with activeEffects := banished.activeEffects ++ [permission], nextTimestamp := banished.nextTimestamp + 1 }
+    (allowed, events, [])
+  | .shuffleOwnedCardsOnChain filter =>
+    let deck := Zone.player ctrl .deck
+    let (moved, events) := moveManyObjs s (ownedCombatCardsMatching s ctrl filter) deck .top true
+    (moved, events, [.chanceShuffle deck])
+  | .putPitchOnTop =>
+    let deck := Zone.player ctrl .deck
+    let (moved, events) := moveManyObjs s (s.zone (.player ctrl .pitch)) deck .top true
+    let count := events.countP fun
+      | .moved _ _ _ dst => dst == deck
+      | _ => false
+    let order := if count < 2 then [] else [.run ctrl src false env [.prim (.orderDeckTop .controller count)]]
+    (moved, events, order)
+  | .shuffleHandAndArsenalThenDraw =>
+    let deck := Zone.player ctrl .deck
+    let held := s.zone (.player ctrl .hand) ++ s.zone (.player ctrl .arsenal)
+    let (moved, events) := moveManyObjs s held deck .top true
+    let count := events.countP fun
+      | .moved _ _ _ dst => dst == deck
+      | _ => false
+    (moved, events, [.chanceShuffle deck, .draw ctrl count])
   | .banishTopDeck pref n fd =>
     let target := evalPlayerRef s ctrl pref
     let picked := (s.zone (.player target .deck)).take n
@@ -5315,6 +5354,15 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       metadata.1.trans hc, metadata.2.trans hr⟩
   | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower =>
     exact banishManyObjs_inv ctrl false _ hwf hok
+  | banishTopToPlayThroughNextTurn =>
+    let ids := (s.zone (.player ctrl .deck)).take 1
+    obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
+    unfold execPrim
+    dsimp only
+    split <;> exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
+      GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
+  | shuffleOwnedCardsOnChain _ | putPitchOnTop | shuffleHandAndArsenalThenDraw =>
+    exact moveManyObjs_inv (.player ctrl .deck) .top true _ hwf hok
   | banishTopDeck _ _ fd =>
     exact banishManyObjs_inv ctrl fd _ hwf hok
   | banishFromGraveyard pref f n =>
@@ -5394,6 +5442,7 @@ private theorem performTokenTransformation_ttr {s s' : GameState} {player : Play
           created.2.1.trans (removed.2.1.trans hAdd.2.1),
           created.2.2.trans (removed.2.2.trans hAdd.2.2)⟩
 
+set_option maxHeartbeats 350000 in
 /-- `execPrim` preserves `turn` and `tournament`, and never clears a set `result`. -/
 theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (p : Prim) :
@@ -5986,6 +6035,21 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishTopForAttackPower =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | banishTopToPlayThroughNextTurn =>
+    obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
+    unfold execPrim
+    dsimp only
+    split <;> exact ⟨turn, tournament, fun hn => result ▸ hn⟩
+  | shuffleOwnedCardsOnChain filter =>
+    have h := moveManyObjs_ttr (.player ctrl .deck) .top true (ownedCombatCardsMatching s ctrl filter) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | putPitchOnTop =>
+    have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | shuffleHandAndArsenalThenDraw =>
+    have h := moveManyObjs_ttr (.player ctrl .deck) .top true
+      (s.zone (.player ctrl .hand) ++ s.zone (.player ctrl .arsenal)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | banishTopDeck pref n fd =>
     have h := banishManyObjs_ttr ctrl fd
       ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take n) s

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,037 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,030 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -21,11 +21,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_034_Y` | EVR034 | Steadfast | `todo` |
 | `EVR_035_B` | EVR035 | Steadfast | `todo` |
 | `EVR_037` | EVR037 | Mask of the Pouncing Lynx | `todo` |
-| `EVR_038_Y` | EVR038 | Break Tide | `todo` |
-| `EVR_040_B` | EVR040 | Winds of Eternity | `todo` |
-| `EVR_047_R` | EVR047 | Twin Twisters | `todo` |
-| `EVR_048_Y` | EVR048 | Twin Twisters | `todo` |
-| `EVR_049_B` | EVR049 | Twin Twisters | `todo` |
 | `EVR_053` | EVR053 | Helm of Sharp Eye | `todo` |
 | `EVR_054_Y` | EVR054 | Shatter | `todo` |
 | `EVR_055_Y` | EVR055 | Blood on Her Hands | `todo` |
@@ -73,9 +68,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_179_Y` | EVR179 | Amulet of Ignition | `todo` |
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_181_B` | EVR181 | Amulet of Oblation | `todo` |
-| `EVR_185_B` | EVR185 | Potion of Déjà Vu | `todo` |
 | `EVR_186_B` | EVR186 | Potion of Ironhide | `todo` |
-| `EVR_187_B` | EVR187 | Potion of Luck | `todo` |
 | `EVR_188_B` | EVR188 | Talisman of Balance | `todo` |
 | `EVR_189_B` | EVR189 | Talisman of Cremation | `todo` |
 | `EVR_190_Y` | EVR190 | Talisman of Featherfoot | `todo` |
