@@ -207,10 +207,14 @@ def ROS_165 : CardDef :=
   { WTR.draftCard ROS_165_meta [.activated .action false { actionPoints := 1 } [{ cost := .destroySelf }]
     none true { body := .prim (.amp .controller 1) }] with status := .full }
 
+/-- Deal arcane damage to the declared hero or non-hero living card. -/
+def arcaneToLiving (amount : Nat) : Effect :=
+  .prim (.dealDamageToLiving .arcane (.slot 0) (.const (Int.ofNat amount)))
+
 /-- The spell targets a living object and may instead be discarded to Amp. -/
 def discardableArcaneAmp (base : CardDef) (amount : Nat) : CardDef :=
   WTR.draftCard base [.discardFromHand { body := .prim (.amp .controller 1) }]
-    (some { targets := [{ kind := .livingCard }], body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const amount)) })
+    (some { targets := [{ kind := .livingCard }], body := arcaneToLiving amount })
 
 /-- High Voltage amplifies one subsequent event. -/
 def ROS_078_B : CardDef := { ampAction ROS_078_B_meta 1 with status := .full }
@@ -677,8 +681,49 @@ def ROS_180_Y : CardDef := { saveTheThought ROS_180_Y_meta 2 with status := .ful
 /-- Save the Thought, blue. -/
 def ROS_181_B : CardDef := { saveTheThought ROS_181_B_meta 1 with status := .full }
 
+/-- Aethertide's Surge destroys one chosen arsenal card only for damage dealt to a hero. -/
+def ROS_166_B : CardDef :=
+  let destroy := Effect.prim (.destroyOneArsenal (.ownerOfSlot 0))
+  let surge := Effect.ifThen (.heroInGame (.ownerOfSlot 0))
+    (.ifThen (.sourceDealtArcaneAtLeast 2) destroy .nop) .nop
+  { WTR.draftCard ROS_166_B_meta [] (some {
+      targets := [{ kind := .livingCard }], body := .seqL [arcaneToLiving 1, surge] }) with status := .full }
+
+/-- Inferno that surges can be played again from its new, face-up banished instance this turn. -/
+def ROS_167_R : CardDef :=
+  let surge := Effect.ifThen (.sourceDealtArcaneAtLeast 5) (.prim (.banishCardToPlay .self_)) .nop
+  { WTR.draftCard ROS_167_R_meta [] (some {
+      targets := [{ kind := .livingCard }], body := .seqL [arcaneToLiving 4, surge] }) with status := .full }
+
+/-- On departure the Sigil announces a living-card target, and Amps only if the hit deals damage. -/
+def ROS_168_B : CardDef :=
+  { WTR.draftCard ROS_168_B_meta [
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) },
+      .triggered .onLeaveArena false none none {
+        targets := [{ kind := .livingCard }],
+        body := .seqL [arcaneToLiving 1, .ifThen .sourceDealtArcaneDamage (.prim (.amp .controller 1)) .nop] }]
+    with status := .full }
+
+/-- Discard Chorus to increase each arcane damage event from the controller's action and instant cards. -/
+def chorus (base : CardDef) (damage : Nat) : CardDef :=
+  let cards : CardFilter := { anyTypes := [.action, .instant] }
+  let increase := Effect.grant (.allMatching .controller cards)
+    (.addDamageFromMatching 1 (some .arcane)) .thisTurn
+  WTR.draftCard base [.discardFromHand { body := increase }] (some {
+    targets := [{ kind := .livingCard }], body := arcaneToLiving damage })
+
+/-- Chorus of the Amphitheater, red. -/
+def ROS_170_R : CardDef := { chorus ROS_170_R_meta 4 with status := .full }
+
+/-- Chorus of the Amphitheater, yellow. -/
+def ROS_171_Y : CardDef := { chorus ROS_171_Y_meta 3 with status := .full }
+
+/-- Chorus of the Amphitheater, blue. -/
+def ROS_172_B : CardDef := { chorus ROS_172_B_meta 2 with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_166_B, ROS_167_R, ROS_168_B, ROS_170_R, ROS_171_Y, ROS_172_B,
   ROS_028, ROS_029, ROS_030, ROS_058_R, ROS_059_Y, ROS_060_B, ROS_179_R, ROS_180_Y, ROS_181_B,
   ROS_007, ROS_019, ROS_020, ROS_155_R, ROS_156_Y, ROS_157_B, ROS_164, ROS_218_B, ROS_249, ROS_251,
   ROS_189_R, ROS_190_Y, ROS_191_B,

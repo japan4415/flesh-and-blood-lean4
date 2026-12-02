@@ -1682,17 +1682,33 @@ def sourceArcaneDamageReplacements (s : GameState) : List ReplacementEffect :=
           stage := .standard, action := .increaseCardArcaneDamage card amount }
     | _, _ => none
 
-/-- Match a specified source using current characteristics, including changes to types or talents. -/
+/-- Match a damage source's current face or the source snapshot carried by its ability layer. -/
 def matchesDamageCard (s : GameState) (id : ObjId) (filter : CardFilter) : Bool :=
   if filter == .any then true else
-    match s.objectFace? id, s.characteristics id with
-    | some face, some live =>
-      let effective := { face with
-        name := live.name, supertypes := live.supertypes, types := live.types,
-        subtypes := live.subtypes, keywords := live.keywords, cost := live.cost,
-        power := live.power, defense := live.baseDefense, color := live.color }
-      cardFaceMatches filter effective
-    | _, _ => false
+    let face : Option CardFace := match (s.obj? id).map Object.kind with
+      | some (.layer source snapshot _ _) | some (.attackProxy source snapshot) =>
+        (liveFace source).orElse (fun _ => snapshot.bind snapshotFace)
+      | _ => (liveFace id).orElse fun _ =>
+        (s.zone .stack).findSome? fun layer =>
+          match (s.obj? layer).map Object.kind with
+          | some (.layer source snapshot _ _) =>
+            if source == id then snapshot.bind snapshotFace else none
+          | _ => none
+    face.any (cardFaceMatches filter)
+where
+  liveFace (id : ObjId) : Option CardFace := do
+    let face ← s.objectFace? id
+    let live ← s.characteristics id
+    return { face with
+      name := live.name, supertypes := live.supertypes, types := live.types
+      subtypes := live.subtypes, keywords := live.keywords, cost := live.cost
+      power := live.power, defense := live.baseDefense, color := live.color }
+  snapshotFace (lki : LkiSnapshot) : Option CardFace := do
+    let card ← lki.cardId.bind s.cards.find?
+    return { card.front with
+      name := lki.name, types := lki.types, subtypes := lki.subtypes
+      supertypes := lki.supertypes, keywords := lki.keywords, power := lki.power
+      defense := lki.defense, color := lki.color }
 
 /-- Construct the event-specific replacements supplied by turn effects or active attacks. -/
 def withMatchingDamageReplacements (s : GameState) (kind : DamageKind)
