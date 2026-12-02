@@ -2516,8 +2516,15 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
       | .onWeaponAttackHit => isWeapon
       | .onAttackActionHit => isAction
       | .onAttackActionHitWithSupertype kind => isAction && attack.supertypes.contains kind
+      | .onAttackHitWithSubtype subtype => attack.subtypes.contains subtype
       | _ => false
-    arena ++ if isWeapon then mentorArsenalTriggers s attack.controller false (· == .onWeaponAttackHit) else []
+    let mentors := mentorArsenalTriggers s attack.controller false fun
+      | .onWeaponAttackHit => isWeapon
+      | .onAttackHitWithSubtype subtype => attack.subtypes.contains subtype
+      | _ => false
+    arena ++ mentors.map fun (trigger, once) =>
+      let effect := (link.attack.map (trigger.effect.bindPlayedAttack ·)).getD trigger.effect
+      ({ trigger with effect }, once)
   | none => []
 
 /-- Identify the live weapon that sourced the link's attack (CR 1.4.3, 7.5.3). -/
@@ -2894,34 +2901,6 @@ def cardPlayRandomDiscardCost (s : GameState) (layerId : ObjId) : Nat :=
     count
   | _ => 0
 
-mutual
-/-- Bind the attack referenced by an attack-play triggered effect. -/
-def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effect → Effect
-  | .grant (.obj .currentAttack) mod duration =>
-    .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
-  | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
-  | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
-  | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
-    .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
-  | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
-  | .rollDie6 var branches after =>
-    .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
-  | .bindBanishTopCount p count filter var body onlyIfMatched =>
-    .bindBanishTopCount p count filter var (body.bindPlayedAttack attack bindCurrent) onlyIfMatched
-  | effect => effect
-
-/-- Bind an attack reference throughout a sequence of triggered effects. -/
-def EffectList.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool) : EffectList → EffectList
-  | .nil => .nil
-  | .cons first rest => .cons (first.bindPlayedAttack attack bindCurrent) (rest.bindPlayedAttack attack bindCurrent)
-
-/-- Bind the played attack in each outcome of a die roll. -/
-def DieBranchList.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool) : DieBranchList → DieBranchList
-  | .nil => .nil
-  | .cons lo hi body rest =>
-    .cons lo hi (body.bindPlayedAttack attack bindCurrent) (rest.bindPlayedAttack attack bindCurrent)
-end
-
 /-- Collect an active permanent's triggered abilities matching the given event (CR 6.6). -/
 def permanentTriggers (s : GameState) (source : ObjId) (p : PlayerId) (fromArsenal : Bool)
     (event : Trigger) (paidBeforeEntry : Bool := false) : List PendingTrigger :=
@@ -2954,7 +2933,8 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
 def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
-    (dealsArcane : Bool) : List (PendingTrigger × Bool) :=
+    (dealsArcane : Bool) (playedPower : Unit → Option Int := fun _ => none) :
+    List (PendingTrigger × Bool) :=
   match (s.obj? layerId).map Object.kind with
   | some (.attackProxy _ _) => paidActivationTriggers s p
   | _ =>
@@ -2986,6 +2966,7 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
       let mentors := mentorArsenalTriggers s p false fun
         | .onPlayAttackAction => face.hasType .action && face.hasSubtype .attack
         | .onPlayCard filter => cardFaceMatches filter face
+        | .onPlayCardWithPowerAtLeast minimum => (playedPower ()).any (fun value => decide (minimum ≤ value))
         | _ => false
       arena ++ mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once))
 
@@ -3473,8 +3454,12 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       let paid := face.elim printed fun live =>
         { printed with types := live.types, subtypes := live.subtypes, supertypes := live.supertypes }
       cardPaymentDiscardTriggers s p paid discardEvents
+  let playedPower (_ : Unit) : Option Int :=
+    if !isCard then none else
+      let withEffects := { s with activeEffects := effects }
+      ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
   let queued := queueCardTriggers s
-    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane ++ delayed ++
+    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane playedPower ++ delayed ++
       reactionTriggers ++ costTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>

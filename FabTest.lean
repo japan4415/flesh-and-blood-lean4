@@ -115,6 +115,7 @@ public import FabTest.EvrNinjaSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations
+public import FabTest.RvdMentorSimulations
 public import FabTest.RvdOpeningSimulations
 public import FabTest.UprCatalog
 public import FabTest.UprBasicSimulations

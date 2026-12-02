@@ -103,6 +103,8 @@ inductive Trigger where
   | onPlayArcaneCard
   /-- The controller finished paying to play an attack action card with sufficient base power. -/
   | onPlayAttackWithBasePower (minimum : Int)
+  /-- The controller played a card with at least this much power at payment. -/
+  | onPlayCardWithPowerAtLeast (minimum : Int)
   /-- A player completed their first reaction card play on this attack's chain link. -/
   | onFirstReactionCardPlay
   /-- When this attacks (CR 7.2). -/
@@ -222,6 +224,8 @@ inductive Trigger where
   | onDefendingAttackAtLeast (minimum : Nat) (excluded : Supertype)
   /-- When a weapon attack you control hits (Dorinthea, Refraction Bolters). -/
   | onWeaponAttackHit
+  /-- An attack of the given subtype controlled by the ability's controller hit. -/
+  | onAttackHitWithSubtype (subtype : Subtype)
   /-- When you play an attack action card or activate a weapon attack (Quicken). -/
   | onPlayAttackOrWeapon
   /-- When the controller plays an attack action card. -/
@@ -1266,6 +1270,34 @@ def EffectList.ofList : List Effect → EffectList
 /-- Convenience constructor for `Effect.seq` from a `List Effect`. -/
 def Effect.seqL (es : List Effect) : Effect :=
   .seq (EffectList.ofList es)
+
+mutual
+/-- Bind the attack referenced by an attack-play triggered effect. -/
+def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effect → Effect
+  | .grant (.obj .currentAttack) mod duration =>
+    .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
+  | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
+  | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
+  | .prim (.scalePlayedAttackBasePower none numerator denominator) =>
+    .prim (.scalePlayedAttackBasePower (some attack) numerator denominator)
+  | .seq effects => .seq (effects.bindPlayedAttack attack bindCurrent)
+  | .rollDie6 var branches after =>
+    .rollDie6 var (branches.bindPlayedAttack attack bindCurrent) (after.bindPlayedAttack attack bindCurrent)
+  | .bindBanishTopCount p count filter var body onlyIfMatched =>
+    .bindBanishTopCount p count filter var (body.bindPlayedAttack attack bindCurrent) onlyIfMatched
+  | effect => effect
+
+/-- Bind an attack reference throughout a sequence of triggered effects. -/
+def EffectList.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool) : EffectList → EffectList
+  | .nil => .nil
+  | .cons first rest => .cons (first.bindPlayedAttack attack bindCurrent) (rest.bindPlayedAttack attack bindCurrent)
+
+/-- Bind the played attack in each outcome of a die roll. -/
+def DieBranchList.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool) : DieBranchList → DieBranchList
+  | .nil => .nil
+  | .cons lo hi body rest =>
+    .cons lo hi (body.bindPlayedAttack attack bindCurrent) (rest.bindPlayedAttack attack bindCurrent)
+end
 
 mutual
 

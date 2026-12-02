@@ -1,7 +1,7 @@
 module
 
 public import FabCards.RVD.Meta
-public import FabCards.WTR
+public import FabCards.MON
 
 @[expose] public section
 
@@ -101,9 +101,31 @@ def DVR_008_Y : CardDef :=
     .onAttackHitThisTurn { filter := dawnblade, hitsHero := true, controllerOnly := false, once := false } counter ] })
     with status := .full }
 
+/-- Chief Ruk'utan intimidates and awards a lesson for playing a card with at least six power. -/
+def RVD_007 : CardDef :=
+  { WTR.draftCard RVD_007_meta [
+    MON.revealMentor,
+    .triggered (.onPlayCardWithPowerAtLeast 6) false none none {
+      targets := [{ kind := .hero }]
+      body := .seqL [
+        .prim (.intimidate (.ownerOfSlot 0)),
+        MON.creditMentorLessons (.const 1) 2 { nameIn := ["Alpha Rampage"] } ] } ]
+    with status := .full }
+
+/-- Hala makes the sword attack that hit gain Go Again, then awards its lesson. -/
+def DVR_007 : CardDef :=
+  { WTR.draftCard DVR_007_meta [
+    MON.revealMentor,
+    .triggered (.onAttackHitWithSubtype .sword) false none none {
+      body := .seqL [
+        .grant (.obj .currentAttack) (.grantKeyword .goAgain) .thisChainLink,
+        MON.creditMentorLessons (.const 1) 2 { nameIn := ["Glistening Steelblade"] } ] } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   RVD_013_R, DVR_008_Y, DVR_014_R, DVR_023_B,
+  RVD_007, DVR_007,
   RVD_009_R,
 
   DVR_013_Y,

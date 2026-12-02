@@ -140,14 +140,15 @@ def revealMentor : Ability :=
     { body := .may (.prim .revealSelfInArsenal) .nop }
 
 /-- Add lesson counters and, at the threshold, exchange the mentor for a specialization. -/
-def creditMentorLessons (amount : NumExpr) (required : Nat) : Effect :=
+def creditMentorLessons (amount : NumExpr) (required : Nat)
+    (studentCard : CardFilter := { requiresSpecialization := true }) : Effect :=
   let lesson : CounterKind := .named "lesson"
   .ifThen .sourceInFaceUpArsenal
     (.seqL [
       .prim (.addCounter .self_ lesson amount),
       .ifThen (.not_ (.sourceCounterLt lesson required)) (.seqL [
         .prim (.banish .self_ false),
-        .prim (.searchDeck .controller { requiresSpecialization := true } (some 1) .arsenal true none)
+        .prim (.searchDeck .controller studentCard (some 1) .arsenal true none)
       ]) .nop
     ]) .nop
 
