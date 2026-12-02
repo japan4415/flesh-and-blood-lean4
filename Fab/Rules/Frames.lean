@@ -4863,6 +4863,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun (_, controller, source, followUp) =>
     Frame.run controller source false [] [.prim (.finishHandReveal p selected.reverse followUp)]
+  let nextHeldChoice := (search.bind (·.heldBottomBatch)).toList.flatMap fun batch =>
+    heldBottomBatchFrames entered { batch with selected := selected ++ batch.selected }
   let sourceShield := (search.bind (·.sourceShield)).toList.flatMap fun (source, recipient, amount, life) =>
     selected.head?.toList.map fun id =>
       Frame.run p source false [] [.prim (.shieldDamageFromChosenSource (.seated recipient) amount life (some id))]
@@ -5030,7 +5032,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     attackCardDefendersThisTurn := actionDefenders
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ movedToBanished.map (fun (owner, id) =>

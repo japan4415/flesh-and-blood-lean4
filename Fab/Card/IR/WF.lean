@@ -205,6 +205,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putHandOnTop p count => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .cycleArsenal p _ _ _ => p.wfBool numSlots
   | .putArsenalOnDeckBottom p | .putHeldCardsOnDeckBottom p _ => p.wfBool numSlots
+  | .eachHeroBottomsCard _ => true
+  | .bottomChosenHeldCards _ => false
   | .putRandomHandCardsOnBottom player count sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
   | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
@@ -212,7 +214,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
   | .loadEmptyArsenals | .heaveToArsenal _ _ => true
-  | .searchDeckToTop p _ bound => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
+  | .searchDeckToTop p _ bound _ => p.wfBool numSlots && bound.all (·.wfBool numSlots env hasX)
   | .lookAtOwnDeckTop => true
   | .lookAtHand player => player.wfBool numSlots
   | .inspectAndBottomHandCardThenDraw player => player.wfBool numSlots

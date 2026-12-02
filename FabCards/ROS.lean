@@ -453,6 +453,18 @@ def ROS_214 : CardDef := { ELE.preventAfterTakingDamage ROS_214_meta with status
 def attackDecompose (base : CardDef) (reward : Effect) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none { body := .decompose reward }]
 
+/-- The attack's bonus tracks face-up Earth cards currently in its controller's banished zone. -/
+def earthBanishAttack (base : CardDef) (fromArsenal : Bool) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.publicBanishedSupertypeCountGe (.talent .earth) 4)) .self_ (.addPower (.const 4)),
+    .triggered .onAttack false none none { body := .decompose (.prim (.eachHeroBottomsCard fromArsenal)) }]
+
+/-- Felling of the Crown puts one card from each hero's hand on their deck bottom. -/
+def ROS_031_R : CardDef := { earthBanishAttack ROS_031_R_meta false with status := .full }
+
+/-- Plow Under puts one card from each hero's arsenal on their deck bottom. -/
+def ROS_032_Y : CardDef := { earthBanishAttack ROS_032_Y_meta true with status := .full }
+
 /-- Blossoming Decay gains life after Decompose. -/
 def blossomingDecay (base : CardDef) : CardDef :=
   attackDecompose base (.prim (.gainLife .controller (.const 1)))
@@ -509,7 +521,7 @@ def ROS_233_B : CardDef := { arcanePolarity ROS_233_B_meta 2 with status := .ful
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,
+  ROS_031_R, ROS_032_Y, ROS_042_R, ROS_043_Y, ROS_044_B, ROS_049_R, ROS_050_Y, ROS_051_B, ROS_052_R, ROS_053_Y, ROS_054_B,
   ROS_231_R, ROS_232_Y, ROS_233_B,
   ROS_212, ROS_213, ROS_214,
   ROS_133_B, ROS_182_B, ROS_230_B,

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,764 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,758 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -785,8 +785,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_028` | ROS028 | Barkskin of the Millennium Tree | `todo` |
 | `ROS_029` | ROS029 | Helm of Lignum Vitae | `todo` |
 | `ROS_030` | ROS030 | Well Grounded | `todo` |
-| `ROS_031_R` | ROS031 | Felling of the Crown | `todo` |
-| `ROS_032_Y` | ROS032 | Plow Under | `todo` |
 | `ROS_033_R` | ROS033 | Channel the Millennium Tree | `todo` |
 | `ROS_034_B` | ROS034 | Earth's Embrace | `todo` |
 | `ROS_035_B` | ROS035 | Seeds of Tomorrow | `todo` |
@@ -1566,7 +1564,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_204_R` | PEN204 | Voltic Veil | `todo` |
 | `PEN_205_R` | PEN205 | Elemental Strike | `todo` |
 | `PEN_206_R` | PEN206 | Colors of Aria | `todo` |
-| `PEN_214_R` | PEN214 | Sowing Thorns | `todo` |
 | `PEN_217_Y` | PEN217 | Channel the Skybreaker | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
@@ -1667,9 +1664,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_036_B` | OMN036 | Crackle from Afar | `todo` |
 | `OMN_037_B` | OMN037 | Fleeing Starbreeze | `todo` |
 | `OMN_040_B` | OMN040 | Fractal Creation | `todo` |
-| `OMN_041_R` | OMN041 | Clear Conscience | `todo` |
-| `OMN_042_Y` | OMN042 | Clear Conscience | `todo` |
-| `OMN_043_B` | OMN043 | Clear Conscience | `todo` |
 | `OMN_051_R` | OMN051 | Tempestuous Kiss | `todo` |
 | `OMN_052_B` | OMN052 | Arcanic Reproach | `todo` |
 | `OMN_053_Y` | OMN053 | Dashing Flashfoot | `todo` |
