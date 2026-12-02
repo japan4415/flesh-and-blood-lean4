@@ -414,6 +414,8 @@ inductive ModScope where
   | firstActionNextTurn (p : PlayerRef)
   /-- Player `p`'s first attack during their next turn (Debilitate). -/
   | firstAttackNextTurn (p : PlayerRef)
+  /-- The first attack action card this player plays during their next turn. -/
+  | firstAttackActionNextTurn (p : PlayerRef)
   /-- Player `p`'s action cards, activated abilities, and attacks (Spinal Crush). -/
   | playerActionsAndAttacks (p : PlayerRef)
   /-- The controller's weapon attacks and attack action cards played from arsenal. -/
@@ -1126,6 +1128,10 @@ inductive ContinuousMod where
   | nextPlayedCardSupertype (supertype : Supertype)
   /-- Assign the printed base power of the next played card matching the scope. -/
   | nextPlayedCardBasePower (power : Int)
+  /-- Halve an attack action card's base power, rounding up. -/
+  | halveBasePowerRoundedUp
+  /-- Attacks the affected player controls lose and cannot gain this keyword. -/
+  | denyAttackKeyword (keyword : KeywordInst)
   /-- The next matching attack gets an additive bonus equal to its base power when played. -/
   | nextPlayedCardPowerFromBase
   /-- Cards owned by the source's controller lose this keyword during the end phase. -/
@@ -1172,6 +1178,8 @@ inductive ContinuousMod where
   | extraArsenalWithFaceUpCard
   /-- Add a separate instant-speed use to each of the player's bow abilities this turn. -/
   | extraBowInstantActivation
+  /-- Share these additional activations across the specified bow's limited abilities. -/
+  | extraBowActivations (count : Nat)
   /-- The affected player's attack action cards cannot gain power. -/
   | cantGainAttackActionPower
   /-- Attack actions cannot gain power from themselves or from Attack Reaction cards. -/

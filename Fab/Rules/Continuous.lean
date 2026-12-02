@@ -232,6 +232,8 @@ inductive EffectOp where
   | setBasePower (v : Int)
   /-- Stage 7: scale base power, rounding down before modifiers to power (CR 6.3.2, 6.3.3). -/
   | scaleBasePower (numerator denominator : Nat)
+  /-- Set base power to half its prior value, rounded up. -/
+  | halveBasePowerRoundedUp
   /-- Stage 7: set base defense `{d}` to `v` (CR 6.3.2g). -/
   | setBaseDefense (v : Int)
   /-- Stage 7: set base generic resource cost `{r}` to `v` (CR 6.3.2g). -/
@@ -274,6 +276,10 @@ inductive EffectOp where
   | rebanishOnGraveyard
   /-- The indicated player has one additional instant-speed use per bow ability. -/
   | extraBowInstantActivation
+  /-- Additional uses shared between the activated abilities of an identified bow. -/
+  | extraBowActivations (count : Nat)
+  /-- Suppress this keyword on attacks controlled by the affected player. -/
+  | denyAttackKeyword (keyword : KeywordInst)
   /-- Increase the next ephemeral card-creation batch of the affected player by this amount. -/
   | addToNextEphemeralCreation (copies : Nat)
 deriving DecidableEq, Repr
@@ -291,12 +297,13 @@ def EffectOp.stage : EffectOp → EffectStage
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
-  | .extraBowInstantActivation
+  | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextMatchingActionGoAgain _ | .suppressPhantasm => .stage6Ability
-  | .setBasePower _ | .scaleBasePower _ _ | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
+  | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
+  | .setBaseDefense _ | .setBaseCostRes _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
@@ -307,15 +314,16 @@ def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ => .restrict
   | .discountPlayAttackingInfectedHero _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
-  | .extraBowInstantActivation => .add
+  | .extraBowInstantActivation | .extraBowActivations _ => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .cantGainAttackActionPower
+  | .denyAttackKeyword _
   | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .onlyPlayFromArsenal
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ => .set
-  | .scaleBasePower _ _ | .mulPower _ | .divPower _ => .mulDiv
+  | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
   | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
@@ -363,7 +371,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _
-  | .extraBowInstantActivation
+  | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .prohibitAttackActionBasePowerLE _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .rebanishOnGraveyard
   | .limitActions _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
@@ -379,6 +387,9 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
     else
       let scaled := c.basePower.map fun power => power * Int.ofNat numerator / Int.ofNat denominator
       { c with basePower := scaled, power := scaled }
+  | .halveBasePowerRoundedUp =>
+    let power := c.basePower.map fun original => (original + 1) / 2
+    { c with basePower := power, power }
   | .setBaseDefense v => { c with baseDefense := some v, defense := some v }
   | .setBaseCostRes v =>
     let newCost := match c.baseCost with

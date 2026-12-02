@@ -456,11 +456,57 @@ def EVR_064_Y : CardDef := { inTheSwing EVR_064_Y_meta 2 with status := .full }
 /-- In the Swing, blue. -/
 def EVR_065_B : CardDef := { inTheSwing EVR_065_B_meta 1 with status := .full }
 
+/-- Dreadbore loads an arrow and grants arrows a live restriction on defense reactions from hand. -/
+def EVR_087 : CardDef :=
+  let arrows : CardFilter := { subtypes := [.arrow] }
+  { WTR.draftCard EVR_087_meta [
+    .activated .action true { resources := 1, actionPoints := 1 } [] none true {
+      body := .prim (.putHandArsenal .controller arrows false) },
+    .static_ none (.allAttacks arrows) (.forbidDefenseReactionsFrom .hand) ]
+    with status := .full }
+
+/-- Tri-shot grants two additional activations shared across the target bow's abilities. -/
+def EVR_089_B : CardDef :=
+  { WTR.draftCard EVR_089_B_meta [] (some {
+    targets := [{ kind := .weapon .controller, filter := { subtypes := [.bow] } }]
+    body := .grant (.obj (.slot 0)) (.extraBowActivations 2) .thisTurn })
+    with status := .full }
+
 /-- Rain Razors affects every arrow while it is attacking. -/
 def EVR_090_Y : CardDef :=
   { WTR.draftCard EVR_090_Y_meta [] (some {
     body := .grant (.attackingCards { subtypes := [.arrow] } false) (.addPower (.const 2)) .thisTurn })
     with status := .full }
+
+/-- Fatigue Shot halves the base power of the first attack action card the hero plays on their next turn. -/
+def fatigueShot (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onHitHero false none none {
+      body := .grant (.firstAttackActionNextTurn .defendingHero) .halveBasePowerRoundedUp .untilEndOfNextTurn } ]
+
+/-- Fatigue Shot, red. -/
+def EVR_094_R : CardDef := { fatigueShot EVR_094_R_meta with status := .full }
+
+/-- Fatigue Shot, yellow. -/
+def EVR_095_Y : CardDef := { fatigueShot EVR_095_Y_meta with status := .full }
+
+/-- Fatigue Shot, blue. -/
+def EVR_096_B : CardDef := { fatigueShot EVR_096_B_meta with status := .full }
+
+/-- Timidity Point removes Dominate from the hero's attacks during their next turn. -/
+def timidityPoint (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onHitHero false none none {
+      body := .grant (.player .defendingHero) (.denyAttackKeyword .dominate) .untilEndOfNextTurn } ]
+
+/-- Timidity Point, red. -/
+def EVR_097_R : CardDef := { timidityPoint EVR_097_R_meta with status := .full }
+
+/-- Timidity Point, yellow. -/
+def EVR_098_Y : CardDef := { timidityPoint EVR_098_Y_meta with status := .full }
+
+/-- Timidity Point, blue. -/
+def EVR_099_B : CardDef := { timidityPoint EVR_099_B_meta with status := .full }
 
 /-- High Striker, red. -/
 def EVR_164_R : CardDef := { highStriker EVR_164_R_meta 6 with status := .full }
@@ -516,6 +562,7 @@ def overrides : List CardDef :=
   [
   EVR_050_R, EVR_051_Y, EVR_052_B, EVR_057_R, EVR_058_Y, EVR_059_B,
   EVR_063_R, EVR_064_Y, EVR_065_B, EVR_090_Y,
+  EVR_087, EVR_089_B, EVR_094_R, EVR_095_Y, EVR_096_B, EVR_097_R, EVR_098_Y, EVR_099_B,
   EVR_150_R, EVR_151_Y, EVR_152_B,
   EVR_088_R,
   EVR_060_R, EVR_061_Y, EVR_062_B,

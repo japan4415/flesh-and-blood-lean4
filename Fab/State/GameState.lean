@@ -53,7 +53,7 @@ structure ActivationPayment where
   destroySource : Bool
   /-- Whether a successful payment counts toward a per-turn limit. -/
   tracksTurnUsage : Bool
-  /-- Grant timestamp and original index for an extra instant-speed bow activation. -/
+  /-- Grant timestamp and original ability index for an additional bow activation. -/
   extraBowUse : Option (Nat × Nat) := none
   /-- Counters removed from the source as an additional cost. -/
   removeCounters : Option (CounterKind × Nat) := none
@@ -1759,8 +1759,13 @@ def ownedEndPhaseKeywordLosses (s : GameState) (owner : PlayerId) : List Keyword
           | _ => none
       | _, _ => []
 
-/-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
-def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
+/-- Whether an active player restriction removes and prohibits this keyword on their attacks. -/
+def attackKeywordDenied (s : GameState) (p : PlayerId) (keyword : KeywordInst) : Bool :=
+  s.activeEffects.any fun effect =>
+    effect.target == .player p && effect.op == .denyAttackKeyword keyword && !effect.waitsForNextTurn
+
+/-- Derive an object's characteristics before applying restrictions on its current attack. -/
+def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Option DerivedChars :=
   match s.obj? id, s.declaredCardDefOf? id with
   | some o, some c =>
     let face := match o.faceState with
@@ -1803,6 +1808,14 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars
   | _, _ => none
+
+/-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
+def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
+  let chars := s.characteristicsBeforeAttackKeywordDenial id
+  if s.combat.any (fun chain => chain.links.any (·.attack == some id)) then
+    chars.map fun live =>
+      { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
+  else chars
 
 /-- The player's number of arsenal zones, including live grants from arena cards (CR 3.3). -/
 def arsenalCapacity (s : GameState) (p : PlayerId) : Nat :=

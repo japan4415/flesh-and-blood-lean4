@@ -2749,7 +2749,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           paidPlay && !isProxy && info.faceUpFromArsenal && cardFaceMatches filter face
         | .playTrackedCard id =>
           paidPlay && id == layerId && (match effect.op with | .grantAttackAbility _ => true | _ => false)
-        | .nextAttackBy _ => true
+        | .nextAttackBy _ =>
+          effect.op != .halveBasePowerRoundedUp || (paidPlay && !isProxy)
         | .nextAttackWithCost .fusion => !info.fusedTalents.isEmpty
         | .nextAttackWithCost .charge => info.chargedForPlay
         | .nextAttackWithCost .boost => !info.boostBanishedForPlay.isEmpty
@@ -2780,6 +2781,8 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
           if keyword == .goAgain && !layerCanGainGoAgain s layerId info.controller then (layer, remaining)
           else ({ layer with attackKeywords := insertUnique keyword layer.attackKeywords }, remaining)
         | .suppressPhantasm =>
+          (layer, { effect with target := .playTrackedCard layerId } :: rest)
+        | .halveBasePowerRoundedUp =>
           (layer, { effect with target := .playTrackedCard layerId } :: rest)
         | .grantAttackAbility (.static_ (some .fusedForPlay) .self_ (.addPower (.const bonus))) =>
           if info.fusedTalents.isEmpty then (layer, rest)
@@ -6051,9 +6054,15 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   | .playerActionsAndAttacks player, .limitActions count => some (player, .limitActions count)
   | _, _ => none
 
+/-- The live attack's controller is subject to a restriction on this keyword. -/
+def linkAttackKeywordDenied (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+  (s.activeEffects.any (fun effect => effect.op == .denyAttackKeyword kw && !effect.waitsForNextTurn)) &&
+    s.attackKeywordDenied ((link.attack.bind s.characteristics).map (·.controller) |>.getD link.attacker) kw
+
 /-- Check both turn-wide restrictions and a restriction on this exact attack (CR 6.2, 8.3.5). -/
 def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
-  link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain
+  link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain ||
+    linkAttackKeywordDenied s link .goAgain
 
 /-- Apply combat buffs to a pending attack or a combat-chain link, and register
 turn- and chain-scoped continuous effects in `s.activeEffects` (CR 6.2-6.3, 7.4). -/
@@ -6144,6 +6153,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .player player, .disableEquipmentActivations =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .disableEquipmentActivations, false)
+      | .player player, .denyAttackKeyword keyword =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .denyAttackKeyword keyword, true)
+      | .firstAttackActionNextTurn player, .halveBasePowerRoundedUp =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .nextAttackBy affected, .halveBasePowerRoundedUp, true)
       | .firstAttackNextTurn player, .addPower delta =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .nextAttackBy affected, .addPower (evalNumExpr s ctrl env delta (some src)), true)
@@ -6184,6 +6199,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .additionalWeaponAttack => some .allowWeaponAttack
       | .allowSecondWeaponAttack => some .allowSecondWeaponAttack
       | .extraBowInstantActivation => some .extraBowInstantActivation
+      | .extraBowActivations count => some (.extraBowActivations count)
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
       | .cantReceiveOpposingTokens => some .cantReceiveOpposingTokens
       | .onlyPlayFromArsenal =>
@@ -6314,6 +6330,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .nextPlayedCardSupertype _ =>
           .player (evalPlayerRef s ctrl player)
         | .player player, .extraBowInstantActivation => .player (evalPlayerRef s ctrl player)
+        | .obj (.slot 0), .extraBowActivations _ =>
+          (weaponTarget.map EffectTarget.obj).getD (.objects [])
+        | .obj (.declared id), .extraBowActivations _ => .obj id
         | .player player, .allowAttackActionDefendFromArsenal | .player player, .extraDieIgnoreLowest
         | .player player, .cantCreateDiseaseTokens | .player player, .cantReceiveOpposingTokens =>
           .player (evalPlayerRef s ctrl player)

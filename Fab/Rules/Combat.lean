@@ -271,7 +271,8 @@ def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : Ke
 
 /-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
 def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
-  if kw == .phantasm && link.attack.any (fun id => s.activeEffects.any (fun effect =>
+  if kw != .goAgain && linkAttackKeywordDenied s link kw then false
+  else if kw == .phantasm && link.attack.any (fun id => s.activeEffects.any (fun effect =>
       effect.target == .playTrackedCard id && effect.op == .suppressPhantasm && !effect.waitsForNextTurn))
       then false
   else if kw = .goAgain ∧ attackCannotGainGoAgain s link then false else
@@ -393,7 +394,7 @@ def linkPowerAboveBase (s : GameState) (link : ChainLink) (power : Nat) : Bool :
 
 /-- Check whether this attack has a keyword grant that depends on its power exceeding its base. -/
 def linkGrantsKeywordAboveBase (s : GameState) (link : ChainLink) (keyword : KeywordInst) : Bool :=
-  link.attack.any fun id =>
+  !linkAttackKeywordDenied s link keyword && link.attack.any fun id =>
     (activeAttackPrintedAbilities s id ++ link.grantedAbilities).any fun
       | .static_ none .self_ (.grantKeywordAboveBasePower granted) => granted == keyword
       | _ => false

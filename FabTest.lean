@@ -107,6 +107,8 @@ public import FabTest.EvrDiceSimulations
 public import FabTest.EvrGuardianSimulations
 public import FabTest.EvrHeaveSimulations
 public import FabTest.EvrAttackOrderSimulations
+public import FabTest.EvrArrowTimingSimulations
+public import FabTest.EvrBowUsesSimulations
 public import FabTest.EvrNinjaSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
