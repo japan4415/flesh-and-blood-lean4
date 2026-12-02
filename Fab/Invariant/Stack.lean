@@ -258,7 +258,8 @@ theorem resolveStack_lifo {s : GameState} {topId : ObjId} {below : List ObjId}
     (hstack : s.zone .stack = topId :: below)
     (hna : isAttackLayer s topId = false) :
     let info := s.layerMeta.getD topId.n { controller := s.active.getD ⟨0⟩ }
-    let (controller, source) := info.triggerDamageOrigin.getD (info.controller, resolvingSource s topId)
+    let (controller, source) := info.triggerDamageOrigin.getD
+      (info.triggerModalBeneficiary.getD info.controller, resolvingSource s topId)
     ∃ eff,
       microStep s = some ({ s with
         pending := .run controller source info.fromArsenal [] [eff] :: .finishResolve topId :: rest }, []) := by
