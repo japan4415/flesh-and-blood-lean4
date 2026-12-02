@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,938 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,934 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -492,10 +492,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_027` | TCC027 | Brevant, Civic Protector | `todo` |
 | `TCC_028` | TCC028 | Hammer of Havenhold | `todo` |
 | `TCC_029` | TCC029 | Bastion of Duty | `todo` |
-| `TCC_030` | TCC030 | Civic Peak | `todo` |
-| `TCC_031` | TCC031 | Civic Duty | `todo` |
-| `TCC_032` | TCC032 | Civic Guide | `todo` |
-| `TCC_033` | TCC033 | Civic Steps | `todo` |
 | `TCC_034_R` | TCC034 | Colossal Bearing | `todo` |
 | `TCC_035_R` | TCC035 | Lay Down the Law | `todo` |
 | `TCC_036_R` | TCC036 | Smack of Reality | `todo` |

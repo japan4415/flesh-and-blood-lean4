@@ -1467,6 +1467,8 @@ where
     if index == slot then some (.markHero (.seated hero)) else none
   | .gainLife (.ownerOfSlot index) amount =>
     if index == slot then some (.gainLife (.seated hero) amount) else none
+  | .draw (.ownerOfSlot index) amount =>
+    if index == slot then some (.draw (.seated hero) amount) else none
   | .loseLife (.ownerOfSlot index) amount =>
     if index == slot then some (.loseLife (.seated hero) amount) else none
   | .discardChoice (.ownerOfSlot index) filter amount =>

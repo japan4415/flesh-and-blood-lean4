@@ -62,14 +62,12 @@ structure PendingTrigger where
   attackTarget : Option (TargetSpec × ObjId) := none
 deriving DecidableEq, Repr
 
-/-- Bind the hero declared for direct damage or damage after destroying the source. -/
-def Effect.bindOpposingHeroDamage (effect : Effect) (hero : PlayerId) : Option Effect :=
+/-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/
+def Effect.bindOpposingHeroTarget (effect : Effect) (hero : PlayerId) : Option Effect :=
   match effect with
-  | .prim (.dealDamage kind (.ownerOfSlot 0) amount) =>
-    some (.prim (.dealDamage kind (.seated hero) amount))
   | .seq (.cons (.prim (.destroy .self_)) (.cons (.prim (.dealDamage kind (.ownerOfSlot 0) amount)) .nil)) =>
     some (.seqL [.prim (.destroy .self_), .prim (.dealDamage kind (.seated hero) amount)])
-  | _ => none
+  | _ => effect.bindHeroTarget hero
 
 /-- Whether this triggered effect must bind the exact public hero object. -/
 def Effect.needsHeroObjectDeclaration : Effect → Bool
@@ -86,7 +84,7 @@ def PendingTrigger.heroChoices (t : PendingTrigger) (players : List PlayerId) :
 /-- Bind the declared target into the supported triggered effect. -/
 def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
     (equipment : Option ObjId) : Effect :=
-  if t.requiresOpposingHero then (hero.bind t.effect.bindOpposingHeroDamage).getD .nop
+  if t.requiresOpposingHero then (hero.bind t.effect.bindOpposingHeroTarget).getD .nop
   else match t.effect, equipment, t.attackTarget with
   | .prim (.addCounter (.slot 0) kind amount), some id, _ => .prim (.addCounter (.declared id) kind amount)
   | .prim (.destroy (.slot 0)), some id, _ => .prim (.destroy (.declared id))

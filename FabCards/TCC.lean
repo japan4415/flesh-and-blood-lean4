@@ -84,6 +84,26 @@ def TCC_068_B : CardDef := { song TCC_068_B_meta (.drawForEachHero false) with s
 def TCC_069_B : CardDef :=
   { song TCC_069_B_meta (.bottomGraveyardCardForEachOtherHero .attackAction) with status := .full }
 
+/-- Civic Peak's controller declares the other hero who will draw when the trigger resolves. -/
+def TCC_030 : CardDef :=
+  { WTR.draftCard TCC_030_meta [.triggered .onDefend false none none {
+      targets := [{ kind := .opposingHero }]
+      body := .prim (.draw (.ownerOfSlot 0) (.const 1)) }] with status := .full }
+
+/-- This armor chooses another hero to receive the token during resolution. -/
+def civicToken (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .prim (.createTokenForChosenOpponent token) }]
+
+/-- Civic Duty creates a Vigor under another hero's control. -/
+def TCC_031 : CardDef := { civicToken TCC_031_meta TCC_107.id with status := .full }
+
+/-- Civic Guide creates a Might under another hero's control. -/
+def TCC_032 : CardDef := { civicToken TCC_032_meta TCC_105.id with status := .full }
+
+/-- Civic Steps creates a Quicken under another hero's control. -/
+def TCC_033 : CardDef := { civicToken TCC_033_meta WTR.WTR_225.id with status := .full }
+
 /-- Pouncing Paws can be sacrificed at instant speed to create a playable Tiger. -/
 def TCC_082 : CardDef :=
   { WTR.draftCard TCC_082_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
@@ -174,6 +194,7 @@ def overrides : List CardDef := [
   TCC_012_R, TCC_023_B,
   TCC_019_R, TCC_022_Y, TCC_026_B,
   TCC_037_R, TCC_042_Y, TCC_038_R, TCC_043_Y,
+  TCC_030, TCC_031, TCC_032, TCC_033,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
   TCC_064_B, TCC_065_B, TCC_066_B, TCC_067_B, TCC_068_B, TCC_069_B,
   TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,

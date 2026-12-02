@@ -135,6 +135,7 @@ public import FabTest.UprSandCoverSimulations
 public import FabTest.OutDaggerEffectSimulations
 public import FabTest.TccSongSimulations
 public import FabTest.ResolutionCountSimulations
+public import FabTest.TccCivicEquipmentSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations
