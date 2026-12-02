@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **2,016 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **2,014 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -45,7 +45,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_156_R` | EVR156 | Bingo | `todo` |
 | `EVR_158_B` | EVR158 | Cash Out | `todo` |
 | `EVR_159_R` | EVR159 | Knick Knack Bric-a-brac | `todo` |
-| `EVR_160_B` | EVR160 | This Round's on Me | `todo` |
 | `EVR_161_R` | EVR161 | Life of the Party | `todo` |
 | `EVR_162_Y` | EVR162 | Life of the Party | `todo` |
 | `EVR_163_B` | EVR163 | Life of the Party | `todo` |
@@ -60,7 +59,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_180_B` | EVR180 | Amulet of Intervention | `todo` |
 | `EVR_190_Y` | EVR190 | Talisman of Featherfoot | `todo` |
 | `EVR_191_Y` | EVR191 | Talisman of Recompense | `todo` |
-| `EVR_192_B` | EVR192 | Talisman of Tithes | `todo` |
 
 ## UPR
 

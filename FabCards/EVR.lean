@@ -795,10 +795,23 @@ def EVR_189_B : CardDef :=
   { WTR.draftCard EVR_189_B_meta [.triggered .onPlayCardFromBanished false none none {
     body := .seqL [.prim (.destroy .self_), .prim (.banishNamedOpposingGraveyardCards none)] }] with status := .full }
 
+/-- This Round's on Me draws for each hero and weakens attacks targeting its controller. -/
+def EVR_160_B : CardDef :=
+  { WTR.draftCard EVR_160_B_meta [] (some { body := .seqL [
+      .prim .drawForEachHero,
+      .grant (.attacksTargetingHero .controller) (.addPower (.const (-1))) .untilStartOfNextTurn ] })
+    with status := .full }
+
+/-- Talisman of Tithes replaces a draw for an opponent during its controller's action phase. -/
+def EVR_192_B : CardDef :=
+  { WTR.draftCard EVR_192_B_meta [
+    .static_ none .self_ (.reduceOpposingActionPhaseDraw 1) ] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
   EVR_177_B, EVR_181_B, EVR_189_B,
+  EVR_160_B, EVR_192_B,
   EVR_019, EVR_020, EVR_037, EVR_106_R, EVR_141_B, EVR_186_B, EVR_188_B,
   EVR_056_R, EVR_140_B, EVR_176_Y, EVR_193_Y,
   EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,

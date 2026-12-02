@@ -477,6 +477,8 @@ inductive EffectTarget where
   | playTrackedCard (id : ObjId)
   /-- Applies to each paid attack matching the filter while the effect is active. -/
   | allAttacks (filter : CardFilter)
+  /-- Matches an attack on a chain link whose recipient is the hero. -/
+  | attacksTargetingHero (hero : PlayerId)
   /-- Live attacks belonging to the current combat chain. -/
   | chainAttacks
   /-- A live attacking card matching the filter by base power. -/
@@ -506,7 +508,8 @@ def EffectTarget.matches (t : EffectTarget) (c : DerivedChars) (id : ObjId) : Bo
   | .playTrackedCard tid => tid == id
   | .objects ids => ids.contains id
   | .player _ | .cardPlaysBy _ _ _ | .nextDefendingHeroPlay _ | .weaponAttacks _ | .nextAttackCard _ | .nextAttack _ | .nextAttackBy _ | .nextActionBy _
-  | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .allFaceUpArsenalAttacks _ | .chainAttacks
+  | .nextWeaponAttack _ | .nextDefend _ | .allAttacks _ | .attacksTargetingHero _
+  | .allFaceUpArsenalAttacks _ | .chainAttacks
   | .attackDefenders _ | .nextAttackWithCost _ | .attackSubtypeOrdinal _ _ | .liveAttacks _ => false
   | .matchingCard controller filter | .matchingControlledCard controller filter =>
     c.controller == controller && matchesCard filter c.power

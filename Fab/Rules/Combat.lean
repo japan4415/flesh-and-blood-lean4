@@ -337,6 +337,11 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
     let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
+      | .attacksTargetingHero player, .addPower amount =>
+        if !effect.waitsForNextTurn && link.targetsHero && link.defender == player &&
+            link.attack.any (s.zone .combatChain).contains then
+          total + permittedPowerDelta allForbidden amount
+        else total
       | .chainAttacks, .addPower amount =>
         if effect.duration == .thisCombatChain && link.attack.any (s.zone .combatChain).contains then
           let ownOrReaction := link.attack.any effect.isOwnOrReaction

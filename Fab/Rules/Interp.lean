@@ -3260,6 +3260,71 @@ def namedOpposingGraveyardCards (s : GameState) (controller : PlayerId) (name : 
     (s.zone (.player player .graveyard)).filter fun id =>
       matchesPublicCombatCard s { nameIn := [name] } id
 
+/-- Find functional sources that can replace this particular draw. -/
+def opposingDrawReplacements (s : GameState) (request : DrawReplacementRequest) : List (ObjId × Nat) :=
+  if request.count == 0 || s.phase != .actionPhase || (s.zone (.player request.recipient .deck)).isEmpty ||
+      s.hasActionPhaseEffect request.recipient .cantDrawCards then [] else
+  match s.active with
+  | none => []
+  | some turnPlayer =>
+    if turnPlayer == request.recipient then [] else
+    ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun source =>
+      if request.applied.contains source || (s.obj? source).any (·.faceDown) ||
+          !(s.characteristics source).any (fun chars => !chars.abilitiesLost && chars.controller == turnPlayer) then none
+      else
+        ((s.objectFace? source).map (·.abilities)).getD [] |>.findSome? fun
+          | .static_ none .self_ (.reduceOpposingActionPhaseDraw amount) =>
+            if amount == 0 then none else some (source, amount)
+          | _ => none
+
+/-- Apply one replacement or perform the resulting draw as a single event. -/
+def finishDrawEffect (s : GameState) (controller : PlayerId) (source : ObjId)
+    (request : DrawReplacementRequest) : GameState × List Event × List Frame :=
+  let candidates := opposingDrawReplacements s request
+  let selected := (request.chosen.bind (fun id => candidates.find? (·.1 == id))).or
+    (match candidates with | [only] => some only | _ => none)
+  match selected with
+  | some (replacer, amount) =>
+    let (destroyed, events) := destroyManyObjs s [replacer]
+    let updated := { request with count := request.count - amount, applied := replacer :: request.applied, chosen := none }
+    let next := if updated.count == 0 then [] else [.run controller source false [] [.prim (.finishDraw updated)]]
+    (destroyed, events, next)
+  | none =>
+    if candidates.isEmpty then
+      let (drawn, events) := drawEffectCards s request.recipient request.count
+      (drawn, events, [])
+    else
+      let options := candidates.map fun (id, _) => Effect.prim (.finishDraw { request with chosen := some id })
+      (s, [], [.chooseModal request.recipient source false [] options])
+
+private theorem finishDrawEffect_inv (controller : PlayerId) (source : ObjId) (request : DrawReplacementRequest)
+    {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    (finishDrawEffect s controller source request).1.WF ∧
+      (finishDrawEffect s controller source request).1.OwnerOk ∧
+      (finishDrawEffect s controller source request).1.physIds.Perm s.physIds ∧
+      (finishDrawEffect s controller source request).1.config = s.config ∧
+      (finishDrawEffect s controller source request).1.playRollback = s.playRollback := by
+  unfold finishDrawEffect
+  dsimp only
+  split
+  · exact destroyManyObjs_inv _ hwf hok
+  · split
+    · exact drawEffectCards_inv request.recipient request.count hwf hok
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (source : ObjId)
+    (request : DrawReplacementRequest) :
+    (finishDrawEffect s controller source request).1.turn = s.turn ∧
+      (finishDrawEffect s controller source request).1.tournament = s.tournament ∧
+      (finishDrawEffect s controller source request).1.result = s.result := by
+  unfold finishDrawEffect
+  dsimp only
+  split
+  · exact destroyManyObjs_ttr _ s
+  · split
+    · exact drawEffectCards_ttr s request.recipient request.count
+    · exact ⟨rfl, rfl, rfl⟩
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -3268,8 +3333,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .draw pref n =>
     let target := evalPlayerRef s ctrl pref
     let cnt := clampNonNeg (evalNumExpr s ctrl env n (some src))
-    let (drawn, events) := drawEffectCards s target cnt
-    (drawn, events, [])
+    finishDrawEffect s ctrl src { recipient := target, count := cnt }
+  | .finishDraw request => finishDrawEffect s ctrl src request
   | .drawOnNextAttackActionHit amount =>
     let delayed : DelayedTrigger :=
       { id := s.nextTimestamp, controller := ctrl, source := src
@@ -3694,7 +3759,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (s, [], (heroEffectOrder s ctrl).map fun player =>
       .run player src false [] [.prim (.createToken .controller token 1)])
   | .drawForEachHero =>
-    (s, [], (heroEffectOrder s ctrl).map fun player => .draw player 1)
+    (s, [], (heroEffectOrder s ctrl).map fun player => effectDrawFrame ctrl src player 1)
   | .gainLifeForEachHero =>
     let effects := (heroEffectOrder s ctrl).map fun player => Effect.prim (.gainLife (.seated player) (.const 1))
     (s, [], [.run ctrl src false [] effects])
@@ -4790,7 +4855,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | draw pref n =>
-    exact drawEffectCards_inv (evalPlayerRef s ctrl pref) (clampNonNeg (evalNumExpr s ctrl env n (some src))) hwf hok
+    exact finishDrawEffect_inv ctrl src _ hwf hok
+  | finishDraw request =>
+    exact finishDrawEffect_inv ctrl src request hwf hok
   | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | createTokenForAttackDamage _ _ | gainLifeForAttackDamage _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _
   | eachHeroCreatesToken _ | drawForEachHero | gainLifeForEachHero | createTokenForLifeDifference _ _
@@ -5605,7 +5672,11 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
   | draw pref n =>
-    have h := drawEffectCards_ttr s (evalPlayerRef s ctrl pref) (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+    have h := finishDrawEffect_ttr s ctrl src
+      { recipient := evalPlayerRef s ctrl pref, count := clampNonNeg (evalNumExpr s ctrl env n (some src)) }
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | finishDraw request =>
+    have h := finishDrawEffect_ttr s ctrl src request
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | opt _ _ | optValue _ _ | weaponAttack | allyAttack
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
@@ -6356,6 +6427,16 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           duration := .nextActionPhase, timestamp := ⟨s.nextTimestamp⟩ }
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | none => s
+  | .untilStartOfNextTurn, _ =>
+    match scope, mod with
+    | .attacksTargetingHero player, .addPower amount =>
+      let effect : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl
+        target := .attacksTargetingHero (evalPlayerRef s ctrl player)
+        op := .addPower (evalNumExpr s ctrl env amount (some src))
+        duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+    | _, _ => s
   | .untilEndOfNextTurn, _ =>
     let timed : Option (PlayerId × EffectTarget × EffectOp × Bool) := match scope, mod with
       | .hero player, .loseAllAbilities =>
