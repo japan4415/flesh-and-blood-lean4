@@ -90,6 +90,27 @@ def isDemiHeroCard (s : GameState) (id : ObjId) : Bool :=
 -- ---------------------------------------------------------------------------
 
 
+/-- Whether card `c` is **Modular** equipment (can be equipped in any open armor slot)
+(CR 8.3.30). -/
+def isModularEquip (c : CardDef) : Bool :=
+  c.isEquipment && c.front.keywords.contains .modular
+
+/-- **Cloaked** turn face-up (CR 8.3.29): turn a face-down Cloaked equipment object face-up in
+place in the Arena, preserving its exact `ObjId` (CR 3.0.9). -/
+def turnEquipmentFaceUp (s : GameState) (id : ObjId) : GameState :=
+  updateSingleObject s id fun o => { o with faceDown := false }
+
+/-- `turnEquipmentFaceUp` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
+theorem turnEquipmentFaceUp_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
+    (turnEquipmentFaceUp s id).WF ∧ (turnEquipmentFaceUp s id).OwnerOk ∧
+    (turnEquipmentFaceUp s id).physIds = s.physIds ∧
+    (turnEquipmentFaceUp s id).config = s.config ∧
+    (turnEquipmentFaceUp s id).playRollback = s.playRollback := by
+  unfold turnEquipmentFaceUp
+  have hm := updateSingleObject_meta s id (fun o => { o with faceDown := false })
+  exact ⟨updateSingleObject_wf hwf id _, updateSingleObject_ownerOk hok id (fun _ => rfl),
+         updateSingleObject_physIds s id (fun _ => rfl), hm.1, hm.2⟩
+
 -- ---------------------------------------------------------------------------
 -- 4. Permanent Combat: Allies & Attack Targets (CR 2.5, 4.4.3a, 7.0)
 -- ---------------------------------------------------------------------------
