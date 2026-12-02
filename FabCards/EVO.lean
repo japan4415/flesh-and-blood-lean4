@@ -710,8 +710,47 @@ def EVO_098_B : CardDef :=
         (.grantTrigger .onHit none (.prim (.moveCard .self_ .deck .bottom true)))
     ] with status := .full }
 
+/-- Evo-equipped thresholds independently enable each part of these attacks. -/
+def evoThresholdAttack (base : CardDef) (hit : Effect) : CardDef :=
+  let equipped := Condition.equippedCountGe TCC.equippedEvo
+  WTR.draftCard base [
+    .triggered .onHitHero false none (some (equipped 1)) { body := hit },
+    .static_ (some (equipped 2)) .self_ (.modifyCost (-3)),
+    .static_ (some (equipped 3)) .self_ (.grantKeyword .overpower),
+    .static_ (some (equipped 4)) .self_ (.addPower (.const 3))]
+
+/-- Annihilator Engine destroys the defenders of the link that hit. -/
+def EVO_054_R : CardDef :=
+  { evoThresholdAttack EVO_054_R_meta (.prim (.destroyHitLinkDefenders none)) with status := .full }
+
+/-- Terminator Tank makes the hero it hits choose a card to discard. -/
+def EVO_055_R : CardDef :=
+  { evoThresholdAttack EVO_055_R_meta (.prim (.discardChoice .defendingHero .any (.const 1))) with status := .full }
+
+/-- War Machine destroys every card in the hit hero's arsenal. -/
+def EVO_056_R : CardDef :=
+  { evoThresholdAttack EVO_056_R_meta (.prim (.destroyArsenal .defendingHero)) with status := .full }
+
+/-- Teklo Leveler has a conditional attack and three independent Evo-equipped thresholds. -/
+def EVO_009 : CardDef :=
+  let equipped := Condition.equippedCountGe TCC.equippedEvo
+  { WTR.draftCard EVO_009_meta [
+      .activated .action true { actionPoints := 1, resources := 3 } [] (some (equipped 1)) false
+        { body := .prim .weaponAttack },
+      .static_ (some (equipped 2)) .self_ (.modifyCost (-2)),
+      .static_ (some (equipped 3)) .self_ (.grantKeyword .goAgain),
+      .static_ (some (equipped 4)) .self_ (.addPower (.const 1))] with status := .full }
+
+/-- Contest the Mindfield reduces all heroes' intellect while it remains functional. -/
+def EVO_243_B : CardDef :=
+  { WTR.draftCard EVO_243_B_meta [
+      .static_ none (.allMatchingCards { anyTypes := [.hero, .demiHero] }) (.addIntellect (-1)),
+      .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  EVO_009, EVO_054_R, EVO_055_R, EVO_056_R, EVO_243_B,
   EVO_078_R, EVO_079_Y, EVO_080_B, EVO_093_R, EVO_094_Y, EVO_095_B, EVO_096_R, EVO_097_Y, EVO_098_B,
   EVO_000_Y, EVO_071_Y, EVO_084_R, EVO_085_Y, EVO_086_B, EVO_090_R, EVO_091_Y, EVO_092_B,
   EVO_070_B, EVO_072_Y, EVO_081_R, EVO_082_Y, EVO_083_B, EVO_087_R, EVO_088_Y, EVO_089_B,

@@ -95,30 +95,6 @@ def countMatchingInZone (s : GameState) (p : PlayerId) (zr : ZoneRef) (f : CardF
 def faceUpObjectHasKeyword (s : GameState) (keyword : KeywordInst) (id : ObjId) : Bool :=
   (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.keywords.contains keyword)
 
-/-- The cards equipped to slots, including those temporarily defending on the chain. -/
-def equippedCardIds (s : GameState) (player : PlayerId) : List ObjId :=
-  let remote := ((s.combat.map (·.links)).getD []).flatMap fun link =>
-    link.defendingEquipmentOrigins.filter fun (id, origin) => match origin with
-      | .player owner _ =>
-        owner == player && link.defending.contains id && (s.zone .combatChain).contains id
-      | _ => false
-  let installed := ZoneKind.equipmentSlots.flatMap fun slot =>
-    let zone := Zone.player player slot
-    let capacity := if slot == .weapon then 2 else 1
-    let occupied := remote.countP (·.2 == zone)
-    (s.zone zone).take (capacity - occupied)
-  (installed ++ remote.map Prod.fst).eraseDups
-
-/-- Count equipped cards that match a filter. -/
-def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
-  (equippedCardIds s player).countP fun id =>
-    (s.obj? id).any (!·.faceDown) &&
-      match s.objectFace? id, s.characteristics id with
-      | some face, some live => live.controller == player && cardFaceMatches filter
-        { face with name := live.name, types := live.types, subtypes := live.subtypes,
-                    supertypes := live.supertypes, keywords := live.keywords }
-      | _, _ => false
-
 /-- Evaluate a `NumExpr` in the current state and lexical environment. -/
 def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
     (value : NumExpr) (source : Option ObjId := none) : Int :=
@@ -132,7 +108,7 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .handCount p =>
     let target := evalPlayerRef s ctrl p
     Int.ofNat (s.zone (.player target .hand)).length
-  | .equippedCount p filter => countMatchingEquippedCards s (evalPlayerRef s ctrl p) filter
+  | .equippedCount p filter => s.countMatchingEquippedCards (evalPlayerRef s ctrl p) filter
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .turnBoostCount => Int.ofNat (s.boostsThisTurn.count ctrl)
   | .chainHits =>
@@ -360,6 +336,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .hasDestructionChoice filter => !(permanentDestructionChoices s ctrl filter).isEmpty
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
+  | .equippedCountGe filter minimum =>
+    decide (minimum ≤ s.countMatchingEquippedCards ctrl filter)
   | .controlsOtherPermanent filter => s.visibleControlledPermanentCount ctrl filter (some src) > 0
   | .publicBanishedSupertypeCountGe supertype minimum =>
     let count := (s.zone (.player ctrl .banished)).countP fun id =>
@@ -1585,7 +1563,7 @@ def destructionCandidates (s : GameState) (filter : CardFilter) : List ObjId :=
 
 /-- Public equipment, items, and weapons in the arena or on the stack (CR 1.8.5a). -/
 def equipmentItemOrWeaponChoices (s : GameState) : List ObjId :=
-  let equipped := (allPlayers s.playerCount).flatMap (equippedCardIds s)
+  let equipped := (allPlayers s.playerCount).flatMap s.equippedCardIds
   let items := destructionCandidates s { subtypes := [.item] }
   (equipped ++ items ++ s.zone .stack).eraseDups.filter fun id =>
     (s.obj? id).any (fun object => !object.faceDown && object.kind.cardId?.isSome) &&
@@ -4615,7 +4593,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .freezeHeroAndEquipment target =>
     let player := evalPlayerRef s ctrl target
     let permanents := (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)
-    let candidates := equippedCardIds s player ++ permanents ++ s.zone .combatChain
+    let candidates := s.equippedCardIds player ++ permanents ++ s.zone .combatChain
     let armor := candidates.filter fun id =>
       (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun live =>
         live.types.contains .equipment && live.controller == player
@@ -5236,6 +5214,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (after, events, [])
   | .banishAllDefendingCards =>
     let (after, events) := banishManyObjs s ctrl false (currentDefendingCards s)
+    (after, events, [])
+  | .destroyHitLinkDefenders link =>
+    let ids := link.toList.flatMap (fun id => currentDefendingCards s (some id))
+    let (after, events) := destroyManyObjs s ids
     (after, events, [])
   | .banishTopForAttackPower =>
     let (after, events) := banishManyObjs s ctrl false ((s.zone (.player ctrl .deck)).take 1)
@@ -6105,6 +6087,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       metadata.1.trans hc, metadata.2.trans hr⟩
   | banishAttackAndDefendingCards _ | banishAllDefendingCards | banishTopForAttackPower =>
     exact banishManyObjs_inv ctrl false _ hwf hok
+  | destroyHitLinkDefenders link =>
+    exact destroyManyObjs_inv (link.toList.flatMap (fun id => currentDefendingCards s (some id))) hwf hok
   | banishTopWithPlayPermission _ _ =>
     let ids := (s.zone (.player ctrl .deck)).take 1
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
@@ -6874,6 +6858,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishAllDefendingCards =>
     have h := banishManyObjs_ttr ctrl false (currentDefendingCards s) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+  | destroyHitLinkDefenders link =>
+    obtain ⟨turn, tournament, result⟩ :=
+      destroyManyObjs_ttr (link.toList.flatMap (fun id => currentDefendingCards s (some id))) s
+    exact ⟨turn, tournament, fun empty => result.symm.trans empty⟩
   | banishTopForAttackPower =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

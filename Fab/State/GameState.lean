@@ -1147,6 +1147,36 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     triggeredThisTurn := snap.triggeredThisTurn
     playRollback := none }
 
+/-- Cards equipped to the player's slots, including equipment defending on the chain. -/
+def equippedCardIds (s : GameState) (player : PlayerId) : List ObjId :=
+  let remote := ((s.combat.map (·.links)).getD []).flatMap fun link =>
+    link.defendingEquipmentOrigins.filter fun (id, origin) => match origin with
+      | .player owner _ =>
+        owner == player && link.defending.contains id && (s.zone .combatChain).contains id
+      | _ => false
+  let installed := ZoneKind.equipmentSlots.flatMap fun slot =>
+    let zone := Zone.player player slot
+    let capacity := if slot == .weapon then 2 else 1
+    let occupied := remote.countP (·.2 == zone)
+    (s.zone zone).take (capacity - occupied)
+  (installed ++ remote.map Prod.fst).eraseDups
+
+/-- Count equipped cards by public properties before combat modifications. -/
+def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
+  (s.equippedCardIds player).countP fun id =>
+    match s.obj? id, s.copiableObjectFace? id with
+    | some obj, some printed =>
+      let face := s.withOwnedHeroClasses id (s.propertyStaticFace obj printed id)
+      let live := evalCharacteristics s.activeEffects obj face id
+      !obj.faceDown && live.controller == player && cardFaceMatches filter {
+        face with
+        name := live.name
+        types := live.types
+        subtypes := live.subtypes
+        supertypes := live.supertypes
+        keywords := live.keywords }
+    | _, _ => false
+
 /-- Constant matching-card combat effects of a public source (CR 6.2.3, 6.3.2). -/
 def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (source : ObjId)
     (inArsenal : Bool := false) :
@@ -1168,6 +1198,8 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if !inArsenal && defending then some (fun player => (.matchingCard player filter, .addDefense bonus)) else none
       | .static_ none (.allMatching .controller filter) (.grantKeyword keyword) =>
         if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .grantKeyword keyword))
+      | .static_ none (.allMatchingCards filter) (.addIntellect delta) =>
+        if inArsenal then none else some (fun _ => (.matchingAllCards filter, .addIntellect delta))
       | .static_ none .self_ (.wardByCounter kind) =>
         if inArsenal then none else some (fun _ => (.obj source, .grantKeyword (.ward (obj.counterCount kind))))
       | .static_ (some .sourceAttacking) (.matchingDefenders filter) (.addDefense (.const delta)) =>
@@ -1523,6 +1555,10 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .lessLifeThanOpponent =>
     ((activationArenaZones s).flatMap s.zone).contains id && s.lessLifeThanOpponent base.controller
   | .additionalCostPaid => s.additionalCostPaidForCard id
+  | .equippedCountGe filter minimum =>
+    !base.types.contains .weapon &&
+    ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+      decide (minimum ≤ s.countMatchingEquippedCards base.controller filter)
   | .banishedForPlayMatches filter minimum =>
     decide (minimum ≤ (s.effectCostBanishedForCard id).countP (cardFaceMatches filter))
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
@@ -1646,6 +1682,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
     (effects : List ContinuousEffect) (isAttacking : Unit → Bool)
     (applies : DerivedChars → Condition → Bool) (banishedForPlay : List CardFace) : List ContinuousEffect :=
   let modifiers := face.abilities.filterMap fun
+    | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.addPower (.const amount)) =>
+      some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.equippedCountGe _ _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
     | .static_ (some .additionalCostPaid) .self_ (.grantKeyword keyword) =>

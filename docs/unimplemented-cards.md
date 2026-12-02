@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,733 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,728 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -444,7 +444,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_006` | EVO006 | Banksy | `todo` |
 | `EVO_007` | EVO007 | Teklovossen, Esteemed Magnate | `todo` |
 | `EVO_008` | EVO008 | Teklovossen | `todo` |
-| `EVO_009` | EVO009 | Teklo Leveler | `todo` |
 | `EVO_010_R` | EVO010 | Singularity | `todo` |
 | `EVO_011` | EVO011 | Hyper-X3 | `todo` |
 | `EVO_013` | EVO013 | Adaptive Plating | `todo` |
@@ -476,9 +475,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_051_Y` | EVO051 | Evo Buzz Hive | `todo` |
 | `EVO_052_Y` | EVO052 | Evo Whizz Bang | `todo` |
 | `EVO_053_Y` | EVO053 | Evo Zip Line | `todo` |
-| `EVO_054_R` | EVO054 | Annihilator Engine | `todo` |
-| `EVO_055_R` | EVO055 | Terminator Tank | `todo` |
-| `EVO_056_R` | EVO056 | War Machine | `todo` |
 | `EVO_057_R` | EVO057 | Demolition Protocol | `todo` |
 | `EVO_058_Y` | EVO058 | Pulsewave Protocol | `todo` |
 | `EVO_059_B` | EVO059 | Meganetic Protocol | `todo` |
@@ -496,7 +492,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVO_236_R` | EVO236 | Already Dead | `todo` |
 | `EVO_237_Y` | EVO237 | Smashing Performance | `todo` |
 | `EVO_240_B` | EVO240 | Emboldened Blade | `todo` |
-| `EVO_243_B` | EVO243 | Contest the Mindfield | `todo` |
 | `EVO_245_R` | EVO245 | Tome of Imperial Flame | `todo` |
 | `EVO_246_R` | EVO246 | Dust from the Chrome Caverns | `todo` |
 | `EVO_247` | EVO247 | Warband of Bellona | `todo` |

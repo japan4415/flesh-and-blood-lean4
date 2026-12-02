@@ -84,7 +84,7 @@ def objEffectivePower (s : GameState) (id : ObjId) : Option Int :=
           | .static_ none scope (.addPower (.handCount .controller)) =>
             if scope.isSelf then total + adjust (evalNumExpr s chars.controller [] (.handCount .controller)) else total
           | .static_ none .self_ (.addPower (.equippedCount .controller filter)) =>
-            total + adjust (Int.ofNat (countMatchingEquippedCards s chars.controller filter))
+            total + adjust (Int.ofNat (s.countMatchingEquippedCards chars.controller filter))
           | .static_ none scope (.addPower .chainBoostCount) =>
             if scope.isSelf then total + adjust (evalNumExpr s chars.controller [] .chainBoostCount) else total
           | .static_ (some (.defendedByFewerNonEquip limit)) scope (.addPower (.const delta)) =>
@@ -111,7 +111,7 @@ def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
     let abilities := ((s.objectFace? id).map (·.abilities)).getD []
     return abilities.foldl (fun total ability => match ability with
       | .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller filter)) =>
-        total + Int.ofNat (countMatchingEquippedCards s chars.controller filter)
+        total + Int.ofNat (s.countMatchingEquippedCards chars.controller filter)
       | _ => total) defense
 
 /-- Modifiers bound to the particular weapon that sourced this link (CR 1.4.3d). -/
@@ -679,7 +679,7 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
     | .static_ none .self_ (.minimumAttackDefenderCostByEquipped filter) =>
       !defender.any fun chars =>
         chars.types.contains .action && chars.subtypes.contains .attack &&
-          chars.baseCost.any fun cost => decide (cost.resources < countMatchingEquippedCards s link.attacker filter)
+          chars.baseCost.any fun cost => decide (cost.resources < s.countMatchingEquippedCards link.attacker filter)
     | _ => true
 
 /-- Whether player `p` may legally declare `id` as a defending card on `link` during Defend Step
@@ -941,13 +941,15 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
       (s.obj? weaponId).any (fun weapon => decide (n ≤ weapon.counterCount kind))
     let canTap := (weaponAttackTapCost? c).all fun _ =>
       (s.obj? weaponId).any (fun weapon => !weapon.tapped)
-    let canAttackAfterRoll := (weaponAttackSpec? c).all fun (index, _, _) =>
+    let meetsAttackCondition := (weaponAttackSpec? c).all fun (index, _, _) =>
       match c.front.abilities[index]? with
       | some (.activated _ _ _ _ (some (.rolledDieResult minimum maximum)) _ _) =>
         s.rolledDieResult p minimum maximum
+      | some (.activated _ _ _ _ (some (.equippedCountGe filter minimum)) _ _) =>
+        decide (minimum ≤ s.countMatchingEquippedCards p filter)
       | _ => true
     c.isWeapon && (c.front.power.isSome || (weaponAttackSpec? c).isSome) && canPayCounters && canTap &&
-      canAttackAfterRoll &&
+      meetsAttackCondition &&
       (!weaponNeedsBanishedPlay c || s.playedFromBanishmentThisTurn.contains p) &&
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false
