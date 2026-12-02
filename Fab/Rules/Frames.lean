@@ -4611,8 +4611,11 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       | .moved _ _ (.player owner .pitch) (.player receiver .deck) => owner == p && receiver == p
       | _ => false
     if paid == count then [] else [Frame.run p source false [] [.prim (.destroy .self_)]]
+  let exchange := (search.bind (·.cycleArsenal)).toList.flatMap fun (source, subtype, keyword) =>
+    selected.head?.toList.map fun id =>
+      Frame.run p source false [] [.prim (.cycleArsenal .controller subtype keyword (some id))]
   let finished := { entered with
-    pending := arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
+    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ soulReward ++
       afterBanish ++ pairDamage ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ rest
     activeEffects := entered.activeEffects ++ permissions ++ bonuses ++ banishedAttackEffects
@@ -5343,7 +5346,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
     else
       none
   | .chooseArsenal tp :: rest, .player q, .arsenalPut id =>
-    if tp = q ∧ (s.zone (.player tp .arsenal)).isEmpty ∧ id ∈ s.zone (.player tp .hand) then
+    if tp = q ∧ s.hasArsenalSpace tp ∧ id ∈ s.zone (.player tp .hand) then
       match moveObj s id (.player tp .arsenal) .top true with
       | none => none
       | some (s1, id') =>
@@ -5980,7 +5983,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     some (beginEndPhase debt.1 tp rest debt.2, debt.2)
   | .endPhaseArsenal tp :: rest =>
     let next :=
-      if (s.zone (.player tp .arsenal)).isEmpty && !(s.zone (.player tp .hand)).isEmpty then
+      if s.hasArsenalSpace tp && !(s.zone (.player tp .hand)).isEmpty then
         .chooseArsenal tp :: rest
       else
         rest

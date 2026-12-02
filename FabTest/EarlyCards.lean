@@ -3808,7 +3808,9 @@ meta def commandAndConquerScenario : Option Bool := do
   let ownArsenal := Zone.player p .arsenal
   let enemyArsenal := Zone.player q .arsenal
   let enemyHand := Zone.player q .hand
-  let (withAttack, attack) ← earlyPlace { earlyBase with cards := throughArcDB }
+  let cards := ⟨FabCards.ELE.ELE_213 :: throughArcDB.cards⟩
+  let (withHorizon, _) ← earlyPlace { earlyBase with cards } q (.player q .head) "ELE_213"
+  let (withAttack, attack) ← earlyPlace withHorizon
     p (.player p .hand) "ARC_159_R"
   let (withOrdinaryAttack, ordinary) ← earlyPlace withAttack p (.player p .hand) "WTR_203_R"
   let (withOwnArsenal, safe) ← earlyPlace withOrdinaryAttack p ownArsenal "WTR_173_R"
@@ -3915,7 +3917,9 @@ meta def artOfWarDefenseScenario : Option Bool := do
   let p := earlyAttacker
   let q := earlyDefender
   let arsenal := Zone.player q .arsenal
-  let (withArt, art) ← earlyPlace { earlyBase with cards := throughArcDB }
+  let cards := ⟨FabCards.ELE.ELE_213 :: throughArcDB.cards⟩
+  let (withHorizon, _) ← earlyPlace { earlyBase with cards } q (.player q .head) "ELE_213"
+  let (withArt, art) ← earlyPlace withHorizon
     q (.player q .hand) "ARC_160_Y"
   let (withArsenal, block) ← earlyPlace withArt q arsenal "WTR_203_R"
   let (withReaction, reaction) ← earlyPlace withArsenal q arsenal "WTR_212_R"

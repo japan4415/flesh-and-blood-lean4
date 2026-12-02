@@ -316,7 +316,8 @@ def ARC_040 : CardDef :=
   { Meta.ARC_040_meta with
     front := { Meta.ARC_040_meta.front with
       abilities := [ .activated .action true { actionPoints := 1, resources := 1 } [] none true
-        { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } true) } ] }
+        { body := .ifThen (.zoneEmpty .controller .arsenal)
+            (.prim (.putHandArsenal .controller { subtypes := [.arrow] } true)) .nop } ] }
     status := .full }
 
 /-- Skullbone Crosswrap (ARC041). -/
@@ -332,7 +333,8 @@ def ARC_042 : CardDef :=
   { Meta.ARC_042_meta with
     front := { Meta.ARC_042_meta.front with
       abilities := [ .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true
-        { body := .prim (.putHandArsenal .controller { subtypes := [.arrow] } false (some 1)) } ] }
+        { body := .ifThen (.zoneEmpty .controller .arsenal)
+            (.prim (.putHandArsenal .controller { subtypes := [.arrow] } false (some 1))) .nop } ] }
     status := .full }
 
 /-- Red in the Ledger (ARC043). -/

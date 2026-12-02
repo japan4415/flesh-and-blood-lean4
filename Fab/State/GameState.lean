@@ -1773,6 +1773,20 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
     else some chars
   | _, _ => none
 
+/-- The player's number of arsenal zones, including live grants from arena cards (CR 3.3). -/
+def arsenalCapacity (s : GameState) (p : PlayerId) : Nat :=
+  let arsenal := s.zone (.player p .arsenal)
+  if !arsenal.any (fun id => (s.obj? id).any (!·.faceDown)) then 1 else
+    1 + ((activationArenaZones s).flatMap s.zone).countP fun id =>
+      (s.obj? id).any (!·.faceDown) &&
+        (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+        (s.objectFace? id).any fun face =>
+          face.abilities.contains (.static_ none .self_ .extraArsenalWithFaceUpCard)
+
+/-- Whether at least one of the player's arsenal zones is empty (CR 3.3.2a). -/
+def hasArsenalSpace (s : GameState) (p : PlayerId) : Bool :=
+  (s.zone (.player p .arsenal)).length < s.arsenalCapacity p
+
 /-- Count equipment under a player's control, including equipment still defending on a chain. -/
 def controlledEquipmentCount (s : GameState) (p : PlayerId) : Nat :=
   ((activationArenaZones s).flatMap s.zone).countP fun id =>

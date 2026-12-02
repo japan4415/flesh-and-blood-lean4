@@ -1608,23 +1608,37 @@ theorem advance_preserves_timeLimit {deadline : Nat} :
       TimeLimitBounded deadline s → advance n s es = .ok (s', es') → TimeLimitBounded deadline s'
   | 0, s, s', es, es', hb, h => by
     unfold advance at h
-    split at h
-    · split at h
-      · cases h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact hb
+    | none =>
+      simp only [hchoice] at h
+      split at h
+      · split at h
+        · cases h
+        · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
-    · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
   | n + 1, s, s', es, es', hb, h => by
     unfold advance at h
-    split at h
-    · split at h
-      · cases hm : microStep s with
-        | none => rw [hm] at h; cases h
-        | some res =>
-          obtain ⟨s1, es1⟩ := res
-          rw [hm] at h
-          exact advance_preserves_timeLimit n (microStep_preserves_timeLimit hb hm) h
+    cases hchoice : arsenalOverflowChoice? s with
+    | some choice =>
+      simp only [hchoice, Except.ok.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact hb
+    | none =>
+      simp only [hchoice] at h
+      split at h
+      · split at h
+        · cases hm : microStep s with
+          | none => rw [hm] at h; cases h
+          | some res =>
+            obtain ⟨s1, es1⟩ := res
+            rw [hm] at h
+            exact advance_preserves_timeLimit n (microStep_preserves_timeLimit hb hm) h
+        · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
       · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
-    · simp only [Except.ok.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact hb
 
 set_option maxHeartbeats 1200000 in
 private theorem selectedHandCardCost_ttr {s s' : GameState} {p : PlayerId}
@@ -2414,7 +2428,7 @@ theorem swiss_accept_draw_ends_game {fuel : Nat} {s : GameState} {p q : PlayerId
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, applyAcceptDraw]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyAcceptDraw]
   · rfl
 
 /-- `Actor.clock` time-expired signal is forbidden in Top Cut and Core-only games (TRP 4). -/
@@ -2458,7 +2472,7 @@ theorem judgeLoopDraw_ends_in_loop_draw {fuel : Nat} {s : GameState}
   constructor
   · unfold step
     simp only [hleg, ↓reduceIte, applyAction]
-    cases fuel <;> simp [advance, applyJudgeLoopDraw]
+    cases fuel <;> simp [advance, arsenalOverflowChoice?, applyJudgeLoopDraw]
   · rfl
 
 /-- In a `coreOnly` game, `Actor.judge` cannot invoke `judgeLoopDraw` (TRP 4). -/

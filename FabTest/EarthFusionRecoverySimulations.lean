@@ -16,7 +16,7 @@ private def other := FabCards.WTR.WTR_206_R
 
 private def board (card : CardDef) : GameState :=
   let s : GameState :=
-    { config := .ccDuel, cards := ⟨[card, material, attack, nonAttack, other]⟩
+    { config := .ccDuel, cards := ⟨[card, material, attack, nonAttack, other, FabCards.ELE.ELE_213]⟩
       active := some payer, turn := 4, turnOrder := [payer, opponent], phase := .actionPhase
       pending := [.priority payer 0] }
   ((s.setLife payer 25).setLife opponent 25).setPool payer { actionPoints := 1, resources := 8 }
@@ -59,7 +59,8 @@ private def entangle (card : CardDef) (fuse : Bool) : Option Bool := do
   entangle card false == some true && entangle card true == some true
 
 private def mulch (card : CardDef) (fuse : Bool) : Option Bool := do
-  let (s, kept) ← placeCard (board card) opponent .arsenal attack
+  let (withHorizon, _) ← placeCard (board card) opponent .head FabCards.ELE.ELE_213
+  let (s, kept) ← placeCard withHorizon opponent .arsenal attack
   let (s, chosen) ← placeCard s opponent .arsenal nonAttack
   let (given, top) ← placeCard s opponent .deck other
   let afterHit ← hit given card fuse

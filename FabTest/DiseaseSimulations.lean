@@ -1,6 +1,7 @@
 module
 
 import FabCards.CRU
+import FabCards.ELE
 import FabCards.MPA
 import FabCards.MPW
 import FabCards.OUT
@@ -8,6 +9,7 @@ import FabCards.UPR
 import FabTest.CruSimulationFixtures
 import Fab.Invariant.Info
 meta import FabCards.CRU
+meta import FabCards.ELE
 meta import FabCards.MPA
 meta import FabCards.MPW
 meta import FabCards.OUT
@@ -166,8 +168,10 @@ private def sickeningExhaustion : Option Bool := do
   let first := fixture "first-arsenal"
   let second := fixture "second-arsenal"
   let handCard := fixture "retained-hand"
-  let (reacting, reaction) ← reactionPhase FabCards.MPA.MPA_057_B [first, second, handCard] true
-  let (withFirst, one) ← placeCard reacting opponent .arsenal first
+  let horizon := FabCards.ELE.ELE_213
+  let (reacting, reaction) ← reactionPhase FabCards.MPA.MPA_057_B [first, second, handCard, horizon] true
+  let (withHorizon, _) ← placeCard reacting opponent .head horizon
+  let (withFirst, one) ← placeCard withHorizon opponent .arsenal first
   let (withSecond, two) ← placeCard withFirst opponent .arsenal second
   let (ready, hand) ← placeInHand withSecond opponent handCard
   let waiting ← runActions ready (⟨.player payer, .playCard reaction⟩ :: passBoth)
