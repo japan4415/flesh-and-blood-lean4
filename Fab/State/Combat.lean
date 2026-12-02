@@ -88,8 +88,8 @@ structure ChainLink where
   linkId : LinkId
   /-- One-based attack ordinal for the attacking player within the turn. -/
   turnAttackOrdinal : Nat := 0
-  /-- Subtypes of this player's attacks that preceded this link during the turn. -/
-  priorAttackSubtypes : List (List Subtype) := []
+  /-- Subtypes of this player's earlier attacks, captured only for an actual attack declaration. -/
+  priorAttackSubtypes : Option (List (List Subtype)) := none
   /-- Value of X declared when playing this attack action card. -/
   declaredX : Nat := 0
   /-- Attacking player. -/

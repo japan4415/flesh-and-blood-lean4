@@ -345,7 +345,7 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
         let sharesSubtype := fun actual : List Subtype => subtypes.any actual.contains
         if effect.controller == link.attacker && !effect.waitsForNextTurn &&
             link.attack.any (s.zone .combatChain).contains && sharesSubtype link.attackLki.subtypes &&
-            link.priorAttackSubtypes.countP sharesSubtype + 1 == ordinal then
+            link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal) then
           total + permittedPowerDelta allForbidden amount
         else total
       | .playTrackedCard id, .addPowerAgainstHeroTalent talent amount =>
@@ -1504,8 +1504,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
   let newLink : ChainLink :=
     { linkId := ⟨prevLinks.length + 1⟩
       turnAttackOrdinal := s.attacksThisTurn.count attacker + 1
-      priorAttackSubtypes := s.attackSubtypesThisTurn.filterMap fun (player, subtypes) =>
-        if player == attacker then some subtypes else none
+      priorAttackSubtypes := some (s.attackSubtypesThisTurn.filterMap fun (player, subtypes) =>
+        if player == attacker then some subtypes else none)
       declaredX := attackInfo.variableResources.getD 0
       attacker := attacker
       defender := defender
