@@ -425,7 +425,7 @@ private theorem beginEndPhase_turn_tournament_result (s : GameState)
     (beginEndPhase s player rest lifeLossEvents).turn = s.turn ∧
     (beginEndPhase s player rest lifeLossEvents).tournament = s.tournament ∧
     (beginEndPhase s player rest lifeLossEvents).result = s.result := by
-  simp [beginEndPhase, GameState.expireEffects]
+  simp [beginEndPhase, GameState.expireEffects, GameState.startEndPhaseEffects]
 
 /-- Helper: `gspRun` only ever sets `result` from `none` to `some`, never back to `none`. -/
 theorem gspStep_result_none {s s' : GameState} (h : gspStep s = some s') (hr : s'.result = none) :

@@ -4,6 +4,7 @@ public import FabCards.ROS.Meta
 public import FabCards.ELE
 public import FabCards.ARC
 public import FabCards.DYN
+public import FabCards.HVY
 
 @[expose] public section
 
@@ -836,8 +837,28 @@ def ROS_216_R : CardDef :=
         body := .destroyPermanentChoice .controller { subtypes := [.aura] } true .nop .nop (some .defendingHero) }]
     with status := .full }
 
+/-- Arcane damage opens instant timing for a one-use Runeblade hit reward. -/
+def ROS_119_Y : CardDef :=
+  let runeblade : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .runeblade] }
+  let discard := Effect.prim (.inspectAndDiscardFromHand .defendingHero .any)
+  let card := WTR.draftCard ROS_119_Y_meta [] (some {
+    body := .onAttackHitThisTurn { filter := runeblade, hitsHero := true } discard })
+  { card with front := { card.front with instantTiming := some .afterArcaneDamage }, status := .full }
+
+/-- A hero's next end phase has two less intellect when this card attacks or defends. -/
+def ROS_217_R : CardDef :=
+  let effect : EffectDef := { body := .grant (.hero .controller) (.addIntellect (-2)) .nextEndPhase }
+  { WTR.draftCard ROS_217_R_meta [
+      .triggered .onAttack false none none effect,
+      .triggered .onDefend false none none effect] with status := .full }
+
+/-- The winning hero draws and the losing hero discards on this attack's optional wager. -/
+def ROS_244_R : CardDef :=
+  { HVY.printedWager ROS_244_R_meta .drawAndOtherDiscards with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  ROS_119_Y, ROS_217_R, ROS_244_R,
   ROS_035_B, ROS_216_R,
   ROS_012_R, ROS_013, ROS_014, ROS_253_B,
   ROS_017_Y, ROS_018_R,

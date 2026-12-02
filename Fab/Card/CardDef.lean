@@ -80,6 +80,8 @@ inductive InstantTiming where
   | offTurn
   /-- The announcing player already played another matching non-attack action card this turn. -/
   | afterOtherNonAttackAction (supertype : Supertype)
+  /-- The announcing player has dealt positive arcane damage to any living card this turn. -/
+  | afterArcaneDamage
   /-- The announcing player has dealt positive arcane damage to an opposing hero this turn. -/
   | afterArcaneDamageToOpponent
   /-- The announcing player has completed a Fusion this turn. -/

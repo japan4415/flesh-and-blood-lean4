@@ -2441,9 +2441,12 @@ def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option 
   else none
 
 /-- Compile the selected prize into ordinary effects for its winning player. -/
-def wagerPrizeEffect (winner : PlayerId) : WagerPrize → Effect
+def wagerPrizeEffect (winner other : PlayerId) : WagerPrize → Effect
   | .tokens cards => .seqL (cards.map fun card => .prim (.createToken (.seated winner) card 1))
   | .draw => .prim (.draw (.seated winner) (.const 1))
+  | .drawAndOtherDiscards =>
+    .seqL [.prim (.draw (.seated winner) (.const 1)),
+      .prim (.discardChoice (.seated other) .any (.const 1))]
   | .loseLife amount => .prim (.loseLife (.seated winner) (.const amount))
   | .discard => .prim (.discardChoice (.seated winner) .any (.const 1))
 
@@ -4414,9 +4417,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let registered := chain.updateActiveLink fun current =>
         { current with pendingWagers := current.pendingWagers ++ [wager] }
       ({ s with combat := some registered }, [.wagered ctrl attack], [])
-  | .awardWager attack winner prize =>
+  | .awardWager attack winner other prize =>
     if s.turnOrder.contains winner && s.lifeOf winner > 0 then
-      (s, [.wagerWon winner attack], [.run ctrl src false [] [wagerPrizeEffect winner prize]])
+      (s, [.wagerWon winner attack], [.run ctrl src false [] [wagerPrizeEffect winner other prize]])
     else (s, [], [])
   | .sharpenControlled filter =>
     let effects := (permanentDestructionChoices s ctrl filter).map fun id =>
@@ -5977,7 +5980,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       obtain ⟨_, _, _⟩ := result
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
-  | awardWager _ _ _ =>
+  | awardWager _ _ _ _ =>
     unfold execPrim; dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | sharpenControlled _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -6845,7 +6848,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some result =>
       obtain ⟨_, _, _⟩ := result
       exact ⟨rfl, rfl, id⟩
-  | awardWager _ _ _ =>
+  | awardWager _ _ _ _ =>
     unfold execPrim; dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | sharpenControlled _ => exact ⟨rfl, rfl, id⟩
@@ -7339,6 +7342,16 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           duration := .nextActionPhase, timestamp := ⟨s.nextTimestamp⟩ }
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | none => s
+  | .nextEndPhase, _ =>
+    match scope, mod with
+    | .hero player, .addIntellect delta =>
+      let affected := evalPlayerRef s ctrl player
+      let effect : ContinuousEffect :=
+        { id := s.nextTimestamp, source := src, controller := ctrl
+          target := .nextHeroEndPhase affected (s.zone (.player affected .hero)), op := .addIntellect delta
+          duration := dur, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+    | _, _ => s
   | .untilStartOfNextTurn, _ =>
     match scope, mod with
     | .attacksTargetingHero player, .addPower amount =>
