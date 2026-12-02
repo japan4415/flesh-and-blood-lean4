@@ -51,6 +51,8 @@ structure ActivationPayment where
   owner : PlayerId
   /-- Whether paying for the ability requires destroying its source. -/
   destroySource : Bool
+  /-- Whether paying for the ability moves the source to the owner's deck bottom. -/
+  bottomSource : Bool := false
   /-- Whether a successful payment counts toward a per-turn limit. -/
   tracksTurnUsage : Bool
   /-- Grant timestamp and original ability index for an additional bow activation. -/

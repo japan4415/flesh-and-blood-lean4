@@ -672,9 +672,10 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
         · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
           cases h
           have fields := moveObj_turn_tournament_result hm
-          let graveyard := Zone.player payment.owner .graveyard
-          let destroyed := if moved.locate spent == some graveyard then [Event.destroyed payment.source] else []
-          let events := ruleMoveEvents s payment.source spent payment.origin graveyard ++ destroyed
+          let destination := Zone.player payment.owner (if payment.bottomSource then .deck else .graveyard)
+          let destroyed := if !payment.bottomSource && moved.locate spent == some destination then
+            [Event.destroyed payment.source] else []
+          let events := ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
           have queued := queueArenaDepartures_fields s moved events
           exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
 
