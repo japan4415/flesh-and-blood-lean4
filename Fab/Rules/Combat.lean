@@ -688,10 +688,16 @@ def canDefendFromArsenal (s : GameState) (p : PlayerId) : Bool :=
 def hasAmbush (s : GameState) (id : ObjId) : Bool :=
   (s.characteristics id).any (fun chars => !chars.abilitiesLost && chars.keywords.contains .ambush)
 
+/-- Check whether this card permits its own declaration as a defender from arsenal. -/
+def hasSelfArsenalDefense (s : GameState) (id : ObjId) : Bool :=
+  !(s.characteristics id).any (·.abilitiesLost) &&
+    (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .mayDefendSelfFromArsenal))
+
 /-- Candidate defenders from the hand, equipment slots, and permitted arsenal cards (CR 7.3.2). -/
 def defendCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   (s.zone (.player p .hand) ++ equipZoneIds s p ++ offHandDefenders s p) ++
-    ((s.zone (.player p .arsenal)).filter fun id => canDefendFromArsenal s p || hasAmbush s id)
+    ((s.zone (.player p .arsenal)).filter fun id =>
+      canDefendFromArsenal s p || hasAmbush s id || hasSelfArsenalDefense s id)
 
 /-- Check printed equipment restrictions on the defending step of this live attack. -/
 def linkForbidsEquipment (s : GameState) (link : ChainLink) : Bool :=

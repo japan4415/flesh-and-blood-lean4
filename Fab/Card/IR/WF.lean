@@ -64,7 +64,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .obj ref => ref.wfBool numSlots env
   | .paidAttack _ => false
   | .targetedWeaponAttacks | .nextTargetedWeaponAttack => decide (0 < numSlots)
-  | .nextCardPlayed _ => true
+  | .nextCardPlayed _ | .nextAttackCardFromArsenal _ => true
   | .nextAttacks _ count | .nextCardCosts _ count => decide (0 < count)
   | .nextAttack _ | .nextAttackWithCost _ => true
   | .allAttacks _ | .chainAttacks | .attackingCards _ _ | .liveAttacks _ _ | .allFaceUpArsenalAttacks _ => true
@@ -387,7 +387,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .allowAnyHeroSpecialization
   | .onlyActionDefenders _ | .capDefenderBasePowerByChainLinks | .minimumDefenderCostByChainLinks
   | .minimumAttackDefenderCostByEquipped _
-  | .allowAttackActionDefendFromArsenal | .mustBeAttackTarget => true
+  | .allowAttackActionDefendFromArsenal | .mayDefendSelfFromArsenal | .mustBeAttackTarget => true
   | .destroySelfToPreventDamage amount | .banishSelfToPreventDamage amount
   | .preventDamagePerEvent amount _ | .preventExactDamage amount =>
     decide (0 < amount)

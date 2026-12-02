@@ -1378,7 +1378,7 @@ private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameSt
     (h : HiddenEquiv p s1 s2) : defendCandidateIds s1 p = defendCandidateIds s2 p := by
   have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
-  unfold defendCandidateIds equipZoneIds offHandDefenders canDefendFromArsenal hasAmbush
+  unfold defendCandidateIds equipZoneIds offHandDefenders canDefendFromArsenal hasAmbush hasSelfArsenalDefense
   rw [h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]),
     h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl, h.visibleZones _ rfl,
     h.visibleZones (.player p .weapon) rfl, hface, h.activeEffects, hchars,

@@ -3344,8 +3344,9 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
         | .nextAttackBy player => player
         | _ => effect.controller
       let eligible := match effect.target with
-        | .nextAttackCard filter =>
-          paidPlay && !isProxy && !filter.isWeaponAttack && cardFaceMatches filter face
+        | .nextAttackCard filter fromArsenalOnly =>
+          paidPlay && !isProxy && !filter.isWeaponAttack && (!fromArsenalOnly || info.fromArsenal) &&
+            cardFaceMatches filter face
         | .nextAttack filter | .allAttacks filter =>
           (!filter.isWeaponAttack || isWeapon) && cardFaceMatches filter face
         | .allFaceUpArsenalAttacks filter =>
@@ -8302,6 +8303,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextCardPlayed filter, .nextPlayedCardSupertype _
         | .nextCardPlayed filter, .nextPlayedCardPowerFromBase
         | .nextCardPlayed filter, .setBasePower _ => .nextAttackCard filter
+        | .nextAttackCardFromArsenal filter, .addPower _ => .nextAttackCard filter true
         | .nextAttackWithCost kind, .addPower _
         | .nextAttackWithCost kind, .grantKeyword _ => .nextAttackWithCost kind
         | .nextAttack filter, .addPower _
