@@ -398,8 +398,69 @@ def SEA_249_R : CardDef := { WTR.draftCard SEA_249_R_meta [
       body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.item] }) } ]
   with status := .full }
 
+/-- Offer the available Watery Grave exchanges during the attack or defense trigger. -/
+def rewardWateryGrave (base : CardDef) (event : Trigger) (bonus : ContinuousMod) : CardDef :=
+  let watery : CardFilter := { keywords := [.wateryGrave] }
+  let reward := Effect.grant .self_ bonus .thisTurn
+  let discard := Effect.discardChosen .controller .any watery reward .nop
+  let destroy := Effect.destroyDeckTop .controller watery reward
+  let body : Effect := .ifThen (.zoneEmpty .controller .hand)
+    (.ifThen (.zoneEmpty .controller .deck) .nop (.may destroy .nop))
+    (.ifThen (.zoneEmpty .controller .deck) (.may discard .nop) (.chooseOneL [.nop, discard, destroy]))
+  WTR.draftCard base [.triggered event false none none { body }]
+
+/-- Washed Up Wave gets extra defense when the discarded or destroyed card has Watery Grave. -/
+def SEA_046 : CardDef := { rewardWateryGrave SEA_046_meta .onDefend (.addDefense (.const 2)) with status := .full }
+
+/-- Blood in the Water gets extra defense when the discarded or destroyed card has Watery Grave. -/
+def SEA_047_R : CardDef := { rewardWateryGrave SEA_047_R_meta .onDefend (.addDefense (.const 2)) with status := .full }
+
+/-- Angry Bones, red. -/
+def SEA_062_R : CardDef := { rewardWateryGrave SEA_062_R_meta .onAttack (.addPower (.const 1)) with status := .full }
+
+/-- Angry Bones, yellow. -/
+def SEA_063_Y : CardDef := { rewardWateryGrave SEA_063_Y_meta .onAttack (.addPower (.const 1)) with status := .full }
+
+/-- Angry Bones, blue. -/
+def SEA_064_B : CardDef := { rewardWateryGrave SEA_064_B_meta .onAttack (.addPower (.const 1)) with status := .full }
+
+/-- Burly Bones, red. -/
+def SEA_065_R : CardDef := { rewardWateryGrave SEA_065_R_meta .onAttack (.grantKeyword .overpower) with status := .full }
+
+/-- Burly Bones, yellow. -/
+def SEA_066_Y : CardDef := { rewardWateryGrave SEA_066_Y_meta .onAttack (.grantKeyword .overpower) with status := .full }
+
+/-- Burly Bones, blue. -/
+def SEA_067_B : CardDef := { rewardWateryGrave SEA_067_B_meta .onAttack (.grantKeyword .overpower) with status := .full }
+
+/-- Jittery Bones, red. -/
+def SEA_068_R : CardDef := { rewardWateryGrave SEA_068_R_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Jittery Bones, yellow. -/
+def SEA_069_Y : CardDef := { rewardWateryGrave SEA_069_Y_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Jittery Bones, blue. -/
+def SEA_070_B : CardDef := { rewardWateryGrave SEA_070_B_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Restless Bones, red. -/
+def SEA_071_R : CardDef := { rewardWateryGrave SEA_071_R_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Restless Bones, yellow. -/
+def SEA_072_Y : CardDef := { rewardWateryGrave SEA_072_Y_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Restless Bones, blue. -/
+def SEA_073_B : CardDef := { rewardWateryGrave SEA_073_B_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Head Stone can destroy itself at instant speed to destroy its controller's top deck card. -/
+def SEA_081 : CardDef := { WTR.draftCard SEA_081_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false { body := .destroyDeckTop .controller .any .nop }]
+  with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_046, SEA_047_R, SEA_081,
+  SEA_062_R, SEA_063_Y, SEA_064_B, SEA_065_R, SEA_066_Y, SEA_067_B,
+  SEA_068_R, SEA_069_Y, SEA_070_B, SEA_071_R, SEA_072_Y, SEA_073_B,
   SEA_249_R,
   SEA_056_B, SEA_057_B, SEA_058_B, SEA_183, SEA_186,
   SEA_180, SEA_241_R, SEA_242_Y, SEA_243_B,

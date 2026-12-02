@@ -371,6 +371,10 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | destroyThen object _ =>
       obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr (evalObjRef src object).toList s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
+    | destroyDeckTop player _ _ =>
+      let top := (s.zone (.player (evalPlayerRef s ctrl player) .deck)).take 1
+      obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr top s
+      exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | discardTopOfHand pref _ _ _ =>
       have h := discardManyObjs_ttr (evalPlayerRef s ctrl pref) ((s.zone (.player (evalPlayerRef s ctrl pref) .hand)).take 1) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

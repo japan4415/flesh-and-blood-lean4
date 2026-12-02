@@ -1158,6 +1158,8 @@ inductive Effect where
       (ifDestroyed otherwise : Effect)
   /-- Destroy the specified object and execute the reward only if it was destroyed. -/
   | destroyThen (object : ObjRef) (reward : Effect)
+  /-- Destroy the top card of a deck and apply the reward if the destroyed card matches. -/
+  | destroyDeckTop (player : PlayerRef) (filter : CardFilter) (reward : Effect)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
   | mayDestroyPermanentsToPay (player : PlayerRef) (filter : CardFilter) (count : Nat) (reward : Effect)
   /-- Settle the declared destruction payment, executing the reward on success. -/
@@ -1573,7 +1575,7 @@ def Effect.hasArcaneDamage : Effect → Bool
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
-  | .destroyThen _ reward =>
+  | .destroyThen _ reward | .destroyDeckTop _ _ reward =>
     reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>
