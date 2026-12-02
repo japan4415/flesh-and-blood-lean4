@@ -1107,6 +1107,19 @@ def DYN_094_B : CardDef :=
   { WTR.draftCard DYN_094_B_meta [.triggered (.onControlledWeaponHitMatching filter) false none none
     { body := .prim (.attackHitReward (.destroySourceAndDefendingEquipment none)) }] with status := .full }
 
+/-- Blessing of Aether is consumed by the next card even if that card deals no arcane damage. -/
+def blessingOfAether (base : CardDef) (amount : Int) : CardDef :=
+  blessing base (.grant (.player .controller) (.addToNextArcaneCard (.const amount) .any true) .thisTurn)
+
+/-- Blessing of Aether, red. -/
+def DYN_200_R : CardDef := { blessingOfAether DYN_200_R_meta 3 with status := .full }
+
+/-- Blessing of Aether, yellow. -/
+def DYN_201_Y : CardDef := { blessingOfAether DYN_201_Y_meta 2 with status := .full }
+
+/-- Blessing of Aether, blue. -/
+def DYN_202_B : CardDef := { blessingOfAether DYN_202_B_meta 1 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
@@ -1134,7 +1147,7 @@ def overrides : List CardDef := [
   DYN_079_R, DYN_080_Y, DYN_081_B, DYN_046, DYN_123_B,
   DYN_194_Y, DYN_206_R, DYN_207_Y, DYN_208_B,
   DYN_197_R, DYN_198_Y, DYN_199_B,
-  DYN_209_R, DYN_210_Y, DYN_211_B,
+  DYN_200_R, DYN_201_Y, DYN_202_B, DYN_209_R, DYN_210_Y, DYN_211_B,
   DYN_047_R, DYN_065, DYN_048_B, DYN_049_Y, DYN_050_R, DYN_051_Y, DYN_052_B, DYN_053_R, DYN_054_Y, DYN_055_B, DYN_062_R, DYN_063_Y, DYN_064_B,
   DYN_006, DYN_007_R, DYN_008_R, DYN_009_Y, DYN_010_R, DYN_011_Y, DYN_012_B,
   DYN_022_R, DYN_023_Y, DYN_024_B,

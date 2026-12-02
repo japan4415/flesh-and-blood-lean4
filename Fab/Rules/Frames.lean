@@ -3748,16 +3748,17 @@ def cardAnnouncedArcaneDamage (card : CardDef) (modeIdx : Option Nat) : Bool :=
     | .triggered .onPlay _ _ _ effect => effect.body.hasArcaneDamage
     | _ => false
 
-/-- Bind active arcane damage bonuses to a paid card, retaining them through resolution. -/
-def bindNextArcaneCard (effects : List ContinuousEffect) (p : PlayerId)
-    (source : ObjId) (face : CardFace) : List ContinuousEffect :=
-  effects.map fun effect =>
+/-- Apply each eligible next-card arcane bonus or consume it on a non-arcane play if required. -/
+def settleNextArcaneCardEffects (effects : List ContinuousEffect) (p : PlayerId)
+    (source : ObjId) (face : CardFace) (dealsArcane : Bool) : List ContinuousEffect :=
+  effects.filterMap fun effect =>
     match effect.target, effect.op with
-    | .player player, .addToNextArcaneCard amount filter =>
+    | .player player, .addToNextArcaneCard amount filter consumeWithoutArcane =>
       if effect.controller == p && player == p && !effect.waitsForNextTurn && cardFaceMatches filter face then
-        { effect with target := .obj source, op := .addArcaneDamageFromSource amount }
-      else effect
-    | _, _ => effect
+        if dealsArcane then some { effect with target := .obj source, op := .addArcaneDamageFromSource amount }
+        else if consumeWithoutArcane then none else some effect
+      else some effect
+    | _, _ => some effect
 
 /-- Whether this Go Again effect is consumed by the paid non-attack action. -/
 def ContinuousEffect.appliesNextNonAttackGoAgain (effect : ContinuousEffect) (p : PlayerId)
@@ -3923,9 +3924,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     | _ => some effect
     else remainingEffects
   let dealsArcane := card.any (cardAnnouncedArcaneDamage · modeIdx)
-  let remainingEffects := if dealsArcane then
-      (card.map fun played => bindNextArcaneCard remainingEffects p layerId
-        (announcedFace s layerId played.front)).getD remainingEffects
+  let remainingEffects := if isCard then
+      (card.map fun played => settleNextArcaneCardEffects remainingEffects p layerId
+        (announcedFace s layerId played.front) dealsArcane).getD remainingEffects
     else remainingEffects
   let remainingEffects := remainingEffects.filterMap fun effect =>
     if card.any (fun c => effect.appliesNextInstant p c.front) then
