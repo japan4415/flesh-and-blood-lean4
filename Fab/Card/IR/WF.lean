@@ -186,6 +186,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .finishTokenEntry _ _ _ _ _ => false
   | .declareCardCrank _ | .putCrankPermanent _ _ _ _ => false
   | .acquireBanishedItem _ => true
+  | .flickerAura _ _ selected => selected.isNone
   | .exposeArsenalDefenseReaction selected => selected.isNone
   | .lockEquipmentActivations target => target.wfBool numSlots env
   | .preventEquipmentDefense selected => selected.isNone
@@ -398,7 +399,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
-  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _
+  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardWithCounter _ _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount

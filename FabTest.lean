@@ -238,6 +238,7 @@ public import FabTest.RoundTheTableAbilitySimulations
 public import FabTest.LiveAttackConditionSimulations
 public import FabTest.TargetedCombatReactionSimulations
 public import FabTest.DaggerMarkRetrievalSimulations
+public import FabTest.HoloWardSimulations
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

@@ -1157,6 +1157,8 @@ inductive Prim where
       (pay : Option Bool := none)
   /-- The controller may take a matching face-up item from any banished zone. -/
   | acquireBanishedItem (filter : CardFilter)
+  /-- Optionally banish a controlled public aura and return its new card instance with a counter. -/
+  | flickerAura (filter : CardFilter) (counter : CounterKind) (selected : Option ObjId := none)
   /-- Turn a chosen face-down arsenal card face up and destroy it if it is a defense reaction. -/
   | exposeArsenalDefenseReaction (selected : Option ObjId := none)
   /-- Lock the target equipment's activations until the end of its controller's next turn. -/
@@ -1350,6 +1352,8 @@ inductive ContinuousMod where
   | addDefenseWhileDefending (delta : Int)
   /-- Ward has the current number of these counters as its value (CR 8.3.21). -/
   | wardByCounter (kind : CounterKind)
+  /-- A single Ward ability with a value that depends on whether a counter is present. -/
+  | wardWithCounter (kind : CounterKind) (present absent : Nat)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
   | addIntellect (delta : Int)
   /-- Change a hero's base intellect for the duration of the effect. -/
