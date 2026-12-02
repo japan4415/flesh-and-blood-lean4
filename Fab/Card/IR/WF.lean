@@ -71,6 +71,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .nextDefend _ => true
   | .allMatching p _ => p.wfBool numSlots
   | .allMatchingCards _ => true
+  | .allOwnedMatchingCards p _ => p.wfBool numSlots
   | .arenaObjectsOfType p _ => p.wfBool numSlots
   | .hero p | .player p => p.wfBool numSlots
   | .firstActionNextTurn p => p.wfBool numSlots
@@ -140,6 +141,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardHandPrefix _ => true
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroyArsenal p | .banishArsenal p | .concealBanished p => p.wfBool numSlots
+  | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .chooseBanishedToConceal choice selected =>
     choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
   | .concealChosenBanished _ _ => false

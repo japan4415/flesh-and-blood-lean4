@@ -331,6 +331,11 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .handCountEq count => (s.zone (.player ctrl .hand)).length == count
   | .attackAndNonAttackActionPlayedThisTurn =>
     s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.contains ctrl
+  | .attackAndOtherNonAttackActionPlayedThisTurn =>
+    s.attackActionCardsPlayedThisTurn.contains ctrl && s.nonAttackActionsThisTurn.count ctrl > 1
+  | .fewerCardsInArsenalThanAnOpponent =>
+    let own := (s.zone (.player ctrl .arsenal)).length
+    s.turnOrder.any fun p => p != ctrl && s.lifeOf p > 0 && own < (s.zone (.player p .arsenal)).length
   | .cardNamedPlayedThisTurn name => s.cardNamesPlayedThisTurn.contains (ctrl, name)
   | .playedOtherColorThisTurn color =>
     s.playedOtherColorThisTurn ctrl color src
@@ -4018,6 +4023,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .concealBanished pref =>
     let target := evalPlayerRef s ctrl pref
     (concealCards s (s.zone (.player target .banished)), [], [])
+  | .destroyControlledRunechants =>
+    let (s1, events) := destroyManyObjs s (controlledRunechants s ctrl)
+    (s1, events, [])
+  | .putTopIntoArsenal =>
+    let top := (s.zone (.player ctrl .deck)).take (if s.hasArsenalSpace ctrl then 1 else 0)
+    let (s1, events) := moveManyObjs s top (.player ctrl .arsenal) .top true
+    (s1, events, [])
   | .destroyArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
@@ -5150,6 +5162,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
     have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
     exact ⟨hw, ho, hperm, hc, hr⟩
+  | destroyControlledRunechants =>
+    exact destroyManyObjs_inv (controlledRunechants s ctrl) hwf hok
+  | putTopIntoArsenal =>
+    exact moveManyObjs_inv (.player ctrl .arsenal) .top true _ hwf hok
   | destroyArsenal pref =>
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | banishArsenal pref =>
@@ -5866,6 +5882,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | concealBanished pref =>
     obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+  | destroyControlledRunechants =>
+    have h := destroyManyObjs_ttr (controlledRunechants s ctrl) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
+  | putTopIntoArsenal =>
+    have h := moveManyObjs_ttr (.player ctrl .arsenal) .top true
+      ((s.zone (.player ctrl .deck)).take (if s.hasArsenalSpace ctrl then 1 else 0)) s
+    exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | destroyArsenal pref =>
     have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -6426,6 +6449,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           else .matchingCard controller filter
         | .allMatching player filter, _ => .matchingCard (evalPlayerRef s ctrl player) filter
         | .allMatchingCards filter, _ => .matchingAllCards filter
+        | .allOwnedMatchingCards owner filter, _ => .matchingOwnedCard (evalPlayerRef s ctrl owner) filter
         | .paidAttack id, _ => .obj id
         | .obj (.declared id), .addPower _
         | .obj (.declared id), .addDefense _
