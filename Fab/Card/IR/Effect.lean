@@ -664,8 +664,33 @@ inductive NameRestriction where
   | playUntilNextTurn
 deriving DecidableEq, Repr
 
+/-- Follow-up effects of revealing one deck-top card. -/
+inductive DeckTopRevealEffect where
+  /-- Reveal the controller's top card and give this attack a keyword on a match. -/
+  | grantAttackKeyword (filter : CardFilter) (keyword : KeywordInst)
+  /-- Reveal the top card and pitch it when it matches the filter (CR 8.5.44). -/
+  | pitchMatching (filter : CardFilter)
+  /-- Reveal a hero's deck top and reward a higher-powered source attack. -/
+  | compareAttackPower (p : PlayerRef) (bonus : Int) (attackPower : Option Nat := none)
+  /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
+  | grantDefenseOrBottom (filter : CardFilter) (amount : Nat)
+  /-- Reveal one card and move it to the bottom unless it matches `keep`. -/
+  | keepOrBottom (p : PlayerRef) (keep : CardFilter)
+  /-- Reveal a top card, leave a match on top, and put other revealed cards on the bottom. -/
+  | grantNextAttackKeywordOrBottom (filter : CardFilter) (keywordOnMatch : Option KeywordInst := none)
+  /-- Reveal the top card, moving a match into soul for life and otherwise putting it on the bottom. -/
+  | putInSoulOrBottom (filter : CardFilter) (life : Nat)
+  /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/
+  | damageAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter)
+  /-- Reveal the controller’s top card. If its power exceeds their damage dealt this turn,
+  create the specified token and draw a card. -/
+  | rewardDamageDealt (token : CardId)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
+  /-- Reveal one card from a deck and perform the specified follow-up. -/
+  | revealDeckTop (effect : DeckTopRevealEffect)
   /-- Name a card and prohibit its use according to the stated scope (CR 8.5.21). -/
   | restrictNamedCard (name : Option String := none) (scope : NameRestriction := .whileSourceInArena)
   /-- Name a card and remember the declaration for this attack until the combat chain closes. -/
@@ -682,6 +707,8 @@ inductive Prim where
   | copyHeroUntilNextTurn (target : ObjRef)
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
+  /-- Choose and tap the indicated hero or an Ally they control. -/
+  | tapHeroOrAlly (p : PlayerRef) (selected : Option ObjId := none)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
   | crowdRespond (audience : CrowdAudience) (response : CrowdResponse)
   /-- Increase every opposing hero's card and ability payments until this turn ends. -/
@@ -718,8 +745,8 @@ inductive Prim where
   | discardChoice (p : PlayerRef) (f : CardFilter) (n : NumExpr)
   /-- Discard every card in the affected player's hand. -/
   | discardHand (p : PlayerRef)
-  /-- Destroy every card in the affected player's arsenal (CR 8.5.5). -/
-  | destroyArsenal (p : PlayerRef)
+  /-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
+  | destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none)
   /-- The effect's controller chooses and destroys one card in the specified hero's arsenal. -/
   | destroyOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
@@ -746,6 +773,9 @@ inductive Prim where
   | concealBanished (p : PlayerRef)
   /-- Turn the exact source object of Watery Grave face-down if still in its owner's graveyard. -/
   | concealSourceInGraveyard
+  /-- Optionally turn a public graveyard card face down and reward a match with a token. -/
+  | concealGraveyardCard (p : PlayerRef) (filter : CardFilter) (token : CardId)
+      (selected : Option ObjId := none)
   /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
   | chooseBanishedToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
   /-- Turn the chosen cards face down and create any reward from their previous properties. -/
@@ -945,13 +975,6 @@ inductive Prim where
       (attackBonus : Option (Int × KeywordInst) := none)
   /-- Reveal the top card and put it into the player's arena if it matches. -/
   | revealTopToArenaIf (p : PlayerRef) (filter : CardFilter)
-  /-- Reveal the controller’s top card. If its power exceeds their damage dealt this turn,
-  create the specified token and draw a card. -/
-  | revealTopForDamageReward (token : CardId)
-  /-- Reveal the top card, moving a match into soul for life and otherwise putting it on the bottom. -/
-  | revealTopToSoulOrBottom (filter : CardFilter) (life : Nat)
-  /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/
-  | revealTopWithArcaneAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter)
   /-- Let the player reorder the indicated prefix of their deck. -/
   | orderDeckTop (p : PlayerRef) (count : Nat)
   /-- Apply the chosen top-to-bottom order to the current deck prefix. -/
@@ -1137,8 +1160,6 @@ inductive Prim where
       (faceDown : Bool := false)
   /-- Reveal a hero's top card after naming one, banishing a match and making a token. -/
   | banishNamedDeckTop (p : PlayerRef) (token : CardId) (chosen : Option String := none)
-  /-- Reveal the controller's top card and give this attack a keyword on a match. -/
-  | revealDeckTopForKeyword (filter : CardFilter) (keyword : KeywordInst)
   /-- Resolve the automatic Fragment ability for a defended attack (CR 8.3.43). -/
   | resolveFragment (defender : PlayerId)
   /-- Apply the automatic Decay ability to its source (CR 8.3.45). -/
@@ -1167,12 +1188,6 @@ inductive Prim where
   | preventEquipmentDefense (selected : Option ObjId := none)
   /-- Choose a private card for a printed arsenal or hand exchange (CR 8.5.15). -/
   | privateCardMove (mode : PrivateCardMove)
-  /-- Reveal the top card for a defense bonus, bottoming it when it misses the filter. -/
-  | revealDeckTopForDefense (filter : CardFilter) (amount : Nat)
-  /-- Reveal one card and move it to the bottom unless it matches `keep`. -/
-  | revealDeckTopOrBottom (p : PlayerRef) (keep : CardFilter)
-  /-- Reveal a top card, leave a match on top, and put other revealed cards on the bottom. -/
-  | revealDeckTopForNextAttack (filter : CardFilter) (keywordOnMatch : Option KeywordInst := none)
   /-- Finish payment of the selected Runechant as an additional play cost (CR 8.3.49). -/
   | payUsurp (rune : ObjId)
   /-- Turn the reserved payment face up and substitute an eligible attack on the active link (CR 7.0.4a). -/
@@ -1186,6 +1201,38 @@ inductive Prim where
   /-- Repeatedly banish the deck's top card and lose one life until a card meets the power threshold. -/
   | banishUntilPowerOrDefeat (minimum : Int)
 deriving DecidableEq, Repr
+
+namespace Prim
+
+@[inherit_doc DeckTopRevealEffect.grantAttackKeyword]
+abbrev revealDeckTopForKeyword (filter : CardFilter) (keyword : KeywordInst) : Prim :=
+  .revealDeckTop (.grantAttackKeyword filter keyword)
+
+@[inherit_doc DeckTopRevealEffect.grantDefenseOrBottom]
+abbrev revealDeckTopForDefense (filter : CardFilter) (amount : Nat) : Prim :=
+  .revealDeckTop (.grantDefenseOrBottom filter amount)
+
+@[inherit_doc DeckTopRevealEffect.keepOrBottom]
+abbrev revealDeckTopOrBottom (p : PlayerRef) (keep : CardFilter) : Prim :=
+  .revealDeckTop (.keepOrBottom p keep)
+
+@[inherit_doc DeckTopRevealEffect.grantNextAttackKeywordOrBottom]
+abbrev revealDeckTopForNextAttack (filter : CardFilter) (keyword : Option KeywordInst := none) : Prim :=
+  .revealDeckTop (.grantNextAttackKeywordOrBottom filter keyword)
+
+@[inherit_doc DeckTopRevealEffect.putInSoulOrBottom]
+abbrev revealTopToSoulOrBottom (filter : CardFilter) (life : Nat) : Prim :=
+  .revealDeckTop (.putInSoulOrBottom filter life)
+
+@[inherit_doc DeckTopRevealEffect.damageAndBanish]
+abbrev revealTopWithArcaneAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter) : Prim :=
+  .revealDeckTop (.damageAndBanish damageMatch amount banishMatch)
+
+@[inherit_doc DeckTopRevealEffect.rewardDamageDealt]
+abbrev revealTopForDamageReward (token : CardId) : Prim :=
+  .revealDeckTop (.rewardDamageDealt token)
+
+end Prim
 
 /-- Event pattern watched by a static replacement ability (CR 6.4). -/
 inductive ReplacementWatch where
@@ -1720,7 +1767,7 @@ mutual
 /-- Whether resolving this effect can deal arcane damage from its source. -/
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
-  | .prim (.dealArcaneDamageToOpponents _ _) | .prim (.revealTopWithArcaneAndBanish _ _ _)
+  | .prim (.dealArcaneDamageToOpponents _ _) | .prim (.revealDeckTop (.damageAndBanish _ _ _))
   | .prim (.banishGraveyardActionsForArcane _ _)
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _) => true

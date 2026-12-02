@@ -7,6 +7,7 @@ public import Fab.Rules.Objects
 public import Fab.Rules.Actions.Banish
 public import Fab.Rules.Actions.Discard
 public import Fab.Rules.Actions.Draw
+public import Fab.Rules.Actions.Pitch
 
 /-!
 # Effect IR 1-step interpreter and L4 invariants
@@ -1036,6 +1037,25 @@ private theorem untapOne_ttr (s : GameState) (player : PlayerId) (target : Optio
 def concealCards (s : GameState) (ids : List ObjId) : GameState :=
   ids.foldl (fun state id => updateSingleObject state id Object.conceal) s
 
+/-- The hero and the public Allies under that hero's control. -/
+def heroAndControlledAllies (s : GameState) (player : PlayerId) : List ObjId :=
+  (s.heroTargetObject? player).toList ++ permanentDestructionChoices s player { subtypes := [.ally] }
+
+/-- Tap permanent `id` (`tapped := true`) (CR 8.2). -/
+def tapObject (s : GameState) (id : ObjId) : GameState :=
+  updateSingleObject s id fun o => { o with tapped := true }
+
+/-- `tapObject` preserves `WF`, `OwnerOk`, `physIds` (I1), `config`, and `playRollback`. -/
+theorem tapObject_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (id : ObjId) :
+    (tapObject s id).WF ∧ (tapObject s id).OwnerOk ∧
+    (tapObject s id).physIds = s.physIds ∧
+    (tapObject s id).config = s.config ∧
+    (tapObject s id).playRollback = s.playRollback := by
+  unfold tapObject
+  have hm := updateSingleObject_meta s id (fun o => { o with tapped := true })
+  exact ⟨updateSingleObject_wf hwf id _, updateSingleObject_ownerOk hok id (fun _ => rfl),
+         updateSingleObject_physIds s id (fun _ => rfl), hm.1, hm.2⟩
+
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
   if s.locate source == some (.player owner .graveyard) then [source] else []
@@ -1083,6 +1103,35 @@ theorem moveObj_ttr_core {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos :
       · simp only [Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨rfl, rfl⟩ := h
         exact ⟨rfl, rfl, rfl⟩
+  · cases h
+
+/-- Helper: `pitchOne` preserves `turn`, `tournament`, and `result`. -/
+theorem pitchOne_ttr {s s1 : GameState} {p : PlayerId} {id id1 : ObjId} {es : List Event}
+    {origin : ZoneKind} (h : pitchOne s p id origin = some (s1, id1, es)) :
+    s1.turn = s.turn ∧ s1.tournament = s.tournament ∧ s1.result = s.result := by
+  unfold pitchOne at h
+  split at h
+  · cases ho : s.obj? id with
+    | none => rw [ho] at h; cases h
+    | some o =>
+      rw [ho] at h; dsimp only at h
+      cases hf : s.activeFace? o with
+      | none => rw [hf] at h; cases h
+      | some face =>
+        rw [hf] at h; dsimp only at h
+        cases hp : face.pitch with
+        | none => rw [hp] at h; cases h
+        | some v =>
+          rw [hp] at h; dsimp only at h
+          cases hm : moveObj s id (.player p .pitch) .top false with
+          | none => rw [hm] at h; cases h
+          | some res =>
+            obtain ⟨sm, idm⟩ := res
+            rw [hm] at h; dsimp only at h
+            simp only [Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, -, -⟩ := h
+            have hm' := moveObj_ttr_core hm
+            exact ⟨hm'.1, hm'.2.1, hm'.2.2⟩
   · cases h
 
 /-- Helper: `checkHeroDefeat` preserves `config` and `playRollback`. -/
@@ -3890,6 +3939,87 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 },
         declared, [])
     else (s, declared, [])
+  | .revealDeckTop effect =>
+    match effect with
+    | .grantAttackKeyword filter keyword =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let activeAttack := (s.combat.bind CombatChain.activeLink?).any (·.attack == some src)
+        let matching := (s.objectFace? id).any (cardFaceMatches filter)
+        let reward : List Frame := if activeAttack && matching then
+          [.run ctrl src false env [.grant .self_ (.grantKeyword keyword) .thisChainLink]] else []
+        (s, [.revealed ctrl id card.id], reward)
+    | .pitchMatching filter =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let revealed := Event.revealed ctrl id card.id
+        let eligible := (s.objectFace? id).any (cardFaceMatches filter) && canPitchCard s ctrl id .deck
+        match if eligible then pitchOne s ctrl id .deck else none with
+        | none => (s, [revealed], [])
+        | some (pitched, _, events) => (pitched, revealed :: events, [])
+    | .compareAttackPower pref bonus attackPower =>
+      let player := evalPlayerRef s ctrl pref
+      match revealedDeckTop s player with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let power := ((s.characteristics id).bind (·.power)).getD 0
+        let effects := if attackPower.any (fun attack => decide (Int.ofNat attack > power)) then
+          [Frame.run ctrl src false env [.grant .self_ (.addPower (.const bonus)) .thisChainLink]]
+        else []
+        (s, [.revealed player id card.id], effects)
+    | .grantDefenseOrBottom filter amount =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let effect : Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
+            .grant .self_ (.addDefense (.const amount)) .thisChainLink
+          else .prim (.putChosenDeckCardsOnBottom .controller [id])
+        (s, [.revealed ctrl id card.id], [.run ctrl src false env [effect]])
+    | .keepOrBottom pref keep =>
+      let owner := evalPlayerRef s ctrl pref
+      match revealedDeckTop s owner with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let follow := if (s.objectFace? id).any (cardFaceMatches keep) then [] else
+          [Frame.run ctrl src false env [.prim (.putChosenDeckCardsOnBottom (.seated owner) [id])]]
+        (s, [.revealed owner id card.id], follow)
+    | .grantNextAttackKeywordOrBottom filter keyword =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let effects := if (s.objectFace? id).any (cardFaceMatches filter) then
+            keyword.toList.map fun granted => Effect.grant (.nextAttack .any) (.grantKeyword granted) .thisTurn
+          else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
+        (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .putInSoulOrBottom filter life =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let effects : List Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
+          [.prim (.moveCard (.declared id) .soul .top false),
+           .prim (.gainLife .controller (.const (Int.ofNat life)))]
+          else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
+        (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .damageAndBanish damageMatch amount banishMatch =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let face := s.objectFace? id
+        let damage := if face.any (cardFaceMatches damageMatch) then
+            [.prim (.dealArcaneDamageToOpponents amount)] else []
+        let banish := if face.any (cardFaceMatches banishMatch) then
+            [.may (.prim (.banish (.declared id) false)) .nop] else []
+        (s, [.revealed ctrl id card.id], [.run ctrl src false env (damage ++ banish)])
+    | .rewardDamageDealt token =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let effects := if card.front.power.any (fun power => decide (Int.ofNat (s.damageDealtThisTurn ctrl) < power)) then
+          [.run ctrl src false env [.prim (.createToken .controller token 1), .prim (.draw .controller (.const 1))]]
+          else []
+        (s, [.revealed ctrl id card.id], effects)
   | .banishNamedDeckTop pref token none =>
     let choices := (knownCardNames s).map fun name =>
       Effect.prim (.banishNamedDeckTop pref token (some name))
@@ -3902,39 +4032,6 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward : List Frame := if matching.isEmpty then [] else
       [.run ctrl src false env [.prim (.createToken .controller token 1)]]
     (after, .namedCard ctrl name :: reveals ++ banished, reward)
-  | .revealDeckTopForKeyword filter keyword =>
-    match revealedDeckTop s ctrl with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let activeAttack := (s.combat.bind CombatChain.activeLink?).any (·.attack == some src)
-      let matching := (s.objectFace? id).any (cardFaceMatches filter)
-      let reward : List Frame := if activeAttack && matching then
-        [.run ctrl src false env [.grant .self_ (.grantKeyword keyword) .thisChainLink]] else []
-      (s, [.revealed ctrl id card.id], reward)
-  | .revealDeckTopForNextAttack filter keyword =>
-    match revealedDeckTop s ctrl with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let effects := if (s.objectFace? id).any (cardFaceMatches filter) then
-          keyword.toList.map fun granted => Effect.grant (.nextAttack .any) (.grantKeyword granted) .thisTurn
-        else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
-      (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
-  | .revealDeckTopForDefense filter amount =>
-    match revealedDeckTop s ctrl with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let effect : Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
-          .grant .self_ (.addDefense (.const amount)) .thisChainLink
-        else .prim (.putChosenDeckCardsOnBottom .controller [id])
-      (s, [.revealed ctrl id card.id], [.run ctrl src false env [effect]])
-  | .revealDeckTopOrBottom pref keep =>
-    let owner := evalPlayerRef s ctrl pref
-    match revealedDeckTop s owner with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let follow := if (s.objectFace? id).any (cardFaceMatches keep) then [] else
-        [Frame.run ctrl src false env [.prim (.putChosenDeckCardsOnBottom (.seated owner) [id])]]
-      (s, [.revealed owner id card.id], follow)
   | .permitBanishedAction ref =>
     match evalObjRef src ref with
     | some id =>
@@ -4710,6 +4807,34 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     (concealCards s (s.zone (.player target .banished)), [], [])
   | .concealSourceInGraveyard =>
     (concealCards s (wateryGraveObject s ctrl src), [], [])
+  | .concealGraveyardCard pref filter token selected =>
+    let player := evalPlayerRef s ctrl pref
+    let cards := s.faceUpGraveyardContents player
+    match selected with
+    | none =>
+      let choices := cards.map fun id => Effect.prim (.concealGraveyardCard (.seated player) filter token (some id))
+      (s, [], if choices.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: choices)])
+    | some id =>
+      if cards.contains id then
+        let reward := if (s.objectFace? id).any (cardFaceMatches filter) then
+          [Frame.run ctrl src false env [.prim (.createToken .controller token 1)]]
+        else []
+        (concealCards s [id], [], reward)
+      else (s, [], [])
+  | .tapHeroOrAlly pref selected =>
+    let player := evalPlayerRef s ctrl pref
+    let candidates := heroAndControlledAllies s player
+    match selected with
+    | none =>
+      let choices := candidates.map fun id => Effect.prim (.tapHeroOrAlly (.seated player) (some id))
+      match choices with
+      | [] => (s, [], [])
+      | [only] => (s, [], [.run ctrl src false env [only]])
+      | _ => (s, [], [.chooseModal ctrl src false env choices])
+    | some id =>
+      if candidates.contains id && (s.obj? id).any (!·.tapped) then
+        (tapObject s id, [.tapped player id], [])
+      else (s, [], [])
   | .destroyControlledRunechants =>
     let (s1, events) := destroyManyObjs s (controlledRunechants s ctrl)
     (s1, events, [])
@@ -4743,10 +4868,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let done := Effect.prim (.destroyItemsForDamage pref chosen true)
       let options := remaining.map fun id => Effect.prim (.destroyItemsForDamage pref (chosen ++ [id]))
       (s, [], [.chooseModal ctrl src false env (done :: options)])
-  | .destroyArsenal pref =>
+  | .destroyArsenal pref tokenPerCard =>
     let target := evalPlayerRef s ctrl pref
     let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
-    (s1, events, [])
+    let count := events.countP fun | .destroyed _ => true | _ => false
+    let reward := if count == 0 then [] else tokenPerCard.toList.map fun token =>
+      Frame.run ctrl src false env [.prim (.createToken .controller token count)]
+    (s1, events, reward)
   | .destroyOneArsenal pref filter =>
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
       (fun id => .prim (.destroy (.declared id))) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
@@ -5244,14 +5372,6 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let distinct := tokens.eraseDupsBy (fun first second => first.1 == second.1)
     let copies := distinct.map fun (_, id) => Effect.prim (.createToken (.seated target) id 1)
     (s, [], if copies.isEmpty then [] else [.run ctrl src false [] copies])
-  | .revealTopForDamageReward token =>
-    match revealedDeckTop s ctrl with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let effects := if card.front.power.any (fun power => decide (Int.ofNat (s.damageDealtThisTurn ctrl) < power)) then
-        [.run ctrl src false env [.prim (.createToken .controller token 1), .prim (.draw .controller (.const 1))]]
-        else []
-      (s, [.revealed ctrl id card.id], effects)
   | .revealTopToHandIf pref filter attackBonus =>
     let player := evalPlayerRef s ctrl pref
     let revealed := (revealedDeckTop s player).toList.map fun (id, card) => Event.revealed player id card.id
@@ -5269,25 +5389,6 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | none =>
       let (placed, events) := moveManyObjs s cards (.player player .permanent) .top false
       (placed, revealed ++ events, [])
-  | .revealTopToSoulOrBottom filter life =>
-    match revealedDeckTop s ctrl with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let effects : List Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
-        [.prim (.moveCard (.declared id) .soul .top false),
-         .prim (.gainLife .controller (.const (Int.ofNat life)))]
-        else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
-      (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
-  | .revealTopWithArcaneAndBanish damageMatch amount banishMatch =>
-    match revealedDeckTop s ctrl with
-    | none => (s, [], [])
-    | some (id, card) =>
-      let face := s.objectFace? id
-      let damage := if face.any (cardFaceMatches damageMatch) then
-          [.prim (.dealArcaneDamageToOpponents amount)] else []
-      let banish := if face.any (cardFaceMatches banishMatch) then
-          [.may (.prim (.banish (.declared id) false)) .nop] else []
-      (s, [.revealed ctrl id card.id], [.run ctrl src false env (damage ++ banish)])
   | .orderDeckTop pref count =>
     let player := evalPlayerRef s ctrl pref
     let deck := Zone.player player .deck
@@ -5630,7 +5731,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .weaponAttack | .allyAttack =>
     (s, [], [])
 
-set_option maxHeartbeats 400000 in
+set_option maxHeartbeats 500000 in
 /-- **L4** (bundled preservation for `execPrim`): every primitive preserves `WF`, `OwnerOk`,
 `physIds` (I1), `config`, and `playRollback`. -/
 theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : PlayerId)
@@ -5713,11 +5814,37 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some name =>
       exact banishManyObjs_inv ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) hwf hok
-  | revealDeckTopForKeyword _ _ | revealDeckTopForDefense _ _
-  | revealDeckTopForNextAttack _ _ | revealDeckTopOrBottom _ _ =>
-    unfold execPrim
-    dsimp only
-    split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | revealDeckTop effect =>
+    cases effect with
+    | pitchMatching filter =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · rename_i id card he
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · rename_i pitched newId events hPitch
+          split at hPitch
+          · exact ⟨pitchOne_wf hwf hPitch, pitchOne_ownerOk hwf hok hPitch,
+              pitchOne_physIds hwf hPitch, pitchOne_config_rollback hPitch⟩
+          · cases hPitch
+    | grantAttackKeyword _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | grantDefenseOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | compareAttackPower _ _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | grantNextAttackKeywordOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | keepOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | putInSoulOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | damageAndBanish _ _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | rewardDamageDealt _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permitBanishedAction _ =>
     unfold execPrim
     dsimp only
@@ -6254,6 +6381,29 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv (wateryGraveObject s ctrl src) hwf hok
     have hperm : (concealCards s (wateryGraveObject s ctrl src)).physIds.Perm s.physIds := by rw [hp]
     exact ⟨hw, ho, hperm, hc, hr⟩
+  | concealGraveyardCard _ _ _ selected =>
+    cases selected with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv [id] hwf hok
+        exact ⟨hw, ho, by rw [hp], hc, hr⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | tapHeroOrAlly _ selected =>
+    cases selected with
+    | none =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some id =>
+      unfold execPrim
+      dsimp only
+      split
+      · obtain ⟨hw, ho, hp, hc, hr⟩ := tapObject_inv hwf hok id
+        exact ⟨hw, ho, by rw [hp], hc, hr⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyControlledRunechants =>
     exact destroyManyObjs_inv (controlledRunechants s ctrl) hwf hok
   | putTopIntoArsenal =>
@@ -6267,7 +6417,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact destroyManyObjs_inv _ hwf hok
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | destroyArsenal pref =>
+  | destroyArsenal pref _ =>
     exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
@@ -6358,8 +6508,6 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact moveManyObjs_inv (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) hwf hok
-  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ | revealTopForDamageReward _ =>
-    unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | reorderDeckPrefix pref order =>
     unfold execPrim; dsimp only
     split
@@ -6660,11 +6808,36 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some name =>
       have h := banishManyObjs_ttr ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | revealDeckTopForKeyword _ _ | revealDeckTopForDefense _ _
-  | revealDeckTopForNextAttack _ _ | revealDeckTopOrBottom _ _ =>
-    unfold execPrim
-    dsimp only
-    split <;> exact ⟨rfl, rfl, id⟩
+  | revealDeckTop effect =>
+    cases effect with
+    | pitchMatching filter =>
+      unfold execPrim
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i pitched newId events hPitch
+          split at hPitch
+          · have h := pitchOne_ttr hPitch
+            exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
+          · cases hPitch
+    | grantAttackKeyword _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | grantDefenseOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | compareAttackPower _ _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | grantNextAttackKeywordOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | keepOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | putInSoulOrBottom _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | damageAndBanish _ _ _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
+    | rewardDamageDealt _ =>
+      unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | permitBanishedAction _ =>
     unfold execPrim
     dsimp only
@@ -7101,6 +7274,29 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | concealSourceInGraveyard =>
     obtain ⟨ht, htn, hr⟩ := concealCards_ttr (wateryGraveObject s ctrl src) s
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+  | concealGraveyardCard _ _ _ selected =>
+    cases selected with
+    | none => exact ⟨rfl, rfl, id⟩
+    | some card =>
+      unfold execPrim
+      dsimp only
+      split
+      · obtain ⟨ht, hm, hr⟩ := concealCards_ttr [card] s
+        exact ⟨ht, hm, fun empty => hr.symm.trans empty⟩
+      · exact ⟨rfl, rfl, id⟩
+  | tapHeroOrAlly _ selected =>
+    cases selected with
+    | none =>
+      unfold execPrim
+      dsimp only
+      split <;> exact ⟨rfl, rfl, id⟩
+    | some card =>
+      unfold execPrim
+      dsimp only
+      split
+      · unfold tapObject updateSingleObject
+        cases s.objects[card.n]? <;> exact ⟨rfl, rfl, id⟩
+      · exact ⟨rfl, rfl, id⟩
   | destroyControlledRunechants =>
     have h := destroyManyObjs_ttr (controlledRunechants s ctrl) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
@@ -7119,7 +7315,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · obtain ⟨turn, tournament, result⟩ := destroyManyObjs_ttr _ s
       exact ⟨turn, tournament, fun empty => result.symm.trans empty⟩
     · exact ⟨rfl, rfl, id⟩
-  | destroyArsenal pref =>
+  | destroyArsenal pref _ =>
     have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishArsenal pref =>
@@ -7177,8 +7373,6 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · have h := moveManyObjs_ttr (.player player .permanent) .top false (matchingRevealedDeckTop s player filter) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | revealTopWithArcaneAndBanish _ _ _ | revealTopToSoulOrBottom _ _ | revealTopForDamageReward _ =>
-    unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | banishTopForInstantIf pref filter =>
     let player := evalPlayerRef s ctrl pref
     let ids := (s.zone (.player player .deck)).take 1

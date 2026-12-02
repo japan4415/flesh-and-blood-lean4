@@ -56,10 +56,10 @@ def pitchEnergy (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
     let (resources, chi) := pitchYield s p id face.pitchAsset value
     pure (resources + chi)).getD 0
 
-/-- Pitch card `id` from the player's hand and credit its actual asset yield (CR 1.14.3, 3.14). -/
-def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) :
+/-- Pitch a card from the indicated zone and credit its actual asset yield (CR 1.14.3, 8.5.44). -/
+def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind := .hand) :
     Option (GameState × ObjId × List Event) :=
-  if id ∈ s.zone (.player p .hand) then
+  if id ∈ s.zone (.player p origin) then
     match s.obj? id with
     | none => none
     | some o =>
@@ -77,14 +77,14 @@ def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) :
             let pitchedFace := (s.objectFace? id).getD face
             let s2 := { s1.setPool p pool' with
               pitchedCardFacesThisTurn := (p, pitchedFace) :: s1.pitchedCardFacesThisTurn }
-            some (s2, id', [.moved id id' (.player p .hand) (.player p .pitch),
+            some (s2, id', [.moved id id' (.player p origin) (.player p .pitch),
                             .pitched p id' r c])
   else
     none
 
 /-- `pitchOne` preserves `WF`. -/
 theorem pitchOne_wf {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) (h : pitchOne s p id = some (s', id', es)) : s'.WF := by
+    (hwf : s.WF) {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) : s'.WF := by
   unfold pitchOne at h
   split at h
   · cases ho : s.obj? id with
@@ -110,7 +110,7 @@ theorem pitchOne_wf {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : Lis
 
 /-- `pitchOne` preserves the multiset of physical card identifiers (I1). -/
 theorem pitchOne_physIds {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) (h : pitchOne s p id = some (s', id', es)) : s'.physIds.Perm s.physIds := by
+    (hwf : s.WF) {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) : s'.physIds.Perm s.physIds := by
   unfold pitchOne at h
   split at h
   · cases ho : s.obj? id with
@@ -137,7 +137,7 @@ theorem pitchOne_physIds {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es 
 
 /-- `pitchOne` preserves `OwnerOk`. -/
 theorem pitchOne_ownerOk {s s' : GameState} {p : PlayerId} {id id' : ObjId} {es : List Event}
-    (hwf : s.WF) (hok : s.OwnerOk) (h : pitchOne s p id = some (s', id', es)) : s'.OwnerOk := by
+    (hwf : s.WF) (hok : s.OwnerOk) {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) : s'.OwnerOk := by
   unfold pitchOne at h
   split at h
   · cases ho : s.obj? id with
@@ -166,7 +166,7 @@ every other player's asset pool unchanged, I8 one step (CR 1.14.3, 2.8). -/
 theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
     {o : Object} {face : CardFace} {v : Nat} {es : List Event}
     (ho : s.obj? id = some o) (hf : s.activeFace? o = some face) (hp : face.pitch = some v)
-    (h : pitchOne s p id = some (s', id', es)) :
+    {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) :
     (s'.poolOf p).totalEnergy =
       (s.poolOf p).totalEnergy + (pitchYield s p id face.pitchAsset v).1 + (pitchYield s p id face.pitchAsset v).2 ∧
     (∀ q, q ≠ p → s'.poolOf q = s.poolOf q) := by
@@ -198,7 +198,7 @@ theorem pitchOne_adds_assets {s s' : GameState} {p : PlayerId} {id id' : ObjId}
 
 /-- `pitchOne` preserves `config` and `playRollback`. -/
 theorem pitchOne_config_rollback {s s' : GameState} {p : PlayerId} {id id' : ObjId}
-    {es : List Event} (h : pitchOne s p id = some (s', id', es)) :
+    {es : List Event} {origin : ZoneKind} (h : pitchOne s p id origin = some (s', id', es)) :
     s'.config = s.config ∧ s'.playRollback = s.playRollback := by
   unfold pitchOne at h
   split at h
@@ -232,9 +232,9 @@ theorem pitchOne_config_rollback {s s' : GameState} {p : PlayerId} {id id' : Obj
             · cases hm
   · cases h
 
-/-- Whether card `id` in player `p`'s hand has a printed pitch value and can be pitched (CR 1.14.3). -/
-def canPitchCard (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
-  if id ∈ s.zone (.player p .hand) then
+/-- Whether a card in the given zone can be pitched under current restrictions (CR 1.14.3, 8.5.44). -/
+def canPitchCard (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind := .hand) : Bool :=
+  if id ∈ s.zone (.player p origin) then
     match s.obj? id with
     | none => false
     | some o =>

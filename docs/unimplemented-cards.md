@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,488 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,475 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -866,17 +866,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_107_R` | SEA107 | Entangling Shot | `todo` |
 | `SEA_108_R` | SEA108 | Nettling Shot | `todo` |
 | `SEA_109_R` | SEA109 | Scouting Shot | `todo` |
-| `SEA_130_R` | SEA130 | Conqueror of the High Seas | `todo` |
 | `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
 | `SEA_132_B` | SEA132 | Tip the Barkeep | `todo` |
 | `SEA_133_B` | SEA133 | Sunken Treasure | `todo` |
 | `SEA_136_Y` | SEA136 | HMS Marlin | `todo` |
-| `SEA_138_R` | SEA138 | Pilfer the Wreck | `todo` |
-| `SEA_139_Y` | SEA139 | Pilfer the Wreck | `todo` |
-| `SEA_140_B` | SEA140 | Pilfer the Wreck | `todo` |
-| `SEA_141_R` | SEA141 | Saltwater Swell | `todo` |
-| `SEA_142_Y` | SEA142 | Saltwater Swell | `todo` |
-| `SEA_143_B` | SEA143 | Saltwater Swell | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
 | `SEA_145_B` | SEA145 | Portside Exchange | `todo` |
 | `SEA_146_B` | SEA146 | Sea Floor Salvage | `todo` |
@@ -904,9 +897,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_191_B` | SEA191 | Onyx Amulet | `todo` |
 | `SEA_193_B` | SEA193 | Pearl Amulet | `todo` |
 | `SEA_194_B` | SEA194 | Platinum Amulet | `todo` |
-| `SEA_198_R` | SEA198 | Crash Down the Gates | `todo` |
-| `SEA_199_Y` | SEA199 | Crash Down the Gates | `todo` |
-| `SEA_200_B` | SEA200 | Crash Down the Gates | `todo` |
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
 | `SEA_203_R` | SEA203 | Money or Your Life? | `todo` |
@@ -921,9 +911,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_223_R` | SEA223 | Rally the Coast Guard | `todo` |
 | `SEA_224_Y` | SEA224 | Rally the Coast Guard | `todo` |
 | `SEA_225_B` | SEA225 | Rally the Coast Guard | `todo` |
-| `SEA_235_R` | SEA235 | Walk the Plank | `todo` |
-| `SEA_236_Y` | SEA236 | Walk the Plank | `todo` |
-| `SEA_237_B` | SEA237 | Walk the Plank | `todo` |
 | `SEA_250_Y` | SEA250 | Bam Bam | `todo` |
 | `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
 | `SEA_252_R` | SEA252 | Preach Modesty | `todo` |
