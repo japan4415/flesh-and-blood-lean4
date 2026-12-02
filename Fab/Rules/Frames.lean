@@ -5974,6 +5974,14 @@ def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) :
   let chain := queued.combat.getD { step := .attack, links := [] }
   ({ queued with combat := some chain, pending := .combatStep .close layer :: rest }, cleared.2)
 
+/-- Run one effect step and record the rule events produced by that step. -/
+def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
+    (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
+  let ran := interpRunStep s ctrl src fromArsenal env todo rest
+  let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
+  (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), ran.2)
+
 /-- Advance a single automatic work frame on top of `s.pending` (non-recursive: design.md §6.1). -/
 def microStep (s : GameState) : Option (GameState × List Event) :=
   match s.pending with
@@ -6334,10 +6342,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let flush := if s.pendingTriggers.length < s1.pendingTriggers.length then [.flushTriggers] else []
     some ({ s1 with pending := if s1.result.isSome then [] else flush ++ rest }, [])
   | .run ctrl src fromArsenal env todo :: rest =>
-    let ran := interpRunStep s ctrl src fromArsenal env todo rest
-    let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-    some (queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw), ran.2)
+    some (runEffectWithTriggers s ctrl src fromArsenal env todo rest)
   | .optStep _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .optStep p (n + 1) :: rest =>

@@ -1133,7 +1133,21 @@ private theorem closeWithInvalidAttack_ttr {s : GameState} {deadline : Nat} (att
     (final.2.1.trans (projected.2.1.trans fields.2.1))
     (fun h => fields.2.2.symm.trans (projected.2.2.symm.trans (final.2.2.symm.trans h)))
 
-set_option maxHeartbeats 6500000 in
+private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : GameState}
+    (hb : TimeLimitBounded deadline s) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
+    (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
+    TimeLimitBounded deadline (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
+  let ran := interpRunStep s ctrl src fromArsenal env todo rest
+  let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
+  let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
+    (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
+  have hi := interpRunStep_ttr s ctrl src fromArsenal env todo rest
+  have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest)
+    (some s) (some (ctrl, src)) actionDraw
+  exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
+    (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
+
+set_option maxHeartbeats 8500000 in
 /-- **I14** (microStep preservation): every `microStep` preserves `TimeLimitBounded deadline`.
 In particular, `beginTurn` either terminates in `.draw .timeLimit` (when `k = 0`) or increments
 `turn` by 1 while decrementing `timeLimitTurnsLeft` by 1, preserving `turn + k ≤ deadline` (TRP 4). -/
@@ -1299,16 +1313,17 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     dsimp only at h
     generalize discardManyObjs s p ids = paid at h hinv
     rcases paid with ⟨paidState, events⟩
-    let discarded := events.reverse.findSome? fun
+    let marked := markRandomDiscards events
+    let discarded := marked.reverse.findSome? fun
       | .discarded _ id => paidState.objectFace? id
       | _ => none
-    let queued := queueRuleEventTriggers paidState events
+    let queued := queueRuleEventTriggers paidState marked
     have finished : finishPaidPlay queued p layerId fromArsenal modeIdx rest discarded
-          (discardEvents := events) = s' :=
+          (discardEvents := marked) = s' :=
       congrArg Prod.fst (Option.some.inj h)
     rw [← finished]
-    have observed := queueRuleEventTriggers_fields paidState events
-    have fields := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest discarded (discardEvents := events)
+    have observed := queueRuleEventTriggers_fields paidState marked
+    have fields := finishPaidPlay_ttr queued p layerId fromArsenal modeIdx rest discarded (discardEvents := marked)
     exact timeLimitBounded_of_eq hb (fields.1.trans (observed.1.trans hinv.1))
       (fields.2.1.trans (observed.2.1.trans hinv.2.1))
       (fun hr => hinv.2.2.symm.trans (observed.2.2.symm.trans (fields.2.2.symm.trans hr)))
@@ -1555,18 +1570,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
     exact timeLimitBounded_of_eq hb hg.1 hg.2.1 hg.2.2
   · -- run
     rename_i ctrl src fa env todo rest _
-    simp only [Option.some.injEq] at h
-    let ran := interpRunStep s ctrl src fa env todo rest
-    let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-    let queued := queueRuleEventTriggers ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
-    have hs' : s' = queued := congrArg Prod.fst h.symm
-    subst hs'
-    have hi := interpRunStep_ttr s ctrl src fa env todo rest
-    have hq := queueRuleEventTriggers_fields ran.1 ran.2 (resolvingActionOrActivation s rest)
-      (some s) (some (ctrl, src)) actionDraw
-    exact timeLimitBounded_of_eq (s' := queued) hb (hq.1.trans hi.1) (hq.2.1.trans hi.2.1)
-      (fun hr => hi.2.2 (hq.2.2.symm.trans hr))
+    have hs' : (runEffectWithTriggers s ctrl src fa env todo rest).1 = s' :=
+      congrArg Prod.fst (Option.some.inj h)
+    exact hs' ▸ runEffectWithTriggers_preserves_timeLimit hb ctrl src fa env todo rest
   · -- optStep 0
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     exact timeLimitBounded_of_eq hb rfl rfl id
