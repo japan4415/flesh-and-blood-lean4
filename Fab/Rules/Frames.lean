@@ -3965,6 +3965,8 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some (.controlledPermanentCountGe filter minimum) =>
     decide (minimum ≤ s.visibleControlledPermanentCount p filter)
   | some (.cardNamedPlayedThisTurn name) => s.cardNamesPlayedThisTurn.contains (p, name)
+  | some (.playedColorThisTurn color) => evalCondition s p source false (.playedColorThisTurn color)
+  | some .opposingTurn => evalCondition s p source false .opposingTurn
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some (.fusedThisTurn talent) => s.hasFusedThisTurn p talent
   | some .attackAndNonAttackActionPlayedThisTurn =>
@@ -4788,7 +4790,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
         [.chooseShuffleCards p remaining.length remaining [] false (some choice)]
     | some (.order _) =>
       [.run p ⟨0⟩ false [] [.prim (.putChosenDeckCardsOnBottom (.seated p) selected.reverse)]]
-    | some (.moveToBottom _) | none => []
+    | some (.moveToBottom _) | some (.moveUpToBottom _) | none => []
   let movedToBanished := events.filterMap fun
     | .moved _ id _ (.player owner .banished) => some (owner, id)
     | _ => none

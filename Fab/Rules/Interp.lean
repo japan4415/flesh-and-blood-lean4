@@ -4526,6 +4526,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, drawOnSelection := drawCount }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
+  | .cycleHandOnDeckBottom maximum =>
+    let hand := s.zone (.player ctrl .hand)
+    let choice : DeckSearchChoice :=
+      { destination := .player ctrl .deck, reveal := false, mayFail := true,
+        shuffleAfter := false, searchesDeck := false, moveFaceDown := true,
+        bottomSelection := some (.moveUpToBottom maximum), drawSource := some (ctrl, src) }
+    (s, [], if hand.isEmpty || maximum == 0 then [] else
+      [.chooseShuffleCards ctrl (min maximum hand.length) hand [] true (some choice)])
   | .putChosenDeckCardsOnBottom pref ids =>
     let deck := Zone.player (evalPlayerRef s ctrl pref) .deck
     if deck.Valid s.playerCount then
@@ -5485,7 +5493,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     simp only [execPrim]
     split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | putHandOnTop _ _ | orderDeckTop _ _ =>
+  | createDistinctTokenCopies _ _ _ | cycleHandOnDeckBottom _ | taxOpposingPaymentsThisTurn _
+  | putHandOnTop _ _ | orderDeckTop _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | preventAllDamageOnce _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
@@ -5920,7 +5929,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · have h := createTokens_ttr recipient token count s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     · exact ⟨rfl, rfl, id⟩
-  | privateCardMove _ => exact ⟨rfl, rfl, id⟩
+  | privateCardMove _ | cycleHandOnDeckBottom _ => exact ⟨rfl, rfl, id⟩
   | equipWeaponTokens token limit =>
     have h := createTokens_ttr ctrl token (equippedWeaponTokenCount s ctrl token limit) s 0 .weapon
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩

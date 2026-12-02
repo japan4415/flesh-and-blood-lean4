@@ -448,11 +448,52 @@ def UPR_222_Y : CardDef := { oasisRespite UPR_222_Y_meta 3 with status := .full 
 /-- Oasis Respite, blue. -/
 def UPR_223_B : CardDef := { oasisRespite UPR_223_B_meta 2 with status := .full }
 
+/-- Sash of Sandikai refunds one resource after the controller has played a red card. -/
+def UPR_085 : CardDef :=
+  { WTR.draftCard UPR_085_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.playedColorThisTurn .red)) false
+      { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Spellfire Cloak refunds one resource when sacrificed on another player’s turn. -/
+def UPR_167 : CardDef :=
+  { WTR.draftCard UPR_167_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some .opposingTurn) false
+      { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Rapid Reflex boosts a zero-cost attack action card on the active link. -/
+def rapidReflex (base : CardDef) (bonus : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .attackAction, filter := { maxCost := some 0 } }]
+    body := .grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink })
+
+/-- Rapid Reflex, red. -/
+def UPR_162_R : CardDef := { rapidReflex UPR_162_R_meta 3 with status := .full }
+
+/-- Rapid Reflex, yellow. -/
+def UPR_163_Y : CardDef := { rapidReflex UPR_163_Y_meta 2 with status := .full }
+
+/-- Rapid Reflex, blue. -/
+def UPR_164_B : CardDef := { rapidReflex UPR_164_B_meta 1 with status := .full }
+
+/-- Sift exchanges a selected number of hand cards with cards from the top of the deck. -/
+def sift (base : CardDef) (maximum : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.cycleHandOnDeckBottom maximum) })
+
+/-- Sift, red. -/
+def UPR_197_R : CardDef := { sift UPR_197_R_meta 4 with status := .full }
+
+/-- Sift, yellow. -/
+def UPR_198_Y : CardDef := { sift UPR_198_Y_meta 3 with status := .full }
+
+/-- Sift, blue. -/
+def UPR_199_B : CardDef := { sift UPR_199_B_meta 2 with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
   UPR_102,
   UPR_221_R, UPR_222_Y, UPR_223_B,
+  UPR_085, UPR_167, UPR_162_R, UPR_163_Y, UPR_164_B, UPR_197_R, UPR_198_Y, UPR_199_B,
   UPR_165,
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R,
