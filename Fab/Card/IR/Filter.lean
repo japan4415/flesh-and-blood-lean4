@@ -190,6 +190,8 @@ inductive TargetKind where
   | opposingHero
   /-- An attack action card on the combat chain or stack. -/
   | attackAction
+  /-- A public action card in the arena or a card-layer on the stack. -/
+  | actionCard
   /-- A weapon attack on the combat chain. -/
   | weaponAttack
   /-- The current attack regardless of whether it is made by a card, a weapon, or an ally. -/
@@ -434,6 +436,8 @@ inductive Condition where
   | fusedWith (talent : Talent)
   /-- A Fusion cost was paid for this card (CR 8.3.17d). -/
   | fusedForPlay
+  /-- The controller completed a Fusion this turn, optionally of a particular talent. -/
+  | fusedThisTurn (talent : Option Talent := none)
   /-- Last card discarded to pay for the source matches `f` (Bloodrush Bellow, Savage Feast). -/
   | lastDiscardedMatches (f : CardFilter)
   /-- Check the card successfully banished by the enclosing choice (CR 8.5.1). -/

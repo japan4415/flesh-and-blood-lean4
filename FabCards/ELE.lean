@@ -93,6 +93,20 @@ def ELE_161_Y : CardDef := { ELE_161_Y_meta with status := .full }
 /-- Blue Winter's Grasp. -/
 def ELE_162_B : CardDef := { ELE_162_B_meta with status := .full }
 
+/-- After a completed Fusion, Rejuvenate can also resolve at instant speed. -/
+def rejuvenate (base : CardDef) (life : Int) : CardDef :=
+  let card := WTR.draftCard base [] (some { body := .prim (.gainLife .controller (.const life)) })
+  { card with front := { card.front with instantTiming := some .afterFusion } }
+
+/-- Rejuvenate, red. -/
+def ELE_106_R : CardDef := { rejuvenate ELE_106_R_meta 3 with status := .full }
+
+/-- Rejuvenate, yellow. -/
+def ELE_107_Y : CardDef := { rejuvenate ELE_107_Y_meta 2 with status := .full }
+
+/-- Rejuvenate, blue. -/
+def ELE_108_B : CardDef := { rejuvenate ELE_108_B_meta 1 with status := .full }
+
 /-- Embodiment of Earth protects using non-attack actions until its controller's next action phase. -/
 def ELE_109 : CardDef :=
   let nonAttack : CardFilter := { types := [.action], excludeSubtypes := [.attack] }
@@ -752,6 +766,18 @@ def ELE_141_Y : CardDef := { sowTomorrow ELE_141_Y_meta 1 with status := .full }
 /-- Sow Tomorrow, blue. -/
 def ELE_142_B : CardDef := { sowTomorrow ELE_142_B_meta 2 with status := .full }
 
+/-- Each elemental amulet is destroyed as a cost after its corresponding Fusion this turn. -/
+def fusionAmulet (base : CardDef) (talent : Talent) (effect : EffectDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.fusedThisTurn (some talent))) false effect ]
+
+/-- Amulet of Earth boosts controlled attack action cards for the turn. -/
+def ELE_143_B : CardDef :=
+  let attacks := ModScope.allMatching .controller .attackAction
+  { fusionAmulet ELE_143_B_meta .earth { body := .seqL [
+      .grant attacks (.addPower (.const 1)) .thisTurn,
+      .grant attacks (.addDefense (.const 1)) .thisTurn ] } with status := .full }
+
 /-- Heart of Ice adds a resource to each opponent's card plays and activations this turn. -/
 def ELE_144 : CardDef := { WTR.draftCard ELE_144_meta [
     .activated .action true { actionPoints := 1, resources := 1 } [] none true {
@@ -762,6 +788,19 @@ def ELE_145 : CardDef := { WTR.draftCard ELE_145_meta [
     .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true {
       targets := [{ kind := .hero }]
       body := .prim (.createToken (.ownerOfSlot 0) ELE_111.id 1) } ] with status := .full }
+
+/-- Amulet of Ice makes its chosen hero pay resources or discard. -/
+def ELE_172_B : CardDef :=
+  { fusionAmulet ELE_172_B_meta .ice {
+      targets := [{ kind := .hero }],
+      body := .unlessPayResources (.ownerOfSlot 0) 2
+        (.prim (.discardChoice (.ownerOfSlot 0) .any (.const 1))) } with status := .full }
+
+/-- Amulet of Lightning grants Go Again to the chosen public action card. -/
+def ELE_201_B : CardDef :=
+  { fusionAmulet ELE_201_B_meta .lightning {
+      targets := [{ kind := .actionCard }],
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisTurn } with status := .full }
 
 /-- Offer the targeted hero a payment instead of discarding one of their cards. -/
 def wintersBite (base : CardDef) (cost : Nat) : CardDef :=
@@ -905,6 +944,7 @@ def ELE_232_B : CardDef := { MON.arcaneOnAttack ELE_232_B_meta 1 with status := 
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  ELE_106_R, ELE_107_Y, ELE_108_B, ELE_143_B, ELE_172_B, ELE_201_B,
   ELE_209_R, ELE_210_Y, ELE_211_B, ELE_216_R, ELE_217_Y, ELE_218_B,
   ELE_112_R, ELE_227_R, ELE_228_Y, ELE_229_B,
   ELE_144, ELE_145, ELE_195_R, ELE_196_Y, ELE_197_B, ELE_230_R, ELE_231_Y, ELE_232_B,
