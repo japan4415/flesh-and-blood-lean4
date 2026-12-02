@@ -849,6 +849,14 @@ inductive Prim where
   | prepareBanishedAttackAgainstTalent (filter : CardFilter) (talent : Talent) (power : Int)
   /-- Banish the top `n` cards of player `p`'s deck, optionally face-down (MON: Chane / Levia) (CR 3.3). -/
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
+  /-- Banish the controller's top card with permission to play it through their next turn. -/
+  | banishTopToPlayThroughNextTurn
+  /-- Shuffle the controller's matching owned cards on the combat chain into their deck. -/
+  | shuffleOwnedCardsOnChain (filter : CardFilter)
+  /-- Put every card from the controller's pitch zone on top of their deck in a private order. -/
+  | putPitchOnTop
+  /-- Shuffle the controller's hand and arsenal into their deck, then draw one per card moved. -/
+  | shuffleHandAndArsenalThenDraw
   /-- Banish the top cards of each living hero's deck in turn order (CR 1.9.2c, 8.5.9). -/
   | banishTopDeckForEachHero (count : Nat)
   /-- Each living hero who lost life this turn banishes one card from the indicated zone. -/

@@ -113,6 +113,7 @@ public import FabTest.EvrBowUsesSimulations
 public import FabTest.EvrSharedEffectSimulations
 public import FabTest.EvrNinjaSimulations
 public import FabTest.EvrChainCardSimulations
+public import FabTest.EvrComboPotionSimulations
 public import FabTest.HistoryPack1Catalog
 public import FabTest.RvdCatalog
 public import FabTest.RvdHitEffectSimulations

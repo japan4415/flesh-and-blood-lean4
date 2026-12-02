@@ -647,9 +647,55 @@ def EVR_145_Y : CardDef := { coalescenceMirage EVR_145_Y_meta with status := .fu
 /-- Coalescence Mirage, blue. -/
 def EVR_146_B : CardDef := { coalescenceMirage EVR_146_B_meta with status := .full }
 
+/-- Break Tide's Combo buffs its attack and grants play of the card it banishes on hit. -/
+def EVR_038_Y : CardDef :=
+  let combo := Condition.or_ (.prevChainLinkNamed "Rushing River") (.prevChainLinkNamed "Flood of Force")
+  { WTR.draftCard EVR_038_Y_meta [
+    .triggered .onHit false none (some combo) { body := .prim .banishTopToPlayThroughNextTurn } ]
+    (some { body := .ifThen combo (.seqL [
+      .grant .self_ (.addPower (.const 3)) .thisChainLink,
+      .grant .self_ (.grantKeyword .dominate) .thisChainLink ]) .nop })
+    with status := .full }
+
+/-- Winds of Eternity can return every owned Hundred Winds from the combat chain on a Combo hit. -/
+def EVR_040_B : CardDef :=
+  let combo := some (Condition.prevChainLinkNamed "Hundred Winds")
+  { WTR.draftCard EVR_040_B_meta [
+    .static_ combo .self_ (.addPower (.const 2)),
+    .triggered .onHit false none combo {
+      body := .prim (.shuffleOwnedCardsOnChain { nameIn := ["Hundred Winds"] }) } ]
+    with status := .full }
+
+/-- Choose Twin Twisters' power bonus or the hit effect when playing the card. -/
+def twinTwisters (base : CardDef) : CardDef :=
+  let next := Effect.grant (.nextAttack .any) (.addPower (.const 1)) .thisCombatChain
+  WTR.draftCard base [] (some { modes := [
+    { body := .grant .self_ (.grantTrigger .onHit none next) .thisChainLink },
+    { body := .grant .self_ (.addPower (.const 1)) .thisChainLink } ] })
+
+/-- Twin Twisters, red. -/
+def EVR_047_R : CardDef := { twinTwisters EVR_047_R_meta with status := .full }
+/-- Twin Twisters, yellow. -/
+def EVR_048_Y : CardDef := { twinTwisters EVR_048_Y_meta with status := .full }
+/-- Twin Twisters, blue. -/
+def EVR_049_B : CardDef := { twinTwisters EVR_049_B_meta with status := .full }
+
+/-- Potion of Déjà Vu puts all pitched cards on top of the deck in the chosen order. -/
+def EVR_185_B : CardDef :=
+  { WTR.draftCard EVR_185_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .prim .putPitchOnTop } ] with status := .full }
+
+/-- Potion of Luck shuffles hand and arsenal into the deck before the replacement draw. -/
+def EVR_187_B : CardDef :=
+  { WTR.draftCard EVR_187_B_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .prim .shuffleHandAndArsenalThenDraw } ] with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_038_Y, EVR_040_B, EVR_047_R, EVR_048_Y, EVR_049_B, EVR_185_B, EVR_187_B,
   EVR_002_R, EVR_039_Y, EVR_041_R, EVR_042_Y, EVR_043_B, EVR_144_R, EVR_145_Y, EVR_146_B,
   EVR_001, EVR_005_R, EVR_006_Y, EVR_007_B, EVR_022_B,
   EVR_073_R, EVR_074_Y, EVR_075_B, EVR_157_R, EVR_184_B,
