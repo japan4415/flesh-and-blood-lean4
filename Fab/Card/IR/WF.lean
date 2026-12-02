@@ -149,7 +149,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyArsenal p | .destroyOneArsenal p | .banishArsenal p | .banishOneArsenal p
   | .concealBanished p => p.wfBool numSlots
   | .destroyControlledRunechants | .putTopIntoArsenal => true
-  | .destroyAllArsenals => true
+  | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .chooseBanishedToConceal choice selected =>
     choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
   | .concealChosenBanished _ _ => false

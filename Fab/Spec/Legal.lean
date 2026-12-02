@@ -90,6 +90,8 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = payment.payer ∧ canAnswerEffectPayment s payment accept = true
   | .chooseModal ctrl _ _ _ modes chooser :: _, .player q, .pickMode idx =>
     q = chooser.getD ctrl ∧ idx < modes.length
+  | .chanceEffect _ _ _ _ outcomes :: _, .chance, .pickMode idx =>
+    idx < outcomes.length
   | .chanceDie6 .. :: _, .chance, .die6Roll roll =>
     1 ≤ roll ∧ roll ≤ 6
   | .chooseDieRerollStart tp _ _ _ :: _, .player q, .pickTriggerStart first =>

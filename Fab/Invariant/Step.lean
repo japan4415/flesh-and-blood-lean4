@@ -1209,6 +1209,11 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
+  · -- chanceEffect pickMode
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+    · cases h
   · -- chanceDie6 die6Roll
     split at h
     · dsimp only at h
@@ -2784,7 +2789,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | startPhaseWork _ | actionPhaseStart _ | playPayCost _ _ _ _ _ | payRandomDiscard _ _ _ _ _ | payRandomBanish _ _ _ _ _ _
     | resolveStack
     | finishResolve _ | combatStep _ _ | finishCombatClose | gameStateProcess | run _ _ _ _ _
-    | chanceDie6 _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
+    | chanceEffect _ _ _ _ _ | chanceDie6 _ _ _ _ | optStep _ _ | endPhaseStart _ | endPhaseArsenal _ | returnPitch _
     | arcaneDamage _ _ _ _ _ | payEffectResources _ | endTurnCleanup _ | endTurnFinish | flushTriggers =>
       cases actor with
       | player _ => cases kind <;> simp only [List.not_mem_nil, false_and]
@@ -3254,6 +3259,9 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           exact False.elim hlf
       | chance | clock | judge =>
         cases kind <;> exact False.elim hlf
+    | chanceEffect _ _ _ _ _ =>
+      cases actor <;> cases kind <;> try exact False.elim hlf
+      simp [hlf]
     | chanceDie6 _ _ _ _ =>
       cases actor <;> cases kind <;> simp at hlf ⊢
       exact hlf

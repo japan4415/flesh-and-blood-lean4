@@ -2126,6 +2126,11 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     · dsimp only at h
       simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
     · cases h
+  · -- chanceEffect pickMode
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact ⟨rfl, rfl, rfl⟩
+    · cases h
   · -- chanceDie6 die6Roll
     split at h
     · dsimp only at h
