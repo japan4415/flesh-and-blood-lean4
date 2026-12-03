@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **550 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **547 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -510,8 +510,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |
 | `PEN_062_R` | PEN062 | Ghost Protocol: Architect | `todo` |
-| `PEN_063_B` | PEN063 | Ghost Protocol: Mainframe | `todo` |
-| `PEN_065_R` | PEN065 | Speed Demon | `todo` |
 | `PEN_067_B` | PEN067 | Assembly Module | `todo` |
 | `PEN_083_R` | PEN083 | Tiger Trap | `todo` |
 | `PEN_084_R` | PEN084 | Rune Snare | `todo` |
@@ -586,7 +584,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_234_B` | OMN234 | Stun Star | `todo` |
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
-| `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |
 | `OMN_246_Y` | OMN246 | Induce Panic | `todo` |
 
 ## MPW

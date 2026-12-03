@@ -526,6 +526,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .lessLifeThanOpponentWithTalent talent =>
     s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&
       0 < s.lifeOf player && s.lifeOf ctrl < s.lifeOf player
+  | .sourceBoostBanishedThisTurn =>
+    s.boostBanishedThisTurn.any (fun (banished, _) => banished == src)
   | .sourceBanishedFromHandThisTurn =>
     (s.obj? src).any (·.banishedFromHandOnTurn == some s.turn)
   | .sourceAttackedOnThisChain =>
