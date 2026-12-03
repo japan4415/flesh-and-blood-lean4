@@ -991,9 +991,18 @@ def DTD_051_R : CardDef :=
 def DTD_052_R : CardDef :=
   { yellowChargeChainReward DTD_052_R_meta (.prim (.createToken .controller DTD_232.id 1)) with status := .full }
 
+/-- United We Stand creates the Unity reward for the defending hero's moniker in individual formats. -/
+def DTD_079_Y : CardDef :=
+  let rewards := [("Boltyn", DTD_232.id), ("Bravo", WTR.WTR_075.id), ("Briar", ELE.ELE_109.id),
+    ("Dorinthea", DTD_232.id), ("Lexi", ELE.ELE_110.id), ("Oldhim", DYN.DYN_246.id),
+    ("Prism", MON.MON_104.id), ("Shiyana", DTD_233.id)]
+  let body := Effect.seqL (rewards.map fun (hero, token) =>
+    .ifThen (.heroNamed hero) (.prim (.createToken .controller token 1)) .nop)
+  { WTR.defendTogether DTD_079_Y_meta [{ fromHand := true }] body with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_051_R, DTD_052_R, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
+  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
