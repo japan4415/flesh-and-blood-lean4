@@ -1979,6 +1979,7 @@ inductive ContinuousMod where
   | banishSelfToPreventDamage (amount : Nat)
   /-- Prevent this much damage per event to this permanent's controller while it remains in the arena. -/
   | preventDamagePerEvent (amount : Nat) (kind : Option DamageKind := none)
+      (combatOrStackOnly : Bool := false)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/
   | preventExactDamage (amount : Nat)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
