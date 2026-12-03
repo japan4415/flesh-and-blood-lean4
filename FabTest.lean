@@ -319,6 +319,7 @@ import FabTest.CogActivationCosts
 import FabTest.OptionalPermanentTap
 import FabTest.OmensHistoryAndSuspense
 import FabTest.HighSeasAttackAndActions
+import FabTest.SoulAndGraveyardEntryHistory
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

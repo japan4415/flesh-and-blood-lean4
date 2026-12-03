@@ -743,8 +743,15 @@ def DTD_109_R : CardDef :=
   { WTR.draftCard DTD_109_R_meta [
     .static_ (some .sourceBanishedFromHandThisTurn) .self_ .playableFromBanished ] with status := .full }
 
+/-- Beaming Blade gains power once a yellow card has entered the controller's soul this turn. -/
+def DTD_046 : CardDef :=
+  { WTR.draftCard DTD_046_meta [WTR.weaponAttackAbility 2,
+    .static_ (some (.colorEnteredSoulThisTurn .yellow)) .self_ (.addPower (.const 5)) ]
+    with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_046,
   DTD_105, DTD_109_R,
   DTD_088_R, DTD_089_Y, DTD_090_B, DTD_100_R, DTD_101_Y, DTD_102_B,
   DTD_172_R, DTD_173_Y, DTD_174_B, DTD_187_R, DTD_188_Y, DTD_189_B, DTD_190_R, DTD_191_Y, DTD_192_B,

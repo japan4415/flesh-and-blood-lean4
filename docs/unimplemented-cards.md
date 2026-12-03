@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **923 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **917 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -152,7 +152,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_010_Y` | DTD010 | Figment of Tenacity | `todo` |
 | `DTD_011_Y` | DTD011 | Figment of Triumph | `todo` |
 | `DTD_012_Y` | DTD012 | Figment of War | `todo` |
-| `DTD_046` | DTD046 | Beaming Blade | `todo` |
 | `DTD_047` | DTD047 | Soulbond Resolve | `todo` |
 | `DTD_051_R` | DTD051 | Beckoning Light | `todo` |
 | `DTD_052_R` | DTD052 | Spirit of War | `todo` |
@@ -469,7 +468,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_043` | SEA043 | Gravy Bones, Shipwrecked Looter | `todo` |
 | `SEA_044` | SEA044 | Gravy Bones | `todo` |
 | `SEA_045` | SEA045 | Compass of Sunken Depths | `todo` |
-| `SEA_080` | SEA080 | Dead Threads | `todo` |
 | `SEA_082` | SEA082 | Marlynn, Treasure Hunter | `todo` |
 | `SEA_083` | SEA083 | Marlynn | `todo` |
 | `SEA_093` | SEA093 | Goldfin Harpoon | `todo` |
@@ -744,7 +742,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_136` | PEN136 | Graven Gaslight | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
-| `PEN_153` | PEN153 | Mournful Casket | `todo` |
 | `PEN_155` | PEN155 | Scuttle Toes | `todo` |
 | `PEN_167` | PEN167 | Gloves of Azure Waves | `todo` |
 | `PEN_168` | PEN168 | Trench of Watery Depths | `todo` |
@@ -816,9 +813,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_178_Y` | PEN178 | Roaring Beam | `todo` |
 | `PEN_182_Y` | PEN182 | Blessing of Themis | `todo` |
-| `PEN_183_R` | PEN183 | Duty Bound Blitz | `todo` |
-| `PEN_184_Y` | PEN184 | Duty Bound Blitz | `todo` |
-| `PEN_185_B` | PEN185 | Duty Bound Blitz | `todo` |
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_193_Y` | PEN193 | Embalm | `todo` |

@@ -326,6 +326,10 @@ structure BoardSnapshot where
   cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
+  /-- Public colors of cards put into each hero's soul this turn. -/
+  colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Owners whose graveyard received an Ally card this turn. -/
+  alliesEnteredGraveyardThisTurn : List PlayerId := []
   /-- Players who have paid to play a card from banishment on this turn. -/
   playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
@@ -502,6 +506,10 @@ structure GameState where
   cardsEnteredBanishedThisTurn : List PlayerId := []
   /-- Players who have had a card put into their hero's Soul this turn. -/
   cardsEnteredSoulThisTurn : List PlayerId := []
+  /-- Public colors of cards put into each hero's soul this turn. -/
+  colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Owners whose graveyard received an Ally card this turn. -/
+  alliesEnteredGraveyardThisTurn : List PlayerId := []
   /-- Players who have paid to play a card from banishment on this turn. -/
   playedFromBanishmentThisTurn : List PlayerId := []
   /-- Players whose graveyard received an instant card this turn. -/
@@ -1078,6 +1086,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     completedContractsThisTurn := s.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
+    colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+    alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
     cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn
@@ -1159,6 +1169,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     completedContractsThisTurn := snap.completedContractsThisTurn
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
+    colorsEnteredSoulThisTurn := snap.colorsEnteredSoulThisTurn
+    alliesEnteredGraveyardThisTurn := snap.alliesEnteredGraveyardThisTurn
     playedFromBanishmentThisTurn := snap.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn
     cardEnteredGraveyardThisTurn := snap.cardEnteredGraveyardThisTurn
@@ -1738,6 +1750,7 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .playedFromBanished => s.playedCardFromBanished id
   | .attackEnteredOutsideHandOrArsenal => s.attackEnteredOutsideHandOrArsenal id
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains base.controller
+  | .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains base.controller
   | .and_ .sourceDefending .createdCardThisTurn =>
     s.isSourceDefending id && s.createdCardThisTurn base.controller
   | .createdCardThisTurn =>
@@ -1922,6 +1935,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
+    | .static_ (some .allyEnteredGraveyardThisTurn) .self_ (.addDefense (.const amount)) =>
+      some (.allyEnteredGraveyardThisTurn, .addDefense amount)
     | .static_ (some condition@(.and_ (.controlledPermanentCountGe _ _) (.controlledPermanentCountGe _ _)))
         .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)

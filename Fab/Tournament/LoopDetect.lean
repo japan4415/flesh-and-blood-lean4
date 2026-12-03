@@ -93,6 +93,10 @@ structure CanonicalBoard where
   pendingCount : Nat
   /-- Final game result (if ended). -/
   result : Option GameResult
+  /-- Colors that entered each player's soul this turn and can affect plays and attacks. -/
+  colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip)
+  /-- Graveyards that received an Ally and can affect defenses and activations. -/
+  alliesEnteredGraveyardThisTurn : List PlayerId
 deriving DecidableEq, Repr
 
 /-- Compute the `CanonicalBoard` projection of `GameState` `s` (TRP 4). -/
@@ -106,7 +110,9 @@ def canonicalBoard (s : GameState) : CanonicalBoard :=
     turnOrder := s.turnOrder
     combatStep := s.combat.map fun cc => (cc.step, cc.links.length)
     pendingCount := s.pending.length
-    result := s.result }
+    result := s.result
+    colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+    alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn }
 
 /-- Detect whether `cur` repeats any earlier canonical board state in `history` (**I19**) (TRP 4). -/
 def detectLoop (history : List GameState) (cur : GameState) : Bool :=

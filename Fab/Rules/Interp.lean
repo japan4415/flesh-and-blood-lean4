@@ -685,6 +685,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .cardEnteredBanishedThisTurn => s.cardsEnteredBanishedThisTurn.contains ctrl
   | .opposingBanishEntriesAtLeast minimum => s.opposingBanishEntriesAtLeast ctrl minimum
   | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
+  | .colorEnteredSoulThisTurn color => s.colorsEnteredSoulThisTurn.contains (ctrl, color)
+  | .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
   | .controlledAuraDestroyedThisTurn =>
     s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura

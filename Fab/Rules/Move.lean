@@ -119,6 +119,13 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         if o.kind.isCard then insertUnique player s.cardsEnteredSoulThisTurn
         else s.cardsEnteredSoulThisTurn
       | _ => s.cardsEnteredSoulThisTurn
+    let soulColors := match dst with
+      | .player player .soul =>
+        if o.kind.isCard && !faceDown then
+          ((s.characteristics id).bind (·.color)).map (fun color =>
+            insertUnique (player, color) s.colorsEnteredSoulThisTurn) |>.getD s.colorsEnteredSoulThisTurn
+        else s.colorsEnteredSoulThisTurn
+      | _ => s.colorsEnteredSoulThisTurn
     if src = dst ∨ ¬ dst.Valid s.playerCount then none
     else if Zone.crosses src dst then
       let id' : ObjId := ⟨s.nextId⟩
@@ -165,6 +172,12 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
         | _ => s.instantsEnteredGraveyardThisTurn
       let graveyardThisTurn := s.cardEnteredGraveyardThisTurn ||
         (o.kind.isCard && (match dst with | .player _ .graveyard => true | _ => false))
+      let alliesThisTurn := match dst with
+        | .player player .graveyard =>
+          if o.kind.isCard && !faceDown && (s.characteristics id).any (·.subtypes.contains .ally) then
+            insertUnique player s.alliesEnteredGraveyardThisTurn
+          else s.alliesEnteredGraveyardThisTurn
+        | _ => s.alliesEnteredGraveyardThisTurn
       let sixPowerThisTurn := match dst with
         | .player player .banished =>
           if publicDuringMove src o.faceDown faceDown && o.kind.isCard && !s.isSourceAttacking id &&
@@ -185,11 +198,13 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
                 cardsEnteredBanishedThisTurn := banishedThisTurn
                 banishedSixPowerThisTurn := sixPowerThisTurn
                 cardsEnteredSoulThisTurn := soulThisTurn
+                colorsEnteredSoulThisTurn := soulColors
+                alliesEnteredGraveyardThisTurn := alliesThisTurn
                 instantsEnteredGraveyardThisTurn := instantsThisTurn
                 cardEnteredGraveyardThisTurn := graveyardThisTurn }, id')
     else
       let s1 := (s.setZone src ((s.zone src).erase id)).setZone dst (pos.insert id (s.zone dst))
-      some ({ s1 with cardsEnteredSoulThisTurn := soulThisTurn }, id)
+      some ({ s1 with cardsEnteredSoulThisTurn := soulThisTurn, colorsEnteredSoulThisTurn := soulColors }, id)
   | _, _ => none
 
 /-- Whether the card replaces moving into its controller's graveyard with the bottom of the
@@ -311,6 +326,8 @@ def SameMeta (s s' : GameState) : Prop :=
       cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
       banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
       cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
+      colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+      alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
       instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
       cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } = s
 
@@ -331,6 +348,8 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
          cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
          banishedSixPowerThisTurn := s.banishedSixPowerThisTurn
          cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
+         colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+         alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
          instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
          cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } :
       GameState)) h2

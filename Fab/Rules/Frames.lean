@@ -752,6 +752,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           decide (minimum ≤ s.visibleControlledPermanentCount p filter)
         | .controlsExactlyRunechants count => (controlledRunechants s p).length == count
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
+        | .colorEnteredSoulThisTurn color => s.colorsEnteredSoulThisTurn.contains (p, color)
         | .banishedBloodDebtAtLeast count => decide (count ≤ bloodDebtCount s p)
         | .playedBloodDebtAtLeast count => decide (count ≤ s.bloodDebtCardsPlayedThisTurn.count p)
         | .discardedSixPowerThisTurn => s.discardedSixPowerThisTurn.contains p
@@ -4640,6 +4641,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .controllerSharpenedSword => s.hasSharpenedSword p
   | some .instantEnteredGraveyardThisTurn => s.instantsEnteredGraveyardThisTurn.contains p
   | some .cardEnteredGraveyardThisTurn => s.cardEnteredGraveyardThisTurn
+  | some .allyEnteredGraveyardThisTurn => s.alliesEnteredGraveyardThisTurn.contains p
   | some .drewCardThisTurn => s.drewCardThisTurn.contains p
   | some .defenseReactionPlayedOnLink => s.defenseReactionPlayedOnLink
   | some .activeDefenderInfected =>
@@ -7311,6 +7313,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       completedContractsThisTurn := []
       cardsEnteredBanishedThisTurn := []
       cardsEnteredSoulThisTurn := []
+      colorsEnteredSoulThisTurn := []
+      alliesEnteredGraveyardThisTurn := []
       playedFromBanishmentThisTurn := []
       instantsEnteredGraveyardThisTurn := []
       cardEnteredGraveyardThisTurn := false
