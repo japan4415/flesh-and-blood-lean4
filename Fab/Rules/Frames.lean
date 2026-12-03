@@ -2555,7 +2555,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.createToken .defendingHero token count counters) =>
     .prim (.createToken (.seated p) token count counters)
   | .prim (.discardChoice .defendingHero filter count) => .prim (.discardChoice (.seated p) filter count)
-  | .prim (.destroyArsenal .defendingHero token) => .prim (.destroyArsenal (.seated p) token)
+  | .prim (.destroyCards .defendingHero selection) => .prim (.destroyCards (.seated p) selection)
   | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
   | .prim (.tapHeroOrPermanent .defendingHero filter selected) =>

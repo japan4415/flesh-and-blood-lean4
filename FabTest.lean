@@ -310,6 +310,7 @@ import FabTest.CombinedEquipmentCosts
 import FabTest.PenCloakCounters
 import FabTest.HuntedBasePower
 import FabTest.HuntedCompendiumThresholds
+import FabTest.SuperSlamPowerThresholds
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

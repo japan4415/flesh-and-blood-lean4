@@ -310,6 +310,12 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
             else face.abilities }
     | _, _, _ => false
 
+/-- Choose which objects to destroy together for an effect. -/
+def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → List ObjId
+  | .arsenal _ => s.zone (.player p .arsenal)
+  | .deckTop count => (s.zone (.player p .deck)).take count
+  | .permanents filter => permanentDestructionChoices s p filter
+
 /-- The face-up permanents with a movable control zone that this hero may transfer. -/
 def transferablePermanents (s : GameState) (previous : PlayerId) (filter : CardFilter) : List ObjId :=
   (permanentDestructionChoices s previous filter).filter fun id =>
@@ -5717,12 +5723,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let done := Effect.prim (.destroyItemsForDamage pref chosen true)
       let options := remaining.map fun id => Effect.prim (.destroyItemsForDamage pref (chosen ++ [id]))
       (s, [], [.chooseModal ctrl src false env (done :: options)])
-  | .destroyArsenal pref tokenPerCard =>
+  | .destroyCards pref selection =>
     let target := evalPlayerRef s ctrl pref
-    let (s1, events) := destroyManyObjs s (s.zone (.player target .arsenal))
-    let count := events.countP fun | .destroyed _ => true | _ => false
-    let reward := if count == 0 then [] else tokenPerCard.toList.map fun token =>
-      Frame.run ctrl src false env [.prim (.createToken .controller token count)]
+    let (s1, events) := destroyManyObjs s (cardDestructionChoices s target selection)
+    let reward := match selection with
+      | .arsenal (some token) =>
+        let count := events.countP fun | .destroyed _ => true | _ => false
+        if count == 0 then [] else [.run ctrl src false env [.prim (.createToken .controller token count)]]
+      | _ => []
     (s1, events, reward)
   | .arsenalEffect .turnFaceUp =>
     let eligible (id : ObjId) :=
@@ -7505,8 +7513,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact destroyManyObjs_inv _ hwf hok
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | destroyArsenal pref _ =>
-    exact destroyManyObjs_inv (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
+  | destroyCards pref selection =>
+    exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) selection) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | returnArsenalToHand pref =>
@@ -8597,8 +8605,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · obtain ⟨turn, tournament, result⟩ := destroyManyObjs_ttr _ s
       exact ⟨turn, tournament, fun empty => result.symm.trans empty⟩
     · exact ⟨rfl, rfl, id⟩
-  | destroyArsenal pref _ =>
-    have h := destroyManyObjs_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
+  | destroyCards pref selection =>
+    have h := destroyManyObjs_ttr (cardDestructionChoices s (evalPlayerRef s ctrl pref) selection) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishArsenal pref =>
     have h := banishManyObjs_ttr ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s

@@ -502,6 +502,11 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
         else total
       | _, _ => total) (linkPowerBelowChainCount s link)
 
+/-- Live base power of this attack, falling back to its captured base power. -/
+def linkBasePower (s : GameState) (link : ChainLink) : Int :=
+  let live := (link.attackSource.or link.attack).bind s.characteristics
+  (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
+
 /-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/
 def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGoAgain : Bool) : Nat :=
   let basePow : Int :=
@@ -529,20 +534,23 @@ def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGo
     heroAttackPower s link + attackOriginPower s link + piercingPower s link +
     linkConditionalPowerBonuses s link powerGrantsGoAgain + linkGrantedInfectedPower s link +
     linkContinuousPower s link
-  let threshold := link.attack.map (fun id =>
-    if (s.characteristics id).any (·.powerLocked) then 0 else
-      thresholdPowerBonus (activeAttackPrintedAbilities s id ++ link.grantedAbilities) ordinary)
-  clampNonNeg (ordinary + permittedPowerDelta (allForbidden || ownOrReactionForbidden) (threshold.getD 0))
+  let applyBonus := permittedPowerDelta (allForbidden || ownOrReactionForbidden)
+  let power := link.attack.map fun id =>
+    if (s.characteristics id).any (·.powerLocked) then ordinary else
+      let abilities := activeAttackPrintedAbilities s id ++ link.grantedAbilities
+      let aboveBase := abilities.foldl (fun bonus ability =>
+        match ability with
+        | .static_ none .self_ (.addPowerAboveBase amount) => bonus + amount
+        | _ => bonus) 0
+      let current := if aboveBase != 0 && ordinary > linkBasePower s link then
+        ordinary + applyBonus aboveBase else ordinary
+      current + applyBonus (thresholdPowerBonus abilities current)
+  clampNonNeg (power.getD ordinary)
 
 /-- Whether a card still defending this attack has at least the specified power. -/
 def linkHasDefenderWithPowerAtLeast (s : GameState) (link : ChainLink) (power : Nat) : Bool :=
   link.defending.any fun id => (s.zone .combatChain).contains id &&
     (objEffectivePower s id).any (fun defender => decide (power ≤ clampNonNeg defender))
-
-/-- Live base power of this attack, falling back to its captured base power. -/
-def linkBasePower (s : GameState) (link : ChainLink) : Int :=
-  let live := (link.attackSource.or link.attack).bind s.characteristics
-  (live.map (·.basePower.getD 0)).getD (link.attackLki.power.getD 0)
 
 /-- Compare an attack power calculation with the live base power or the last known base power. -/
 def linkPowerAboveBase (s : GameState) (link : ChainLink) (power : Nat) : Bool :=

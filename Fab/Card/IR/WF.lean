@@ -166,7 +166,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardHandPrefix _ _ | .watchRandomDiscardsForReveal _ => true
   | .banishDiscardedThenRevealForDraw _ _ => false
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
-  | .destroyArsenal p _ | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
+  | .destroyCards p _ | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.addAim arrow) => arrow.isNone
@@ -439,7 +439,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .goAgainUnlessDefendedByEqualPower
-  | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _
+  | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
   | .addSupertype _ | .addPowerBelowChainCount _ _
   | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn => true
   | .grantTrigger _ cond body targets =>
