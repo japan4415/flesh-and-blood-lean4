@@ -195,6 +195,8 @@ inductive Trigger where
   | onLeaveCombatChain
   /-- When this enters the arena (CR 3.0.5). -/
   | onEnterArena
+  /-- Whenever an aura card leaves the controller's graveyard. -/
+  | onAuraLeavesGraveyard
   /-- A permanent matching the filter entered the arena under this source's controller. -/
   | onControlledPermanentEnters (filter : CardFilter)
   /-- The crowd cheers or boos this ability's controller. -/
@@ -2068,6 +2070,8 @@ inductive Effect where
   | onNextTalentFusionThisTurn (talent : Talent) (heroEffect : Effect)
   /-- When the controller next deals arcane damage to a hero this turn, give that hero one token per damage. -/
   | onNextHeroArcaneDamageCreate (token : CardId)
+  /-- Amp when a matching controlled aura leaves the arena during this turn. -/
+  | ampOnAuraDepartureThisTurn (filter : CardFilter) (amount : Nat)
   /-- Resolve once when the controller next plays a matching card from banishment this turn. -/
   | onNextBanishedCardThisTurn (filter : CardFilter) (body : Effect)
   /-- Discard the first card in a randomized hand, then execute the branch matching its face. -/
@@ -2080,7 +2084,7 @@ inductive Effect where
   | decompose (reward : Effect)
   /-- Choose and banish an eligible card, then branch on the face of the card that moved. -/
   | banishChosen (p : PlayerRef) (zone : ZoneRef) (optional : Bool) (classify : CardFilter)
-      (ifMatches otherwise : Effect) (eligible : CardFilter := .any)
+      (ifMatches otherwise : Effect) (eligible : CardFilter := .any) (excluded : Option ObjRef := none)
   /-- The chooser selects a matching permanent controlled by the specified player (CR 1.8.6, 8.5.4). -/
   | destroyPermanentChoice (player : PlayerRef) (filter : CardFilter) (optional : Bool)
       (ifDestroyed otherwise : Effect) (controller : Option PlayerRef := none)
@@ -2564,11 +2568,11 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     if index != slot then none else
     some (.ifThen (.heroInGame (.seated hero))
       ((yes.bindHeroTarget hero slot).getD yes) ((no.bindHeroTarget hero slot).getD no))
-  | .banishChosen player zone optional classify yes no eligible =>
+  | .banishChosen player zone optional classify yes no eligible excluded =>
     let matched := yes.bindHeroTarget hero slot
     let unmatched := no.bindHeroTarget hero slot
     if matched.isNone && unmatched.isNone then none
-    else some (.banishChosen player zone optional classify (matched.getD yes) (unmatched.getD no) eligible)
+    else some (.banishChosen player zone optional classify (matched.getD yes) (unmatched.getD no) eligible excluded)
   | .discardTopOfHand player filter yes no =>
     let matched := yes.bindHeroTarget hero slot
     let unmatched := no.bindHeroTarget hero slot
@@ -2687,7 +2691,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
-  | .banishChosen _ _ _ _ first second _ =>
+  | .banishChosen _ _ _ _ first second _ _ =>
     first.hasArcaneDamage || second.hasArcaneDamage
   | .bindRevealTopCount _ _ _ _ next | .bindBanishTopCount _ _ _ _ next _ | .bindNumber _ _ next
   | .bindRevealTopPitch _ _ next _ =>

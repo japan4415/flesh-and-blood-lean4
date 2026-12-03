@@ -30,7 +30,7 @@ mutual
 def effectSize : Effect → Nat
   | .nop => 1
   | .prim _ | .pitchGraveyardCard _ _ | .defendWithSourceEquipment _
-  | .installNextBoostBanishThisTurn _ | .onNextHeroArcaneDamageCreate _ => 1
+  | .installNextBoostBanishThisTurn _ | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ => 1
   | .seq es => 1 + effectListSize es
   | .ifThen _ t e => 1 + max (effectSize t) (effectSize e)
   | .may b d => 1 + effectSize b + effectSize d
@@ -43,7 +43,7 @@ def effectSize : Effect → Nat
   | .onContractCompletedThisTurn _ body | .onCombatClose body | .onHeroDamagedByAttackThisTurn body
   | .onPlayerEndPhase _ body | .onNextTalentFusionThisTurn _ body =>
     1 + effectSize body
-  | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n _ => 1 + max (effectSize m) (effectSize n)
+  | .discardTopOfHand _ _ m n | .discardChosen _ _ _ m n | .banishChosen _ _ _ _ m n _ _ => 1 + max (effectSize m) (effectSize n)
   | .destroyPermanentChoice _ _ _ t f _ | .finishDestroyPermanentChoice _ _ _ t f =>
     1 + max (effectSize t) (effectSize f)
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
@@ -88,7 +88,7 @@ def Effect.isPureAuto : Effect → Bool
   | .nop | .seq _ | .ifThen _ _ _ | .grant _ _ _ | .installNextBoostBanishThisTurn _ | .onBoostThisTurn _ | .onWeaponAttackThisTurn _ | .onAttackMarkedHeroThisTurn _ _
   | .onCombatClose _ | .onAttackHitThisTurn _ _ | .onNextActionCardThisTurn _ _ | .onNextInstantCardThisLink _ _ | .onNextBanishedCardThisTurn _ _
   | .onContractCompletedThisTurn _ _ | .onHeroDamagedByAttackThisTurn _ | .onPlayerEndPhase _ _
-  | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .custom _ _ => true
+  | .onNextTalentFusionThisTurn _ _ | .onNextHeroArcaneDamageCreate _ | .ampOnAuraDepartureThisTurn _ _ | .custom _ _ => true
   | _ => false
 
 /-- **I12b** (`interpRunStep` strict decrease on pure automatic combinators):
@@ -125,13 +125,13 @@ theorem interpRunStep_pure_decreases (s : GameState) (ctrl : PlayerId) (src : Ob
   | onCombatClose _ | onAttackHitThisTurn _ _ | installNextBoostBanishThisTurn _ | onBoostThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
   | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _
   | onContractCompletedThisTurn _ _ | onHeroDamagedByAttackThisTurn _ | onPlayerEndPhase _ _
-  | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | custom _ _ =>
+  | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | ampOnAuraDepartureThisTurn _ _ | custom _ _ =>
     refine ⟨_, [], more, rfl, rfl, ?_⟩
     simp [todoSize, effectSize] <;> omega
   | prim _ | pitchGraveyardCard _ _ | defendWithSourceEquipment _ | may _ _ | chooseOne _ _ | rollDie6 _ _ _
   | bindRevealTopCount _ _ _ _ _
   | bindBanishTopCount _ _ _ _ _ _ | bindNumber _ _ _ | bindRevealTopPitch _ _ _ _ | discardTopOfHand _ _ _ _ | discardChosen _ _ _ _ _
-  | banishChosen _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _
+  | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _
   | finishDestroyPermanentChoice _ _ _ _ _ | mayDestroyPermanentsToPay _ _ _ _ | destroyThen _ _ | destroyDeckTop _ _ _ _ | pitchTopOfHand _ _ _
   | payDestroyedPermanents _ _ _ _ _ | mayTapPermanent _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
     simp [Effect.isPureAuto] at hpure

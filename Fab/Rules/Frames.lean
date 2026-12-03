@@ -1647,10 +1647,10 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
     return .may granted otherwise
   | .mayTapPermanent filter reward =>
     (bindLivingCardTargets targets reward).map (.mayTapPermanent filter)
-  | .banishChosen player zone optional classify yes no eligible => do
+  | .banishChosen player zone optional classify yes no eligible excluded => do
     let ifBanished ← bindLivingCardTargets targets yes
     let otherwise ← bindLivingCardTargets targets no
-    return .banishChosen player zone optional classify ifBanished otherwise eligible
+    return .banishChosen player zone optional classify ifBanished otherwise eligible excluded
   | .seq effects => (bindLivingCardTargetsInList targets effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTargets targets body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
@@ -2404,9 +2404,17 @@ def controlledPermanentEntryTriggers (s : GameState) (entering : ObjId) : List (
           | other => other
         ({ trigger with effect }, once)
 
+/-- Preserve the identity of a departing card that must be excluded from its own resolution choice. -/
+def excludeDepartedBanishSource (new : ObjId) : Effect → Effect
+  | .banishChosen player zone optional classify yes no eligible (some .self_) =>
+    .banishChosen player zone optional classify yes no eligible (some (.declared new))
+  | .ifThen condition yes no =>
+    .ifThen condition (excludeDepartedBanishSource new yes) (excludeDepartedBanishSource new no)
+  | body => body
+
 /-- Use the departing object's public abilities immediately before it left (CR 6.6.5). -/
 def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger × Bool)
-  | .moved source _ origin destination =>
+  | .moved source next origin destination =>
     let active := match origin with
       | .player _ .soul => false
       | _ => origin.isArena
@@ -2419,10 +2427,11 @@ def leavingArenaTriggers (before : GameState) : Event → List (PendingTrigger �
         if chars.abilitiesLost then []
         else
           let abilities := ((before.objectFace? source).map (·.abilities)).getD []
-          matchingCardTriggers before source chars.controller false abilities fun trigger condition =>
+          let triggers := matchingCardTriggers before source chars.controller false abilities fun trigger condition =>
             ((leftArena && (trigger == .onLeaveArena || trigger == .onAttackOrLeaveArena)) ||
               (leftChain && trigger == .onLeaveCombatChain)) &&
               condition.all (evalCondition before chars.controller source false)
+          triggers.map fun (trigger, once) => ({ trigger with effect := excludeDepartedBanishSource next trigger.effect }, once)
       | none => []
     else []
   | _ => []
@@ -2796,6 +2805,41 @@ def tokenControlHistory (s : GameState) (events : List Event) : List (PlayerId �
       | _ => controlled
     | _ => controlled) s.tokensControlledThisTurn
 
+/-- Collect once per departing aura, including tokens that cease to exist without a zone move. -/
+def delayedAuraDepartureTriggers (before after : GameState) (events : List Event) :
+    List (PendingTrigger × Bool) :=
+  let watched := before.delayedTriggers.filter fun trigger => match trigger.watch with
+    | .arenaAuraDepartureThisTurn turn _ => turn == before.turn
+    | _ => false
+  if watched.isEmpty then [] else
+  let leftArena (zone : Zone) : Bool := zone.isArena && match zone with
+    | .player _ .soul => false
+    | _ => true
+  let sources := (events.filterMap fun
+    | .moved source _ origin destination =>
+      if leftArena origin && !destination.isArena then some source else none
+    | .destroyed source | .banished _ source _ _ =>
+      if (before.locate source).any leftArena && !(after.locate source).any leftArena then some source else none
+    | _ => none).eraseDups
+  sources.flatMap fun source =>
+    watched.filterMap fun trigger => do
+      let .arenaAuraDepartureThisTurn _ filter := trigger.watch | none
+      if !(before.characteristics source).any (·.controller == trigger.controller) ||
+          !matchesPublicCombatCard before { filter with subtypes := .aura :: filter.subtypes }
+            source (includeTokens := true) then none else
+      some ({
+        id := 0, source := trigger.source, controller := trigger.controller
+        sourceLki := trigger.sourceLki.getD (captureLki before trigger.source trigger.controller)
+        effect := trigger.effect : PendingTrigger }, false)
+
+/-- Collect functional abilities observing each Aura that actually leaves a graveyard. -/
+def graveyardAuraDepartureTriggers (before : GameState) : Event → List (PendingTrigger × Bool)
+  | .moved source _ (.player owner .graveyard) destination =>
+    if destination == .player owner .graveyard ||
+        !matchesPublicCombatCard before { subtypes := [.aura] } source then [] else
+    installedCardTriggers before owner (· == .onAuraLeavesGraveyard) (includeAttackingAuras := true)
+  | _ => []
+
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   let (names, copied) := firstDiseaseDestructionTriggers before after events
@@ -2803,10 +2847,12 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
   let creationTriggers := events.flatMap fun
     | .tokenCreated creator _ card => mentorArsenalTriggers after creator false (· == .onCreateToken card)
     | _ => []
-  let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++ (events.flatMap fun event =>
+  let queued := queueCardTriggers after (allyDeathTriggers before after ++ copied ++
+    delayedAuraDepartureTriggers before after events ++ (events.flatMap fun event =>
     leavingArenaTriggers before event ++ destructionEventTriggers before event ++
       controlledDestructionTriggers before after events event ++
-      graveyardEntryTriggers after event ++ wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++
+      graveyardEntryTriggers after event ++ graveyardAuraDepartureTriggers before event ++
+      wateryGraveTriggers before after event ++ emptiedCounterTriggers after event ++
       banishedEntryPowerTriggers before after event) ++ creationTriggers)
   { after with
     layerMeta := attackPowerChecksAfterDepartures before after events
@@ -3021,9 +3067,9 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .bindBanishTopCount player count filter bindVar next onlyIfMatched =>
     .bindBanishTopCount (if player == .defendingHero then .seated p else player) count filter bindVar
       (next.bindDefendingHero p) onlyIfMatched
-  | .banishChosen player zone optional classify yes no eligible =>
+  | .banishChosen player zone optional classify yes no eligible excluded =>
     let owner := if player == .defendingHero then PlayerRef.seated p else player
-    .banishChosen owner zone optional classify (yes.bindDefendingHero p) (no.bindDefendingHero p) eligible
+    .banishChosen owner zone optional classify (yes.bindDefendingHero p) (no.bindDefendingHero p) eligible excluded
   | .discardChosen chooser eligible classify yes no =>
     let chooser := if chooser == .defendingHero then PlayerRef.seated p else chooser
     .discardChosen chooser eligible classify (yes.bindDefendingHero p) (no.bindDefendingHero p)
@@ -3534,7 +3580,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
   let arcane := nextHeroArcaneDamageTriggers observed events source
   let observed := { observed with delayedTriggers := arcane.1 }
   let queued := queueCardTriggers (queueContractCompletions observed completions)
-    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++ (events.flatMap fun event =>
+    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++
+      delayedAuraDepartureTriggers prior s events ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
     | .crowdResponded player response =>
@@ -3650,7 +3697,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
       controlledDestructionTriggers prior s events event)).getD [] ++
-      standard ++ graveyardEntryTriggers s event ++ wateryGraveTriggers prior s event ++
+      standard ++ graveyardEntryTriggers s event ++ graveyardAuraDepartureTriggers prior event ++
+      wateryGraveTriggers prior s event ++
       banishedCardTriggers s events event ++ deckBanishTriggers s event ++
       banishedEntryPowerTriggers prior observed event ++
       (source.map (fun (_, origin) => sourceBanishTriggers prior observed origin event)).getD [] ++
@@ -7057,7 +7105,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             banishedWaiverAlternative := if mayWaive then gatedCost else none
             runeGated := mustGate
             runeGateAlternative := if canGate && !mustGate then gatedCost else none }
-        let s1 := { moved with layerMeta }
+        let announced := Event.moved id layerId srcZone .stack
+        let s1 := queueCardTriggers { moved with layerMeta } (graveyardAuraDepartureTriggers s announced)
         let effects := if fromArsenal || fromBanished then s1.activeEffects.map (·.followPlayedCard id layerId)
           else s1.activeEffects
         let target := if 0 < modes then none else cardAttackTarget? s1 p layerId none
@@ -7072,7 +7121,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                   layerMeta := layerMetaWithAttackTarget s1 p layerId target
                   pending := if 0 < modes then nextFrame :: rest'
                     else attackRecipientFrames s1 p layerId nextFrame rest' },
-              [.moved id layerId srcZone .stack] ++ (target.map (.targetedAttack layerId)).toList)
+              [announced] ++ (target.map (.targetedAttack layerId)).toList)
     else
       none
   | .priority p _ :: rest, .player q, .attackWeapon wid =>
@@ -8394,7 +8443,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
         | .attackHitThisTurn turn _
         | .heroDamagedByAttackThisTurn turn | .weaponAttackThisTurn turn | .attackMarkedHeroThisTurn turn _
         | .nextActionCardThisTurn turn _ | .nextBanishedCardThisTurn turn _ | .nextInstantCardThisLink turn _ _
-        | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _
+        | .nextTalentFusionThisTurn turn _ | .nextHeroArcaneDamageThisTurn turn _ | .arenaAuraDepartureThisTurn turn _
         | .randomDiscardForRevealThisTurn turn _ | .nextBoostBanishThisTurn turn _
         | .contractCompletedThisTurn turn _ | .firstDiseaseDestructionThisTurn turn => turn != s.turn
         | .actionCardThroughNextTurn hero created | .activatedAbilityThroughNextTurn hero created =>
