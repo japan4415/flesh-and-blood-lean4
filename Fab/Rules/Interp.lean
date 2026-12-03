@@ -566,6 +566,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .chainLinkAtLeast minimum =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.attack == some src && decide (minimum ≤ link.linkId.n)
+  | .playedAtChainLinkAtLeast minimum =>
+    (s.layerMeta.get? src.n).any fun info => decide (minimum ≤ info.paidChainLink)
   | .defendedFromHandThisLink =>
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (0 < cur.defendedFromHandCount)
@@ -1176,7 +1178,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
   | .allyAtCost (.declared id) _ =>
     if (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally) then [id]
     else []
-  | .allyAtCost _ _ => []
+  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -5936,6 +5938,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let done := Effect.prim (.destroyItemsForDamage pref chosen true)
       let options := remaining.map fun id => Effect.prim (.destroyItemsForDamage pref (chosen ++ [id]))
       (s, [], [.chooseModal ctrl src false env (done :: options)])
+  | .destroyCards pref .frozenArsenalOrPermanent =>
+    let target := evalPlayerRef s ctrl pref
+    let frozen := ((s.zone (.player target .arsenal)) ++ permanentDestructionChoices s target .any)
+      |>.filter s.isFrozen
+    let effects := frozen.map fun id => Effect.prim (.destroy (.declared id))
+    (s, [], if effects.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: effects)])
+  | .destroyCards pref (.weakenEquipment amount) =>
+    let effects := weakenEquipmentChoices s (evalPlayerRef s ctrl pref) amount
+    let frames := match effects with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env effects]
+    (s, [], frames)
   | .destroyCards pref selection =>
     let target := evalPlayerRef s ctrl pref
     let candidates := cardDestructionChoices s target selection
@@ -7880,7 +7895,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact destroyManyObjs_inv _ hwf hok
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyCards pref selection =>
-    exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) selection) hwf hok
+    cases selection with
+    | frozenArsenalOrPermanent | weakenEquipment _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | _ => exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) _) hwf hok
   | banishArsenal pref =>
     exact banishManyObjs_inv ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) hwf hok
   | returnArsenalToHand pref =>
@@ -9033,8 +9050,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨turn, tournament, fun empty => result.symm.trans empty⟩
     · exact ⟨rfl, rfl, id⟩
   | destroyCards pref selection =>
-    have h := destroyManyObjs_ttr (cardDestructionChoices s (evalPlayerRef s ctrl pref) selection) s
-    exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+    have preserved (choice : CardDestruction) :
+        let next := (destroyManyObjs s (cardDestructionChoices s (evalPlayerRef s ctrl pref) choice)).1
+        next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+      have h := destroyManyObjs_ttr (cardDestructionChoices s (evalPlayerRef s ctrl pref) choice) s
+      exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
+    cases selection with
+    | frozenArsenalOrPermanent | weakenEquipment _ => exact ⟨rfl, rfl, id⟩
+    | arsenal token => exact preserved (.arsenal token)
+    | deckTop count => exact preserved (.deckTop count)
+    | permanents filter => exact preserved (.permanents filter)
+    | allyAtCost target token => exact preserved (.allyAtCost target token)
   | banishArsenal pref =>
     have h := banishManyObjs_ttr ctrl false (s.zone (.player (evalPlayerRef s ctrl pref) .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
@@ -9350,6 +9376,9 @@ def modifyPendingAction (s : GameState) (ctrl : PlayerId) (src : ObjId)
       some (target, { info with
         attackGoAgainForbidden := true
         attackKeywords := info.attackKeywords.filter (· != .goAgain) })
+    | true, true, _, .grantTrigger trigger condition body targets =>
+      let ability := Ability.triggered trigger false none condition { body, targets }
+      some (target, { info with attackAbilities := info.attackAbilities ++ [ability] })
     | false, _, .thisTurn, .grantKeyword .goAgain =>
       if face.any (·.hasType .action) then
         some (target, { info with goAgain := layerCanGainGoAgain s target info.controller })
@@ -9502,7 +9531,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else link
       | _ => link
     let cc' := match scope, mod with
-      | .paidAttack id, .grantKeyword _ | .paidAttack id, .addPower _ | .paidAttack id, .cantGainGoAgain =>
+      | .paidAttack id, .grantKeyword _ | .paidAttack id, .addPower _ | .paidAttack id, .cantGainGoAgain
+      | .paidAttack id, .grantTrigger _ _ _ _ =>
         { cc with links := cc.links.map fun link => if link.attack == some id then modify link else link }
       | _, _ => cc.updateActiveLink modify
     { s with combat := some cc' }

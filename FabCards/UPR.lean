@@ -1033,6 +1033,16 @@ def UPR_189_Y : CardDef :=
   { WTR.draftCard UPR_189_Y_meta [.triggered (.onChainCloseDefendingPowerAtMost 2) false none none {
     body := .prim (.draw .controller (.const 1)) }] with status := .full }
 
+/-- Liquefy gives the selected attack equipment damage when the reaction was paid on link four or later. -/
+def UPR_087_R : CardDef :=
+  let reward := Effect.prim (.destroyCards .defendingHero (.weakenEquipment 1))
+  { WTR.draftCard UPR_087_R_meta [] (some {
+    targets := [{ kind := .attackOnChainOrQueue, filter := .attackAction }]
+    requiresValidObjectTarget := true
+    body := .ifThen (.playedAtChainLinkAtLeast 4)
+      (.grant (.obj (.slot 0)) (.grantTrigger .onHitHero none reward) .thisChainLink) .nop })
+    with status := .full }
+
 /-- Conduit of Frostburn gives the next played arcane card a trigger against frozen arsenal cards. -/
 def UPR_125 : CardDef :=
   { WTR.draftCard UPR_125_meta [
@@ -1063,7 +1073,7 @@ def UPR_190_Y : CardDef :=
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
-  UPR_004, UPR_013_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
+  UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,

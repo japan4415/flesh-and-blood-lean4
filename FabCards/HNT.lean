@@ -516,6 +516,12 @@ def draconicAttackReward (base : CardDef) (reward : Effect) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none {
     body := .ifThen (.sourceHasSupertype (.talent .draconic)) reward .nop }]
 
+/-- Art of the Dragon: Scale can weaken a hit hero's equipment when the attack is Draconic. -/
+def HNT_076_R : CardDef :=
+  let reward := Effect.prim (.destroyCards .defendingHero (.weakenEquipment 1))
+  { draconicAttackReward HNT_076_R_meta
+    (.grant .self_ (.grantTrigger .onHitHero none reward) .thisChainLink) with status := .full }
+
 /-- Art of the Dragon: Claw adds its destruction trigger to the attacking card. -/
 def HNT_074_R : CardDef :=
   { draconicAttackReward HNT_074_R_meta
@@ -1078,7 +1084,7 @@ def overrides : List CardDef := [
   HNT_153_R,
 
   HNT_053, HNT_020_R, HNT_021_Y, HNT_022_B, HNT_026_R, HNT_027_Y, HNT_028_B,
-  HNT_074_R, HNT_077_R, HNT_078_Y, HNT_079_B, HNT_164_R,
+  HNT_074_R, HNT_076_R, HNT_077_R, HNT_078_Y, HNT_079_B, HNT_164_R,
   HNT_202_R, HNT_203_Y, HNT_204_B, HNT_226_R,
   HNT_119_R, HNT_120_Y, HNT_121_B,
   HNT_023_R, HNT_024_Y, HNT_025_B,
