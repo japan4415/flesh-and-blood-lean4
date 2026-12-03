@@ -114,6 +114,8 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       match modes[idx]? with
       | some (.prim (.choosePermanentsToDestroy _ _ selected)) =>
         if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
+      | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id)))) =>
+        ("arcaneFirst", some id, "")
       | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)
@@ -149,16 +151,22 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | .chooseDieRerollStart .. :: _ => "rerollStart"
       | _ => "triggerStart"
     (action, none, toString p.n)
-  | .pickTrigger trigger hero equipment =>
-    let copyTarget := hero.bind fun player =>
-      if s.pendingTriggers.any (fun pending => pending.id == trigger && pending.effect.needsHeroObjectDeclaration) then do
-        let target ← s.heroTargetObject? player
-        let face ← s.objectFace? target
-        return (player, face.name)
-      else none
-    match copyTarget with
-    | some (player, name) => ("copyHeroTarget", none, toString player.n ++ " " ++ name)
-    | none => ("trigger", equipment, toString trigger ++ " " ++ ((hero.map (toString ∘ (·.n))).getD "-"))
+  | .pickTrigger trigger hero equipment secondTarget =>
+    if s.pendingTriggers.any (fun t => t.id == trigger && t.livingTarget.any (·.maxCount == some 2)) then
+      if equipment.isNone then ("triggerNoTarget", none, "")
+      else
+        let second := (secondTarget.bind s.objectFace?).map (·.name) |>.getD ""
+        ("triggerLivingTarget", equipment, second)
+    else
+      let copyTarget := hero.bind fun player =>
+        if s.pendingTriggers.any (fun pending => pending.id == trigger && pending.effect.needsHeroObjectDeclaration) then do
+          let target ← s.heroTargetObject? player
+          let face ← s.objectFace? target
+          return (player, face.name)
+        else none
+      match copyTarget with
+      | some (player, name) => ("copyHeroTarget", none, toString player.n ++ " " ++ name)
+      | none => ("trigger", equipment, toString trigger ++ " " ++ ((hero.map (toString ∘ (·.n))).getD "-"))
   | .pickTriggerGraveyardCard id => ("graveTarget", some id, "")
   | .pickReplacement choice =>
     match s.pending, choice with

@@ -1157,6 +1157,8 @@ inductive ArcaneDamageInstruction where
   | opponents (amount : Nat) (includeController : Bool := false)
   /-- Deal the amount to the declared hero and their selected Allies. -/
   | declaredHeroAndAllies (amount : Nat) (first : Option ArcaneDamageFirst := none)
+  /-- Deal the same amount simultaneously to the declared living objects. -/
+  | livingObjects (amount : Nat) (targets : List ObjId := []) (first : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Reward after the controller successfully chooses and removes counters from a permanent. -/

@@ -217,7 +217,7 @@ def legalFrameActions (s : GameState) : List Action :=
       [⟨.player p, .pickReplacement none⟩]
   | .chooseTriggerOrder p _ :: _ =>
     (s.pendingTriggers.filter fun t => t.controller == p).flatMap fun t =>
-      (t.targetChoices s).map fun target => ⟨.player p, .pickTrigger t.id target.1 target.2⟩
+      (t.targetDeclarations s).map fun (hero, first, second) => ⟨.player p, .pickTrigger t.id hero first second⟩
   | .chooseTriggerMode p _ trig :: _ =>
     (List.range trig.modes.length).map fun idx => ⟨.player (trig.modalBeneficiary.getD p), .pickMode idx⟩
   | .chooseTriggerGraveyard p _ _ _ candidates _ :: _ =>

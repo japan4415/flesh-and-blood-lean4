@@ -253,6 +253,8 @@ structure LayerInfo where
   triggerAura : Option (PlayerId × CardFilter × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/
   triggerLivingTarget : Option (ObjId × TargetSpec) := none
+  /-- Multiple living targets are checked independently at resolution. -/
+  triggerLivingTargets : Option (TargetSpec × List ObjId) := none
   /-- Independent instructions that still resolve after the living target is no longer legal. -/
   invalidLivingTargetEffect : Option Effect := none
   /-- Opposing hero target of a triggered layer, rechecked on resolution. -/

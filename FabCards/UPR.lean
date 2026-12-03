@@ -627,6 +627,14 @@ def UPR_008_R : CardDef :=
         body := .prim (.revealDeckTop (.banishFromHandOnMatch .defendingHero { color := some .red })) } ]
     with status := .full }
 
+/-- Azvolai can deal simultaneous arcane damage to up to two distinct living targets when it attacks. -/
+def UPR_009_R : CardDef :=
+  { invokeDragon UPR_009_R_meta [
+      .triggered .onAttack false none none {
+        targets := [{ kind := .livingCard false, minCount := 0, maxCount := some 2 }]
+        body := .prim (.arcaneDamageToMany (.livingObjects 1)) } ]
+    with status := .full }
+
 /-- Invoke Cromai, whose attack and arena departure share a single use per turn. -/
 def UPR_010_R : CardDef :=
   { invokeDragon UPR_010_R_meta [
@@ -1120,7 +1128,7 @@ def overrides : List CardDef :=
   UPR_155_R, UPR_156_Y, UPR_157_B,
   UPR_000_R, UPR_088_R, UPR_099_R,
   UPR_043, UPR_018_R, UPR_019_Y, UPR_020_B, UPR_024_R, UPR_025_Y, UPR_026_B, UPR_033_R, UPR_034_Y, UPR_035_B,
-  UPR_001, UPR_002, UPR_003, UPR_006_R, UPR_007_R, UPR_008_R, UPR_010_R, UPR_011_R, UPR_012_R,
+  UPR_001, UPR_002, UPR_003, UPR_006_R, UPR_007_R, UPR_008_R, UPR_009_R, UPR_010_R, UPR_011_R, UPR_012_R,
   UPR_014_R, UPR_015_R,
   UPR_016_R, UPR_017_R,
   UPR_036_R, UPR_037_Y, UPR_038_B, UPR_049_R, UPR_060_R, UPR_061_Y, UPR_062_B,
