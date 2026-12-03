@@ -429,9 +429,15 @@ def hasRequiredAttackTarget (s : GameState) (p : PlayerId) (card : CardDef) (mod
     !attackTargetEnabled s p card ||
       (s.combat.bind CombatChain.activeLink?).any (fun link => (matchingActiveAttack s link spec).isSome)
 
-/-- A printed play mode is available when its required attack target can be declared. -/
+/-- Check whether the required prior card color agrees with the public play history. -/
+def cardModeColorAllowed (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) (idx : Nat) : Bool :=
+  let condition := card.front.playEffect.bind (fun definition => definition.modes[idx]?.bind (·.otherPlayedColor))
+  condition.all fun (color, required) => s.playedOtherColorThisTurn p color id == required
+
+/-- A printed play mode is available when its declaration condition and required attack target are legal. -/
 def canPickCardMode (s : GameState) (p : PlayerId) (layerId : ObjId) (idx : Nat) : Bool :=
-  ((s.cardDefOf? layerId).map fun card => hasRequiredAttackTarget s p card (some idx)).getD true
+  (s.cardDefOf? layerId).all fun card =>
+    cardModeColorAllowed s p layerId card idx && hasRequiredAttackTarget s p card (some idx)
 
 /-- At least one printed mode must have its required attack target before the card can be played. -/
 def attackReactionCanTarget (s : GameState) (p : PlayerId) (card : CardDef) : Bool :=
@@ -616,7 +622,7 @@ def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
-  | .permanent _ | .anyPermanent | .anyAura | .equipmentItemOrWeapon => true
+  | .permanent _ | .anyPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -643,6 +649,11 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
   else if spec.kind == .equipmentItemOrWeapon then
     some ((equipmentItemOrWeaponChoices s).filter fun id =>
       matchesPublicCombatCard s spec.filter id (includeTokens := true))
+  else if spec.kind == .aura .controller then
+    (combatCardTargetCandidates s .anyAura).map fun candidates =>
+      (candidates.filter fun id =>
+        (s.characteristics id).any (·.controller == p) &&
+          matchesPublicCombatCard s spec.filter id (includeTokens := true)).eraseDups
   else if let .permanent holder := spec.kind then
     some (permanentDestructionChoices s (evalPlayerRef s p holder) spec.filter)
   else if let some candidates := combatCardTargetCandidates s spec.kind then
@@ -765,6 +776,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .afterArcaneDamageToOpponent => s.hasDealtArcaneDamage p true
         | .afterFusion => s.hasFusedThisTurn p
         | .afterCardEnteredSoul => s.cardsEnteredSoulThisTurn.contains p
+        | .controlsNamedArenaObject names => s.controlsNamedArenaObject p names
         | .afterHeroLifeLoss => !s.lifeLostThisTurn.isEmpty
         | .higherLifeThanEachOpponent =>
           s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p > s.lifeOf hero

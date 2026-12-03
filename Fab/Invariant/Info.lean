@@ -829,7 +829,8 @@ theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState
 theorem HiddenEquiv.canPickCardMode_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (player : PlayerId) (layerId : ObjId) (idx : Nat) :
     canPickCardMode s1 player layerId idx = canPickCardMode s2 player layerId idx := by
-  simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq]
+  simp only [canPickCardMode, (h.cardDef_face layerId).1, h.hasRequiredAttackTarget_eq,
+    cardModeColorAllowed, GameState.playedOtherColorThisTurn, h.cardColorsPlayedThisTurn]
 
 private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) (mode : Option MeldMode := none)

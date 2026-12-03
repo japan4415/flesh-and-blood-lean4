@@ -293,6 +293,7 @@ import FabTest.OpposingBanishedPlays
 import FabTest.MistveilHeroBanishment
 import FabTest.MistveilChiPayoffs
 import FabTest.MistveilSpectralAuras
+import FabTest.MistveilSacredArts
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

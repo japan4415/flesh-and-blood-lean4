@@ -98,6 +98,8 @@ inductive InstantTiming where
   | afterHeroLifeLoss
   /-- The announcing hero has more life than every other hero in the game. -/
   | higherLifeThanEachOpponent
+  /-- The announcing player controls an arena object with one of these names. -/
+  | controlsNamedArenaObject (names : List String)
 deriving DecidableEq, Repr
 
 /-- One face of a card (front face, back face of a double-faced card, or right half of a split
@@ -194,6 +196,9 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
     | .specialization _ => true
     | _ => false)) &&
   (!f.requiresContract || face.hasContract) &&
+  (!f.requiresWard || face.keywords.any (fun
+    | .ward _ | .wardVariable => true
+    | _ => false)) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
   (!f.goldObject || face.isGold) &&
   f.nameContains.all face.containsNameWords &&

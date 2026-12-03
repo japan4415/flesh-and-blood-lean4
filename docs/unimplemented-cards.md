@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,108 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,100 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -316,7 +316,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_004` | MST004 | Mask of Recurring Nightmares | `todo` |
 | `MST_005` | MST005 | Heirloom of Snake Hide | `todo` |
 | `MST_009_R` | MST009 | Siren's Call | `todo` |
-| `MST_010_B` | MST010 | Sacred Art: Undercurrent Desires | `todo` |
 | `MST_017_R` | MST017 | Intimate Inducement | `todo` |
 | `MST_018_Y` | MST018 | Intimate Inducement | `todo` |
 | `MST_019_B` | MST019 | Intimate Inducement | `todo` |
@@ -326,12 +325,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_028` | MST028 | Heirloom of Rabbit Hide | `todo` |
 | `MST_029` | MST029 | Truths Retold | `todo` |
 | `MST_030` | MST030 | Uphold Tradition | `todo` |
-| `MST_032_B` | MST032 | Sacred Art: Immortal Lunar Shrine | `todo` |
 | `MST_048` | MST048 | Twelve Petal Kāṣāya | `todo` |
 | `MST_049` | MST049 | Heirloom of Tiger Hide | `todo` |
 | `MST_051_R` | MST051 | Tooth and Claw | `todo` |
 | `MST_052_B` | MST052 | Shifting Winds of the Mystic Beast | `todo` |
-| `MST_053_B` | MST053 | Sacred Art: Jade Tiger Domain | `todo` |
 | `MST_066` | MST066 | Traverse the Universe | `todo` |
 | `MST_067` | MST067 | Aqua Seeing Shell | `todo` |
 | `MST_068` | MST068 | Koi Blessed Kimono | `todo` |
@@ -356,15 +353,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_130` | MST130 | Cosmo, Scroll of Ancestral Tapestry | `todo` |
 | `MST_131_R` | MST131 | 10,000 Year Reunion | `todo` |
 | `MST_133_Y` | MST133 | Restless Coalescence | `todo` |
-| `MST_134_R` | MST134 | Astral Etchings | `todo` |
-| `MST_135_Y` | MST135 | Astral Etchings | `todo` |
-| `MST_136_B` | MST136 | Astral Etchings | `todo` |
 | `MST_155_R` | MST155 | Vengeful Apparition | `todo` |
 | `MST_156_Y` | MST156 | Vengeful Apparition | `todo` |
 | `MST_157_B` | MST157 | Vengeful Apparition | `todo` |
-| `MST_159` | MST159 | Tiger Taming Khakkara | `todo` |
 | `MST_160` | MST160 | Mask of Wizened Whiskers | `todo` |
-| `MST_161_R` | MST161 | Chase the Tail | `todo` |
 | `MST_162_Y` | MST162 | Maul | `todo` |
 | `MST_163_B` | MST163 | Territorial Domain | `todo` |
 | `MST_190` | MST190 | Stonewall Gauntlet | `todo` |

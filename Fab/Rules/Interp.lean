@@ -5131,7 +5131,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .tokensPerDisease token amount => .prim (.createToken .controller token (amount * cured.length))
     let extra := if cured.isEmpty then [] else [.run ctrl src false [] [followUp]]
     (after, destroyed ++ cured, extra)
-  | .addCounterToControlledPermanent filter kind amount includeStack optional owner =>
+  | .addCounterToControlledPermanent filter kind amount includeStack optional owner every =>
     let player := evalPlayerRef s ctrl owner
     let zones := if includeStack then .stack :: activationArenaZones s else activationArenaZones s
     let candidates := (zones.flatMap s.zone).filter fun id =>
@@ -5143,8 +5143,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
               subtypes := chars.subtypes, keywords := chars.keywords, color := chars.color,
               cost := chars.cost, power := chars.power, defense := chars.defense }))
     let options := candidates.map fun id => Effect.prim (.addCounter (.declared id) kind (.const amount))
-    let choices := if options.isEmpty then [] else
-      [.chooseModal ctrl src false env (if optional then .nop :: options else options)]
+    let choices := if options.isEmpty then []
+      else if every then [.run ctrl src false env options]
+      else [.chooseModal ctrl src false env (if optional then .nop :: options else options)]
     (s, [], choices)
   | .galvanize reward =>
     let targets := galvanizeTargets s ctrl
@@ -6518,7 +6519,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let choice : DeckSearchChoice := {
         destination := .player player .banished, reveal := false, mayFail := true,
         shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl,
-        banishedActionPairDamage := some (src, amount) }
+        banishedActionPairDamage := if amount == 0 then none else some (src, amount) }
       if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 2 candidates [] false (some choice)]
     let frames : List Frame := match owner, opponents with
       | some player, _ => if opponents.contains player then selection player else []
@@ -6799,7 +6800,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | resolveFragment _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | addCounterToControlledPermanent _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
+  | addCounterToControlledPermanent _ _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | galvanize _ =>
     unfold execPrim
@@ -7968,7 +7969,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | resolveFragment _ =>
     exact ⟨rfl, rfl, id⟩
-  | addCounterToControlledPermanent _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
+  | addCounterToControlledPermanent _ _ _ _ _ _ _ | revealTopAndRecoverSameColorItem =>
     exact ⟨rfl, rfl, id⟩
   | galvanize _ =>
     unfold execPrim

@@ -1222,6 +1222,7 @@ inductive Prim where
   /-- Choose one matching permanent controlled by the specified hero and put counters on it. -/
   | addCounterToControlledPermanent (filter : CardFilter) (kind : CounterKind) (amount : Nat)
       (includeStack : Bool := false) (optional : Bool := false) (owner : PlayerRef := .controller)
+      (every : Bool := false)
   /-- Remove up to n counters of kind k from object o (CR 1.0.1b). -/
   | removeCounter (o : ObjRef) (k : CounterKind) (n : NumExpr)
   /-- Remove all counters of kind `k` from object `o` (Dawnblade). -/
@@ -1265,7 +1266,7 @@ inductive Prim where
   | banishChosenSoulCard (owner : PlayerRef) (mayDecline : Bool)
   /-- Choose a card from any graveyard during resolution and banish it face up. -/
   | banishChosenGraveyardCard
-  /-- Banish up to two cards from one opposing graveyard, rewarding a pair of different action types. -/
+  /-- Banish up to two cards from one opposing graveyard. A positive amount rewards a pair of different action types. -/
   | banishGraveyardActionsForArcane (amount : Nat) (owner : Option PlayerId := none)
   /-- Choose a face-up banished attack to play this turn, with a bonus against a hero of this talent. -/
   | prepareBanishedAttackAgainstTalent (filter : CardFilter) (talent : Talent) (power : Int)
@@ -2056,9 +2057,9 @@ mutual
 def Effect.hasArcaneDamage : Effect → Bool
   | .prim (.dealDamage .arcane _ _) | .prim (.dealArcaneDamageToPair _ _ _)
   | .prim (.dealArcaneDamageToOpponents _ _) | .prim (.revealDeckTop (.damageAndBanish _ _ _))
-  | .prim (.banishGraveyardActionsForArcane _ _)
   | .prim (.revealActionPairsForArcane _ _)
   | .prim (.dealDamageToLiving .arcane _ _ _) => true
+  | .prim (.banishGraveyardActionsForArcane amount _) => decide (0 < amount)
   | .seq effects | .chooseOne effects _ => effects.hasArcaneDamage
   | .ifThen _ first second | .may first second
   | .discardTopOfHand _ _ first second | .discardChosen _ _ _ first second
@@ -2092,6 +2093,8 @@ end
 /-- A single modal branch declaring its own play-time target slots and resolution body;
 modes are declared before targets, as on Pummel and Razor Reflex (CR 5.1.2a, 5.1.2c). -/
 structure ModeSpec where
+  /-- Require or forbid another play of this color before this mode can be declared. -/
+  otherPlayedColor : Option (ColorStrip × Bool) := none
   /-- Target slots specific to this mode. -/
   targets : List TargetSpec := []
   /-- Resolution effect body for this mode. -/

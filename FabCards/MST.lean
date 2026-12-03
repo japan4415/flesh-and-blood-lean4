@@ -810,10 +810,72 @@ def MST_153_Y : CardDef :=
 def MST_154_B : CardDef :=
   { WTR.draftCard MST_154_B_meta [] (some { body := createSolitarySpectralShield 1 }) with status := .full }
 
+/-- Choose one Sacred Art mode, or all three in printed order after playing another blue card. -/
+def sacredArt (base : CardDef) (first second : Effect) : CardDef :=
+  let transcend := Effect.prim .transcendSelf
+  let single (body : Effect) : ModeSpec := { otherPlayedColor := some (.blue, false), body }
+  WTR.draftCard base [] (some { modes := [
+    single first, single second, single transcend,
+    { otherPlayedColor := some (.blue, true), body := .seqL [first, second, transcend] } ] })
+
+/-- Sacred Art: Undercurrent Desires creates both ephemerals and can banish from one opponent's graveyard. -/
+def MST_010_B : CardDef :=
+  let ephemeral := Effect.seqL [
+    .prim (.createCard .controller MST_024.id (.const 1) .hand),
+    .prim (.createCard .controller MST_023.id (.const 1) .hand) ]
+  { sacredArt MST_010_B_meta ephemeral (.prim (.banishGraveyardActionsForArcane 0)) with status := .full }
+
+/-- Sacred Art: Immortal Lunar Shrine also counts Spectral Shields created by its first mode. -/
+def MST_032_B : CardDef :=
+  let create := Effect.prim (.createToken .controller MON.MON_104.id 2)
+  let counters := Effect.prim (.addCounterToControlledPermanent { subtypes := [.aura], requiresWard := true }
+    .plusOnePower 1 (includeStack := true) (every := true))
+  { sacredArt MST_032_B_meta create counters with status := .full }
+
+/-- Sacred Art: Jade Tiger Domain creates and strengthens Crouching Tigers. -/
+def MST_053_B : CardDef :=
+  let boost := Effect.grant (.allMatching .controller { nameIn := ["Crouching Tiger"] }) (.addPower (.const 1)) .thisTurn
+  { sacredArt MST_053_B_meta (DYN.createTiger 2 .hand) boost with status := .full }
+
+/-- Target a controlled aura with Ward and grant instant timing while a Spectral Shield is controlled. -/
+def astralEtchings (base : CardDef) (count : Nat) : CardDef :=
+  let card := WTR.draftCard base [] (some {
+    targets := [{ kind := .aura .controller, filter := { requiresWard := true } }]
+    requiresValidObjectTarget := true
+    body := .prim (.addCounter (.slot 0) .plusOnePower (.const (Int.ofNat count))) })
+  { card with front := { card.front with instantTiming := some (.controlsNamedArenaObject ["Spectral Shield"]) } }
+
+/-- Astral Etchings, red. -/
+def MST_134_R : CardDef := { astralEtchings MST_134_R_meta 3 with status := .full }
+
+/-- Astral Etchings, yellow. -/
+def MST_135_Y : CardDef := { astralEtchings MST_135_Y_meta 2 with status := .full }
+
+/-- Astral Etchings, blue. -/
+def MST_136_B : CardDef := { astralEtchings MST_136_B_meta 1 with status := .full }
+
+/-- Tiger Taming Khakkara prepares the next Crouching Tiger for the same chain. -/
+def MST_159 : CardDef :=
+  { WTR.draftCard MST_159_meta [
+    .activated .action true { resources := 2 } [] none true { body := .prim .weaponAttack },
+    .triggered .onAttack false none none {
+      body := .grant (.nextCardPlayed { CardFilter.attackAction with nameIn := ["Crouching Tiger"] }) (.addPower (.const 1)) .thisCombatChain } ]
+    with status := .full }
+
+/-- Chase the Tail rewards following a Crouching Tiger and prepares the next one. -/
+def MST_161_R : CardDef :=
+  { WTR.draftCard MST_161_R_meta [
+    .triggered .onAttack false none (some (.prevChainLinkNamed "Crouching Tiger")) {
+      body := .seqL [
+        .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
+        .grant (.nextCardPlayed { CardFilter.attackAction with nameIn := ["Crouching Tiger"] }) (.addPower (.const 3)) .thisCombatChain ] } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
   MST_001, MST_002, MST_006, MST_007, MST_008_Y, MST_031_B, MST_076_B, MST_225_B,
   MST_132_B, MST_137_R, MST_138_Y, MST_139_B, MST_140_R, MST_141_Y, MST_142_B, MST_152_R, MST_153_Y, MST_154_B,
+  MST_010_B, MST_032_B, MST_053_B, MST_134_R, MST_135_Y, MST_136_B, MST_159, MST_161_R,
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
