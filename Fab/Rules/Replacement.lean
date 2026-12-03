@@ -65,6 +65,8 @@ inductive ReplacementAction where
   /-- Stage C (optional): Arcane Barrier X — pay `amt` `{r}` to prevent up to `amt` arcane
   damage (CR 8.3.1). -/
   | arcaneBarrierPrevent (amt : Nat)
+  /-- Optional Arcane Barrier whose resource cost is declared when applying it. -/
+  | variableArcaneBarrierPrevent
   /-- Stage C (optional): Spellvoid X — destroy source equipment to prevent up to `amt` arcane
   damage (CR 8.3.11). -/
   | spellvoidPrevent (amt : Nat)
@@ -217,7 +219,9 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
   | .arcaneBarrierPrevent amt, .damage target .arcane dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source &&
       decide (0 < dmg) && decide (amt ≤ st.availResources)
-  | .arcaneBarrierPrevent _, _ => false
+  | .variableArcaneBarrierPrevent, .damage target .arcane dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
+  | .arcaneBarrierPrevent _, _ | .variableArcaneBarrierPrevent, _ => false
   | .spellvoidPrevent _, .damage target .arcane dmg _ =>
     e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .spellvoidPrevent _, _ => false

@@ -1055,7 +1055,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
       obtain ⟨ht, htn, hr⟩ := spendAssetCost_ttr hpay
       exact ⟨ht, htn, fun hn => hr ▸ hn⟩
     · split <;> exact ⟨rfl, rfl, id⟩
-  | selectPermanent _ _ => exact ⟨rfl, rfl, id⟩
+  | chooseBarrierAmount _ | selectPermanent _ _ => exact ⟨rfl, rfl, id⟩
 
 set_option maxHeartbeats 1200000 in
 private theorem finishResolvedLayer_ttr (s : GameState) (layer : ObjId)

@@ -2686,6 +2686,7 @@ def arcaneBarrierEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat 
     List ReplacementEffect :=
   arenaKeywordPrevention s p firstAvailableId fun
     | .arcaneBarrier (n + 1) => some (.arcaneBarrierPrevent (n + 1))
+    | .arcaneBarrierVariable => some .variableArcaneBarrierPrevent
     | _ => none
 
 /-- Spellvoid offers destruction of its source instead of a resource payment (CR 8.3.11). -/

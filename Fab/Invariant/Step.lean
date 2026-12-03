@@ -1673,7 +1673,7 @@ private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
       obtain ⟨h, _⟩ := spendAssetCost_preserves hwf hok hrb hspend
       exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
     · split <;> exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  | selectPermanent _ _ =>
+  | chooseBarrierAmount _ | selectPermanent _ _ =>
     exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
 private theorem finishResolvedLayer_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
