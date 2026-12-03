@@ -311,6 +311,8 @@ inductive Trigger where
   | onControllerDamaged
   /-- The controller dealt damage or damage was dealt to their hero. -/
   | onControllerDealsOrReceivesDamage
+  /-- The source's controller dealt positive damage to a hero or living permanent. -/
+  | onControllerDealsDamage
   /-- The controller gained positive life during their own turn (CR 2.5). -/
   | onControllerGainsLifeDuringOwnTurn
   /-- The controller's final result on a die is within this inclusive interval. -/
@@ -1133,7 +1135,7 @@ inductive CardDestruction where
   /-- Optionally choose and destroy a frozen arsenal card or non-hero permanent. -/
   | frozenArsenalOrPermanent
   /-- Put defense penalties on one chosen equipment, destroying it at zero defense. -/
-  | weakenEquipment (amount : Nat)
+  | weakenEquipment (amount : Nat) (filter : CardFilter := .any) (equippedOnly : Bool := false)
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
   /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
@@ -2461,6 +2463,8 @@ inductive ContinuousMod where
   | addPowerPerEquipmentDefender (amount : Int)
   /-- Add this much power per live controlled permanent that matches the filter. -/
   | addPowerPerControlledPermanent (filter : CardFilter) (amount : Int)
+  /-- Modify this attack when only its attacker has matching equipment equipped. -/
+  | addPowerIfOnlyAttackerEquippedMatching (filter : CardFilter) (amount : Int)
   /-- Add power for every live defender with at least the specified effective power. -/
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/

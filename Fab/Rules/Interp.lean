@@ -1323,7 +1323,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
   | .allyAtCost (.declared id) _ =>
     if (livingPermanent? s id).isSome && (s.characteristics id).any (·.subtypes.contains .ally) then [id]
     else []
-  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _
+  | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
@@ -1990,10 +1990,13 @@ def arenaEquipment (s : GameState) : List ObjId :=
     (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.types.contains .equipment)
 
 /-- Mandatory equipment choices for putting on defense counters and checking the new value. -/
-def weakenEquipmentChoices (s : GameState) (player : PlayerId) (count : Nat) : List Effect :=
+def weakenEquipmentChoices (s : GameState) (player : PlayerId) (count : Nat)
+    (filter : CardFilter := .any) (equippedOnly : Bool := false) : List Effect :=
   if count == 0 then [] else
+  let eligible := permanentDestructionChoices s player { filter with types := .equipment :: filter.types }
+  let equipped := if equippedOnly then s.equippedCardIds player else []
   (arenaEquipment s).filterMap fun id =>
-    if (s.characteristics id).any (·.controller == player) then
+    if eligible.contains id && (!equippedOnly || equipped.contains id) then
       some (Effect.seqL [
         .prim (.addCounter (.declared id) .minusOneDefense (.const (Int.ofNat count))),
         .ifThen (.declaredDefenseAtMost id 0) (.prim (.destroy (.declared id))) .nop ])
@@ -6763,8 +6766,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let frozen := s.frozenArsenalCards target ++ (permanentDestructionChoices s target .any).filter s.isFrozen
     let effects := frozen.map fun id => Effect.prim (.destroy (.declared id))
     (s, [], if effects.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: effects)])
-  | .destroyCards pref (.weakenEquipment amount) =>
-    let effects := weakenEquipmentChoices s (evalPlayerRef s ctrl pref) amount
+  | .destroyCards pref (.weakenEquipment amount filter equippedOnly) =>
+    let effects := weakenEquipmentChoices s (evalPlayerRef s ctrl pref) amount filter equippedOnly
     let frames := match effects with
       | [] => []
       | [only] => [.run ctrl src false env [only]]
@@ -8985,7 +8988,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyCards pref selection =>
     cases selection with
-    | frozenArsenalOrPermanent | weakenEquipment _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
+    | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | _ => exact destroyManyObjs_inv (cardDestructionChoices s (evalPlayerRef s ctrl pref) _) hwf hok
   | banishArsenal pref =>
@@ -10223,7 +10226,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       have h := destroyManyObjs_ttr (cardDestructionChoices s (evalPlayerRef s ctrl pref) choice) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     cases selection with
-    | frozenArsenalOrPermanent | weakenEquipment _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
+    | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
       exact ⟨rfl, rfl, id⟩
     | arsenal token => exact preserved (.arsenal token)
     | deckTop count => exact preserved (.deckTop count)

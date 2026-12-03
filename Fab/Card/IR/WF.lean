@@ -533,7 +533,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantDrawDuringActionPhases => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _
-  | .addPowerPerControlledPermanent _ _ => true
+  | .addPowerPerControlledPermanent _ _ | .addPowerIfOnlyAttackerEquippedMatching _ _ => true
   | .aurasAsWeapons _ _ _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true

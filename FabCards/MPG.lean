@@ -340,6 +340,27 @@ def MPG_045_B : CardDef :=
           (.seqL [.prim (.draw .controller (.const 1)), .prim (.gainLife .controller (.const 1))]) .nop] } ]
     with status := .full }
 
+/-- Ley Line creates a Seismic Surge on entry or after its controller deals damage. -/
+def MPG_013_B : CardDef :=
+  let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  let create : EffectDef := { body := .prim (.createToken .controller WTR.WTR_075.id 1) }
+  { WTR.draftCard MPG_013_B_meta [
+      .triggered .onEnterArena false none none create,
+      .triggered .onControllerDealsDamage false none none create,
+      .triggered .onStartOfEndPhase false none none {
+        body := .ifThen (.controlledPermanentCountGe surge 1) .nop (.prim (.destroy .self_)) } ]
+    with status := .full }
+
+/-- Headbutt compares currently equipped head cards and weakens the hit hero's equipped head on Crush. -/
+def MPG_016_B : CardDef :=
+  let head : CardFilter := { subtypes := [.head] }
+  { WTR.draftCard MPG_016_B_meta [
+      .static_ none .self_ (.forbidMatchingDefender { types := [.equipment], excludeSubtypes := [.head] }),
+      .static_ none .self_ (.addPowerIfOnlyAttackerEquippedMatching head 1),
+      .triggered .onCrush false none none {
+        body := .prim (.destroyCards .defendingHero (.weakenEquipment 1 head true)) } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
@@ -356,7 +377,7 @@ def mpgCards : List CardDef :=
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,
-  MPG_009, MPG_012, MPG_023_B, MPG_045_B,
+  MPG_009, MPG_012, MPG_013_B, MPG_016_B, MPG_023_B, MPG_045_B,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
