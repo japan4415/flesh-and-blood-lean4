@@ -750,6 +750,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       funext player
       simp only [GameState.opposingHeroCount, GameState.lifeOf, h.turnOrder, h.heroLife] <;> rfl
     rw [hops]
+    have hcontrolled : s1.controlledArenaFaces = s2.controlledArenaFaces := by
+      funext player type
+      have hobjects : s1.obj? = s2.obj? := funext (fun id => by simp only [GameState.obj?, h.objects])
+      simp only [GameState.controlledArenaFaces, h.arenaContents_eq, hobjects,
+        h.copiableObjectFace_eq, h.activeEffects]
+    rw [hcontrolled]
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -1659,6 +1665,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have htokens (token : CardId) :
         tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
       simp only [tokenCreationCount, GameState.hasArenaStaticModifier, h.arenaContents_eq,
+        h.installedStaticModifiers_eq, h.installedArenaContents_eq,
         h.activeEffects, h.cards, hheroZones, hobjects, hfaces,
         h.characteristics_eq, h.publicBanishedSupertypeCount_eq] <;> rfl
     have hcrank (token : CardId) : tokenCanCrank s1 p token = tokenCanCrank s2 p token := by

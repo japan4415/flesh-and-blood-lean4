@@ -2201,6 +2201,8 @@ inductive ContinuousMod where
   | modifyOpposingCombatPower (filter : CardFilter) (delta : Int)
   /-- Static defense bonus that applies only while the affected card is defending (CR 7.3). -/
   | addDefenseWhileDefending (delta : Int)
+  /-- Add defense while defending for each token of this name controlled by the source's controller. -/
+  | addDefensePerControlledTokenWhileDefending (name : String)
   /-- Give this permanent a Spellvoid ability with a value determined from the current state. -/
   | grantSpellvoid (amount : SpellvoidAmount)
   /-- Ward has the current number of these counters as its value (CR 8.3.21). -/

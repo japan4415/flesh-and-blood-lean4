@@ -130,6 +130,8 @@ def objEffectiveDefense (s : GameState) (id : ObjId) : Option Int :=
     return abilities.foldl (fun total ability => match ability with
       | .static_ (some .sourceDefending) .self_ (.addDefense (.equippedCount .controller filter)) =>
         total + Int.ofNat (s.countMatchingEquippedCards chars.controller filter)
+      | .static_ (some .sourceDefending) .self_ (.addDefense count@(.defendingCardsOnChain _ _)) =>
+        total + evalNumExpr s chars.controller [] count (some id)
       | .static_ (some (.chainLinkAtLeast minimum)) .self_ (.addDefense (.const delta)) =>
         if s.combat.any (fun chain => chain.links.any (fun link =>
             link.defending.contains id && decide (minimum ≤ link.linkId.n))) then total + delta else total

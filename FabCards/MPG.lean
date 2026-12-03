@@ -316,6 +316,30 @@ def MPG_034_R : CardDef :=
         body := .grant (.player .defendingHero) (.cantCreateTokenSubtype .aura) .untilEndOfNextTurn } ]
     with status := .full }
 
+/-- Hoarding of Denial counts expensive defenders on all open links while it is defending. -/
+def MPG_009 : CardDef :=
+  { WTR.draftCard MPG_009_meta [
+      .static_ (some .sourceDefending) .self_ (.addDefense (.defendingCardsOnChain false { minCost := some 3 })) ]
+    with status := .full }
+
+/-- Seismic Shelter gives controlled defending attack actions defense per controlled Seismic Surge. -/
+def MPG_023_B : CardDef :=
+  { WTR.draftCard MPG_023_B_meta [
+      .static_ none (.allMatching .controller .attackAction)
+        (.addDefensePerControlledTokenWhileDefending "Seismic Surge"),
+      .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
+/-- Promising Terrain adds a Seismic Surge to each batch and checks the survivors after departure. -/
+def MPG_045_B : CardDef :=
+  let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  { WTR.draftCard MPG_045_B_meta [
+      .static_ none .self_ (.addTokenCreationMatching surge 1),
+      .triggered .onStartOfActionPhase false none none {
+        body := .seqL [.prim (.destroy .self_), .ifThen (.controlledPermanentCountGe surge 3)
+          (.seqL [.prim (.draw .controller (.const 1)), .prim (.gainLife .controller (.const 1))]) .nop] } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
@@ -332,7 +356,7 @@ def mpgCards : List CardDef :=
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,
-  MPG_012,
+  MPG_009, MPG_012, MPG_023_B, MPG_045_B,
   MPG_006,MPG_038_R, MPG_039_Y, MPG_040_B, MPG_033_R, MPG_024_Y, MPG_025_R, MPG_061_R, MPG_062_Y, MPG_063_B]
   Meta.allMeta.map fun base => (overrides.find? (fun card => card.id == base.id)).getD base
 
