@@ -1115,8 +1115,9 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
     simp only [heroAllowsArsenalInstant, h.active, h.visibleZones (.player p .hero) rfl,
       GameState.obj?, h.objects, h.characteristics_eq, hfaces]
+  have hname (fromHand : Bool) := h.nameRestricted_eq id (some mode) true fromHand false (some p)
   unfold canPlayCard
-  simp only [hbanished, h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq]
+  simp only [hbanished, h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
@@ -1132,7 +1133,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     hlinkDefenders,
     hnonAttackLimit, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.characteristics_eq,
-    h.nameRestricted_eq, h.arenaContents_eq,
+    h.arenaContents_eq,
     GameState.lifeOf, h.heroLife, h.turnOrder,
     GameState.pitchedMatchingThisTurn, h.pitchedCardFacesThisTurn, hdebt, h.bloodDebtCardsPlayedThisTurn,
     GameState.obj?, h.objects] <;> rfl
@@ -1179,7 +1180,8 @@ theorem HiddenEquiv.canPitchCard_eq {p : PlayerId} {s1 s2 : GameState}
     funext cost
     simp only [GameState.prohibitsPitchOrPlayCost, h.activeEffects]
   unfold canPitchCard
-  rw [hh, ho, h.nameRestricted_eq id (fromHand := true) (forPitch := true), hcost, h.characteristics_eq id, h.activeEffects]
+  rw [hh, ho, h.nameRestricted_eq id (fromHand := (ZoneKind.hand == .hand)) (forPitch := true),
+    hcost, h.characteristics_eq id, h.activeEffects]
   cases s2.obj? id with
   | none => rfl
   | some o => simp [haf]

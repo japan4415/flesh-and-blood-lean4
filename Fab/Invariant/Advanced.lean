@@ -22,9 +22,10 @@ Proves M8 correctness properties:
 
 namespace Fab
 
-/-- **Transcend back-face preservation** (CR 8.3.37): when `transcendCard s id` succeeds, the
-resulting card `id'` in the owner's hand has `faceState = .back`. -/
+/-- **Transcend back-face preservation** (CR 8.3.37): successfully transcending a non-invocation
+card creates the resulting card `id'` back-face up in its owner's hand. -/
 theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es : List Event}
+    (notInvocation : (s.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false)
     (h : transcendCard s id = some (s', id', es)) :
     (s'.obj? id').map (·.faceState) = some .back := by
   unfold transcendCard at h
@@ -46,6 +47,13 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
             unfold sF updateSingleObject GameState.obj?
             rw [hoRaw]
             simp
+          have hcards : sF.cards = s.cards := by
+            unfold sF updateSingleObject
+            rw [hoRaw]
+          have hnot : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false := by
+            simpa only [GameState.cardDefOf?, GameState.declaredCardDefOf?, GameState.baseCardDefOf?,
+              GameState.withOwnedHeroClasses, CardFace.hasSubtype, hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
+              Option.any_map, Option.pure_def] using notInvocation
           cases hm : moveObj sF id (.player o.owner .hand) .top false with
           | none => rw [hm] at h; cases h
           | some res =>
@@ -65,7 +73,7 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
                 · simp only [Option.some.injEq, Prod.mk.injEq] at hm
                   obtain ⟨rfl, rfl⟩ := hm
                   simp [GameState.obj?, Object.resetOnZoneChange, Zone.normalize, Zone.isArena,
-                    ZoneKind.isArena, Object.withEntryCounters]
+                    ZoneKind.isArena, Object.withEntryCounters, hnot]
                 · simp only [Option.some.injEq, Prod.mk.injEq] at hm
                   obtain ⟨rfl, rfl⟩ := hm
                   change (sF.obj? id).map (·.faceState) = some .back
