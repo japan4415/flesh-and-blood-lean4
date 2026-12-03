@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,087 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,080 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -329,14 +329,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_077_B` | MST077 | Levels of Enlightenment | `todo` |
 | `MST_079_B` | MST079 | Dense Blue Mist | `todo` |
 | `MST_103_B` | MST103 | Bonds of Agony | `todo` |
-| `MST_104_B` | MST104 | Persuasive Prognosis | `todo` |
 | `MST_105_R` | MST105 | Just a Nick | `todo` |
-| `MST_109_R` | MST109 | Bonds of Attraction | `todo` |
-| `MST_110_Y` | MST110 | Bonds of Attraction | `todo` |
-| `MST_111_B` | MST111 | Bonds of Attraction | `todo` |
-| `MST_115_R` | MST115 | Bonds of Memory | `todo` |
-| `MST_116_Y` | MST116 | Bonds of Memory | `todo` |
-| `MST_117_B` | MST117 | Bonds of Memory | `todo` |
 | `MST_130` | MST130 | Cosmo, Scroll of Ancestral Tapestry | `todo` |
 | `MST_131_R` | MST131 | 10,000 Year Reunion | `todo` |
 | `MST_133_Y` | MST133 | Restless Coalescence | `todo` |

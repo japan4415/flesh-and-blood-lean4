@@ -184,6 +184,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
   | .banishedCardEffect (.allowZonePlay _ _) => false
+  | .banishedCardEffect (.matchDeckTopInHand owner) => owner.wfBool numSlots
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
@@ -278,7 +279,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putGraveyardCardOnDeck p _ _ _ | .putBanishedCardOnDeckTop p _
   | .inspectAndDiscardFromHand p _ _ | .revealHand p | .revealHandThenMove p _ _
   | .revealHandSubset p _ _ _ | .revealAndDiscardHand p _ _
-  | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _
+  | .lookAtPrivateEquipmentOrArsenal p | .inspectAndBanishFromHand p _ _
   | .lookDeckToArsenal p _ _ | .lookDeckToTopAndBottom p _ | .revealTopPairToHand p _ _
   | .revealTopToHandIf p _ _ | .banishTopForInstantIf p _
   | .revealTopToArenaIf p _ | .orderDeckTop p _ | .reorderDeckPrefix p _

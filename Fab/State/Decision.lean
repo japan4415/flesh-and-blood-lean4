@@ -378,6 +378,8 @@ structure DeckSearchChoice where
   playableFilter : CardFilter := .any
   /-- Player credited with the selection effect's banishment, if specified. -/
   banishingPlayer : Option PlayerId := none
+  /-- Controller and source to credit for resolving a chosen banishment. -/
+  banishingSource : Option (PlayerId × ObjId) := none
   /-- Whether that permission allows the selected card to be played as though it were an instant. -/
   playAsInstant : Bool := false
   /-- Reduction in resource cost for the selected card played using this permission. -/
