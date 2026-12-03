@@ -37,7 +37,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .varVal v => env.contains v
   | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
-  | .chainBoostCount | .turnBoostCount
+  | .chainBoostCount | .turnBoostCount | .pitchedMatchingCountThisTurn _
   | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ => true
   | .allGraveyardsCountPlus _ _ => true
   | .subtractBanishedWithKeyword _ _ => true
@@ -413,7 +413,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     decide (0 < amount)
   | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
-  | .entersWithTurnBoostCounters _ => true
+  | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
@@ -427,7 +427,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
-  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardWithCounter _ _ _
+  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount

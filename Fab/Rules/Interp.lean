@@ -114,6 +114,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .equippedCount p filter => s.countMatchingEquippedCards (evalPlayerRef s ctrl p) filter
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .turnBoostCount => Int.ofNat (s.boostsThisTurn.count ctrl)
+  | .pitchedMatchingCountThisTurn filter =>
+    Int.ofNat (s.pitchedMatchingCountThisTurn ctrl filter)
   | .chainHits =>
     match s.combat with
     | some cc => Int.ofNat (cc.links.foldl (fun count link =>
@@ -2253,13 +2255,22 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
       match s.characteristics source with
       | some chars =>
         if chars.controller != p || chars.abilitiesLost then [] else
-          let printed := chars.keywords.filterMap fun
+          let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+          let (keywords, variableWard) := abilities.foldl (fun (keywords, variableWard) ability =>
+            match ability with
+            | .static_ none .self_ (.wardByPitchCount filter factor) =>
+              let amount := factor * s.pitchedMatchingCountThisTurn p filter
+              if keywords.contains (.ward amount) then
+                (keywords.erase (.ward amount),
+                  (source, ReplacementAction.wardPrevent amount, some (filter, factor)) :: variableWard)
+              else (keywords, variableWard)
+            | _ => (keywords, variableWard)) (chars.keywords, [])
+          let printed := keywords.filterMap fun
             | .ward amount => some (source, ReplacementAction.wardPrevent amount)
             | .arcaneShelter (amount + 1) =>
               if kind == .arcane then some (source, .wardPrevent (amount + 1)) else none
             | _ => none
-          let abilities := ((s.objectFace? source).map (·.abilities)).getD []
-          printed ++ abilities.filterMap fun
+          let constant := abilities.filterMap fun
             | .static_ none .self_ (.destroySelfToPreventDamage (amount + 1)) =>
               some (source, .wardPrevent (amount + 1))
             | .static_ none .self_ (.banishSelfToPreventDamage (amount + 1)) =>
@@ -2275,6 +2286,7 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               let runeChants := (controlledRunechants s p).eraseDups
               if runeChants.isEmpty then none else some (source, .permanentPrevent runeChants)
             | _ => none
+          (printed ++ constant).map (fun (source, action) => (source, action, none)) ++ variableWard
       | none => []
   let damageSource := origin.map fun (_, id) => damageSourceCardId s id
   let applicable := s.activeReplacements.filter fun effect =>
@@ -2282,9 +2294,9 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
   let active := withMatchingDamageReplacements s kind origin
     (applicable ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
-  active ++ shields.zipIdx.map fun ((source, action), index) =>
+  active ++ shields.zipIdx.map fun ((source, action, wardPitchCount), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
-      action, optional := match action with | .banishPrevent _ => true | _ => false }
+      action, wardPitchCount, optional := match action with | .banishPrevent _ => true | _ => false }
 
 /-- Apply damage through the four-stage pipeline when there are no prevention choices
 (CR 6.4, 6.5, 7.5). -/

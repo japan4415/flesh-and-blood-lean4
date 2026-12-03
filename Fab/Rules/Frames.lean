@@ -3331,6 +3331,10 @@ def advanceArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replaceme
     GameState × List Event :=
   match stage with
   | .offer =>
+    let effects := effects.map fun effect => match effect.wardPitchCount with
+      | none => effect
+      | some (filter, factor) =>
+        { effect with action := .wardPrevent (factor * s.pitchedMatchingCountThisTurn effect.controller filter) }
     let publicChoices := effects.filter fun effect =>
       let energy := max (preventionResourceCost effect) (s.poolOf p).totalEnergy
       effect.eligible .prevention { damage with availResources := energy }
