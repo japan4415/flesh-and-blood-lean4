@@ -116,7 +116,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
       count > 0 && hero.wfBool numSlots && multiplier > 0
     | .rewardCount count _ (.weakenEquipment hero) => count > 0 && hero.wfBool numSlots
     | _ => true
-  | .resolveFragment _ | .resolveDecay => false
+  | .resolveFragment _ => false
+  | .resolveDecay => true
   | .weaponAttack | .allyAttack => true
   | .copyHeroUntilNextTurn target => target.wfBool numSlots env
   | .sharpen target => target.wfBool numSlots env
