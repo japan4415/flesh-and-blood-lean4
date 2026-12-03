@@ -154,4 +154,37 @@ private def toBeContinued (selected : Nat) : Option Bool := do
 
 #guard [0, 1].all fun selected => toBeContinued selected == some true
 
+private def counterDefense (gear : CardDef) (zone : ZoneKind) (choice : Option Bool) : Option Bool := do
+  let suspense := FabCards.SUP.SUP_175_R
+  let s := { board gear with cards := ⟨[gear, attack, suspense, spare]⟩ }
+  let (s, armor) ← placeCard s opponent zone gear
+  let (s, ownAura) ← placeCard s opponent .permanent suspense
+  let (s, rivalAura) ← placeCard s payer .permanent suspense
+  let (s, nonAura) ← placeCard s opponent .permanent spare
+  let s := updateSingleObject s rivalAura (·.addCounterVal FabCards.SUP.suspenseCounter 2)
+  let s := updateSingleObject s nonAura (·.addCounterVal FabCards.SUP.suspenseCounter 1)
+  let s := if choice.isSome then updateSingleObject s ownAura (·.addCounterVal FabCards.SUP.suspenseCounter 1) else s
+  let (s, card) ← placeInHand s payer attack
+  let opened ← runActions s (⟨.player payer, .playCard card⟩ :: passBoth ++ passBoth)
+  let blocking ← runActions opened [⟨.player opponent, .defendCard armor⟩, ⟨.player opponent, .defendDone⟩]
+  let offered ← resolveSingleTrigger blocking
+  let result ← match choice with
+    | none => some offered
+    | some pay => do
+      let .chooseModal chooser _ _ _ modes _ :: _ := offered.pending | none
+      if chooser != opponent || modes.length != 2 then none else
+        runActions offered [⟨.player opponent, .pickMode (if pay then 0 else 1)⟩]
+  let resolved ← settle none 20 result
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  let paid := choice == some true
+  let chest := zone == .chest
+  return gear.wfBool && count resolved rivalAura == some 2 && count resolved nonAura == some 1 &&
+    (resolved.locate ownAura).isNone == paid && resolved.lifeOf opponent == (if paid then 23 else 20) &&
+    (resolved.poolOf opponent).resources == (if paid && chest then 2 else 0) &&
+    linkTotalDefense resolved link == (gear.front.defense.getD 0).toNat + (if paid && !chest then 2 else 0)
+
+#guard [none, some true, some false].all fun choice =>
+  counterDefense FabCards.SUP.SUP_273 .chest choice == some true &&
+  counterDefense FabCards.SUP.SUP_274 .arms choice == some true
+
 end FabTest.SuspenseSimulations

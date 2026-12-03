@@ -411,6 +411,18 @@ def SUP_214 : CardDef :=
   { WTR.draftCard SUP_214_meta [.triggered .onDefend false none none {
     body := .mayPayResources .controller 1 (.grant .self_ (.addDefense (.const 2)) .thisTurn) }] with status := .full }
 
+/-- A defending piece may remove a Suspense counter from a controlled Aura for a reward. -/
+def suspenseDefense (base : CardDef) (reward : CounterRemovalReward) : CardDef :=
+  WTR.draftCard base [.triggered .onDefend false none none {
+    body := .prim (.choosePermanentCounterRemoval .controller suspenseCounter
+      { subtypes := [.aura] } (reward := some reward)) }]
+
+/-- Virtuoso Bodice trades a Suspense counter for two resources. -/
+def SUP_273 : CardDef := { suspenseDefense SUP_273_meta (.resources 2) with status := .full }
+
+/-- Attention Grabbers trades a Suspense counter for two additional defense this link. -/
+def SUP_274 : CardDef := { suspenseDefense SUP_274_meta (.defenseThisLink 2) with status := .full }
+
 /-- Boots to the Boards pays for up to three Toughness tokens when defending. -/
 def SUP_275 : CardDef :=
   { resolvingTokenPayment SUP_275_meta .onDefend SUP_241.id with status := .full }
@@ -1009,7 +1021,7 @@ def supCards : List CardDef :=
   SUP_233_R, SUP_234_Y, SUP_235_B,
   SUP_004_Y, SUP_022_R, SUP_084_B,
   SUP_023_Y,
-  SUP_214, SUP_247, SUP_248, SUP_249, SUP_250, SUP_275, SUP_075_B,
+  SUP_214, SUP_247, SUP_248, SUP_249, SUP_250, SUP_273, SUP_274, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
     SUP_027_R, SUP_028_Y, SUP_029_B,
