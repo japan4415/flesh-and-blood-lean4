@@ -5667,15 +5667,14 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let banishHand := allCosts == [{ cost := .banishSelfFromHand }]
     let handCost := discard || banishHand
     if fromHand != handCost || (fromHand && (speed != .instant || obj.owner != p)) then none else
-    let tap ← match allCosts.filter isTap with
-      | [] => some none
-      | [{ cost := .tapSource, optional := false, cond := none }] => some (some (source, true))
-      | [{ cost := .tapHero, optional := false, cond := none }] =>
-        ((s.zone (.player p .hero)).head?).map (fun hero => some (hero, true))
-      | [{ cost := .setPermanentTapped filter tapped, optional := false, cond := none }] =>
-        (target.filter (activationPermanentTapChoices s p filter tapped).contains).map
-          (fun id => some (id, tapped))
+    let taps ← (allCosts.filter isTap).mapM fun
+      | { cost := .tapSource, optional := false, cond := none } => some (source, true)
+      | { cost := .tapHero, optional := false, cond := none } =>
+        ((s.zone (.player p .hero)).head?).map (·, true)
+      | { cost := .setPermanentTapped filter tapped, optional := false, cond := none } =>
+        (target.filter (activationPermanentTapChoices s p filter tapped).contains).map (·, tapped)
       | _ => none
+    if !(decide (taps.map Prod.fst).Nodup) then none else
     let usesTapChoice := (activationPermanentTapCost allCosts).isSome
     let counterPayment := (activationCounterCost extra).bind fun (filter, kind, amount, attacking) =>
       if extra == [{ cost := .removeCountersFrom filter kind amount attacking }] && !usesTapChoice then
@@ -5770,7 +5769,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         !activationConditionMet s p source condition ||
         (banishesSource && banishArenaSource.isNone) ||
         limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
-        !tap.all (fun (id, tapped) => canPayActivationTapCost s p tapped id) ||
+        !taps.all (fun (id, tapped) => canPayActivationTapCost s p tapped id) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
           chargeOther || destroy || bottomSource || banishArenaSource.isSome || canRemove ||
           addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
@@ -5816,11 +5815,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let cost := { cost with resources }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
       cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
-      tap, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
+      taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction))
   let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
-    tap, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
+    taps, banishHand, destroyPermanents, cureController, handDestination, handFilter, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp, counterPayment, scheduleDestruction) := terms
   let isAction := speed == .action
   let cost := { cost with resources := cost.resources + paymentResourceSurcharge s p }
@@ -5841,7 +5840,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         turnEquipmentFaceUp
         isAttackReaction := speed == .attackReaction
         isDefenseReaction := speed == .defenseReaction
-        tapTarget := tap.map (fun (id, tapped) => (p, id, tapped)), banishHandSource := banishHand, destroyPermanents
+        tapTargets := taps.map (fun (id, tapped) => (p, id, tapped)), banishHandSource := banishHand, destroyPermanents
         cureController, handDestination, handFilter, addCounters, createToken, discardHandCost, banishSoulCost,
         destroySubcard := subcard }
     some ⟨payment, cost, goAgain, body, declared, graveyard⟩
@@ -5993,16 +5992,22 @@ def payActivationTapCost (s : GameState) (p : PlayerId) (id : ObjId) (tapped : B
     some (updateSingleObject s id fun object => { object with tapped })
   else none
 
-/-- Pay the declared effect costs atomically, including a required tap or untap (CR 5.2.2b). -/
-def payActivationSource (s : GameState) (payment : ActivationPayment) :
-    Option (GameState × List Event) :=
-  match payment.tapTarget with
-  | none => payActivationSourceCosts s payment
-  | some (player, id, tapped) => do
+/-- Apply the declared tap changes together, failing the payment if any change cannot be made. -/
+def payActivationTaps (s : GameState) : List (PlayerId × ObjId × Bool) →
+    Option (GameState × List Event)
+  | [] => some (s, [])
+  | (player, id, tapped) :: remaining => do
     let changed ← payActivationTapCost s player id tapped
-    let (paid, events) ← payActivationSourceCosts changed payment
+    let (paid, events) ← payActivationTaps changed remaining
     let event := if tapped then Event.tapped player id else Event.untapped player id
     some (paid, event :: events)
+
+/-- Pay the declared effect costs atomically, including taps and untaps (CR 5.2.2b). -/
+def payActivationSource (s : GameState) (payment : ActivationPayment) :
+    Option (GameState × List Event) := do
+  let (changed, tapEvents) ← payActivationTaps s payment.tapTargets
+  let (paid, events) ← payActivationSourceCosts changed payment
+  some (paid, tapEvents ++ events)
 
 /-- Collect the Runechant used for Usurp before finishing card payment (CR 8.3.49). -/
 def usurpPaymentFrame? (s : GameState) (p : PlayerId) (layerId : ObjId) : Option Frame :=
@@ -7165,7 +7170,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
             tracksTurnUsage := false, removeCounters := count.map (·.2), isAction := true
             destroySourceOnCombatClose := delayed.isSome
             addCounters := addCounters.map (·.2)
-            tapTarget := tap.map (fun _ => (p, wid, true)) }
+            tapTargets := tap.toList.map (fun _ => (p, wid, true)) }
         let layers := payment.elim s1.layerMeta fun cost =>
           s1.layerMeta.insert proxyId.n { controller := p, activationPayment := some cost }
         let rest' := dropPendingClose rest

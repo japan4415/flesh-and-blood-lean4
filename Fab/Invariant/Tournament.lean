@@ -687,27 +687,43 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
               have queued := queueArenaDepartures_fields s moved events
               exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
 
-private theorem payActivationSource_turn_tournament_result {s paid : GameState}
-    {payment : ActivationPayment} {events : List Event}
-    (h : payActivationSource s payment = some (paid, events)) :
+private theorem payActivationTaps_turn_tournament_result (taps : List (PlayerId × ObjId × Bool))
+    {s paid : GameState} {events : List Event}
+    (h : payActivationTaps s taps = some (paid, events)) :
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
-  unfold payActivationSource at h
-  split at h
-  · exact payActivationSourceCosts_turn_tournament_result h
-  · rename_i player id tapped _
+  induction taps generalizing s paid events with
+  | nil =>
+    cases h
+    exact ⟨rfl, rfl, rfl⟩
+  | cons tap rest ih =>
+    obtain ⟨player, id, tapped⟩ := tap
+    simp only [payActivationTaps] at h
     obtain ⟨changed, ht, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+    cases h
     unfold payActivationTapCost at ht
     split at ht
     · cases ht
-      obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
-      cases h
-      obtain ⟨hTurn, hTournament, hResult⟩ := payActivationSourceCosts_turn_tournament_result hs
+      obtain ⟨hTurn, hTournament, hResult⟩ := ih hs
       let updated := updateSingleObject s id fun object => { object with tapped }
       have hTap : updated.turn = s.turn ∧ updated.tournament = s.tournament ∧ updated.result = s.result := by
         unfold updated updateSingleObject
         split <;> exact ⟨rfl, rfl, rfl⟩
       exact ⟨hTurn.trans hTap.1, hTournament.trans hTap.2.1, hResult.trans hTap.2.2⟩
     · cases ht
+
+private theorem payActivationSource_turn_tournament_result {s paid : GameState}
+    {payment : ActivationPayment} {events : List Event}
+    (h : payActivationSource s payment = some (paid, events)) :
+    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
+  unfold payActivationSource at h
+  obtain ⟨⟨changed, tapEvents⟩, ht, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨⟨spent, paidEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+  cases h
+  obtain ⟨beforeTurn, beforeTournament, beforeResult⟩ :=
+    payActivationTaps_turn_tournament_result payment.tapTargets ht
+  obtain ⟨afterTurn, afterTournament, afterResult⟩ := payActivationSourceCosts_turn_tournament_result hs
+  exact ⟨afterTurn.trans beforeTurn, afterTournament.trans beforeTournament, afterResult.trans beforeResult⟩
 
 set_option maxHeartbeats 1200000 in
 private theorem finishPaidPlay_ttr (s : GameState) (p : PlayerId) (layerId : ObjId)
