@@ -213,8 +213,18 @@ def FusionRequirement.canComplete (requirement : FusionRequirement) (selected : 
       requirement.canComplete (candidate :: selected) rest || requirement.canComplete selected rest
 termination_by candidates.length
 
-/-- The play waiting for its optional public graveyard targets before asset payment. -/
-structure GraveyardPlayDeclaration where
+/-- Public zones supported by an optional multi-target card declaration. -/
+inductive PlayTargetZone where
+  /-- Targets are public cards in the chosen graveyard. -/
+  | graveyard
+  /-- Targets are face-up living cards in the arena. -/
+  | livingArena
+deriving DecidableEq, Repr
+
+/-- The play waiting for public targets before asset payment. -/
+structure PlayTargetDeclaration where
+  /-- The target category determines how the confirmed objects are recorded. -/
+  zone : PlayTargetZone := .graveyard
   /-- Layer receiving the targets. -/
   layer : ObjId
   /-- Whether this layer was played from the arsenal. -/
@@ -488,8 +498,8 @@ structure DeckSearchChoice where
   powerReveal : Option PowerRevealSelection := none
   /-- Activation layer, remaining asset cost, and exact number of cards to reserve. -/
   activationCardCost : Option (ObjId × AssetCost × Nat) := none
-  /-- Confirm public graveyard targets without moving the selected cards. -/
-  declareGraveyardTargets : Option GraveyardPlayDeclaration := none
+  /-- Confirm public targets without moving the selected cards. -/
+  declarePlayTargets : Option PlayTargetDeclaration := none
   /-- This turn, cards selected into banishment return there if they would enter their owner's graveyard. -/
   rebanishOnGraveyard : Bool := false
   /-- Select which populated arsenal zone ceases to exist (CR 3.0.10c). -/
@@ -514,7 +524,7 @@ deriving DecidableEq, Repr
 def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
-    choice.reorderTop || choice.counterDistribution.isSome || choice.declareGraveyardTargets.isSome ||
+    choice.reorderTop || choice.counterDistribution.isSome || choice.declarePlayTargets.isSome ||
     choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome ||
     match choice.bottomSelection with
     | some (.order _) | some (.viewedTop _) => true

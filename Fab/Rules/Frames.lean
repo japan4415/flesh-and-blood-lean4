@@ -1396,7 +1396,15 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
       if maximum == 0 || eligible.isEmpty then pay else
       let selection : DeckSearchChoice :=
         { destination := graveyard, reveal := false, mayFail := true, shuffleAfter := false,
-          searchesDeck := false, declareGraveyardTargets := some { layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+          searchesDeck := false, declarePlayTargets := some { layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
+      .chooseShuffleCards p maximum eligible [] false (some selection)
+    | [spec@{ kind := .livingCard _, minCount := 0, maxCount := some maximum, .. }], _, _ =>
+      let eligible := livingTargetChoices s p spec
+      if maximum == 0 || eligible.isEmpty then pay else
+      let selection : DeckSearchChoice := {
+        destination := .player p .permanent, reveal := false, mayFail := true, shuffleAfter := false
+        searchesDeck := false, declarePlayTargets := some {
+          zone := .livingArena, layer := layerId, fromArsenal, modeIndex := modeIdx, cost } }
       .chooseShuffleCards p maximum eligible [] false (some selection)
     | _, some targets, _ => .choosePlayObject p layerId fromArsenal modeIdx cost targets
     | _, none, some weapons => .choosePlayWeapon p layerId fromArsenal modeIdx cost weapons
@@ -4338,6 +4346,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       weaponTarget := (s.layerMeta.get? layerId.n).bind (·.weaponTarget)
       playObjectTarget := (s.layerMeta.get? layerId.n).bind (·.playObjectTarget)
       playGraveyardTargets := ((s.layerMeta.get? layerId.n).map (·.playGraveyardTargets)).getD []
+      playLivingTargets := ((s.layerMeta.get? layerId.n).map (·.playLivingTargets)).getD []
       runeGated := (s.layerMeta.get? layerId.n).any (·.runeGated)
       variableResources := (s.layerMeta.get? layerId.n).bind (·.variableResources)
       additionalCostPaid := boostPaid.isSome || (s.layerMeta.get? layerId.n).any
@@ -6810,16 +6819,17 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
                   | some (layer, fromArsenal, modeIndex) =>
                     some (finishRepeatedChargePayment s p layer fromArsenal modeIndex selected rest)
                   | none =>
-                    match search.bind (·.declareGraveyardTargets) with
+                    match search.bind (·.declarePlayTargets) with
                     | some choice =>
                       let layer := choice.layer
                       let info := s.layerMeta.getD layer.n { controller := p }
                       let targets := selected.reverse
                       let next := cardPaymentFrame s p layer choice.fromArsenal choice.modeIndex choice.cost
+                      let (recorded, event) := match choice.zone with
+                        | .graveyard => ({ info with playGraveyardTargets := targets }, Event.targetedGraveyardCard layer)
+                        | .livingArena => ({ info with playLivingTargets := targets }, Event.targetedLivingCard layer)
                       some ({ s with
-                        layerMeta := s.layerMeta.insert layer.n { info with playGraveyardTargets := targets }
-                        pending := next :: rest },
-                        targets.map (.targetedGraveyardCard layer))
+                        layerMeta := s.layerMeta.insert layer.n recorded, pending := next :: rest }, targets.map event)
                     | none => some (confirmShuffleCards s p selected drawSame search rest)
         else none
     else none

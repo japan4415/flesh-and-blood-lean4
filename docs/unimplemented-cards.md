@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **798 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **795 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -724,9 +724,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_226_B` | PEN226 | Frost Spike | `todo` |
 | `PEN_229_B` | PEN229 | Channel Iceloch Glaze | `todo` |
 | `PEN_230_B` | PEN230 | Channel Galcia's Cradle | `todo` |
-| `PEN_234_R` | PEN234 | Put on Ice | `todo` |
-| `PEN_235_Y` | PEN235 | Put on Ice | `todo` |
-| `PEN_236_B` | PEN236 | Put on Ice | `todo` |
 | `PEN_238_R` | PEN238 | Strike Twice | `todo` |
 | `PEN_242_Y` | PEN242 | Ion Charged | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |

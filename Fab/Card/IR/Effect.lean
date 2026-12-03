@@ -726,6 +726,8 @@ inductive FreezeChoices where
   | ally
   /-- One arsenal card or one controlled Ally, chosen as a single effect. -/
   | arsenalOrAlly
+  /-- All previously declared living Ally targets that remain legal at resolution. -/
+  | declaredAllies
 deriving DecidableEq, Repr
 
 /-- Rewards checked independently against a card actually put into soul. -/
