@@ -154,10 +154,52 @@ def MPG_128_B : CardDef :=
           .grant (.obj (.slot 0)) (.denyAttackKeyword .dominate) .thisCombatChain ] } ]
     with status := .full }
 
+/-- Aftershock remembers Seismic Surge control even if the earlier token left the arena. -/
+def aftershock (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttack false none (some (.controlledTokenThisTurn WTR.WTR_075.id)) {
+      body := .prim (.createToken .controller WTR.WTR_075.id 1) } ]
+
+/-- Aftershock, red. -/
+def MPG_035_R : CardDef := { aftershock MPG_035_R_meta with status := .full }
+/-- Aftershock, yellow. -/
+def MPG_036_Y : CardDef := { aftershock MPG_036_Y_meta with status := .full }
+/-- Aftershock, blue. -/
+def MPG_037_B : CardDef := { aftershock MPG_037_B_meta with status := .full }
+
+/-- Crash and Bash can reveal a card with Crush from hand to earn a Seismic Surge. -/
+def crashAndBash (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onDefend false none none {
+      body := .prim (.revealHandSubset .controller 1 false
+        (.optionalTokenFromMatchingCard { keywords := [.crush] } WTR.WTR_075.id)) } ]
+
+/-- Crash and Bash, red. -/
+def MPG_109_R : CardDef := { crashAndBash MPG_109_R_meta with status := .full }
+/-- Crash and Bash, yellow. -/
+def MPG_110_Y : CardDef := { crashAndBash MPG_110_Y_meta with status := .full }
+/-- Crash and Bash, blue. -/
+def MPG_111_B : CardDef := { crashAndBash MPG_111_B_meta with status := .full }
+
+/-- The Sunkwater equipment draws and gains defense when it bottoms a face-up arsenal card. -/
+def sunkwater (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onDefend false none none { body := .prim (.arsenalEffect (.bottomFaceUpForDefense 1)) } ]
+
+/-- Sunkwater Lookout. -/
+def MPG_114 : CardDef := { sunkwater MPG_114_meta with status := .full }
+/-- Sunkwater Exoshell. -/
+def MPG_115 : CardDef := { sunkwater MPG_115_meta with status := .full }
+/-- Sunkwater Pincers. -/
+def MPG_116 : CardDef := { sunkwater MPG_116_meta with status := .full }
+/-- Sunkwater Scalers. -/
+def MPG_117 : CardDef := { sunkwater MPG_117_meta with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
-  MPG_128_B,
+  MPG_035_R, MPG_036_Y, MPG_037_B, MPG_109_R, MPG_110_Y, MPG_111_B,
+  MPG_114, MPG_115, MPG_116, MPG_117, MPG_128_B,
   MPG_008,
   MPG_044_B,
   MPG_001, MPG_007,

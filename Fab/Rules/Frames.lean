@@ -2488,6 +2488,18 @@ def creationHistory (s : GameState) (events : List Event) : List PlayerId × Lis
     | .cardCreated creator _ _ card _ => (addAura creator card, insertUnique (creator, card) tokens)
     | _ => (auraActivity, tokens)) (s.auraActivityThisTurn, s.objectsCreatedThisTurn)
 
+/-- Record token control by recipients of creation and control-change events. -/
+def tokenControlHistory (s : GameState) (events : List Event) : List (PlayerId × CardId) :=
+  events.foldl (fun controlled event =>
+    match event with
+    | .tokenCreated _ recipient card => insertUnique (recipient, card) controlled
+    | .changedControl id previous recipient =>
+      match (s.obj? id).map Object.kind with
+      | some (ObjectKind.token token) =>
+        insertUnique (recipient, token) (insertUnique (previous, token) controlled)
+      | _ => controlled
+    | _ => controlled) s.tokensControlledThisTurn
+
 /-- Collect arena departures and prevention costs when the enclosing rule handles damage itself. -/
 def queueArenaDepartures (before after : GameState) (events : List Event) : GameState :=
   let (names, copied) := firstDiseaseDestructionTriggers before after events
@@ -2508,6 +2520,7 @@ def queueArenaDepartures (before after : GameState) (events : List Event) : Game
     destroyedDiseaseNamesThisTurn := names
     auraActivityThisTurn := creations.1
     objectsCreatedThisTurn := creations.2
+    tokensControlledThisTurn := tokenControlHistory after events
     triggeredThisTurn := queued.triggeredThisTurn
     pendingTriggers := queued.pendingTriggers
     nextTimestamp := queued.nextTimestamp }
@@ -3126,7 +3139,8 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     auraActivityThisTurn := creations.1
     crankedThisTurn := crankPayments
     crankEventsThisTurn := crankProgress.1
-    objectsCreatedThisTurn := creations.2 }
+    objectsCreatedThisTurn := creations.2
+    tokensControlledThisTurn := tokenControlHistory s events }
   let (names, copied) := firstDiseaseDestructionTriggers prior s events
   let completions := events.flatMap fun event =>
     contractBanishTriggers prior s event ++ contractCreationTriggers prior event
@@ -3278,6 +3292,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     crankedThisTurn := crankPayments
     crankEventsThisTurn := crankProgress.1
     objectsCreatedThisTurn := creations.2
+    tokensControlledThisTurn := observed.tokensControlledThisTurn
     delayedTriggers := queued.delayedTriggers
     pendingTriggers := queued.pendingTriggers
     triggeredThisTurn := queued.triggeredThisTurn
@@ -3625,6 +3640,7 @@ def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List Replacemen
           destroyedDiseaseNamesThisTurn := queued.destroyedDiseaseNamesThisTurn
           auraActivityThisTurn := queued.auraActivityThisTurn
           objectsCreatedThisTurn := queued.objectsCreatedThisTurn
+          tokensControlledThisTurn := queued.tokensControlledThisTurn
           pending := if settled.result.isSome then [] else rest }
     (finished, events)
 
@@ -5763,6 +5779,12 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let (drawController, drawSource) := (search.bind (·.drawSource)).getD (p, ⟨0⟩)
   let draw := if !events.isEmpty && drawCount != 0 then
     [effectDrawFrame drawController drawSource drawRecipient drawCount] else []
+  let arsenalDefense := if events.any (fun
+      | .moved _ _ (.player previousOwner .arsenal) (.player nextOwner .deck) => p == previousOwner && p == nextOwner
+      | _ => false) then
+    (search.bind (·.arsenalBottomDefense)).toList.map fun (source, amount) =>
+      Frame.run p source false [] [.grant .self_ (.addDefense (.const amount)) .thisTurn]
+    else []
   let token := if events.isEmpty then [] else
     (search.bind (·.tokenOnSelection)).toList.map fun (source, card) =>
       Frame.run p source false [] [.prim (.createToken .controller card 1)]
@@ -5960,7 +5982,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     combat
     attackCardDefendersThisTurn := actionDefenders
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
-    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ token ++ soulReward ++
+    pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalDefense ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
       view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
@@ -7615,6 +7637,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardNamesPlayedThisTurn := []
       auraActivityThisTurn := []
       objectsCreatedThisTurn := []
+      tokensControlledThisTurn := []
       supertypesPlayedThisTurn := []
       nonAttackActionSupertypesThisTurn := []
       cardColorsPlayedThisTurn := []

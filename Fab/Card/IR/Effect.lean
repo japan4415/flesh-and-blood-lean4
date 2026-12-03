@@ -756,6 +756,8 @@ inductive HandRevealFollowUp where
   | attackOrNonAttack
   /-- Discard the revealed card and create a token if it matches. A Cannon activation changes who chooses. -/
   | discardMatchingAfterCannon (filter : CardFilter) (token : CardId)
+  /-- Optionally reveal a matching card and create a token if it was revealed. -/
+  | optionalTokenFromMatchingCard (filter : CardFilter) (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Destination of a card chosen by the effect controller after revealing a hand. -/
@@ -865,6 +867,8 @@ inductive ArsenalEffect where
   | loadDeckTopFaceUp
   /-- Put one card from the controller's arsenal on the bottom of their deck. -/
   | bottomOneCard
+  /-- Put one face-up arsenal card on the bottom, then draw and grant defense if it moved. -/
+  | bottomFaceUpForDefense (amount : Int)
   /-- Banish a hero's deck top and optionally an arsenal card in the same instruction. -/
   | banishWithDeckTop (owner : PlayerRef) (choice : Option (Option ObjId) := none)
   /-- Optionally banish a hand card to load at the start of the controller's next turn. -/

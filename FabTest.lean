@@ -338,6 +338,7 @@ import FabTest.ArcaneFrostbiteTriggers
 import FabTest.IceAfflictions
 import FabTest.ArcaneCardEffects
 import FabTest.LightningAttackAndArcaneEffects
+import FabTest.SeismicSurgeHistory
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
