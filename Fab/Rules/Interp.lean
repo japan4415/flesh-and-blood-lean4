@@ -5851,6 +5851,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             | none => Effect.prim (.dealDamage .generic (.seated link.attacker) (.const amount))
           else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .damageTargetThenShuffle count filter kind target =>
+      let n := clampNonNeg (evalNumExpr s ctrl env count (some src))
+      let cards := ((s.zone (.player ctrl .deck)).take n).filterMap fun id =>
+        (s.cardDefOf? id).map (id, ·)
+      let amount := cards.countP fun (id, _) => (s.revealedObjectFace? id).any (cardFaceMatches filter)
+      let damage := if amount == 0 then [] else
+        let value := NumExpr.const (Int.ofNat amount)
+        match target with
+        | .inl living => [Effect.prim (.dealDamageToLiving kind living value)]
+        | .inr hero => [.prim (.dealDamage kind (.seated hero) value)]
+      let reveals := cards.map fun (id, card) => Event.revealed ctrl id card.id
+      (s, reveals, [.run ctrl src false env (damage ++ [.prim (.shuffleZone .controller .deck)])])
     | .rewardCount count filter reward =>
       let cards := ((s.zone (.player ctrl .deck)).take count).filterMap fun id =>
         (s.cardDefOf? id).map (id, ·)
@@ -8682,7 +8694,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | rewardCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | rewardCount _ _ _ | damageTargetThenShuffle _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | permitBanishedAction _ _ _ _ =>
@@ -10121,7 +10133,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-    | rewardCount _ _ _ => exact ⟨rfl, rfl, id⟩
+    | rewardCount _ _ _ | damageTargetThenShuffle _ _ _ _ => exact ⟨rfl, rfl, id⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | permitBanishedAction _ _ _ _ =>

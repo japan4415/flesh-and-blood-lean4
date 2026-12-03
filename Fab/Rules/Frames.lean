@@ -1658,6 +1658,11 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
       | none => (target.map fun id => Effect.prim (.dealDamageToLiving kind (.declared id) amount preventable)).getD .nop)
+  | .prim (.revealDeckTop (.damageTargetThenShuffle count filter kind (.inl (.slot index)))) =>
+    let (target, hero) := targets[index]?.getD (none, none)
+    let chosen := (hero.map Sum.inr).or (target.map fun id => Sum.inl (ObjRef.declared id))
+    some ((chosen.map fun aim =>
+      Effect.prim (.revealDeckTop (.damageTargetThenShuffle count filter kind aim))).getD .nop)
   | .prim (.destroyCards player (.allyAtCost (.slot 0) token)) =>
     let (target, hero) := targets[0]?.getD (none, none)
     some (if hero.isSome then .nop else

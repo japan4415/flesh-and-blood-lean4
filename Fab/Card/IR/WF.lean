@@ -121,6 +121,9 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | .rewardCount count _ (.damageHeroOrAlly hero multiplier) =>
       count > 0 && hero.wfBool numSlots && multiplier > 0
     | .rewardCount count _ (.weakenEquipment hero) => count > 0 && hero.wfBool numSlots
+    | .damageTargetThenShuffle count _ _ (.inl target) =>
+      count.wfBool numSlots env hasX && target.wfBool numSlots env
+    | .damageTargetThenShuffle _ _ _ (.inr _) => false
     | _ => true
   | .resolveFragment _ => false
   | .resolveDecay => true
