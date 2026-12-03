@@ -3222,6 +3222,12 @@ def Effect.bindTriggerAttackSource (effect : Effect) (weapon : ObjId) : Effect :
   match effect with
   | .prim (.addCounter .triggerAttackSource kind amount) => .prim (.addCounter (.declared weapon) kind amount)
   | .grant .triggerAttackSource modifier duration => .grant (.obj (.declared weapon)) modifier duration
+  | .grant (.nextAttackWithWeapon .triggerAttackSource) modifier duration =>
+    .grant (.nextAttackWithWeapon (.declared weapon)) modifier duration
+  | .prim (.removeWeaponCounter .triggerAttackSource kind token optional reward) =>
+    .prim (.removeWeaponCounter (.declared weapon) kind token optional reward)
+  | .may body otherwise => .may (body.bindTriggerAttackSource weapon) (otherwise.bindTriggerAttackSource weapon)
+  | .destroyThen target body => .destroyThen target (body.bindTriggerAttackSource weapon)
   | other => other
 
 /-- Observe successful weapon attack declarations, after costs and stack resolution. -/
@@ -3601,7 +3607,7 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
     let arena := installedCardTriggers s attack.controller (matchesOrdinal := fun ordinal => ordinal.all (· == count)) fun
       | .onConsecutiveHitLink minLink => isAction && link.flickedDaggerHits.isEmpty && minLink ≤ streak
       | .onWeaponAttackHit => isWeapon
-      | .onControlledWeaponHitMatching filter =>
+      | .onControlledWeaponHitMatching filter | .onControlledWeaponAttackHitMatching filter =>
         isWeapon && source.any (fun id => matchesPublicCombatCard s filter id false true)
       | .onAttackActionHit => isAction
       | .onAttackActionHitWithSupertype kind => isAction && attack.supertypes.contains kind
@@ -3618,7 +3624,10 @@ def installedHitTriggers (s : GameState) (link : ChainLink) : List (PendingTrigg
         | .onAttackActionHitHeroWithSupertype kind => isAction && attack.supertypes.contains kind
         | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero link.defender, once)
       else []
-    arena ++ heroHits ++ mentors.map fun (trigger, once) =>
+    let boundArena := arena.map fun (trigger, once) =>
+      let effect := (link.attackSource.map (trigger.effect.bindTriggerAttackSource ·)).getD trigger.effect
+      ({ trigger with effect }, once)
+    boundArena ++ heroHits ++ mentors.map fun (trigger, once) =>
       let effect := (link.attack.map (trigger.effect.bindPlayedAttack ·)).getD trigger.effect
       ({ trigger with effect }, once)
   | none => []
@@ -3828,6 +3837,9 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
           | .prim (.addCounter .triggerAttackSource kind amount) =>
             ((damagedLink.attackSource.or damagedLink.attack).map
               (fun id => Effect.prim (.addCounter (.declared id) kind amount))).getD .nop
+          | .prim (.removeWeaponCounter .triggerAttackSource ..) =>
+            let effect := (damagedLink.attackSource.map (trigger.effect.bindTriggerAttackSource ·)).getD .nop
+            effect.bindDefendingHero damagedLink.defender
           | other => other.bindDefendingHero damagedLink.defender
         ({ id := trigger.id, source := trigger.source,
            sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller),

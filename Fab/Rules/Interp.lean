@@ -4008,9 +4008,10 @@ def consumeNextAttackEffects (s : GameState) (layerId : ObjId) (info : LayerInfo
     let isWeapon := isProxy && face.hasType .weapon
     let powerDelta := permittedPowerDelta (cardPowerGainForbidden s layerId)
     s.activeEffects.foldr (fun effect (layer, rest) =>
-      let affected := match effect.target with
-        | .nextAttackBy player => player
-        | _ => effect.controller
+      let affected := match effect.target, effect.op with
+        | .nextAttackBy player, _ => player
+        | .nextWeaponAttack _, .addPower _ => info.controller
+        | _, _ => effect.controller
       let eligible := match effect.target with
         | .nextAttackCard filter fromArsenalOnly =>
           paidPlay && !isProxy && !filter.isWeaponAttack && (!fromArsenalOnly || info.fromArsenal) &&
@@ -6201,6 +6202,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         | .destroyArsenalCard => Effect.prim (.destroyOneArsenal player)
         | .destroyAura => .destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop (some player)
         | .discardCard => .prim (.discardChoice player .any (.const 1))
+        | .loseLife amount => .prim (.loseLife player (.const (Int.ofNat amount)))
       let effects := if optional then
           [Effect.may (.prim (.removeWeaponCounter (.declared id) kind tokenAndDraw false onPayment)) .nop]
         else Effect.prim (.removeCounter (.declared id) kind (.const 1)) :: remaining ++ paid
@@ -10757,6 +10759,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextTargetedWeaponAttack, .grantKeyword _ =>
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
         | .nextSourceWeaponAttack, .grantKeyword _ => .nextWeaponAttack src
+        | .nextAttackWithWeapon weapon, .addPower _ =>
+          (evalObjRef src weapon).map EffectTarget.nextWeaponAttack |>.getD (.objects [])
         | .triggerAttackSource, _ => .objects []
         | .arenaObjectsOfType player kind subtype, _ =>
           let affected := evalPlayerRef s ctrl player
