@@ -722,9 +722,12 @@ def singleHandDeckPlayCost? (card : CardDef) : Option Pos :=
     some (.index preceding)
   | _ => none
 
-/-- The played card itself cannot pay a hand-to-deck cost. -/
+/-- At announcement, an indexed deck cost requires a different card in the payer's hand.
+Bottom-of-deck costs are checked after mode selection with the remaining costs. -/
 def hasHandDeckPlayCost (s : GameState) (p : PlayerId) (id : ObjId) (card : CardDef) : Bool :=
-  (singleHandDeckPlayCost? card).isNone || (s.zone (.player p .hand)).any (· != id)
+  match singleHandDeckPlayCost? card with
+  | some (.index _) => (s.zone (.player p .hand)).any (· != id)
+  | _ => true
 
 /-- A supported mandatory payment that destroys a number of matching controlled permanents. -/
 def singlePermanentPlayCost? (card : CardDef) : Option (CardFilter × Nat) :=
