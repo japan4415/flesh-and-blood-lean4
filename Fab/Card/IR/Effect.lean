@@ -37,6 +37,8 @@ inductive DefendCriterion where
   | attackKeyword (keyword : KeywordInst)
   /-- The attack's effective power exceeds its base power. -/
   | attackAboveBasePower
+  /-- The attack's effective power is lower than its base power. -/
+  | attackBelowBasePower
   /-- The attack has this class or talent when it is defended. -/
   | attackSupertype (supertype : Supertype)
   /-- The attack has this color at the moment it was defended. -/

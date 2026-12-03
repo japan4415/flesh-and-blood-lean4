@@ -4260,6 +4260,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         | .attackSupertype supertype => s.linkHasSupertype attack supertype
         | .attackColor color => attack.attack.any fun id => (s.characteristics id).any (·.color == some color)
         | .attackAboveBasePower => linkPowerExceedsBase s attack
+        | .attackBelowBasePower => Int.ofNat (linkAttackPower s attack) < linkBasePower s attack
       | _ => false
     let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>
       matchesDefense trigger && condition.all (evalCondition s defender source fromArsenal)
@@ -4277,6 +4278,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect }, once)
       | .prim (.loseLife .attackingHero amount), some attack =>
         ({ trigger with effect := .prim (.loseLife (.seated attack.attacker) amount) }, once)
+      | .prim (.discardChoice .attackingHero filter count), some attack =>
+        ({ trigger with effect := .prim (.discardChoice (.seated attack.attacker) filter count) }, once)
       | .ifThen condition (.prim (.dealDamage kind .attackingHero amount)) .nop, some attack =>
         let effect := Effect.ifThen condition
           (.prim (.dealDamage kind (.seated attack.attacker) amount)) .nop
