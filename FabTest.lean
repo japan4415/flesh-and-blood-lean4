@@ -298,6 +298,7 @@ import FabTest.MistveilCloakedEquipment
 import FabTest.MistveilCloakedTriggers
 import FabTest.MistveilBanishHistory
 import FabTest.MistveilDefenseTriggers
+import FabTest.RosettaAuraExchanges
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

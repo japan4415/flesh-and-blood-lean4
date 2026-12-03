@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,076 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,070 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -384,12 +384,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
 | `ROS_115` | ROS115 | Bloodtorn Bodice | `todo` |
 | `ROS_118_B` | ROS118 | Machinations of Dominion | `todo` |
-| `ROS_127_R` | ROS127 | Condemn to Slaughter | `todo` |
-| `ROS_128_Y` | ROS128 | Condemn to Slaughter | `todo` |
-| `ROS_129_B` | ROS129 | Condemn to Slaughter | `todo` |
-| `ROS_152_R` | ROS152 | Arcane Cussing | `todo` |
-| `ROS_153_Y` | ROS153 | Arcane Cussing | `todo` |
-| `ROS_154_B` | ROS154 | Arcane Cussing | `todo` |
 | `ROS_163` | ROS163 | Aether Bindings of the Third Age | `todo` |
 | `ROS_173_R` | ROS173 | Glyph Overlay | `todo` |
 | `ROS_174_Y` | ROS174 | Glyph Overlay | `todo` |
