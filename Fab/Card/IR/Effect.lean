@@ -1225,8 +1225,8 @@ deriving DecidableEq, Repr
 
 /-- Select a card that joins or leaves the active chain link as a defender. -/
 inductive DefendingCardMove where
-  /-- Choose a defending card to return to its owner's hand. -/
-  | returnToHand (includePriorLinks : Bool)
+  /-- Return a defender to its owner, optionally requiring a controlled weapon attack of this subtype. -/
+  | returnToHand (includePriorLinks : Bool) (controlledWeaponSubtype : Option Subtype := none)
   /-- Choose a card from hand or arsenal to add as a defending card. -/
   | joinFrom (origin : ZoneRef)
   /-- Banish a chosen defender on the active chain link. -/
@@ -1437,6 +1437,7 @@ inductive Prim where
   | chooseDefendingCardMove (movement : DefendingCardMove) (filter : CardFilter)
   /-- Return the defending card picked during resolution. -/
   | returnChosenDefendingCard (id : ObjId) (includePriorLinks : Bool := false)
+      (exactLink : Option LinkId := none)
   /-- Search `p`'s deck for up to `maxCount` cards matching `f`, move to `dst`, optionally reveal,
   and normally shuffle; optionally allow playing the banished card for `playableDuration`. -/
   | searchDeck (p : PlayerRef) (f : CardFilter) (maxCount : Option Nat) (dst : ZoneRef)

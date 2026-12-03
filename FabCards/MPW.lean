@@ -25,6 +25,12 @@ def MPW_023_R : CardDef :=
 /-- Match weapon attacks made with a sword. -/
 def swordAttack : CardFilter := { CardFilter.weaponAttack with subtypes := [.sword] }
 
+/-- Shove Off returns a non-equipment defender from any controlled sword attack on the open chain. -/
+def MPW_052_B : CardDef :=
+  { WTR.draftCard MPW_052_B_meta [] (some {
+      body := .prim (.chooseDefendingCardMove (.returnToHand true (some .sword)) .nonEquipment) })
+    with status := .full }
+
 /-- Steel to the Dome strengthens the next sword attack and threatens a Warrior hero's hand. -/
 def MPW_070_R : CardDef :=
   let scope := ModScope.nextAttack swordAttack
@@ -584,7 +590,7 @@ def overrides : List CardDef := [
   MPW_086_R, MPW_087_Y, MPW_088_B,
   MPW_067_Y, MPW_138, MPW_139,
     MPW_017, MPW_019, MPW_023_R, MPW_024_Y, MPW_025_Y, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
-    MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
+    MPW_045_R, MPW_051_R, MPW_052_B, MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
   MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_130_R, MPW_131_Y, MPW_132_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,
