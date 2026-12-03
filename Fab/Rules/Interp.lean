@@ -3518,6 +3518,15 @@ def equippedWeaponTokenCount (s : GameState) (player : PlayerId) (token : CardId
   if !valid || requested == 0 then 0
   else min available (tokenCreationCount s player token requested (some player))
 
+/-- Offer a defending card to banish without disturbing its controller's other cards. -/
+def banishDefendingCardFrame (player : PlayerId) (source : ObjId) (candidates : List ObjId)
+    (optional : Bool) : List Frame :=
+  let choice : DeckSearchChoice := {
+    destination := .player player .banished, reveal := false, mayFail := optional
+    shuffleAfter := false, searchesDeck := false, banishingPlayer := some player
+    banishingSource := some (player, source) }
+  if candidates.isEmpty then [] else [Frame.chooseShuffleCards player 1 candidates [] false (some choice)]
+
 /-- Return the player's revealed card and its effective power without moving the card. -/
 def revealForClash (s : GameState) (p : PlayerId) : Option Event × Option Int :=
   match (s.zone (.player p .deck)).head? with
@@ -7411,11 +7420,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let candidates := ((s.combat.bind CombatChain.activeLink?).toList.flatMap fun link =>
       currentDefendingCards s (some link.linkId)).filter fun id =>
         matchesPublicCombatCard s filter id (includeTokens := true)
-    let choice : DeckSearchChoice :=
-      { destination := .player ctrl .banished, reveal := false, mayFail := false
-        shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl
-        banishingSource := some (ctrl, src) }
-    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
+    (s, [], banishDefendingCardFrame ctrl src candidates false)
+  | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ =>
+    (s, [], banishDefendingCardFrame ctrl src (resolved.getD []) true)
   | .returnChosenDefendingCard id includePriorLinks exactLink =>
     match (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
     | none => (s, [], [])
@@ -9457,7 +9464,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | intimidateHandFront target => exact intimidateHandFront_inv ctrl target hwf hok
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ _ | joinFrom _ | banishActive => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | returnToHand _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | returnChosenDefendingCard id includePriorLinks exactLink =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
@@ -10765,7 +10772,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | intimidateHandFront target => exact intimidateHandFront_ttr s ctrl target
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ _ | joinFrom _ | banishActive => exact ⟨rfl, rfl, id⟩
+    | returnToHand _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨rfl, rfl, id⟩
   | returnChosenDefendingCard did includePriorLinks exactLink =>
     unfold execPrim; dsimp only
     cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains did) with

@@ -7999,7 +7999,7 @@ def closeWithInvalidAttack (s : GameState) (layer : ObjId) (rest : List Frame) :
   ({ queued with combat := some chain, pending := .combatStep .close layer :: rest }, cleared.2)
 
 /-- Evaluate conditions that depend on the active link's computed attack or defense. -/
-def resolveCombatEffectConditions (s : GameState) (source : ObjId) : List Effect → List Effect
+def resolveCombatEffectConditions (s : GameState) (controller : PlayerId) (source : ObjId) : List Effect → List Effect
   | .ifThen .sourceAttackAboveDoubleBase yes no :: more =>
     let qualifies := (s.combat.bind CombatChain.activeLink?).any fun link =>
       link.attack.any (s.zone .combatChain).contains &&
@@ -8020,6 +8020,14 @@ def resolveCombatEffectConditions (s : GameState) (source : ObjId) : List Effect
       else (s.characteristics source).bind (·.defense)
     let qualifies := defense.any (fun value => decide (Int.ofNat minimum ≤ value))
     .ifThen (if qualifies then .always else .not_ .always) yes no :: more
+  | .prim (.chooseDefendingCardMove (.banishBelowChainLinks tag none) filter) :: more =>
+    let limit := Int.ofNat (s.controlledChainLinkCount controller tag)
+    let links := (s.combat.map (·.links)).getD []
+    let candidates := (links.flatMap fun link =>
+      link.defending.filter fun id =>
+        s.locate id == some .combatChain && matchesPublicCombatCard s filter id (includeTokens := true) &&
+          (s.characteristics id).any (·.defense.isSome) && cardDefenseOnLink s link id < limit).eraseDups
+    .prim (.chooseDefendingCardMove (.banishBelowChainLinks tag (some candidates)) filter) :: more
   | .prim (.revealDeckTop (.compareAttackPower player bonus none)) :: more =>
     let link := (s.combat.bind CombatChain.activeLink?).filter fun link =>
       link.attack == some source && (s.zone .combatChain).contains source
@@ -8091,7 +8099,7 @@ def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromA
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
-  let ran := runResolvedEffectStep s ctrl src fromArsenal env (resolveCombatEffectConditions s src todo) rest
+  let ran := runResolvedEffectStep s ctrl src fromArsenal env (resolveCombatEffectConditions s ctrl src todo) rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest

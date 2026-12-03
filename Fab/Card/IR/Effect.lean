@@ -1330,6 +1330,8 @@ inductive DefendingCardMove where
   | joinFrom (origin : ZoneRef)
   /-- Banish a chosen defender on the active chain link. -/
   | banishActive
+  /-- Optionally banish a defender whose defense is below the number of matching controlled links. -/
+  | banishBelowChainLinks (tag : Supertype) (resolved : Option (List ObjId) := none)
 deriving DecidableEq, Repr
 
 /-- What a card receives after its target's counters are removed. -/

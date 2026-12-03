@@ -312,6 +312,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .chooseDefendingCardMove (.returnToHand _ _) _ | .chooseDefendingCardMove .banishActive _
   | .returnChosenDefendingCard _ _ _ => true
   | .chooseDefendingCardMove (.joinFrom origin) _ => origin == .hand || origin == .arsenal
+  | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ => resolved.isNone
   | .searchDeck p _ _ _ _ _ _ price maximum =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots
