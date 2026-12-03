@@ -139,7 +139,7 @@ theorem mem_weaponCandidates_of_canAttackWithWeapon {s : GameState} {p : PlayerI
     wid ∈ weaponAttackCandidateIds s p := by
   unfold canAttackWithWeapon at h
   simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1.1.1.2
+  grind only
 
 /-- Helper: `canDefendWith` implies `id` is in `defendCandidateIds s p`. -/
 theorem mem_defendCandidates_of_canDefendWith {s : GameState} {link : ChainLink}

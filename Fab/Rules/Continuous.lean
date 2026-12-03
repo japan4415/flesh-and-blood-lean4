@@ -227,6 +227,8 @@ inductive EffectOp where
   | forbidOpponentWeaponAttacks
   /-- Restrict the affected player from playing attack actions up to a base power limit. -/
   | prohibitAttackActionBasePowerLE (limit : Int)
+  /-- An attack needs defined base power above the specified limit. -/
+  | prohibitAttacksBasePowerLE (limit : Nat)
   /-- The affected player can pay for this many more actions. -/
   | limitActions (remaining : Nat)
   /-- Limits how many cards of either action kind the player may play. -/
@@ -372,7 +374,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .forbidOpponentWeaponAttacks
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
@@ -399,7 +401,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
   | .denyAttackKeyword _ | .replaceNextLifeGainWithLoss
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
-  | .prohibitAttackActionBasePowerLE _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
+  | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ | .skipHeroEndPhaseUntap => .restrict
@@ -458,7 +460,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .replaceNextLifeGainWithLoss
-  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .forbidOpponentWeaponAttacks
+  | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens

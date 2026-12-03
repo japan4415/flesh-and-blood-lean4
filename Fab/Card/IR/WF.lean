@@ -263,7 +263,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .attackHitReward (.damageAnotherAlly hit) => hit.isNone
   | .attackHitReward (.damageAllAllies hit) => hit.isNone
   | .attackHitReward (.destroySourceAndDefendingEquipment chosen) => chosen.isNone
-  | .attackHitReward .banishTopDeck | .attackHitReward .discardUnlessRevealStronger => true
+  | .attackHitReward .banishTopDeck | .attackHitReward .discardUnlessRevealStronger
+  | .attackHitReward .restrictNextTurnAttacks => true
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
   | .finishTokenEntry _ _ _ _ _ _ => false
@@ -545,7 +546,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .extraBowInstantActivation | .extraArsenalWithFaceUpCard => true
   | .extraBowActivations count => decide (0 < count)
   | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
-  | .prohibitAttackActionBasePowerLE _
+  | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
   | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantReceiveOpposingTokens

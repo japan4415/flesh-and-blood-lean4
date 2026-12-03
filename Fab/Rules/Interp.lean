@@ -11244,6 +11244,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .player player, .cantPitchOrPlayBaseCost cost =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .cantPitchOrPlayBaseCost cost, false)
+      | .player player, .prohibitAttacksBasePowerLE limit =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .prohibitAttacksBasePowerLE limit, true)
       | .player player, .disableEquipmentActivations =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .player affected, .disableEquipmentActivations, false)
