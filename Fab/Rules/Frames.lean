@@ -588,9 +588,13 @@ def banishedPlayDiscount (s : GameState) (p : PlayerId) (id : ObjId) : Nat :=
   else 0
 
 /-- Whether this effect applies to the player's next matching action card (CR 8.1.1d). -/
-def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerId) (face : CardFace) :
-    Bool :=
-  effect.target == .player p && !effect.waitsForNextTurn && face.hasType .action &&
+def ContinuousEffect.appliesNextInstant (effect : ContinuousEffect) (p : PlayerId) (face : CardFace)
+    (arsenalCard : Option ObjId := none) : Bool :=
+  let affected := match effect.target with
+    | .player player => player == p
+    | .playTrackedCard card => effect.controller == p && arsenalCard == some card
+    | _ => false
+  affected && !effect.waitsForNextTurn && face.hasType .action &&
     match effect.op with
     | .nextCardAsInstant filter _ => cardFaceMatches filter face
     | _ => false
@@ -894,7 +898,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .lowerLifeThanEachOpponent =>
           s.turnOrder.all fun hero => hero == p || s.lifeOf hero ≤ 0 || s.lifeOf p < s.lifeOf hero
       let hasTimingPermission := printedTiming || (fromArsenal && heroAllowsArsenalInstant s p c.front) ||
-        s.activeEffects.any (·.appliesNextInstant p c.front)
+        s.activeEffects.any (·.appliesNextInstant p c.front
+          (if fromArsenal && (s.obj? id).any (!·.faceDown) then some id else none))
       let basePower := if registered.splitRight.isSome then c.front.power
         else (s.characteristics id).bind (·.basePower)
       let restrictedPower := c.front.hasType .action && c.front.hasSubtype .attack &&
@@ -3097,8 +3102,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.equipmentOperation (.createFrostbiteAt (.eachOf (.seated p)) selected))
   | .prim (.destroyOneArsenal .defendingHero filter reward) =>
     .prim (.destroyOneArsenal (.seated p) filter reward)
-  | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected filter counter) =>
-    .prim (.chooseArsenalToTurnFaceUp (.seated p) mayDecline selected filter counter)
+  | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected filter counter permitInstant) =>
+    .prim (.chooseArsenalToTurnFaceUp (.seated p) mayDecline selected filter counter permitInstant)
   | .prim (.discardHand .defendingHero drawFewer) => .prim (.discardHand (.seated p) drawFewer)
   | .prim (.chooseSteamCounterRemoval .defendingHero) =>
     .prim (.chooseSteamCounterRemoval (.seated p))
@@ -5025,7 +5030,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
         (announcedFace s layerId played.front) dealsArcane).getD remainingEffects
     else remainingEffects
   let remainingEffects := remainingEffects.filterMap fun effect =>
-    if card.any (fun c => effect.appliesNextInstant p c.front) then
+    if card.any (fun c => effect.appliesNextInstant p c.front (if fromArsenal then some layerId else none)) then
       match effect.op with
       | .nextCardAsInstant _ (bonus + 1) =>
         if dealsArcane then

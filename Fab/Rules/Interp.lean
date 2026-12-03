@@ -7350,7 +7350,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let next := arsenalCardChoice s ctrl (evalPlayerRef s ctrl pref) src env
       (fun id => .prim (.banish (.declared id) false)) (fun id => filter.all (fun f => matchesPublicArsenalFilter s f id))
     (s, [], next)
-  | .chooseArsenalToTurnFaceUp pref mayDecline selected filter counter =>
+  | .chooseArsenalToTurnFaceUp pref mayDecline selected filter counter permitInstant =>
     let target := evalPlayerRef s ctrl pref
     let eligible (id : ObjId) :=
       (s.obj? id).any (·.faceDown) &&
@@ -7358,7 +7358,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match selected with
     | none =>
       let next := arsenalCardChoice s ctrl target src env
-        (fun id => .prim (.chooseArsenalToTurnFaceUp pref mayDecline (some id) filter counter)) eligible mayDecline
+        (fun id => .prim (.chooseArsenalToTurnFaceUp pref mayDecline (some id) filter counter permitInstant)) eligible mayDecline
       (s, [], next)
     | some id =>
       if s.locate id != some (.player target .arsenal) || !eligible id then (s, [], []) else
@@ -7366,9 +7366,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => (s, [], [])
       | some card =>
         let exposed := updateSingleObject s id (fun obj => { obj with faceDown := false })
-        let next := counter.toList.map fun kind =>
-          Frame.run ctrl src false env [.prim (.addCounter (.declared id) kind (.const 1))]
-        (exposed, [.madePublic target id card.id], next)
+        let counters : List Effect := counter.toList.map fun kind =>
+          .prim (.addCounter (.declared id) kind (.const 1))
+        let timing : List Effect := if permitInstant then
+          [.grant (.obj (.declared id)) (.nextCardAsInstant .any) .thisTurn] else []
+        let follow := if (counters ++ timing).isEmpty then [] else
+          [Frame.run ctrl src false env (counters ++ timing)]
+        (exposed, [.madePublic target id card.id], follow)
   | .banishArsenal pref =>
     let target := evalPlayerRef s ctrl pref
     let (after, events) := banishManyObjs s ctrl false (s.zone (.player target .arsenal))
@@ -9019,7 +9023,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           obtain ⟨w, o, p, c, r⟩ := settleCardCrank_inv cw co recipient id (pay.getD false)
           exact ⟨w, o, p.trans (cp.trans (moveObj_physIds hwf hm)), c.trans (cc.trans moveMeta.1),
             r.trans (cr.trans moveMeta.2)⟩
-  | chooseArsenalToTurnFaceUp _ _ selected _ _ | exposeArsenalDefenseReaction selected =>
+  | chooseArsenalToTurnFaceUp _ _ selected _ _ _ | exposeArsenalDefenseReaction selected =>
     cases selected with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
@@ -10373,7 +10377,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           obtain ⟨ct, cn, cr⟩ := countedFields
           obtain ⟨pt, pn, pr⟩ := settleCardCrank_ttr counted recipient id (pay.getD false)
           exact ⟨pt.trans (ct.trans mt), pn.trans (cn.trans mn), fun none => (pr.trans (cr.trans mr)).symm.trans none⟩
-  | chooseArsenalToTurnFaceUp _ _ selected _ _ | exposeArsenalDefenseReaction selected =>
+  | chooseArsenalToTurnFaceUp _ _ selected _ _ _ | exposeArsenalDefenseReaction selected =>
     cases selected with
     | none => exact ⟨rfl, rfl, id⟩
     | some id =>
@@ -11635,6 +11639,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           else if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
+        | .obj (.declared id), .nextCardAsInstant _ _ => .playTrackedCard id
         | .obj (.declared id), .grantAttackAbility _ | .obj (.declared id), .halveBaseDefenseRoundedUp => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .sourceWeaponAttacks, _ => .weaponAttacks src
