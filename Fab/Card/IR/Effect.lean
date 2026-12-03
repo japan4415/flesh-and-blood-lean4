@@ -1655,6 +1655,8 @@ inductive Effect where
   | opponentsDestroyPermanent (filter : CardFilter)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
   | mayDestroyPermanentsToPay (player : PlayerRef) (filter : CardFilter) (count : Nat) (reward : Effect)
+  /-- Optionally tap one matching permanent the effect's controller controls, then resolve the reward. -/
+  | mayTapPermanent (filter : CardFilter) (reward : Effect)
   /-- Settle the declared destruction payment, executing the reward on success. -/
   | payDestroyedPermanents (player : PlayerId) (filter : CardFilter) (count : Nat)
       (selected : List ObjId) (reward : Effect)
@@ -2175,7 +2177,7 @@ def Effect.hasArcaneDamage : Effect → Bool
   | .bindRevealTopPitch _ _ next _ =>
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
-  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward
+  | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward | .mayTapPermanent _ reward
   | .destroyThen _ reward | .destroyDeckTop _ _ reward =>
     reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _

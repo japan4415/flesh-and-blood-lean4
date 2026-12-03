@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **944 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **934 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -488,19 +488,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_012_R` | SEA012 | Palantir Aeronought | `todo` |
 | `SEA_013_R` | SEA013 | Cog in the Machine | `todo` |
 | `SEA_014_B` | SEA014 | Cogwerx Workshop | `todo` |
-| `SEA_015_R` | SEA015 | Cloud City Steamboat | `todo` |
-| `SEA_016_Y` | SEA016 | Cloud City Steamboat | `todo` |
-| `SEA_017_B` | SEA017 | Cloud City Steamboat | `todo` |
-| `SEA_018_R` | SEA018 | Cogwerx Zeppelin | `todo` |
-| `SEA_019_Y` | SEA019 | Cogwerx Zeppelin | `todo` |
-| `SEA_020_B` | SEA020 | Cogwerx Zeppelin | `todo` |
-| `SEA_023_B` | SEA023 | Pinion Sentry | `todo` |
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
-| `SEA_053_R` | SEA053 | Board the Ship | `todo` |
-| `SEA_054_R` | SEA054 | Paddle Faster | `todo` |
-| `SEA_055_R` | SEA055 | Hoist 'Em Up | `todo` |
 | `SEA_059_Y` | SEA059 | Kelpie, Tangled Mess | `todo` |
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
 | `SEA_085_R` | SEA085 | King Kraken Harpoon | `todo` |

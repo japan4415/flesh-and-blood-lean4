@@ -745,8 +745,65 @@ def SEA_028_Y : CardDef := { cogPoweredFlight SEA_028_Y_meta with status := .ful
 /-- Sky Skimmer, blue. -/
 def SEA_029_B : CardDef := { cogPoweredFlight SEA_029_B_meta with status := .full }
 
+/-- The player may tap a Cog after the hit and can tap a Cog twice per turn to strengthen the attack. -/
+def cogShip (base : CardDef) (reward : Effect) : CardDef :=
+  let cog : CardFilter := { subtypes := [.cog] }
+  let card := WTR.draftCard base [
+    .triggered .onHitHero false none none { body := .mayTapPermanent cog reward },
+    .activated .instant false {} [{ cost := .setPermanentTapped cog true }] none false {
+      body := .grant .self_ (.addPower (.const 1)) .thisChainLink } ]
+  { card with front := { card.front with activationLimits := [(1, 2)] } }
+
+/-- A Steamboat's hit can generate one steam counter on a controlled Cog. -/
+def steamboat (base : CardDef) : CardDef :=
+  cogShip base (.prim (.addCounterToControlledPermanent { subtypes := [.cog] } .steam 1))
+
+/-- A Zeppelin's hit can generate a Golden Cog. -/
+def zeppelin (base : CardDef) : CardDef :=
+  cogShip base (.prim (.createToken .controller SEA_042.id 1))
+
+/-- Cloud City Steamboat, red. -/
+def SEA_015_R : CardDef := { steamboat SEA_015_R_meta with status := .full }
+
+/-- Cloud City Steamboat, yellow. -/
+def SEA_016_Y : CardDef := { steamboat SEA_016_Y_meta with status := .full }
+
+/-- Cloud City Steamboat, blue. -/
+def SEA_017_B : CardDef := { steamboat SEA_017_B_meta with status := .full }
+
+/-- Cogwerx Zeppelin, red. -/
+def SEA_018_R : CardDef := { zeppelin SEA_018_R_meta with status := .full }
+
+/-- Cogwerx Zeppelin, yellow. -/
+def SEA_019_Y : CardDef := { zeppelin SEA_019_Y_meta with status := .full }
+
+/-- Cogwerx Zeppelin, blue. -/
+def SEA_020_B : CardDef := { zeppelin SEA_020_B_meta with status := .full }
+
+/-- Pinion Sentry can tap a Cog to create a Golden Cog. -/
+def SEA_023_B : CardDef :=
+  { WTR.draftCard SEA_023_B_meta [.triggered .onDefend false none none {
+    body := .mayTapPermanent { subtypes := [.cog] } (.prim (.createToken .controller SEA_042.id 1)) }]
+    with status := .full }
+
+/-- Tap a controlled Ally on resolution, applying the modifier only when the player does so. -/
+def crewModifier (base : CardDef) (trigger : Trigger) (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.triggered trigger false none none {
+    body := .mayTapPermanent { subtypes := [.ally] } (.grant .self_ modifier .thisChainLink) }]
+
+/-- Board the Ship can tap an Ally to gain Overpower. -/
+def SEA_053_R : CardDef := { crewModifier SEA_053_R_meta .onAttack (.grantKeyword .overpower) with status := .full }
+
+/-- Paddle Faster can tap an Ally to gain Go Again. -/
+def SEA_054_R : CardDef := { crewModifier SEA_054_R_meta .onAttack (.grantKeyword .goAgain) with status := .full }
+
+/-- Hoist 'Em Up can tap an Ally to gain defense when defending. -/
+def SEA_055_R : CardDef := { crewModifier SEA_055_R_meta .onDefend (.addDefense (.const 1)) with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_015_R, SEA_016_Y, SEA_017_B, SEA_018_R, SEA_019_Y, SEA_020_B, SEA_023_B,
+  SEA_053_R, SEA_054_R, SEA_055_R,
   SEA_009, SEA_024_R, SEA_025_Y, SEA_026_B, SEA_027_R, SEA_028_Y, SEA_029_B,
   SEA_223_R, SEA_224_Y, SEA_225_B,
   SEA_179,
