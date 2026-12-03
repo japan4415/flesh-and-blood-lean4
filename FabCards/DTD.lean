@@ -942,8 +942,14 @@ def DTD_004 : CardDef :=
     .activated .instant true { resources := 1 } [] none false {
       body := .grant .self_ (.grantKeyword (.ward 1)) .thisTurn } ] with status := .full }
 
+/-- Poison the Well replaces the next hero life gain during this turn. -/
+def DTD_231_B : CardDef :=
+  { WTR.draftCard DTD_231_B_meta [] (some { body := .prim (.lifeGainEffect .installLossReplacement) })
+    with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,

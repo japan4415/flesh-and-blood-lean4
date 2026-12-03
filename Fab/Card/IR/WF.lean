@@ -238,6 +238,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .amp p _ => p.wfBool numSlots
   | .ampAmount p amount => p.wfBool numSlots && amount.wfBool numSlots env hasX
   | .gainLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .lifeGainEffect .installLossReplacement => true
+  | .lifeGainEffect (.applyLossReplacement ..) => false
   | .loseLife p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .gainAP p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .recordDieResult result => decide (1 ≤ result ∧ result ≤ 6)

@@ -1331,6 +1331,16 @@ inductive WeaponCounterReward where
   | loseLife (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- A life gain instruction or its one-use replacement. -/
+inductive LifeGainEffect where
+  /-- Gain life after applying the next relevant replacement effect. -/
+  | gain (player : PlayerRef) (amount : NumExpr)
+  /-- The next positive life gain by any hero this turn becomes life loss. -/
+  | installLossReplacement
+  /-- Consume the chosen replacement and make this hero lose the proposed amount instead. -/
+  | applyLossReplacement (id : Nat) (player : PlayerId) (amount : Nat)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1449,8 +1459,8 @@ inductive Prim where
   | arcaneDamageToMany (damage : ArcaneDamageInstruction)
   /-- Turn this instance face up in its owner's arsenal. -/
   | revealSelfInArsenal
-  /-- Player `p` gains `n` life `{h}` (CR 8.5). -/
-  | gainLife (p : PlayerRef) (n : NumExpr)
+  /-- Gain life or process a life gain replacement (CR 6.4.9). -/
+  | lifeGainEffect (instruction : LifeGainEffect)
   /-- Player `p` loses `n` life `{h}`. -/
   | loseLife (p : PlayerRef) (n : NumExpr)
   /-- Adjust the unique highest- or lowest-life living hero and optionally give them a token. -/
@@ -1936,6 +1946,10 @@ abbrev dealArcaneDamageToOpponents (amount : Nat) (includeController : Bool := f
 /-- Destroy a hero's arsenal and optionally create a token for each destroyed card. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
   .destroyCards p (.arsenal tokenPerCard)
+
+/-- Give the specified hero life (CR 8.5). -/
+@[match_pattern] abbrev gainLife (player : PlayerRef) (amount : NumExpr) : Prim :=
+  .lifeGainEffect (.gain player amount)
 
 /-- Inspect a hand, put a card on deck bottom, and have its owner draw. -/
 abbrev inspectAndBottomHandCardThenDraw (player : PlayerRef) : Prim :=
