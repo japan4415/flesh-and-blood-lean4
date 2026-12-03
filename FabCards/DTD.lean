@@ -1027,8 +1027,20 @@ def DTD_205 : CardDef :=
         targets := [{ kind := .cardDefendingAttack .any }]
         body := .grant (.obj (.slot 0)) .halveBaseDefenseRoundedUp .thisTurn } ] with status := .full }
 
+/-- Chains of Mephetis survives one upkeep when played from banishment and replaces action-phase draws. -/
+def DTD_170_B : CardDef :=
+  let doom := CounterKind.named "Doom"
+  let destroy := Effect.prim (.destroy .self_)
+  let remove := Effect.prim (.removeCounter .self_ doom (.const 1))
+  let upkeep := Effect.ifThen (.sourceCounterLt doom 1) destroy (.chooseOneL [remove, destroy])
+  { WTR.draftCard DTD_170_B_meta [
+      .static_ none .self_ .playableFromBanished,
+      .static_ none .self_ (.entersWithBanishedPlayCounter doom),
+      .static_ none .self_ .banishInsteadOfActionPhaseDraw,
+      .triggered .onStartOfTurn false none none { body := upkeep } ] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
-def overrides : List CardDef := [
+def overrides : List CardDef := [DTD_170_B,
   DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,

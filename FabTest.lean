@@ -640,6 +640,7 @@ import FabTest.DigUpDinner
 import FabTest.WarriorDefense
 import FabTest.PlagueHive
 import FabTest.ConcealedBlade
+import FabTest.ChainsOfMephetis
 
 /-!
 # FabTest

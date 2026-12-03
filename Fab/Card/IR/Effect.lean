@@ -1110,6 +1110,8 @@ deriving DecidableEq, Repr
 inductive BanishedDeckSource where
   /-- The top card of the named hero's deck. -/
   | top (owner : PlayerRef)
+  /-- The top cards of the recipient's deck when a draw is replaced. -/
+  | topCount (count : Nat)
   /-- Reveal the controller's deck through the first card that matches the instruction's filter. -/
   | revealThroughMatch
   /-- The top card of each living hero's deck. -/
@@ -2440,6 +2442,8 @@ inductive ContinuousMod where
   | entersWithPitchCounter (filter : CardFilter) (kind : CounterKind)
   /-- Additional arena entry counters for pitching a qualifying card to play this exact layer. -/
   | entersWithPlayPitchCounters (filter : CardFilter) (kind : CounterKind) (count : Nat)
+  /-- The permanent enters with one counter if it was played from banishment. -/
+  | entersWithBanishedPlayCounter (kind : CounterKind)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
   /-- The affected card loses and cannot gain Phantasm. -/
@@ -2456,6 +2460,8 @@ inductive ContinuousMod where
   | removeSelfInsteadOfGraveyard
   /-- Destroy this source to reduce an opponent's draw during the controller's action phase. -/
   | reduceOpposingActionPhaseDraw (byAmount : Nat)
+  /-- Replace each card drawn during an action phase with a playable banished card. -/
+  | banishInsteadOfActionPhaseDraw
   /-- Grant a triggered ability to the affected object(s) (Pummel, Razor Reflex, Whelming Gustwave, Steelblade Supremacy). -/
   | grantTrigger (trigger : Trigger) (cond : Option Condition) (body : Effect) (targets : List TargetSpec := [])
   /-- Change the power of attacks against a hero with the given talent. -/
