@@ -978,6 +978,8 @@ inductive TapInstruction where
   | heroOrPermanent (player : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none)
   /-- Change the tap state of a declared object in the arena. -/
   | selected (target : ObjRef) (tapped : Bool)
+  /-- Untap the indicated permanent and destroy it at the beginning of the current turn's end phase. -/
+  | untapThenDestroyAtEnd (target : ObjRef)
   /-- Tap all Heroes and Allies, optionally limited to those controlled by one player. -/
   | heroesAndAllies (controller : Option PlayerRef := none)
   /-- Set the tap state of every matching permanent controlled by the named player. -/
@@ -1960,6 +1962,8 @@ inductive Effect where
       (onlyIfMatched : Bool := false)
   /-- Evaluate a number now and bind it for a later instruction. -/
   | bindNumber (bindVar : VarId) (value : NumExpr) (cont : Effect)
+  /-- Offer to pitch one matching face-up card from the controller's graveyard. -/
+  | pitchGraveyardCard (filter : CardFilter) (selected : Option ObjId := none)
   /-- Reveal the top deck card and run the continuation with its pitch. An empty deck skips the
   continuation unless the effect supplies a fallback value. -/
   | bindRevealTopPitch (p : PlayerRef) (bindVar : VarId) (cont : Effect)

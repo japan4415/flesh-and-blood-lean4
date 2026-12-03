@@ -356,6 +356,9 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onPlayerEndPhase _ _
     | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | heave _ _ =>
       exact ⟨rfl, rfl, id⟩
+    | pitchGraveyardCard filter selected =>
+      obtain ⟨turn, tournament, result⟩ := pitchGraveyardEffectStep_ttr s ctrl src filter selected
+      exact ⟨turn, tournament, fun ongoing => result.symm.trans ongoing⟩
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_ttr ctrl false ((s.zone (.player target .deck)).take n) s

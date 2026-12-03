@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **589 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **587 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -508,9 +508,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_136` | PEN136 | Graven Gaslight | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
-| `PEN_155` | PEN155 | Scuttle Toes | `todo` |
 | `PEN_167` | PEN167 | Gloves of Azure Waves | `todo` |
-| `PEN_168` | PEN168 | Trench of Watery Depths | `todo` |
 | `PEN_180` | PEN180 | Solray Plating | `todo` |
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |

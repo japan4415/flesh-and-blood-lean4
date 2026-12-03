@@ -6414,6 +6414,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .tapCards (.selected target tapped) =>
     let (after, events) := changeTapStates s (evalObjRef src target).toList tapped
     (after, events, [])
+  | .tapCards (.untapThenDestroyAtEnd target) =>
+    let ids := (evalObjRef src target).toList
+    let (exposed, events) := changeTapStates s ids false
+    let later := ids.map fun id =>
+      Frame.run ctrl src false env [.onPlayerEndPhase .turnPlayer (.prim (.destroy (.declared id)))]
+    (exposed, events, later)
   | .tapCards (.controlledPermanents player filter tapped) =>
     let (after, events) := changeTapStates s (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
     (after, events, [])
@@ -8602,6 +8608,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases instruction with
     | selected target tapped =>
       exact changeTapStates_inv hwf hok (evalObjRef src target).toList tapped
+    | untapThenDestroyAtEnd target =>
+      exact changeTapStates_inv hwf hok (evalObjRef src target).toList false
     | controlledPermanents player filter tapped =>
       exact changeTapStates_inv hwf hok (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
     | heroesAndAllies player =>
@@ -9804,6 +9812,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | selected target tapped =>
       obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s (evalObjRef src target).toList tapped
       exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
+    | untapThenDestroyAtEnd target =>
+      obtain ⟨ht, htn, hr⟩ := changeTapStates_ttr s (evalObjRef src target).toList false
+      exact ⟨ht, htn, fun noneResult => hr.symm.trans noneResult⟩
     | controlledPermanents player filter tapped =>
       obtain ⟨turn, tournament, result⟩ := changeTapStates_ttr s
         (permanentDestructionChoices s (evalPlayerRef s ctrl player) filter) tapped
@@ -10794,6 +10805,65 @@ def permanentCostSelections : Nat → List ObjId → List (List ObjId)
     (permanentCostSelections count rest).map (id :: ·) ++ permanentCostSelections (count + 1) rest
 termination_by _ candidates => candidates.length
 
+/-- A face-up graveyard card that can still be pitched and satisfies the effect's requirements. -/
+def graveyardPitchCandidates (s : GameState) (p : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.faceUpGraveyardContents p).filter fun id =>
+    canPitchCard s p id .graveyard && (s.objectFace? id).any (cardFaceMatches filter)
+
+/-- Offer or perform an optional pitch from the graveyard (CR 8.5.44). -/
+def pitchGraveyardEffectStep (s : GameState) (p : PlayerId) (source : ObjId) (filter : CardFilter)
+    (selected : Option ObjId) : GameState × List Event × List Frame :=
+  let candidates := graveyardPitchCandidates s p filter
+  match selected with
+  | none =>
+    let choice : DeckSearchChoice := {
+      destination := .player p .pitch, reveal := false, mayFail := true, shuffleAfter := false,
+      searchesDeck := false, graveyardPitch := some (source, filter) }
+    (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards p 1 candidates [] false (some choice)])
+  | some id =>
+    if candidates.contains id then
+      match pitchOne s p id .graveyard with
+      | some (pitched, _, events) => (pitched, events, [])
+      | none => (s, [], [])
+    else (s, [], [])
+
+private theorem pitchGraveyardEffectStep_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (p : PlayerId) (src : ObjId) (filter : CardFilter) (selected : Option ObjId) :
+    let next := (pitchGraveyardEffectStep s p src filter selected).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
+      next.config = s.config ∧ next.playRollback = s.playRollback := by
+  cases selected with
+  | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | some id =>
+    unfold pitchGraveyardEffectStep
+    dsimp only
+    split
+    · cases hp : pitchOne s p id .graveyard with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some result =>
+        obtain ⟨state, current, events⟩ := result
+        exact ⟨pitchOne_wf hwf hp, pitchOne_ownerOk hwf hok hp, pitchOne_physIds hwf hp,
+          pitchOne_config_rollback hp⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+
+/-- The optional graveyard pitch does not advance the turn or change the match result. -/
+theorem pitchGraveyardEffectStep_ttr (s : GameState) (p : PlayerId) (src : ObjId) (filter : CardFilter)
+    (selected : Option ObjId) :
+    let next := (pitchGraveyardEffectStep s p src filter selected).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  cases selected with
+  | none => exact ⟨rfl, rfl, rfl⟩
+  | some id =>
+    unfold pitchGraveyardEffectStep
+    dsimp only
+    split
+    · cases hp : pitchOne s p id .graveyard with
+      | none => exact ⟨rfl, rfl, rfl⟩
+      | some result =>
+        obtain ⟨state, current, events⟩ := result
+        exact pitchOne_ttr hp
+    · exact ⟨rfl, rfl, rfl⟩
+
 /-- Execute a single step of `Frame.run ctrl src fromArsenal env todo :: rest` (CR 1.7, 6.0).
 Always succeeds (total), never returning `none`. -/
 def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
@@ -10851,6 +10921,9 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     ({ s with
         pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [cont] ::
           .run ctrl src fromArsenal env more :: rest }, revealed)
+  | .pitchGraveyardCard filter selected :: more =>
+    let (state, events, extra) := pitchGraveyardEffectStep s ctrl src filter selected
+    ({ state with pending := extra ++ (.run ctrl src fromArsenal env more :: rest) }, events)
   | .bindRevealTopPitch pref bindVar cont fallbackPitch :: more =>
     let target := evalPlayerRef s ctrl pref
     let revealed := (s.zone (.player target .deck)).head?.bind fun id =>
@@ -11064,6 +11137,8 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
+    | pitchGraveyardCard filter selected =>
+      exact GameState.WF.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).1 rfl rfl rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
@@ -11111,6 +11186,8 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
+    | pitchGraveyardCard filter selected =>
+      exact GameState.OwnerOk.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.1 rfl rfl
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
@@ -11159,6 +11236,8 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact List.Perm.refl _
+    | pitchGraveyardCard filter selected =>
+      exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.1
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
@@ -11208,6 +11287,8 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
       exact ⟨rfl, rfl⟩
+    | pitchGraveyardCard filter selected =>
+      exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.2
     | bindBanishTopCount pref n _ _ _ _ =>
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok

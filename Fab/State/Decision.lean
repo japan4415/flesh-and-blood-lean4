@@ -437,6 +437,8 @@ structure DeckSearchChoice where
   resourceDiscount : Nat := 0
   /-- Cards viewed privately by the chooser independently of the selection's legal candidates. -/
   viewedCards : Option (List ObjId) := none
+  /-- Pitch one chosen graveyard card using the indicated effect source and filter. -/
+  graveyardPitch : Option (ObjId × CardFilter) := none
   /-- Resolve a pitch from these viewed cards without the ordinary selection moving them. -/
   pitchDeckPrefix : Option DeckPrefixPitchChoice := none
   /-- Reveal the selected cards privately to the chooser after selecting them, without moving them. -/
@@ -528,7 +530,7 @@ def DeckSearchChoice.keepsSelectedInZone (choice : DeckSearchChoice) : Bool :=
   choice.cycleArsenal.isSome || choice.declareHeave || choice.revealHandChoice.isSome || choice.sourceShield.isSome ||
   choice.inspectSelected || choice.discardSelection.isSome || choice.banishedAttackPower.isSome || choice.putOnTopAfterShuffle ||
     choice.reorderTop || choice.counterDistribution.isSome || choice.declarePlayTargets.isSome ||
-    choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome ||
+    choice.heldCardBatch.isSome || choice.pitchDeckPrefix.isSome || choice.graveyardPitch.isSome ||
     match choice.bottomSelection with
     | some (.order _) | some (.viewedTop _) => true
     | _ => false

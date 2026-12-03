@@ -192,7 +192,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .concealSourceInGraveyard => true
   | .tapCards (.heroOrPermanent p _ selected) =>
     p.wfBool numSlots && selected.isNone
-  | .tapCards (.selected target _) => target.wfBool numSlots env
+  | .tapCards (.selected target _) | .tapCards (.untapThenDestroyAtEnd target) => target.wfBool numSlots env
   | .tapCards (.controlledPermanents player _ _) => player.wfBool numSlots
   | .tapCards (.heroesAndAllies controller) => controller.all (PlayerRef.wfBool numSlots)
   | .destroyControlledRunechants _ | .putTopIntoArsenal => true
@@ -392,6 +392,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
   | .rollDie6 bindVar branches cont =>
     let env' := bindVar :: env
     branches.wfBool numSlots env' hasX && cont.wfBool numSlots env' hasX
+  | .pitchGraveyardCard _ selected => selected.isNone
   | .bindRevealTopCount p _ _ bindVar cont | .bindBanishTopCount p _ _ bindVar cont _
   | .bindRevealTopPitch p bindVar cont _ =>
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX
