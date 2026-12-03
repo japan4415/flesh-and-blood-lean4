@@ -1307,6 +1307,7 @@ inductive Prim where
   | banishAttackAndDefendingCards (link : Option LinkId := none)
   /-- Banish every card still defending on the combat chain. -/
   | banishAllDefendingCards (filter : Option CardFilter := none) (link : Option LinkId := none)
+      (playWithoutResources : Bool := false)
   /-- Destroy cards still defending the combat link that caused this hit. -/
   | destroyHitLinkDefenders (link : Option LinkId := none)
   /-- Banish the hit hero's top card and a chosen defender on the same link. -/
@@ -1741,6 +1742,8 @@ inductive ContinuousMod where
   | entersWithTurnBoostCounters (kind : CounterKind)
   /-- Enter with this counter if the controller pitched a matching card this turn. -/
   | entersWithPitchCounter (filter : CardFilter) (kind : CounterKind)
+  /-- Additional arena entry counters for pitching a qualifying card to play this exact layer. -/
+  | entersWithPlayPitchCounters (filter : CardFilter) (kind : CounterKind) (count : Nat)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
   /-- The affected card loses and cannot gain Phantasm. -/

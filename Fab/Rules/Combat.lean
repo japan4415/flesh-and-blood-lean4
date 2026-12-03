@@ -1686,13 +1686,13 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     match moveObj s1 layerId .combatChain .top false with
     | some (sa, aid) => (sa, aid, [Event.moved layerId aid .stack .combatChain])
     | none => (s1, layerId, [])
-  let attackState := { s2 with
+  let attackState : GameState := { s2 with
     activeEffects := s2.activeEffects.map fun effect =>
       let followed := effect.followPlayedCard layerId atkId
       match effect.target, effect.op with
       | .nextAttack filter, .addSupertype _ =>
         if effect.controller == attacker && !effect.waitsForNextTurn && !esAtk.isEmpty &&
-            (attackLayerFace? s layerId).any (fun (face, proxy) =>
+            (attackLayerFace? s layerId (beforePayment := true)).any (fun (face, proxy) =>
               (!filter.isWeaponAttack || (proxy && face.hasType .weapon)) && cardFaceMatches filter face) then
           { followed with target := .playTrackedCard atkId }
         else followed
@@ -1703,11 +1703,12 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       else trigger
     cardColorsPlayedThisTurn := s2.cardColorsPlayedThisTurn.map fun (player, color, played) =>
       (player, color, if played == layerId then atkId else played) }
-  let original := captureLki attackState atkId attacker
+  let attackInfo := s.layerMeta.getD layerId.n { controller := attacker }
+  let entry := { attackState with layerMeta := attackState.layerMeta.insert atkId.n attackInfo }
+  let original := captureLki entry atkId attacker
   let lki := { original with
     supertypes := (attackState.attackScopedSupertypes atkId).foldl
       (fun tags supertype => insertUnique supertype tags) original.supertypes }
-  let attackInfo := s.layerMeta.getD layerId.n { controller := attacker }
   let prevLinks := match s2.combat with | some cc => cc.links | none => []
   let newLink : ChainLink :=
     { linkId := ⟨prevLinks.length + 1⟩

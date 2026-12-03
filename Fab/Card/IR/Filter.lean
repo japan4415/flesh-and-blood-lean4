@@ -303,6 +303,8 @@ inductive PropertyValue where
   | ifControlsNamedArenaObject (names : List String) (present absent : Int)
   /-- The number of opposing living heroes with more life than this card's controller. -/
   | opposingHigherLife
+  /-- Select a base value by how many matching cards were pitched to play this exact card. -/
+  | playPitchTiers (filter : CardFilter) (tiers : List Int)
 deriving DecidableEq, Repr
 
 /-- Integer-valued expression inside an effect body. -/
@@ -341,6 +343,8 @@ inductive NumExpr where
   | allPitchCardsTimes (factor : Nat)
   /-- Count other heroes still in the game. -/
   | opposingHeroCount
+  /-- Count Gold objects the controller currently controls. -/
+  | controlledGold
   /-- Number of the controller's open chain links with the indicated supertype (CR 7.0.3c). -/
   | chainLinksWithSupertype (supertype : Supertype)
   /-- Other live cards controlled on the combat chain, matching by base power and cost. -/
@@ -722,6 +726,8 @@ inductive Condition where
   | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The controller has at least this many Gold objects. -/
+  | controlledGoldGe (minimum : Nat)
   /-- The controller has this many public cards with the name on the stack or in the arena. -/
   | controlledNamedCardsGe (name : String) (minimum : Nat)
   /-- The controller has at least this many equipped cards matching the filter. -/

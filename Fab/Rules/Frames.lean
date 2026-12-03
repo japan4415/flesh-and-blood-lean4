@@ -467,12 +467,14 @@ def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
   s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s
 
 /-- Whether an active permission waives the printed resource cost of this banished card. -/
-def banishedZoneWaivesResources (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
+def banishedPlayWaivesResources (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
   s.activeEffects.any fun effect =>
-    effect.controller == p && effect.target == .player p && !effect.waitsForNextTurn &&
+    effect.controller == p && !effect.waitsForNextTurn &&
       match effect.op with
       | .waiveBanishedZoneResources owner filter =>
-        (s.faceUpBanishedContents owner).contains id && matchesPublicCombatCard s filter id
+        effect.target == .player p && (s.faceUpBanishedContents owner).contains id &&
+          matchesPublicCombatCard s filter id
+      | .waiveBanishedCardResources => effect.target == .obj id
       | _ => false
 
 /-- A face-up banished card needs an applicable origin permission (CR 5.1.1a). -/
@@ -503,7 +505,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
       | _ => false
   (banishedPlayCandidates s).contains id &&
     (s.obj? id).any (fun obj => !obj.faceDown) &&
-    (printed || granted || (includeWaiver && !asInstant && banishedZoneWaivesResources s p id))
+    (printed || granted || (includeWaiver && !asInstant && banishedPlayWaivesResources s p id))
 
 /-- Check Rune Gate using only face-up Runechants the acting player currently controls (CR 8.3.27). -/
 def canRuneGate (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -5860,7 +5862,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let mustGate := canGate && !hasBanishedPlayPermission s p id
       let gatedCost := selected.map fun card => timed (modifiedCardPlayCost s p card
         (replaceBaseResources := true) (baseCost := baseCost) (fromBanished := fromBanished))
-      let waiver := fromBanished && banishedZoneWaivesResources s p id
+      let waiver := fromBanished && banishedPlayWaivesResources s p id
       let mayWaive := waiver && hasBanishedPlayPermission s p id (includeWaiver := false)
       let useWaiver := waiver && !mayWaive
       let cost := if mustGate || useWaiver then gatedCost.getD (timed printedCost) else timed printedCost
@@ -6606,8 +6608,8 @@ def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (Pend
         abilities.map fun (trigger, once) =>
           let bound := trigger.bindDefendingHero link.defender
           let bound := match bound.effect with
-            | .prim (.banishAllDefendingCards filter none) =>
-              { bound with effect := .prim (.banishAllDefendingCards filter (some link.linkId)) }
+            | .prim (.banishAllDefendingCards filter none playWithoutResources) =>
+              { bound with effect := .prim (.banishAllDefendingCards filter (some link.linkId) playWithoutResources) }
             | _ => bound
           (bound, once)
     | _, _ => []

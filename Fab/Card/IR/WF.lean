@@ -30,7 +30,7 @@ def ObjRef.wfBool (numSlots : Nat) (env : List VarId) : ObjRef → Bool
 when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
   | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
-  | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount => true
+  | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount | .controlledGold => true
   | .xValue | .xValuePlus _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _
   | .scrapCountTimes _ => true
@@ -135,7 +135,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishTopDeckForEachHero _ | .createTokenForEachHero _ _ | .cure _ _ => true
   | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
   | .bottomGraveyardCardForEachOtherHero _ => true
-  | .banishAllDefendingCards _ link => link.isNone
+  | .banishAllDefendingCards _ link _ => link.isNone
   | .banishTopForAttackPower _ => true
   | .banishAttackAndDefendingCards link | .destroyHitLinkDefenders link => link.isNone
   | .banishTopAndLinkDefender hero link selected => hero.isNone && link.isNone && selected.isNone
@@ -424,7 +424,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     decide (0 < amount)
   | .preventOwnDamageWithCounter _ amount => decide (0 < amount)
   | .removeCountersToPreventDamage _ | .destroyRunechantsToPreventDamage
-  | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ => true
+  | .entersWithTurnBoostCounters _ | .entersWithPitchCounter _ _ | .entersWithPlayPitchCounters _ _ _ => true
   | .addToNextArcaneCard amount _ _ => amount.wfBool numSlots env hasX
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
