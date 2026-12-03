@@ -800,6 +800,15 @@ def HVY_119_Y : CardDef := { engagementToken HVY_119_Y_meta 2 TCC.TCC_107.id wit
 /-- Vigorous Engagement, blue. -/
 def HVY_120_B : CardDef := { engagementToken HVY_120_B_meta 1 TCC.TCC_107.id with status := .full }
 
+/-- Double Down makes the next attack to wager stronger and increases token prizes this turn. -/
+def HVY_176_R : CardDef :=
+  { WTR.draftCard HVY_176_R_meta [] (some {
+      permanentsInsteadOfResources := [(.gold, 1)]
+      body := .seqL [
+        .grant (.player .controller) (.nextWagerPower 3 true (some .overpower)) .thisTurn,
+        .grant (.player .controller) (.wagerTokenBonus 1) .thisTurn ] })
+    with status := .full }
+
 /-- Wage Gold, red. -/
 def HVY_216_R : CardDef := { printedWager HVY_216_R_meta (.tokens [DYN.DYN_243.id]) with status := .full }
 
@@ -874,7 +883,7 @@ def overrides : List CardDef := [
   HVY_178_Y, HVY_179_B, HVY_182_R,
   HVY_239_R,
   HVY_044_B, HVY_089_B, HVY_101_R, HVY_121_R, HVY_122_Y, HVY_123_B,
-  HVY_133_B, HVY_134, HVY_135, HVY_155, HVY_175, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240,
+  HVY_133_B, HVY_134, HVY_135, HVY_155, HVY_175, HVY_176_R, HVY_196, HVY_225_R, HVY_226_Y, HVY_227_B, HVY_240,
   HVY_057_R, HVY_083_R, HVY_084_Y, HVY_085_B, HVY_086_R, HVY_087_Y,
   HVY_088_B, HVY_124_R, HVY_125_Y, HVY_126_B, HVY_130_R, HVY_131_Y,
   HVY_132_B, HVY_149_R, HVY_150_Y, HVY_151_B, HVY_169_R, HVY_170_Y,

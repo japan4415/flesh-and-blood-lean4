@@ -532,6 +532,8 @@ inductive WagerPrize where
   | destroyOwnArsenal
   /-- The winner gets one intellect during their next End Phase. -/
   | nextEndPhaseIntellect
+  /-- The winner may equip a card from their graveyard. -/
+  | equipFromGraveyard
 deriving DecidableEq, Repr
 
 /-- The ability that follows the destruction of the chosen Item (CR 8.4.12). -/
@@ -843,8 +845,8 @@ inductive Prim where
   | taxNextDefendingHeroPlay (filter : CardFilter) (amount : Nat)
   /-- Reduce resource costs of matching card plays on the active chain link (CR 5.1.7, 7.0.3d). -/
   | discountCardPlaysOnLink (filter : CardFilter) (amount : Nat) (scope : LinkCardPlayScope)
-  /-- Equip this equipment from the controller's graveyard to its empty armor slot (CR 8.5.41). -/
-  | equipSelfFromGraveyard
+  /-- Equip equipment from the controller's graveyard to a valid empty slot (CR 8.5.41). -/
+  | equipFromGraveyard (target : ObjRef := .self_)
   /-- Transform the equipped Base in this slot into the resolving Evo (CR 8.5.36). -/
   | equipEvo (slot : EquipSlot)
   /-- Choose a matching weapon in your graveyard and optionally pay one resource to equip it. -/
@@ -1336,6 +1338,9 @@ deriving DecidableEq, Repr
 
 namespace Prim
 
+/-- Equip the source card from the controller's graveyard. -/
+abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard
+
 /-- Choose matching permanents to transform into the given token. -/
 abbrev transformTokens (filter : CardFilter) (result : CardId) (count : Nat) : Prim :=
   .transform (.chooseTokens filter result count)
@@ -1624,8 +1629,10 @@ inductive ContinuousMod where
   | nextNonAttackActionGoAgain
   /-- Give Go Again to the next action card or activated action paid by this player. -/
   | nextActionGoAgain
-  /-- Add power to the next controlled attack that wagers this turn. -/
-  | nextWagerPower (amount : Nat)
+  /-- Enhance the next qualifying attack that wagers this turn. -/
+  | nextWagerPower (amount : Nat) (anyAttack : Bool := false) (keyword : Option KeywordInst := none)
+  /-- Add this many tokens of each kind to batches created as a wager prize. -/
+  | wagerTokenBonus (amount : Nat)
   /-- Grant Go Again to the next action whose source has one of the given supertypes. -/
   | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- Prevent an object from untapping unless it has the indicated live supertype. -/

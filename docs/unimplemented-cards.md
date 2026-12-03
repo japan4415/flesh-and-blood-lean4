@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,233 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,231 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -335,7 +335,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
 | `HVY_142_R` | HVY142 | Wall of Meat and Muscle | `todo` |
 | `HVY_161_R` | HVY161 | Run into Trouble | `todo` |
-| `HVY_176_R` | HVY176 | Double Down | `todo` |
 | `HVY_195` | HVY195 | Balance of Justice | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |
@@ -1256,7 +1255,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_028_B` | MPW028 | And Again... | `todo` |
 | `MPW_030_Y` | MPW030 | Drawn to the Blade | `todo` |
 | `MPW_031_B` | MPW031 | Honed for Honor | `todo` |
-| `MPW_033_B` | MPW033 | Rake Back | `todo` |
 | `MPW_034_R` | MPW034 | Terms of Combat | `todo` |
 | `MPW_036_B` | MPW036 | Lessons Learned | `todo` |
 | `MPW_037_Y` | MPW037 | Stand Tall | `todo` |

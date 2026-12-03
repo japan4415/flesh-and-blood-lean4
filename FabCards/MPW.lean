@@ -170,11 +170,19 @@ def wagerSwordReaction (base : CardDef) (bonus : Nat) (prize : WagerPrize) : Car
       .grant (.obj (.slot 0)) (.addPower (.const bonus)) .thisChainLink,
       .prim (.wager (.slot 0) prize) ] })
 
+/-- Prepare a sword wager that accepts Gold in place of its resource cost. -/
+def wagerNextSwordForGold (base : CardDef) (bonus : Nat) (prize : WagerPrize) : CardDef :=
+  let card := wagerNextSword base bonus prize
+  { card with front := { card.front with playEffect := card.front.playEffect.map (fun effect =>
+      { effect with permanentsInsteadOfResources := [(.gold, 1)] }) } }
+
 /-- Bluff Catcher accepts Gold as payment and wagers an intellect bonus on the next sword attack. -/
 def MPW_029_Y : CardDef :=
-  let card := wagerNextSword MPW_029_Y_meta 3 .nextEndPhaseIntellect
-  { card with front := { card.front with playEffect := card.front.playEffect.map (fun effect =>
-      { effect with permanentsInsteadOfResources := [(.gold, 1)] }) }, status := .full }
+  { wagerNextSwordForGold MPW_029_Y_meta 3 .nextEndPhaseIntellect with status := .full }
+
+/-- Rake Back can use Gold as payment and wagers a chance to equip from the graveyard. -/
+def MPW_033_B : CardDef :=
+  { wagerNextSwordForGold MPW_033_B_meta 2 .equipFromGraveyard with status := .full }
 
 /-- Donkey forces the wager winner to destroy a card in their own arsenal. -/
 def MPW_042_B : CardDef := { wagerSwordReaction MPW_042_B_meta 1 .destroyOwnArsenal with status := .full }
@@ -422,7 +430,7 @@ def overrides : List CardDef := [
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
   MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,
-  MPW_029_Y, MPW_042_B, MPW_043_R, MPW_044_Y, MPW_060_R, MPW_061_Y, MPW_062_B, MPW_076_R,
+  MPW_029_Y, MPW_033_B, MPW_042_B, MPW_043_R, MPW_044_Y, MPW_060_R, MPW_061_Y, MPW_062_B, MPW_076_R,
   MPW_077_Y, MPW_078_B, MPW_090_R, MPW_091_Y, MPW_092_B, MPW_109_R,
   MPW_110_Y, MPW_111_B, MPW_126_R, MPW_127_Y, MPW_128_B]
 
