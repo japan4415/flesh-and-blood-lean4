@@ -5821,7 +5821,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let damage := Effect.prim (.dealDamage .generic (.seated controller) (.const 2))
       some (if 2 ≤ object.counterCount .steam then [clear, damage] else [clear])
     (s, [], next.toList.map (Frame.run ctrl src false env))
-  | .choosePermanentCounterRemoval player kind filter maximum optional count equippedOnly =>
+  | .choosePermanentCounterRemoval player kind filter maximum optional count equippedOnly reward =>
     let amount := evalNumExpr s ctrl env count (some src)
     let target := evalPlayerRef s ctrl player
     let candidates := if equippedOnly then
@@ -5831,8 +5831,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s.characteristics id).any (fun card =>
         card.controller == target && maximum.all (fun cap => card.baseDefense.any (fun base => base ≤ cap))) &&
       (s.obj? id).any (fun object => 0 < object.counterCount kind)
-    let options := if amount ≤ 0 then [] else
-      eligible.map fun id => Effect.prim (.removeCounter (.declared id) kind (.const amount))
+    let awarded : Option Effect := reward.map fun
+      | .resources count => .prim (.gainResource .controller (.const count))
+      | .defenseThisLink count => .ifThen .sourceDefending
+          (.grant .self_ (.addDefense (.const count)) .thisChainLink) .nop
+    let options := if amount ≤ 0 then [] else eligible.map fun id =>
+      let pay := Effect.prim (.removeCounter (.declared id) kind (.const amount))
+      (awarded.map fun follow => .seqL [pay, follow]).getD pay
     (s, [], if options.isEmpty then [] else
       [.chooseModal ctrl src false env (if optional then options ++ [.nop] else options)])
   | .removeAllCounters oref k =>
@@ -8327,7 +8332,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
     exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
@@ -9465,7 +9470,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putPitchOnTop =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨rfl, rfl, id⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player

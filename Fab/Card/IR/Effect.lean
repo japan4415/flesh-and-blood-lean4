@@ -1068,6 +1068,14 @@ inductive TreasureIslandEffect where
   | takeOne (accepted : Bool := false)
 deriving DecidableEq, Repr
 
+/-- Reward after the controller successfully chooses and removes counters from a permanent. -/
+inductive CounterRemovalReward where
+  /-- Give the controller this many resources. -/
+  | resources (amount : Nat)
+  /-- Increase the source's defense for the active chain link while it is defending. -/
+  | defenseThisLink (amount : Nat)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1431,6 +1439,7 @@ inductive Prim where
   | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
       (filter : CardFilter := .any) (maximumBaseDefense : Option Int := none) (optional : Bool := true)
       (count : NumExpr := .const 1) (equippedOnly : Bool := false)
+      (reward : Option CounterRemovalReward := none)
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
   | preventNextDamage (p : PlayerRef) (n : NumExpr) (dur : Duration)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
@@ -2253,9 +2262,9 @@ where
     if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
   | .shuffleHandThenDrawFewer (.ownerOfSlot index) reduction =>
     if index == slot then some (.shuffleHandThenDrawFewer (.seated hero) reduction) else none
-  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind filter maximum optional count equippedOnly =>
+  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind filter maximum optional count equippedOnly reward =>
     if index == slot then
-      some (.choosePermanentCounterRemoval (.seated hero) kind filter maximum optional count equippedOnly)
+      some (.choosePermanentCounterRemoval (.seated hero) kind filter maximum optional count equippedOnly reward)
     else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
