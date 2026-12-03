@@ -153,6 +153,8 @@ inductive Trigger where
   | onCrush
   /-- General damage threshold trigger: deals at least `minDmg` damage. -/
   | onDealDamage (minDmg : Nat) (toHero : Bool)
+  /-- The source dealt positive damage to the defending hero of its combat link for the first time. -/
+  | onFirstDamageToDefendingHero
   /-- The source dealt positive damage to a hero with this talent. -/
   | onDealDamageToHeroWithTalent (talent : Talent)
   /-- Observe a damage event to a hero whose equipment count is at most the damage dealt. -/
@@ -1066,11 +1068,13 @@ inductive CardDestruction where
   | weakenEquipment (amount : Nat)
   /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
   | eachHeroChooses (filter : CardFilter)
+  /-- Each living hero chooses the required number of permanents, then destroy all selections. -/
+  | eachHeroDestroys (filter : CardFilter) (count : NumExpr)
   /-- Choose any number of living heroes whose matching permanents can be destroyed. -/
   | chooseHeroes (filter : CardFilter) (controllerChooses : Bool) (selected : List PlayerId := [])
-  /-- Collect one permanent per remaining hero, then destroy the complete selection. -/
+  /-- Collect the permanents for each remaining hero before destroying the complete selection. -/
   | collectPermanents (filter : CardFilter) (controllerChooses : Bool) (remaining : List PlayerId)
-      (selected : List ObjId)
+      (selected : List ObjId) (perHero : Nat := 1) (chosenHere : Nat := 0)
 deriving DecidableEq, Repr
 
 /-- Follow-up to choosing a card from an inspected hand for the bottom of its owner's deck. -/

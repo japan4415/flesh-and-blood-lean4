@@ -523,6 +523,8 @@ import FabTest.AuraCreationAndDraw
 import FabTest.LoomingDoom
 import FabTest.FifthFromTop
 import FabTest.AttackPaymentAndArrows
+import FabTest.Doomsaying
+import FabTest.AttackAndActivationPitch
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
