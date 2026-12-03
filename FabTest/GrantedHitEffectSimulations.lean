@@ -85,4 +85,49 @@ private def rupture (links : Nat) : Option Bool := do
 #guard rupture 0 == some true
 #guard rupture 3 == some true
 
+private def storm (spell : CardDef) (power : Nat) (goAgain spendFlow : Bool) : Option Bool := do
+  let (s, strikeId) ← placeInHand (board [spell]) payer strike
+  let (s, instant) ← placeInHand s payer spell
+  let s := createTokens (createTokens s payer OMN.OMN_203.id 1) opponent OMN.OMN_203.id 1
+  let flow ← (s.zone (.player payer .permanent)).head?
+  let rival ← (s.zone (.player opponent .permanent)).head?
+  let s := s.setPool payer { actionPoints := 1, resources := if spendFlow then 0 else 1 }
+  let opened ← runActions s (⟨.player payer, .playCard strikeId⟩ :: passBoth ++ passBoth)
+  let window ← runActions opened (⟨.player opponent, .defendDone⟩ :: passBoth)
+  let choose ← runActions window [⟨.player payer, .playCard instant⟩]
+  let payment ← runActions choose [⟨.player payer, .pickMay spendFlow⟩]
+  let chosen ← if spendFlow then do
+      let wrong := Action.mk (.player payer) (.pickObjectTarget rival)
+      if (legalActions payment).contains wrong then none else
+        runActions payment [⟨.player payer, .pickObjectTarget flow⟩]
+    else some payment
+  let resolved ← runActions chosen passBoth
+  let link ← resolved.combat.bind CombatChain.activeLink?
+  return spell.wfBool && linkAttackPower resolved link == power &&
+    linkHasKeyword resolved link .goAgain == goAgain &&
+    (resolved.poolOf payer).resources == 0 && (resolved.locate flow).isNone == spendFlow &&
+    (resolved.locate rival).isSome
+
+#guard [(OMN.OMN_190_R, 5, false), (OMN.OMN_191_Y, 0, false), (OMN.OMN_192_B, 2, true)].all
+  fun (spell, power, goAgain) =>
+    storm spell power goAgain false == some true && storm spell power goAgain true == some true &&
+      wrongAttackRejectsGrant spell == some true
+
+private def livewire (defended : Bool) : Option Bool := do
+  let spell := OMN.OMN_159_R
+  let block : CardDef := { id := ⟨"livewire-fixture-block"⟩, front := { name := "Fixture block", types := [.block], defense := some 3 } }
+  let (s, instant) ← placeInHand (board [spell, block]) payer spell
+  let (s, blocker) ← placeInHand s opponent block
+  let defending ← enterAttack s strike
+  let blockers := if defended then [Action.mk (.player opponent) (.defendCard blocker)] else []
+  let window ← runActions defending (blockers ++ [⟨.player opponent, .defendDone⟩] ++ passBoth)
+  let granted ← runActions window (⟨.player payer, .playCard instant⟩ :: passBoth)
+  let hit ← runActions granted passBoth
+  let result ← if defended then some hit else applyHitTrigger hit
+  return spell.wfBool && hit.pendingTriggers.length == (if defended then 0 else 1) &&
+    result.lifeOf opponent == (if defended then 60 else 54)
+
+#guard livewire false == some true && livewire true == some true
+#guard wrongAttackRejectsGrant OMN.OMN_159_R == some true
+
 end FabTest.GrantedHitEffectSimulations
