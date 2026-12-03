@@ -1223,6 +1223,20 @@ def PEN_227 : CardDef :=
       body := .prim (.freezeHero .attackingHero .heroUntilOwnTurn) }]
     with status := .full }
 
+/-- Channel Iceloch Glaze continually checks each opposing hero's arena before freezing their arsenal. -/
+def PEN_229_B : CardDef := { WTR.draftCard PEN_229_B_meta [
+  .static_ none .self_ .freezeOpposingArsenals,
+  ELE.channelMaintenance (.talent .ice) ] with status := .full }
+
+/-- Channel Galcia's Cradle freezes one declared permanent on entry and at each start of turn. -/
+def PEN_230_B : CardDef :=
+  let freeze : EffectDef := {
+    targets := [{ kind := .anyPermanent }], body := .prim (.freezeObject (.slot 0) true) }
+  { WTR.draftCard PEN_230_B_meta [
+    .triggered .onEnterArena false none none freeze,
+    .triggered .onStartOfTurn false none none freeze,
+    ELE.channelMaintenance (.talent .ice) ] with status := .full }
+
 /-- Two-Faced has the attacker draw before the defender looks at their hand and chooses a discard. -/
 def PEN_299 : CardDef :=
   { WTR.draftCard PEN_299_meta [.triggered .onDefend false none none {
@@ -1448,7 +1462,7 @@ def penCards : List CardDef :=
   PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_050_B, PEN_063_B, PEN_064_R, PEN_065_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
-  PEN_226_B, PEN_227, PEN_299,
+  PEN_226_B, PEN_227, PEN_229_B, PEN_230_B, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,
   PEN_234_R, PEN_235_Y, PEN_236_B,

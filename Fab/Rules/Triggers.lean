@@ -66,6 +66,8 @@ structure PendingTrigger where
   defendingTarget : Option CardFilter := none
   /-- Whether a required Dagger target must be off the active link. -/
   daggerTarget : Option Bool := none
+  /-- Whether the trigger must declare one eligible permanent for a freeze effect. -/
+  permanentFreezeTarget : Bool := false
 deriving DecidableEq, Repr
 
 /-- Bind the chosen opposing hero, including damage that follows destruction of the source. -/
@@ -97,6 +99,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
     .prim (.lockEquipmentActivations (.declared id))
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
+  | .prim (.freezeObject (.slot 0) true), some id, _ =>
+    .prim (.freezeObject (.declared id) true)
   | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)), target, _ =>
     .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
   | .may (.prim (.moveCard (.slot 0) .hand .top false)) .nop, some id, _ =>

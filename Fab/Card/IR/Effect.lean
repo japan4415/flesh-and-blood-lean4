@@ -1523,7 +1523,7 @@ inductive Prim where
   /-- Choose a card to freeze until the effect controller's next turn (CR 8.5.34). -/
   | freezeChosenCard (p : PlayerRef) (choices : FreezeChoices) (mayDecline : Bool := false)
   /-- Resolve a freeze against the exact object chosen by the effect's controller. -/
-  | freezeChosenObject (id : ObjId)
+  | freezeObject (target : ObjRef) (whileSourceInArena : Bool := false)
   /-- Choose one hero and optionally freeze one arsenal card and one Ally of theirs. -/
   | chooseHeroToFreeze
   /-- During resolution, choose and destroy one frozen card in the specified hero's arsenal. -/
@@ -1914,6 +1914,9 @@ abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard
 @[match_pattern] abbrev equipmentFace (step : EquipmentFaceEffect) : Prim :=
   .equipmentOperation (.face step)
 
+/-- Freeze the exact object picked by a resolving choice. -/
+@[match_pattern] abbrev freezeChosenObject (id : ObjId) : Prim := .freezeObject (.declared id)
+
 /-- Choose matching permanents to transform into the given token. -/
 abbrev transformTokens (filter : CardFilter) (result : CardId) (count : Nat) : Prim :=
   .transform (.chooseTokens filter result count)
@@ -2272,6 +2275,8 @@ inductive ContinuousMod where
   | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
   /-- Cards owned by the affected player lose this base property. -/
   | loseOwnedBaseProperty (property : OwnedBaseProperty)
+  /-- Freeze arsenals of opposing heroes controlling Frostbite or a frozen permanent. -/
+  | freezeOpposingArsenals
   /-- Defense reactions cannot be played to this card's attack link. -/
   | forbidDefenseReactionsOnAttack
   /-- This card can only defend attacks controlled by a player who drew during this turn. -/

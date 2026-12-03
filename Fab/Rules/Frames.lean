@@ -823,7 +823,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
   let fromGraveyard := (s.zone (.player p .graveyard)).contains id &&
     (wateryGravePlayCandidates s p).contains id
-  if !opposingAnnouncementsProhibited s p && !s.isFrozen id &&
+  if !opposingAnnouncementsProhibited s p && !s.isFrozen id && !(fromArsenal && s.arsenalAuraFrozen p) &&
       (fromHand || fromArsenal || canPlayFromBanished s p id || fromGraveyard) then
     match s.baseCardDefOf? id with
     | none => false
@@ -1920,6 +1920,7 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
   else if let some offLink := t.daggerTarget then
     ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
       fun id => (none, some id)
+  else if t.permanentFreezeTarget then (freezablePermanents s).map fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
   | some (p, spec), _, _ =>
     let targets := (triggerAuraChoices s p spec.filter).map fun id => (none, some id)
@@ -2049,11 +2050,16 @@ def auraTriggerTarget? (effect : EffectDef) (damageRecipient : Option PlayerId) 
     | _ => none
   | _ => none
 
+/-- A trigger that freezes one public permanent while its own source remains in the arena. -/
+def permanentFreezeTrigger (effect : EffectDef) : Bool :=
+  effect.targets == [{ kind := .anyPermanent }] &&
+    effect.body == .prim (.freezeObject (.slot 0) true)
+
 /-- Whether the engine supports the required declarations for a triggered effect (CR 6.6.6a). -/
 def supportsTriggerTargets (effect : EffectDef) (damageRecipient : Option PlayerId := none) : Bool :=
   effect.targets.isEmpty || (livingTriggerSpec? effect).isSome || (attackTriggerSpec? effect).isSome ||
     anyEquipmentTrigger effect || (daggerTriggerTarget? effect).isSome ||
-    (defendingTriggerFilter? effect).isSome ||
+    (defendingTriggerFilter? effect).isSome || permanentFreezeTrigger effect ||
     (effect.targets == [{ kind := .hero }] &&
       (effect.body.needsHeroObjectDeclaration || (effect.body.bindHeroTarget ⟨0⟩).isSome)) ||
     (effect.targets == [{ kind := .opposingHero }] &&
@@ -2094,6 +2100,7 @@ def matchingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId
           attackTarget := target
           optionalAttackTarget := spec.filter (·.minCount == 0)
           daggerTarget := daggerTriggerTarget? eff
+          permanentFreezeTarget := permanentFreezeTrigger eff
           defendingTarget := defendingTriggerFilter? eff
           livingTarget := livingTriggerSpec? eff }, once)
       else none
@@ -6697,6 +6704,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     | none => if let some (_, targets) := livingTargets then targets.map (.targetedLivingCard lid)
       else if trig.optionalAttackTarget.isSome then []
       else if trig.defendingTarget.isSome then (equipment.map (.targetedDefendingCard lid)).toList
+      else if trig.permanentFreezeTarget then (equipment.map (.targetedPermanent lid)).toList
       else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
       else if trig.daggerTarget.isSome then equipment.toList.map fun id =>
         if (s.characteristics id).any (·.types.contains .weapon) then .targetedWeapon lid id

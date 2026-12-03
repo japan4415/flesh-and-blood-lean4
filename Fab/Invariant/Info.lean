@@ -1149,7 +1149,14 @@ private theorem HiddenEquiv.canReserveRandomBanishCost_eq {p : PlayerId} {s1 s2 
 
 private theorem HiddenEquiv.isFrozen_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) : s1.isFrozen id = s2.isFrozen id := by
-  simp only [GameState.isFrozen, GameState.obj?, h.objects, h.activeEffects]
+  simp only [GameState.isFrozen, GameState.obj?, h.objects, h.activeEffects, h.arenaContents_eq]
+
+private theorem HiddenEquiv.arsenalAuraFrozen_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) :
+    s1.arsenalAuraFrozen player = s2.arsenalAuraFrozen player := by
+  have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  simp only [GameState.arsenalAuraFrozen, h.installedArenaContents_eq, h.arenaContents_eq, h.equippedCardIds_eq,
+    h.combat, h.visibleZones .combatChain rfl, GameState.obj?, h.objects, h.characteristics_eq, h.isFrozen_eq, hface]
 
 /-- Arena responses to the active player are independent of hidden zone order. -/
 private theorem HiddenEquiv.opposingAnnouncementsProhibited_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1306,7 +1313,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, GameState.obj?, h.objects, hfaces]
   unfold canPlayCard
   simp only [hbanished, h.wateryGravePlayCandidates_eq, h.visibleZones (.player p .graveyard) rfl,
-    h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq, hname]
+    h.isFrozen_eq id, h.arsenalAuraFrozen_eq, h.opposingAnnouncementsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,

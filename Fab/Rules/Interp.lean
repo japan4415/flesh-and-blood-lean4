@@ -4578,7 +4578,7 @@ def groupArsenalLoadChoices (s : GameState) (player : PlayerId) (instruction : G
 
 /-- Freeze the chosen objects independently through the start of the controller's next turn. -/
 def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : List ObjId)
-    (expiresOn : Option PlayerId := none) : GameState :=
+    (expiresOn : Option PlayerId := none) (whileSourceInArena : Bool := false) : GameState :=
   let effects : List ContinuousEffect := objects.zipIdx.map fun (id, index) =>
     let timestamp := s.nextTimestamp + index
     { id := timestamp
@@ -4586,7 +4586,7 @@ def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : 
       controller := ctrl
       target := .obj id
       op := .freeze
-      duration := .untilStartOfNextTurn
+      duration := if whileSourceInArena then .whileSourceInArena else .untilStartOfNextTurn
       turnStartExpiry := expiresOn
       timestamp := ⟨timestamp⟩ }
   { s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }
@@ -4616,6 +4616,14 @@ def isFrozenAlly (s : GameState) (id : ObjId) : Bool :=
 /-- Recheck the exact frozen Ally at resolution (CR 1.8.5a). -/
 def frozenAllyTargets (s : GameState) (source : ObjId) (ref : ObjRef) : List ObjId :=
   (evalObjRef source ref).toList.filter (isFrozenAlly s)
+
+/-- Public allies, auras, items, and equipment eligible for a declared freeze. -/
+def freezablePermanents (s : GameState) : List ObjId :=
+  let equipped := (allPlayers s.playerCount).flatMap s.equippedCardIds
+  ((destructionCandidates s .any) ++ equipped).eraseDups.filter fun id =>
+    (s.obj? id).any (!·.faceDown) && (s.characteristics id).any fun chars =>
+      !chars.types.contains .hero && (chars.types.contains .equipment ||
+        chars.subtypes.any ([.ally, .aura, .item].contains ·))
 
 /-- Match a public target card's live properties during declaration and resolution (CR 1.8.5a). -/
 def matchesPublicCombatCard (s : GameState) (filter : CardFilter) (id : ObjId)
@@ -6723,8 +6731,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [.chooseModal ctrl src false env (done :: options)])
   | .destroyCards pref .frozenArsenalOrPermanent =>
     let target := evalPlayerRef s ctrl pref
-    let frozen := ((s.zone (.player target .arsenal)) ++ permanentDestructionChoices s target .any)
-      |>.filter s.isFrozen
+    let frozen := s.frozenArsenalCards target ++ (permanentDestructionChoices s target .any).filter s.isFrozen
     let effects := frozen.map fun id => Effect.prim (.destroy (.declared id))
     (s, [], if effects.isEmpty then [] else [.chooseModal ctrl src false env (.nop :: effects)])
   | .destroyCards pref (.weakenEquipment amount) =>
@@ -7177,13 +7184,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [choice] => [.run ctrl src false env [choice]]
       | _ => [.chooseModal ctrl src false env options]
     (s, [], next)
-  | .freezeChosenObject id =>
-    let current := s.locate id |>.toList.filter fun zone =>
-      zone.isArena || (match zone with | .player _ .arsenal => true | _ => false)
-    (freezeObjects s ctrl src (current.map (fun _ => id)), [], [])
+  | .freezeObject ref whileSourceInArena =>
+    let targets := (evalObjRef src ref).toList.filter fun id =>
+      if whileSourceInArena then
+        ((activationArenaZones s).flatMap s.zone).contains src && (freezablePermanents s).contains id
+      else
+        (s.locate id).any fun zone =>
+          zone.isArena || (match zone with | .player _ .arsenal => true | _ => false)
+    (freezeObjects s ctrl src targets none whileSourceInArena, [], [])
   | .destroyFrozenArsenal pref =>
     let player := evalPlayerRef s ctrl pref
-    let targets := (s.zone (.player player .arsenal)).filter s.isFrozen
+    let targets := s.frozenArsenalCards player
     let options := targets.map fun id => Effect.prim (.destroy (.declared id))
     let next := match options with
       | [] => []
@@ -8841,7 +8852,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | freezeHero _ scope =>
     cases scope <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
-  | freezeChosenObject _ =>
+  | freezeObject _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
   | revealTopAttackForPlay limit =>
@@ -10336,7 +10347,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _ _
-  | freezeChosenObject _ | chooseHeroToFreeze
+  | freezeObject _ _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _ _
   | putDeclaredGraveyardOnDeckTop _
