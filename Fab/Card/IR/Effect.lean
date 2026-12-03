@@ -1366,6 +1366,8 @@ inductive HeroTokenRecipients where
   | chooseAny
   /-- Continue collecting choices before creating tokens for the chosen heroes. -/
   | choosing (remaining selected : List PlayerId)
+  /-- Give each living opponent an independent random token from the given options. -/
+  | randomForOpponents (otherTokens : List CardId)
 deriving DecidableEq, Repr
 
 /-- A life gain instruction or its one-use replacement. -/

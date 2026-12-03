@@ -1059,8 +1059,14 @@ def OUT_183_R : CardDef :=
   { WTR.draftCard OUT_183_R_meta [.triggered .onHitHero false none none {
       body := .grant (.player .defendingHero) .loseOwnedNames .untilStartOfNextTurn }] with status := .full }
 
+/-- Plague Hive gives each opposing hero an independently chosen disease when pitched. -/
+def OUT_000_Y : CardDef :=
+  { WTR.draftCard OUT_000_Y_meta [.triggered .onPitch false none none {
+      body := .prim (.createTokensForHeroes OUT_234.id (.randomForOpponents [OUT_235.id, OUT_236.id])) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
+def overrides : List CardDef := [OUT_000_Y, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

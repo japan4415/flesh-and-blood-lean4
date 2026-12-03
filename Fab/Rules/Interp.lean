@@ -6260,6 +6260,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .choosing (hero :: rest) selected =>
         let nextChoice (players : List PlayerId) := Effect.prim (.createTokensForHeroes token (.choosing rest players))
         [.chooseModal ctrl src false env [nextChoice (hero :: selected), nextChoice selected]]
+      | .randomForOpponents otherTokens =>
+        (heroEffectOrder s ctrl false).map fun player =>
+          let outcomes := (token :: otherTokens).map fun choice =>
+            Effect.prim (.createToken (.seated player) choice 1)
+          Frame.chanceEffect ctrl src false env outcomes
     (s, [], next)
   | .eachHeroCreatesToken token =>
     (s, [], (heroEffectOrder s ctrl).map fun player =>
