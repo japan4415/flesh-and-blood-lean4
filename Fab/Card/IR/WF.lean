@@ -147,6 +147,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .wager attack _ => attack.wfBool numSlots env
   | .awardWager _ _ _ _ _ => false
   | .createTokensForHeroes _ (.choosing _ _) => false
+  | .createTokensForHeroes _ (.randomForOpponents otherTokens) => !otherTokens.isEmpty
   | .banishTopDeckForEachHero _ | .createTokensForHeroes _ _ | .cure _ _ => true
   | .eachHeroCreatesToken _ | .drawForEachHero _ | .gainLifeForEachHero _
   | .bottomGraveyardCardForEachOtherHero _ => true
