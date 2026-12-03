@@ -3238,7 +3238,10 @@ def firstDamageDealtTriggers (before after : GameState) (player : PlayerId) (eve
 def damageParticipantTriggers (s : GameState) (controller target : Option PlayerId) :
     List (PendingTrigger × Bool) :=
   (controller.toList ++ target.toList).eraseDups.flatMap fun player =>
-    installedCardTriggers s player (· == .onControllerDealsOrReceivesDamage) (includeAttackingAuras := true)
+    installedCardTriggers s player
+      (fun trigger => trigger == .onControllerDealsOrReceivesDamage ||
+        (controller == some player && trigger == .onControllerDealsDamage))
+      (includeAttackingAuras := true)
 
 /-- Collect arena abilities observing positive damage to an opponent by a controlled source. -/
 def controlledDamageTriggers (s : GameState) (controller target : PlayerId) (amount : Nat) (source : Option ObjId) :

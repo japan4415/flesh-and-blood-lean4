@@ -463,6 +463,9 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
           if link.targetsHero && (s.zone (.player link.defender .hand)).isEmpty then total + adjust amount else total
         | .static_ (some (.defendingHeroControlsPermanent filter)) .self_ (.addPower (.const amount)) =>
           if !(permanentDestructionChoices s link.defender filter).isEmpty then total + adjust amount else total
+        | .static_ none .self_ (.addPowerIfOnlyAttackerEquippedMatching filter amount) =>
+          if link.targetsHero && 0 < s.countMatchingEquippedCards link.attacker filter &&
+              s.countMatchingEquippedCards link.defender filter == 0 then total + adjust amount else total
         | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.addPower (.const amount)) =>
           if link.pitchedForPlay.any (cardFaceMatches filter) then total + adjust amount else total
         | .static_ (some (.defendedByMatching filter)) .self_ (.addPower (.const amount)) =>
