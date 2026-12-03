@@ -3082,6 +3082,18 @@ def clashResolution (s : GameState) (ctrl opposing : PlayerId) (src : ObjId) (aw
       let (resolver, effects) : PlayerId × List Effect := match award with
         | .winnerToken token => (player, [.prim (.createToken .controller token 1)])
         | .loserDiscards => (player, [.prim (.discardChoice (.seated (otherHero player)) .any (.const 1))])
+        | .loserEquipmentCounterOrLife subtype =>
+          let loser := otherHero player
+          let gear := (s.equippedCardIds loser).filter fun id =>
+            (s.obj? id).any (!·.faceDown) &&
+              (s.characteristics id).any (fun card => card.controller == loser && card.subtypes.contains subtype)
+          let options := gear.map fun id =>
+            Effect.prim (.addCounter (.declared id) .minusOneDefense (.const 1))
+          let penalty := match options with
+            | [] => .prim (.loseLife .controller (.const 1))
+            | [only] => only
+            | _ => .chooseOneL options
+          (loser, [penalty])
         | .sourceDefenseOnWin amount =>
           (ctrl, if player == ctrl then [.grant .self_ (.addDefense (.const amount)) .thisTurn] else [])
         | .grindstone =>

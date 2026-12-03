@@ -628,6 +628,8 @@ inductive ClashAward where
   | winnerToken (token : CardId)
   /-- The other hero discards a card of their choice. -/
   | loserDiscards
+  /-- The losing hero penalizes equipped gear of this subtype or loses one life. -/
+  | loserEquipmentCounterOrLife (subtype : Subtype)
   /-- If the initiating hero wins, their source gains this defense until the turn ends. -/
   | sourceDefenseOnWin (defense : Nat)
   /-- The initiator destroys the opposing top card on a win or loses weapon power on a loss. -/
