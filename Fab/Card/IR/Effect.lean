@@ -869,6 +869,16 @@ inductive BanishedDeckSource where
   | eachTop
 deriving DecidableEq, Repr
 
+/-- Add counters to an actually created token if no other matching permanent is controlled. -/
+structure TokenCounterReward where
+  /-- A different controlled permanent that prevents the counter reward. -/
+  other : CardFilter
+  /-- The kind of counter to place on the new token. -/
+  kind : CounterKind
+  /-- How many counters the token receives. -/
+  count : Nat
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1008,6 +1018,7 @@ inductive Prim where
   | openBoosters (name : Option String := none)
   /-- Create `n` copies of token `tokenId` under player `p`'s control (CR 8.5.2). -/
   | createToken (p : PlayerRef) (tokenId : CardId) (n : Nat) (entryCounters : List (CounterKind × Nat) := [])
+      (reward : Option TokenCounterReward := none)
   /-- Create and equip up to the indicated number of one-handed weapon tokens (CR 8.5.41d). -/
   | equipWeaponTokens (token : CardId) (limit : Nat := 1)
   /-- Create an independent delayed ability that copies each first Disease destruction this turn. -/
@@ -1235,7 +1246,7 @@ inductive Prim where
   | shieldDamageFromChosenSource (recipient : PlayerRef) (amount : Nat)
       (offerLifeToLowest : Bool := false) (selected : Option ObjId := none)
   /-- Prevent all damage from the next damage event to this hero this turn. -/
-  | preventAllDamageOnce (p : PlayerRef)
+  | preventAllDamageOnce (p : PlayerRef) (onlySource : Option CardFilter := none)
   /-- Each action card the hero plays through the end of their next turn triggers life loss. -/
   | loseLifeForActionPlays (p : PlayerRef) (amount : Nat)
   /-- Create one token under this hero's control after each activation through their next turn. -/
@@ -1365,7 +1376,7 @@ inductive Prim where
   | finishGalvanize (reward : GalvanizeReward) (chosen : ObjId)
   /-- Commit an already adjusted token batch with the chosen number of Crank payments. -/
   | finishTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
-      (entryCounters : List (CounterKind × Nat) := [])
+      (entryCounters : List (CounterKind × Nat) := []) (reward : Option TokenCounterReward := none)
   /-- Record an announced Crank payment for the card currently resolving on the stack. -/
   | declareCardCrank (card : ObjId)
   /-- Complete or ask for Crank before a card is put into the arena by an effect. -/
@@ -1649,6 +1660,8 @@ inductive ContinuousMod where
   | wardByPitchCount (filter : CardFilter) (factor : Nat)
   /-- A single Ward ability with a value that depends on whether a counter is present. -/
   | wardWithCounter (kind : CounterKind) (present absent : Nat)
+  /-- Give this permanent one Ward value on its controller's turn and another otherwise. -/
+  | wardByTurn (ownTurn otherTurn : Nat)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
   | addIntellect (delta : Int)
   /-- Change a hero's base intellect for the duration of the effect. -/
@@ -2000,9 +2013,9 @@ where
   | .discardChoice (.ownerOfSlot index) filter amount =>
     if index != slot then none else
     some (.discardChoice (.seated hero) filter amount)
-  | .createToken (.ownerOfSlot index) token count counters =>
+  | .createToken (.ownerOfSlot index) token count counters reward =>
     if index != slot then none else
-    some (.createToken (.seated hero) token count counters)
+    some (.createToken (.seated hero) token count counters reward)
   | .createTokenAmount (.ownerOfSlot index) token amount =>
     if index == slot then some (.createTokenAmount (.seated hero) token amount) else none
   | .chooseTokenToCreate (.ownerOfSlot index) tokens =>

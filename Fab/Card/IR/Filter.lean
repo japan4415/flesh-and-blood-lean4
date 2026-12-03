@@ -650,6 +650,8 @@ inductive Condition where
   | sourceNotHitThisTurn
   /-- The source or an explicitly bound object is still in the arena (CR 3.0.5, 3.0.9). -/
   | sourceInArena (bound : Option ObjId := none)
+  /-- The source is an installed permanent, including a permanent that moved onto a combat link. -/
+  | sourceInstalledPermanent
   /-- The controller controls a different face-up permanent matching the filter. -/
   | controlsOtherPermanent (filter : CardFilter)
   /-- This instance is still face up in its owner's arsenal. -/

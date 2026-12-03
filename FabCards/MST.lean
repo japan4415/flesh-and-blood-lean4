@@ -747,9 +747,73 @@ def MST_225_B : CardDef :=
           (.prim (.createTokenAmount .controller TCC.TCC_105.id .controlledGold)) .nop ] })
     with status := .full }
 
+/-- The public Illusionist aura condition shared by the Specters and Essences. -/
+def illusionistAuraFilter : CardFilter := { supertypes := [.class_ .illusionist], subtypes := [.aura] }
+
+/-- Rage Specter checks whether it is alone when its entry trigger resolves. -/
+def MST_132_B : CardDef :=
+  let card := WTR.draftCard MST_132_B_meta [
+    .static_ none .self_ (.wardByTurn 6 1),
+    .triggered .onEnterArena false none none {
+      body := .ifThen (.controlsOtherPermanent illusionistAuraFilter) .nop
+        (.prim (.gainAP .controller (.const 1))) } ]
+  { card with
+    front := { card.front with
+      keywords := card.front.keywords.filter fun
+        | .ward _ | .wardVariable => false
+        | _ => true }
+    status := .full }
+
+/-- Leaving while alone establishes an unlimited shield for the next matching damage event. -/
+def essenceOfAncestry (card : CardDef) (color : ColorStrip) : CardDef :=
+  WTR.draftCard card [.triggered .onLeaveArena false none (some .sourceInstalledPermanent) {
+    body := .ifThen (.controlsOtherPermanent illusionistAuraFilter) .nop
+      (.prim (.preventAllDamageOnce .controller (some { color := some color }))) } ]
+
+/-- Essence of Ancestry: Body. -/
+def MST_137_R : CardDef := { essenceOfAncestry MST_137_R_meta .red with status := .full }
+
+/-- Essence of Ancestry: Soul. -/
+def MST_138_Y : CardDef := { essenceOfAncestry MST_138_Y_meta .yellow with status := .full }
+
+/-- Essence of Ancestry: Mind. -/
+def MST_139_B : CardDef := { essenceOfAncestry MST_139_B_meta .blue with status := .full }
+
+/-- Put counters on the created Spectral Shield if it has no other Illusionist aura alongside it. -/
+def createSolitarySpectralShield (count : Nat) : Effect :=
+  .prim (.createToken .controller MON.MON_104.id 1 (reward := some {
+    other := illusionistAuraFilter, kind := .plusOnePower, count }))
+
+/-- Haunting Specter creates the token when its departure trigger resolves. -/
+def hauntingSpecter (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onLeaveArena false none (some .sourceInstalledPermanent) {
+    body := createSolitarySpectralShield 1 } ]
+
+/-- Haunting Specter, red. -/
+def MST_140_R : CardDef := { hauntingSpecter MST_140_R_meta with status := .full }
+
+/-- Haunting Specter, yellow. -/
+def MST_141_Y : CardDef := { hauntingSpecter MST_141_Y_meta with status := .full }
+
+/-- Haunting Specter, blue. -/
+def MST_142_B : CardDef := { hauntingSpecter MST_142_B_meta with status := .full }
+
+/-- Spectral Manifestations, red. -/
+def MST_152_R : CardDef :=
+  { WTR.draftCard MST_152_R_meta [] (some { body := createSolitarySpectralShield 3 }) with status := .full }
+
+/-- Spectral Manifestations, yellow. -/
+def MST_153_Y : CardDef :=
+  { WTR.draftCard MST_153_Y_meta [] (some { body := createSolitarySpectralShield 2 }) with status := .full }
+
+/-- Spectral Manifestations, blue. -/
+def MST_154_B : CardDef :=
+  { WTR.draftCard MST_154_B_meta [] (some { body := createSolitarySpectralShield 1 }) with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
   MST_001, MST_002, MST_006, MST_007, MST_008_Y, MST_031_B, MST_076_B, MST_225_B,
+  MST_132_B, MST_137_R, MST_138_Y, MST_139_B, MST_140_R, MST_141_Y, MST_142_B, MST_152_R, MST_153_Y, MST_154_B,
   MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
