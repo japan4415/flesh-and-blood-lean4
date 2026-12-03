@@ -658,6 +658,8 @@ inductive Condition where
   | controlsOtherPermanent (filter : CardFilter)
   /-- This instance is still face up in its owner's arsenal. -/
   | sourceInFaceUpArsenal
+  /-- This equipment is equipped face down under the activating player's control. -/
+  | sourceEquippedFaceDown
   /-- Source has fewer than `n` counters of kind `k` (Fyendal's Spring Tunic). -/
   | sourceCounterLt (k : CounterKind) (n : Nat)
   /-- Controller has charged their hero's soul this turn (MON: Light Warrior). -/

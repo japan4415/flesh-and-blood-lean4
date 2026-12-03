@@ -358,6 +358,8 @@ inductive ExtraCost where
   | destroyPermanent (filter : CardFilter) (count : Nat)
   /-- Turn a selected face-down card in the controller’s arsenal face up. -/
   | turnArsenalFaceUp
+  /-- Turn the source equipment face up as part of this activation's payment. -/
+  | turnSelfFaceUp
   /-- Add one resource to the activation cost for each controlled permanent of this card ID. -/
   | resourcePerControlledPermanent (card : CardId)
   /-- Pay one resource for each Runechant currently controlled, including special Runechants. -/
