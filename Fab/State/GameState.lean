@@ -1069,6 +1069,8 @@ def propertyStaticValue (s : GameState) (controller : PlayerId) (source : ObjId)
     Int.ofNat (s.controlledEquipmentWithName controller words)
   | .highestControlledWeaponBasePower =>
     ((s.controlledArenaFaces controller .weapon).filterMap (·.2.basePower)).max?.getD 0
+  | .ifBanishedSixPowerThisTurn present absent =>
+    if s.banishedSixPowerThisTurn.contains controller then present else absent
   | .ifControlsNamedArenaObject names present absent =>
     if s.controlsNamedArenaObject controller names then present else absent
   | .opposingHigherLife =>
@@ -2158,6 +2160,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
   | .and_ .sourceDefending (.crowdResponseThisTurn response) =>
     s.isSourceDefending id && s.crowdResponsesThisTurn.contains (base.controller, response)
+  | .and_ .sourceAttacking (.crowdResponseThisTurn response) =>
+    s.isSourceAttacking id && s.crowdResponsesThisTurn.contains (base.controller, response)
   | .boostedThisTurn count =>
     decide (count ≤ s.boostsThisTurn.count base.controller) &&
       ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
@@ -2368,6 +2372,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.and_ .sourceDefending (.crowdResponseThisTurn _)))
         .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
+    | .static_ (some condition@(.and_ .sourceAttacking (.crowdResponseThisTurn _)))
+        .self_ (.multiplyBasePower factor) => some (condition, .scaleBasePower factor 1)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
       some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.addPower (.const amount)) =>

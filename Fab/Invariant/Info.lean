@@ -589,7 +589,7 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
     cases value <;> simp only [GameState.propertyStaticValue, GameState.lessLifeThanEachOpponent, GameState.lifeOf,
       GameState.controlledEquipmentWithName, GameState.controlledArenaFaces, h.arenaContents_eq, hcopiable,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
-      h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat] <;> rfl
+      h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat, h.banishedSixPowerThisTurn] <;> rfl
   funext obj face id
   unfold GameState.propertyStaticFace
   rw [h.activeEffects, hvalues]

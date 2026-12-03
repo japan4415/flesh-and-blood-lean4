@@ -3001,6 +3001,8 @@ mutual
 
 /-- Bind the defender's public identity when a hit trigger is created (CR 6.6.5, 7.2.3b). -/
 def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
+  | .ifThen (.compareLifeToHero .defendingHero ordering) yes no =>
+    .ifThen (.compareLifeToHero (.seated p) ordering) (yes.bindDefendingHero p) (no.bindDefendingHero p)
   | .prim (.banishThroughFirstOtherName .defendingHero) =>
     .prim (.banishThroughFirstOtherName (.seated p))
   | .prim (.banishNamedDeckTop .defendingHero token name) =>

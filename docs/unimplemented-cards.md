@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **511 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **509 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -115,7 +115,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_080_Y` | DTD080 | Lumina Lance | `todo` |
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
 | `DTD_106` | DTD106 | Spoiled Skull | `todo` |
-| `DTD_107_B` | DTD107 | Diabolic Offering | `todo` |
 | `DTD_110_B` | DTD110 | Expendable Limbs | `todo` |
 | `DTD_111_B` | DTD111 | Blood Dripping Frenzy | `todo` |
 | `DTD_133` | DTD133 | Vynnset, Iron Maiden | `todo` |
@@ -417,7 +416,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_034_R` | SUP034 | Shining Courage | `todo` |
 | `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
 | `SUP_066_B` | SUP066 | Outside Interference | `todo` |
-| `SUP_067_R` | SUP067 | Big Bully | `todo` |
 | `SUP_068_Y` | SUP068 | Cheater's Charm | `todo` |
 | `SUP_076_Y` | SUP076 | Liar's Charm | `todo` |
 | `SUP_077_Y` | SUP077 | Truth or Trickery | `todo` |

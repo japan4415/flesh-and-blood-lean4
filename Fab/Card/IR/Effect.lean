@@ -2217,6 +2217,8 @@ inductive ContinuousMod where
   | modifyCostPerOpposingHero (delta : Int)
   /-- Modify the power of matching objects per living opposing hero. -/
   | addPowerPerOpposingHero (delta : Int)
+  /-- Multiply the base power after effects that set a base value (CR 6.3.2g). -/
+  | multiplyBasePower (factor : Nat)
   /-- Let matching attacks target any opposing hero, bypassing multiplayer adjacency. -/
   | attackAnyOpposingHero
   /-- Allow the hero's controller to play matching cards from their own banished zone. -/

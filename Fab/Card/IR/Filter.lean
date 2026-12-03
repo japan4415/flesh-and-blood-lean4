@@ -353,6 +353,8 @@ inductive PropertyValue where
   | controlledEquipmentWithName (words : String)
   /-- The greatest base power among the controller's weapons, or zero if none has power. -/
   | highestControlledWeaponBasePower
+  /-- Choose the base property according to a six-power card entering the controller's banished zone. -/
+  | ifBanishedSixPowerThisTurn (present absent : Int)
   /-- Choose the base property according to control of a matching arena object (CR 5.4.5). -/
   | ifControlsNamedArenaObject (names : List String) (present absent : Int)
   /-- The number of opposing living heroes with more life than this card's controller. -/
@@ -664,6 +666,8 @@ inductive Condition where
   | controllerLifeAtMost (maximum : Nat)
   /-- The controller's life compares to the current link's defending hero's life. -/
   | compareLifeToDefendingHero (ordering : Ordering)
+  /-- Compare the controller's life to a particular hero at resolution. -/
+  | compareLifeToHero (hero : PlayerRef) (ordering : Ordering)
   /-- Compare the two heroes' currently controlled equipment counts. -/
   | compareEquipmentToDefendingHero (ordering : Ordering)
   /-- Compare the two heroes' currently controlled token counts. -/

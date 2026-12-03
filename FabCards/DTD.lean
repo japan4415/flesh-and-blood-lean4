@@ -906,6 +906,13 @@ def DTD_228_B : CardDef :=
         (.prim (.preventNextDamage .controller (.const 3) .thisTurn)) .nop })
     with status := .full }
 
+/-- Diabolic Offering has both base combat values set by the controller's banish history. -/
+def DTD_107_B : CardDef :=
+  let stats := PropertyValue.ifBanishedSixPowerThisTurn 6 0
+  { WTR.draftCard DTD_107_B_meta [
+    .static_ none .self_ (.definePower stats), .static_ none .self_ (.defineDefense stats) ]
+    with status := .full }
+
 /-- Shaden Death Hydra deals less damage to its controller for each public Blood Debt card in banishment. -/
 def DTD_108_Y : CardDef :=
   { WTR.draftCard DTD_108_Y_meta [.triggered .onAttack false none none {
@@ -937,7 +944,7 @@ def DTD_004 : CardDef :=
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_108_Y,
+  DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,
   DTD_009_Y, DTD_010_Y, DTD_011_Y, DTD_012_Y,

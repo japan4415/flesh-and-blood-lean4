@@ -574,6 +574,7 @@ import FabTest.LivePrintedCombatValues
 import FabTest.DelayedAttackCosts
 import FabTest.TekloEvoSuite
 import FabTest.SigilDepartures
+import FabTest.ConditionedBaseStats
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
