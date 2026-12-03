@@ -1784,6 +1784,20 @@ theorem enterAttackSource_inv (s : GameState) (attacker : PlayerId) (source : Op
         have same := moveObj_config_rollback hm
         exact ⟨moveObj_wf hwf hm, moveObj_ownerOk hwf hok hm, moveObj_physIds hwf hm, same.1, same.2⟩
 
+/-- Settle effects that wait for an attack against a hero of the specified class. -/
+def consumeHeroTargetedAttackPower (s : GameState) (attacker defender : PlayerId) (attack : ObjId)
+    (info : LayerInfo) : LayerInfo × List ContinuousEffect :=
+  let heroes := s.zone (.player defender .hero)
+  let supertypes := heroes.flatMap fun hero => ((s.characteristics hero).map (·.supertypes)).getD []
+  let powerDelta := permittedPowerDelta (cardPowerGainForbidden s attack)
+  s.activeEffects.foldr (fun effect (layer, remaining) =>
+    match effect.target, effect.op with
+    | .nextAttackTargetingHeroClass class_, .addPower amount =>
+      if effect.controller == attacker && !effect.waitsForNextTurn && supertypes.contains (.class_ class_) then
+        (layer.addAttackPower (powerDelta amount) (effect.isOwnOrReaction attack), effect.afterUse?.toList ++ remaining)
+      else (layer, effect :: remaining)
+    | _, _ => (layer, effect :: remaining)) (info, [])
+
 /-- Transition an attack card or weapon attack-proxy `layerId` from `Zone.stack` onto a new
 `ChainLink` on `Zone.combatChain` at the start of Attack Step (CR 1.4.3, 7.2). -/
 def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
@@ -1808,8 +1822,13 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     match moveObj s1 layerId .combatChain .top false with
     | some (sa, aid) => (sa, aid, [Event.moved layerId aid .stack .combatChain])
     | none => (s1, layerId, [])
+  let announcedInfo := s.layerMeta.getD layerId.n { controller := attacker }
+  let (attackInfo, currentEffects) :=
+    if !esAtk.isEmpty && recipient.all (fun | .hero _ => true | _ => false) then
+      consumeHeroTargetedAttackPower s2 attacker defender atkId announcedInfo
+    else (announcedInfo, s2.activeEffects)
   let attackState : GameState := { s2 with
-    activeEffects := s2.activeEffects.map fun effect =>
+    activeEffects := currentEffects.map fun effect =>
       let followed := effect.followPlayedCard layerId atkId
       match effect.target, effect.op with
       | .nextAttack filter, .addSupertype _ =>
@@ -1827,7 +1846,6 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       (player, color, if played == layerId then atkId else played)
     cardPlaysThisTurn := s2.cardPlaysThisTurn.map fun play =>
       if play.object == layerId then { play with object := atkId } else play }
-  let attackInfo := s.layerMeta.getD layerId.n { controller := attacker }
   let entry := { attackState with layerMeta := attackState.layerMeta.insert atkId.n attackInfo }
   let original := captureLki entry atkId attacker
   let lki := { original with

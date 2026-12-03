@@ -3038,8 +3038,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.equipmentOperation (.createFrostbiteAt (.eachOf (.seated p)) selected))
   | .prim (.destroyOneArsenal .defendingHero filter reward) =>
     .prim (.destroyOneArsenal (.seated p) filter reward)
-  | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected) =>
-    .prim (.chooseArsenalToTurnFaceUp (.seated p) mayDecline selected)
+  | .prim (.chooseArsenalToTurnFaceUp .defendingHero mayDecline selected filter counter) =>
+    .prim (.chooseArsenalToTurnFaceUp (.seated p) mayDecline selected filter counter)
   | .prim (.discardHand .defendingHero drawFewer) => .prim (.discardHand (.seated p) drawFewer)
   | .prim (.chooseSteamCounterRemoval .defendingHero) =>
     .prim (.chooseSteamCounterRemoval (.seated p))

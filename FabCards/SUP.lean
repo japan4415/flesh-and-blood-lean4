@@ -1207,6 +1207,17 @@ def SUP_033_R : CardDef :=
 def SUP_089_R : CardDef :=
   { talentFight SUP_089_R_meta .revered (.destroyDeckTop .defendingHero .any .nop) with status := .full }
 
+/-- Bark Obscenities strengthens the next attack against a Guardian hero. -/
+def SUP_167_R : CardDef := { WTR.draftCard SUP_167_R_meta [] (some {
+  body := .grant (.nextAttackTargetingHeroClass .guardian) (.addPower (.const 4)) .thisTurn })
+  with status := .full }
+
+/-- Ironfist Revelation may expose a face-down Crush card and add a power counter to it. -/
+def SUP_168 : CardDef := { WTR.draftCard SUP_168_meta [.triggered .onDefend false none none {
+  body := .prim (.chooseArsenalToTurnFaceUp .controller true
+    (filter := some { keywords := [.crush] }) (counter := some .plusOnePower)) }]
+  with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
@@ -1254,7 +1265,7 @@ def supCards : List CardDef :=
   SUP_111_R, SUP_112_Y, SUP_113_B,
   SUP_152_R, SUP_153_Y, SUP_154_B,
   SUP_189_R, SUP_190_Y, SUP_191_B,
-  SUP_169, SUP_178_R, SUP_179_Y, SUP_180_B, SUP_239,
+  SUP_167_R, SUP_168, SUP_169, SUP_178_R, SUP_179_Y, SUP_180_B, SUP_239,
     SUP_060_B, SUP_241,
     SUP_119_R, SUP_135_R, SUP_136_Y, SUP_137_B, SUP_138_R,
     SUP_074_R, SUP_171_R, SUP_175_R, SUP_195_R, SUP_196_Y, SUP_197_B,
