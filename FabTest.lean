@@ -598,6 +598,7 @@ import FabTest.EquipmentAndTower
 import FabTest.DefendHeroEffects
 import FabTest.GuardianCrushEffects
 import FabTest.DiscardAndBladeEffects
+import FabTest.TowerThresholds
 
 /-!
 # FabTest

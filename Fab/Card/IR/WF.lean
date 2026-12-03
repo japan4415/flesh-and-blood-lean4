@@ -511,7 +511,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     targets.all (TargetSpec.wfBool slots) &&
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
-  | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
+  | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersDefenseAtPower _ _ _
+  | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _

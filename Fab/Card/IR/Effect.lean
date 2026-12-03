@@ -2189,6 +2189,8 @@ inductive ContinuousMod where
   | addNames (names : List String)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/
   | modifyMatchingDefendersDefense (filter : CardFilter) (delta : Int)
+  /-- Modify the defense of matching defenders while the source attack meets this power threshold. -/
+  | modifyMatchingDefendersDefenseAtPower (minimum : Nat) (filter : CardFilter) (delta : Int)
   /-- Modify the defense of cards defending matching attacks controlled by this source's controller. -/
   | modifyControlledAttackDefenders (attack defender : CardFilter) (delta : Int)
   /-- Change the power of matching cards while they defend this attack. -/
