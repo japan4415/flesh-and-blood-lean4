@@ -390,6 +390,8 @@ inductive NumExpr where
   /-- Count distinct controlled cards matching any filter or, when included, frozen. -/
   | controlledCardCountPlus (player : PlayerRef) (filters : List CardFilter)
       (includeFrozen : Bool) (base : Int)
+  /-- Count matching permanents (including tokens) controlled by the effect controller. -/
+  | controlledPermanentCountPlus (filter : CardFilter) (base : Nat)
   /-- Subtract the number of face-up banished cards with this keyword from the base value. -/
   | subtractBanishedWithKeyword (base : Int) (keyword : KeywordInst)
   /-- Count matching cards across all graveyards and add a printed constant. -/

@@ -415,6 +415,26 @@ def ROS_000_B : CardDef :=
   { WTR.draftCard ROS_000_B_meta [.triggered .onPitch false none none {
       body := .prim (.amp .controller 1) }] with status := .full }
 
+/-- Scale arcane damage with controlled Sigil auras and shuffle them on Surge. -/
+def glyphOverlay (base : CardDef) (damage : Nat) : CardDef :=
+  let sigils : CardFilter := { subtypes := [.aura], nameContains := some "Sigil" }
+  let hit := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.controlledPermanentCountPlus sigils damage))
+  let surge := Effect.seqL [
+    .prim (.gainLife .controller (.const 1)),
+    .prim (.shufflePublicCards .allControlledPermanents sigils)]
+  WTR.draftCard base [] (some {
+    targets := [{ kind := .hero }]
+    body := .seqL [hit, .ifThen (.sourceDealtArcaneAtLeast (damage + 1)) surge .nop] })
+
+/-- Glyph Overlay, red. -/
+def ROS_173_R : CardDef := { glyphOverlay ROS_173_R_meta 3 with status := .full }
+
+/-- Glyph Overlay, yellow. -/
+def ROS_174_Y : CardDef := { glyphOverlay ROS_174_Y_meta 2 with status := .full }
+
+/-- Glyph Overlay, blue. -/
+def ROS_175_B : CardDef := { glyphOverlay ROS_175_B_meta 1 with status := .full }
+
 /-- The caster chooses an aura of the target hero if the spell exceeds its printed damage. -/
 def popTheBubble (base : CardDef) (damage : Nat) : CardDef :=
   let hit := Effect.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const (Int.ofNat damage)))
@@ -991,7 +1011,7 @@ def overrides : List CardDef := [
   ROS_231_R, ROS_232_Y, ROS_233_B,
   ROS_212, ROS_213, ROS_214,
   ROS_133_B, ROS_182_B, ROS_230_B,
-  ROS_176_R, ROS_177_Y, ROS_178_B,
+  ROS_173_R, ROS_174_Y, ROS_175_B, ROS_176_R, ROS_177_Y, ROS_178_B,
   ROS_000_B,
   ROS_114,
   ROS_064_R, ROS_065_Y, ROS_066_B,

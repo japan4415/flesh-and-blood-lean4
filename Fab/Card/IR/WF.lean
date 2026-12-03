@@ -39,7 +39,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
   | .chainBoostCount | .turnBoostCount | .pitchedMatchingCountThisTurn _ | .departedTokenCountThisTurn _
   | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ _ | .clashWinsThisTurn _ => true
-  | .allGraveyardsCountPlus _ _ => true
+  | .allGraveyardsCountPlus _ _ | .controlledPermanentCountPlus _ _ => true
   | .subtractBanishedWithKeyword _ _ => true
   | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v
   | .sourceArcaneHeroHits previous => previous.all env.contains
@@ -334,7 +334,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .installBanishedEventCard card => card.isNone
   | .shuffleZone p _ => p.wfBool numSlots
   | .shuffleZoneIntoDeck p _ _ _ _ _ => p.wfBool numSlots
-  | .shuffleOnePublicCard source _ => source == .banished || source == .graveyard
+  | .shufflePublicCards (.oneFrom source) _ => source == .banished || source == .graveyard
+  | .shufflePublicCards .allControlledPermanents _ => true
   | .revealTopToArsenalIf p _ _ => p.wfBool numSlots
   | .addCounter o _ n | .removeCounter o _ n => o.wfBool numSlots env && n.wfBool numSlots env hasX
   | .addCounterToAttackWeapon _ count => decide (0 < numSlots ∧ 0 < count)
