@@ -5210,12 +5210,29 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let wager : PendingWager :=
         { attack, controller := ctrl, opposing := link.defender
           source := src, sourceLki := captureLki s src ctrl, prize }
+      let controller := ((link.attackSource.or link.attack).bind s.characteristics).map
+        (·.controller) |>.getD link.attacker
+      let (bonus, own, remaining) := s.activeEffects.foldr (fun effect (bonus, own, effects) =>
+        match effect.target, effect.op with
+        | .player player, .nextWagerPower amount =>
+          if player == controller && !effect.waitsForNextTurn then
+            let applies := effect.isOwnOrReaction attack
+            let forbidden := attackPowerGainForbidden s link || (applies && attackOwnOrReactionPowerForbidden s link)
+            let added := if forbidden then 0 else amount
+            (bonus + added, own + if applies then added else 0, effects)
+          else (bonus, own, effect :: effects)
+        | _, _ => (bonus, own, effect :: effects)) (0, 0, [])
       let registered := chain.updateActiveLink fun current =>
-        { current with pendingWagers := current.pendingWagers ++ [wager] }
-      ({ s with combat := some registered }, [.wagered ctrl attack], [])
-  | .awardWager attack winner other prize =>
+        { current with pendingWagers := current.pendingWagers ++ [wager]
+                       powerBonus := current.powerBonus + Int.ofNat bonus
+                       ownOrReactionPowerGains := current.ownOrReactionPowerGains + own }
+      ({ s with combat := some registered, activeEffects := remaining }, [.wagered ctrl attack], [])
+  | .awardWager attack winner other prize attackWinner =>
     if s.turnOrder.contains winner && s.lifeOf winner > 0 then
-      (s, [.wagerWon winner attack], [.run ctrl src false [] [wagerPrizeEffect winner other prize]])
+      let first := attackWinner.filter (fun _ => !s.attacksWithWagerWinThisTurn.contains attack)
+      let history := if first.isSome then attack :: s.attacksWithWagerWinThisTurn else s.attacksWithWagerWinThisTurn
+      let events := Event.wagerWon winner attack :: first.toList.map (fun player => .attackWonFirstWager player attack)
+      ({ s with attacksWithWagerWinThisTurn := history }, events, [.run ctrl src false [] [wagerPrizeEffect winner other prize]])
     else (s, [], [])
   | .sharpenControlled filter =>
     let effects := (permanentDestructionChoices s ctrl filter).map fun id =>
@@ -7025,9 +7042,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       obtain ⟨_, _, _⟩ := result
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
         List.Perm.refl _, rfl, rfl⟩
-  | awardWager _ _ _ _ =>
+  | awardWager _ _ _ _ _ =>
     unfold execPrim; dsimp only
-    split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    split
+    · exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+        List.Perm.refl _, rfl, rfl⟩
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | sharpenControlled _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | distributeWeaponCounters _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | clearWeaponCounters _ delayed =>
@@ -8094,7 +8114,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some result =>
       obtain ⟨_, _, _⟩ := result
       exact ⟨rfl, rfl, id⟩
-  | awardWager _ _ _ _ =>
+  | awardWager _ _ _ _ _ =>
     unfold execPrim; dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
   | sharpenControlled _ => exact ⟨rfl, rfl, id⟩
@@ -8770,6 +8790,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | bonus + 1 => some (.addDamageFromMatching (bonus + 1) (some .arcane) false)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .nextActionGoAgain => some .nextActionGoAgain
+      | .nextWagerPower amount =>
+        match scope with
+        | .player _ => some (.nextWagerPower amount)
+        | _ => none
       | .nextMatchingActionGoAgain supertypes => some (.nextMatchingActionGoAgain supertypes)
       | .cantUntapUnless supertype => some (.cantUntapUnless supertype)
       | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)
@@ -8897,7 +8921,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
-        | .player player, .nextActionGoAgain
+        | .player player, .nextActionGoAgain | .player player, .nextWagerPower _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _ =>

@@ -133,6 +133,8 @@ inductive Trigger where
   | onHitHeroCheckPower
   /-- An opposing hero was hit on the link on which this source is the attacking card. -/
   | onHeroHitOnSourceLink
+  /-- A controlled attack has won its first wager. -/
+  | onControlledAttackFirstWagerWin
   /-- When this attack deals at least 4 damage to a hero (CR 8.4.2). -/
   | onCrush
   /-- General damage threshold trigger: deals at least `minDmg` damage. -/
@@ -1232,6 +1234,7 @@ inductive Prim where
   | wager (attack : ObjRef) (prize : WagerPrize)
   /-- Resolve a wager trigger and apply its prize to the determined winner. -/
   | awardWager (attack : ObjId) (winner other : PlayerId) (prize : WagerPrize)
+      (attackWinner : Option PlayerId := none)
   /-- Banish the source attack and all defending cards on its hit link. -/
   | banishAttackAndDefendingCards (link : Option LinkId := none)
   /-- Banish every card still defending on the combat chain. -/
@@ -1615,6 +1618,8 @@ inductive ContinuousMod where
   | nextNonAttackActionGoAgain
   /-- Give Go Again to the next action card or activated action paid by this player. -/
   | nextActionGoAgain
+  /-- Add power to the next controlled attack that wagers this turn. -/
+  | nextWagerPower (amount : Nat)
   /-- Grant Go Again to the next action whose source has one of the given supertypes. -/
   | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- Prevent an object from untapping unless it has the indicated live supertype. -/

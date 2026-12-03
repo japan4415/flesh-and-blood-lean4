@@ -387,6 +387,19 @@ def MPW_054_Y : CardDef := { goldenCompany MPW_054_Y_meta with status := .full }
 /-- Golden Company, blue. -/
 def MPW_055_B : CardDef := { goldenCompany MPW_055_B_meta with status := .full }
 
+/-- Increase the power of the next controlled attack that wagers this turn. -/
+def checkRaise (base : CardDef) (amount : Nat) : CardDef :=
+  WTR.draftCard base [] (some { body := .grant (.player .controller) (.nextWagerPower amount) .thisTurn })
+
+/-- Check-Raise, red. -/
+def MPW_099_R : CardDef := { checkRaise MPW_099_R_meta 4 with status := .full }
+
+/-- Check-Raise, yellow. -/
+def MPW_100_Y : CardDef := { checkRaise MPW_100_Y_meta 3 with status := .full }
+
+/-- Check-Raise, blue. -/
+def MPW_101_B : CardDef := { checkRaise MPW_101_B_meta 2 with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
   MPW_053_R, MPW_054_Y, MPW_055_B, MPW_073_R, MPW_074_R,
@@ -397,7 +410,7 @@ def overrides : List CardDef := [
   MPW_067_Y, MPW_139,
     MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
-  MPW_096_R, MPW_097_Y, MPW_098_B,
+  MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
   MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,
   MPW_043_R, MPW_044_Y, MPW_060_R, MPW_061_Y, MPW_062_B, MPW_076_R,

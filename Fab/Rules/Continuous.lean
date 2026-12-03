@@ -225,6 +225,8 @@ inductive EffectOp where
   | nextNonAttackActionGoAgain
   /-- A one-use award to the affected player's next paid action. -/
   | nextActionGoAgain
+  /-- Pending power bonus reserved for an attack's wager event. -/
+  | nextWagerPower (amount : Nat)
   /-- Grant Go Again to the next action with a matching source. -/
   | nextMatchingActionGoAgain (supertypes : List Supertype)
   /-- The affected object can untap only when it has this supertype. -/
@@ -324,6 +326,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
+  | .nextWagerPower _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
@@ -353,7 +356,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .nextMatchingActionGoAgain _ => .add
+  | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .nextWagerPower _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
 
 /-- Helper: append an element to a list only if not already present. -/
@@ -401,7 +404,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ => c
+  | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .nextWagerPower _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
