@@ -2098,6 +2098,8 @@ inductive ContinuousMod where
   | cantReceiveOpposingTokens
   /-- The next batch of ephemeral cards created by the affected player produces extra copies. -/
   | addToNextEphemeralCreation (copies : Nat)
+  /-- Sharpen the next object of this subtype an additional time. -/
+  | extraNextSharpen (subtype : Subtype)
   /-- Increase the resource cost the player pays to play cards and activate abilities. -/
   | addPaymentCost (amount : Nat)
   /-- Opponents pay this additional amount to play cards and activate abilities. -/
