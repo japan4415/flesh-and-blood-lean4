@@ -833,6 +833,26 @@ inductive Transformation where
   | invocation (filter : CardFilter) (target : ObjRef)
 deriving DecidableEq, Repr
 
+/-- A continuous bonus for a specifically chosen banished card. -/
+inductive BanishedCardBonus where
+  /-- Increase the chosen card's power. -/
+  | power (amount : Int)
+  /-- Give the chosen card Go Again. -/
+  | goAgain
+deriving DecidableEq, Repr
+
+/-- Instructions that inspect or modify cards already in the banished zone. -/
+inductive BanishedCardEffect where
+  /-- Turn face-up cards in the indicated hero's banished zone face down. -/
+  | concealAll (player : PlayerRef)
+  /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
+  | chooseToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
+  /-- Turn the chosen cards face down and create any reward from their previous properties. -/
+  | concealChosen (choice : BanishedConcealChoice) (selected : List ObjId)
+  /-- Give a chosen face-up card in banishment power or Go Again until end of turn. -/
+  | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -927,17 +947,13 @@ inductive Prim where
   | returnArsenalToHand (p : PlayerRef)
   /-- Keep the source by putting one matching pitch card on deck bottom per flow counter. -/
   | payChannel (supertype : Supertype)
-  /-- Turn face up cards in the indicated player's banished zone face down in place. -/
-  | concealBanished (p : PlayerRef)
+  /-- Inspect or modify cards already in the banished zone. -/
+  | banishedCardEffect (instruction : BanishedCardEffect)
   /-- Turn the exact source object of Watery Grave face-down if still in its owner's graveyard. -/
   | concealSourceInGraveyard
   /-- Optionally turn a public graveyard card face down and reward a match with a token. -/
   | concealGraveyardCard (p : PlayerRef) (filter : CardFilter) (token : CardId)
       (selected : Option ObjId := none)
-  /-- Choose face-up cards in the appropriate banished zone before turning them face down. -/
-  | chooseBanishedToConceal (choice : BanishedConcealChoice) (selected : List ObjId := [])
-  /-- Turn the chosen cards face down and create any reward from their previous properties. -/
-  | concealChosenBanished (choice : BanishedConcealChoice) (selected : List ObjId)
   /-- Choose a card in the player's banished zone and return it to its owner's graveyard. -/
   | recoverBanished (player : PlayerRef) (optional : Bool) (reward : BanishedRecoveryReward := .none)
   /-- Resolve the declared return and check the revealed card for a Zombie reward. -/

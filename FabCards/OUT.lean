@@ -883,8 +883,26 @@ def OUT_063_Y : CardDef := { spinningWheelKick OUT_063_Y_meta with status := .fu
 /-- Spinning Wheel Kick, blue. -/
 def OUT_064_B : CardDef := { spinningWheelKick OUT_064_B_meta with status := .full }
 
+/-- Looking for a Scrap rewards banishing a card with exactly one power as an additional cost. -/
+def lookingForAScrap (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some .additionalCostPaid) .self_ (.addPower (.const 1)),
+    .static_ (some .additionalCostPaid) .self_ (.grantKeyword .goAgain) ]
+    (some { extraCosts := [{
+      cost := .banishFromGraveyard { minPower := some 1, maxPower := some 1 } 1, optional := true }] })
+
+/-- Looking for a Scrap, red. -/
+def OUT_195_R : CardDef := { lookingForAScrap OUT_195_R_meta with status := .full }
+
+/-- Looking for a Scrap, yellow. -/
+def OUT_196_Y : CardDef := { lookingForAScrap OUT_196_Y_meta with status := .full }
+
+/-- Looking for a Scrap, blue. -/
+def OUT_197_B : CardDef := { lookingForAScrap OUT_197_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_195_R, OUT_196_Y, OUT_197_B,
   OUT_062_R, OUT_063_Y, OUT_064_B,
   OUT_049, OUT_068_R, OUT_069_Y, OUT_070_B,
   OUT_052_R,

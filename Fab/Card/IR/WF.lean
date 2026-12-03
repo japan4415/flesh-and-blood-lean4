@@ -163,7 +163,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishDiscardedThenRevealForDraw _ _ => false
   | .discardChoice p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .destroyArsenal p _ | .destroyOneArsenal p _ | .banishArsenal p | .banishOneArsenal p _
-  | .concealBanished p => p.wfBool numSlots
+  | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
   | .chooseArsenalToTurnFaceUp p _ selected => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.addAim arrow) => arrow.isNone
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone
@@ -174,10 +174,11 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .destroyControlledRunechants | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .destroyItemsForDamage p selected confirmed => p.wfBool numSlots && selected.isEmpty && !confirmed
-  | .chooseBanishedToConceal choice selected =>
+  | .banishedCardEffect (.chooseToConceal choice selected) =>
     choice.target.wfBool numSlots && decide (0 < choice.limit) && selected.isEmpty
-  | .concealChosenBanished _ _ => false
+  | .banishedCardEffect (.concealChosen _ _) => false
   | .recoverBanished _ _ _ => true
+  | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .recoverSelectedBanished _ _ _ => false
   | .dealDamage _ p n => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .dealArcaneDamageToPair p q _ => p.wfBool numSlots && q.wfBool numSlots
