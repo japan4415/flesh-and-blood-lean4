@@ -1001,8 +1001,11 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
       else 0
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
-      | .player player, .addTokenCreation id extra =>
-        if player == p && id == token && !effect.waitsForNextTurn then total + extra else total
+      | .player receiver, .addTokenCreation id extra =>
+        if receiver == p && id == token && !effect.waitsForNextTurn then total + extra else total
+      | .player affected, .addTokenCreationMatching filter extra =>
+        if affected == player && !effect.waitsForNextTurn && tokenFace.any (cardFaceMatches filter) then
+          total + extra else total
       | _, _ => total) (amount + auraBonus)
 
 /-- `createTokens` preserves `WF`. -/
@@ -10482,6 +10485,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
       | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
+      | .addTokenCreationMatching filter amount => some (.addTokenCreationMatching filter amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
       | .addToNextArcaneCard amount filter consumeWithoutArcane =>
         match clampNonNeg (evalNumExpr s ctrl env amount (some src)) with
@@ -10645,6 +10649,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
         | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _
         | .player player, .nextArcaneCardDestroysFrozenArsenal
+        | .player player, .addTokenCreationMatching _ _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
         | .player player, .nextActionGoAgain | .player player, .cardTypePlayGoAgain _

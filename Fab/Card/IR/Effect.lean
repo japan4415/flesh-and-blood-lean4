@@ -2144,6 +2144,8 @@ inductive ContinuousMod where
   | mustBeAttackTarget
   /-- Increase a nonempty creation of the given token by this amount. -/
   | addTokenCreation (token : CardId) (amount : Nat)
+  /-- Increase a positive creation of tokens matching the specified properties. -/
+  | addTokenCreationMatching (filter : CardFilter) (amount : Nat)
   /-- Create this many additional copies of each positive aura-token batch. -/
   | addAuraTokenCreation (amount : Nat)
   /-- For each single die roll by the player, roll an additional die and ignore the lowest. -/

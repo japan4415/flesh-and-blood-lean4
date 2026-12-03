@@ -454,6 +454,34 @@ def talentPitchReward (talent : Talent) (recipient : PlayerRef) (token : CardId)
   .ifThen (.pitchedForCurrentPlay { supertypes := [.talent talent] })
     (.prim (.createToken recipient token 1)) .nop
 
+/-- Arc Bending strengthens damage dealt by Lightning and Elemental attacks on the chain. -/
+def PEN_202_R : CardDef :=
+  let talents : CardFilter := { anySupertypes := [.talent .lightning, .talent .elemental] }
+  let boosted := Effect.grant (.allMatchingCards talents)
+    (.addDamageFromMatching 1 (attacksOnly := true)) .thisCombatChain
+  { WTR.draftCard PEN_202_R_meta [
+    .triggered .onAttack false none none { body := boosted },
+    .static_ (some (.pitchedForCurrentPlay { supertypes := [.talent .lightning] })) .self_ (.grantKeyword .goAgain)
+  ] with status := .full }
+
+/-- Verdant Tide creates additional Elemental and Runeblade aura tokens, including its Earth Bond. -/
+def PEN_203_R : CardDef :=
+  let auras : CardFilter := {
+    types := [.token], subtypes := [.aura]
+    anySupertypes := [.talent .elemental, .class_ .runeblade] }
+  { WTR.draftCard PEN_203_R_meta [] (some {
+    body := .seqL [
+      .grant (.player .controller) (.addTokenCreationMatching auras 1) .thisTurn,
+      talentPitchReward .earth .controller ELE.ELE_109.id ] }) with status := .full }
+
+/-- Voltic Veil prevents four damage and deals arcane damage with a Lightning Bond. -/
+def PEN_204_R : CardDef :=
+  { WTR.draftCard PEN_204_R_meta [] (some {
+    body := .seqL [
+      .prim (.preventNextDamage .controller (.const 4) .thisTurn),
+      .ifThen (.pitchedForCurrentPlay { supertypes := [.talent .lightning] })
+        (.prim (.dealArcaneDamageToOpponents 1)) .nop ] }) with status := .full }
+
 /-- Frosthaven Sheath gives Frostbite to the attacking hero after a paid Ice pitch. -/
 def PEN_207_R : CardDef := { WTR.draftCard PEN_207_R_meta [] (some {
     body := talentPitchReward .ice .attackingHero ELE.ELE_111.id }) with status := .full }
@@ -1316,7 +1344,7 @@ def penCards : List CardDef :=
   PEN_066_B, PEN_106,
   PEN_108,
   PEN_147_R, PEN_148_Y, PEN_149_B,
-  PEN_201_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
+  PEN_201_R, PEN_202_R, PEN_203_R, PEN_204_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
   PEN_128_R,
   PEN_007_Y, PEN_009_R, PEN_010_Y, PEN_011_B,
   PEN_048_R,
