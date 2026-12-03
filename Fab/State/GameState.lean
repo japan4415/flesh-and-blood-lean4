@@ -2565,7 +2565,30 @@ def controlledEquipmentCount (s : GameState) (p : PlayerId) : Nat :=
 /-- Freeze is a public rules restriction on the same object, even for a face-down arsenal card. -/
 def isFrozen (s : GameState) (id : ObjId) : Bool :=
   (s.obj? id).isSome && s.activeEffects.any fun effect =>
-    effect.target == .obj id && effect.op == .freeze && !effect.waitsForNextTurn
+    effect.target == .obj id && effect.op == .freeze && !effect.waitsForNextTurn &&
+      (effect.duration != .whileSourceInArena || ((activationArenaZones s).flatMap s.zone).contains effect.source)
+
+/-- Whether an opposing aura freezes this player's entire arsenal based on their public arena. -/
+def arsenalAuraFrozen (s : GameState) (player : PlayerId) : Bool :=
+  let installed := (installedArenaZones s).flatMap s.zone
+  let attacking := (s.combat.toList.flatMap (·.links)).filterMap fun link =>
+    link.attackSource.filter fun id => link.attackSourceOrigin.any Zone.isArena &&
+      (s.zone .combatChain).contains id
+  let permanents := installed ++ s.equippedCardIds player ++ attacking
+  let exposed := permanents.any fun id =>
+    (s.characteristics id).any fun chars =>
+      chars.controller == player && (s.isFrozen id ||
+        (chars.name == "Frostbite" && (s.obj? id).any (!·.faceDown)))
+  exposed && ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (!·.faceDown) &&
+      (s.characteristics source).any (fun chars => chars.controller != player && !chars.abilitiesLost) &&
+      (s.objectFace? source).any fun face =>
+        face.abilities.contains (.static_ none .self_ .freezeOpposingArsenals)
+
+/-- Frozen cards in this player's arsenal, including a continuous aura's zone restriction. -/
+def frozenArsenalCards (s : GameState) (player : PlayerId) : List ObjId :=
+  let cards := s.zone (.player player .arsenal)
+  if s.arsenalAuraFrozen player then cards else cards.filter s.isFrozen
 
 /-- Whether a resolved effect restricts this exact object. -/
 def hasObjectRestriction (s : GameState) (id : ObjId) (op : EffectOp) : Bool :=

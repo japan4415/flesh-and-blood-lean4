@@ -316,7 +316,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .putDeclaredGraveyardOnDeckTop _ => true
   | .recoverGraveyardCard _ _ _ cap => cap.all (·.wfBool numSlots env hasX)
   | .freezeHero p _ | .freezeChosenCard p _ _ => p.wfBool numSlots
-  | .freezeChosenObject _ => false
+  | .freezeObject target _ => target.wfBool numSlots env
   | .chooseHeroToFreeze => true
   | .destroyFrozenArsenal player => player.wfBool numSlots
   | .destroyFrozenAlly target => target.wfBool numSlots env
@@ -513,6 +513,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .loseOwnedBaseProperty _
+  | .freezeOpposingArsenals
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .removeSelfInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount =>

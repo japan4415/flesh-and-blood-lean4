@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **527 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **525 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -514,8 +514,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
-| `PEN_229_B` | PEN229 | Channel Iceloch Glaze | `todo` |
-| `PEN_230_B` | PEN230 | Channel Galcia's Cradle | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_250_R` | PEN250 | Enflame the Firebrand | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |

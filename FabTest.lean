@@ -569,6 +569,7 @@ import FabTest.RosettaInstantLink
 import FabTest.MeldTargetsAndGraveyards
 import FabTest.ModularEquipmentMoves
 import FabTest.ExposedFrostbiteSlots
+import FabTest.ChannelIceFreeze
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
