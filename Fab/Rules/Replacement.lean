@@ -130,7 +130,7 @@ def ReplacementEffect.isMandatory (e : ReplacementEffect) : Bool :=
   | _ => !e.optional
 
 /-- Prepared arcane damage and the counter shield, if any, used by a living arena target. -/
-structure PreparedLivingArcaneDamage where
+structure PreparedLivingDamage where
   /-- The exact living object whose life will change. -/
   target : ObjId
   /-- The target's controller when the damage was prepared. -/
@@ -154,8 +154,8 @@ structure DamageBatch where
   /-- Living targets to prepare after the hero's replacement choices. -/
   livingRemaining : List (ObjId × Nat) := []
   /-- Living targets prepared before the hero's replacement choices. -/
-  livingSettled : List PreparedLivingArcaneDamage := []
-  /-- Damage kind of the hero recipients. Mixed hero and permanent batches are arcane. -/
+  livingSettled : List PreparedLivingDamage := []
+  /-- Damage kind shared by the hero and permanent recipients. -/
   kind : DamageKind := .arcane
 deriving DecidableEq, Repr
 

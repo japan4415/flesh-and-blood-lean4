@@ -2758,19 +2758,19 @@ def applyDamageWithPrevention (s : GameState) (target : PlayerId) (kind : Damage
     { event := .damage target kind amt, availResources := (s.poolOf target).resources,
       damageSource := origin, damagePreventable := preventable, daggerFlick })
 
-/-- Prepare arcane damage to each surviving living target, consuming one-shot source replacements in order. -/
-def prepareLivingArcaneDamage (s : GameState) (batch : DamageBatch) :
-    List ReplacementEffect × List PreparedLivingArcaneDamage :=
+/-- Prepare damage to each surviving living target, consuming one-shot source replacements in order. -/
+def prepareLivingDamage (s : GameState) (batch : DamageBatch) :
+    List ReplacementEffect × List PreparedLivingDamage :=
   batch.livingRemaining.foldl (fun (replacements, settled) (target, amount) =>
     if amount == 0 then (replacements, settled) else
     match livingPermanent? s target with
     | none => (replacements, settled)
     | some (controller, _) =>
       let damage := ampDamageToLiving { s with activeReplacements := replacements }
-        batch.controller batch.source controller .arcane amount
+        batch.controller batch.source controller batch.kind amount
       let proposed := remainingDamage damage.event
       let shield := livingCounterPrevention s target proposed
-      let result : PreparedLivingArcaneDamage :=
+      let result : PreparedLivingDamage :=
         { target, controller, amount := proposed - (shield.map Prod.snd).getD 0, shield := shield.map Prod.fst }
       (keepDamageReplacements replacements damage, settled ++ [result]))
     (s.activeReplacements, batch.livingSettled)
@@ -2798,33 +2798,37 @@ def applyDamageBatchLosses (s : GameState) (batch : DamageBatch) : GameState :=
     heroLife := life, arcaneDamageThisTurn := arcane, nonArcaneDamageThisTurn := nonArcane
     physicalDamageParticipantsThisTurn := physical, heroDamageThisTurn := dealt }
 
-/-- Commit life changes and shield payments from the living targets of one arcane batch. -/
-def applyArcaneLivingLosses (batch : DamageBatch) (s : GameState) :
-    List PreparedLivingArcaneDamage → GameState × List Event
+/-- Commit life changes and shield payments from the living targets of one damage batch. -/
+def applyLivingDamageLosses (batch : DamageBatch) (s : GameState) :
+    List PreparedLivingDamage → GameState × List Event
   | [] => (s, [])
   | damage :: rest =>
     match (livingPermanent? s damage.target).filter (·.1 == damage.controller) with
-    | none => applyArcaneLivingLosses batch s rest
+    | none => applyLivingDamageLosses batch s rest
     | some (_, life) =>
       let hit := updateSingleObject s damage.target (settleLivingDamage life damage.amount damage.shield)
-      let settled := if damage.amount == 0 then hit else
+      let settled := if damage.amount == 0 || batch.kind != .arcane then
+        let history := recordNonArcaneDamage hit batch.kind damage.amount (some batch.controller)
+        { hit with nonArcaneDamageThisTurn := history }
+      else
         { hit with arcaneDamageThisTurn := {
             controller := batch.controller, source := batch.source, target := damage.controller,
             amount := damage.amount, permanentTarget := some damage.target } :: hit.arcaneDamageThisTurn }
       let removed := damage.shield.toList.flatMap (counterRemovalEvents s damage.target · 1)
-      let dealt := if damage.amount == 0 then [] else [.damageDealtToLivingCard damage.target .arcane damage.amount]
-      let later := applyArcaneLivingLosses batch settled rest
+      let dealt := if damage.amount == 0 then [] else
+        [.damageDealtToLivingCard damage.target batch.kind damage.amount]
+      let later := applyLivingDamageLosses batch settled rest
       (later.1, removed ++ dealt ++ later.2)
 
-theorem applyArcaneLivingLosses_inv (batch : DamageBatch) (damages : List PreparedLivingArcaneDamage)
+theorem applyLivingDamageLosses_inv (batch : DamageBatch) (damages : List PreparedLivingDamage)
     {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
-    let after := (applyArcaneLivingLosses batch s damages).1
+    let after := (applyLivingDamageLosses batch s damages).1
     after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
       after.playRollback = s.playRollback := by
   induction damages generalizing s with
   | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | cons damage rest ih =>
-    simp only [applyArcaneLivingLosses]
+    simp only [applyLivingDamageLosses]
     split
     · exact ih hwf hok
     · rename_i controller life _
@@ -2834,7 +2838,12 @@ theorem applyArcaneLivingLosses_inv (batch : DamageBatch) (damages : List Prepar
       have hp := updateSingleObject_physIds s damage.target (f := update) (fun obj => by simp [update])
       have hm := updateSingleObject_meta s damage.target update
       split
-      · obtain ⟨hw', ho', hp', hc', hr'⟩ := ih hw ho
+      · let hit := updateSingleObject s damage.target update
+        let history := recordNonArcaneDamage hit batch.kind damage.amount (some batch.controller)
+        let recorded := { hit with nonArcaneDamageThisTurn := history }
+        have hwr : recorded.WF := GameState.WF.congr hw rfl rfl rfl rfl
+        have hor : recorded.OwnerOk := GameState.OwnerOk.congr ho rfl rfl
+        obtain ⟨hw', ho', hp', hc', hr'⟩ := ih hwr hor
         exact ⟨hw', ho', hp'.trans (List.Perm.of_eq hp), hc'.trans hm.1, hr'.trans hm.2⟩
       · let recorded := { updateSingleObject s damage.target update with arcaneDamageThisTurn := {
           controller := batch.controller, source := batch.source, target := damage.controller,
@@ -2845,14 +2854,14 @@ theorem applyArcaneLivingLosses_inv (batch : DamageBatch) (damages : List Prepar
         obtain ⟨hw', ho', hp', hc', hr'⟩ := ih hwr hor
         exact ⟨hw', ho', hp'.trans (List.Perm.of_eq hp), hc'.trans hm.1, hr'.trans hm.2⟩
 
-theorem applyArcaneLivingLosses_ttr (batch : DamageBatch) (damages : List PreparedLivingArcaneDamage)
+theorem applyLivingDamageLosses_ttr (batch : DamageBatch) (damages : List PreparedLivingDamage)
     (s : GameState) :
-    let after := (applyArcaneLivingLosses batch s damages).1
+    let after := (applyLivingDamageLosses batch s damages).1
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result := by
   induction damages generalizing s with
   | nil => exact ⟨rfl, rfl, rfl⟩
   | cons damage rest ih =>
-    simp only [applyArcaneLivingLosses]
+    simp only [applyLivingDamageLosses]
     split
     · exact ih _
     · rename_i controller life _
@@ -2866,9 +2875,9 @@ theorem applyArcaneLivingLosses_ttr (batch : DamageBatch) (damages : List Prepar
 
 /-- Commit all life changes of a simultaneous damage batch and collect the resulting damage events. -/
 def applyDamageBatch (s : GameState) (batch : DamageBatch) : GameState × List Event :=
-  let (replacements, living) := prepareLivingArcaneDamage s batch
+  let (replacements, living) := prepareLivingDamage s batch
   let ready := { s with activeReplacements := replacements }
-  let (livingLosses, livingEvents) := applyArcaneLivingLosses batch ready living
+  let (livingLosses, livingEvents) := applyLivingDamageLosses batch ready living
   let heroes := batch.settled.reverse.filterMap fun (target, amount) =>
     if amount == 0 then none else some (.damageDealt target batch.kind amount)
   let events := if batch.livingSettled.isEmpty then heroes ++ livingEvents else livingEvents ++ heroes
@@ -2963,17 +2972,17 @@ theorem applyDamageBatch_inv (batch : DamageBatch) {s : GameState} (hwf : s.WF) 
     let after := (applyDamageBatch s batch).1
     after.WF ∧ after.OwnerOk ∧ after.physIds.Perm s.physIds ∧ after.config = s.config ∧
       after.playRollback = s.playRollback := by
-  let prepared := prepareLivingArcaneDamage s batch
+  let prepared := prepareLivingDamage s batch
   let ready := { s with activeReplacements := prepared.1 }
   have hw : ready.WF := GameState.WF.congr hwf rfl rfl rfl rfl
   have ho : ready.OwnerOk := GameState.OwnerOk.congr hok rfl rfl
-  obtain ⟨hw', ho', hp', hc', hr'⟩ := applyArcaneLivingLosses_inv batch prepared.2 hw ho
+  obtain ⟨hw', ho', hp', hc', hr'⟩ := applyLivingDamageLosses_inv batch prepared.2 hw ho
   exact ⟨GameState.WF.congr hw' rfl rfl rfl rfl, GameState.OwnerOk.congr ho' rfl rfl, hp', hc', hr'⟩
 
 theorem applyDamageBatch_ttr (batch : DamageBatch) (s : GameState) :
     let after := (applyDamageBatch s batch).1
     after.turn = s.turn ∧ after.tournament = s.tournament ∧ after.result = s.result :=
-  applyArcaneLivingLosses_ttr batch _ _
+  applyLivingDamageLosses_ttr batch _ _
 
 /-- Open a prevention choice when Arcane Barrier is available or fixed prevention competes
 with another eligible effect (CR 6.4.10, 6.5.1). -/
@@ -5321,7 +5330,7 @@ def mixedArcaneDamagePlan (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | some (.ally first) =>
       if !allies.contains first then (s.activeReplacements, nextDamageBatchFrame s batch) else
         let ordered := { batch with livingRemaining := (first :: allies.erase first).map (·, damage) }
-        let (replacements, livingSettled) := prepareLivingArcaneDamage s ordered
+        let (replacements, livingSettled) := prepareLivingDamage s ordered
         let prepared := { s with activeReplacements := replacements }
         let settled := { batch with livingRemaining := [], livingSettled }
         (replacements, nextDamageBatchFrame prepared settled)
@@ -5346,7 +5355,7 @@ def livingArcaneDamagePlan (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (s.activeReplacements, batch, [.chooseModal (s.active.getD ctrl) src false env choices])
   else if let some id := ordered.head? then
     if !heroes.isEmpty && (livingPermanent? s id).isSome then
-      let (replacements, settled) := prepareLivingArcaneDamage s { batch with livingRemaining := [(id, damage)] }
+      let (replacements, settled) := prepareLivingDamage s { batch with livingRemaining := [(id, damage)] }
       let prepared := { batch with livingRemaining := living.filter (fun (other, _) => other != id), livingSettled := settled }
       (replacements, prepared, nextDamageBatchFrame { s with activeReplacements := replacements } prepared)
     else (s.activeReplacements, batch, nextDamageBatchFrame s batch)
@@ -5364,6 +5373,14 @@ def opposingDamageBatchFrames (s : GameState) (ctrl : PlayerId) (src : ObjId)
   if remaining.length > 1 && (sharedAmp || canReplace > 1) then
     [.chooseDamageOrder (s.active.getD ctrl) ctrl src remaining kind]
   else nextDamageBatchFrame s { controller := ctrl, source := src, remaining, kind }
+
+/-- Prepare one non-combat damage event for all living Allies controlled by the hit hero. -/
+def allyHitDamageBatch (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (victim : PlayerId) (amount : Nat) : DamageBatch :=
+  let allies := (permanentDestructionChoices s victim { subtypes := [.ally] }).filter fun id =>
+    (livingPermanent? s id).any (·.1 == victim)
+  { controller := ctrl, source := src, remaining := [], kind := .generic
+    livingRemaining := allies.map (·, amount) }
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
@@ -6139,6 +6156,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if previous == some id || (livingPermanent? s id).isNone then none
         else some (Effect.prim (.dealDamageToLiving .generic (.declared id) (.const (Int.ofNat amount))))
     (s, [], if damage.isEmpty then [] else [.chooseModal ctrl src false env (damage ++ [.nop])])
+  | .attackHitReward (.damageAllAllies hit) =>
+    match hit with
+    | none => (s, [], [])
+    | some (victim, amount) =>
+      let (damaged, events) := applyDamageBatch s (allyHitDamageBatch s ctrl src victim amount)
+      (damaged, events, [])
   | .attackHitReward (.destroyEquipmentWithDefenseCounter player all) =>
     let owner := evalPlayerRef s ctrl player
     let candidates := (arenaEquipment s).filter fun id =>
@@ -8357,6 +8380,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src request hwf hok
   | attackHitReward reward =>
     cases reward with
+    | damageAllAllies hit =>
+      cases hit with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some details =>
+        rcases details with ⟨victim, amount⟩
+        exact applyDamageBatch_inv (allyHitDamageBatch s ctrl src victim amount) hwf hok
     | destroyEquipmentWithDefenseCounter _ all =>
       cases all with
       | false => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9739,6 +9768,13 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | attackHitReward reward =>
     cases reward with
+    | damageAllAllies hit =>
+      cases hit with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some details =>
+        rcases details with ⟨victim, amount⟩
+        obtain ⟨ht, hm, hr⟩ := applyDamageBatch_ttr (allyHitDamageBatch s ctrl src victim amount) s
+        exact ⟨ht, hm, fun empty => hr.symm.trans empty⟩
     | destroyEquipmentWithDefenseCounter _ all =>
       cases all with
       | false => exact ⟨rfl, rfl, id⟩
