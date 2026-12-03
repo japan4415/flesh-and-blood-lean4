@@ -350,12 +350,25 @@ def hasMatchingCardInHand (s : GameState) (player : PlayerId) (filter : CardFilt
   (s.zone (.player player .hand)).any fun candidate =>
     excluded != some candidate && (s.objectFace? candidate).any (cardFaceMatches filter)
 
+/-- Read a required additional cost that banishes a single card from hand. -/
+def requiredHandBanishPlayCost? (card : CardDef) : Option CardFilter :=
+  match card.front.playEffect with
+  | some { extraCosts := [{ cost := .banishHandCard filter, optional := false, cond := none }], .. } =>
+    some filter
+  | _ => none
+
+/-- Check that the player can preserve a required banishment payment. -/
+def hasRequiredHandBanishPlayCost (s : GameState) (p : PlayerId) (excluded : ObjId)
+    (card : CardDef) : Bool :=
+  (requiredHandBanishPlayCost? card).all fun filter => hasMatchingCardInHand s p filter (some excluded)
+
 /-- The payment may pitch any usable hand card while keeping its effect-cost payable. -/
 def canPitchPaymentCard (s : GameState) (p : PlayerId) (layerId id : ObjId) : Bool :=
   canPitchCard s p id &&
     (paymentSource? s p layerId != some id &&
       !(selectedActivationCostCards s p layerId).contains id &&
-      (s.cardDefOf? layerId).all (canReserveRandomBanishCost s p id) &&
+      (s.cardDefOf? layerId).all (fun card =>
+        canReserveRandomBanishCost s p id card && hasRequiredHandBanishPlayCost s p id card) &&
       (s.fusionRequirementForPlay layerId).all
         (fun wanted => wanted.canComplete [] (fusionMaterials s p wanted (some id))) &&
       (s.optionalPowerRevealForPlay layerId).all (fun (filter, minimum) =>
@@ -879,7 +892,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) (fromHand := fromHand) (announcing := some p) ||
           !c.isDeckCardType || !meetsRequirement || !hasSingleDiscardPlayCost s p id c ||
           !hasHandDeckPlayCost s p id c || !hasPermanentPlayCost s p c ||
-          !canReserveRandomBanishCost s p id c || !hasArsenalBottomPlayCost s p id c ||
+          !canReserveRandomBanishCost s p id c || !hasRequiredHandBanishPlayCost s p id c ||
+          !hasArsenalBottomPlayCost s p id c ||
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
@@ -4412,7 +4426,10 @@ def cardPlayHandCost? (s : GameState) (layerId : ObjId) : Option HandCardCost :=
       some (.putOnDeck .bottom true)
     | some { extraCosts := [{ cost := .revealHandCard f, optional := false, cond := none }], .. } =>
       some (.reveal f)
-    | _ => (s.cardDefOf? layerId).bind singleDiscardPlayCost? |>.map HandCardCost.discard
+    | _ =>
+      let card := s.cardDefOf? layerId
+      ((card.bind requiredHandBanishPlayCost?).map HandCardCost.banish).or
+        ((card.bind singleDiscardPlayCost?).map HandCardCost.discard)
 
 /-- Read the public identity of a card that meets a reveal cost. -/
 def revealCostCard? (s : GameState) (id : ObjId) (filter : CardFilter) : Option CardId := do
