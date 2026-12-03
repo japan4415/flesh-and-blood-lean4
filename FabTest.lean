@@ -651,6 +651,7 @@ import FabTest.Ignite
 import FabTest.ChainReaction
 import FabTest.ElectromagneticSomersault
 import FabTest.Dishonor
+import FabTest.MercurialSkies
 
 /-!
 # FabTest

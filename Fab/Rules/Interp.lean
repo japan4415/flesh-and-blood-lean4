@@ -11542,7 +11542,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           else none
         | _ => none
       | .grantTrigger trigger cond body targets =>
-        let ability := Ability.triggered trigger false none cond { body := body, targets }
+        let firstDamage := trigger == .onFirstDamageToHero || trigger == .onFirstDamageToDefendingHero
+        let ability := Ability.triggered trigger firstDamage none cond { body, targets }
         match scope with
         | .self_ | .obj .self_ =>
           if dur == .thisCombatChain && trigger == .onChainClose then

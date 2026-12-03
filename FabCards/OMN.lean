@@ -276,6 +276,25 @@ def OMN_097 : CardDef :=
 /-- Match a face-up Lightning Flow that the effect's chooser controls. -/
 def lightningFlowFilter : CardFilter := { nameIn := ["Lightning Flow"] }
 
+/-- Mercurial Skies equips the next eligible card with Go Again and a once-per-card damage trigger. -/
+def mercurialSkies (base : CardDef) (amount : Int) : CardDef :=
+  let matching := { CardFilter.attackAction with anySupertypes := [.class_ .runeblade, .talent .lightning] }
+  let reward := Effect.prim (.dealDamage .arcane .defendingHero (.const amount))
+  let flow := { lightningFlowFilter with types := [.token] }
+  let onDamage := Effect.destroyPermanentChoice .controller flow true reward .nop
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextCardPlayed matching) (.grantKeyword .goAgain) .thisTurn,
+    .grant (.nextCardPlayed matching) (.grantTrigger .onFirstDamageToHero none onDamage []) .thisTurn ] })
+
+/-- Mercurial Skies, red. -/
+def OMN_059_R : CardDef := { mercurialSkies OMN_059_R_meta 3 with status := .full }
+
+/-- Mercurial Skies, yellow. -/
+def OMN_060_Y : CardDef := { mercurialSkies OMN_060_Y_meta 2 with status := .full }
+
+/-- Mercurial Skies, blue. -/
+def OMN_061_B : CardDef := { mercurialSkies OMN_061_B_meta 1 with status := .full }
+
 /-- Amplify the next arcane damage event and spend a Lightning Flow to gain Go Again. -/
 def arcRamp (base : CardDef) (amount : Nat) : CardDef :=
   let reward := Effect.grant .self_ (.grantKeyword .goAgain) .thisTurn
@@ -1116,7 +1135,7 @@ def omnCards : List CardDef :=
   OMN_142, OMN_143, OMN_144, OMN_169_R, OMN_170_Y, OMN_171_B, OMN_184_R, OMN_185_Y, OMN_186_B,
   OMN_041_R, OMN_042_Y, OMN_043_B,
   OMN_083_R, OMN_084_Y, OMN_085_B, OMN_087_R,
-  OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
+  OMN_059_R, OMN_060_Y, OMN_061_B, OMN_062_R, OMN_063_Y, OMN_064_B, OMN_155_R, OMN_156_Y, OMN_157_B,
   OMN_158_B,
   OMN_148_R,
     OMN_068_R, OMN_069_Y, OMN_070_B,
