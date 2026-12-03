@@ -402,6 +402,28 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
             total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total
         | _ => total) 0
 
+/-- Power granted by an arena ability while base power is below the number of matching links. -/
+def linkPowerBelowChainCount (s : GameState) (link : ChainLink) : Int :=
+  if !(link.attack.any (s.zone .combatChain).contains) then 0 else
+  match link.attack.bind s.characteristics with
+  | none => 0
+  | some attack =>
+    let base := (link.attackSource.bind s.characteristics).bind (·.basePower) |>.or attack.basePower
+    ((activationArenaZones s).flatMap s.zone).foldl (fun total source =>
+      if !(s.obj? source).any (fun obj => !obj.faceDown) then total else
+      let abilities := (((s.objectFace? source).map (·.abilities)).getD []).filterMap fun
+        | .static_ none .self_ (.addPowerBelowChainCount supertype amount) =>
+          some (supertype, amount)
+        | _ => none
+      if abilities.isEmpty || !(s.characteristics source).any
+          (fun chars => chars.controller == attack.controller && !chars.abilitiesLost) then total else
+      abilities.foldl (fun sum (supertype, amount) =>
+        if s.linkHasSupertype link supertype &&
+            base.any (fun power => power < Int.ofNat (s.controlledChainLinkCount attack.controller supertype)) then
+          sum + permittedPowerDelta (attackPowerGainForbidden s link ||
+            (link.attack == some source && attackOwnOrReactionPowerForbidden s link)) amount
+        else sum) total) 0
+
 /-- Apply granted power effects that are conditional on infection of this link's defending hero. -/
 def linkGrantedInfectedPower (s : GameState) (link : ChainLink) : Int :=
   if !link.targetsHero || !(link.attack.any (s.zone .combatChain).contains) ||
@@ -458,7 +480,7 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
           let ownOrReaction := link.attack.any effect.isOwnOrReaction
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
-      | _, _ => total) 0
+      | _, _ => total) (linkPowerBelowChainCount s link)
 
 /-- Compute a link's power with the specified power-dependent Go Again result (CR 6.3.2a). -/
 def linkAttackPowerWithGoAgain (s : GameState) (link : ChainLink) (powerGrantsGoAgain : Bool) : Nat :=
@@ -1635,14 +1657,26 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     | some (sa, aid) => (sa, aid, [Event.moved layerId aid .stack .combatChain])
     | none => (s1, layerId, [])
   let attackState := { s2 with
-    activeEffects := s2.activeEffects.map (·.followPlayedCard layerId atkId)
+    activeEffects := s2.activeEffects.map fun effect =>
+      let followed := effect.followPlayedCard layerId atkId
+      match effect.target, effect.op with
+      | .nextAttack filter, .addSupertype _ =>
+        if effect.controller == attacker && !effect.waitsForNextTurn && !esAtk.isEmpty &&
+            (attackLayerFace? s layerId).any (fun (face, proxy) =>
+              (!filter.isWeaponAttack || (proxy && face.hasType .weapon)) && cardFaceMatches filter face) then
+          { followed with target := .playTrackedCard atkId }
+        else followed
+      | _, _ => followed
     delayedTriggers := s2.delayedTriggers.map fun trigger =>
       if trigger.watch == .combatClose && trigger.source == layerId then
         { trigger with source := atkId }
       else trigger
     cardColorsPlayedThisTurn := s2.cardColorsPlayedThisTurn.map fun (player, color, played) =>
       (player, color, if played == layerId then atkId else played) }
-  let lki := captureLki attackState atkId attacker
+  let original := captureLki attackState atkId attacker
+  let lki := { original with
+    supertypes := (attackState.attackScopedSupertypes atkId).foldl
+      (fun tags supertype => insertUnique supertype tags) original.supertypes }
   let attackInfo := s.layerMeta.getD layerId.n { controller := attacker }
   let prevLinks := match s2.combat with | some cc => cc.links | none => []
   let newLink : ChainLink :=

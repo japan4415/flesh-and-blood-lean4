@@ -3533,9 +3533,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         | .attackerUsedReaction => attack.attackReactionUsed
         | .attackerDealtArcane => s.hasDealtArcaneDamage attack.attacker false
         | .attackKeyword keyword => linkHasKeyword s attack keyword
-        | .attackSupertype supertype =>
-          let live := (attack.attackSource.or attack.attack).bind s.characteristics
-          ((live.map (·.supertypes)).getD attack.attackLki.supertypes).contains supertype
+        | .attackSupertype supertype => s.linkHasSupertype attack supertype
         | .attackAboveBasePower => linkPowerExceedsBase s attack
       | _ => false
     let triggers := matchingCardTriggers s source defender fromArsenal abilities fun trigger condition =>

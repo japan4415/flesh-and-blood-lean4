@@ -8734,6 +8734,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addPowerAgainstHeroTalent talent amount => some (.addPowerAgainstHeroTalent talent amount)
       | .addPowerAgainstMarkedHero amount => some (.addPowerAgainstMarkedHero amount)
       | .nextPlayedCardSupertype supertype => some (.nextPlayedCardSupertype supertype)
+      | .addSupertype supertype =>
+        match scope with
+        | .nextAttack _ => some (.addSupertype supertype)
+        | _ => none
       | .nextPlayedCardBasePower power =>
         match scope with
         | .nextCardPlayed _ => some (.setBasePower power)
@@ -8809,6 +8813,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextAttack filter, .addPower _
         | .nextAttack filter, .grantKeyword _
         | .nextAttack filter, .grantAttackAbility _
+        | .nextAttack filter, .addSupertype _
         | .nextAttack filter, .addCostRes _
         | .nextAttack filter, .subCostRes _
         | .nextAttack filter, .addPowerIfFewerDefenders _ _

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,281 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,277 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -52,11 +52,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |
 | `UPR_048_R` | UPR048 | Phoenix Form | `todo` |
-| `UPR_049_R` | UPR049 | Spreading Flames | `todo` |
 | `UPR_050_R` | UPR050 | Combustion Point | `todo` |
-| `UPR_060_R` | UPR060 | Brand with Cinderclaw | `todo` |
-| `UPR_061_Y` | UPR061 | Brand with Cinderclaw | `todo` |
-| `UPR_062_B` | UPR062 | Brand with Cinderclaw | `todo` |
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
