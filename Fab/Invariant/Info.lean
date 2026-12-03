@@ -1727,6 +1727,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
       hhero, htaps, htappedChoices, hcounterChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
+      cardPlayOrActivationDiscount,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
