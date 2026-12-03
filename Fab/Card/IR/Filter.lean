@@ -253,6 +253,8 @@ inductive TargetKind where
   | equipmentItemOrWeapon
   /-- A public permanent without a controller requirement. -/
   | anyPermanent
+  /-- A public non-hero permanent controlled by an opponent. -/
+  | opposingPermanent
   /-- A face-up aura permanent controlled by a player. -/
   | aura (p : PlayerRef)
   /-- A public aura in the arena or waiting to resolve on the stack. -/

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **603 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **601 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -556,7 +556,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_158_Y` | PEN158 | Beneath the Surface | `todo` |
 | `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
-| `PEN_170_Y` | PEN170 | Break Open the Chests! | `todo` |
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_178_Y` | PEN178 | Roaring Beam | `todo` |
 | `PEN_182_Y` | PEN182 | Blessing of Themis | `todo` |
@@ -582,7 +581,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 | `PEN_302_R` | PEN302 | Snarky Prick | `todo` |
 | `PEN_322_B` | PEN322 | Rockyard Rodeo | `todo` |
-| `PEN_323_B` | PEN323 | High Current Currency | `todo` |
 | `PEN_327_B` | PEN327 | Ransack and Raze | `todo` |
 | `PEN_328_B` | PEN328 | Destructive Tendencies | `todo` |
 | `PEN_329_B` | PEN329 | Pilfer the Tomb | `todo` |

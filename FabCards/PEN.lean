@@ -167,6 +167,12 @@ def diseaseElixir (base : CardDef) (disease : String) : CardDef :=
     .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
     .destroyPermanentChoice .controller token true resource .nop ] })
 
+/-- High Current Currency exchanges an opponent's permanent's energy counters for Gold tokens. -/
+def PEN_323_B : CardDef :=
+  { WTR.draftCard PEN_323_B_meta [] (some {
+    targets := [{ kind := .opposingPermanent }]
+    body := .prim (.clearCountersWithReward (.slot 0) .energy (.tokens DYN.DYN_243.id)) }) with status := .full }
+
 /-- Clearwater Elixir consumes Bloodrot Pox. -/
 def PEN_324_R : CardDef := { diseaseElixir PEN_324_R_meta "Bloodrot Pox" with status := .full }
 
@@ -1144,6 +1150,11 @@ def lightenTheLoad (card : CardDef) : CardDef :=
     (.ifThen empty .nop (.may discard .nop))
   WTR.draftCard card [.triggered .onAttack false none none { body }]
 
+/-- Break Open the Chests! exposes every arsenal and creates Gold if at least one is yellow. -/
+def PEN_170_Y : CardDef :=
+  { WTR.draftCard PEN_170_Y_meta [] (some {
+    body := .prim (.arsenalEffect (.revealAllForColorToken .yellow DYN.DYN_243.id 2)) }) with status := .full }
+
 /-- Lighten the Load, red. -/
 def PEN_171_R : CardDef := { lightenTheLoad PEN_171_R_meta with status := .full }
 
@@ -1269,7 +1280,7 @@ def PEN_156_Y : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
@@ -1324,7 +1335,7 @@ def penCards : List CardDef :=
   PEN_243_R, PEN_244_Y, PEN_245_B,
     PEN_026_R, PEN_027_Y, PEN_028_B, PEN_246_R, PEN_248_B,
     PEN_272_B, PEN_274_B,
-    PEN_324_R, PEN_325_R, PEN_326_R,
+    PEN_323_B, PEN_324_R, PEN_325_R, PEN_326_R,
     PEN_254_R, PEN_159_R, PEN_160_Y, PEN_161_B,
     PEN_331_R, PEN_332_Y, PEN_333_B,
     PEN_005, PEN_016, PEN_075_R, PEN_076_Y, PEN_077_B, PEN_093, PEN_110,

@@ -903,6 +903,8 @@ deriving DecidableEq, Repr
 inductive ArsenalEffect where
   /-- The controller may turn a face-down arrow face up and add an aim counter. -/
   | turnFaceUp
+  /-- Turn every arsenal card face up, then create tokens if any arsenal has the given color. -/
+  | revealAllForColorToken (color : ColorStrip) (token : CardId) (count : Nat)
   /-- Look at the deck top and optionally load an arrow from hand or that position. -/
   | loadFromHandOrDeck
   /-- The controller may put a card from hand face down into their arsenal. -/
@@ -1221,6 +1223,14 @@ inductive DefendingCardMove where
   | returnToHand (includePriorLinks : Bool)
   /-- Choose a card from hand or arsenal to add as a defending card. -/
   | joinFrom (origin : ZoneRef)
+deriving DecidableEq, Repr
+
+/-- What a card receives after its target's counters are removed. -/
+inductive CounterClearReward where
+  /-- Deal two damage to the target's controller if at least two counters were removed. -/
+  | damageController
+  /-- Make one token per counter removed. -/
+  | tokens (token : CardId)
 deriving DecidableEq, Repr
 
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
@@ -1581,8 +1591,8 @@ inductive Prim where
   | removeAllCounters (o : ObjRef) (k : CounterKind)
   /-- Choose one equipment, item, or weapon of this hero and remove all its steam counters. -/
   | chooseSteamCounterRemoval (p : PlayerRef)
-  /-- Clear a target's steam counters and deal 2 generic damage to its controller if at least two are removed. -/
-  | removeSteamCountersAndDamage (target : ObjRef)
+  /-- Clear a target's counters and resolve the corresponding reward. -/
+  | clearCountersWithReward (target : ObjRef) (kind : CounterKind) (reward : CounterClearReward)
   /-- Choose a matching permanent and remove the specified number of counters from it. -/
   | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
       (filter : CardFilter := .any) (maximumBaseDefense : Option Int := none) (optional : Bool := true)
@@ -1792,6 +1802,10 @@ abbrev putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : 
 /-- Tap the specified hero or one matching permanent they control. -/
 abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none) : Prim :=
   .tapCards (.heroOrPermanent p filter selected)
+
+/-- Clear a target's steam counters and deal damage to its controller if it lost at least two. -/
+abbrev removeSteamCountersAndDamage (target : ObjRef) : Prim :=
+  .clearCountersWithReward target .steam .damageController
 
 /-- Choose a matching defending card and return it to its owner's hand. -/
 abbrev returnDefendingCardToHand (filter : CardFilter) (includePriorLinks : Bool := false) : Prim :=

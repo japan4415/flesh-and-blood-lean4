@@ -1183,6 +1183,20 @@ private theorem untapOne_ttr (s : GameState) (player : PlayerId) (target : Optio
       cases s.objects[target.n]? <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
 
+/-- Turn the indicated cards face up without changing their zone or identity. -/
+def turnCardsFaceUp (s : GameState) (ids : List ObjId) : GameState :=
+  s.mapObjects (fun object => { object with faceDown := false }) (fun id => !ids.contains id)
+
+private theorem turnCardsFaceUp_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ids : List ObjId) :
+    (turnCardsFaceUp s ids).WF ∧ (turnCardsFaceUp s ids).OwnerOk ∧
+      (turnCardsFaceUp s ids).physIds.Perm s.physIds ∧
+      (turnCardsFaceUp s ids).config = s.config ∧ (turnCardsFaceUp s ids).playRollback = s.playRollback := by
+  unfold turnCardsFaceUp
+  let update (object : Object) : Object := { object with faceDown := false }
+  refine ⟨GameState.mapObjects_wf hwf update _, GameState.mapObjects_ownerOk hok (f := update) (fun _ => rfl) _,
+    ?_, rfl, rfl⟩
+  rw [GameState.mapObjects_physIds s (f := update) (fun _ => rfl) _]
+
 /-- Turn cards face down without moving them or changing their object identity. -/
 def concealCards (s : GameState) (ids : List ObjId) : GameState :=
   ids.foldl (fun state id => updateSingleObject state id Object.conceal) s
@@ -6185,14 +6199,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | [only] => [Frame.run ctrl src false env [only]]
       | _ => [Frame.chooseModal ctrl src false env options]
     (s, [], pending)
-  | .removeSteamCountersAndDamage ref =>
+  | .clearCountersWithReward ref kind reward =>
     let next : Option (List Effect) := do
       let id ← evalObjRef src ref
       let object ← s.obj? id
-      let controller ← (s.characteristics id).map (·.controller)
-      let clear := Effect.prim (.removeAllCounters (.declared id) .steam)
-      let damage := Effect.prim (.dealDamage .generic (.seated controller) (.const 2))
-      some (if 2 ≤ object.counterCount .steam then [clear, damage] else [clear])
+      let count := object.counterCount kind
+      let clear := Effect.prim (.removeAllCounters (.declared id) kind)
+      match reward with
+      | .damageController =>
+        let controller ← (s.characteristics id).map (·.controller)
+        let damage := Effect.prim (.dealDamage .generic (.seated controller) (.const 2))
+        some (if 2 ≤ count then [clear, damage] else [clear])
+      | .tokens token =>
+        some (if count == 0 then [] else [clear, .prim (.createToken .controller token count)])
     (s, [], next.toList.map (Frame.run ctrl src false env))
   | .choosePermanentCounterRemoval player kind filter maximum optional count equippedOnly reward =>
     let amount := evalNumExpr s ctrl env count (some src)
@@ -6573,6 +6592,19 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             activeEffects := moved.activeEffects ++ [modifier]
             nextTimestamp := moved.nextTimestamp + 1 }, [.moved card id origin destination], [])
     else (s, [], [])
+  | .arsenalEffect (.revealAllForColorToken color token count) =>
+    let arsenal := (allPlayers s.playerCount).flatMap (fun player => s.zone (.player player .arsenal))
+    let hidden := arsenal.filter fun id => (s.obj? id).any (·.faceDown)
+    let exposed := turnCardsFaceUp s hidden
+    let events := hidden.filterMap fun id => do
+      let object ← s.obj? id
+      let card ← s.cardDefOf? id
+      return .madePublic object.owner id card.id
+    let hasMatchingColor := arsenal.any fun id =>
+      (exposed.obj? id).any (!·.faceDown) && (exposed.characteristics id).any (·.color == some color)
+    let next := if hasMatchingColor then
+      [.run ctrl src false env [.prim (.createToken .controller token count)]] else []
+    (exposed, events, next)
   | .arsenalEffect .turnFaceUp =>
     let eligible (id : ObjId) :=
       (s.obj? id).any (·.faceDown) && (s.objectFace? id).any (·.hasSubtype .arrow)
@@ -8641,6 +8673,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | arsenalEffect effect =>
     cases effect with
+    | revealAllForColorToken _ _ _ => exact turnCardsFaceUp_inv hwf hok _
     | loadSelectedForHero instruction player card _ _ =>
       unfold execPrim
       dsimp only
@@ -8905,7 +8938,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
     exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ _ | clearCountersWithReward _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
@@ -10096,7 +10129,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putPitchOnTop =>
     have h := moveManyObjs_ttr (.player ctrl .deck) .top true (s.zone (.player ctrl .pitch)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ _ | removeSteamCountersAndDamage _ =>
+  | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ _ _ _ | clearCountersWithReward _ _ _ =>
     exact ⟨rfl, rfl, id⟩
   | shuffleHandThenDrawFewer player _ =>
     let target := evalPlayerRef s ctrl player
