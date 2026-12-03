@@ -732,6 +732,15 @@ private theorem HiddenEquiv.installedStaticModifiers_eq {p : PlayerId} {s1 s2 : 
   have hobj : s1.obj? source = s2.obj? source := by simp only [GameState.obj?, h.objects]
   simp only [GameState.installedStaticModifiers, hobj, (h.cardDef_face source).2, h.activeEffects]
 
+private theorem HiddenEquiv.ownedCardGoAgainDenied_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) : s1.ownedCardGoAgainDenied id = s2.ownedCardGoAgainDenied id := by
+  simp only [GameState.ownedCardGoAgainDenied, GameState.obj?, h.objects,
+    GameState.hasActionPhaseEffect, h.phase, h.active, h.activeEffects]
+
+private theorem HiddenEquiv.attackObjectKeywordDenials_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) : s1.attackObjectKeywordDenials id = s2.attackObjectKeywordDenials id := by
+  simp only [GameState.attackObjectKeywordDenials, h.ownedCardGoAgainDenied_eq, h.activeEffects]
+
 set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
@@ -903,15 +912,14 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hdenied : s1.attackKeywordDenied = s2.attackKeywordDenied := by
     funext player keyword
     simp only [GameState.attackKeywordDenied, h.activeEffects]
-  have hobjectDenied : s1.attackObjectKeywordDenials id = s2.attackObjectKeywordDenials id := by
-    simp only [GameState.attackObjectKeywordDenials, h.activeEffects]
   have hgoAgain : s1.nonAttackActionGoAgainDenied = s2.nonAttackActionGoAgainDenied := by
     simp only [GameState.nonAttackActionGoAgainDenied, h.installedArenaContents_eq, h.installedStaticModifiers_eq]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq,
     h.withOwnedBasePropertyLoss_eq, h.withModularSubtype_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied, hgoAgain, h.config]
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied,
+    h.attackObjectKeywordDenials_eq id, h.ownedCardGoAgainDenied_eq id, hgoAgain, h.config]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -924,9 +932,9 @@ private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : Game
   | some attack =>
     cases link.attackSource with
     | none => cases spec.kind <;> simp [(h.cardDef_face attack).2, h.characteristics_eq attack,
-        GameState.attackObjectKeywordDenials, h.activeEffects]
+        h.attackObjectKeywordDenials_eq]
     | some source => cases spec.kind <;> simp [(h.cardDef_face source).2, h.characteristics_eq source,
-        GameState.attackObjectKeywordDenials, h.activeEffects]
+        h.attackObjectKeywordDenials_eq]
 
 /-- The public combat chain and stack determine which objects are attacks. -/
 private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2 : GameState}
@@ -938,7 +946,7 @@ private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2
     simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
   simp only [matchesAttackOnChainOrQueue, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl,
     h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq,
-    GameState.attackObjectKeywordDenials, h.activeEffects]
+    h.attackObjectKeywordDenials_eq]
 
 /-- Legal reaction targets are independent of hidden zones. -/
 theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1084,7 +1092,7 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
     simp only [firstAttackPhantasmSuppressed, h.arenaContents_eq, GameState.obj?, h.objects, hchars, hfaces]
   rw [hmods, hboost, hpitch, hlive, hchars, hfirst]
   simp only [linkGrantsKeywordAboveBase, linkAttackKeywordDenied, GameState.attackKeywordDenied,
-    GameState.attackObjectKeywordDenials,
+    h.attackObjectKeywordDenials_eq,
     h.activeEffects, hchars, hfirst, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower] <;> rfl
 
 private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 : GameState}
