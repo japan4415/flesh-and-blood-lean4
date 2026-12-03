@@ -74,7 +74,7 @@ def pitchOne (s : GameState) (p : PlayerId) (id : ObjId) (origin : ZoneKind := .
           | some (s1, id') =>
             let (r, c) := pitchYield s p id face.pitchAsset v
             let pool' := ((s1.poolOf p).addResources r).addChi c
-            let pitchedFace := (s.objectFace? id).getD face
+            let pitchedFace := (s.revealedObjectFace? id).getD face
             let s2 := { s1.setPool p pool' with
               pitchedCardFacesThisTurn := (p, pitchedFace) :: s1.pitchedCardFacesThisTurn }
             some (s2, id', [.moved id id' (.player p origin) (.player p .pitch),

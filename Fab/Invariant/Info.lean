@@ -217,8 +217,7 @@ def Zone.isSecretTo (p : PlayerId) : Zone → Bool
   | _ => false
 
 /-- The public cards in an arsenal, independently of any face-down cards there. -/
-def faceUpArsenalContents (s : GameState) (owner : PlayerId) : List ObjId :=
-  (s.zone (.player owner .arsenal)).filter fun id => (s.obj? id).any (!·.faceDown)
+abbrev faceUpArsenalContents := GameState.faceUpArsenalContents
 
 /-- Equivalence relation capturing hidden-information indistinguishability for observer `p`
 (**I10**): `s1` and `s2` agree on all public metadata, object table, all zones not secret to `p`,
@@ -491,11 +490,6 @@ private theorem HiddenEquiv.withOwnedHeroClasses_eq {p : PlayerId} {s1 s2 : Game
   funext id face
   simp only [GameState.withOwnedHeroClasses, GameState.obj?, h.objects, h.ownedCardHeroClassGrants_eq]
 
-private theorem HiddenEquiv.ruleCardDef_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) (id : ObjId) :
-    s1.cardDefOf? id = s2.cardDefOf? id := by
-  simp only [GameState.cardDefOf?, h.declaredCardDef_eq id, h.withOwnedHeroClasses_eq]
-
 private theorem HiddenEquiv.heroTargetObject_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.heroTargetObject? = s2.heroTargetObject? := by
   funext player
@@ -533,6 +527,25 @@ private theorem HiddenEquiv.arenaContents_eq {p : PlayerId} {s1 s2 : GameState}
   | cons z zs ih =>
     simp only [List.flatMap_cons, hvisible z (by simp), ih (fun a ha => hvisible a (by simp [ha]))]
 
+private theorem HiddenEquiv.withPublicFaceUpTalents_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.withPublicFaceUpTalents = s2.withPublicFaceUpTalents := by
+  have hzone (kind : ZoneKind) (visible : ∀ owner, (Zone.player owner kind).isSecretTo p = false)
+      (owner : PlayerId) : s1.zone (.player owner kind) = s2.zone (.player owner kind) :=
+    h.visibleZones _ (visible owner)
+  have harsenal : s1.faceUpArsenalContents = s2.faceUpArsenalContents := funext h.faceUpArsenal
+  have hbanished : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
+  funext id face
+  simp only [GameState.withPublicFaceUpTalents, GameState.hasPublicFace, GameState.obj?, h.objects,
+    h.arenaContents_eq, h.visibleZones .stack rfl, h.playerCount, hzone .soul (fun _ => rfl),
+    hzone .pitch (fun _ => rfl), hzone .graveyard (fun _ => rfl), hzone .subcards (fun _ => rfl),
+    harsenal, hbanished] <;> rfl
+
+private theorem HiddenEquiv.ruleCardDef_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (id : ObjId) :
+    s1.cardDefOf? id = s2.cardDefOf? id := by
+  simp only [GameState.cardDefOf?, h.declaredCardDef_eq id, h.withOwnedHeroClasses_eq,
+    h.withPublicFaceUpTalents_eq]
+
 private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
     s1.controlsNamedArenaObject = s2.controlsNamedArenaObject := by
@@ -568,7 +581,8 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
   constructor
   · exact h.ruleCardDef_eq id
   · unfold GameState.objectFace?
-    rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq]
+    rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq,
+      h.withPublicFaceUpTalents_eq]
 
 private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
@@ -863,7 +877,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.nonAttackActionGoAgainDenied, h.installedArenaContents_eq, h.installedStaticModifiers_eq]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
-    hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
+    hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.withPublicFaceUpTalents_eq, h.visibleZones .stack rfl,
     h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied, hgoAgain, h.config]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
@@ -2055,7 +2069,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .deck from by
           intro he; cases he) l],
       faceUpArsenal := fun owner => by
-        unfold faceUpArsenalContents GameState.reorder
+        unfold faceUpArsenalContents GameState.faceUpArsenalContents GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .deck from by
           intro he; cases he) l] <;> rfl,
       faceUpBanished := fun owner => by
@@ -2183,7 +2197,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .hand from by
           intro he; cases he) l],
       faceUpArsenal := fun owner => by
-        unfold faceUpArsenalContents
+        unfold faceUpArsenalContents GameState.faceUpArsenalContents
         rw [GameState.zone_setZone_ne s (show Zone.player owner .arsenal ≠ .player q .hand from by
           intro he; cases he) l] <;> rfl,
       faceUpBanished := fun owner => by

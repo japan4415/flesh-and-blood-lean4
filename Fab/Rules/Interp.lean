@@ -2959,7 +2959,7 @@ theorem intimidateHandFront_ttr (s : GameState) (ctrl target : PlayerId) :
 def matchingRevealedPair (s : GameState) (first second : CardFilter) : List ObjId → List ObjId
   | [a, b] =>
     let fits (id : ObjId) (filter : CardFilter) :=
-      (s.objectFace? id).any (cardFaceMatches filter)
+      (s.revealedObjectFace? id).any (cardFaceMatches filter)
     if (fits a first && fits b second) || (fits a second && fits b first) then
       [a, b]
     else []
@@ -3445,7 +3445,7 @@ def namedBanishPrefix (s : GameState) (player : PlayerId) (source : ObjId) : Lis
 /-- Select the top card only if its current public face matches after revealing it. -/
 def matchingRevealedDeckTop (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
   (revealedDeckTop s player).toList.filterMap fun (id, _) =>
-    if (s.objectFace? id).any (cardFaceMatches filter) then some id else none
+    if (s.revealedObjectFace? id).any (cardFaceMatches filter) then some id else none
 
 /-- The zero or one revealed attack action below a strict resource cost limit. -/
 def topAttackBelowCost (s : GameState) (player : PlayerId) (limit : Int) : List ObjId :=
@@ -4734,7 +4734,7 @@ def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFi
     BanishedDeckSource → List ObjId
   | .top owner => (s.zone (.player (evalPlayerRef s ctrl owner) .deck)).take 1
   | .revealThroughMatch =>
-    ((s.zone (.player ctrl .deck)).find? (fun id => (s.objectFace? id).any (cardFaceMatches filter))).toList
+    ((s.zone (.player ctrl .deck)).find? (fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter))).toList
   | .eachTop => (heroEffectOrder s ctrl).flatMap fun player => (s.zone (.player player .deck)).take 1
 
 /-- Reveal an accepted hidden ability or turn equipped gear face up. -/
@@ -5197,7 +5197,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => (s, [], [])
       | some (id, card) =>
         let activeAttack := (s.combat.bind CombatChain.activeLink?).any (·.attack == some src)
-        let matching := (s.objectFace? id).any (cardFaceMatches filter)
+        let matching := (s.revealedObjectFace? id).any (cardFaceMatches filter)
         let reward : List Frame := if activeAttack && matching then
           [.run ctrl src false env [.grant .self_ (.grantKeyword keyword) .thisChainLink]] else []
         (s, [.revealed ctrl id card.id], reward)
@@ -5206,7 +5206,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => (s, [], [])
       | some (id, card) =>
         let revealed := Event.revealed ctrl id card.id
-        let eligible := (s.objectFace? id).any (cardFaceMatches filter) && canPitchCard s ctrl id .deck
+        let eligible := (s.revealedObjectFace? id).any (cardFaceMatches filter) && canPitchCard s ctrl id .deck
         match if eligible then pitchOne s ctrl id .deck else none with
         | none => (s, [revealed], [])
         | some (pitched, _, events) => (pitched, revealed :: events, [])
@@ -5236,7 +5236,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let effect : Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
+        let effect : Effect := if (s.revealedObjectFace? id).any (cardFaceMatches filter) then
             .grant .self_ (.addDefense (.const amount)) .thisChainLink
           else .prim (.putChosenDeckCardsOnBottom .controller [id])
         (s, [.revealed ctrl id card.id], [.run ctrl src false env [effect]])
@@ -5245,14 +5245,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s owner with
       | none => (s, [], [])
       | some (id, card) =>
-        let follow := if (s.objectFace? id).any (cardFaceMatches keep) then [] else
+        let follow := if (s.revealedObjectFace? id).any (cardFaceMatches keep) then [] else
           [Frame.run ctrl src false env [.prim (.putChosenDeckCardsOnBottom (.seated owner) [id])]]
         (s, [.revealed owner id card.id], follow)
     | .grantNextAttackKeywordOrBottom filter keyword =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let effects := if (s.objectFace? id).any (cardFaceMatches filter) then
+        let effects := if (s.revealedObjectFace? id).any (cardFaceMatches filter) then
             keyword.toList.map fun granted => Effect.grant (.nextAttack .any) (.grantKeyword granted) .thisTurn
           else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
@@ -5260,7 +5260,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let effects : List Effect := if (s.objectFace? id).any (cardFaceMatches filter) then
+        let effects : List Effect := if (s.revealedObjectFace? id).any (cardFaceMatches filter) then
           [.prim (.moveCard (.declared id) .soul .top false),
            .prim (.gainLife .controller (.const (Int.ofNat life)))]
           else [.prim (.putChosenDeckCardsOnBottom .controller [id])]
@@ -5272,7 +5272,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let put := Effect.prim (.moveCard (.declared id) .soul .top false)
         let boost := if bonus == 0 then [] else
           [Effect.grant .self_ (.addPower (.const (Int.ofNat bonus))) .thisChainLink]
-        let effects := if !(s.objectFace? id).any (cardFaceMatches filter) then []
+        let effects := if !(s.revealedObjectFace? id).any (cardFaceMatches filter) then []
           else if mayDecline then [Effect.may (.seqL (put :: boost)) .nop]
           else put :: boost
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
@@ -5280,7 +5280,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let next := if (s.objectFace? id).any (cardFaceMatches filter) then
+        let next := if (s.revealedObjectFace? id).any (cardFaceMatches filter) then
           [Frame.run ctrl src false env [.prim (.moveCard (.declared id) .hand .top false),
             .prim (.putHandCardIntoSoul false { countsAsCharge := true })]]
           else []
@@ -5289,7 +5289,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let face := s.objectFace? id
+        let face := s.revealedObjectFace? id
         let damage := if face.any (cardFaceMatches damageMatch) then
             [.prim (.dealArcaneDamageToOpponents amount)] else []
         let banish := if face.any (cardFaceMatches banishMatch) then
@@ -5299,7 +5299,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let next := if (s.objectFace? id).any (·.hasSubtype .arrow) then
+        let next := if (s.revealedObjectFace? id).any (·.hasSubtype .arrow) then
           let load := if s.hasArsenalSpace ctrl then
             [Effect.prim (.moveCard (.declared id) .arsenal .top false)] else []
           [Frame.run ctrl src false env (load ++ [.prim (.destroy .self_)])]
@@ -5309,7 +5309,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let effects := if (s.objectFace? id).any (cardFaceMatches filter) then
+        let effects := if (s.revealedObjectFace? id).any (cardFaceMatches filter) then
           ((s.combat.bind CombatChain.activeLink?).filter (·.defending.contains src)).toList.map fun link =>
             let source := link.attackSource.filter (fun attacker =>
               (s.characteristics attacker).any (·.subtypes.contains .ally))
@@ -5321,7 +5321,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | .rewardCount count filter reward =>
       let cards := ((s.zone (.player ctrl .deck)).take count).filterMap fun id =>
         (s.cardDefOf? id).map (id, ·)
-      let matching := cards.countP fun (id, _) => (s.objectFace? id).any (cardFaceMatches filter)
+      let matching := cards.countP fun (id, _) => (s.revealedObjectFace? id).any (cardFaceMatches filter)
       let choices := if matching == 0 then [] else
         match reward with
         | .damageHeroOrAlly owner multiplier =>
@@ -5346,7 +5346,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
       | some (id, card) =>
-        let body := if (s.objectFace? id).any (cardFaceMatches filter) then
+        let body := if (s.revealedObjectFace? id).any (cardFaceMatches filter) then
             [.run ctrl src false env [.prim (.inspectAndBanishFromHand owner false)]]
           else []
         (s, [.revealed ctrl id card.id], body)
@@ -6267,7 +6267,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | _ => false
     let revealed := if didBanish then (revealedDeckTop banished ctrl).toList else []
     let reveals := revealed.map fun (id, card) => Event.revealed ctrl id card.id
-    let draw := if revealed.any (fun (_, card) => cardFaceMatches filter card.front) then
+    let draw := if revealed.any (fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents) then
       [effectDrawFrame ctrl src ctrl 1] else []
     (banished, events ++ reveals, draw)
   | .discardHand pref drawFewer =>
@@ -7140,7 +7140,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           else []
         | none => []
       | .optionalTokenFromMatchingCard filter token =>
-        if cards.any (fun (_, card) => cardFaceMatches filter card.front) then
+        if cards.any (fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents) then
           [.run ctrl src false env [.prim (.createToken .controller token 1)]]
         else []
       | .discardUnlessPowerAbove _ =>
@@ -7148,7 +7148,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           [.run ctrl src false env [.prim (.discardChoice (.seated owner) .any (.const 1))]]
         else []
       | .discardMatchingAfterCannon filter token =>
-        (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front).toList.map fun (id, _) =>
+        (cards.head?.filter fun (_, card) => cardFaceMatches filter card.front.withFaceUpTalents).toList.map fun (id, _) =>
           Frame.run ctrl src false env [.prim (.discardInspectedCard owner id false (some token))]
     (s, events, next)
   | .revealHand pref =>
@@ -7161,7 +7161,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let cards := revealed.filterMap fun
       | .revealed _ id _ => some id
       | _ => none
-    let candidates := cards.filter fun id => (s.objectFace? id).any (cardFaceMatches criterion)
+    let candidates := cards.filter fun id => (s.revealedObjectFace? id).any (cardFaceMatches criterion)
     let zone := match destination with
       | .topOfDeck => ZoneKind.deck
       | .banished => ZoneKind.banished
@@ -7177,7 +7177,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let hand := s.zone (.player owner .hand)
     let revealed := hand.filterMap fun id =>
       (s.cardDefOf? id).map (fun card => Event.revealed owner id card.id)
-    let candidates := hand.filter fun id => (s.objectFace? id).any (cardFaceMatches filter)
+    let candidates := hand.filter fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter)
     let (next, events) := discardManyObjs s owner candidates
     let count := events.countP fun
       | .discarded _ _ => true
@@ -7403,7 +7403,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let top := (s.zone (.player ctrl .deck)).take (s.declaredCardX src + offset)
     let revealed := top.filterMap fun id =>
       (s.cardDefOf? id).map (fun card => Event.revealed ctrl id card.id)
-    let matchesCard (filter : CardFilter) (id : ObjId) := (s.objectFace? id).any (cardFaceMatches filter)
+    let matchesCard (filter : CardFilter) (id : ObjId) := (s.revealedObjectFace? id).any (cardFaceMatches filter)
     let attacks := top.filter (matchesCard .attackAction)
     let nonAttacks := top.countP (matchesCard { types := [.action], excludeSubtypes := [.attack] })
     let maximum := min attacks.length nonAttacks
@@ -7504,7 +7504,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     | [] => (s, [], [])
     | topId :: _ =>
       let revealed := ((s.cardDefOf? topId).map fun card => Event.revealed target topId card.id).toList
-      if (s.objectFace? topId).any (cardFaceMatches f) && s.hasArsenalSpace target then
+      if (s.revealedObjectFace? topId).any (cardFaceMatches f) && s.hasArsenalSpace target then
         match moveObj s topId arsenal .top (!withAim) with
         | some (s1, id') =>
           let loaded := if withAim then updateSingleObject s1 id' (·.addCounterVal .aim 1) else s1
@@ -9737,7 +9737,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | revealAndDiscardHand pref filter _ =>
     let player := evalPlayerRef s ctrl pref
     have h := discardManyObjs_ttr player
-      ((s.zone (.player player .hand)).filter fun id => (s.objectFace? id).any (cardFaceMatches filter)) s
+      ((s.zone (.player player .hand)).filter fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | discardHandPrefix cnt _ =>
     have h := discardManyObjs_ttr ctrl ((s.zone (.player ctrl .hand)).take cnt) s
@@ -10917,7 +10917,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let revealed := topN.filterMap fun id =>
       (s.cardDefOf? id).map fun card => Event.revealed target id card.id
     let matched := topN.countP fun id =>
-      (s.objectFace? id).any (cardFaceMatches f)
+      (s.revealedObjectFace? id).any (cardFaceMatches f)
     ({ s with
         pending := .run ctrl src fromArsenal ((bindVar, Int.ofNat matched) :: env) [cont] ::
           .run ctrl src fromArsenal env more :: rest }, revealed)

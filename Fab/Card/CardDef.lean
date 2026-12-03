@@ -119,6 +119,8 @@ structure CardFace where
   splitNames : List String := []
   /-- Printed supertypes: classes, talents, and/or Generic (CR 2.11). -/
   supertypes : List Supertype := []
+  /-- Intrinsic talents granted while the face is public, including during a reveal. -/
+  faceUpTalents : List Talent := []
   /-- Alternative printed supertype groups for deck construction (CR 1.1.3b, 2.14.1b). -/
   hybridSupertypes : Option (List Supertype × List Supertype) := none
   /-- Printed functional card types (CR 2.15). -/
@@ -158,6 +160,12 @@ structure CardFace where
   /-- Printed permission to play this action card at instant timing (CR 8.1.1d). -/
   instantTiming : Option InstantTiming := none
 deriving DecidableEq, Repr
+
+/-- Apply the intrinsic talents of a face that has been made public. -/
+def CardFace.withFaceUpTalents (face : CardFace) : CardFace :=
+  { face with supertypes := if face.faceUpTalents.isEmpty then face.supertypes else
+      let added := (face.faceUpTalents.map Supertype.talent).eraseDups.filter (!face.supertypes.contains ·)
+      face.supertypes ++ added }
 
 /-- Names available to rules that name a card (CR 2.6, 9.2.2b). -/
 def CardFace.names (face : CardFace) : List String :=
