@@ -173,8 +173,11 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
     tokensCreatedThisTurn := s.tokensCreatedThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     tournament := s.tournament
-    pending := s.pending.map fun frame =>
-      match frame with
+    pending := s.pending.filterMap fun frame => do
+      if let .chooseMay owner _ _ _ (.prim (.equipmentFace (.announceOptionalStartTrigger _))) _ := frame then
+        if owner != p then none else some frame
+      else
+      some (match frame with
       | .chooseShuffleCards q _ _ _ drawSame search =>
         if p == q then frame else
           .chooseShuffleCards q 0 [] [] drawSame (search.map (fun choice => { choice with
@@ -187,7 +190,7 @@ def view (p : PlayerId) (s : GameState) : PlayerView :=
         if p == q then frame else .chooseReplacement q stage [] canDecline
       | .chooseVariableResources q layer arsenal mode cost _ false =>
         if p == q then frame else .chooseVariableResources q layer arsenal mode cost 0 false
-      | _ => frame
+      | _ => frame)
     pendingTriggers := s.pendingTriggers
     selectionChoices := selectionChoices }
 

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,092 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,087 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -314,7 +314,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `MST_000` | MST000 | Mistcloak Gully | `todo` |
 | `MST_004` | MST004 | Mask of Recurring Nightmares | `todo` |
-| `MST_005` | MST005 | Heirloom of Snake Hide | `todo` |
 | `MST_009_R` | MST009 | Siren's Call | `todo` |
 | `MST_017_R` | MST017 | Intimate Inducement | `todo` |
 | `MST_018_Y` | MST018 | Intimate Inducement | `todo` |
@@ -322,14 +321,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_025` | MST025 | Enigma, Ledger of Ancestry | `todo` |
 | `MST_026` | MST026 | Enigma | `todo` |
 | `MST_027` | MST027 | Meridian Pathway | `todo` |
-| `MST_028` | MST028 | Heirloom of Rabbit Hide | `todo` |
-| `MST_029` | MST029 | Truths Retold | `todo` |
 | `MST_048` | MST048 | Twelve Petal Kāṣāya | `todo` |
-| `MST_049` | MST049 | Heirloom of Tiger Hide | `todo` |
 | `MST_051_R` | MST051 | Tooth and Claw | `todo` |
 | `MST_052_B` | MST052 | Shifting Winds of the Mystic Beast | `todo` |
 | `MST_066` | MST066 | Traverse the Universe | `todo` |
-| `MST_068` | MST068 | Koi Blessed Kimono | `todo` |
 | `MST_075_B` | MST075 | Attune with Cosmic Vibrations | `todo` |
 | `MST_077_B` | MST077 | Levels of Enlightenment | `todo` |
 | `MST_079_B` | MST079 | Dense Blue Mist | `todo` |
