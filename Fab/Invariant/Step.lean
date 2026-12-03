@@ -1303,8 +1303,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · cases h
   · -- chooseHandToDeck handToDeckPick
     split at h
-    · dsimp only at h
-      split at h
+    · split at h
       · cases h
       · rename_i hm
         simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
