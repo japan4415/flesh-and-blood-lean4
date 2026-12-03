@@ -575,21 +575,21 @@ def SUP_078_Y : CardDef :=
 /-- The Goon attacks gain three power and their hero-hit ability while their controller has three auras. -/
 def goonAttack (base : CardDef) (hit : Effect) : CardDef :=
   let condition := Condition.controlledPermanentCountGe { subtypes := [.aura] } 3
-  { WTR.draftCard base [
+  WTR.draftCard base [
     .static_ (some condition) .self_ (.addPower (.const 3)),
-    .triggered .onHitHero false none (some condition) { body := hit } ] with status := .full }
+    .triggered .onHitHero false none (some condition) { body := hit } ]
 
 /-- Goon Battery taps the hero it hits. -/
 def SUP_104_B : CardDef :=
-  goonAttack SUP_104_B_meta (.prim (.tapHeroOrPermanent .defendingHero { types := [.hero] }))
+  { goonAttack SUP_104_B_meta (.prim (.tapHeroOrPermanent .defendingHero { types := [.hero] })) with status := .full }
 
 /-- Goon Beatdown makes the crowd boo the attacker. -/
 def SUP_105_B : CardDef :=
-  goonAttack SUP_105_B_meta (.prim (.crowdRespond (.player .controller) .boo))
+  { goonAttack SUP_105_B_meta (.prim (.crowdRespond (.player .controller) .boo)) with status := .full }
 
 /-- Goon Tactics destroys the hit hero's top deck card. -/
 def SUP_106_B : CardDef :=
-  goonAttack SUP_106_B_meta (.prim (.destroyCards .defendingHero (.deckTop 1)))
+  { goonAttack SUP_106_B_meta (.prim (.destroyCards .defendingHero (.deckTop 1))) with status := .full }
 
 /-- Resolve a printed reward for the hero who won by revealing this card. -/
 def winClashReward (base : CardDef) (reward : Effect) : CardDef :=

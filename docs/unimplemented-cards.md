@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **747 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **744 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -552,9 +552,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
 | `SUP_096_B` | SUP096 | Arrogant Showboating | `todo` |
-| `SUP_104_B` | SUP104 | Goon Battery | `drafted` |
-| `SUP_105_B` | SUP105 | Goon Beatdown | `drafted` |
-| `SUP_106_B` | SUP106 | Goon Tactics | `drafted` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
