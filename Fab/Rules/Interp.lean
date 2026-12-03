@@ -5752,11 +5752,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let responses := players.foldl (fun seen player => insertUnique (player, response) seen)
       s.crowdResponsesThisTurn
     ({ s with crowdResponsesThisTurn := responses }, players.map (fun player => .crowdResponded player response), [])
-  | .taxCardPlaysThisTurn amount =>
-    let players := s.turnOrder.filter (fun player => s.lifeOf player > 0)
+  | .taxCardPlaysThisTurn amount filter opposingOnly =>
+    let players := s.turnOrder.filter fun player => s.lifeOf player > 0 && (!opposingOnly || player != ctrl)
     let taxes := players.zipIdx.map fun (player, index) =>
       { id := s.nextTimestamp + index, source := src, controller := ctrl,
-        target := .cardPlaysBy player, op := .addCostRes amount, duration := .thisTurn,
+        target := .cardPlaysBy player filter, op := .addCostRes amount, duration := .thisTurn,
         timestamp := ⟨s.nextTimestamp + index⟩ : ContinuousEffect }
     ({ s with activeEffects := s.activeEffects ++ taxes, nextTimestamp := s.nextTimestamp + taxes.length }, [], [])
   | .taxNextDefendingHeroPlay filter amount =>
@@ -9102,7 +9102,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | banishOneArsenal _ _ | destroyOneArsenal _ _ _
   | putDeclaredGraveyardOnDeckTop _ | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _
   | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _ _
-  | taxCardPlaysThisTurn _ | taxNextDefendingHeroPlay _ _ =>
+  | taxCardPlaysThisTurn _ _ _ | taxNextDefendingHeroPlay _ _ =>
     unfold execPrim
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
@@ -10369,7 +10369,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putDeclaredGraveyardOnDeckTop _
   | putHeldCardsOnDeckBottom _ _ _ | eachHeroMovesHeldCard _ _ | putHandOnTop _ _ | orderDeckTop _ _
   | addCounterToAttackWeapon _ _ | removeWeaponCounter _ _ _ _ _
-  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
+  | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _ _ _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩
   | freezeHero _ scope => cases scope <;> exact ⟨rfl, rfl, id⟩

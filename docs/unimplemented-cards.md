@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **506 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **504 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -404,7 +404,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_072` | SUP072 | Lyath Goldmane | `todo` |
 | `SUP_168` | SUP168 | Ironfist Revelation | `todo` |
 | `SUP_259` | SUP259 | Bait | `todo` |
-| `SUP_000_B` | SUP000 | Authority of Ataya | `todo` |
 | `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |
 | `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
 | `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
@@ -421,7 +420,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_087_B` | SUP087 | The Old Switcheroo | `todo` |
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
-| `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
 | `SUP_134_Y` | SUP134 | Song of Sinew | `todo` |
 | `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |

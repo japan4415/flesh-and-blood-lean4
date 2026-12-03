@@ -898,6 +898,8 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
       !defender.any (fun chars => chars.subtypes.contains subtype)
     | .static_ none .self_ (.forbidDefendingTypes types) =>
       !defender.any (fun chars => chars.types.any types.contains)
+    | .static_ none .self_ (.forbidMatchingDefender filter) =>
+      !matchesPublicCombatCard s filter id (includeTokens := true)
     | .static_ none .self_ (.onlyActionDefenders attackCards) =>
       defender.any (fun chars =>
         chars.types.contains .action && chars.subtypes.contains .attack == attackCards)

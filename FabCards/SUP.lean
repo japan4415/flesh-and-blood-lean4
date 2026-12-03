@@ -1090,6 +1090,22 @@ def SUP_252_Y : CardDef :=
     body := .seqL [.grant sword (.grantKeyword .goAgain) .thisChainLink,
       .grant sword (.grantTrigger .onHit none create) .thisChainLink] }) with status := .full }
 
+/-- Authority of Ataya raises opponents' defense reaction play costs when pitched. -/
+def SUP_000_B : CardDef :=
+  { WTR.draftCard SUP_000_B_meta [.triggered .onPitch false none none {
+      body := .prim (.taxCardPlaysThisTurn 1 { types := [.defenseReaction] } true) }]
+    with status := .full }
+
+/-- Disturb the Peace forbids Guardian Aura defenders and destroys an Aura of the Guardian hero hit. -/
+def SUP_130_R : CardDef :=
+  let guardian := Supertype.class_ .guardian
+  let aura : CardFilter := { subtypes := [.aura] }
+  { WTR.draftCard SUP_130_R_meta [
+      .static_ none .self_ (.forbidMatchingDefender { aura with supertypes := [guardian] }),
+      .triggered .onHitHero false none (some (.activeDefenderSupertype guardian)) {
+        body := .destroyPermanentChoice .controller aura false .nop .nop (some .defendingHero) } ]
+    with status := .full }
+
 /-- Angelic Attendant awakens a controlled Figment, then goes to its controller's Soul. -/
 def SUP_265_Y : CardDef :=
   { WTR.draftCard SUP_265_Y_meta [] (some {
@@ -1211,7 +1227,7 @@ def supCards : List CardDef :=
   SUP_214, SUP_247, SUP_248, SUP_249, SUP_250, SUP_273, SUP_274, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
-    SUP_027_R, SUP_028_Y, SUP_029_B, SUP_067_R,
+    SUP_000_B, SUP_027_R, SUP_028_Y, SUP_029_B, SUP_067_R, SUP_130_R,
     SUP_040_R, SUP_041_Y, SUP_042_B,
     SUP_049_R, SUP_050_Y, SUP_051_B,
     SUP_057_R, SUP_058_Y, SUP_059_B,

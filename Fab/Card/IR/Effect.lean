@@ -1339,8 +1339,8 @@ inductive Prim where
   | crowdRespond (audience : CrowdAudience) (response : CrowdResponse)
   /-- Increase every opposing hero's card and ability payments until this turn ends. -/
   | taxOpposingPaymentsThisTurn (amount : Nat)
-  /-- Add to the resources all living players pay to play cards this turn. -/
-  | taxCardPlaysThisTurn (amount : Nat)
+  /-- Increase the play cost of matching cards through the end of this turn. -/
+  | taxCardPlaysThisTurn (amount : Nat) (filter : CardFilter := .any) (opposingOnly : Bool := false)
   /-- Increase the resource cost of the defending hero's next eligible card this turn (CR 5.1.7). -/
   | taxNextDefendingHeroPlay (filter : CardFilter) (amount : Nat)
   /-- Reduce resource costs of matching card plays on the active chain link (CR 5.1.7, 7.0.3d). -/
@@ -2467,6 +2467,8 @@ inductive ContinuousMod where
   | forbidDefendingSubtype (subtype : Subtype)
   /-- Cards with any of these types cannot defend this attack. -/
   | forbidDefendingTypes (types : List CardType)
+  /-- Cards matching this filter cannot be added as defenders of this attack. -/
+  | forbidMatchingDefender (filter : CardFilter)
   /-- This card can defend only an attack with no more than this base power. -/
   | onlyDefendAttackBasePowerAtMost (maximum : Int)
   /-- Controlled attack action cards at or below this power cannot be defended from hand. -/
