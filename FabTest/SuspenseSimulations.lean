@@ -100,4 +100,34 @@ private def lifeOnDeparture : Option Bool := do
 
 #guard lifeOnDeparture == some true
 
+private def story (card : CardDef) (defending : Bool) (choice : Nat) : Option Bool := do
+  let suspense := FabCards.SUP.SUP_175_R
+  let controller := if defending then opponent else payer
+  let other := if defending then payer else opponent
+  let initial := if choice == 1 then 1 else 2
+  let s := board card
+  let s := { s with cards := ⟨[card, attack, suspense, spare]⟩ }
+  let (s, aura) ← placeCard s controller .permanent suspense
+  let (s, unrelated) ← placeCard s controller .permanent spare
+  let (s, rival) ← placeCard s other .permanent suspense
+  let s := updateSingleObject s aura (·.addCounterVal FabCards.SUP.suspenseCounter initial)
+  let s := updateSingleObject s rival (·.addCounterVal FabCards.SUP.suspenseCounter 2)
+  let (s, played) ← placeInHand s payer (if defending then attack else card)
+  let opened ← runActions s (⟨.player payer, .playCard played⟩ :: passBoth)
+  let triggered ← if defending then do
+      let (s, blocker) ← placeInHand opened opponent card
+      runActions s (passBoth ++ [⟨.player opponent, .defendCard blocker⟩, ⟨.player opponent, .defendDone⟩])
+    else some opened
+  let modes ← resolveSingleTrigger triggered
+  let selected ← runActions modes [⟨.player controller, .pickMode choice⟩]
+  let done ← if choice == 2 then some selected
+    else runActions selected [⟨.player controller, .pickMode 0⟩]
+  let result ← settle none 20 done
+  return card.wfBool && count result rival == some 2 && count result unrelated == some 0 &&
+    if choice == 1 then (result.locate aura).isNone && result.lifeOf controller == 23
+    else count result aura == some (if choice == 0 then 3 else 2)
+
+#guard [FabCards.SUP.SUP_181_R, FabCards.SUP.SUP_182_Y, FabCards.SUP.SUP_183_B].all fun card =>
+  [false, true].all fun defending => [0, 1, 2].all fun choice => story card defending choice == some true
+
 end FabTest.SuspenseSimulations
