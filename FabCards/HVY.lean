@@ -883,8 +883,16 @@ def HVY_161_R : CardDef :=
     body := .ifThen (WTR.controlsNamedToken ["Agility"])
       (.prim (.dealDamage .physical .attackingHero (.const 1))) .nop }] with status := .full }
 
+/-- On defend, Wall of Meat and Muscle can put an attack on top of the defender's deck while they control a Might. -/
+def HVY_142_R : CardDef :=
+  { WTR.draftCard HVY_142_R_meta [.triggered .onDefend false none none {
+      body := .ifThen (WTR.controlsNamedToken ["Might"])
+        (.prim (.putGraveyardCardOnDeck .controller .attackAction)) .nop }]
+    with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_142_R,
   HVY_050,
   HVY_161_R,
   HVY_247_B,

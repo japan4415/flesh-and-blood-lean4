@@ -942,8 +942,16 @@ def OUT_146_Y : CardDef := { bleedOut OUT_146_Y_meta with status := .full }
 /-- Bleed Out, blue. -/
 def OUT_147_B : CardDef := { bleedOut OUT_147_B_meta with status := .full }
 
+/-- Fleet Foot Sandals give an attack with at most one base power Go Again. -/
+def OUT_182 : CardDef :=
+  { WTR.draftCard OUT_182_meta [.activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .anyAttack, filter := { maxPower := some 1 } }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_182,
   OUT_145_R, OUT_146_Y, OUT_147_B,
   OUT_012_R,
   OUT_179,

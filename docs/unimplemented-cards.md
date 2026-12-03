@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **773 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **769 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -83,7 +83,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_212_Y` | DYN212 | Invoke Suraya | `todo` |
-| `DYN_213` | DYN213 | Celestial Kimono | `todo` |
 | `DYN_221_R` | DYN221 | Tranquil Passing | `todo` |
 | `DYN_222_Y` | DYN222 | Tranquil Passing | `todo` |
 | `DYN_223_B` | DYN223 | Tranquil Passing | `todo` |
@@ -117,7 +116,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_160_Y` | OUT160 | Codex of Frailty | `todo` |
 | `OUT_161_Y` | OUT161 | Codex of Inertia | `todo` |
 | `OUT_174` | OUT174 | Vambrace of Determination | `todo` |
-| `OUT_182` | OUT182 | Fleet Foot Sandals | `todo` |
 | `OUT_183_R` | OUT183 | Amnesia | `todo` |
 | `OUT_185_R` | OUT185 | Give and Take | `todo` |
 | `OUT_186_R` | OUT186 | Gore Belching | `todo` |
@@ -197,7 +195,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_029` | TCC029 | Bastion of Duty | `todo` |
 | `TCC_034_R` | TCC034 | Colossal Bearing | `todo` |
 | `TCC_035_R` | TCC035 | Lay Down the Law | `todo` |
-| `TCC_036_R` | TCC036 | Smack of Reality | `todo` |
 | `TCC_048_B` | TCC048 | Chivalry | `todo` |
 | `TCC_088_R` | TCC088 | Mauling Qi | `todo` |
 
@@ -258,7 +255,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_104_R` | HVY104 | Commanding Performance | `todo` |
 | `HVY_105_Y` | HVY105 | Raise an Army | `todo` |
 | `HVY_136_B` | HVY136 | Talk a Big Game | `todo` |
-| `HVY_142_R` | HVY142 | Wall of Meat and Muscle | `todo` |
 | `HVY_195` | HVY195 | Balance of Justice | `todo` |
 | `HVY_199` | HVY199 | Confront Adversity | `todo` |
 | `HVY_200` | HVY200 | Embrace Adversity | `todo` |

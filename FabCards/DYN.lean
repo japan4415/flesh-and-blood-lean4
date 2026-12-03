@@ -1145,8 +1145,16 @@ def DYN_171 : CardDef :=
     body := .grant (.allMatching .controller { nameIn := ["Runechant"] }) (.grantKeyword (.spellvoid 1)) .thisTurn }]
     with status := .full }
 
+/-- Celestial Kimono grants one resource on its first qualifying destruction each turn. -/
+def DYN_213 : CardDef :=
+  let wardPermanent : CardFilter := { requiresWard := true, excludeTypes := [.token] }
+  { WTR.draftCard DYN_213_meta [.triggered (.onSelfOrControlledDestroyed wardPermanent) true none none {
+      body := .prim (.gainResource .controller (.const 1)) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_213,
   DYN_171,
   DYN_215_Y,
   DYN_002_R, DYN_003_R, DYN_004_R, DYN_089,

@@ -292,8 +292,16 @@ def TCC_079 : CardDef :=
       .activated .instant false {} [{ cost := .destroySelf }] (some (.chainHitsAtLeast 3)) false {
         body := .prim (.draw .controller (.const 1)) } ] with status := .full }
 
+/-- At Tower power, Smack of Reality destroys every Aura token the hit hero controls. -/
+def TCC_036_R : CardDef :=
+  let auraTokens : CardFilter := { types := [.token], subtypes := [.aura] }
+  { WTR.draftCard TCC_036_R_meta [.triggered (.onHitHeroAtPower 13) false none none {
+      body := .prim (.destroyCards .defendingHero (.permanents auraTokens)) }]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_036_R,
   TCC_058_R, TCC_062_Y, TCC_075_B,
   TCC_079, TCC_080,
   TCC_028, TCC_049, TCC_050, TCC_052, TCC_053, TCC_054, TCC_061_Y,
