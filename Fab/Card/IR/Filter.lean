@@ -97,6 +97,16 @@ inductive CounterKind where
   | named (label : String)
 deriving DecidableEq, Repr
 
+/-- What happens to a Dagger after its independently dealt damage is settled. -/
+inductive DaggerFlickOutcome where
+  /-- Destroy the dagger whether or not its damage was prevented. -/
+  | destroy
+  /-- Retain the dagger after its damage is settled. -/
+  | keep
+  /-- Draw on a hit, then destroy the dagger. -/
+  | drawAndDestroy
+deriving DecidableEq, Repr
+
 /-- Placement position when putting a card into a deck (CR 3.7). -/
 inductive DeckPos where
   /-- Top of the deck. -/

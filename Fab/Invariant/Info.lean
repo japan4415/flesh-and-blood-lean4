@@ -1195,7 +1195,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     unfold cardWeaponTargetChoices
-    simp only [href, hs, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [href, hs, h.arenaContents_eq, hobj, hface, h.characteristics_eq, h.controlsDagger_eq]
   have hliving (card : CardDef) (choice : Option Nat) :
       cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
     unfold cardPlayLivingChoices

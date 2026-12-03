@@ -261,7 +261,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .privateCardMove _ => true
   | .payUsurp _ => false
   | .substituteAttack attack paid => attack.wfBool numSlots env && paid.isNone
-  | .flickDagger dagger target _ => dagger.wfBool numSlots env && target.wfBool numSlots
+  | .flickDagger dagger target _ _ => dagger.wfBool numSlots env && target.wfBool numSlots
   | .permitBanishedAction target _ _ | .banishCardToPlay target _ _ => target.wfBool numSlots env
   | .banishedCardEffect (.untilPowerOrDefeat _) => true
   | .createTokenAmount p _ n => p.wfBool numSlots && n.wfBool numSlots env hasX
