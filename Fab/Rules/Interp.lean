@@ -5392,6 +5392,27 @@ def allyHitDamageBatch (s : GameState) (ctrl : PlayerId) (src : ObjId)
   { controller := ctrl, source := src, remaining := [], kind := .generic
     livingRemaining := allies.map (·, amount) }
 
+/-- Resolve a life gain, giving the turn player the first replacement controller choice (CR 6.5.2). -/
+def gainLifeStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (player : PlayerId) (amount : Nat) :
+    GameState × List Event × List Frame :=
+  if amount == 0 || lifeGainForbidden s player then (s, [], []) else
+  let replacements := s.activeEffects.filter fun effect => effect.op == .replaceNextLifeGainWithLoss
+  let players := (replacements.map (·.controller)).eraseDups
+  let firstChoice (owner : PlayerId) : Effect :=
+    let choices := (replacements.filter (·.controller == owner)).map fun effect =>
+      Effect.prim (.lifeGainEffect (.applyLossReplacement effect.id player amount))
+    match choices with
+    | [choice] => choice
+    | _ => .chooseOneL choices (.seated owner)
+  match players with
+  | [] =>
+    let updated := s.setLife player (s.lifeOf player + Int.ofNat amount)
+    ({ updated with lifeGainsThisTurn := (player, amount) :: s.lifeGainsThisTurn }, [.lifeGained player amount], [])
+  | [owner] => (s, [], [.run ctrl src false [] [firstChoice owner]])
+  | _ =>
+    let decision := Effect.chooseOneL (players.map firstChoice) (.seated (s.active.getD ctrl))
+    (s, [], [.run ctrl src false [] [decision]])
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -5419,12 +5440,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       effect := .nop }
     ({ s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }, [], [])
   | .gainLife pref n =>
-    let target := evalPlayerRef s ctrl pref
-    let amt := if lifeGainForbidden s target then 0
-      else clampNonNeg (evalNumExpr s ctrl env n (some src))
-    let events := if amt = 0 then [] else [.lifeGained target amt]
-    let history := if amt = 0 then s.lifeGainsThisTurn else (target, amt) :: s.lifeGainsThisTurn
-    ({ s.setLife target (s.lifeOf target + Int.ofNat amt) with lifeGainsThisTurn := history }, events, [])
+    gainLifeStep s ctrl src (evalPlayerRef s ctrl pref) (clampNonNeg (evalNumExpr s ctrl env n (some src)))
+  | .lifeGainEffect .installLossReplacement =>
+    let effect : ContinuousEffect := {
+      id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
+      op := .replaceNextLifeGainWithLoss, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
+    ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .lifeGainEffect (.applyLossReplacement id player amount) =>
+    let loss := Effect.prim (.loseLife (.seated player) (.const amount))
+    let remaining := s.activeEffects.filter fun effect =>
+      effect.id != id || effect.op != .replaceNextLifeGainWithLoss
+    ({ s with activeEffects := remaining }, [], [.run ctrl src false [] [loss]])
   | .loseLife pref n =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
@@ -8547,7 +8573,23 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split <;>
       exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | amp _ _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | recordDieResult _ =>
+  | lifeGainEffect instruction =>
+    cases instruction with
+    | gain pref n =>
+      change let next := (gainLifeStep s ctrl src (evalPlayerRef s ctrl pref)
+        (clampNonNeg (evalNumExpr s ctrl env n (some src)))).1
+        next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
+          next.config = s.config ∧ next.playRollback = s.playRollback
+      unfold gainLifeStep
+      dsimp only
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+          GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    | installLossReplacement | applyLossReplacement _ _ _ =>
+      exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+  | amp _ _ | gainResource _ _ | gainChi _ _ | recordDieResult _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
            GameState.OwnerOk.congr hok rfl rfl,
            List.Perm.refl _, rfl, rfl⟩
@@ -9838,8 +9880,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokenForEachHero _ _
-  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainLife _ _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
+  | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩
+  | lifeGainEffect instruction =>
+    cases instruction with
+    | gain =>
+      unfold execPrim gainLifeStep
+      dsimp only
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · split <;> exact ⟨rfl, rfl, id⟩
+    | installLossReplacement | applyLossReplacement _ _ _ => exact ⟨rfl, rfl, id⟩
   | choosePermanentsToDestroy filter _ selected _ =>
     unfold execPrim
     dsimp only
