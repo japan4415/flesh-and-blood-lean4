@@ -1402,6 +1402,9 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
       have hNext := afterPermanentEntry_turn_tournament_result (processGameStateWithDeaths marked) [] rest
       exact timeLimitBounded_of_eq hb (hNext.1.trans hSettled.1) (hNext.2.1.trans hSettled.2.1)
         (fun noneResult => hSettled.2.2 (hNext.2.2.symm.trans noneResult))
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
+      exact timeLimitBounded_of_eq hb rfl rfl id
     simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
     let info := s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }
     let isDefReact := isDefenseReactionLayer s layerId
@@ -1429,17 +1432,12 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
             match o.kind with
             | .layer _ _ _ _ => (removeNonPhysObj s1 layerId, [])
             | _ =>
-              let isPerm :=
-                match s1.cardDefOf? layerId with
-                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
-                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
-                    c.front.hasSubtype .ash || c.front.hasSubtype .invocation
-                | none => false
-              let dst := if isPerm then Zone.player info.controller .permanent
-                         else Zone.player o.owner .graveyard
+              let receiver := resolvedPermanentController s1 layerId info
+              let dst := (receiver.map (fun player => Zone.player player .permanent)).getD
+                (.player o.owner .graveyard)
               match moveRuleObj s1 layerId dst .top false with
               | some (sMoved, id') =>
-                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (isPerm && info.crankOnEntry)
+                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (receiver.isSome && info.crankOnEntry)
                 (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])
@@ -1465,12 +1463,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               | none => exact ⟨rfl, rfl, rfl⟩
               | some res =>
                 obtain ⟨mt, mn, mr⟩ := moveObj_turn_tournament_result hm
-                let isPermanent := match s1.cardDefOf? layerId with
-                  | some card => card.front.hasSubtype .aura || card.front.hasSubtype .item ||
-                      card.front.hasSubtype .landmark || card.front.hasSubtype .ally ||
-                      card.front.hasSubtype .ash || card.front.hasSubtype .invocation
-                  | none => false
-                let payCrank := isPermanent && info.crankOnEntry
+                let receiver := resolvedPermanentController s1 layerId info
+                let payCrank := receiver.isSome && info.crankOnEntry
                 obtain ⟨ct, cn, cr⟩ := settleCardCrank_ttr res.1 info.controller res.2 payCrank
                 exact ⟨ct.trans mt, cn.trans mn, cr.trans mr⟩
       · exact ⟨rfl, rfl, rfl⟩
@@ -2070,6 +2064,10 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       unfold rollbackPlay; cases s.playRollback <;> exact ⟨rfl, rfl, rfl⟩
+    · cases h
+  · -- chooseAfflictionController pickHeroTarget
+    split at h
+    · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
     · cases h
   · -- chooseArcaneDamageOrder pickHeroTarget
     split at h

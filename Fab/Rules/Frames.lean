@@ -1562,6 +1562,34 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
 def isDefenseReactionLayer (s : GameState) (id : ObjId) : Bool :=
   (s.cardDefOf? id).any fun card => card.front.hasType .defenseReaction
 
+/-- Live opponents of the resolving Affliction's controller (CR 8.2.11c). -/
+def afflictionControllerChoices (s : GameState) (p : PlayerId) : List PlayerId :=
+  s.turnOrder.filter fun opponent => opponent != p && decide (0 < s.lifeOf opponent)
+
+/-- An Affliction is declared for an opponent as it enters, without targeting them. -/
+def afflictionControllerPrompt? (s : GameState) (layerId : ObjId) (info : LayerInfo) : Option Frame := do
+  if !(s.zone .stack).contains layerId || !(s.characteristics layerId).any (·.subtypes.contains .affliction) then
+    none
+  else
+    let controller := (s.obj? layerId).map (·.controller) |>.getD info.controller
+    let choices := afflictionControllerChoices s controller
+    if 1 < choices.length && !(info.afflictionController.any choices.contains) then
+      some (.chooseAfflictionController controller layerId choices)
+    else none
+
+/-- The destination controller when a card resolves as a permanent. -/
+def resolvedPermanentController (s : GameState) (layerId : ObjId) (info : LayerInfo) : Option PlayerId :=
+  if (s.characteristics layerId).any (·.subtypes.contains .affliction) then
+    let controller := (s.obj? layerId).map (·.controller) |>.getD info.controller
+    let choices := afflictionControllerChoices s controller
+    (info.afflictionController.filter choices.contains).or choices.head?
+  else
+    let permanent := (s.cardDefOf? layerId).any fun c =>
+      c.front.hasSubtype .aura || c.front.hasSubtype .item ||
+        c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
+        c.front.hasSubtype .ash || c.front.hasSubtype .invocation
+    if permanent then some info.controller else none
+
 /-- Check printed, declared, or newly acquired Go Again at layer resolution (CR 5.3.5, 8.3.5). -/
 def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
   let acquired := (s.zone .stack).contains layerId &&
@@ -6437,6 +6465,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       some (rollbackPlay s rest, [])
     else
       none
+  | .chooseAfflictionController p layerId candidates :: rest, .player q, .pickHeroTarget hero =>
+    if p = q ∧ hero ∈ candidates then
+      let info := s.layerMeta.getD layerId.n { controller := p }
+      some ({ s with
+        layerMeta := s.layerMeta.insert layerId.n { info with afflictionController := some hero }
+        pending := rest }, [])
+    else none
   | .chooseArcaneDamageOrder p controller source damages :: rest, .player q, .pickHeroTarget hero =>
     if p = q ∧ hero ∈ damages.map Prod.fst then
       let start := damages.findIdx (fun damage => damage.1 == hero)
@@ -6880,7 +6915,19 @@ def beginEndPhase (s : GameState) (tp : PlayerId) (rest : List Frame)
   let lifeLoss := lifeLossEvents.flatMap fun
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | _ => []
-  let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++
+  let grantedDamage := (phaseState.afflictionModifiers tp).flatMap fun modifier =>
+    match modifier with
+    | .endPhaseDamageFromControlledPermanents filter amount =>
+      (phaseState.zone (.player tp .permanent)).filterMap fun id =>
+        if matchesPublicCombatCard phaseState filter id (includeTokens := true) &&
+            (phaseState.characteristics id).any (fun chars => chars.controller == tp && !chars.abilitiesLost) then
+          some ({
+            id := 0, source := id, controller := tp, sourceLki := captureLki phaseState id tp
+            effect := .prim (.dealDamage .arcane .controller (.const amount)) : PendingTrigger
+          }, false)
+        else none
+    | _ => []
+  let scheduled := installedCardTriggers phaseState tp (· == .onStartOfEndPhase) ++ grantedDamage ++
     (phaseState.turnOrder.flatMap fun controller => installedCardTriggers phaseState controller (· == .onEachEndPhase)) ++
     pitchThresholdEndPhaseTriggers phaseState ++ decayTriggers phaseState tp ++ lifeLoss
   let queued := queueCardTriggers phaseState scheduled
@@ -7289,6 +7336,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     if !info.meldRightResolved && (s.zone .stack).contains layerId &&
         (s.obj? layerId).any (·.splitPlay == some .both) then
       some (finishMeldRight s layerId info rest, [])
+    else if let some decision := afflictionControllerPrompt? s layerId info then
+      some ({ s with pending := decision :: .finishResolve layerId :: rest }, [])
     else
     let isDefReact := isDefenseReactionLayer s layerId
     let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
@@ -7316,17 +7365,12 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
             match o.kind with
             | .layer _ _ _ _ => (removeNonPhysObj s1 layerId, [])
             | _ =>
-              let isPerm :=
-                match s1.cardDefOf? layerId with
-                | some c => c.front.hasSubtype .aura || c.front.hasSubtype .item ||
-                    c.front.hasSubtype .landmark || c.front.hasSubtype .ally ||
-                    c.front.hasSubtype .ash || c.front.hasSubtype .invocation
-                | none => false
-              let dst := if isPerm then Zone.player info.controller .permanent
-                         else Zone.player o.owner .graveyard
+              let receiver := resolvedPermanentController s1 layerId info
+              let dst := (receiver.map (fun player => Zone.player player .permanent)).getD
+                (.player o.owner .graveyard)
               match moveRuleObj s1 layerId dst .top false with
               | some (sMoved, id') =>
-                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (isPerm && info.crankOnEntry)
+                let (entered, crankEvents) := settleCardCrank sMoved info.controller id' (receiver.isSome && info.crankOnEntry)
                 (entered, ruleMoveEvents s1 layerId id' .stack dst ++ crankEvents)
               | none => (s1, [])
           | none => (s1, [])

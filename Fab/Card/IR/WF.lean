@@ -489,7 +489,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
-  | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain => true
+  | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain
+  | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
 
 end
 

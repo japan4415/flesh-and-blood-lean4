@@ -97,6 +97,8 @@ deriving DecidableEq, Repr
 
 /-- Per-layer metadata tracked while a card or ability layer sits on the stack (CR 5.1, 5.3). -/
 structure LayerInfo where
+  /-- Opponent chosen during resolution to control the entering Affliction (CR 8.2.11c). -/
+  afflictionController : Option PlayerId := none
   /-- Player who played or activated this layer. -/
   controller : PlayerId
   /-- Whether the controller chose to remove a steam counter as this card enters. -/
@@ -1513,6 +1515,19 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
+
+/-- Live continuous abilities provided by Afflictions under a player's control. -/
+def afflictionModifiers (s : GameState) (player : PlayerId) : List ContinuousMod :=
+  (s.zone (.player player .permanent)).flatMap fun id =>
+    match s.obj? id, s.objectFace? id with
+    | some obj, some face =>
+      if obj.faceDown || !face.hasSubtype .affliction then [] else
+      let chars := evalCharacteristics s.activeEffects obj face id
+      if chars.abilitiesLost || chars.controller != player then [] else
+      face.abilities.filterMap fun
+        | .static_ none .self_ modifier => some modifier
+        | _ => none
+    | _, _ => []
 
 /-- Whether the active action phase currently restricts this player's actions (CR 4.3). -/
 def hasActionPhaseEffect (s : GameState) (p : PlayerId) (op : EffectOp) : Bool :=

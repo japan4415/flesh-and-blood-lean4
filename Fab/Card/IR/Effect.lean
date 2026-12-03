@@ -2044,6 +2044,10 @@ inductive ContinuousMod where
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
   /-- Non-attack action cards cannot have Go Again while this permanent is in the arena. -/
   | denyNonAttackActionGoAgain
+  /-- Attacks this Affliction's controller controls cannot gain Go Again. -/
+  | denyAttackGainedGoAgain
+  /-- Give matching permanents a separate end-phase arcane damage ability. -/
+  | endPhaseDamageFromControlledPermanents (filter : CardFilter) (amount : Nat)
   /-- The affected weapon may be used twice during the turn. -/
   | allowSecondWeaponAttack
   /-- Matching auras are weapons in this source's controller's action phase. -/
