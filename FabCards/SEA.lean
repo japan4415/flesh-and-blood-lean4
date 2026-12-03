@@ -700,8 +700,24 @@ def SEA_179 : CardDef :=
       body := .prim (.putGraveyardCardOnDeck .controller { color := some .blue } true false) } ]
     with status := .full }
 
+/-- Discard another card to improve this defending card for the rest of the turn. -/
+def rallyCoastGuard (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true {} [{ cost := .discardChoice .any 1 }] (some .sourceDefending) false {
+      body := .grant .self_ (.addDefense (.const 3)) .thisTurn } ]
+
+/-- Rally the Coast Guard, red. -/
+def SEA_223_R : CardDef := { rallyCoastGuard SEA_223_R_meta with status := .full }
+
+/-- Rally the Coast Guard, yellow. -/
+def SEA_224_Y : CardDef := { rallyCoastGuard SEA_224_Y_meta with status := .full }
+
+/-- Rally the Coast Guard, blue. -/
+def SEA_225_B : CardDef := { rallyCoastGuard SEA_225_B_meta with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_223_R, SEA_224_Y, SEA_225_B,
   SEA_179,
   SEA_133_B, SEA_146_B, SEA_147_B,
   SEA_088_Y,

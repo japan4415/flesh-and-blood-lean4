@@ -9006,6 +9006,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           { link with grantedAbilities := link.grantedAbilities ++
               [.static_ none .self_ (.onlyActionDefenders attackCards)] }
         else link
+      | modifier@(.modifyMatchingDefendersDefense _ _) =>
+        if targetsAttack then
+          { link with grantedAbilities := link.grantedAbilities ++ [.static_ none .self_ modifier] }
+        else link
       | .conditionalPower .activeDefenderInfected amount =>
         if targetsAttack then
           { link with grantedPowerAbilities := link.grantedPowerAbilities ++

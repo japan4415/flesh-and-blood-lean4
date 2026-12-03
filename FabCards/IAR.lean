@@ -1068,8 +1068,24 @@ def IAR_056 : CardDef :=
     .activated .instant false {} [{ cost := .discardChoice { subtypes := [.zombie] } 1 }, { cost := .destroySelf }]
       none false { body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) } ] with status := .full }
 
+/-- Banish another hand card face up to improve this defending card for the turn. -/
+def rallyShadowHorde (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .activated .instant true {} [{ cost := .banishHandCard .any }] (some .sourceDefending) false {
+      body := .grant .self_ (.addDefense (.const 2)) .thisTurn } ]
+
+/-- Rally the Shadow Horde, red. -/
+def IAR_171_R : CardDef := { rallyShadowHorde IAR_171_R_meta with status := .full }
+
+/-- Rally the Shadow Horde, yellow. -/
+def IAR_172_Y : CardDef := { rallyShadowHorde IAR_172_Y_meta with status := .full }
+
+/-- Rally the Shadow Horde, blue. -/
+def IAR_173_B : CardDef := { rallyShadowHorde IAR_173_B_meta with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_171_R, IAR_172_Y, IAR_173_B,
   IAR_056,
   IAR_258_Y,
   IAR_108, IAR_247_Y,

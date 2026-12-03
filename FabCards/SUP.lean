@@ -793,7 +793,7 @@ def crowdAttackAndBlock (base : CardDef) (defend : Prim) : CardDef :=
     .triggered .onAttack false none none {
       body := .ifThen (.crowdResponseThisTurn .cheer) (.prim (.createToken .controller SUP_241.id 1)) .nop },
     .triggered .onDefend false none none {
-      body := .ifThen (.and_ .sourceDefending (.sourceDefenseAtLeast 6)) (.prim defend) .nop } ]
+      body := .ifThen .sourceDefending (.ifThen (.sourceDefenseAtLeast 6) (.prim defend) .nop) .nop } ]
 
 /-- Disarm makes the attacking hero choose a hand card to put on their deck's bottom. -/
 def SUP_030_Y : CardDef :=
