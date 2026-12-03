@@ -746,6 +746,10 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       simp only [GameState.pitchedMatchingCountThisTurn, h.pitchedCardFacesThisTurn]
     rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount,
       h.active, h.tokensLeftArenaThisTurn, h.clashesWonThisTurn]
+    have hops : s1.opposingHeroCount = s2.opposingHeroCount := by
+      funext player
+      simp only [GameState.opposingHeroCount, GameState.lifeOf, h.turnOrder, h.heroLife]
+    rw [hops]
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)
@@ -1202,8 +1206,11 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hmatching (filter : CardFilter) :
         matchesPublicCombatCard s1 filter id = matchesPublicCombatCard s2 filter id := by
       simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
-    simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, banishedPlayCandidates,
-      banishedPlayWaivesResources, hmatching,
+    have hallMatching (filter : CardFilter) (card : ObjId) :
+        matchesPublicCombatCard s1 filter card = matchesPublicCombatCard s2 filter card := by
+      simp only [matchesPublicCombatCard, hobj, hface, h.characteristics_eq] <;> rfl
+    simp only [canPlayFromBanished, hasBanishedPlayPermission, heroAllowsBanishedPlay, canRuneGate,
+      banishedPlayCandidates, banishedPlayWaivesResources, hmatching, hallMatching, h.heroTargetObject_eq,
       hb, hobj, hface, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, h.boostBanishedThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,

@@ -12,6 +12,14 @@ namespace FabCards.TCC
 
 open Fab FabCards.TCC.Meta
 
+/-- Professor Teklovossen discounts Evo plays and gives his banished Evos a play permission. -/
+def TCC_001 : CardDef :=
+  let evos : CardFilter := { subtypes := [.evo] }
+  { WTR.draftCard TCC_001_meta [
+    .static_ none .self_ (.playMatchingFromBanished evos),
+    .static_ none (.allMatching .controller evos) (.modifyCostPerOpposingHero (-1)) ]
+    with status := .full }
+
 /-- Teklo Blaster attacks once per turn for three resources. -/
 def TCC_002 : CardDef := { WTR.draftCard TCC_002_meta [WTR.weaponAttackAbility 3] with status := .full }
 
@@ -26,6 +34,33 @@ def TCC_005 : CardDef := { TCC_005_meta with status := .full }
 
 /-- Proto Base Legs provides the Base subtype. -/
 def TCC_006 : CardDef := { TCC_006_meta with status := .full }
+
+/-- Match the Teklo Blaster weapon by its current name. -/
+def tekloBlaster : CardFilter :=
+  { CardFilter.weaponAttack with types := [.weapon], nameIn := ["Teklo Blaster"] }
+
+/-- Equip the corresponding Evo by transforming a Base and grant its printed modifier. -/
+def tekloEvo (base : CardDef) (slot : EquipSlot) (scope : ModScope)
+    (modifier : ContinuousMod) : CardDef :=
+  WTR.draftCard base [.static_ none scope modifier] (some { body := .prim (.equipEvo slot) })
+
+/-- Evo Tekloscope lets Teklo Blaster target distant opposing heroes. -/
+def TCC_007_B : CardDef :=
+  { tekloEvo TCC_007_B_meta .head (.allAttacks tekloBlaster) .attackAnyOpposingHero with status := .full }
+
+/-- Evo Energy Matrix discounts Teklo Blaster's attack for every opposing hero. -/
+def TCC_008_B : CardDef := { tekloEvo TCC_008_B_meta .chest (.allAttacks tekloBlaster)
+    (.modifyCostPerOpposingHero (-1)) with status := .full }
+
+/-- Evo Scatter Shot increases Teklo Blaster's power for every opposing hero. -/
+def TCC_009_B : CardDef :=
+  let weapon := { tekloBlaster with isWeaponAttack := false }
+  { tekloEvo TCC_009_B_meta .arms (.allMatching .controller weapon) (.addPowerPerOpposingHero 1)
+    with status := .full }
+
+/-- Evo Rapid Fire gives the controller's Teklo Blaster attacks Go Again. -/
+def TCC_010_B : CardDef :=
+  { tekloEvo TCC_010_B_meta .legs (.allAttacks tekloBlaster) (.grantKeyword .goAgain) with status := .full }
 
 /-- Red Under Loop uses Boost and returns itself to the deck on a hit. -/
 def TCC_016_R : CardDef := { ARC.overLoop TCC_016_R_meta with status := .full }
@@ -313,7 +348,7 @@ def overrides : List CardDef := [
   TCC_013_R, TCC_024_B, TCC_039_Y, TCC_044_B,
   TCC_057_R, TCC_060_R, TCC_063_Y, TCC_076_B,
   TCC_064_B, TCC_065_B, TCC_066_B, TCC_067_B, TCC_068_B, TCC_069_B,
-  TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_016_R,
+  TCC_001, TCC_002, TCC_003, TCC_004, TCC_005, TCC_006, TCC_007_B, TCC_008_B, TCC_009_B, TCC_010_B, TCC_016_R,
   TCC_082, TCC_098_Y, TCC_102_B, TCC_083_R, TCC_086_R, TCC_094_Y, TCC_105, TCC_107]
 
 /-- Logical cards first printed in Round the Table. -/

@@ -471,7 +471,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
-  | .modifyCost _ | .addPaymentCost _ | .addOpposingPaymentCost _
+  | .modifyCost _ | .modifyCostPerOpposingHero _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero
+  | .playMatchingFromBanished _ | .addPaymentCost _ | .addOpposingPaymentCost _
   | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
   | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _ | .discountByDaggerDamage
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _
