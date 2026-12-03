@@ -938,6 +938,14 @@ def SUP_182_Y : CardDef := { storyBeats SUP_182_Y_meta with status := .full }
 /-- Story Beats, blue. -/
 def SUP_183_B : CardDef := { storyBeats SUP_183_B_meta with status := .full }
 
+/-- The Suspense is Killing Me strengthens the controller's first attack each turn. -/
+def SUP_207_B : CardDef :=
+  { suspenseAura SUP_207_B_meta [.static_ none (.attackOrdinal 1) (.addPower (.const 1))] with status := .full }
+
+/-- What Happens Next? discounts the controller's first card with cost 1 or more each turn. -/
+def SUP_209_B : CardDef :=
+  { suspenseAura SUP_209_B_meta [.static_ none .self_ (.discountFirstCardWithPositiveCost 1)] with status := .full }
+
 /-- Transform each successfully destroyed token of the named kind into a token for the caster. -/
 def convertTokens (base : CardDef) (kind : String) (token : CardId) : CardDef :=
   let filter : CardFilter := { types := [.token], nameIn := [kind] }
@@ -1004,7 +1012,7 @@ def supCards : List CardDef :=
   SUP_272,
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
   SUP_254_R,
-  SUP_025_B, SUP_088_B, SUP_142_R, SUP_181_R, SUP_182_Y, SUP_183_B, SUP_185_R, SUP_208_B,
+  SUP_025_B, SUP_088_B, SUP_142_R, SUP_181_R, SUP_182_Y, SUP_183_B, SUP_185_R, SUP_207_B, SUP_208_B, SUP_209_B,
   SUP_015_B, SUP_030_Y, SUP_031_R, SUP_032_B, SUP_035_B, SUP_097_B, SUP_210_R,
   SUP_128_R, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
   SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,

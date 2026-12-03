@@ -1176,18 +1176,32 @@ def cardResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       | _ => total) (Int.ofNat (nextActionSurcharge s p + attackSurcharge))
   else 0)
 
+/-- Arena discounts for the first card with a positive cost property played each turn (CR 2.2.4). -/
+def firstCardResourceDiscount (s : GameState) (p : PlayerId) (base : Nat) : Nat :=
+  if base == 0 || s.cardPlaysThisTurn.any (fun play => play.player == p && play.baseResourceCost > 0) then 0 else
+  ((allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)).foldl (fun total source =>
+    (s.installedStaticModifiers source).foldl (fun sum modifier =>
+      match modifier with
+      | (controller, _, .self_, .discountFirstCardWithPositiveCost amount) =>
+        if controller == p then sum + amount else sum
+      | _ => sum) total) 0
+
 /-- Apply the announcing player's action and next-attack cost modifiers (CR 5.1.7). -/
 def modifiedCardPlayCost (s : GameState) (p : PlayerId) (card : CardDef)
     (additionalResources : Nat := 0) (banishedDiscount : Nat := 0)
     (replaceBaseResources : Bool := false) (baseCost : Option AssetCost := none)
-    (fromBanished : Bool := false) : AssetCost :=
+    (fromBanished : Bool := false) (declaredX : Nat := 0) : AssetCost :=
   let printed := match baseCost with
     | none => cardPlayCost card
     | some cost =>
       if card.front.hasType .action then { cost with actionPoints := max cost.actionPoints 1 }
       else cost
   let base := Int.ofNat ((if replaceBaseResources then 0 else printed.resources) + additionalResources)
-  { printed with resources := clampNonNeg (base + cardResourceAdjustment s p card fromBanished - Int.ofNat banishedDiscount) }
+  let x := declaredX * card.front.xCostFactor
+  let firstDiscount := firstCardResourceDiscount s p (printed.resources + x)
+  let resources := clampNonNeg
+    (base + cardResourceAdjustment s p card fromBanished - Int.ofNat (banishedDiscount + firstDiscount))
+  { printed with resources }
 
 /-- Apply recipient-dependent discounts after attack targets have been declared (CR 5.1.4, 5.1.7). -/
 def attackRecipientPaymentCost (s : GameState) (p : PlayerId) (layer : ObjId) (cost : AssetCost) : AssetCost :=
@@ -1266,7 +1280,9 @@ def printedXLimit (s : GameState) (p : PlayerId) (card : CardDef)
     (banishedDiscount : Nat := 0) (fromBanished : Bool := false) : Nat :=
   let base := cardPlayCost card
   let available := Int.ofNat (potentialResourceEnergy s p) - Int.ofNat (base.resources + base.chi)
-  (available - cardResourceAdjustment s p card fromBanished + Int.ofNat banishedDiscount).toNat / card.front.xCostFactor
+  let firstDiscount := firstCardResourceDiscount s p (base.resources + card.front.xCostFactor)
+  (available - cardResourceAdjustment s p card fromBanished +
+    Int.ofNat (banishedDiscount + firstDiscount)).toNat / card.front.xCostFactor
 
 /-- A supported one-card Fusion reveal is offered only with an eligible hand card. -/
 def revealPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsenal : Bool)
@@ -4509,9 +4525,11 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       (fun face => face.names.map (p, ·)) ++ s.cardNamesPlayedThisTurn
     cardColorsPlayedThisTurn := color.toList.map (fun c => (p, c, layerId)) ++ s.cardColorsPlayedThisTurn
     cardPlaysThisTurn := (face.toList.map (fun chars =>
+      let printed := (chars.baseCost.map (·.resources)).getD 0
+      let x := updatedInfo.variableResources.getD 0 * ((card.map (·.front.xCostFactor)).getD 0)
       {
         player := p, object := layerId, types := chars.types, subtypes := chars.subtypes
-        supertypes := chars.supertypes })) ++ s.cardPlaysThisTurn
+        supertypes := chars.supertypes, baseResourceCost := printed + x })) ++ s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
 /-- The actual outcome of one or more declared Boost costs. -/
@@ -6708,7 +6726,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | some x, some card =>
           { modifiedCardPlayCost s p card (x * max 1 card.front.xCostFactor)
               info.banishedResourceDiscount (replaceBaseResources := info.waivesBaseResources)
-              (fromBanished := info.fromBanished) with
+              (fromBanished := info.fromBanished) (declaredX := x) with
             actionPoints := cost.actionPoints }
         | _, _ => cost
       let chosen := { s with

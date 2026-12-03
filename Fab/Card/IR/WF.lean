@@ -497,6 +497,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .playableFromBanished | .playWateryGraveAfterColor _ | .firstWateryGravePlayGoAgain
   | .firstAttackActionOfSupertypePower _ _ | .denyNonAttackActionGoAgain
   | .denyAttackGainedGoAgain | .endPhaseDamageFromControlledPermanents _ _ => true
+  | .discountFirstCardWithPositiveCost amount => decide (0 < amount)
 
 end
 

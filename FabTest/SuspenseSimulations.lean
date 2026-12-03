@@ -154,6 +154,74 @@ private def toBeContinued (selected : Nat) : Option Bool := do
 
 #guard [0, 1].all fun selected => toBeContinued selected == some true
 
+private def firstAttackBonus (playMidLink : Bool) : Option Bool := do
+  let card := FabCards.SUP.SUP_207_B
+  let weapon : CardDef :=
+    { id := ⟨"suspense-first-fixture-weapon"⟩
+      front := { name := "Fixture sword", types := [.weapon], subtypes := [.sword, .oneHanded]
+                 power := some 2, abilities := [FabCards.WTR.weaponAttackAbility 0] } }
+  let s := { board card with cards := ⟨[card, weapon, attack]⟩ }
+  let s := s.setPool payer { resources := 6, actionPoints := 3 }
+  let (s, blade) ← placeCard s payer .weapon weapon
+  let (s, nextCard) ← placeInHand s payer attack
+  let (s, spell) ← placeInHand s payer card
+  let play := fun state => runActions state (⟨.player payer, .playCard spell⟩ :: passBoth)
+  let ready ← if playMidLink then some s else play s
+  let first ← runActions ready (⟨.player payer, .attackWeapon blade⟩ :: passBoth)
+  let boosted ← if playMidLink then play first else some first
+  let firstLink ← boosted.combat.bind CombatChain.activeLink?
+  let damage ← runActions boosted (passBoth ++ [⟨.player opponent, .defendDone⟩] ++ passBoth ++ passBoth ++ passBoth)
+  let second ← runActions damage (⟨.player payer, .playCard nextCard⟩ :: passBoth)
+  let secondLink ← second.combat.bind CombatChain.activeLink?
+  return card.wfBool && linkAttackPower boosted firstLink == 3 && damage.lifeOf opponent == 17 &&
+    linkAttackPower second secondLink == (attack.front.power.getD 0).toNat
+
+#guard [true, false].all fun midLink => firstAttackBonus midLink == some true
+
+private def costing (printed factor : Nat) : CardDef :=
+  { id := ⟨"suspense-first-cost-" ++ toString printed ++ "-" ++ toString factor⟩
+    front := { name := "Fixture instant", types := [.instant], cost := some { resources := printed }
+               xCostFactor := factor } }
+
+private def firstCostDiscount (playAuraLate : Bool) : Option Bool := do
+  let card := FabCards.SUP.SUP_209_B
+  let paid := costing 1 0
+  let free := costing 0 0
+  let s := { board card with cards := ⟨[card, paid, free]⟩ }
+  let (s, first) ← placeInHand s payer paid
+  let (s, second) ← placeInHand s payer paid
+  let (s, zero) ← placeInHand s payer free
+  let play (state : GameState) (id : ObjId) := runActions state (⟨.player payer, .playCard id⟩ :: passBoth)
+  let (ready, installed) ← if playAuraLate then do
+      let firstPayment ← play s first
+      playAura firstPayment card
+    else playAura s card
+  let afterZero ← play ready zero
+  let afterFirst ← if playAuraLate then some afterZero else play afterZero first
+  let afterSecond ← play afterFirst second
+  return card.wfBool && count afterSecond installed == some 2 &&
+    (afterFirst.poolOf payer).resources == (if playAuraLate then 9 else 10) &&
+    (afterSecond.poolOf payer).resources == (if playAuraLate then 8 else 9) &&
+    (afterSecond.cardPlaysThisTurn.countP (fun play => play.player == payer && play.baseResourceCost == 1)) == 2
+
+#guard [true, false].all fun late => firstCostDiscount late == some true
+
+private def firstVariableCostDiscount : Option Bool := do
+  let card := FabCards.SUP.SUP_209_B
+  let variableCard := costing 0 1
+  let s := { board card with cards := ⟨[card, variableCard]⟩ }
+  let (ready, _) ← playAura (s.setPool payer { actionPoints := 1 }) card
+  let (s, hand) ← placeInHand ready payer variableCard
+  let declared ← runActions s [⟨.player payer, .playCard hand⟩]
+  let one : Action := ⟨.player payer, .pickVariableResources (some 1)⟩
+  let two : Action := ⟨.player payer, .pickVariableResources (some 2)⟩
+  let used ← runActions declared [one]
+  return (legalActions declared).contains one && !(legalActions declared).contains two &&
+    (used.poolOf payer).resources == 0 &&
+    (used.cardPlaysThisTurn.head?).any (·.baseResourceCost == 1)
+
+#guard firstVariableCostDiscount == some true
+
 private def counterDefense (gear : CardDef) (zone : ZoneKind) (choice : Option Bool) : Option Bool := do
   let suspense := FabCards.SUP.SUP_175_R
   let s := { board gear with cards := ⟨[gear, attack, suspense, spare]⟩ }

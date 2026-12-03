@@ -285,6 +285,8 @@ structure CardPlayRecord where
   subtypes : List Subtype := []
   /-- The supertypes of the face or meld that was played. -/
   supertypes : List Supertype
+  /-- The card's cost property, including declared X but before payment modifiers (CR 2.2.4). -/
+  baseResourceCost : Nat := 0
 deriving DecidableEq, Repr
 
 /-- Public facts recorded when a Sharpen effect applies (CR 8.5.58a). -/

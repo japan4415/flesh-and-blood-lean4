@@ -2094,6 +2094,8 @@ inductive ContinuousMod where
   | firstWateryGravePlayGoAgain
   /-- The first matching attack action card played each turn has a live power bonus. -/
   | firstAttackActionOfSupertypePower (supertype : Supertype) (amount : Int)
+  /-- Discount the first card with a positive cost property played each turn. -/
+  | discountFirstCardWithPositiveCost (amount : Nat)
   /-- Non-attack action cards cannot have Go Again while this permanent is in the arena. -/
   | denyNonAttackActionGoAgain
   /-- Attacks this Affliction's controller controls cannot gain Go Again. -/
