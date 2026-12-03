@@ -3017,6 +3017,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.removeWeaponCounter weapon kind token optional (some (.defendingHero, reward))) =>
     .prim (.removeWeaponCounter weapon kind token optional (some (.seated p, reward)))
   | .prim (.destroyCards .defendingHero selection) => .prim (.destroyCards (.seated p) selection)
+  | .prim (.equipmentOperation (.takeEquippedEquipment .defendingHero selected)) =>
+    .prim (.equipmentOperation (.takeEquippedEquipment (.seated p) selected))
   | .prim (.revealDeckTop (.compareAttackPower .defendingHero bonus power)) =>
     .prim (.revealDeckTop (.compareAttackPower (.seated p) bonus power))
   | .prim (.revealDeckTop (.grantCombatStats .defendingHero filter power defense)) =>
@@ -3691,6 +3693,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
           | _ => false
         equippedObjectTriggers s controller id fromGraveyard
       else []
+    | .equippedOnChain id player => equippedObjectTriggers s player id
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
     | .attackWonFirstWager player _ => installedCardTriggers s player (· == .onControlledAttackFirstWagerWin)

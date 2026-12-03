@@ -607,6 +607,7 @@ import FabTest.TectonicInstability
 import FabTest.BreakStature
 import FabTest.CallForBackup
 import FabTest.ShapelessForm
+import FabTest.AnnexationOfTheForge
 
 /-!
 # FabTest

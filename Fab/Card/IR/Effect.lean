@@ -1124,6 +1124,8 @@ inductive EquipmentOperation where
   | face (change : EquipmentFaceEffect)
   /-- Equip the source to another empty armor slot chosen during resolution. -/
   | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
+  /-- Equip a chosen existing card from another hero's loadout, keeping its current object state. -/
+  | takeEquippedEquipment (player : PlayerRef) (selected : Option ObjId := none)
   /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
   | createFrostbiteAt (placement : ExposedArmorPlacement) (selected : Option (PlayerId × EquipSlot) := none)
 deriving DecidableEq, Repr

@@ -4947,6 +4947,127 @@ def moveModularEquipment (s : GameState) (ctrl : PlayerId) (src : ObjId) (allowO
         let changed := if previous == player then [] else [Event.changedControl id previous player]
         (updateSingleObject moved id (fun object => { object with controller := player }), events ++ changed, [])
 
+/-- Read a hero's equipped slots, including objects that entered the chain while equipped. -/
+def equippedSlotEntries (s : GameState) (player : PlayerId) : List (ObjId × ZoneKind) :=
+  let slots := ZoneKind.equipmentSlots
+  let installed := slots.flatMap fun slot => (s.zone (.player player slot)).map (·, slot)
+  let remote := (s.combat.toList.flatMap (·.links)).flatMap fun link =>
+    let defenders := link.defendingEquipmentOrigins.filter (fun (id, _) => link.defending.contains id)
+    let attacker := link.attackSource.toList.flatMap fun id => link.attackSourceOrigin.toList.map (id, ·)
+    (defenders ++ attacker).filterMap fun (id, origin) => match origin with
+      | .player controller slot =>
+        if controller == player && slots.contains slot && (s.zone .combatChain).contains id then some (id, slot)
+        else none
+      | _ => none
+  (installed ++ remote).eraseDups
+
+/-- Keep an equipped chain participant assigned to its new slot for the eventual chain close. -/
+def reassignEquipmentOrigins (s : GameState) (id : ObjId) (destination : Zone) : GameState :=
+  let combat := s.combat.map fun chain =>
+    { chain with
+      links := chain.links.map fun link =>
+        let defenders := link.defendingEquipmentOrigins.map fun (defender, zone) =>
+          (defender, if defender == id then destination else zone)
+        { link with
+          defendingEquipmentOrigins := defenders
+          attackSourceOrigin := if link.attackSource == some id then some destination else link.attackSourceOrigin } }
+  { s with combat }
+
+/-- Equip an arena object while preserving all counters, facing, and combat participation. -/
+def equipExistingEquipment (s : GameState) (id : ObjId) (previous player : PlayerId) (slot : ZoneKind) :
+    GameState × List Event × List Frame :=
+  let destination := Zone.player player slot
+  let control (card : Object) := { card with controller := player }
+  if s.locate id == some .combatChain then
+    (updateSingleObject (reassignEquipmentOrigins s id destination) id control,
+      [.changedControl id previous player, .equippedOnChain id player], [])
+  else
+    match s.locate id with
+    | none => (s, [], [])
+    | some origin =>
+      let faceDown := (s.obj? id).any (·.faceDown)
+      match applyRuleMove s id origin destination .top faceDown with
+      | none => (s, [], [])
+      | some (moved, current, events) =>
+        (updateSingleObject moved current control, events ++ [.changedControl current previous player], [])
+
+private theorem equipExistingEquipment_inv (id : ObjId) (previous player : PlayerId) (slot : ZoneKind)
+    {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    let next := (equipExistingEquipment s id previous player slot).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧ next.config = s.config ∧ next.playRollback = s.playRollback := by
+  let control := fun card : Object => { card with controller := player }
+  unfold equipExistingEquipment
+  dsimp only
+  split
+  · let equipped := reassignEquipmentOrigins s id (.player player slot)
+    have hw := GameState.WF.congr (s2 := equipped) hwf rfl rfl rfl rfl
+    have ho := GameState.OwnerOk.congr (s2 := equipped) hok rfl rfl
+    have fields := updateSingleObject_meta equipped id control
+    exact ⟨updateSingleObject_wf hw id control,
+      updateSingleObject_ownerOk ho id (f := control) (fun _ => rfl),
+      by rw [updateSingleObject_physIds equipped id (f := control) (fun _ => rfl)]; exact List.Perm.refl _,
+      fields.1, fields.2⟩
+  · split
+    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    · split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · rename_i moved current events hm
+        obtain ⟨hw, ho, hp, hc, hr⟩ := applyRuleMove_inv hwf hok hm
+        have fields := updateSingleObject_meta moved current control
+        exact ⟨updateSingleObject_wf hw current control,
+          updateSingleObject_ownerOk ho current (f := control) (fun _ => rfl),
+          by rw [updateSingleObject_physIds moved current (f := control) (fun _ => rfl)]; exact hp,
+          fields.1.trans hc, fields.2.trans hr⟩
+
+private theorem equipExistingEquipment_ttr (id : ObjId) (previous player : PlayerId) (slot : ZoneKind)
+    (s : GameState) :
+    let next := (equipExistingEquipment s id previous player slot).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
+  unfold equipExistingEquipment
+  dsimp only
+  split
+  · unfold updateSingleObject
+    split <;> exact ⟨rfl, rfl, fun hr => hr⟩
+  · split
+    · exact ⟨rfl, rfl, fun hr => hr⟩
+    · split
+      · exact ⟨rfl, rfl, fun hr => hr⟩
+      · rename_i moved current events hm
+        obtain ⟨turn, tournament, result⟩ := applyRuleMove_ttr hm
+        unfold updateSingleObject
+        split <;> exact ⟨turn, tournament, fun hr => result ▸ hr⟩
+
+/-- Recheck the receiving hero's equipped loadout, including occupied slots on the chain. -/
+def equipmentFitsSlot (s : GameState) (player : PlayerId) (id : ObjId) (slot : ZoneKind) : Bool :=
+  let occupied := equippedSlotEntries s player
+  if slot == .weapon then
+    let loadout := occupied.filterMap fun (card, slot) => if slot == .weapon then some card else none
+    ((id :: loadout).mapM s.cardDefOf?).any weaponZoneCardsFit
+  else !occupied.any (·.2 == slot)
+
+/-- Choose an equipment the other hero has equipped, then check whether it fits the receiver's loadout. -/
+def takeEquippedEquipment (s : GameState) (ctrl : PlayerId) (src : ObjId) (player : PlayerRef)
+    (selected : Option ObjId) : GameState × List Event × List Frame :=
+  let previous := evalPlayerRef s ctrl player
+  let candidates := (equippedSlotEntries s previous).filter fun (id, _) =>
+    previous != ctrl && (s.characteristics id).any (fun chars =>
+      chars.controller == previous && chars.types.contains .equipment)
+  match selected with
+  | none =>
+    let choices := candidates.map fun (id, _) =>
+      Effect.prim (.equipmentOperation (.takeEquippedEquipment (.seated previous) (some id)))
+    let frames := match choices with
+      | [] => []
+      | [only] => [.run ctrl src false [] [only]]
+      | _ => [.chooseModal ctrl src false [] choices]
+    (s, [], frames)
+  | some id =>
+    match candidates.find? (·.1 == id) with
+    | none => (s, [], [])
+    | some (_, slot) =>
+      if equipmentFitsSlot s ctrl id slot then equipExistingEquipment s id previous ctrl slot
+      else (s, [], [])
+
 /-- The exposed armor slots available to the effect (CR 3.0.1a). -/
 def exposedFrostbiteChoices (s : GameState) (ctrl : PlayerId) (placement : ExposedArmorPlacement) :
     List (PlayerId × EquipSlot) :=
@@ -5762,6 +5883,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .equipmentOperation (.face change) => equipmentFaceStep s ctrl src change
   | .equipmentOperation (.moveModular allowOpponent destination) =>
     moveModularEquipment s ctrl src allowOpponent destination
+  | .equipmentOperation (.takeEquippedEquipment player selected) =>
+    takeEquippedEquipment s ctrl src player selected
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     placeFrostbiteInExposed s ctrl src placement selected
   | .crowdRespond audience response =>
@@ -8395,6 +8518,17 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases operation with
     | createFrostbiteAt placement selected =>
       exact fillExposedFrostbiteZones_inv ctrl _ hwf hok
+    | takeEquippedEquipment player selected =>
+      cases selected with
+      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | some id =>
+        unfold execPrim takeEquippedEquipment
+        dsimp only
+        split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split
+          · exact equipExistingEquipment_inv _ _ _ _ hwf hok
+          · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | moveModular allowOpponent destination =>
       cases destination with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9727,6 +9861,17 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       let choices := exposedFrostbiteChoices s ctrl placement
       have fields := fillExposedFrostbiteZones_ttr ctrl s (selectedExposedFrostbiteZones choices placement selected)
       exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
+    | takeEquippedEquipment player selected =>
+      cases selected with
+      | none => exact ⟨rfl, rfl, id⟩
+      | some id =>
+        unfold execPrim takeEquippedEquipment
+        dsimp only
+        split
+        · exact ⟨rfl, rfl, fun hr => hr⟩
+        · split
+          · exact equipExistingEquipment_ttr _ _ _ _ s
+          · exact ⟨rfl, rfl, fun hr => hr⟩
     | moveModular allowOpponent destination =>
       cases destination with
       | none => exact ⟨rfl, rfl, id⟩

@@ -165,6 +165,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .equipmentOperation (.face .turnSourceFaceUp) => true
   | .equipmentOperation (.face (.announceOptionalStartTrigger _)) => false
   | .equipmentOperation (.moveModular _ destination) => destination.isNone
+  | .equipmentOperation (.takeEquippedEquipment player selected) => player.wfBool numSlots && selected.isNone
   | .equipmentOperation (.createFrostbiteAt placement selected) =>
     selected.isNone && (match placement with | .eachOf player => player.wfBool numSlots | _ => true)
   | .crowdRespond (.player p) _ => p.wfBool numSlots
