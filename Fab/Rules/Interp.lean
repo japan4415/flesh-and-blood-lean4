@@ -10897,6 +10897,12 @@ theorem pitchGraveyardEffectStep_ttr (s : GameState) (p : PlayerId) (src : ObjId
         exact pitchOne_ttr hp
     · exact ⟨rfl, rfl, rfl⟩
 
+/-- Identify the top card a deck-destruction instruction is permitted to destroy. -/
+def destructionDeckTop (s : GameState) (player : PlayerId) (filter : CardFilter)
+    (onlyIfMatching : Bool) : List ObjId :=
+  let top := (s.zone (.player player .deck)).take 1
+  if onlyIfMatching then top.filter (fun id => (s.objectFace? id).any (cardFaceMatches filter)) else top
+
 /-- Execute a single step of `Frame.run ctrl src fromArsenal env todo :: rest` (CR 1.7, 6.0).
 Always succeeds (total), never returning `none`. -/
 def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
@@ -11129,11 +11135,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let (paid, events) := destroyManyObjs s targets
     let follow := if targets.any (fun id => events.contains (.destroyed id)) then reward :: more else more
     ({ paid with pending := .run ctrl src fromArsenal env follow :: rest }, events)
-  | .destroyDeckTop player filter reward :: more =>
+  | .destroyDeckTop player filter reward onlyIfMatching :: more =>
     let target := evalPlayerRef s ctrl player
-    let top := (s.zone (.player target .deck)).take 1
-    let (destroyed, events) := destroyManyObjs s top
-    let matched := top.any fun id =>
+    let cards := destructionDeckTop s target filter onlyIfMatching
+    let (destroyed, events) := destroyManyObjs s cards
+    let matched := if onlyIfMatching then !cards.isEmpty else cards.any fun id =>
       events.contains (.destroyed id) && (s.objectFace? id).any (cardFaceMatches filter)
     let follow := if matched then reward :: more else more
     ({ destroyed with pending := .run ctrl src fromArsenal env follow :: rest }, events)
@@ -11195,8 +11201,8 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | destroyThen object _ =>
       have h := destroyManyObjs_inv (evalObjRef src object).toList hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
-    | destroyDeckTop player _ _ =>
-      let top := (s.zone (.player (evalPlayerRef s ctrl player) .deck)).take 1
+    | destroyDeckTop player filter _ onlyIfMatching =>
+      let top := destructionDeckTop s (evalPlayerRef s ctrl player) filter onlyIfMatching
       have h := destroyManyObjs_inv top hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
     | grant scope mod dur =>
@@ -11244,8 +11250,8 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | destroyThen object _ =>
       have h := destroyManyObjs_inv (evalObjRef src object).toList hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
-    | destroyDeckTop player _ _ =>
-      let top := (s.zone (.player (evalPlayerRef s ctrl player) .deck)).take 1
+    | destroyDeckTop player filter _ onlyIfMatching =>
+      let top := destructionDeckTop s (evalPlayerRef s ctrl player) filter onlyIfMatching
       have h := destroyManyObjs_inv top hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
     | grant scope mod dur =>
@@ -11292,8 +11298,8 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.1
     | destroyThen object _ =>
       exact (destroyManyObjs_inv (evalObjRef src object).toList hwf hok).2.2.1
-    | destroyDeckTop player _ _ =>
-      let top := (s.zone (.player (evalPlayerRef s ctrl player) .deck)).take 1
+    | destroyDeckTop player filter _ onlyIfMatching =>
+      let top := destructionDeckTop s (evalPlayerRef s ctrl player) filter onlyIfMatching
       exact (destroyManyObjs_inv top hwf hok).2.2.1
     | grant scope mod dur =>
       have hf := applyChainLinkMod_fields s ctrl src env scope mod dur
@@ -11343,8 +11349,8 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       exact (destroyManyObjs_inv (chosenDestruction s player filter selected) hwf hok).2.2.2
     | destroyThen object _ =>
       exact (destroyManyObjs_inv (evalObjRef src object).toList hwf hok).2.2.2
-    | destroyDeckTop player _ _ =>
-      let top := (s.zone (.player (evalPlayerRef s ctrl player) .deck)).take 1
+    | destroyDeckTop player filter _ onlyIfMatching =>
+      let top := destructionDeckTop s (evalPlayerRef s ctrl player) filter onlyIfMatching
       exact (destroyManyObjs_inv top hwf hok).2.2.2
     | grant scope mod dur =>
       have hf := applyChainLinkMod_fields s ctrl src env scope mod dur

@@ -428,7 +428,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     player.wfBool numSlots && decide (count > 0) && reward.wfBool numSlots env hasX
   | .mayTapPermanent _ reward => reward.wfBool numSlots env hasX
   | .destroyThen object reward => object.wfBool numSlots env && reward.wfBool numSlots env hasX
-  | .destroyDeckTop player _ reward => player.wfBool numSlots && reward.wfBool numSlots env hasX
+  | .destroyDeckTop player _ reward _ => player.wfBool numSlots && reward.wfBool numSlots env hasX
   | .grant scope mod _ =>
     scope.wfBool numSlots env && mod.wfBool numSlots env hasX
   | .custom id _ => !id.val.isEmpty

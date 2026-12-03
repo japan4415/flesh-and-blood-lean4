@@ -2035,6 +2035,7 @@ inductive Effect where
   | destroyThen (object : ObjRef) (reward : Effect)
   /-- Destroy the top card of a deck and apply the reward if the destroyed card matches. -/
   | destroyDeckTop (player : PlayerRef) (filter : CardFilter) (reward : Effect)
+      (onlyIfMatching : Bool := false)
   /-- Each opponent chooses a matching permanent they control and destroys it. -/
   | opponentsDestroyPermanent (filter : CardFilter)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
@@ -2465,9 +2466,9 @@ def Effect.bindHeroTarget (effect : Effect) (hero : PlayerId) (slot : Nat := 0) 
     if index != slot then none else
     let bound := (body.bindHeroTarget hero slot).getD body
     some (.bindBanishTopCount (.seated hero) count filter var bound onlyIfMatched)
-  | .destroyDeckTop (.ownerOfSlot index) filter reward =>
+  | .destroyDeckTop (.ownerOfSlot index) filter reward onlyIfMatching =>
     if index == slot then
-      some (.destroyDeckTop (.seated hero) filter ((reward.bindHeroTarget hero slot).getD reward))
+      some (.destroyDeckTop (.seated hero) filter ((reward.bindHeroTarget hero slot).getD reward) onlyIfMatching)
     else none
   | .destroyPermanentChoice chooser filter optional yes no (some (.ownerOfSlot index)) =>
     if index != slot then none else
@@ -2623,7 +2624,7 @@ def Effect.hasArcaneDamage : Effect → Bool
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward | .mayTapPermanent _ reward
-  | .destroyThen _ reward | .destroyDeckTop _ _ reward =>
+  | .destroyThen _ reward | .destroyDeckTop _ _ reward _ =>
     reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>

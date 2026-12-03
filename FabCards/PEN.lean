@@ -607,6 +607,15 @@ def PEN_059 : CardDef :=
   { WTR.draftCard PEN_059_meta [
       .static_ (some DYN.controlsHyperDriver) .self_ (.addDefense (.const 2)) ] with status := .full }
 
+/-- Snarky Prick privately looks at the attacked hero's top card and punishes red. -/
+def PEN_302_R : CardDef :=
+  { WTR.draftCard PEN_302_R_meta [.triggered .onAttackHero false none none {
+    body := .seqL [
+      .prim (.lookAtDeckTop .defendingHero),
+      .destroyDeckTop .defendingHero { color := some .red }
+        (.grant .self_ (.addPower (.const 4)) .thisChainLink) (onlyIfMatching := true) ] }]
+    with status := .full }
+
 /-- Insult to Injury checks the life totals when the attack is declared against a hero. -/
 def insultToInjury (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttackHero false none (some (.compareLifeToDefendingHero .gt)) {
@@ -1225,6 +1234,12 @@ def PEN_215 : CardDef :=
       body := .prim (.putSelectedCardOnDeckBottom .controller (.arsenalForDrawAndToken DYN.DYN_246.id)) } ]
     with status := .full }
 
+/-- Buzzard Helm gains defense after discarding a high-power card at random. -/
+def PEN_002 : CardDef :=
+  { WTR.draftCard PEN_002_meta [.triggered .onDefend false none none {
+    body := WTR.drawAndCheckRandomDiscard (.grant .self_ (.addDefense (.const 1)) .thisTurn) }]
+    with status := .full }
+
 /-- Predatory Plating can be spent while the controller has a card with at least six power. -/
 def PEN_003 : CardDef :=
   { WTR.draftCard PEN_003_meta [
@@ -1374,7 +1389,7 @@ def PEN_156_Y : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
@@ -1404,7 +1419,7 @@ def penCards : List CardDef :=
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,
-  PEN_303_R, PEN_304_Y, PEN_305_B,
+  PEN_302_R, PEN_303_R, PEN_304_Y, PEN_305_B,
   PEN_059,
   PEN_018, PEN_096, PEN_213_R, PEN_214_R,
   PEN_066_B, PEN_106,
