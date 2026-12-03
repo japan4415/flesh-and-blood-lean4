@@ -53,9 +53,35 @@ def withTranscend (base : CardDef) (effect : Effect) : CardDef :=
   WTR.draftCard base [] (some { body := .seqL [effect,
     .ifThen (.playedOtherColorThisTurn .blue) (.prim .transcendSelf) .nop] })
 
+/-- Bind a required public target and check Transcend after its effect resolves. -/
+def targetedTranscend (base : CardDef) (target : TargetSpec) (body : Effect) : CardDef :=
+  let card := withTranscend base body
+  { card with front := { card.front with playEffect := card.front.playEffect.map fun effect =>
+      { effect with targets := [target], requiresValidObjectTarget := true } } }
+
+/-- A Drop in the Ocean weakens the declared attack and can transcend. -/
+def MST_095_B : CardDef :=
+  { targetedTranscend MST_095_B_meta { kind := .attackOnChainOrQueue }
+      (.grant (.obj (.slot 0)) (.addPower (.const (-1))) .thisChainLink) with status := .full }
+
 /-- Homage to Ancestors gains one life, then transcends if its printed condition is met. -/
 def MST_096_B : CardDef := { withTranscend MST_096_B_meta
     (.prim (.gainLife .controller (.const 1))) with status := .full }
+
+/-- Pass Over banishes the declared card from an opponent's graveyard. -/
+def MST_097_B : CardDef :=
+  { targetedTranscend MST_097_B_meta { kind := .cardInZone .opposingHero .graveyard }
+      (.prim (.banish (.slot 0) false)) with status := .full }
+
+/-- Path Well Traveled gives the declared attack Go Again and can transcend. -/
+def MST_098_B : CardDef :=
+  { targetedTranscend MST_098_B_meta { kind := .attackOnChainOrQueue }
+      (.grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Preserve Tradition moves the declared action card to the bottom of its owner's deck. -/
+def MST_099_B : CardDef :=
+  { targetedTranscend MST_099_B_meta { kind := .cardInZone .controller .graveyard, filter := { types := [.action] } }
+      (.prim (.moveCard (.slot 0) .deck .bottom true)) with status := .full }
 
 /-- Rising Sun, Setting Moon draws and returns a hand card before checking Transcend. -/
 def MST_100_B : CardDef := { withTranscend MST_100_B_meta (Effect.seqL [
@@ -64,6 +90,11 @@ def MST_100_B : CardDef := { withTranscend MST_100_B_meta (Effect.seqL [
 /-- Stir the Pot shuffles the deck before checking Transcend. -/
 def MST_101_B : CardDef := { withTranscend MST_101_B_meta
     (.prim (.shuffleZone .controller .deck)) with status := .full }
+
+/-- The Grain that Tips the Scale strengthens the declared attack and can transcend. -/
+def MST_102_B : CardDef :=
+  { targetedTranscend MST_102_B_meta { kind := .attackOnChainOrQueue }
+      (.grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink) with status := .full }
 
 /-- Untamed, red, buffs the next Crouching Tiger on the same combat chain. -/
 def MST_185_R : CardDef := { TCC.growl MST_185_R_meta with status := .full }
@@ -153,12 +184,37 @@ def MST_094_B : CardDef :=
       body := .grant (.nextCardPlayed { types := [.action], color := some .blue }) (.grantKeyword .goAgain) .thisTurn })
     with status := .full }
 
+/-- The controller may put a hand card on the bottom of their deck for the specified reward. -/
+def emissaryExchange (base : CardDef) (reward : Effect) : CardDef :=
+  let exchange := Effect.may (.prim (.putHandOnDeck .controller .bottom)) reward
+  WTR.draftCard base [.triggered .onAttack false none none {
+    body := .ifThen (.zoneEmpty .controller .hand) .nop exchange }]
+
 /-- Emissary of Moon exchanges a chosen card from hand for a draw. -/
 def MST_197_R : CardDef :=
-  let exchange := Effect.may (.prim (.putHandOnDeck .controller .bottom))
-    (.prim (.draw .controller (.const 1)))
-  { WTR.draftCard MST_197_R_meta [.triggered .onAttack false none none {
-      body := .ifThen (.zoneEmpty .controller .hand) .nop exchange }] with status := .full }
+  { emissaryExchange MST_197_R_meta (.prim (.draw .controller (.const 1))) with status := .full }
+
+/-- Emissary of Tides exchanges a chosen card from hand for two attack power. -/
+def MST_198_R : CardDef :=
+  { emissaryExchange MST_198_R_meta (.grant .self_ (.addPower (.const 2)) .thisChainLink) with status := .full }
+
+/-- Emissary of Wind exchanges a chosen card from hand for Go Again on the attack. -/
+def MST_199_R : CardDef :=
+  { emissaryExchange MST_199_R_meta (.grant .self_ (.grantKeyword .goAgain) .thisChainLink) with status := .full }
+
+/-- Battlefront Bastion prevents one damage if it was added as the only defender in the event. -/
+def battlefrontBastion (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onDefendAlone false none none {
+    body := .prim (.preventNextDamage .controller (.const 1) .thisTurn) }]
+
+/-- Battlefront Bastion, red. -/
+def MST_203_R : CardDef := { battlefrontBastion MST_203_R_meta with status := .full }
+
+/-- Battlefront Bastion, yellow. -/
+def MST_204_Y : CardDef := { battlefrontBastion MST_204_Y_meta with status := .full }
+
+/-- Battlefront Bastion, blue. -/
+def MST_205_B : CardDef := { battlefrontBastion MST_205_B_meta with status := .full }
 
 /-- A paid attack reaction enables both printed combat modifications. -/
 def pickToPieces (base : CardDef) : CardDef :=
@@ -589,9 +645,10 @@ def overrides : List CardDef := [
   MST_060_R, MST_061_Y, MST_062_B, MST_063_R, MST_064_Y, MST_065_B,
   MST_234_R,
   MST_127_R, MST_128_Y, MST_129_B,
-  MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_146_R, MST_147_Y, MST_148_B,
+  MST_197_R, MST_198_R, MST_199_R, MST_203_R, MST_204_Y, MST_205_B,
+  MST_143_R, MST_144_Y, MST_145_B, MST_146_R, MST_147_Y, MST_148_B,
   MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
-  MST_092_B, MST_093_B, MST_094_B, MST_096_B, MST_100_B, MST_101_B,
+  MST_092_B, MST_093_B, MST_094_B, MST_095_B, MST_096_B, MST_097_B, MST_098_B, MST_099_B, MST_100_B, MST_101_B, MST_102_B,
   MST_185_R, MST_186_Y, MST_187_B, MST_212_R, MST_213_Y, MST_214_B, MST_218_R, MST_219_Y, MST_220_B]
 
 /-- Logical cards first printed in Part the Mistveil and its launch decks. -/

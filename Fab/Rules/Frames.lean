@@ -589,7 +589,8 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
 /-- Recognize a public card target that is bound directly as an object reference. -/
 def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
-  | .cardInZone .controller .graveyard | .cardInZone .controller .arsenal
+  | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
+  | .cardInZone .controller .arsenal
   | .permanent _ | .anyPermanent | .equipmentItemOrWeapon => true
   | _ => false
 
@@ -605,6 +606,10 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     some ((s.zone .stack ++ s.zone .combatChain).filter (matchesAttackOnChainOrQueue s · spec.filter))
   else if spec.kind == .cardInZone .controller .graveyard then
     some ((s.zone (.player p .graveyard)).filter (matchesPublicCombatCard s spec.filter ·))
+  else if spec.kind == .cardInZone .opposingHero .graveyard then
+    let others := s.turnOrder.filter fun owner => owner != p && s.lifeOf owner > 0
+    some ((others.flatMap fun owner => s.zone (.player owner .graveyard)).filter
+      (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .cardInZone .controller .arsenal then
     some ((s.zone (.player p .arsenal)).filter (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .anyPermanent then
@@ -1380,6 +1385,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
       modifier duration).getD .nop
   | .prim (.moveCard (.slot 0) zone position faceDown) =>
     (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
+  | .prim (.banish (.slot 0) faceDown) =>
+    (target.map fun id => Effect.prim (.banish (.declared id) faceDown)).getD .nop
   | .prim (.banishCardToPlay (.slot 0)) =>
     (target.map fun id => Effect.prim (.banishCardToPlay (.declared id))).getD .nop
   | .prim (.destroy (.slot 0)) =>
@@ -1423,7 +1430,8 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
       let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
-      if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
+      if !valid && card.front.playEffect.any (·.requiresValidObjectTarget) then .nop
+      else if targets.any (isPublicCardTarget ∘ TargetSpec.kind) then
         let selected := if valid then some target else none
         match effect with
         | .unlessPayResources (.ownerOfSlot 0) amount declined =>
@@ -3537,6 +3545,7 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
     let link := s.combat.bind CombatChain.activeLink?
     let matchesDefense : Trigger → Bool
       | .onDefend => true
+      | .onDefendAlone => together.isEmpty || together == [source]
       | .onDefendTogether requirements => link.any fun attack =>
         together.contains source && !requirements.isEmpty && requirements.all fun requirement =>
           let matching := together.countP fun id =>
@@ -5975,7 +5984,8 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         | [{ kind := .cardDefendingAttack _, .. }] => Event.targetedDefendingCard layerId id
         | [{ kind := .combatCard, .. }] | [{ kind := .attackingOrDefendingCard, .. }] =>
           Event.targetedCombatCard layerId id
-        | [{ kind := .cardInZone .controller .graveyard, .. }] => Event.targetedGraveyardCard layerId id
+        | [{ kind := .cardInZone .controller .graveyard, .. }]
+        | [{ kind := .cardInZone .opposingHero .graveyard, .. }] => Event.targetedGraveyardCard layerId id
         | [{ kind := .cardInZone .controller .arsenal, .. }] => Event.targetedArsenalCard layerId id
         | { kind := .anyEquipment, .. } :: _ => Event.targetedEquipment layerId id
         | { kind := .permanent _, .. } :: _ => Event.targetedPermanent layerId id

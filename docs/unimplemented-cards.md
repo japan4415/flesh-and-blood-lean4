@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,224 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,214 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -406,11 +406,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_084_B` | MST084 | Deep Blue Sea | `todo` |
 | `MST_085_B` | MST085 | Wide Blue Yonder | `todo` |
 | `MST_086_B` | MST086 | Big Blue Sky | `todo` |
-| `MST_095_B` | MST095 | A Drop in the Ocean | `todo` |
-| `MST_097_B` | MST097 | Pass Over | `todo` |
-| `MST_098_B` | MST098 | Path Well Traveled | `todo` |
-| `MST_099_B` | MST099 | Preserve Tradition | `todo` |
-| `MST_102_B` | MST102 | The Grain that Tips the Scale | `todo` |
 | `MST_103_B` | MST103 | Bonds of Agony | `todo` |
 | `MST_104_B` | MST104 | Persuasive Prognosis | `todo` |
 | `MST_105_R` | MST105 | Just a Nick | `todo` |
@@ -452,11 +447,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_194_R` | MST194 | Blanch | `todo` |
 | `MST_195_Y` | MST195 | Blanch | `todo` |
 | `MST_196_B` | MST196 | Blanch | `todo` |
-| `MST_198_R` | MST198 | Emissary of Tides | `todo` |
-| `MST_199_R` | MST199 | Emissary of Wind | `todo` |
-| `MST_203_R` | MST203 | Battlefront Bastion | `todo` |
-| `MST_204_Y` | MST204 | Battlefront Bastion | `todo` |
-| `MST_205_B` | MST205 | Battlefront Bastion | `todo` |
 | `MST_225_B` | MST225 | Visit Goldmane Estate | `todo` |
 | `MST_226_B` | MST226 | Visit the Golden Anvil | `todo` |
 | `MST_227_B` | MST227 | Supercell | `todo` |
