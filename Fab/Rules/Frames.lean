@@ -2553,13 +2553,19 @@ def processGameStateWithDeaths (s : GameState) : GameState :=
     triggeredThisTurn := queued.triggeredThisTurn
     nextTimestamp := queued.nextTimestamp }
 
-/-- Watery Grave watches the move from the arena and remembers the new graveyard object (CR 8.3.41). -/
+/-- Graveyard-entry abilities observed by a face-up card as it leaves the arena (CR 8.3.41). -/
 def wateryGraveTriggers (before after : GameState) : Event → List (PendingTrigger × Bool)
   | .moved old source origin (.player owner .graveyard) =>
-    if origin.isArena && before.locate old == some origin &&
-        faceUpObjectHasKeyword before .wateryGrave old &&
-        (before.characteristics old).any (!·.abilitiesLost) &&
-        after.locate source == some (.player owner .graveyard) then
+    if !origin.isArena || before.locate old != some origin ||
+        after.locate source != some (.player owner .graveyard) ||
+        !(before.obj? old).any (!·.faceDown) ||
+        !(before.characteristics old).any (fun chars => !chars.abilitiesLost && chars.controller == owner) then []
+    else if before.isSourceDefending old then
+      let abilities := ((before.objectFace? old).map (·.abilities)).getD []
+      (matchingCardTriggers before old owner false abilities fun trigger condition =>
+        trigger == .onDefendingGraveyardEntry && condition.all (evalCondition before owner old false)).map
+          fun (trigger, once) => ({ trigger with source }, once)
+    else if faceUpObjectHasKeyword before .wateryGrave old then
       [({ id := 0, source, controller := owner, sourceLki := captureLki before old owner
           effect := .prim .concealSourceInGraveyard }, false)]
     else []

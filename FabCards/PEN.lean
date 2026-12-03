@@ -140,6 +140,11 @@ def manOverboard (base : CardDef) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none {
     body := .ifThen (.zoneCountGe .controller .hand ally 1) (.may pay .nop) .nop }]
 
+/-- While defending, Beneath the Surface has its own graveyard concealment trigger. -/
+def PEN_158_Y : CardDef :=
+  { WTR.draftCard PEN_158_Y_meta [.triggered .onDefendingGraveyardEntry false none none {
+    body := .prim .concealSourceInGraveyard }] with status := .full }
+
 /-- Man Overboard, red. -/
 def PEN_159_R : CardDef := { manOverboard PEN_159_R_meta with status := .full }
 
@@ -700,6 +705,9 @@ def PEN_090_Y : CardDef := { spellbaneTrap PEN_090_Y_meta 2 with status := .full
 
 /-- Spellbane Trap, blue. -/
 def PEN_091_B : CardDef := { spellbaneTrap PEN_091_B_meta 1 with status := .full }
+
+/-- Embraforged Gauntlet is banished instead of entering its owner's graveyard. -/
+def PEN_192 : CardDef := { MON.banishInsteadOfGraveyard PEN_192_meta with status := .full }
 
 /-- Engulfing Shadows goes to banishment whenever it would enter a graveyard. -/
 def PEN_194_Y : CardDef := { MON.banishInsteadOfGraveyard PEN_194_Y_meta with status := .full }
@@ -1317,7 +1325,7 @@ def PEN_156_Y : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_158_Y, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
@@ -1342,7 +1350,7 @@ def penCards : List CardDef :=
   PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,
   PEN_186_R, PEN_187_Y, PEN_188_B,
-  PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
+  PEN_089_R, PEN_090_Y, PEN_091_B, PEN_192, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
   PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216, PEN_297_R,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
