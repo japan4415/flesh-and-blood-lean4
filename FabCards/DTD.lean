@@ -1019,9 +1019,17 @@ def DTD_203_Y : CardDef :=
       .triggered (.onDefendTogether [{ fromHand := true }]) false none none {
         body := .prim (.createTokensForHeroes WTR.WTR_075.id .chooseAny) } ] with status := .full }
 
+/-- Decimator Great Axe targets a defender anywhere on the chain after its first non-equipment defense. -/
+def DTD_205 : CardDef :=
+  { WTR.draftCard DTD_205_meta [
+      WTR.weaponAttackAbility 3,
+      .triggered (.onDefendedBy .nonEquipment) true none none {
+        targets := [{ kind := .cardDefendingAttack .any }]
+        body := .grant (.obj (.slot 0)) .halveBaseDefenseRoundedUp .thisTurn } ] with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
+  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_202_B, DTD_203_Y, DTD_205, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,

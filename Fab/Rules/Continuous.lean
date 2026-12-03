@@ -298,6 +298,8 @@ inductive EffectOp where
   | halveBasePowerRoundedUp
   /-- Stage 7: set base defense `{d}` to `v` (CR 6.3.2g). -/
   | setBaseDefense (v : Int)
+  /-- Stage 7: halve base defense, rounding up before defense modifiers. -/
+  | halveBaseDefenseRoundedUp
   /-- Stage 7: set base generic resource cost `{r}` to `v` (CR 6.3.2g). -/
   | setBaseCostRes (v : Nat)
   /-- Replace the base intellect of a hero. -/
@@ -385,7 +387,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .skipHeroEndPhaseUntap | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
-  | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
+  | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
@@ -407,7 +409,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ | .skipHeroEndPhaseUntap => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
-  | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
+  | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .halveBaseDefenseRoundedUp | .mulPower _ | .divPower _ => .mulDiv
   | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
@@ -481,6 +483,9 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
     let power := c.basePower.map fun original => (original + 1) / 2
     { c with basePower := power, power }
   | .setBaseDefense v => { c with baseDefense := some v, defense := some v }
+  | .halveBaseDefenseRoundedUp =>
+    let defense := c.baseDefense.map fun original => (original + 1) / 2
+    { c with baseDefense := defense, defense }
   | .setBaseIntellect v => { c with intellect := some v }
   | .setBaseCostRes v =>
     let newCost := match c.baseCost with

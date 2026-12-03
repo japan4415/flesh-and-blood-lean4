@@ -2276,6 +2276,8 @@ inductive ContinuousMod where
   | addDefenseOnNextDefend (delta : NumExpr)
   /-- Set base defense, before defense counters and modifiers (CR 6.3.2g). -/
   | setBaseDefense (value : Int)
+  /-- Halve the current base defense with upward rounding. -/
+  | halveBaseDefenseRoundedUp
   /-- Give the affected card additional names without replacing its other names. -/
   | addNames (names : List String)
   /-- Modify a matching card's defense while it defends the source attack (CR 6.3.2h). -/

@@ -11334,6 +11334,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | _ => none
       | .addDefense d | .addDefenseOnNextDefend d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .setBaseDefense value => some (.setBaseDefense value)
+      | .halveBaseDefenseRoundedUp => some .halveBaseDefenseRoundedUp
       | .addNames names => some (.addNames names)
       | .addIntellect d => some (.addIntellect d)
       | .setBaseIntellect value => some (.setBaseIntellect (evalNumExpr s ctrl env value (some src)))
@@ -11572,7 +11573,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           else if s.locate id == some .stack then .playTrackedCard id else .obj id
         | .obj (.declared id), .grantKeyword _ | .obj (.declared id), .bottomDeckOnGraveyard =>
           if s.locate id == some .stack then .playTrackedCard id else .obj id
-        | .obj (.declared id), .grantAttackAbility _ => .obj id
+        | .obj (.declared id), .grantAttackAbility _ | .obj (.declared id), .halveBaseDefenseRoundedUp => .obj id
         | .obj (.slot 0), _ => (weaponTarget.map EffectTarget.obj).getD (.objects [])
         | .sourceWeaponAttacks, _ => .weaponAttacks src
         | .targetedWeaponAttacks, _ => (weaponTarget.map EffectTarget.weaponAttacks).getD (.objects [])
