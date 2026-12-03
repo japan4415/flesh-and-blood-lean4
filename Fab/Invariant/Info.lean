@@ -477,13 +477,6 @@ private theorem HiddenEquiv.arenaContents_eq {p : PlayerId} {s1 s2 : GameState}
   | cons z zs ih =>
     simp only [List.flatMap_cons, hvisible z (by simp), ih (fun a ha => hvisible a (by simp [ha]))]
 
-private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
-    (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
-  funext player
-  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
-  simp only [GameState.lessGoldThanOpponent, GameState.controlledGoldCount, h.playerCount,
-    h.arenaContents_eq, GameState.obj?, h.objects, hfaces, h.activeEffects, GameState.lifeOf, h.heroLife]
-
 private theorem HiddenEquiv.controlsNamedArenaObject_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
     s1.controlsNamedArenaObject = s2.controlsNamedArenaObject := by
@@ -520,6 +513,16 @@ theorem HiddenEquiv.cardDef_face {p : PlayerId} {s1 s2 : GameState} (h : HiddenE
   · exact h.ruleCardDef_eq id
   · unfold GameState.objectFace?
     rw [ho, h.copiableObjectFace_eq, h.propertyStaticFace_eq, h.withOwnedHeroClasses_eq]
+
+private theorem HiddenEquiv.lessGoldThanOpponent_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.lessGoldThanOpponent = s2.lessGoldThanOpponent := by
+  funext player
+  have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp only [GameState.obj?, h.objects])
+  have counts (owner : PlayerId) : s1.controlledGoldCount owner = s2.controlledGoldCount owner := by
+    unfold GameState.controlledGoldCount
+    rw [h.arenaContents_eq, hobj, hfaces, h.activeEffects]
+  simp only [GameState.lessGoldThanOpponent, h.playerCount, counts, GameState.lifeOf, h.heroLife] <;> rfl
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `loadoutEquipDest? s p id`. -/
 theorem HiddenEquiv.loadoutEquipDest {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
