@@ -80,9 +80,9 @@ theorem battleworn_preserves_objId {s : GameState} {id : ObjId} {o : Object} {c 
     (hc : s.cardDefOf? id = some c)
     (hslot : c.equipSlot? = some slot)
     (hown : o.owner.n < s.playerCount)
-    (hnbb : c.front.keywords.contains .bladeBreak = false)
-    (hntemp : c.front.keywords.contains .temper = false)
-    (hbw : c.front.keywords.contains .battleworn = true) :
+    (hnbb : (equipmentWearKeywords s id c.front.keywords).contains .bladeBreak = false)
+    (hntemp : (equipmentWearKeywords s id c.front.keywords).contains .temper = false)
+    (hbw : (equipmentWearKeywords s id c.front.keywords).contains .battleworn = true) :
     let dst : Zone :=
       match slot with
       | .head => .player o.owner .head
@@ -168,7 +168,7 @@ theorem bladeBreak_destroys {s : GameState} {id : ObjId} {o : Object} {c : CardD
     (ho : s.obj? id = some o)
     (hc : s.cardDefOf? id = some c)
     (hown : o.owner.n < s.playerCount)
-    (hbb : c.front.keywords.contains .bladeBreak = true)
+    (hbb : (equipmentWearKeywords s id c.front.keywords).contains .bladeBreak = true)
     (hnoReplacement : replacesGraveyardWithDeckBottom s id = false)
     (hnoBanishment : replacesGraveyardWithBanishment s id = false)
     (hnoRemoval : replacesMoveWithRemoval s id (.player o.owner .graveyard) = false) :

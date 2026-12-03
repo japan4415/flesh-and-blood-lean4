@@ -2024,7 +2024,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
     let matching := (s.zone (.player base.controller .pitch)).countP fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
     decide (count ≤ matching) && !base.types.contains .weapon &&
-      ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+      ((s.zone .stack).contains id || (s.zone .combatChain).contains id ||
+        (base.types.contains .equipment && ((activationArenaZones s).flatMap s.zone).contains id))
   | .not_ (.zoneCountGe .controller .graveyard filter count) =>
     ((s.zone .stack).contains id || s.isSourceAttacking id) &&
       decide ((s.faceUpGraveyardContents base.controller).countP
@@ -2208,8 +2209,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.hitWithWeaponThisChain _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
-    | .static_ (some (condition@(.zoneCountGe .controller .pitch _ _))) .self_ (.addPower (.const amount)) =>
+    | .static_ (some condition@(.zoneCountGe .controller .pitch _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.zoneCountGe .controller .pitch _ _)) .self_ (.addDefense (.const amount)) =>
+      some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some condition@(.playedOtherColorThisTurn _)) .self_ (.addDefense (.const amount)) =>

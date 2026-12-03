@@ -147,6 +147,13 @@ def PEN_155 : CardDef :=
       targets := [{ kind := .permanent .controller, filter := { subtypes := [.ally] } }]
       body := .prim (.tapCards (.untapThenDestroyAtEnd (.slot 0))) }] with status := .full }
 
+/-- Gloves of Azure Waves gain defense and Blade Break while two blue cards are pitched. -/
+def PEN_167 : CardDef :=
+  let tide := Condition.zoneCountGe .controller .pitch { color := some .blue } 2
+  { WTR.draftCard PEN_167_meta [
+    .static_ (some tide) .self_ (.addDefense (.const 3)),
+    .static_ (some tide) .self_ (.grantKeyword .bladeBreak) ] with status := .full }
+
 /-- Trench of Watery Depths offers a pitch from face-up blue cards in its controller's graveyard. -/
 def PEN_168 : CardDef :=
   { WTR.draftCard PEN_168_meta [.triggered .onDefend false none none {
@@ -1158,6 +1165,13 @@ def PEN_299 : CardDef :=
         .prim (.inspectAndDiscardFromHand .attackingHero .any)] }]
     with status := .full }
 
+/-- Strike Twice can use instant timing after its controller deals arcane damage to an opposing hero. -/
+def PEN_238_R : CardDef :=
+  let card := WTR.draftCard PEN_238_R_meta [] (some {
+    targets := [{ kind := .livingCard }]
+    body := .prim (.dealDamageToLiving .arcane (.slot 0) (.const 3)) })
+  { card with status := .full, front := { card.front with instantTiming := some .afterArcaneDamageToOpponent } }
+
 /-- Glyph Power Spell deals extra arcane damage if its controller has a Sigil as it resolves. -/
 def PEN_113_R : CardDef :=
   let sigil : CardFilter := { nameContains := some "Sigil" }
@@ -1343,7 +1357,7 @@ def PEN_156_Y : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
@@ -1364,7 +1378,7 @@ def penCards : List CardDef :=
   PEN_277_Y,
   PEN_054_R, PEN_055_Y, PEN_056_B,
   PEN_129_B,
-  PEN_181_Y, PEN_217_Y, PEN_237_B,
+  PEN_181_Y, PEN_217_Y, PEN_237_B, PEN_238_R,
   PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,
   PEN_186_R, PEN_187_Y, PEN_188_B,

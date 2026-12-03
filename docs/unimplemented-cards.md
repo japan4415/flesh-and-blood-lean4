@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **586 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **584 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -508,7 +508,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_136` | PEN136 | Graven Gaslight | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
-| `PEN_167` | PEN167 | Gloves of Azure Waves | `todo` |
 | `PEN_180` | PEN180 | Solray Plating | `todo` |
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
@@ -560,7 +559,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_226_B` | PEN226 | Frost Spike | `todo` |
 | `PEN_229_B` | PEN229 | Channel Iceloch Glaze | `todo` |
 | `PEN_230_B` | PEN230 | Channel Galcia's Cradle | `todo` |
-| `PEN_238_R` | PEN238 | Strike Twice | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_250_R` | PEN250 | Enflame the Firebrand | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |

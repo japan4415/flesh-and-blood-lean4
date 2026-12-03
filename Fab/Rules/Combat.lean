@@ -1180,6 +1180,11 @@ def canAttackWithWeapon (s : GameState) (p : PlayerId) (weaponId : ObjId) : Bool
       (uses < permitted || s.activeEffects.any (fun effect => effect.allowsWeaponAttack p weaponId))
   | none => false
 
+/-- The currently effective keywords that govern an equipment card's wear. -/
+@[irreducible] def equipmentWearKeywords (s : GameState) (id : ObjId) (fallback : List KeywordInst) :
+    List KeywordInst :=
+  ((s.characteristics id).map (·.keywords)).getD fallback
+
 /-- Return an Arena equipment card `id` from `Zone.combatChain` during Close Step (CR 7.7),
 applying Battleworn (CR 8.3.2), Blade Break (CR 8.3.3), Temper (CR 8.3.10), or Guardwell
 (CR 8.3.36). Surviving equipment returns via Arena → Arena `moveObj`, preserving exact `ObjId`
@@ -1187,7 +1192,7 @@ and counters (CR 3.0.9). -/
 def applyEquipmentWear (s : GameState) (id : ObjId) : GameState × List Event :=
   match s.obj? id, s.cardDefOf? id with
   | some o, some c =>
-    let kws := c.front.keywords
+    let kws := equipmentWearKeywords s id c.front.keywords
     let slotZone : Zone :=
       match c.equipSlot? with
       | some .head => .player o.owner .head
