@@ -262,6 +262,9 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attackCardDefendersThisTurn : s1.attackCardDefendersThisTurn = s2.attackCardDefendersThisTurn
   /-- Same optional reveal requirement for each declared layer. -/
   optionalRevealForPlay : s1.optionalRevealForPlay = s2.optionalRevealForPlay
+  /-- The public cards pitched to pay for each stack layer agree. -/
+  paidPlayPitches : ∀ id : Nat,
+    (s1.layerMeta.get? id).map (·.pitchedForPlay) = (s2.layerMeta.get? id).map (·.pitchedForPlay)
   /-- Same combined-power requirement for each declared layer. -/
   optionalPowerRevealForPlay : s1.optionalPowerRevealForPlay = s2.optionalPowerRevealForPlay
   /-- The choice to reserve a hand card on top of the deck agrees. -/
@@ -499,7 +502,7 @@ private theorem HiddenEquiv.propertyStaticFace_eq {p : PlayerId} {s1 s2 : GameSt
       funext h.printedObjectFace_eq
     cases value <;> simp only [GameState.propertyStaticValue, GameState.lifeOf,
       h.boostsOnChain, h.playerCount, hpitch, hpermanents, hobj, hface, h.activeEffects, h.heroLife,
-      h.controlsNamedArenaObject_eq, h.layerMeta, h.combat] <;> rfl
+      h.controlsNamedArenaObject_eq, h.paidPlayPitches, h.combat] <;> rfl
   funext obj face id
   unfold GameState.propertyStaticFace
   rw [h.activeEffects, hvalues]
@@ -1820,7 +1823,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationCostCards := rfl,
+      ownReservedActivationCostCards := rfl, paidPlayPitches := fun _ => rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
@@ -1931,7 +1934,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
       markedPlayers := rfl, transcendedThisTurn := rfl, cardColorsPlayedThisTurn := rfl,
       supertypesPlayedThisTurn := rfl,
       optionalRevealForPlay := rfl, ownReservedActivationCard := rfl, optionalDiscardForPlay := rfl,
-      ownReservedActivationCostCards := rfl,
+      ownReservedActivationCostCards := rfl, paidPlayPitches := fun _ => rfl,
       optionalPowerRevealForPlay := rfl,
       optionalBanishForPlay := rfl, fusionRequirementForPlay := rfl, additionalCostPaidForCard := rfl,
       topDeckAdditionalCostForPlay := rfl,
