@@ -1163,7 +1163,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · cases h
-  · -- chooseArcaneDamageOrder pickHeroTarget
+  · -- chooseDamageOrder pickHeroTarget
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h
       exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
@@ -1577,17 +1577,17 @@ private theorem finishCombatDamage_preserves {s : GameState}
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · refine sameBoard_processGameStateWithDeaths hwf hok hrb ?_ ?_ ?_ ?_ ?_ _ <;> rfl
 
-private theorem applyArcaneBatch_preserves {s : GameState} (batch : ArcaneDamageBatch)
+private theorem applyDamageBatch_preserves {s : GameState} (batch : DamageBatch)
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
-    StepPreserves s (applyArcaneBatch s batch).1 := by
-  obtain ⟨hw, ho, hp, hc, hr⟩ := applyArcaneBatch_inv batch hwf hok
+    StepPreserves s (applyDamageBatch s batch).1 := by
+  obtain ⟨hw, ho, hp, hc, hr⟩ := applyDamageBatch_inv batch hwf hok
   exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
 
 set_option maxHeartbeats 1000000 in
-private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
-    {result : ReplacementState} {batch : ArcaneDamageBatch} {rest : List Frame}
+private theorem finishDamageBatch_preserves {s : GameState} {p : PlayerId}
+    {result : ReplacementState} {batch : DamageBatch} {rest : List Frame}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
-    StepPreserves s (finishArcaneBatch s p result batch rest).1 := by
+    StepPreserves s (finishDamageBatch s p result batch rest).1 := by
   let prevention := settleDamagePrevention s result
   obtain ⟨hw, ho, hp, hc, hr⟩ := settleDamagePrevention_inv hwf hok result
   have hprevention : StepPreserves s prevention.1 :=
@@ -1597,23 +1597,23 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     (queueRuleEventTriggers_preserves hprevention.wf hprevention.ownerOk
       hprevention.rollbackOk prevention.2 (before := some s))
   dsimp only [prepared, prevention] at hprepared
-  unfold finishArcaneBatch
+  unfold finishDamageBatch
   generalize hprevention : settleDamagePrevention s result = outcome at hprepared ⊢
   rcases outcome with ⟨preparedBoard, preventionEvents⟩
   dsimp only
   let prepared := queueRuleEventTriggers preparedBoard preventionEvents (before := some s)
   split
   · let completed := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
-    let losses := (applyArcaneBatch prepared completed).1
+    let losses := (applyDamageBatch prepared completed).1
     have hlosses : StepPreserves s losses := hprepared.trans
-      (applyArcaneBatch_preserves completed hprepared.wf hprepared.ownerOk hprepared.rollbackOk)
+      (applyDamageBatch_preserves completed hprepared.wf hprepared.ownerOk hprepared.rollbackOk)
     let damaged := checkHeroDefeat losses
     obtain ⟨hconfig, hrollback⟩ := checkHeroDefeat_config_rollback losses
     have hphys : damaged.physIds.Perm losses.physIds := by simp [damaged, checkHeroDefeat_physIds]
     have hdamaged : StepPreserves s damaged := hlosses.trans
       ⟨checkHeroDefeat_wf hlosses.wf, checkHeroDefeat_ownerOk hlosses.ownerOk,
         GameState.RollbackOk.preserve hlosses.rollbackOk hconfig hrollback hphys, hphys, hconfig⟩
-    let events := (applyArcaneBatch prepared completed).2
+    let events := (applyDamageBatch prepared completed).2
     have hQueued := queueRuleEventTriggers_preserves hdamaged.wf hdamaged.ownerOk hdamaged.rollbackOk events
       (before := some prepared) (source := some (batch.controller, batch.source))
     exact hdamaged.trans (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))
@@ -1638,7 +1638,7 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
   unfold finishArcaneDamage
   dsimp only
   split
-  · exact finishArcaneBatch_preserves hwf hok hrb
+  · exact finishDamageBatch_preserves hwf hok hrb
   · split
     · let departures := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
       let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
@@ -2631,7 +2631,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
     | choosePlayHero p _ _ _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals grind
-    | chooseArcaneDamageOrder p _ _ _ | chooseAfflictionController p _ _ =>
+    | chooseDamageOrder p _ _ _ _ | chooseAfflictionController p _ _ =>
       cases actor <;> cases kind <;> simp [Actor.isPlayer]
       all_goals grind
     | choosePlayWeapon p _ _ _ _ candidates | choosePlayObject p _ _ _ _ candidates =>
@@ -3250,7 +3250,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         exact False.elim hlf
     | choosePlayHero p _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
-    | chooseArcaneDamageOrder p _ _ _ | chooseAfflictionController p _ _ | choosePlayWeapon p _ _ _ _ _
+    | chooseDamageOrder p _ _ _ _ | chooseAfflictionController p _ _ | choosePlayWeapon p _ _ _ _ _
     | choosePlayObject p _ _ _ _ _ =>
       cases actor <;> cases kind <;> simp_all
     | choosePitch p _ _ _ _ =>

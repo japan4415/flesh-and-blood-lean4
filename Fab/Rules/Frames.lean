@@ -4054,26 +4054,26 @@ def preventionDamageKind (damage : ReplacementState) : DamageKind :=
   | _ => .arcane
 
 /-- Complete one target's prevention, committing all life changes after the last choice. -/
-def finishArcaneBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
-    (batch : ArcaneDamageBatch) (rest : List Frame) : GameState × List Event :=
+def finishDamageBatch (s : GameState) (p : PlayerId) (result : ReplacementState)
+    (batch : DamageBatch) (rest : List Frame) : GameState × List Event :=
   let (prepared, preventionEvents) := settleDamagePrevention s result
   let prepared := queueRuleEventTriggers prepared preventionEvents (before := some s)
   let batch := { batch with settled := (p, remainingDamage result.event) :: batch.settled }
   if batch.remaining.isEmpty then
-    let (losses, events) := applyArcaneBatch prepared batch
+    let (losses, events) := applyDamageBatch prepared batch
     let damaged := checkHeroDefeat losses
     let queued := queueRuleEventTriggers damaged events (before := some prepared)
       (source := some (batch.controller, batch.source))
     ({ queued with pending := if damaged.result.isSome then [] else rest }, preventionEvents ++ events)
   else
-    ({ prepared with pending := nextArcaneBatchFrame prepared batch ++ rest }, preventionEvents)
+    ({ prepared with pending := nextDamageBatchFrame prepared batch ++ rest }, preventionEvents)
 
 /-- Finish a damage event's outcome stage, including its combat link when applicable (CR 6.4.10, 7.5). -/
 def finishArcaneDamage (s : GameState) (p : PlayerId) (effects : List ReplacementEffect)
     (damage : ReplacementState) (rest : List Frame) (attack : Option ObjId := none) : GameState × List Event :=
   let result := applyReplacementStage .outcome [] effects damage
   match result.batch with
-  | some batch => finishArcaneBatch s p result batch rest
+  | some batch => finishDamageBatch s p result batch rest
   | none =>
     let (settled, events) := settleDamage s p (preventionDamageKind damage) result
     let finished := match attack with
@@ -7255,12 +7255,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
         layerMeta := s.layerMeta.insert layerId.n { info with afflictionController := some hero }
         pending := rest }, [])
     else none
-  | .chooseArcaneDamageOrder p controller source damages :: rest, .player q, .pickHeroTarget hero =>
+  | .chooseDamageOrder p controller source damages kind :: rest, .player q, .pickHeroTarget hero =>
     if p = q ∧ hero ∈ damages.map Prod.fst then
       let start := damages.findIdx (fun damage => damage.1 == hero)
       let remaining := damages.drop start ++ damages.take start
-      let batch : ArcaneDamageBatch := { controller, source, remaining }
-      some ({ s with pending := nextArcaneBatchFrame s batch ++ rest }, [])
+      let batch : DamageBatch := { controller, source, remaining, kind }
+      some ({ s with pending := nextDamageBatchFrame s batch ++ rest }, [])
     else none
   | .choosePlayWeapon p layerId fromArsenal modeIdx cost candidates :: rest, .player q, .pickWeaponTarget id =>
     if p = q ∧ id ∈ candidates then

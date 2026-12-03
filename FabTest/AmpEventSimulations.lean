@@ -66,7 +66,7 @@ private def amplifiedThenPrevented : Option Bool := do
 private def multiTarget (first : PlayerId) : Option Bool := do
   let start := add (board []) payer 3
   let (choosing, _) ← run start payer [.prim (.dealArcaneDamageToPair .controller (.seated opponent) 2)]
-  let .chooseArcaneDamageOrder player _ _ _ :: _ := choosing.pending | none
+  let .chooseDamageOrder player _ _ _ .arcane :: _ := choosing.pending | none
   let (finished, _) ← (step 64 choosing ⟨.player payer, .pickHeroTarget first⟩).toOption
   return player == payer && choosing.lifeOf payer == 20 && choosing.lifeOf opponent == 20 &&
     finished.lifeOf payer == (if first == payer then 15 else 18) &&

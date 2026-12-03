@@ -3034,7 +3034,7 @@ meta def forkedLightningScenario : Option Bool := do
   let repeatedPaid ← earlySteps repeated [⟨.player q, .pickReplacement (some repeatBarrier)⟩]
   let (both, _) ← earlyPlace withBarrier p (.player p .chest) "ARC_117"
   let chooseOrder ← cast both p q
-  let .chooseArcaneDamageOrder turnPlayer _ _ _ :: _ := chooseOrder.pending | none
+  let .chooseDamageOrder turnPlayer _ _ _ .arcane :: _ := chooseOrder.pending | none
   let enemyFirst ← earlySteps chooseOrder [target q]
   let .chooseReplacement enemy .prevention [enemyBarrier] true :: _ := enemyFirst.pending | none
   let enemyPaid ← earlySteps enemyFirst [⟨.player q, .pickReplacement (some enemyBarrier)⟩]
@@ -4162,7 +4162,7 @@ meta def enchantingMelodyScenario (card : String) (amount : Nat) : Option Bool :
     physicalEvents.contains (.damageDealt p .physical 2) && (physical.zone arena).isEmpty &&
     arcane.lifeOf p == installed.lifeOf p && (arcane.zone arena).isEmpty &&
     nextDamage.lifeOf p == installed.lifeOf p - 1 &&
-    withoutDamage.zone arena == [source] && !hasArcaneReplacement hidden p 1 &&
+    withoutDamage.zone arena == [source] && !hasDamageReplacement hidden p .arcane 1 &&
     hiddenDamage.lifeOf p == installed.lifeOf p - 1 && hiddenDamage.zone arena == [source])
 
 #guard enchantingMelodyScenario "ARC_167_R" 4 == some true

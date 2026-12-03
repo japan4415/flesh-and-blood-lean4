@@ -137,7 +137,7 @@ private def chooseDamageOrder (state : GameState) : Nat → Option GameState
   | 0 => none
   | fuel + 1 => do
     match state.pending with
-    | .chooseArcaneDamageOrder chooser _ _ targets :: _ =>
+    | .chooseDamageOrder chooser _ _ targets .arcane :: _ =>
       let (first, _) ← targets.head?
       let chosen ← runActions state [⟨.player chooser, .pickHeroTarget first⟩]
       chooseDamageOrder chosen fuel
