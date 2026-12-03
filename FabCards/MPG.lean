@@ -128,9 +128,19 @@ def MPG_007 : CardDef :=
 /-- Valda, Seismic Impact observes the same draw and turn-start events as Valda Brightaxe. -/
 def MPG_001 : CardDef := { EVR.valdaSeismicSurges MPG_001_meta with status := .full }
 
+/-- Draw a Crowd draws for every hero, then prepares the next Guardian attack action next action phase. -/
+def MPG_044_B : CardDef :=
+  let guardian : CardFilter := { CardFilter.attackAction with supertypes := [.class_ .guardian] }
+  { WTR.draftCard MPG_044_B_meta [
+    .triggered .onEnterArena false none none { body := .prim (.drawForEachHero true) },
+    .triggered .onStartOfActionPhase false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.nextCardPlayed guardian) (.addPower (.const 3)) .thisTurn ] } ] with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_044_B,
   MPG_001, MPG_007,
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,

@@ -1,6 +1,7 @@
 module
 
 public import FabCards.OMN.Meta
+public import FabCards.DTD
 public import FabCards.UPR
 public import FabCards.ARC
 public import FabCards.DYN
@@ -781,9 +782,14 @@ def OMN_236_B : CardDef :=
 def OMN_240_Y : CardDef :=
   { WTR.draftCard OMN_240_Y_meta [.static_ none .self_ .countsAsGold] with status := .full }
 
+/-- Blessing of Aegis gains a life when a card enters its player's soul. -/
+def OMN_244_Y : CardDef :=
+  { DTD.soulEntryBlessing OMN_244_Y_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_244_Y,
   OMN_051_R, OMN_053_Y, OMN_054_Y, OMN_055_Y, OMN_071_R, OMN_072_Y, OMN_073_B, OMN_074_R, OMN_075_Y, OMN_076_B,
   OMN_127_R, OMN_128_Y, OMN_129_B, OMN_130_Y, OMN_131_Y, OMN_132_Y,
   OMN_236_B, OMN_240_Y,

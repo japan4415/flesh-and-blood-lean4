@@ -1,6 +1,7 @@
 module
 
 public import FabCards.IAR.Meta
+public import FabCards.DTD
 public import FabCards.WTR
 public import FabCards.HNT
 public import FabCards.ARC
@@ -1057,8 +1058,13 @@ def IAR_247_Y : CardDef :=
         body := .prim (.createToken .controller SEA.SEA_042.id 1) } ]
     with status := .full }
 
+/-- Blessing of Suraya creates Ponder when a card enters its player's soul. -/
+def IAR_258_Y : CardDef :=
+  { DTD.soulEntryBlessing IAR_258_Y_meta (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_258_Y,
   IAR_108, IAR_247_Y,
   IAR_009_Y, IAR_010_Y, IAR_035_B,
   IAR_243_R,

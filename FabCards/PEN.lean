@@ -1,6 +1,7 @@
 module
 
 public import FabCards.PEN.Meta
+public import FabCards.DTD
 public import FabCards.WTR
 public import FabCards.SUP
 public import FabCards.MON
@@ -734,9 +735,34 @@ def PEN_038_Y : CardDef := { becomeTheBottle PEN_038_Y_meta with status := .full
 /-- Become the Bottle, blue. -/
 def PEN_039_B : CardDef := { becomeTheBottle PEN_039_B_meta with status := .full }
 
+/-- Blessing of Bellona creates Courage when a card enters its player's soul. -/
+def PEN_181_Y : CardDef :=
+  { DTD.soulEntryBlessing PEN_181_Y_meta (.prim (.createToken .controller DTD.DTD_232.id 1))
+    with status := .full }
+
+/-- Channel the Skybreaker creates two Might at entry and each of its player's action phase starts. -/
+def PEN_217_Y : CardDef :=
+  let might : EffectDef := { body := .prim (.createToken .controller TCC.TCC_105.id 2) }
+  { WTR.draftCard PEN_217_Y_meta [
+    .triggered .onEnterArena false none none might,
+    .triggered .onStartOfActionPhase false none none might,
+    ELE.channelMaintenance (.talent .earth) ] with status := .full }
+
+/-- Sigil of Voltaris deals one arcane damage to a declared hero at entry and at departure. -/
+def PEN_237_B : CardDef :=
+  let arcane : EffectDef := {
+    targets := [{ kind := .hero }]
+    body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) }
+  { WTR.draftCard PEN_237_B_meta [
+    .triggered .onEnterArena false none none arcane,
+    .triggered .onLeaveArena false none none arcane,
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_181_Y, PEN_217_Y, PEN_237_B,
   PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,
   PEN_186_R, PEN_187_Y, PEN_188_B,

@@ -304,6 +304,8 @@ inductive Trigger where
   | onCharge
   /-- This card was put into its owner's soul by a Charge instruction (CR 8.5.29). -/
   | onChargedToSoul
+  /-- A card has entered the controller's soul, including outside of Charge. -/
+  | onCardEnteredSoul
   /-- When the controller activates and pays for a weapon attack. -/
   | onActivateWeaponAttack
   /-- When this defends and the attack meets the event-time criterion. -/

@@ -725,6 +725,12 @@ def DTD_101_Y : CardDef := { breakOfDawn DTD_101_Y_meta 3 with status := .full }
 /-- Break of Dawn, blue. -/
 def DTD_102_B : CardDef := { breakOfDawn DTD_102_B_meta 2 with status := .full }
 
+/-- A Light blessing rewards a card entering its player's soul and moves itself there next turn. -/
+def soulEntryBlessing (base : CardDef) (reward : Effect) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onCardEnteredSoul false none none { body := reward },
+    .triggered .onStartOfTurn false none none { body := .prim (.moveCard .self_ .soul .top false) } ]
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
   DTD_088_R, DTD_089_Y, DTD_090_B, DTD_100_R, DTD_101_Y, DTD_102_B,

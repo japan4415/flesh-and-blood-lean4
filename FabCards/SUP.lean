@@ -713,9 +713,24 @@ def SUP_249 : CardDef := { goldenEquipment SUP_249_meta with status := .full }
 /-- Golden Gait. -/
 def SUP_250 : CardDef := { goldenEquipment SUP_250_meta with status := .full }
 
+/-- An aura makes the crowd react at entry and exit and expires at its owner's next turn start. -/
+def crowdAtEntryAndExit (base : CardDef) (response : CrowdResponse) : CardDef :=
+  let crowd : EffectDef := { body := .prim (.crowdRespond (.player .controller) response) }
+  WTR.draftCard base [
+    .triggered .onEnterArena false none none crowd,
+    .triggered .onLeaveArena false none none crowd,
+    .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) } ]
+
+/-- Cheers! cheers its player once when it enters and once when it leaves. -/
+def SUP_055_B : CardDef := { crowdAtEntryAndExit SUP_055_B_meta .cheer with status := .full }
+
+/-- Booze! boos its player once when it enters and once when it leaves. -/
+def SUP_117_B : CardDef := { crowdAtEntryAndExit SUP_117_B_meta .boo with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_055_B, SUP_117_B,
   SUP_039_Y, SUP_110_R,
   SUP_006_B, SUP_017, SUP_079,
   SUP_069_B, SUP_085_Y,
