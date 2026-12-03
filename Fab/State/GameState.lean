@@ -111,6 +111,8 @@ structure LayerInfo where
   fromBanished : Bool := false
   /-- Whether this card was played from a graveyard. -/
   fromGraveyard : Bool := false
+  /-- This was the player's first Watery Grave play from the graveyard this turn. -/
+  firstWateryGravePlay : Bool := false
   /-- Chosen modal index when the card has play-time `ModeSpec`s (CR 5.1.2a). -/
   modeIdx : Option Nat := none
   /-- The right side of this melded layer has resolved and the layer is waiting to resolve again. -/

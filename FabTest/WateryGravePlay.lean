@@ -63,6 +63,20 @@ private def firstPlay (hasCompass : Bool) : Option Bool := do
 
 #guard [true, false].all fun equipped => firstPlay equipped == some true
 
+private def compassInResponse (remove : Bool) : Option Bool := do
+  let (s, _) ← board
+  let (s, source) ← placeCard s payer (if remove then .weapon else .inventory) compass
+  let (s, first) ← placeCard s payer .graveyard ally
+  let (s, coloredCard) ← placeInHand s payer blue
+  let (ready, _) ← moveObj s coloredCard (.player payer .graveyard) .top false
+  let played ← runActions ready [act (.playCard first)]
+  let (changed, _) ← if remove then some (destroyManyObjs played [source])
+    else moveObj played source (.player payer .weapon) |>.map (fun (state, _) => (state, []))
+  let done ← runActions changed passBoth
+  return (done.poolOf payer).actionPoints == (if remove then 2 else 3)
+
+#guard [true, false].all fun remove => compassInResponse remove == some true
+
 private def rummage (hero : CardDef) : Option Bool := do
   let (s, source) ← board hero
   let (s, _) ← placeInHand s payer yellow

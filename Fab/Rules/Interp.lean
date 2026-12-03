@@ -9199,6 +9199,13 @@ def linkAttackKeywordDenied (s : GameState) (link : ChainLink) (kw : KeywordInst
   (s.activeEffects.any (fun effect => effect.op == .denyAttackKeyword kw && !effect.waitsForNextTurn)) &&
     s.attackKeywordDenied ((link.attack.bind s.characteristics).map (·.controller) |>.getD link.attacker) kw
 
+/-- Check whether currently controlled cards grant Go Again to a first Watery Grave play. -/
+def grantFirstWateryGraveGoAgain (s : GameState) (p : PlayerId) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).any fun id =>
+    (s.obj? id).any (!·.faceDown) &&
+      (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+      (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .firstWateryGravePlayGoAgain))
+
 /-- Check both turn-wide restrictions and a restriction on this exact attack (CR 6.2, 8.3.5). -/
 def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain ||

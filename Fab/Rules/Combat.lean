@@ -380,6 +380,7 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
         attackSourceGrantsGoAgain s link ||
+        (link.firstWateryGravePlay && grantFirstWateryGraveGoAgain s link.attacker) ||
         (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
     (linkWeaponAttackModifiers s link).contains (.grantKeyword kw)
@@ -1776,6 +1777,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       powerForFewerDefenders := attackInfo.attackPowerForFewerDefenders
       grantedKeywords := attackInfo.attackKeywords
       goAgainForbidden := attackInfo.attackGoAgainForbidden
+      firstWateryGravePlay := attackInfo.firstWateryGravePlay
       grantedAbilities := attackInfo.attackAbilities
       grantedPowerAbilities := attackInfo.attackPowerAbilities }
   let combat := { (s2.combat.getD { step := .attack }) with

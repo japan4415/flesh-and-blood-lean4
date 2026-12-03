@@ -1567,8 +1567,9 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
     (s.characteristics layerId).any fun chars =>
       chars.types.contains .action && !chars.subtypes.contains .attack &&
         chars.keywords.contains .goAgain
+  let watery := info.firstWateryGravePlay && grantFirstWateryGraveGoAgain s info.controller
   s.active == some info.controller && s.phase == .actionPhase &&
-    (info.goAgain || acquired) && layerCanGainGoAgain s layerId info.controller
+    (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller
 
 /-- Recheck whether a defense reaction can become a defender when it resolves (CR 5.3.2b). -/
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
@@ -4193,14 +4194,9 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       | _ => false
   let fromGraveyard := (s.layerMeta.get? layerId.n).any (·.fromGraveyard)
   let wateryGravePlay := fromGraveyard && (s.characteristics layerId).any (·.keywords.contains .wateryGrave)
-  let wateryGoAgain := wateryGravePlay && !s.playedWateryGraveFromGraveyardThisTurn.contains p &&
-    ((activationArenaZones s).flatMap s.zone).any fun id =>
-      (s.obj? id).any (!·.faceDown) &&
-        (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
-        (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .firstWateryGravePlayGoAgain))
+  let firstWateryGravePlay := wateryGravePlay && !s.playedWateryGraveFromGraveyardThisTurn.contains p
   let hasGoAgain :=
-    (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain ||
-        grantedGoAgain || typeGoAgain || wateryGoAgain) &&
+    (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain || grantedGoAgain || typeGoAgain) &&
     !isAttack && s.active == some p && layerCanGainGoAgain s layerId p
   let modeOnAttack : Option Effect := do
     let effect ← card.bind (·.front.playEffect)
@@ -4220,6 +4216,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       faceUpFromArsenal := (s.layerMeta.get? layerId.n).any (·.faceUpFromArsenal)
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
       fromGraveyard
+      firstWateryGravePlay
       modeIdx := modeIdx
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
@@ -4246,8 +4243,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
       attackKeywords := if isAttack &&
-          (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain || wateryGoAgain) &&
-            layerCanGainGoAgain s layerId p)) then [.goAgain] else []
+          (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain) && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList ++
           paidWeaponAttackAbilities s layerId
