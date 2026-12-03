@@ -2018,6 +2018,8 @@ inductive Effect where
   | onNextBanishedCardThisTurn (filter : CardFilter) (body : Effect)
   /-- Discard the first card in a randomized hand, then execute the branch matching its face. -/
   | discardTopOfHand (p : PlayerRef) (f : CardFilter) (ifMatches otherwise : Effect)
+  /-- Pitch the first card in a randomized hand and reward a successful matching pitch. -/
+  | pitchTopOfHand (p : PlayerRef) (filter : CardFilter) (reward : Effect)
   /-- Choose a card to discard, then branch on the characteristics of the discarded card. -/
   | discardChosen (p : PlayerRef) (eligible classify : CardFilter) (ifMatches otherwise : Effect)
   /-- Optionally banish two Earth cards and one separate action card from the controller's graveyard. -/
@@ -2624,7 +2626,7 @@ def Effect.hasArcaneDamage : Effect → Bool
     next.hasArcaneDamage
   | .rollDie6 _ branches next => branches.hasArcaneDamage || next.hasArcaneDamage
   | .mayDestroyPermanentsToPay _ _ _ reward | .payDestroyedPermanents _ _ _ _ reward | .mayTapPermanent _ reward
-  | .destroyThen _ reward | .destroyDeckTop _ _ reward _ =>
+  | .destroyThen _ reward | .destroyDeckTop _ _ reward _ | .pitchTopOfHand _ _ reward =>
     reward.hasArcaneDamage
   | .destroyPermanentChoice _ _ _ ifDestroyed otherwise _
   | .finishDestroyPermanentChoice _ _ _ ifDestroyed otherwise =>

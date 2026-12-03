@@ -1234,6 +1234,14 @@ def PEN_215 : CardDef :=
       body := .prim (.putSelectedCardOnDeckBottom .controller (.arsenalForDrawAndToken DYN.DYN_246.id)) } ]
     with status := .full }
 
+/-- Rip Off the Top draws before pitching and rewards a successful high-power pitch. -/
+def PEN_008_Y : CardDef :=
+  { WTR.draftCard PEN_008_Y_meta [] (some { body := .seqL [
+    .prim (.draw .controller (.const 1)),
+    .ifThen (.zoneCountGe .controller .hand .any 2) (.prim (.shuffleZone .controller .hand)) .nop,
+    .pitchTopOfHand .controller WTR.power6Filter
+      (.grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn) ] }) with status := .full }
+
 /-- Buzzard Helm gains defense after discarding a high-power card at random. -/
 def PEN_002 : CardDef :=
   { WTR.draftCard PEN_002_meta [.triggered .onDefend false none none {
@@ -1389,7 +1397,7 @@ def PEN_156_Y : CardDef :=
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_002, PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
+  PEN_002, PEN_003, PEN_008_Y, PEN_030, PEN_064_R, PEN_109, PEN_155, PEN_156_Y, PEN_158_Y, PEN_167, PEN_168, PEN_170_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
