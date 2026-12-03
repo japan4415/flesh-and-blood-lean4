@@ -505,6 +505,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
   | .grantSpellvoid _ | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
+  | .loseOwnedBaseProperty _
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard | .removeSelfInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
   | .discountPlayAttackingInfectedHero _ amount | .discountNextAttackTargetingHeroName _ amount =>

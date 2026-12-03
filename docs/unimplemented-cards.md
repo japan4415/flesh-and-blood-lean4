@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **547 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **543 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -55,7 +55,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_160_R` | UPR160 | Double Strike | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
 | `UPR_169_B` | UPR169 | Rewind | `todo` |
-| `UPR_187_R` | UPR187 | Erase Face | `todo` |
 | `UPR_225` | UPR225 | Dragons of Legend | `todo` |
 
 ## DYN
@@ -249,9 +248,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_157_B` | MST157 | Vengeful Apparition | `todo` |
 | `MST_162_Y` | MST162 | Maul | `todo` |
 | `MST_190` | MST190 | Stonewall Gauntlet | `todo` |
-| `MST_194_R` | MST194 | Blanch | `todo` |
-| `MST_195_Y` | MST195 | Blanch | `todo` |
-| `MST_196_B` | MST196 | Blanch | `todo` |
 | `MST_226_B` | MST226 | Visit the Golden Anvil | `todo` |
 | `MST_227_B` | MST227 | Supercell | `todo` |
 | `MST_232` | MST232 | Longdraw Half-glove | `todo` |

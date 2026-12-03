@@ -10538,6 +10538,9 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | _, _ => s
   | .untilEndOfNextTurn, _ =>
     let timed : Option (PlayerId × EffectTarget × EffectOp × Bool) := match scope, mod with
+      | .player player, .loseOwnedBaseProperty property =>
+        let affected := evalPlayerRef s ctrl player
+        some (affected, .player affected, .loseOwnedBaseProperty property, false)
       | .hero player, .loseAllAbilities =>
         let affected := evalPlayerRef s ctrl player
         some (affected, .objects (s.zone (.player affected .hero)), .loseAllAbilities, false)

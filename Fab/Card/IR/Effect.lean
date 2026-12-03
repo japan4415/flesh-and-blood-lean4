@@ -2244,6 +2244,8 @@ inductive ContinuousMod where
   | nextPlayedCardPowerFromBase
   /-- Cards owned by the source's controller lose this keyword during the end phase. -/
   | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
+  /-- Cards owned by the affected player lose this base property. -/
+  | loseOwnedBaseProperty (property : OwnedBaseProperty)
   /-- Defense reactions cannot be played to this card's attack link. -/
   | forbidDefenseReactionsOnAttack
   /-- This card can only defend attacks controlled by a player who drew during this turn. -/

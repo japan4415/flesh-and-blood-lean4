@@ -159,6 +159,8 @@ inductive EffectOp where
   | addNames (names : List String)
   /-- Stage 3: change color strip (CR 6.3.2c). -/
   | setColor (c : Option ColorStrip)
+  /-- Remove a base property from cards owned by the player target before applying other grants. -/
+  | loseOwnedBaseProperty (property : OwnedBaseProperty)
   /-- Stage 4: add card type `t` (CR 6.3.2d). -/
   | addType (t : CardType)
   /-- Stage 4: add subtype `st` (CR 6.3.2d). -/
@@ -351,9 +353,10 @@ def EffectOp.stage : EffectOp → EffectStage
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
-  | .setName _ | .addNames _ | .setColor _ => .stage3NameColorText
+  | .setName _ | .addNames _ | .setColor _ | .loseOwnedBaseProperty .color => .stage3NameColorText
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
-  | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ => .stage5Supertype
+  | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
+  | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
@@ -396,7 +399,8 @@ def EffectOp.subStage : EffectOp → SubStage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
-  | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
+  | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _
+  | .loseOwnedBaseProperty _ => .sub
 
 /-- Helper: append an element to a list only if not already present. -/
 def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
@@ -407,7 +411,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
   | .restrictCardName _ _ | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _ => c
-  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => c
+  | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .loseOwnedBaseProperty _ => c
   | .copyFace face =>
     { c with
       name := face.name
