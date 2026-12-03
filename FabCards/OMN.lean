@@ -927,9 +927,21 @@ def OMN_153_R : CardDef := { flowingAttack OMN_153_R_meta with status := .full }
 /-- Voltic Impact. -/
 def OMN_154_R : CardDef := { flowingAttack OMN_154_R_meta with status := .full }
 
+/-- Arcanic Cunning prevents one arcane damage per event while attacking, defending, or on the stack. -/
+def arcanicCunning (card : CardDef) : CardDef :=
+  WTR.draftCard card [.static_ none .self_ (.preventDamagePerEvent 1 (some .arcane) true)]
+
+/-- Arcanic Cunning, red. -/
+def OMN_088_R : CardDef := { arcanicCunning OMN_088_R_meta with status := .full }
+/-- Arcanic Cunning, yellow. -/
+def OMN_089_Y : CardDef := { arcanicCunning OMN_089_Y_meta with status := .full }
+/-- Arcanic Cunning, blue. -/
+def OMN_090_B : CardDef := { arcanicCunning OMN_090_B_meta with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+    OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,
     OMN_152_R, OMN_153_R, OMN_154_R, OMN_241_B,
   OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,

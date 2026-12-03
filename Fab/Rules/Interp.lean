@@ -2402,8 +2402,10 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               some (source, .wardPrevent (amount + 1))
             | .static_ none .self_ (.banishSelfToPreventDamage (amount + 1)) =>
               if (s.obj? source).any (·.kind.isCard) then some (source, .banishPrevent (amount + 1)) else none
-            | .static_ none .self_ (.preventDamagePerEvent (amount + 1) only) =>
-              if only.all (· == kind) then some (source, .fixedPrevent (amount + 1)) else none
+            | .static_ none .self_ (.preventDamagePerEvent (amount + 1) only combatOnly) =>
+              if only.all (· == kind) && (!combatOnly || s.isSourceAttacking source || s.isSourceDefending source) then
+                some (source, .fixedPrevent (amount + 1))
+              else none
             | .static_ none .self_ (.preventExactDamage (amount + 1)) =>
               some (source, .exactPrevent (amount + 1))
             | .static_ none .self_ (.removeCountersToPreventDamage counter) =>
@@ -2415,6 +2417,15 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
             | _ => none
           (printed ++ constant).map (fun (source, action) => (source, action, none)) ++ variableWard
       | none => []
+  let stackShields := (s.zone .stack).flatMap fun source =>
+    if !(s.obj? source).any (fun card => !card.faceDown && card.kind.isCard) ||
+        !(s.characteristics source).any (fun chars => chars.controller == p && !chars.abilitiesLost) then []
+    else
+      let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+      abilities.filterMap fun
+        | .static_ none .self_ (.preventDamagePerEvent (amount + 1) only true) =>
+          if only.all (· == kind) then some (source, ReplacementAction.fixedPrevent (amount + 1), none) else none
+        | _ => none
   let damageSource := origin.map fun (_, id) => damageSourceCardId s id
   let applicable := s.activeReplacements.filter fun effect =>
     effect.onlyDamageSource.all (fun id => some id == damageSource) &&
@@ -2423,7 +2434,7 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
   let active := withMatchingDamageReplacements s kind origin
     (applicable ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
-  active ++ shields.zipIdx.map fun ((source, action, wardPitchCount), index) =>
+  active ++ (shields ++ stackShields).zipIdx.map fun ((source, action, wardPitchCount), index) =>
     { id := firstId + index, source, controller := p, stage := .prevention
       action, wardPitchCount, optional := match action with | .banishPrevent _ => true | _ => false }
 

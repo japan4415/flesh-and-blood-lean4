@@ -338,6 +338,7 @@ import FabTest.ArcaneFrostbiteTriggers
 import FabTest.IceAfflictions
 import FabTest.ArcaneCardEffects
 import FabTest.EquipmentClashEffects
+import FabTest.CombatArcanePrevention
 import FabTest.FrozenAndEquipmentDestruction
 import FabTest.TreasureIsland
 import FabTest.EquippedCountersAndFrozenAlly
