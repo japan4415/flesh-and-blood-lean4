@@ -694,7 +694,15 @@ inductive NameRestriction where
   | playUntilNextTurn
 deriving DecidableEq, Repr
 
-/-- Follow-up effects of revealing one deck-top card. -/
+/-- Follow-up selected after the controller counts matching revealed cards. -/
+inductive RevealedCountReward where
+  /-- Deal a multiple of the count as arcane damage to this hero or an ally they control. -/
+  | damageHeroOrAlly (hero : PlayerRef) (multiplier : Nat)
+  /-- Put that many defense counters on this hero's equipment, then destroy it if at zero defense. -/
+  | weakenEquipment (hero : PlayerRef)
+deriving DecidableEq, Repr
+
+/-- Follow-up effects of publicly revealing the top cards of a deck. -/
 inductive DeckTopRevealEffect where
   /-- Reveal the controller's top card and give this attack a keyword on a match. -/
   | grantAttackKeyword (filter : CardFilter) (keyword : KeywordInst)
@@ -721,6 +729,8 @@ inductive DeckTopRevealEffect where
   | damageAttackerOrBottom (filter : CardFilter) (damage : Nat)
   /-- Reveal the controller's top card and inspect and banish a card from the specified hand on a match. -/
   | banishFromHandOnMatch (owner : PlayerRef) (filter : CardFilter)
+  /-- Reveal up to this many of the controller's top cards and count those matching the filter. -/
+  | rewardCount (count : Nat) (filter : CardFilter) (reward : RevealedCountReward)
 deriving DecidableEq, Repr
 
 /-- Destination for a batch of private choices made by all heroes (CR 1.8.6a). -/

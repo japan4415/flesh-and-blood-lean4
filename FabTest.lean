@@ -270,6 +270,7 @@ import FabTest.DragonTriggerRules
 import FabTest.DragonControlRules
 import FabTest.DragonPrevention
 import FabTest.DraconicCombatEffects
+import FabTest.DragonRevealCounts
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
