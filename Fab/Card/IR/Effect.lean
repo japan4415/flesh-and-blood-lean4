@@ -2385,6 +2385,8 @@ inductive ContinuousMod where
   | loseOwnedKeywordAtEndPhase (keyword : KeywordInst)
   /-- Cards owned by the affected player lose this base property. -/
   | loseOwnedBaseProperty (property : OwnedBaseProperty)
+  /-- Cards and tokens owned by the affected hero lose and cannot gain names. -/
+  | loseOwnedNames
   /-- Freeze arsenals of opposing heroes controlling Frostbite or a frozen permanent. -/
   | freezeOpposingArsenals
   /-- Defense reactions cannot be played to this card's attack link. -/

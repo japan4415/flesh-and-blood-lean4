@@ -126,7 +126,7 @@ deriving DecidableEq, Repr
 
 /-- Names used to match card names independently of the display name. -/
 def DerivedChars.allNames (chars : DerivedChars) : List String :=
-  if chars.names.isEmpty then [chars.name] else chars.names
+  (if chars.names.isEmpty then [chars.name] else chars.names).filter (!·.isEmpty)
 
 /-- Initialize `DerivedChars` from an object's base controller and active `CardFace` (CR 2.0). -/
 def DerivedChars.ofBase (o : Object) (face : CardFace) : DerivedChars :=
@@ -266,6 +266,8 @@ inductive EffectOp where
   | allowAttackActionDefendFromArsenal
   /-- Cards with this name cannot be pitched, played, or defend while the source is in the arena. -/
   | restrictCardName (name : String) (scope : NameRestriction)
+  /-- The affected player's cards and tokens lose and cannot gain names. -/
+  | loseOwnedNames
   /-- Record a publicly chosen name for a source without changing its characteristics. -/
   | chosenCardName (name : String)
   /-- A discount for playing a matching attack that targets an infected hero. -/
@@ -363,7 +365,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
-  | .setName _ | .addNames _ | .setColor _ | .loseOwnedBaseProperty .color => .stage3NameColorText
+  | .setName _ | .addNames _ | .setColor _ | .loseOwnedBaseProperty .color | .loseOwnedNames => .stage3NameColorText
   | .addType _ | .addSubtype _ | .setSubtypes _ => .stage4TypeSubtype
   | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
@@ -388,7 +390,7 @@ def EffectOp.stage : EffectOp → EffectStage
 
 /-- Which sub-stage within its stage an `EffectOp` belongs to (CR 6.3.3). -/
 def EffectOp.subStage : EffectOp → SubStage
-  | .restrictCardName _ _ => .restrict
+  | .restrictCardName _ _ | .loseOwnedNames => .restrict
   | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
@@ -420,7 +422,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 /-- Apply one `EffectOp` to a `DerivedChars` value (CR 6.3.2). -/
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
-  | .restrictCardName _ _ | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
+  | .restrictCardName _ _ | .loseOwnedNames | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
   | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _ => c
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .loseOwnedBaseProperty _ => c
   | .copyFace face =>

@@ -120,13 +120,13 @@ theorem comboActive_reads_prevLink_lki {s : GameState} {cc : CombatChain}
     (hcc : s.combat = some cc) (hlinks : cc.links = cur :: prev :: older)
     (hmissing : (prev.attackSource.or prev.attack).bind s.characteristics = none)
     (hmem : ∃ name, name ∈ (if prev.attackLki.names.isEmpty then [prev.attackLki.name]
-      else prev.attackLki.names) ∧ name ∈ names) :
+      else prev.attackLki.names).filter (!·.isEmpty) ∧ name ∈ names) :
     comboActive s names = true := by
   unfold comboActive
   rw [hcc]
   dsimp only [Option.bind, CombatChain.prevLink?]
   rw [hlinks]
-  simpa [GameState.linkAttackNames, hmissing] using hmem
+  simpa [GameState.linkAttackNames, hmissing, and_assoc] using hmem
 
 /-- **Phantasm vs Illusionist** (CR 8.3.13): a defending card whose derived supertypes include
 `ClassType.illusionist` NEVER triggers Phantasm, regardless of its power. -/

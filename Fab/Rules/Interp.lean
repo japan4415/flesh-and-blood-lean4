@@ -11200,6 +11200,12 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
           target := .matchingOpposingCards ctrl filter, op := .addPower (evalNumExpr s ctrl env amount (some src))
           duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
       { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
+    | .player player, .loseOwnedNames =>
+      let effect : ContinuousEffect := {
+        id := s.nextTimestamp, source := src, controller := ctrl
+        target := .player (evalPlayerRef s ctrl player), op := .loseOwnedNames
+        duration := .untilStartOfNextTurn, timestamp := ⟨s.nextTimestamp⟩ }
+      { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
     | .player player, .cantPitchColor color =>
       let effect : ContinuousEffect := {
         id := s.nextTimestamp, source := src, controller := ctrl

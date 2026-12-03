@@ -169,7 +169,7 @@ def CardFace.withFaceUpTalents (face : CardFace) : CardFace :=
 
 /-- Names available to rules that name a card (CR 2.6, 9.2.2b). -/
 def CardFace.names (face : CardFace) : List String :=
-  if face.splitNames.isEmpty then [face.name] else face.splitNames
+  (if face.splitNames.isEmpty then [face.name] else face.splitNames).filter (!·.isEmpty)
 
 /-- Normalize word separators while preserving apostrophes inside names (CR 2.7.5). -/
 def CardFace.nameWords (name : String) : List String :=
