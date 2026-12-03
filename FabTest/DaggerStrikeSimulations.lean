@@ -158,4 +158,122 @@ private def wrath : Option Bool := do
 
 #guard wrath == some true
 
+private def stab (card : CardDef) (bonus : Nat) (marked accept : Bool) : Option Bool := do
+  let start := fixture [card]
+  let s := if marked then markPlayer start opponent else start
+  let (s, blade) ← placeCard s payer .weapon dagger
+  let (s, reaction) ← placeInHand s payer card
+  let ready ← runActions s (act (.attackWeapon blade) ::
+    (passBoth ++ passBoth ++ [defend .defendDone] ++ passBoth))
+  let boosted ← runActions ready (act (.playCard reaction) :: passBoth)
+  let link ← boosted.combat.bind CombatChain.activeLink?
+  let hit ← runActions boosted passBoth
+  let rewarded ← if marked then do
+      let offered ← resolveSingleTrigger hit
+      runActions offered [act (.pickMay accept)]
+    else some hit
+  let done ← runActions rewarded passBoth
+  return linkAttackPower boosted link == 1 + bonus &&
+    done.pendingTriggers.isEmpty && !isPlayerMarked done opponent &&
+    canAttackWithWeapon done payer blade == (marked && accept)
+
+#guard [(HNT.HNT_211_R, 3), (HNT.HNT_212_Y, 2), (HNT.HNT_213_B, 1)].all fun (card, bonus) =>
+  [false, true].all fun marked => [false, true].all fun accept => stab card bonus marked accept == some true
+
+private def perforate (targetAttackAction : Bool) : Option Bool := do
+  let card := HNT.HNT_197_Y
+  let sword := WTR.WTR_040
+  let blade : CardDef := { dagger with
+    id := ⟨"Fixture two-resource dagger"⟩
+    front := { dagger.front with abilities := [WTR.weaponAttackAbility 2] } }
+  let daggerAttack : CardDef := { starter with
+    id := ⟨"Fixture Dagger attack action"⟩
+    front := { starter.front with subtypes := [.attack, .dagger] } }
+  let (s, first) ← placeCard (fixture [card, sword, blade, daggerAttack]) payer .weapon blade
+  let (s, second) ← placeCard s payer .weapon blade
+  let (s, other) ← placeCard s payer .weapon sword
+  let (s, _) ← placeCard s payer .deck starter
+  let (s, id) ← placeInHand s payer card
+  let attacking ← startAttack s daggerAttack
+  let ready ← runActions attacking (passBoth ++ [defend .defendDone] ++ passBoth)
+  let daggerCard ← ready.combat.bind CombatChain.activeLink? >>= (·.attack)
+  let choosing ← runActions ready [act (.playCard id)]
+  let choices := legalActions choosing
+  let selected := if targetAttackAction then daggerCard else first
+  let done ← runActions choosing (act (.pickWeaponTarget selected) :: passBoth)
+  let offered := choices.contains (act (.pickWeaponTarget first)) &&
+    choices.contains (act (.pickWeaponTarget second)) && !choices.contains (act (.pickWeaponTarget other)) &&
+    choices.contains (act (.pickWeaponTarget daggerCard))
+  let drew := (done.zone (.player payer .hand)).any (fun id => (done.cardDefOf? id).any (·.id == starter.id))
+  if targetAttackAction then return offered && drew && nextWeaponAttackResourceCost done payer first 2 == 2
+  let prior ← runActions done (passBoth ++ passBoth)
+  let attack := act (.attackWeapon first)
+  let firstAttack ← runActions prior (attack :: passBoth)
+  let firstHit ← resolveHit firstAttack
+  let secondChance ← runActions firstHit passBoth
+  let secondAttack ← runActions secondChance (attack :: passBoth)
+  let secondHit ← resolveHit secondAttack
+  let spent ← runActions secondHit passBoth
+  return offered && drew &&
+    nextWeaponAttackResourceCost done payer first 2 == 1 &&
+    nextWeaponAttackResourceCost done payer second 2 == 2 &&
+    (prior.poolOf payer).resources - (spent.poolOf payer).resources == 2 &&
+    canAttackWithWeapon secondChance payer first && !canAttackWithWeapon spent payer first
+
+#guard [false, true].all fun targeting => perforate targeting == some true
+
+private def flurryStance : Option Bool := do
+  let card := HNT.HNT_126_R
+  let sword := WTR.WTR_040
+  let (s, aura) ← placeCard (fixture [card, sword]) payer .permanent card
+  let (s, first) ← placeCard s payer .weapon dagger
+  let (s, second) ← placeCard s payer .weapon dagger
+  let (s, other) ← placeCard s payer .weapon sword
+  let (s, opposing) ← placeCard s opponent .weapon dagger
+  let starting := { s with phase := .startPhase, pending := [.startPhaseWork payer, .actionPhaseStart payer] }
+  let (queued, _) ← (advance 64 starting []).toOption
+  let [trigger] := queued.pendingTriggers | none
+  let done ← runActions queued [act (.pickTriggerStart payer), act (.pickTrigger trigger.id)]
+  return (done.locate aura).isNone &&
+    weaponAttackLimit done done.activeEffects payer first == 2 &&
+    weaponAttackLimit done done.activeEffects payer second == 2 &&
+    weaponAttackLimit done done.activeEffects payer other == 1 &&
+    weaponAttackLimit done done.activeEffects opponent opposing == 1
+
+#guard flurryStance == some true
+
+private def fireAndBrimstone : Option Bool := do
+  let card := HNT.HNT_105_R
+  let sword := WTR.WTR_040
+  let (s, blade) ← placeCard (fixture [card, sword]) payer .weapon dagger
+  let (s, other) ← placeCard s payer .weapon sword
+  let (s, opposing) ← placeCard s opponent .weapon dagger
+  let (s, id) ← placeInHand s payer card
+  let linked ← firstDraconicLink s
+  let ready ← runActions linked (act (.attackWeapon blade) ::
+    (passBoth ++ passBoth ++ [defend .defendDone] ++ passBoth))
+  let boosted ← runActions ready (act (.playCard id) :: passBoth)
+  let link ← boosted.combat.bind CombatChain.activeLink?
+  return linkAttackPower boosted link == 2 && objEffectivePower boosted blade == some 2 &&
+    objEffectivePower boosted opposing == some 1 &&
+    weaponAttackLimit boosted boosted.activeEffects payer blade == 2 &&
+    weaponAttackLimit boosted boosted.activeEffects payer other == 1 &&
+    (ready.poolOf payer).resources - (boosted.poolOf payer).resources == 1
+
+#guard fireAndBrimstone == some true
+
+private def exposed (marked : Bool) : Option Bool := do
+  let card := HNT.HNT_237_B
+  let (s, id) ← placeInHand (fixture [card]) payer card
+  let s := if marked then markPlayer s payer else s
+  let attacked ← startAttack s starter
+  let ready ← runActions attacked (passBoth ++ [defend .defendDone] ++ passBoth)
+  let play := act (.playCard id)
+  if marked then return !(legalActions ready).contains play
+  let done ← runActions ready (play :: passBoth)
+  let link ← done.combat.bind CombatChain.activeLink?
+  return linkAttackPower done link == 2 && isPlayerMarked done opponent
+
+#guard [false, true].all fun marked => exposed marked == some true
+
 end FabTest.DaggerStrikeSimulations

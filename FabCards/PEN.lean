@@ -938,9 +938,41 @@ def PEN_268_B : CardDef :=
   { WTR.draftCard PEN_268_B_meta [] (some {
     body := .prim (.concealCloakedEquipment .xValue) }) with status := .full }
 
+/-- Wind Cutter searches for a Shuriken item after two hits on the current combat chain. -/
+def PEN_029 : CardDef :=
+  let shuriken : CardFilter := { subtypes := [.item, .shuriken] }
+  { WTR.draftCard PEN_029_meta [
+    .activated .attackReaction false { resources := 1 } [{ cost := .tapSource }]
+      (some (.chainHitsAtLeast 2)) false {
+        body := .prim (.searchDeck .controller shuriken (some 1) .arena false none) } ] with status := .full }
+
+/-- Double Cross Strap trades itself for a resource after two hits on this chain. -/
+def PEN_031 : CardDef :=
+  { WTR.draftCard PEN_031_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.chainHitsAtLeast 2)) false {
+      body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
+
+/-- Two Steps Forward creates Agility after two hits on this chain. -/
+def PEN_033 : CardDef :=
+  { WTR.draftCard PEN_033_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.chainHitsAtLeast 2)) false {
+      body := .prim (.createToken .controller HVY.HVY_240.id 1) } ] with status := .full }
+
+/-- Solforge Gauntlet moves into its controller's soul when its defended chain closes. -/
+def PEN_179 : CardDef :=
+  { WTR.draftCard PEN_179_meta [.triggered .onChainClose false none (some .defendedOnThisChain) {
+    body := .prim (.putCardIntoSoul) }] with status := .full }
+
+/-- Voltic Vanguard requires a paid instant card before it can set up its shield. -/
+def PEN_240 : CardDef :=
+  { WTR.draftCard PEN_240_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] (some (.playedCardTypeThisTurn .instant)) false {
+      body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) } ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_029, PEN_031, PEN_033, PEN_179, PEN_240,
   PEN_265, PEN_266, PEN_268_B,
   PEN_094, PEN_152, PEN_154,
   PEN_162_R, PEN_163_Y, PEN_164_B,
