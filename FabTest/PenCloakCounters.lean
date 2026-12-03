@@ -44,12 +44,13 @@ private def rippling (take : Bool) : Option Bool := do
   let defendPhase ← runActions s (act (.playCard one) :: passBoth ++ passBoth)
   let declared ← runActions defendPhase [other (.defendCard defending), other .defendDone]
   let settled ← runActions declared (passBoth ++ passBoth ++ passBoth)
+  let previous ← settled.combat.bind CombatChain.activeLink?
   let next ← runActions settled (act (.playCard two) :: passBoth)
   let choosing ← runActions next (act (.activateAbility gear 0) :: passBoth)
   let .chooseModal _ _ _ _ choices _ :: _ := choosing.pending | none
   let slot ← choices.findIdx? fun option =>
     match option with
-    | .prim (.returnChosenDefendingCard _ true) => true
+    | .prim (.returnChosenDefendingCard _ true link) => link == some previous.linkId
     | _ => false
   let done ← runActions choosing [act (.pickMode (if take then slot else 0))]
   return card.front.wfBool && !hidden done gear && (done.poolOf payer).chi == 0 &&
