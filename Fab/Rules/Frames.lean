@@ -3858,9 +3858,9 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.permanentControl (.stealGold (.seated attack.attacker) fallback chosen)) }, once)
       | .prim (.clash .attackingHero award mayBottom), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
-      | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero), some attack =>
+      | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero every maximum), some attack =>
         ({ trigger with effect := .prim (.addCounterToControlledPermanent filter kind amount stack optional
-            (.seated attack.attacker)) }, once)
+            (.seated attack.attacker) every maximum) }, once)
       | .prim (.discardHand .attackingHero drawFewer), some attack =>
         ({ trigger with effect := .prim (.discardHand (.seated attack.attacker) drawFewer) }, once)
       | .prim (.deckTopToGraveyard .attackingHero count losesLife), some attack =>
@@ -5698,6 +5698,10 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let revealHand := (search.bind (·.revealHandChoice)).toList.map fun choice =>
     Frame.run choice.controller choice.source false [] [
       .prim (.finishHandReveal choice.owner selected.reverse choice.followUp) ]
+  let pitch := search.toList.flatMap fun choice => choice.pitchDeckPrefix.toList.map fun instruction =>
+    Frame.run p instruction.source false [] [
+      .prim (.lookAtDeckTop (.seated instruction.owner)
+        (.finishPrefixPitch (choice.viewedCards.getD []) selected.head? instruction.filter instruction.reward)) ]
   let nextHeldChoice := (search.bind (·.heldCardBatch)).toList.flatMap fun batch =>
     heldCardBatchFrames entered { batch with selected := selected ++ batch.selected }
   let sourceShield := (search.bind (·.sourceShield)).toList.flatMap fun (source, recipient, amount, life) =>
@@ -5852,9 +5856,10 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let view := if search.any (·.inspectSelected) then acknowledgePrivateCards p selected.reverse else []
   let discard := (search.bind (·.discardSelection)).toList.flatMap fun (owner, draw) =>
     selected.head?.toList.map fun id => Frame.run p ⟨0⟩ false [] [.prim (.discardInspectedCard owner id draw)]
-  let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun (source, kind) =>
+  let distribution := (search.bind (·.counterDistribution)).toList.flatMap fun placement =>
     selected.reverse.eraseDups.map fun id =>
-      Frame.run p source false [] [.prim (.addCounter (.declared id) kind (.const (selected.count id)))]
+      Frame.run p placement.source false [] [.prim (.addCounter (.declared id) placement.kind
+        (.const (Int.ofNat (placement.amount * selected.count id))))]
   let unpaid := (search.bind (·.destroySourceUnlessBottomed)).toList.flatMap fun (source, count) =>
     let paid := events.countP fun
       | .moved _ _ (.player owner .pitch) (.player receiver .deck) => owner == p && receiver == p
@@ -5879,7 +5884,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ nextHeldChoice ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
