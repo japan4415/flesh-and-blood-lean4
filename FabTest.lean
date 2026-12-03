@@ -316,6 +316,7 @@ import FabTest.DefendingActivationArtistry
 import FabTest.ClashBottomAndGrindstone
 import FabTest.TargetsAndAttackEffects
 import FabTest.CogActivationCosts
+import FabTest.OptionalPermanentTap
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
