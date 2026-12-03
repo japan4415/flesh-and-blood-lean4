@@ -2146,6 +2146,8 @@ def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameStat
       effect := .prim (.destroy .self_) : DelayedTrigger }
   { s with
     activeReplacements := keepDamageReplacements s.activeReplacements result
+    firstDamagePreventionsThisTurn :=
+      result.firstDamagePreventions.foldl (fun used source => insertUnique source used) s.firstDamagePreventionsThisTurn
     delayedTriggers := s.delayedTriggers ++ delayed
     nextTimestamp := s.nextTimestamp + delayed.length }
 
@@ -2439,6 +2441,9 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
               if only.all (· == kind) && (!combatOnly || s.isSourceAttacking source || s.isSourceDefending source) then
                 some (source, .fixedPrevent (amount + 1))
               else none
+            | .static_ none .self_ (.preventFirstDamageEachTurn (amount + 1)) =>
+              if s.firstDamagePreventionsThisTurn.contains source then none
+              else some (source, .firstDamagePrevent (amount + 1))
             | .static_ none .self_ (.preventExactDamage (amount + 1)) =>
               some (source, .exactPrevent (amount + 1))
             | .static_ none .self_ (.removeCountersToPreventDamage counter) =>
@@ -2609,7 +2614,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       effect.eligible .prevention { damage with availResources := offeredEnergy }
     let canRequireOrder := candidates.any fun effect =>
       match effect.action with
-      | .fixedPrevent _ _ | .fixedPreventAll | .exactPrevent _ | .boundedPrevent _ | .wardPrevent _ | .counterPrevent _ _
+      | .fixedPrevent _ _ | .fixedPreventAll | .firstDamagePrevent _ | .exactPrevent _ | .boundedPrevent _
+      | .wardPrevent _ | .counterPrevent _ _
       | .shieldPrevent _ (some _) => true
       | _ => effect.rewardToken.isSome
     let needsChoice := candidates.any fun effect =>

@@ -926,6 +926,10 @@ def SUP_182_Y : CardDef := { storyBeats SUP_182_Y_meta with status := .full }
 /-- Story Beats, blue. -/
 def SUP_183_B : CardDef := { storyBeats SUP_183_B_meta with status := .full }
 
+/-- To Be Continued... prevents one damage on the first event its replacement applies to each turn. -/
+def SUP_208_B : CardDef :=
+  { suspenseAura SUP_208_B_meta [.static_ none .self_ (.preventFirstDamageEachTurn 1)] with status := .full }
+
 /-- Familiar Stench rewards a batch of Brute defenders with Vigor. -/
 def SUP_142_R : CardDef := { familiarDefenseReward SUP_142_R_meta TCC.TCC_107 .brute with status := .full }
 
@@ -976,7 +980,7 @@ def supCards : List CardDef :=
   SUP_272,
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
   SUP_254_R,
-  SUP_142_R, SUP_181_R, SUP_182_Y, SUP_183_B, SUP_185_R,
+  SUP_142_R, SUP_181_R, SUP_182_Y, SUP_183_B, SUP_185_R, SUP_208_B,
   SUP_015_B, SUP_030_Y, SUP_031_R, SUP_032_B, SUP_035_B, SUP_097_B, SUP_210_R,
   SUP_128_R, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
   SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,

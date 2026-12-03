@@ -130,4 +130,28 @@ private def story (card : CardDef) (defending : Bool) (choice : Nat) : Option Bo
 #guard [FabCards.SUP.SUP_181_R, FabCards.SUP.SUP_182_Y, FabCards.SUP.SUP_183_B].all fun card =>
   [false, true].all fun defending => [0, 1, 2].all fun choice => story card defending choice == some true
 
+private def toBeContinued (selected : Nat) : Option Bool := do
+  let card := FabCards.SUP.SUP_208_B
+  let alreadyDamaged := (applyDamageWithPrevention (board card) payer .physical 2).1
+  let (s, first) ← placeInHand alreadyDamaged payer card
+  let one ← runActions s (⟨.player payer, .playCard first⟩ :: passBoth)
+  let (s, second) ← placeInHand one payer card
+  let two ← runActions s (⟨.player payer, .playCard second⟩ :: passBoth)
+  let effects := (activeDamageReplacements two payer .arcane).filter fun effect =>
+    effect.action == .firstDamagePrevent 1
+  let chosen ← effects[selected]?
+  let frame ← damagePreventionFrame? two payer .arcane 1
+  let (choice, _) ← (advance 64 { two with pending := frame :: two.pending } []).toOption
+  let used ← runActions choice [⟨.player payer, .pickReplacement (some chosen.id)⟩]
+  let (spent, _) := applyDamageWithPrevention used payer .physical 1
+  let (unshielded, _) := applyDamageWithPrevention spent payer .arcane 2
+  let (nextTurn, _) ← microStep { unshielded with pending := [.endTurnCleanup payer] }
+  return card.wfBool && effects.length == 2 && used.lifeOf payer == 18 &&
+    used.firstDamagePreventionsThisTurn == [chosen.source] &&
+    spent.lifeOf payer == 18 && spent.firstDamagePreventionsThisTurn.length == 2 &&
+    unshielded.lifeOf payer == 16 && nextTurn.firstDamagePreventionsThisTurn.isEmpty &&
+    (activeDamageReplacements nextTurn payer).countP (·.action == .firstDamagePrevent 1) == 2
+
+#guard [0, 1].all fun selected => toBeContinued selected == some true
+
 end FabTest.SuspenseSimulations

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **778 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **777 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -586,7 +586,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_176_B` | SUP176 | Turn Heads | `todo` |
 | `SUP_177_B` | SUP177 | Who Blinks First? | `todo` |
 | `SUP_207_B` | SUP207 | The Suspense is Killing Me | `todo` |
-| `SUP_208_B` | SUP208 | To Be Continued... | `todo` |
 | `SUP_209_B` | SUP209 | What Happens Next? | `todo` |
 | `SUP_215_R` | SUP215 | Cutting Retort | `todo` |
 | `SUP_216_B` | SUP216 | Overcrowded | `todo` |
