@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,118 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,108 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -355,20 +355,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_117_B` | MST117 | Bonds of Memory | `todo` |
 | `MST_130` | MST130 | Cosmo, Scroll of Ancestral Tapestry | `todo` |
 | `MST_131_R` | MST131 | 10,000 Year Reunion | `todo` |
-| `MST_132_B` | MST132 | Rage Specter | `todo` |
 | `MST_133_Y` | MST133 | Restless Coalescence | `todo` |
 | `MST_134_R` | MST134 | Astral Etchings | `todo` |
 | `MST_135_Y` | MST135 | Astral Etchings | `todo` |
 | `MST_136_B` | MST136 | Astral Etchings | `todo` |
-| `MST_137_R` | MST137 | Essence of Ancestry: Body | `todo` |
-| `MST_138_Y` | MST138 | Essence of Ancestry: Soul | `todo` |
-| `MST_139_B` | MST139 | Essence of Ancestry: Mind | `todo` |
-| `MST_140_R` | MST140 | Haunting Specter | `todo` |
-| `MST_141_Y` | MST141 | Haunting Specter | `todo` |
-| `MST_142_B` | MST142 | Haunting Specter | `todo` |
-| `MST_152_R` | MST152 | Spectral Manifestations | `todo` |
-| `MST_153_Y` | MST153 | Spectral Manifestations | `todo` |
-| `MST_154_B` | MST154 | Spectral Manifestations | `todo` |
 | `MST_155_R` | MST155 | Vengeful Apparition | `todo` |
 | `MST_156_Y` | MST156 | Vengeful Apparition | `todo` |
 | `MST_157_B` | MST157 | Vengeful Apparition | `todo` |

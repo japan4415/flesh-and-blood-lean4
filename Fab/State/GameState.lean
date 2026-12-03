@@ -1261,6 +1261,9 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
       | .static_ none .self_ (.wardWithCounter kind present absent) =>
         let amount := if obj.counterCount kind > 0 then present else absent
         if inArsenal then none else some (fun _ => (.obj source, .grantKeyword (.ward amount)))
+      | .static_ none .self_ (.wardByTurn own other) =>
+        if inArsenal then none else some (fun player =>
+          (.obj source, .grantKeyword (.ward (if s.active == some player then own else other))))
       | .static_ (some .sourceAttacking) (.matchingDefenders filter) (.addDefense (.const delta)) =>
         if !inArsenal && defending && (s.zone .combatChain).contains source &&
             s.combat.any (fun chain => chain.links.any (·.attack == some source)) then

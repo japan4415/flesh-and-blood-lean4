@@ -204,7 +204,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .transform (.chooseTokens _ _ _) | .copyFirstDestroyedDiseasesThisTurn => true
   | .transform (.selectedToken _ _ _ _) => false
   | .transform (.invocation _ target) | .transform (.targetedToken _ _ target _) => target.wfBool numSlots env
-  | .createToken p _ _ _
+  | .createToken p _ _ _ _
   | .attackHitReward (.createToken p _)
   | .attackHitReward (.gainLife p)
   | .attackHitReward (.destroyEquipmentWithDefenseCounter p) => p.wfBool numSlots
@@ -213,7 +213,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .attackHitReward .banishTopDeck => true
   | .createCard p _ count _ => p.wfBool numSlots && count.wfBool numSlots env hasX
   | .createDistinctTokenCopies source target _ => source.wfBool numSlots && target.wfBool numSlots
-  | .finishTokenEntry _ _ _ _ _ => false
+  | .finishTokenEntry _ _ _ _ _ _ => false
   | .declareCardCrank _ | .putCrankPermanent _ _ _ _ => false
   | .acquireBanishedItem _ => true
   | .flickerAura _ _ selected => selected.isNone
@@ -303,7 +303,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .shieldDamageFromChosenSource p amount _ selected => p.wfBool numSlots && 0 < amount && selected.isNone
   | .preventDamageOnce p n _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .preventDamageAtMost p maximum => p.wfBool numSlots && decide (0 < maximum)
-  | .preventAllDamageOnce p | .loseLifeForActionPlays p _ => p.wfBool numSlots
+  | .preventAllDamageOnce p _ | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots
   | .closeCombatChain => true
   | .reactionPhantasm _ => false
@@ -438,7 +438,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
       (match cond with | none => true | some c => c.wfBool slots) &&
       body.wfBool slots env hasX
   | .modifyMatchingDefendersDefense _ _ | .modifyMatchingDefendersPower _ _ | .modifyOpposingCombatPower _ _
-  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _
+  | .modifyControlledAttackDefenders _ _ _ | .wardByCounter _ | .wardByPitchCount _ _ | .wardWithCounter _ _ _ | .wardByTurn _ _
   | .nextPlayedCardBasePower _ | .nextPlayedCardPowerFromBase | .loseOwnedKeywordAtEndPhase _
   | .halveBasePowerRoundedUp | .denyAttackKeyword _ | .putOnDeckBottomInsteadOfGraveyard => true
   | .reduceOpposingActionPhaseDraw amount => 0 < amount
