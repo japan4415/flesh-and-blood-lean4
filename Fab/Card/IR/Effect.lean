@@ -1830,6 +1830,8 @@ deriving DecidableEq, Repr
 inductive ContinuousMod where
   /-- Modify the play cost once for each Charge this turn. -/
   | modifyPlayCostPerCharge (amount : Int)
+  /-- Pay one less resource per damage dealt by a Dagger on the current chain. -/
+  | discountByDaggerDamage
   /-- Modify the play cost per counter of this kind on a matching controlled permanent. -/
   | modifyPlayCostPerCounter (filter : CardFilter) (kind : CounterKind) (amount : Int)
   /-- Pitching a matching card gives its pitch value plus this amount in resources. -/

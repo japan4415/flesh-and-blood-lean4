@@ -438,7 +438,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .setBaseIntellect value => value.wfBool numSlots env hasX
   | .modifyCost _ | .addPaymentCost _ | .addOpposingPaymentCost _
   | .modifyPlayCostPerPermanent _ _ | .modifyPlayCostPerChainLink _ _
-  | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _
+  | .modifyPlayCostPerCharge _ | .modifyPlayCostPerCounter _ _ _ | .discountByDaggerDamage
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addAuraTokenCreation _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true

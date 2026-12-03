@@ -931,8 +931,20 @@ def OUT_012_R : CardDef :=
     body := .prim (.banishTopWithPlayPermission .any .untilEndOfNextTurn (.top .defendingHero)) } ]
     with status := .full }
 
+/-- Bleed Out discounts its resource cost by actual Dagger damage on the open chain. -/
+def bleedOut (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ .discountByDaggerDamage]
+
+/-- Bleed Out, red. -/
+def OUT_145_R : CardDef := { bleedOut OUT_145_R_meta with status := .full }
+/-- Bleed Out, yellow. -/
+def OUT_146_Y : CardDef := { bleedOut OUT_146_Y_meta with status := .full }
+/-- Bleed Out, blue. -/
+def OUT_147_B : CardDef := { bleedOut OUT_147_B_meta with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_145_R, OUT_146_Y, OUT_147_B,
   OUT_012_R,
   OUT_179,
   OUT_053_Y,
