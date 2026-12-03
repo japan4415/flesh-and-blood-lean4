@@ -949,8 +949,14 @@ def OUT_182 : CardDef :=
       body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink }]
     with status := .full }
 
+/-- Arakni, Solitary Confinement, gives their first Stealth attack each turn Go Again. -/
+def OUT_003 : CardDef :=
+  { WTR.draftCard OUT_003_meta [.static_ none .self_ (.firstAttackWithKeywordGoAgain .stealth)]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_003,
   OUT_182,
   OUT_145_R, OUT_146_Y, OUT_147_B,
   OUT_012_R,

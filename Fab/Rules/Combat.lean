@@ -216,11 +216,23 @@ def liveAttackEffectApplies (s : GameState) (link : ChainLink) (effect : Continu
     link.attack.any (s.zone .combatChain).contains &&
     (!filter.isWeaponAttack || types.contains .weapon) && cardFaceMatches filter face
 
+/-- Match a live attack to an ordinal in its controller's recorded subtype history. -/
+def attackSubtypeOrdinalApplies (s : GameState) (link : ChainLink) (effect : ContinuousEffect)
+    (ordinal : Nat) (subtypes : List Subtype) : Bool :=
+  let sharesSubtype (actual : List Subtype) := subtypes.any actual.contains
+  let matchesOrdinal := if subtypes.isEmpty then link.turnAttackOrdinal == ordinal
+    else sharesSubtype link.attackLki.subtypes &&
+      link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal)
+  effect.controller == link.attacker && !effect.waitsForNextTurn &&
+    link.attack.any (s.zone .combatChain).contains && matchesOrdinal
+
 /-- Keywords conferred on this link for as long as it matches a live attack effect. -/
 def liveAttackGrantedKeywords (s : GameState) (link : ChainLink) : List KeywordInst :=
   s.activeEffects.filterMap fun effect => match effect.target, effect.op with
     | .liveAttacks filter only, .grantKeyword keyword =>
       if liveAttackEffectApplies s link effect filter only then some keyword else none
+    | .attackSubtypeOrdinal ordinal subtypes, .grantKeyword keyword =>
+      if attackSubtypeOrdinalApplies s link effect ordinal subtypes then some keyword else none
     | _, _ => none
 
 /-- Piercing increases power while at least one equipment is defending (CR 8.3.23). -/
@@ -367,6 +379,26 @@ def firstAttackPhantasmSuppressed (s : GameState) (link : ChainLink) : Bool :=
           link.attackLki.supertypes.contains supertype && !link.priorAttackSupertypes.contains supertype
         | _ => false
 
+/-- Apply a hero's first-keyword-attack ability to an attack that still has that keyword. -/
+def firstKeywordAttackHasGoAgain (s : GameState) (link : ChainLink) : Bool :=
+  link.attack.any (s.zone .combatChain).contains &&
+    s.turnOrder.any fun player =>
+      (s.heroTargetObject? player).any fun hero =>
+        (s.characteristics hero).any (fun current => !current.abilitiesLost) &&
+          (s.objectFace? hero).any fun face =>
+            face.abilities.any fun
+              | .static_ none .self_ (.firstAttackWithKeywordGoAgain keyword controllerOnly) =>
+                (!controllerOnly || player == link.attacker) &&
+                  !link.priorAttackKeywords.any (fun (earlier, recorded) =>
+                    recorded == keyword && (!controllerOnly || earlier == link.attacker)) &&
+                  !linkAttackKeywordDenied s link keyword &&
+                  (link.grantedKeywords.contains keyword ||
+                    (link.attack.bind s.characteristics).any (fun current =>
+                      !current.abilitiesLost && current.keywords.contains keyword) ||
+                    (link.attackSource.bind s.characteristics).any (fun current =>
+                      !current.abilitiesLost && current.keywords.contains keyword))
+              | _ => false
+
 /-- Unconditional printed Go Again remains under a restriction on gaining it. -/
 def linkHasPrintedGoAgain (s : GameState) (link : ChainLink) : Bool :=
   match link.attack.bind s.characteristics with
@@ -395,7 +427,7 @@ def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw :
     objectKeyword || inheritedKeyword || linkBoostConditionalKeyword s link kw || linkPitchConditionalKeyword s link kw ||
     (if kw = .goAgain then
       weaponAttackHasGoAgain s link || linkDefenseConditionalGoAgain s link ||
-        attackSourceGrantsGoAgain s link ||
+        attackSourceGrantsGoAgain s link || firstKeywordAttackHasGoAgain s link ||
         (link.firstWateryGravePlay && grantFirstWateryGraveGoAgain s link.attacker) ||
         (link.conditionalGoAgainAtEntry && live.isNone)
      else false) ||
@@ -503,12 +535,7 @@ def linkContinuousPower (s : GameState) (link : ChainLink) : Int :=
           total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction)) amount
         else total
       | .attackSubtypeOrdinal ordinal subtypes, .addPower amount =>
-        let sharesSubtype := fun actual : List Subtype => subtypes.any actual.contains
-        let matchingOrdinal := if subtypes.isEmpty then link.turnAttackOrdinal == ordinal
-          else sharesSubtype link.attackLki.subtypes &&
-            link.priorAttackSubtypes.any (fun earlier => earlier.countP sharesSubtype + 1 == ordinal)
-        if effect.controller == link.attacker && !effect.waitsForNextTurn &&
-            link.attack.any (s.zone .combatChain).contains && matchingOrdinal then
+        if attackSubtypeOrdinalApplies s link effect ordinal subtypes then
           total + permittedPowerDelta allForbidden amount
         else total
       | .liveAttacks filter only, .addPower amount =>
@@ -1780,6 +1807,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
         if player == attacker then some subtypes else none)
       priorAttackSupertypes := s.attackSupertypesThisTurn.filterMap fun (player, supertype) =>
         if player == attacker then some supertype else none
+      priorAttackKeywords := s.attackKeywordsThisTurn
       declaredX := attackInfo.variableResources.getD 0
       attacker := attacker
       defender := defender
@@ -1829,6 +1857,9 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     attackSubtypesThisTurn := (attacker, lki.subtypes) :: s2.attackSubtypesThisTurn
     attackSupertypesThisTurn := lki.supertypes.foldl (fun history supertype =>
       insertUnique (attacker, supertype) history) s2.attackSupertypesThisTurn
+    attackKeywordsThisTurn := (lki.keywords ++ attackInfo.attackKeywords).foldl (fun history keyword =>
+      if linkAttackKeywordDenied attackState newLink keyword then history
+      else insertUnique (attacker, keyword) history) s2.attackKeywordsThisTurn
     attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
       else s2.attackRecipientsThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then

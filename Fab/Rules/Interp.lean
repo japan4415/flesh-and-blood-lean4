@@ -129,9 +129,11 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
       total + (if link.hitWeaponSubtypes.contains subtype then 1 else 0) +
         (if subtype == .dagger then link.flickedDaggerHits.length else 0)) 0)
   | .weaponAttackHitsThisTurn => s.weaponAttackHitsThisTurn.count ctrl
-  | .defendingCardsOnChain =>
+  | .defendingCardsOnChain opposingOnly =>
     let defenders := ((s.combat.map (·.links)).getD []).flatMap (·.defending)
-    (defenders.eraseDups.filter (s.zone .combatChain).contains).length
+    defenders.eraseDups.countP fun id =>
+      (s.zone .combatChain).contains id &&
+        (!opposingOnly || (s.characteristics id).any (·.controller != ctrl))
   | .allPitchCardsTimes factor =>
     let pitch := (allPlayers s.playerCount).foldl
       (fun total player => total + (s.zone (.player player .pitch)).length) 0
@@ -377,6 +379,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledNamedCardsGe name minimum => decide (minimum ≤ s.controlledNamedCardCount ctrl name)
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
+  | .controlledCardsGe filter minimum =>
+    Int.ofNat minimum ≤ evalNumExpr s ctrl [] (.controlledCardCountPlus .controller [filter] false 0)
   | .controlledGoldGe minimum => decide (minimum ≤ s.controlledGoldCount ctrl)
   | .equippedCountGe filter minimum =>
     decide (minimum ≤ s.countMatchingEquippedCards ctrl filter)
@@ -4232,13 +4236,14 @@ def uniqueLifeExtreme? (s : GameState) (highest : Bool) : Option PlayerId :=
 
 /-- Life-gain restrictions are evaluated with the life totals at the time of the gain. -/
 def lifeGainForbidden (s : GameState) (target : PlayerId) : Bool :=
+  let isLeader := uniqueLifeExtreme? s true == some target
   s.hasActionPhaseEffect target .cantGainLife ||
-    (uniqueLifeExtreme? s true == some target &&
-      ((activationArenaZones s).flatMap s.zone).any fun source =>
-        (s.obj? source).any (fun obj => !obj.faceDown) &&
-        (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
-        (s.objectFace? source).any (fun face =>
-          face.abilities.contains (.static_ none .self_ .preventLifeGainOfLeader)))
+    ((activationArenaZones s).flatMap s.zone).any fun source =>
+      (s.obj? source).any (fun obj => !obj.faceDown) &&
+      (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
+      (s.objectFace? source).any (fun face => face.abilities.any fun
+        | .static_ none .self_ (.preventLifeGain leaderOnly) => !leaderOnly || isLeader
+        | _ => false)
 
 /-- The exact face-up object from the triggering banish, if it still exists in that zone. -/
 def banishedEventCard (s : GameState) (controller : PlayerId) (card : Option ObjId) : List ObjId :=
@@ -6316,15 +6321,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let player := evalPlayerRef s ctrl pref
     let (moved, events) := moveManyObjs s (s.zone (.player player .arsenal)) (.player player .hand) .top false
     (moved, events, [])
-  | .payChannel tag =>
-    let remaining := effectSourceCounterCount s src (.named "flow")
-    let candidates := (s.zone (.player ctrl .pitch)).filter fun id =>
-      (s.objectFace? id).any (fun face => face.supertypes.contains tag)
+  | .payCounterMaintenance rule =>
+    let (counter, origin, destination, filter, bottom) : CounterKind × ZoneKind × ZoneKind × CardFilter × Bool := match rule with
+      | .channel tag => (.named "flow", ZoneKind.pitch, ZoneKind.deck, { supertypes := [tag] : CardFilter }, true)
+      | .graveyard counter filter => (counter, .graveyard, .banished, filter, false)
+    let remaining := effectSourceCounterCount s src counter
+    let sourceZone := Zone.player ctrl origin
+    let candidates := (s.zone sourceZone).filter fun id =>
+      (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
-      { destination := .player ctrl .deck, reveal := false, mayFail := true, shuffleAfter := false,
-        searchesDeck := false, bottomSelection := some (.moveToBottom remaining),
-        destroySourceUnlessBottomed := some (src, remaining) }
-    let frames := if remaining == 0 then []
+      { destination := .player ctrl destination, reveal := false, mayFail := true, shuffleAfter := false,
+        searchesDeck := false, bottomSelection := if bottom then some (.moveToBottom remaining) else none,
+        maintenancePayment := some (src, remaining, sourceZone),
+        banishingPlayer := if destination == .banished then some ctrl else none }
+    let frames : List Frame := if remaining == 0 then []
       else if remaining ≤ candidates.length then
         [.chooseShuffleCards ctrl remaining candidates [] false (some choice)]
       else [.run ctrl src false env [.prim (.destroy .self_)]]
@@ -8181,7 +8191,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | returnArsenalToHand pref =>
     let player := evalPlayerRef s ctrl pref
     exact moveManyObjs_inv (.player player .hand) .top false (s.zone (.player player .arsenal)) hwf hok
-  | payChannel _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | payCounterMaintenance _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -9358,7 +9368,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     let player := evalPlayerRef s ctrl pref
     have h := moveManyObjs_ttr (.player player .hand) .top false (s.zone (.player player .arsenal)) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | payChannel _ => exact ⟨rfl, rfl, id⟩
+  | payCounterMaintenance _ => exact ⟨rfl, rfl, id⟩
   | intimidate pref =>
     unfold execPrim; dsimp only
     split
@@ -10072,7 +10082,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .attackingCards filter controllerOnly, .addPower _ =>
           .attackingCards (if controllerOnly then some ctrl else none) filter
         | .attackOrdinal ordinal, .addPower _ => .attackSubtypeOrdinal ordinal []
-        | .attackSubtypeOrdinal ordinal subtypes, .addPower _ => .attackSubtypeOrdinal ordinal subtypes
+        | .attackSubtypeOrdinal ordinal subtypes, .addPower _
+        | .attackSubtypeOrdinal ordinal subtypes, .grantKeyword _ => .attackSubtypeOrdinal ordinal subtypes
         | .liveAttacks filter only, .addPower _
         | .liveAttacks filter only, .addPowerWithKeyword _ _
         | .liveAttacks filter only, .grantKeyword _ => .liveAttacks filter only

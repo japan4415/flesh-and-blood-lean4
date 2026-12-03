@@ -30,7 +30,7 @@ def ObjRef.wfBool (numSlots : Nat) (env : List VarId) : ObjRef → Bool
 when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
   | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
-  | .defendingCardsOnChain | .allPitchCardsTimes _ | .opposingHeroCount | .controlledGold => true
+  | .defendingCardsOnChain _ | .allPitchCardsTimes _ | .opposingHeroCount | .controlledGold => true
   | .xValue | .xValuePlus _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _
   | .scrapCountTimes _ => true
@@ -262,7 +262,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .loadArrowWithBonus _ => true
   | .destroy o => o.wfBool numSlots env
   | .discardHand p _ | .deckTopToGraveyard p _ _ => p.wfBool numSlots
-  | .payChannel _ => true
+  | .payCounterMaintenance _ => true
   | .addCounterToControlledPermanent _ _ _ _ _ player _ _ => player.wfBool numSlots
   | .galvanize _ | .revealTopAndRecoverSameColorItem => true
   | .finishGalvanize _ _ => false
@@ -467,7 +467,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDamageFromMatching amount _ _ => decide (0 < amount)
   | .addArcaneDamageFromMatching amount => amount.wfBool numSlots env hasX
   | .grantKeyword _ | .suppressPhantasm | .suppressPhantasmOnFirstAttack _ | .suppressPhantasmOnFirstAttackSupertype _ | .goAgainUnlessDefendedByEqualPower
-  | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
+  | .firstAttackWithKeywordGoAgain _ _ | .grantKeywordAboveBasePower _ | .goAgainAtPower _ | .addPowerAtThreshold _ _ | .addPowerAboveBase _
   | .addSupertype _ | .addPowerBelowChainCount _ _
   | .forbidResponsesUnlessDefendedByEqualPower | .prohibitOpposingAnnouncementsOnYourTurn => true
   | .grantTrigger _ cond body targets =>
@@ -488,7 +488,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantGainGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
   | .prohibitAttackActionBasePowerLE _
   | .limitActions _ | .limitNonAttackActionCards _ | .limitEachActionCardKind _ | .cantPitchColor _ => true
-  | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal | .cantPlayFromBanished
+  | .cantDrawCards | .cantGainLife | .preventLifeGain _ | .onlyPlayFromArsenal | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
   | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _

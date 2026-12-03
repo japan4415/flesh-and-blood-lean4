@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **717 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **706 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -41,7 +41,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `UPR_005_R` | UPR005 | Burn Them All | `todo` |
 | `UPR_009_R` | UPR009 | Invoke Azvolai | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |
@@ -91,7 +90,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `OUT_000_Y` | OUT000 | Plague Hive | `todo` |
-| `OUT_003` | OUT003 | Arakni, Solitary Confinement | `todo` |
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
 | `OUT_051_B` | OUT051 | Dishonor | `todo` |
 | `OUT_055_B` | OUT055 | Visit the Floating Dojo | `todo` |
@@ -394,7 +392,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_255_B` | HNT255 | Spur Locked | `todo` |
 | `HNT_257_Y` | HNT257 | War Cry of Themis | `todo` |
 | `HNT_258_Y` | HNT258 | War Cry of Bellona | `todo` |
-| `HNT_261` | HNT261 | Arakni, 5L!p3d 7hRu 7h3 cR4X | `todo` |
 | `ARK_007` | ARK007 | The Hand that Pulls the Strings | `todo` |
 
 ## SEA
@@ -501,7 +498,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `todo` |
 | `SUP_072` | SUP072 | Lyath Goldmane | `todo` |
 | `SUP_168` | SUP168 | Ironfist Revelation | `todo` |
-| `SUP_211` | SUP211 | Helm of Hindsight | `todo` |
 | `SUP_253` | SUP253 | Adaptive Alpha Mold | `todo` |
 | `SUP_259` | SUP259 | Bait | `todo` |
 | `SUP_000_B` | SUP000 | Authority of Ataya | `todo` |
@@ -525,7 +521,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_089_R` | SUP089 | Fight Dirty | `todo` |
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
-| `SUP_096_B` | SUP096 | Arrogant Showboating | `todo` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
@@ -534,7 +529,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_135_R` | SUP135 | Strongest Survive | `todo` |
 | `SUP_136_Y` | SUP136 | Strongest Survive | `todo` |
 | `SUP_137_B` | SUP137 | Strongest Survive | `todo` |
-| `SUP_139_B` | SUP139 | Visit the Boneyard | `todo` |
 | `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |
 | `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
 | `SUP_176_B` | SUP176 | Turn Heads | `todo` |
@@ -546,11 +540,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_219_B` | SUP219 | Beat the Same Drum | `todo` |
 | `SUP_245_B` | SUP245 | Hunter or Hunted? | `todo` |
 | `SUP_251_B` | SUP251 | Beat of the Ironsong | `todo` |
-| `SUP_252_Y` | SUP252 | Blood Follows Blade | `todo` |
 | `SUP_255_B` | SUP255 | Hit the Gas | `todo` |
 | `SUP_257_R` | SUP257 | Mage Hunter Arrow | `todo` |
 | `SUP_258_R` | SUP258 | Take the Bait | `todo` |
-| `SUP_260_R` | SUP260 | Parched Terrain | `todo` |
 | `SUP_263_Y` | SUP263 | Channel the Tranquil Domain | `todo` |
 | `SUP_264_R` | SUP264 | Light Up the Leaves | `todo` |
 | `SUP_266_Y` | SUP266 | Battlefield Beacon | `todo` |
@@ -601,7 +593,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
 | `PEN_316` | PEN316 | Burnished Bunkerplate | `todo` |
-| `PEN_317` | PEN317 | Unyielding Grip | `todo` |
 | `PEN_008_Y` | PEN008 | Rip Off the Top | `todo` |
 | `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
 | `PEN_021_B` | PEN021 | Sense Weakness | `todo` |
@@ -630,7 +621,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_099_B` | PEN099 | Sigil of Silphidae | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
 | `PEN_112_R` | PEN112 | Temporal Wobble | `todo` |
-| `PEN_113_R` | PEN113 | Glyph Power Spell | `todo` |
 | `PEN_121_Y` | PEN121 | Embody Greatness | `todo` |
 | `PEN_127_R` | PEN127 | Lunar Mirage | `todo` |
 | `PEN_141_R` | PEN141 | Lobotomy | `todo` |
@@ -761,7 +751,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_046_B` | MPW046 | Olé | `todo` |
 | `MPW_047_B` | MPW047 | Quicksilver Dance | `todo` |
 | `MPW_052_B` | MPW052 | Shove Off | `todo` |
-| `MPW_063_Y` | MPW063 | Blade Rush | `todo` |
 | `MPW_066_B` | MPW066 | Off Beat | `todo` |
 | `MPW_068_R` | MPW068 | Shatter the Weakpoint | `todo` |
 | `MPW_075_B` | MPW075 | A Moment's Peace | `todo` |

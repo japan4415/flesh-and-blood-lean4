@@ -1083,8 +1083,14 @@ def HNT_051_R : CardDef :=
       { targets := [{ kind := .anyAttack, filter := stealth }], body := .seqL [bonus, mark] }] })
     with status := .full }
 
+/-- This Arakni gives the first Stealth attack of each turn Go Again, regardless of controller. -/
+def HNT_261 : CardDef :=
+  { WTR.draftCard HNT_261_meta [.static_ none .self_ (.firstAttackWithKeywordGoAgain .stealth false)]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_261,
   HNT_051_R,
   HNT_013_B,
   HNT_075_R,

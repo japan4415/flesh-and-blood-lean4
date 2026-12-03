@@ -259,6 +259,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attacksThisTurn : s1.attacksThisTurn = s2.attacksThisTurn
   /-- Attacks already made with each supertype are public history. -/
   attackSupertypesThisTurn : s1.attackSupertypesThisTurn = s2.attackSupertypesThisTurn
+  /-- Keywords observed on declared public attacks are public history. -/
+  attackKeywordsThisTurn : s1.attackKeywordsThisTurn = s2.attackKeywordsThisTurn
   /-- Same public names in the turn's ordered attack history. -/
   attackNamesThisTurn : s1.attackNamesThisTurn = s2.attackNamesThisTurn
   /-- The same players have attacked with weapons this turn. -/
@@ -997,8 +999,8 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
     simp only [linkPitchConditionalKeyword, h.activeAttackPrintedAbilities_eq, hpower]
   have hchars : s1.characteristics = s2.characteristics := funext h.characteristics_eq
   have hlive : liveAttackGrantedKeywords s1 link = liveAttackGrantedKeywords s2 link := by
-    simp only [liveAttackGrantedKeywords, liveAttackEffectApplies, h.activeEffects, hchars,
-      h.visibleZones .combatChain rfl] <;> rfl
+    simp only [liveAttackGrantedKeywords, liveAttackEffectApplies, attackSubtypeOrdinalApplies,
+      h.activeEffects, hchars, h.visibleZones .combatChain rfl] <;> rfl
   have hfirst : firstAttackPhantasmSuppressed s1 link = firstAttackPhantasmSuppressed s2 link := by
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun source => (h.cardDef_face source).2
     simp only [firstAttackPhantasmSuppressed, h.arenaContents_eq, GameState.obj?, h.objects, hchars, hfaces]
@@ -1922,7 +1924,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
-      attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl,
+      attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       cannonActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
@@ -2037,7 +2039,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
-      attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl,
+      attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl, attackKeywordsThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       cannonActivatedThisTurn := rfl, stoleGoldThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
