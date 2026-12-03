@@ -306,6 +306,7 @@ import FabTest.DamageEventOrdinal
 import FabTest.PenBanishAndDiscard
 import FabTest.RosettaPaidCardHistory
 import FabTest.GraveyardConcealment
+import FabTest.CombinedEquipmentCosts
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

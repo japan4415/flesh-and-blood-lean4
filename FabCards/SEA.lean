@@ -693,8 +693,16 @@ def SEA_147_B : CardDef :=
     body := .destroyDeckTop (.ownerOfSlot 0) { color := some .yellow }
       (.prim (.createToken .controller DYN.DYN_243.id 1)) }) with status := .full }
 
+/-- The Bandana discards and destroys itself before putting a blue card on the bottom. -/
+def SEA_179 : CardDef :=
+  { WTR.draftCard SEA_179_meta [
+    .activated .action false {} [{ cost := .discardChoice .any 1 }, { cost := .destroySelf }] none true {
+      body := .prim (.putGraveyardCardOnDeck .controller { color := some .blue } true false) } ]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_179,
   SEA_133_B, SEA_146_B, SEA_147_B,
   SEA_088_Y,
   SEA_021_B,

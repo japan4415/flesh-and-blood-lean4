@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,030 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,024 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -374,7 +374,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `ROS_085_R` | ROS085 | Electromagnetic Somersault | `todo` |
 | `ROS_086_Y` | ROS086 | Electromagnetic Somersault | `todo` |
 | `ROS_087_B` | ROS087 | Electromagnetic Somersault | `todo` |
-| `ROS_115` | ROS115 | Bloodtorn Bodice | `todo` |
 | `ROS_118_B` | ROS118 | Machinations of Dominion | `todo` |
 | `ROS_163` | ROS163 | Aether Bindings of the Third Age | `todo` |
 | `ROS_173_R` | ROS173 | Glyph Overlay | `todo` |
@@ -495,7 +494,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_123` | SEA123 | Scurv, Stowaway | `todo` |
 | `SEA_124` | SEA124 | Sticky Fingers | `todo` |
 | `SEA_125` | SEA125 | Gold-Baited Hook | `todo` |
-| `SEA_179` | SEA179 | Bandana of the Blue Beyond | `todo` |
 | `SEA_184` | SEA184 | Light Fingers | `todo` |
 | `SEA_247` | SEA247 | Treasure Island | `todo` |
 | `SEA_255` | SEA255 | Burn Bare | `todo` |
@@ -818,15 +816,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_080` | PEN080 | Concealed Pathogen | `todo` |
 | `PEN_081` | PEN081 | Concealed Sedative | `todo` |
 | `PEN_082` | PEN082 | Bolt'n Boots | `todo` |
-| `PEN_094` | PEN094 | Runebleed Robe | `todo` |
 | `PEN_095` | PEN095 | Beckoning Haunt | `todo` |
 | `PEN_109` | PEN109 | Gloves of Erasure | `todo` |
 | `PEN_122` | PEN122 | Touch of Reality | `todo` |
 | `PEN_136` | PEN136 | Graven Gaslight | `todo` |
 | `PEN_151` | PEN151 | Bone Puppetry | `todo` |
-| `PEN_152` | PEN152 | Carrion Crown | `todo` |
 | `PEN_153` | PEN153 | Mournful Casket | `todo` |
-| `PEN_154` | PEN154 | Reach Beyond the Grave | `todo` |
 | `PEN_155` | PEN155 | Scuttle Toes | `todo` |
 | `PEN_167` | PEN167 | Gloves of Azure Waves | `todo` |
 | `PEN_168` | PEN168 | Trench of Watery Depths | `todo` |
@@ -1087,7 +1082,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_053` | IAR053 | Malice, Domina of the Dead | `todo` |
 | `IAR_054` | IAR054 | Malice | `todo` |
 | `IAR_055` | IAR055 | Vox Necropolis | `todo` |
-| `IAR_056` | IAR056 | Appalling Bearers | `todo` |
 | `IAR_091` | IAR091 | Danse Macabre | `todo` |
 | `IAR_106` | IAR106 | Viserai, the Forsaken | `todo` |
 | `IAR_107` | IAR107 | Viserai, Between Worlds | `todo` |

@@ -1062,8 +1062,15 @@ def IAR_247_Y : CardDef :=
 def IAR_258_Y : CardDef :=
   { DTD.soulEntryBlessing IAR_258_Y_meta (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
 
+/-- Appalling Bearers sacrifices the equipment and a Zombie card to prevent damage. -/
+def IAR_056 : CardDef :=
+  { WTR.draftCard IAR_056_meta [
+    .activated .instant false {} [{ cost := .discardChoice { subtypes := [.zombie] } 1 }, { cost := .destroySelf }]
+      none false { body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) } ] with status := .full }
+
 /-- Usurp the Shadow Throne cards with native effects. -/
 def overrides : List CardDef := [
+  IAR_056,
   IAR_258_Y,
   IAR_108, IAR_247_Y,
   IAR_009_Y, IAR_010_Y, IAR_035_B,

@@ -4774,7 +4774,10 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let bottomHand := extra == [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }]
     let banishOther := extra == [{ cost := .banishHandCardFaceDown }]
     let discardOther := extra == [{ cost := .discardChoice .any 1 }]
-    let discardHandCost := match extra with
+    let destroySelf : ExtraCostSpec := { cost := .destroySelf }
+    let sacrificesSource := extra.contains destroySelf
+    let otherCosts := extra.erase destroySelf
+    let discardHandCost := match otherCosts with
       | [{ cost := .discardChoice filter (n + 1), optional := false, cond := none }] =>
         if !discardOther && n + 1 ≤ countMatchingInZone s p .hand filter then some (filter, n + 1) else none
       | _ => none
@@ -4788,7 +4791,6 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     let sourceAttacks := s.combat.any (fun chain => chain.links.any (·.attack == some source))
     let canReserveHand := handDestination.isNone || (!(s.zone (.player p .hand)).isEmpty &&
       (!bottomHand || speed == .action || (origin == .combatChain && sourceAttacks)))
-    let destroy := bottomHand || extra == [{ cost := .destroySelf }]
     let usesSubcardCost := extra == [{ cost := .destroySubcard }]
     let subcard := if usesSubcardCost && origin.isArena then
       target.filter (activationSubcardChoices s source).contains else none
@@ -4818,10 +4820,14 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
         (target.bind (declaredAttackController? s)).filter fun opponent =>
           opponent != p && (cureCandidates s p .opposing).any (fun (_, chars) => chars.controller == opponent)
       else none
-    let destroyPermanents := match extra with
+    let destroyPermanents := match otherCosts with
       | [{ cost := .destroyPermanent filter (n + 1), optional := false, cond := none }] =>
-        if n + 1 ≤ (permanentDestructionChoices s p filter).length then some (filter, n + 1) else none
+        let candidates := (permanentDestructionChoices s p filter).filter fun id =>
+          !sacrificesSource || id != source
+        if n + 1 ≤ candidates.length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
+    let destroy := bottomHand || extra == [destroySelf] ||
+      (sacrificesSource && (discardHandCost.isSome || destroyPermanents.isSome))
     if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled source chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
@@ -5207,7 +5213,9 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | none => Frame.playPayCost p layerId false none plan.cost
       | some (filter, count) =>
         let controller := plan.payment.cureController.getD p
-        .choosePermanentCost p layerId false none plan.cost count (permanentDestructionChoices s controller filter) []
+        let candidates := (permanentDestructionChoices s controller filter).filter fun id =>
+          !plan.payment.destroySource || id != source
+        .choosePermanentCost p layerId false none plan.cost count candidates []
   let additionalTargets := match plan.body with
     | .prim (.flickDagger _ (.seated target) _) => [Event.targetedHero layerId target]
     | _ => []
