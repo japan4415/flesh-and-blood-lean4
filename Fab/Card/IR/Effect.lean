@@ -438,6 +438,8 @@ inductive ExtraCost where
   | tapSource
   /-- Tap the activating player's hero to pay for this ability (CR 8.5.55). -/
   | tapHero
+  /-- Tap or untap one chosen matching permanent the activating player controls (CR 8.5.55-56). -/
+  | setPermanentTapped (filter : CardFilter) (tapped : Bool)
   /-- Discard the source from its owner's hand (CR 1.7.4b, 3.10). -/
   | discardSelf
   /-- Banish the source from its owner's hand, face-up. -/

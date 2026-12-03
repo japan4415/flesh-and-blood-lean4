@@ -672,17 +672,17 @@ private theorem payActivationSource_turn_tournament_result {s paid : GameState}
   unfold payActivationSource at h
   split at h
   · exact payActivationSourceCosts_turn_tournament_result h
-  · rename_i player id _
-    obtain ⟨tapped, ht, h⟩ := Option.bind_eq_some_iff.mp h
-    unfold payTapCost at ht
+  · rename_i player id tapped _
+    obtain ⟨changed, ht, h⟩ := Option.bind_eq_some_iff.mp h
+    unfold payActivationTapCost at ht
     split at ht
     · cases ht
       obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
       obtain ⟨hTurn, hTournament, hResult⟩ := payActivationSourceCosts_turn_tournament_result hs
-      have hTap : (tapObject s id).turn = s.turn ∧ (tapObject s id).tournament = s.tournament ∧
-          (tapObject s id).result = s.result := by
-        unfold tapObject updateSingleObject
+      let updated := updateSingleObject s id fun object => { object with tapped }
+      have hTap : updated.turn = s.turn ∧ updated.tournament = s.tournament ∧ updated.result = s.result := by
+        unfold updated updateSingleObject
         split <;> exact ⟨rfl, rfl, rfl⟩
       exact ⟨hTurn.trans hTap.1, hTournament.trans hTap.2.1, hResult.trans hTap.2.2⟩
     · cases ht

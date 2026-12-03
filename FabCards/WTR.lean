@@ -34,6 +34,12 @@ def preventionRewardCard (base : CardDef) (amount : Nat) (token : CardId) : Card
 def draftVanilla (base : CardDef) : CardDef :=
   { base with status := .drafted }
 
+/-- Choose on resolution whether this attack gains power or Go Again. -/
+def powerOrGoAgain (amount : Int) : Effect :=
+  .chooseOne (EffectList.ofList [
+    .grant .self_ (.addPower (.const amount)) .thisChainLink,
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ])
+
 /-- Condition that the hero currently controls a token with any supplied name. -/
 def controlsNamedToken (names : List String) : Condition :=
   .controlledPermanentCountGe { types := [.token], nameIn := names } 1

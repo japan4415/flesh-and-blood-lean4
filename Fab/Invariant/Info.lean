@@ -1266,6 +1266,14 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hobj : s1.obj? = s2.obj? := funext (fun id => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun id => (h.cardDef_face id).2)
     simp only [permanentDestructionChoices, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+  have htaps (tapped : Bool) :
+      canPayActivationTapCost s1 p tapped = canPayActivationTapCost s2 p tapped := by
+    funext object
+    simp only [canPayActivationTapCost, canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects,
+      GameState.untapForbidden, h.activeEffects, h.characteristics_eq]
+  have htappedChoices (filter : CardFilter) (tapped : Bool) :
+      activationPermanentTapChoices s1 p filter tapped = activationPermanentTapChoices s2 p filter tapped := by
+    simp only [activationPermanentTapChoices, hdestruction, htaps]
   have hchain := h.visibleZones .combatChain rfl
   have hstack := h.visibleZones .stack rfl
   have hobjects : s1.obj? = s2.obj? := funext fun id => by simp [GameState.obj?, h.objects]
@@ -1452,9 +1460,6 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
       simp only [paymentResourceSurcharge, installedPaymentSurcharge, h.installedArenaContents_eq,
         hobj, hface, h.characteristics_eq, h.activeEffects, h.arenaContents_eq]
     have hhero : s1.zone (.player p .hero) = s2.zone (.player p .hero) := h.visibleZones _ rfl
-    have htaps : canPayTapCost s1 p = canPayTapCost s2 p := by
-      funext object
-      simp only [canPayTapCost, h.arenaContents_eq, GameState.obj?, h.objects]
     have htokens (token : CardId) :
         tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
       simp only [tokenCreationCount, h.activeEffects, h.cards, hheroZones, hobjects, hfaces,
@@ -1470,13 +1475,13 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     simp only [hresolution, hflick, hcanPitch, hcondition, hcost, hpayment, hturn, hsurcharge, hdestruction, hgraveTarget,
       h.combatResponseRestricted, canActivateDefenseReaction, h.combat, hdiscardCount,
       h.visibleZones (.player p .soul) rfl,
-      hhero, htaps, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
+      hhero, htaps, htappedChoices, hattackOwner, hcures, htokens, hcrank, h.cards, hsubcards, hprepared,
       GameState.equipmentActivationsDisabled, GameState.hasObjectRestriction, h.activeEffects] <;> rfl
   have hgraveFilter : matchesActivationGraveyardTarget s1 p = matchesActivationGraveyardTarget s2 p :=
     funext fun spec => funext (hgraveTarget spec)
   unfold availableActivations
   simp only [hz, hsources, hoptions, hplan, htargets, ha, hgrave, hgraveFilter, hh, hheroTargets,
-    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards]
+    hbanished, hchain, h.combat, h.attacksAboveBasePower, funext hcanFlick, hsubcards, htappedChoices]
 
 /-- Candidate defenders depend only on the defender’s visible zones and permissions. -/
 private theorem HiddenEquiv.defendCandidateIds_eq {p : PlayerId} {s1 s2 : GameState}
