@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **756 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **751 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -462,7 +462,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `BDD_001` | BDD001 | Bravo, Flattering Showman | `todo` |
 | `MPG_000` | MPG000 | Jarl Vetreiði | `todo` |
-| `MPG_004` | MPG004 | Testament of Valahai | `todo` |
 | `MPG_009` | MPG009 | Hoarding of Denial | `todo` |
 | `MPG_113` | MPG113 | Base of the Mountain | `todo` |
 | `SMP_001` | SMP001 | Bolfar, Bear Hands | `todo` |
@@ -502,15 +501,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_015_Y` | MPG015 | Clash of Bravado | `todo` |
 | `MPG_016_B` | MPG016 | Headbutt | `todo` |
 | `MPG_017_R` | MPG017 | Pec Perfect | `todo` |
-| `MPG_018_R` | MPG018 | Put 'Em In Their Place | `todo` |
-| `MPG_020_B` | MPG020 | Leave a Dent | `todo` |
 | `MPG_022_B` | MPG022 | Daily Grind | `todo` |
 | `MPG_023_B` | MPG023 | Seismic Shelter | `todo` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
-| `MPG_027_R` | MPG027 | Disenchantment of the Old Ones | `todo` |
 | `MPG_028_R` | MPG028 | Smelting of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
-| `MPG_030_Y` | MPG030 | Annexation of Grandeur | `todo` |
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
 | `MPG_032_R` | MPG032 | Fault Line | `todo` |
 | `MPG_034_R` | MPG034 | Renounce Grandeur | `todo` |
