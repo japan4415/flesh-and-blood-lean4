@@ -1479,6 +1479,16 @@ def visibleControlledPermanentCount (s : GameState) (p : PlayerId) (filter : Car
     exclude != some id && (s.obj? id).any (fun obj => !obj.faceDown && obj.controller == p) &&
       (s.objectFace? id).any (cardFaceMatches filter)
 
+/-- Count named, face-up cards currently controlled on the stack or in the arena. -/
+def controlledNamedCardCount (s : GameState) (p : PlayerId) (name : String) : Nat :=
+  let sources := (((activationArenaZones s).flatMap s.zone) ++ s.zone .stack).eraseDups
+  sources.countP fun id =>
+    match s.obj? id, s.objectFace? id with
+    | some obj, some face =>
+      let live := evalCharacteristics s.activeEffects obj face id
+      obj.kind.isCard && !obj.faceDown && live.controller == p && live.allNames.contains name
+    | _, _ => false
+
 /-- Supertypes granted to this exact attack by an effect tracking its play or activation. -/
 def attackScopedSupertypes (s : GameState) (attack : ObjId) : List Supertype :=
   s.activeEffects.filterMap fun effect =>
@@ -1697,6 +1707,9 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
       decide (minimum ≤ s.controlledChainLinkCount base.controller supertype)
   | .precedingAttackHit =>
     (s.combat.bind (·.prevLinkOf? id)).any (·.hit)
+  | .controlledNamedCardsGe name minimum =>
+    ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
+      decide (minimum ≤ s.controlledNamedCardCount base.controller name)
   | .controlledPermanentCountGe filter count =>
     decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
       ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
@@ -1928,6 +1941,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (Condition.banishedSixPowerThisTurn, EffectOp.grantKeyword keyword)
     | .static_ (some .banishedSixPowerThisTurn) .self_ (.addPower (.const amount)) =>
       some (Condition.banishedSixPowerThisTurn, EffectOp.addPower amount)
+    | .static_ (some condition@(.controlledNamedCardsGe _ _)) .self_ (.grantKeyword keyword)
+    | .static_ (some condition@(.chainLinkAtLeast _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.controlledNamedCardsGe _ _)) .self_ (.addPower (.const amount))
     | .static_ (some condition@(.chainLinkAtLeast _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
     | .static_ (some .lessGoldThanOpponent) .self_ (.addPower (.const amount)) =>

@@ -38,7 +38,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
   | .handCount p | .controlledEquipment p | .equippedCount p _ => p.wfBool numSlots
   | .chainHits | .attackHitsOnChain | .weaponHitsOnChain _ | .weaponAttackHitsThisTurn
   | .chainBoostCount | .turnBoostCount | .pitchedMatchingCountThisTurn _
-  | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ => true
+  | .chainLinksWithSupertype _ | .otherMatchingChainCards _ | .controlledCardsNamed _ _ => true
   | .allGraveyardsCountPlus _ _ => true
   | .subtractBanishedWithKeyword _ _ => true
   | .halfRoundDown v | .subtractBound _ v | .sourceArcaneDamageSince v => env.contains v
@@ -298,7 +298,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim â†’ Boo
   | .choosePermanentCounterRemoval p _ _ _ _ | .shuffleHandThenDrawFewer p _ => p.wfBool numSlots
   | .preventNextDamage p n _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .shieldDamageFromChosenSource p amount _ selected => p.wfBool numSlots && 0 < amount && selected.isNone
-  | .preventDamageOnce p n _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
+  | .preventDamageOnce p n _ _ _ => p.wfBool numSlots && n.wfBool numSlots env hasX
   | .preventDamageAtMost p maximum => p.wfBool numSlots && decide (0 < maximum)
   | .preventAllDamageOnce p | .loseLifeForActionPlays p _ => p.wfBool numSlots
   | .tokenForAbilityActivations p _ => p.wfBool numSlots

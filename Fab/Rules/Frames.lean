@@ -581,6 +581,8 @@ def combatCardTargetCandidates (s : GameState) : TargetKind → Option (List Obj
   | .attackingOrDefendingCard => some (((s.combat.map (·.links)).getD []).flatMap
       (fun link => link.attackingCard?.toList ++ link.defending) |>.filter (s.zone .combatChain).contains)
   | .stackCard => some (s.zone .stack)
+  | .anyAura => some ((((activationArenaZones s).flatMap s.zone) ++ s.zone .stack).filter fun id =>
+      matchesPublicCombatCard s { subtypes := [.aura] } id (includeTokens := true))
   | .cardDefendingAttack filter => some ((s.combat.map (·.links)).getD [] |>.flatMap fun link =>
     if (link.attackSource.or link.attack).any (fun id =>
         matchesPublicCombatCard s filter id (includeTokens := true)) then
@@ -593,7 +595,7 @@ def isPublicCardTarget : TargetKind → Bool
   | .combatCard | .attackingOrDefendingCard | .stackCard | .cardDefendingAttack _ | .attackOnChainOrQueue | .anyEquipment
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
-  | .permanent _ | .anyPermanent | .equipmentItemOrWeapon => true
+  | .permanent _ | .anyPermanent | .anyAura | .equipmentItemOrWeapon => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -623,7 +625,8 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
   else if let .permanent holder := spec.kind then
     some (permanentDestructionChoices s (evalPlayerRef s p holder) spec.filter)
   else if let some candidates := combatCardTargetCandidates s spec.kind then
-    some (candidates.filter (fun id => matchesPublicCombatCard s spec.filter id (spec.kind == .stackCard)) |>.eraseDups)
+    let includeTokens := spec.kind == .stackCard || spec.kind == .anyAura
+    some ((candidates.filter fun id => matchesPublicCombatCard s spec.filter id includeTokens).eraseDups)
   else
     cardPlayLivingChoices s p card modeIdx
 
@@ -4271,7 +4274,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
           subtypes.all chars.subtypes.contains &&
           cardFaceMatches spec.filter { face with
             types := chars.types, subtypes := chars.subtypes, keywords := chars.keywords,
-            supertypes := chars.supertypes, cost := chars.baseCost }
+            supertypes := chars.supertypes, cost := chars.baseCost, power := chars.basePower }
       | _, _ => false
   match spec.kind with
   | .activeAttackingCard => matchingActiveAttackingCard? s spec.filter == some id

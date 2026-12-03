@@ -973,9 +973,33 @@ def UPR_201_Y : CardDef := { strategicPlanning UPR_201_Y_meta 1 with status := .
 /-- Strategic Planning, blue. -/
 def UPR_202_B : CardDef := { strategicPlanning UPR_202_B_meta 0 with status := .full }
 
+/-- Phoenix Form's three thresholds follow the live Phoenix Flame cards its player controls. -/
+def UPR_048_R : CardDef :=
+  let controls := Condition.controlledNamedCardsGe "Phoenix Flame"
+  { WTR.draftCard UPR_048_R_meta [
+    .static_ (some (controls 1)) .self_ (.grantKeyword .goAgain),
+    .static_ (some (controls 2)) .self_ (.addPower (.const 2)),
+    .triggered .onHitHero false none (some (controls 3)) {
+      body := .prim (.draw .controller (.const 3)) } ] with status := .full }
+
+/-- Rise Up has Dominate and live Phoenix Flame power at link four or later. -/
+def UPR_091_R : CardDef :=
+  { WTR.draftCard UPR_091_R_meta [
+    .static_ (some (.chainLinkAtLeast 4)) .self_ (.grantKeyword .dominate),
+    .static_ (some (.chainLinkAtLeast 4)) .self_ (.addPower (.controlledCardsNamed "Phoenix Flame" 2)) ]
+    with status := .full }
+
+/-- Tide Flippers grants Go Again to a public attack action with at most two base power. -/
+def UPR_159 : CardDef :=
+  { WTR.draftCard UPR_159_meta [
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .attackAction, filter := { maxPower := some 2 } }]
+      body := .grant (.obj (.slot 0)) (.grantKeyword .goAgain) .thisChainLink } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,
   UPR_094_R, UPR_136, UPR_183, UPR_191_R, UPR_192_Y, UPR_193_B,
   UPR_200_R, UPR_201_Y, UPR_202_B,

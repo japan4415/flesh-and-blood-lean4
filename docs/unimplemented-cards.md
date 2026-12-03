@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,170 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,161 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -49,12 +49,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_013_R` | UPR013 | Invoke Nekria | `todo` |
 | `UPR_044` | UPR044 | Fai, Rising Rebellion | `todo` |
 | `UPR_045` | UPR045 | Fai | `todo` |
-| `UPR_048_R` | UPR048 | Phoenix Form | `todo` |
 | `UPR_050_R` | UPR050 | Combustion Point | `todo` |
 | `UPR_086_R` | UPR086 | Thaw | `todo` |
 | `UPR_087_R` | UPR087 | Liquefy | `todo` |
 | `UPR_090_R` | UPR090 | Red Hot | `todo` |
-| `UPR_091_R` | UPR091 | Rise Up | `todo` |
 | `UPR_106_R` | UPR106 | Sigil of Permafrost | `todo` |
 | `UPR_107_Y` | UPR107 | Sigil of Permafrost | `todo` |
 | `UPR_108_B` | UPR108 | Sigil of Permafrost | `todo` |
@@ -67,7 +65,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `UPR_153_R` | UPR153 | Frightmare | `todo` |
 | `UPR_154_B` | UPR154 | Semblance | `todo` |
 | `UPR_158` | UPR158 | Tiger Stripe Shuko | `todo` |
-| `UPR_159` | UPR159 | Tide Flippers | `todo` |
 | `UPR_160_R` | UPR160 | Double Strike | `todo` |
 | `UPR_161_R` | UPR161 | Take the Tempo | `todo` |
 | `UPR_166` | UPR166 | Alluvion Constellas | `todo` |
@@ -179,15 +176,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_079_Y` | DTD079 | United We Stand | `todo` |
 | `DTD_080_Y` | DTD080 | Lumina Lance | `todo` |
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
-| `DTD_088_R` | DTD088 | Cleansing Light | `todo` |
-| `DTD_089_Y` | DTD089 | Cleansing Light | `todo` |
-| `DTD_090_B` | DTD090 | Cleansing Light | `todo` |
 | `DTD_094_R` | DTD094 | Defender of Daybreak | `todo` |
 | `DTD_095_Y` | DTD095 | Defender of Daybreak | `todo` |
 | `DTD_096_B` | DTD096 | Defender of Daybreak | `todo` |
-| `DTD_100_R` | DTD100 | Break of Dawn | `todo` |
-| `DTD_101_Y` | DTD101 | Break of Dawn | `todo` |
-| `DTD_102_B` | DTD102 | Break of Dawn | `todo` |
 | `DTD_105` | DTD105 | Hell Hammer | `todo` |
 | `DTD_106` | DTD106 | Spoiled Skull | `todo` |
 | `DTD_107_B` | DTD107 | Diabolic Offering | `todo` |
