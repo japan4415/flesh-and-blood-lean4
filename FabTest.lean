@@ -339,6 +339,7 @@ import FabTest.IceAfflictions
 import FabTest.ArcaneCardEffects
 import FabTest.EquipmentClashEffects
 import FabTest.FrozenAndEquipmentDestruction
+import FabTest.EquippedCountersAndFrozenAlly
 import FabTest.LightningAttackAndArcaneEffects
 import FabTest.SeismicSurgeHistory
 public import FabTest.CogRewardSimulations

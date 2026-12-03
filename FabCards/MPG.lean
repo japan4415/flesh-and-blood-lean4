@@ -210,9 +210,16 @@ def MPG_116 : CardDef := { sunkwater MPG_116_meta with status := .full }
 /-- Sunkwater Scalers. -/
 def MPG_117 : CardDef := { sunkwater MPG_117_meta with status := .full }
 
+/-- Visit Anvilheim repairs one equipped Guardian off-hand using its paid X. -/
+def MPG_021_B : CardDef := { WTR.draftCard MPG_021_B_meta [] (some {
+  body := .prim (.choosePermanentCounterRemoval .controller .minusOneDefense
+    { supertypes := [.class_ .guardian], types := [.equipment], subtypes := [.offHand] }
+    none false .xValue true) }) with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_021_B,
   MPG_047_Y, MPG_048_Y, MPG_049_Y, MPG_050_Y, MPG_051_Y,
   MPG_035_R, MPG_036_Y, MPG_037_B, MPG_109_R, MPG_110_Y, MPG_111_B,
   MPG_114, MPG_115, MPG_116, MPG_117, MPG_128_B,

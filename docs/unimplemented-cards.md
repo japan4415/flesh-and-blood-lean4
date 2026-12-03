@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **825 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **823 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -535,7 +535,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_017_R` | MPG017 | Pec Perfect | `todo` |
 | `MPG_018_R` | MPG018 | Put 'Em In Their Place | `todo` |
 | `MPG_020_B` | MPG020 | Leave a Dent | `todo` |
-| `MPG_021_B` | MPG021 | Visit Anvilheim | `todo` |
 | `MPG_022_B` | MPG022 | Daily Grind | `todo` |
 | `MPG_023_B` | MPG023 | Seismic Shelter | `todo` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
@@ -673,7 +672,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_192` | PEN192 | Embraforged Gauntlet | `todo` |
 | `PEN_215` | PEN215 | Crown of Everbloom | `todo` |
 | `PEN_227` | PEN227 | Crown of Frozen Thoughts | `todo` |
-| `PEN_228` | PEN228 | Shattering Grasp | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |

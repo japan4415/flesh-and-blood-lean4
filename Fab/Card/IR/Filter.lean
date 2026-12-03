@@ -269,6 +269,8 @@ inductive TargetKind where
   | cardInZone (p : PlayerRef) (z : ZoneRef)
   /-- A public living card in the arena, with an optional opposing-controller restriction (CR 1.8.5). -/
   | livingCard (opposingOnly : Bool := false)
+  /-- A face-up living Ally that is currently frozen. -/
+  | frozenAlly
 deriving DecidableEq, Repr
 
 /-- Specification of a single target slot declared when playing or activating (CR 5.1.2c). -/

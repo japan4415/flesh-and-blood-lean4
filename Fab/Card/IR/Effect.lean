@@ -1407,9 +1407,10 @@ inductive Prim where
   | chooseSteamCounterRemoval (p : PlayerRef)
   /-- Clear a target's steam counters and deal 2 generic damage to its controller if at least two are removed. -/
   | removeSteamCountersAndDamage (target : ObjRef)
-  /-- The effect controller may remove one counter from a permanent controlled by this player. -/
+  /-- Choose a matching permanent and remove the specified number of counters from it. -/
   | choosePermanentCounterRemoval (player : PlayerRef) (kind : CounterKind)
       (filter : CardFilter := .any) (maximumBaseDefense : Option Int := none) (optional : Bool := true)
+      (count : NumExpr := .const 1) (equippedOnly : Bool := false)
   /-- Create a prevention shield for player `p` preventing the next `n` damage during `dur` (Bone Head Barrier). -/
   | preventNextDamage (p : PlayerRef) (n : NumExpr) (dur : Duration)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
@@ -2220,8 +2221,10 @@ where
     if index == slot then some (.shieldDamageFromChosenSource (.seated hero) amount life selected) else none
   | .shuffleHandThenDrawFewer (.ownerOfSlot index) reduction =>
     if index == slot then some (.shuffleHandThenDrawFewer (.seated hero) reduction) else none
-  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind filter maximum optional =>
-    if index == slot then some (.choosePermanentCounterRemoval (.seated hero) kind filter maximum optional) else none
+  | .choosePermanentCounterRemoval (.ownerOfSlot index) kind filter maximum optional count equippedOnly =>
+    if index == slot then
+      some (.choosePermanentCounterRemoval (.seated hero) kind filter maximum optional count equippedOnly)
+    else none
   | .revealHand (.ownerOfSlot index) =>
     if index == slot then some (.revealHand (.seated hero)) else none
   | .revealHandThenMove (.ownerOfSlot index) filter destination =>
