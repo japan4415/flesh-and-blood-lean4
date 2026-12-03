@@ -658,6 +658,7 @@ import FabTest.TremorshieldSabatons
 import FabTest.ImperialSealOfCommand
 import FabTest.Brainstorm
 import FabTest.PhantasmDestruction
+import FabTest.RoilingFissure
 
 /-!
 # FabTest

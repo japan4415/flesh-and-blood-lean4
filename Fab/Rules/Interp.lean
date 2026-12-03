@@ -1351,6 +1351,7 @@ def cardDestructionChoices (s : GameState) (p : PlayerId) : CardDestruction → 
     else []
   | .allyAtCost _ _ | .frozenArsenalOrPermanent | .weakenEquipment _ _ _ | .banDestroyedAuraNames _ | .destroyAuraOfHeroClass _ _
   | .eachHeroChooses _ | .eachHeroDestroys .. | .chooseHeroes .. | .collectPermanents .. => []
+  | .repeatAuraDestruction _ _ => []
 
 /-- The source can change its visibility only while it is the same graveyard object (CR 8.3.41). -/
 def wateryGraveObject (s : GameState) (owner : PlayerId) (source : ObjId) : List ObjId :=
@@ -7144,6 +7145,18 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let done := Effect.prim (.destroyItemsForDamage pref chosen true)
       let options := remaining.map fun id => Effect.prim (.destroyItemsForDamage pref (chosen ++ [id]))
       (s, [], [.chooseModal ctrl src false env (done :: options)])
+  | .destroyCards player (.repeatAuraDestruction limit repeatCost) =>
+    let maximum := clampNonNeg (evalNumExpr s ctrl env limit (some src))
+    let aura : CardFilter := { subtypes := [.aura], maxCost := some maximum }
+    let available := (allPlayers s.playerCount).flatMap (fun owner => permanentDestructionChoices s owner aura)
+    let again := Effect.prim (.destroyCards player (.repeatAuraDestruction limit repeatCost))
+    let payToRepeat := Effect.destroyPermanentChoice player repeatCost true again .nop
+    let choices := available.map (fun id => Effect.seqL [.prim (.destroy (.declared id)), payToRepeat])
+    let frames := match choices with
+      | [] => [.run ctrl src false env [payToRepeat]]
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices]
+    (s, [], frames)
   | .destroyCards pref .frozenArsenalOrPermanent =>
     let target := evalPlayerRef s ctrl pref
     let frozen := s.frozenArsenalCards target ++ (permanentDestructionChoices s target .any).filter s.isFrozen
@@ -9528,7 +9541,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | destroyCards pref selection =>
     cases selection with
-    | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
+    | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
+    | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _ =>
       exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with
@@ -10839,7 +10853,8 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       have h := destroyManyObjs_ttr (cardDestructionChoices s (evalPlayerRef s ctrl pref) choice) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     cases selection with
-    | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _ | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ =>
+    | frozenArsenalOrPermanent | weakenEquipment _ _ _ | eachHeroChooses _ | eachHeroDestroys _ _
+    | chooseHeroes _ _ _ | collectPermanents _ _ _ _ _ _ | repeatAuraDestruction _ _ =>
       exact ⟨rfl, rfl, id⟩
     | destroyAuraOfHeroClass class_ selected =>
       cases selected with

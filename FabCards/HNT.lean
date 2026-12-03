@@ -720,6 +720,14 @@ def HNT_247 : CardDef :=
   { WTR.draftCard HNT_247_meta [
       .activated .instant false {} [{ cost := .destroySelf }] none false { body } ] with status := .full }
 
+/-- Roiling Fissure can spend Seismic Surges to repeat its destruction of an Aura with cost up to X. -/
+def HNT_248_B : CardDef :=
+  let base := { HNT_248_B_meta with
+    front := { HNT_248_B_meta.front with cost := some { actionPoints := 1, resources := 1 } } }
+  let surge : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  let body : Effect := .prim (.destroyCards .controller (.repeatAuraDestruction .xValue surge))
+  { WTR.draftCard base [] (some { body }) with status := .full }
+
 /-- Misfire Dampener prevents one or two arcane damage based on actual Boost plays this turn. -/
 def HNT_250 : CardDef :=
   let shield (amount : Int) := Effect.prim (.preventNextDamage .controller (.const amount) .thisTurn (some .arcane))
@@ -1340,7 +1348,7 @@ def overrides : List CardDef := [
   HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
   HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
-  HNT_058_R, HNT_101_R, HNT_228_R, HNT_247, HNT_252, HNT_253_Y, HNT_254_R]
+  HNT_058_R, HNT_101_R, HNT_228_R, HNT_247, HNT_248_B, HNT_252, HNT_253_Y, HNT_254_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=
