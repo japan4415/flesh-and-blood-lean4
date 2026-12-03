@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **615 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **613 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -380,7 +380,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_201_R` | SEA201 | Jack Be Nimble | `todo` |
 | `SEA_202_R` | SEA202 | Jack Be Quick | `todo` |
 | `SEA_209_B` | SEA209 | Clap 'Em in Irons | `todo` |
-| `SEA_211_B` | SEA211 | Tit for Tat | `todo` |
 | `SEA_251_B` | SEA251 | Surface Shaking | `todo` |
 | `SEA_252_R` | SEA252 | Preach Modesty | `todo` |
 | `SEA_253_R` | SEA253 | Escalate Bloodshed | `todo` |
@@ -622,7 +621,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_059_R` | OMN059 | Mercurial Skies | `todo` |
 | `OMN_060_Y` | OMN060 | Mercurial Skies | `todo` |
 | `OMN_061_B` | OMN061 | Mercurial Skies | `todo` |
-| `OMN_135_R` | OMN135 | Nucleus Aetherbolt | `todo` |
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
 | `OMN_193_R` | OMN193 | Chromatic Refinement | `todo` |

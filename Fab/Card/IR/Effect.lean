@@ -1159,6 +1159,8 @@ deriving DecidableEq, Repr
 inductive ArcaneDamageInstruction where
   /-- The controller's hero deals the amount to the declared hero. -/
   | fromHero (target : PlayerRef) (amount : Nat)
+  /-- The controller's hero deals the amount to a declared living card. -/
+  | fromHeroToLiving (target : ObjRef) (amount : Nat)
   /-- Deal the amount to each declared hero. -/
   | pair (first second : PlayerRef) (amount : Nat)
   /-- Deal the amount to every opposing hero, optionally including the controller. -/

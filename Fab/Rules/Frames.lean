@@ -598,6 +598,15 @@ def livingTargetChoices (s : GameState) (p : PlayerId) (spec : TargetSpec) : Lis
       | _, _ => false
   | _ => []
 
+/-- Two independently declared, required living targets, in printed order. -/
+def pairedLivingTargetSpecs (targets : List TargetSpec) : Option (TargetSpec × TargetSpec) := do
+  let [first, second] := targets | none
+  let .livingCard _ := first.kind | none
+  let .livingCard _ := second.kind | none
+  if first.minCount == 1 && second.minCount == 1 && first.maxCount == some 1 && second.maxCount == some 1 then
+    some (first, second)
+  else none
+
 /-- Public living cards satisfying a declared play-time target (CR 5.1.4a). -/
 def cardPlayLivingChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
@@ -664,7 +673,12 @@ def isPublicCardTarget : TargetKind → Bool
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
 def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
     (modeIdx : Option Nat) : Option (List ObjId) := do
-  let spec ← match cardPlayTargets card modeIdx with
+  let targets := cardPlayTargets card modeIdx
+  if let some (first, second) := pairedLivingTargetSpecs targets then
+    let later := livingTargetChoices s p second
+    return (livingTargetChoices s p first).filter fun id =>
+      later.any (fun other => !second.distinctFromEarlier || other != id)
+  let spec ← match targets with
     | [spec] => some spec
     | [spec@{ kind := .anyEquipment, .. }, { kind := .hero, .. }] => some spec
     | _ => none
@@ -1526,42 +1540,51 @@ def layerMetaWithAttackTarget (s : GameState) (p : PlayerId) (layerId : ObjId)
 
 mutual
 
-/-- Bind a living target, or suppress the instructions that require it when the target is absent. -/
-def bindLivingCardTarget (target : Option ObjId) (hero : Option PlayerId) : Effect → Option Effect
-  | .prim (.dealDamageToLiving kind (.slot 0) amount preventable) =>
+/-- Bind the declared living targets, suppressing each instruction with an invalid target. -/
+def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : Effect → Option Effect
+  | .prim (.dealDamageToLiving kind (.slot index) amount preventable) =>
+    let (target, hero) := targets[index]?.getD (none, none)
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
       | none => (target.map fun id => Effect.prim (.dealDamageToLiving kind (.declared id) amount preventable)).getD .nop)
   | .prim (.destroyCards player (.allyAtCost (.slot 0) token)) =>
+    let (target, hero) := targets[0]?.getD (none, none)
     some (if hero.isSome then .nop else
       (target.map fun id => Effect.prim (.destroyCards player (.allyAtCost (.declared id) token))).getD .nop)
   | .prim (.destroyFrozenAlly (.slot 0)) =>
+    let (target, hero) := targets[0]?.getD (none, none)
     some (if hero.isSome then .nop else
       (target.map fun id => Effect.prim (.destroyFrozenAlly (.declared id))).getD .nop)
-  | .prim (.tapCards (.selected (.slot 0) tapped)) =>
+  | .prim (.tapCards (.selected (.slot index) tapped)) =>
+    let target := targets[index]?.bind Prod.fst
     some ((target.map fun id => Effect.prim (.tapCards (.selected (.declared id) tapped))).getD .nop)
-  | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
-    match hero with
-    | none => bindLivingCardTarget target none no
+  | .prim (.arcaneDamageToMany (.fromHeroToLiving (.slot index) amount)) =>
+    let (target, hero) := targets[index]?.getD (none, none)
+    some (match hero with
+      | some player => .prim (.arcaneDamageToMany (.fromHero (.seated player) amount))
+      | none => (target.map fun id => Effect.prim (.arcaneDamageToMany (.fromHeroToLiving (.declared id) amount))).getD .nop)
+  | .ifThen (.heroInGame (.ownerOfSlot index)) yes no =>
+    match targets[index]?.bind Prod.snd with
+    | none => bindLivingCardTargets targets no
     | some player =>
       some (.ifThen (.heroInGame (.seated player))
-        ((yes.bindHeroTarget player).getD yes) ((no.bindHeroTarget player).getD no))
+        ((yes.bindHeroTarget player index).getD yes) ((no.bindHeroTarget player index).getD no))
   | .ifThen condition yes no => do
-    let granted ← bindLivingCardTarget target hero yes
-    let otherwise ← bindLivingCardTarget target hero no
+    let granted ← bindLivingCardTargets targets yes
+    let otherwise ← bindLivingCardTargets targets no
     return .ifThen condition granted otherwise
   | .may yes no => do
-    let granted ← bindLivingCardTarget target hero yes
-    let otherwise ← bindLivingCardTarget target hero no
+    let granted ← bindLivingCardTargets targets yes
+    let otherwise ← bindLivingCardTargets targets no
     return .may granted otherwise
   | .mayTapPermanent filter reward =>
-    (bindLivingCardTarget target hero reward).map (.mayTapPermanent filter)
+    (bindLivingCardTargets targets reward).map (.mayTapPermanent filter)
   | .banishChosen player zone optional classify yes no eligible => do
-    let ifBanished ← bindLivingCardTarget target hero yes
-    let otherwise ← bindLivingCardTarget target hero no
+    let ifBanished ← bindLivingCardTargets targets yes
+    let otherwise ← bindLivingCardTargets targets no
     return .banishChosen player zone optional classify ifBanished otherwise eligible
-  | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
-  | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
+  | .seq effects => (bindLivingCardTargetsInList targets effects).map .seq
+  | .bindNumber slot value body => (bindLivingCardTargets targets body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
   | .prim (.removeCounter .self_ kind amount) => some (.prim (.removeCounter .self_ kind amount))
   | .prim (.banishCardToPlay .self_ duration rebanish) =>
@@ -1580,15 +1603,19 @@ def bindLivingCardTarget (target : Option ObjId) (hero : Option PlayerId) : Effe
   | .nop => some .nop
   | _ => none
 
-/-- Bind the same target throughout the supported sequence. -/
-def bindLivingCardTargetList (target : Option ObjId) (hero : Option PlayerId) : EffectList → Option EffectList
+/-- Bind the declared targets throughout the supported sequence. -/
+def bindLivingCardTargetsInList (targets : List (Option ObjId × Option PlayerId)) : EffectList → Option EffectList
   | .nil => some .nil
   | .cons head tail => do
-    let first ← bindLivingCardTarget target hero head
-    let rest ← bindLivingCardTargetList target hero tail
+    let first ← bindLivingCardTargets targets head
+    let rest ← bindLivingCardTargetsInList targets tail
     return .cons first rest
 
 end
+
+/-- Bind a single living target for earlier play and trigger callers. -/
+def bindLivingCardTarget (target : Option ObjId) (hero : Option PlayerId) : Effect → Option Effect :=
+  bindLivingCardTargets [(target, hero)]
 
 mutual
 
@@ -1645,6 +1672,13 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
     if melded && targets.isEmpty then effect
     else if info.weaponTarget.any (fun id => !(cardWeaponTargetChoices s info.controller card).any (·.contains id)) then
       .nop
+    else if let some (first, second) := pairedLivingTargetSpecs targets then
+      let binding (spec : TargetSpec) (index : Nat) :=
+        let allowed := livingTargetChoices s info.controller spec
+        let target := info.playLivingTargets[index]?.filter allowed.contains
+        let hero := target.bind fun id => s.turnOrder.find? (fun player => s.isHeroTarget player id)
+        (target, hero)
+      (bindLivingCardTargets [binding first 0, binding second 1] effect).getD .nop
     else if let some target := info.playObjectTarget then
       let valid := (cardPlayObjectChoices s info.controller card info.modeIdx).any (·.contains target)
       let targetsAttack := targets.any (·.kind == .attackOnChainOrQueue)
@@ -6992,11 +7026,17 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           if matchesPublicCombatCard s filter id then { cost with resources := cost.resources - amount }
           else cost
         | none => cost
+      let pair := pairedLivingTargetSpecs targets
       let next := if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
           Frame.choosePlayHero p layerId fromArsenal modeIdx payment
+        else if let some (_, second) := pair.filter (fun _ => info.playLivingTargets.isEmpty) then
+          let later := (livingTargetChoices s p second).filter (fun other => !second.distinctFromEarlier || other != id)
+          .choosePlayObject p layerId fromArsenal modeIdx payment later
         else cardPaymentFrame s p layerId fromArsenal modeIdx payment
+      let selected := if pair.isSome then { info with playLivingTargets := info.playLivingTargets ++ [id] }
+        else { info with playObjectTarget := some id }
       some ({ s with
-        layerMeta := s.layerMeta.insert layerId.n { info with playObjectTarget := some id }
+        layerMeta := s.layerMeta.insert layerId.n selected
         pending := next :: rest }, [event])
     else none
   | .choosePlayObject p _ _ _ _ _ :: rest, .player q, .cancelPlay =>

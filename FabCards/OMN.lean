@@ -1006,6 +1006,15 @@ def OMN_126_B : CardDef := { tapLessonsPast OMN_126_B_meta 2 with status := .ful
 def OMN_134_R : CardDef := { arcaneThenTapHero OMN_134_R_meta 4
   (.grant .self_ (.grantKeyword .goAgain) .thisTurn) with status := .full }
 
+/-- Nucleus Aetherbolt declares both recipients before either damage event. -/
+def OMN_135_R : CardDef := { WTR.draftCard OMN_135_R_meta [] (some {
+  targets := [{ kind := .livingCard }, { kind := .livingCard }]
+  body := .seqL [
+    .prim (.dealDamageToLiving .arcane (.slot 0) (.const 3)),
+    .ifThen .sourceDealtArcaneDamage
+      (.mayTapPermanent { types := [.hero] }
+        (.prim (.arcaneDamageToMany (.fromHeroToLiving (.slot 1) 1)))) .nop ] }) with status := .full }
+
 /-- Turn to Mindfire can create a Ponder once it deals damage. -/
 def OMN_136_R : CardDef := { arcaneThenTapHero OMN_136_R_meta 5
   (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
@@ -1026,7 +1035,7 @@ def OMN_201_B : CardDef := { WTR.draftCard OMN_201_B_meta [
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_243_R, OMN_250,
+  OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

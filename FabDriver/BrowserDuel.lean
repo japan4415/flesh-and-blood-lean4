@@ -125,7 +125,14 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
       | .choosePermanentCost _ layer .. :: _ =>
         (s.layerMeta.get? layer.n).any (·.permanentResourceAlternative.isSome)
       | _ => false
-    (if isAlternativeCost then "handCost" else "objectTarget", some id, "")
+    let stage := match s.pending with
+      | .choosePlayObject _ layer _ mode .. :: _ =>
+        let specs := ((s.cardDefOf? layer).map (cardPlayTargets · mode)).getD []
+        if (pairedLivingTargetSpecs specs).isSome then
+          if (s.layerMeta.get? layer.n).any (fun info => !info.playLivingTargets.isEmpty) then "2つ目" else "1つ目"
+        else ""
+      | _ => ""
+    (if isAlternativeCost then "handCost" else "objectTarget", some id, stage)
   | .pickMay yes =>
     let detail := match s.pending with
       | .chooseOptionalPlayCost _ _ _ _ _ (.permanentsInsteadOfResources _ filter count _) :: _ =>
