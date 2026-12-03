@@ -295,7 +295,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .discardInspectedCard _ _ _ _ | .finishHandReveal _ _ _ => false
   | .putDeclaredGraveyardOnDeckTop _ => true
   | .recoverGraveyardCard _ _ _ cap => cap.all (·.wfBool numSlots env hasX)
-  | .freezeHeroAndEquipment p | .freezeChosenCard p _ _ => p.wfBool numSlots
+  | .freezeHero p _ | .freezeChosenCard p _ _ => p.wfBool numSlots
   | .freezeChosenObject _ => false
   | .chooseHeroToFreeze => true
   | .destroyFrozenArsenal player => player.wfBool numSlots

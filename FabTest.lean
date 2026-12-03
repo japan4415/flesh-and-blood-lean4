@@ -516,6 +516,7 @@ public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
 import FabTest.EquipmentAndTower
+import FabTest.DefendHeroEffects
 import FabTest.GuardianCrushEffects
 import FabTest.DiscardAndBladeEffects
 

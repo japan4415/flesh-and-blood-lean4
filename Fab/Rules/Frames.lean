@@ -3952,6 +3952,26 @@ def graveyardStartOfTurnTriggers (s : GameState) (p : PlayerId) : List (PendingT
         trigger == .onStartOfTurnInGraveyard && cond.all (evalCondition s p source false)
     else []
 
+mutual
+
+/-- Capture the attacking hero for a defense effect that can resolve after its link disappears. -/
+def Effect.bindAttackingHero (p : PlayerId) : Effect → Effect
+  | .prim (.draw .attackingHero count) => .prim (.draw (.seated p) count)
+  | .prim (.inspectAndDiscardFromHand .attackingHero filter draw) =>
+    .prim (.inspectAndDiscardFromHand (.seated p) filter draw)
+  | .prim (.freezeHero .attackingHero scope) => .prim (.freezeHero (.seated p) scope)
+  | .destroyPermanentChoice chooser filter optional yes no (some .attackingHero) =>
+    .destroyPermanentChoice chooser filter optional yes no (some (.seated p))
+  | .seq effects => .seq (effects.bindAttackingHero p)
+  | effect => effect
+
+/-- Capture the attacker throughout a sequence of defense effects. -/
+def EffectList.bindAttackingHero (p : PlayerId) : EffectList → EffectList
+  | .nil => .nil
+  | .cons first rest => .cons (first.bindAttackingHero p) (rest.bindAttackingHero p)
+
+end
+
 /-- Collect a card's abilities after it becomes a defender on the active link (CR 7.0.5a). -/
 def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
     (fromArsenal : Bool := false) (together : List ObjId := []) : List (PendingTrigger × Bool) :=
@@ -4021,7 +4041,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.createToken (.seated attack.attacker) token count counters) }, once)
       | .prim (.banishNamedDeckTop .attackingHero token name), some attack =>
         ({ trigger with effect := .prim (.banishNamedDeckTop (.seated attack.attacker) token name) }, once)
-      | _, _ => (trigger, once)
+      | _, some attack => ({ trigger with effect := trigger.effect.bindAttackingHero attack.attacker }, once)
+      | _, none => (trigger, once)
 
 /-- Bind the equipment being sacrificed independently of the attack dealing damage (CR 8.5.3a). -/
 def controlledAttackDefenseTriggers (s : GameState) (link : ChainLink) (attack source : ObjId)

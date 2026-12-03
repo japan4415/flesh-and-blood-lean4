@@ -4190,7 +4190,8 @@ def heroEffectOrder (s : GameState) (controller : PlayerId) (includeController :
     decide (0 < s.lifeOf player) && (includeController || player != controller)
 
 /-- Freeze the chosen objects independently through the start of the controller's next turn. -/
-def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : List ObjId) : GameState :=
+def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : List ObjId)
+    (expiresOn : Option PlayerId := none) : GameState :=
   let effects : List ContinuousEffect := objects.zipIdx.map fun (id, index) =>
     let timestamp := s.nextTimestamp + index
     { id := timestamp
@@ -4199,6 +4200,7 @@ def freezeObjects (s : GameState) (ctrl : PlayerId) (source : ObjId) (objects : 
       target := .obj id
       op := .freeze
       duration := .untilStartOfNextTurn
+      turnStartExpiry := expiresOn
       timestamp := ⟨timestamp⟩ }
   { s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }
 
@@ -6348,7 +6350,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       shuffleAfter := false, searchesDeck := false,
       keywordOnHandMove := keywordOnRecovery.map (src, ·) }
     (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
-  | .freezeHeroAndEquipment target =>
+  | .freezeHero target .heroUntilOwnTurn =>
+    let player := evalPlayerRef s ctrl target
+    (freezeObjects s ctrl src (s.heroTargetObject? player).toList (some player), [], [])
+  | .freezeHero target .heroAndEquipment =>
     let player := evalPlayerRef s ctrl target
     let permanents := (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .permanent)
     let candidates := s.equippedCardIds player ++ permanents ++ s.zone .combatChain
@@ -7939,7 +7944,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact discardManyObjs_inv ctrl _ hwf hok
   | banishDiscardedThenRevealForDraw discarded _ =>
     exact banishManyObjs_inv ctrl false ((s.zone (.player ctrl .graveyard)).filter (· == discarded)) hwf hok
-  | freezeHeroAndEquipment _ | freezeChosenObject _ =>
+  | freezeHero _ scope =>
+    cases scope <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
+      List.Perm.refl _, rfl, rfl⟩
+  | freezeChosenObject _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl,
       List.Perm.refl _, rfl, rfl⟩
   | revealTopAttackForPlay limit =>
@@ -9337,7 +9345,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | putBanishedCardOnDeckTop _ _
   | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
-  | freezeHeroAndEquipment _ | freezeChosenObject _ | chooseHeroToFreeze
+  | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
   | putDeclaredGraveyardOnDeckTop _
@@ -9346,6 +9354,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | createDistinctTokenCopies _ _ _ | taxOpposingPaymentsThisTurn _ | taxCardPlaysThisTurn _
   | taxNextDefendingHeroPlay _ _ | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨rfl, rfl, id⟩
+  | freezeHero _ scope => cases scope <;> exact ⟨rfl, rfl, id⟩
   | discountCardPlaysOnLink _ _ _ =>
     simp only [execPrim]
     split <;> exact ⟨rfl, rfl, id⟩

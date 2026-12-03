@@ -1076,9 +1076,23 @@ def PEN_286_Y : CardDef :=
       .static_ (some .lessLifeThanEachOpponent) .self_ (.addPowerPerControlledPermanent suspense 1) ]
     with status := .full }
 
+/-- Crown of Frozen Thoughts freezes the attacking hero until their next turn starts. -/
+def PEN_227 : CardDef :=
+  { WTR.draftCard PEN_227_meta [.triggered .onDefend false none none {
+      body := .prim (.freezeHero .attackingHero .heroUntilOwnTurn) }]
+    with status := .full }
+
+/-- Two-Faced has the attacker draw before the defender looks at their hand and chooses a discard. -/
+def PEN_299 : CardDef :=
+  { WTR.draftCard PEN_299_meta [.triggered .onDefend false none none {
+      body := .seqL [.prim (.draw .attackingHero (.const 1)),
+        .prim (.inspectAndDiscardFromHand .attackingHero .any)] }]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,
   PEN_234_R, PEN_235_Y, PEN_236_B,
