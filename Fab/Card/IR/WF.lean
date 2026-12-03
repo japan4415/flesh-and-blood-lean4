@@ -193,7 +193,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     p.wfBool numSlots && selected.isNone
   | .destroyCards p _ | .destroyOneArsenal p _ _ | .banishArsenal p | .banishOneArsenal p _
   | .banishedCardEffect (.concealAll p) => p.wfBool numSlots
-  | .chooseArsenalToTurnFaceUp p _ selected _ _ => p.wfBool numSlots && selected.isNone
+  | .chooseArsenalToTurnFaceUp p _ selected _ _ _ => p.wfBool numSlots && selected.isNone
   | .arsenalEffect (.scheduleBanishmentLoad ..) | .arsenalEffect (.loadFromBanishment ..) => false
   | .arsenalEffect (.addAim arrow) => arrow.isNone
   | .arsenalEffect (.banishWithDeckTop owner choice) => owner.wfBool numSlots && choice.isNone

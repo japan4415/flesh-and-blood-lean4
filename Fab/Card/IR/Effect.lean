@@ -1493,7 +1493,7 @@ inductive Prim where
       (tokenOnDestroy : Option CardId := none)
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
   | chooseArsenalToTurnFaceUp (p : PlayerRef) (mayDecline : Bool) (selected : Option ObjId := none)
-      (filter : Option CardFilter := none) (counter : Option CounterKind := none)
+      (filter : Option CardFilter := none) (counter : Option CounterKind := none) (permitInstant : Bool := false)
   /-- Destroy all controlled Runechants, optionally adding one counter per actual destruction to the source. -/
   | destroyControlledRunechants (counter : Option CounterKind := none)
   /-- Put the controller's top deck card face down in an available arsenal zone. -/
@@ -2798,9 +2798,9 @@ where
     if index == slot then some (.destroyOneArsenal (.seated hero) filter reward) else none
   | .banishOneArsenal (.ownerOfSlot index) filter =>
     if index == slot then some (.banishOneArsenal (.seated hero) filter) else none
-  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected filter counter =>
+  | .chooseArsenalToTurnFaceUp (.ownerOfSlot index) mayDecline selected filter counter permitInstant =>
     if index == slot then
-      some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected filter counter)
+      some (.chooseArsenalToTurnFaceUp (.seated hero) mayDecline selected filter counter permitInstant)
     else none
   | .freezeHero (.ownerOfSlot index) scope =>
     if index == slot then some (.freezeHero (.seated hero) scope) else none

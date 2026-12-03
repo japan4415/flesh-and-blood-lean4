@@ -648,6 +648,7 @@ import FabTest.DoubleStrike
 import FabTest.MarkedHeroContracts
 import FabTest.DouseInRuneblood
 import FabTest.Ignite
+import FabTest.ChainReaction
 
 /-!
 # FabTest
