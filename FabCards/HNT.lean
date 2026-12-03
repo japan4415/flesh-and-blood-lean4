@@ -903,8 +903,43 @@ def HNT_163_R : CardDef :=
       .grant (.nextAttack .any) (.addSupertype (.talent .draconic)) .thisTurn,
       .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn ] } ] with status := .full }
 
+/-- Hunted or Hunter punishes the attacking hero for an earlier reaction on this link. -/
+def HNT_052_R : CardDef :=
+  { WTR.draftCard HNT_052_R_meta [.triggered (.onDefendAttack .attackerUsedReaction) false none none {
+    body := .prim (.loseLife .attackingHero (.const 1)) }] with status := .full }
+
+/-- Hunt the Hunter checks for a different red card at the time its attack trigger resolves. -/
+def HNT_161_R : CardDef :=
+  { WTR.draftCard HNT_161_R_meta [.triggered .onAttackHero false none none {
+    body := .ifThen (.playedOtherColorThisTurn .red) markDefender .nop }] with status := .full }
+
+/-- A qualifying defense marks the hero who sourced the attack. -/
+def defendToMark (base : CardDef) (criterion : DefendCriterion) : CardDef :=
+  WTR.draftCard base [.triggered (.onDefendAttack criterion) false none none {
+    body := .prim (.markHero .attackingHero) }]
+
+/-- Smoke Out reacts to a red attack. -/
+def HNT_162_R : CardDef := { defendToMark HNT_162_R_meta (.attackColor .red) with status := .full }
+
+/-- Proclaim Vengeance rewards marking an opposing hero named Arakni. -/
+def HNT_165_R : CardDef :=
+  let target : PlayerRef := .ownerOfSlot 0
+  { WTR.draftCard HNT_165_R_meta [] (some {
+    targets := [{ kind := .opposingHero }]
+    body := .seqL [
+      .prim (.markHero target),
+      .ifThen (.heroRefNamed target "Arakni") (.prim (.gainResource .controller (.const 1))) .nop ] })
+    with status := .full }
+
+/-- Lair of the Spider reacts to an attack with Go Again. -/
+def HNT_191_R : CardDef := { defendToMark HNT_191_R_meta (.attackKeyword .goAgain) with status := .full }
+
+/-- Den of the Spider reacts to an attack with power above its base. -/
+def HNT_214_R : CardDef := { defendToMark HNT_214_R_meta .attackAboveBasePower with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_052_R, HNT_161_R, HNT_162_R, HNT_165_R, HNT_191_R, HNT_214_R,
   HNT_163_R,
   HNT_072_R, HNT_154_R,
   HNT_150_R,

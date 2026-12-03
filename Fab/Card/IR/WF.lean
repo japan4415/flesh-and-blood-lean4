@@ -48,7 +48,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr â
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
 def Condition.wfBool (numSlots : Nat) : Condition â†’ Bool
-  | .heroInGame p => p.wfBool numSlots
+  | .heroInGame p | .heroRefNamed p _ => p.wfBool numSlots
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
