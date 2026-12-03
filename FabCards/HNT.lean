@@ -1230,8 +1230,20 @@ def HNT_056 : CardDef := { WTR.draftCard HNT_056_meta [
   .activated .action true { resources := 1 } [{ cost := .destroySelfOnCombatClose }]
     none true { body := .prim .weaponAttack }] with status := .full }
 
-/-- The Hunted definitions with native effects. -/
+/-- Draw a card for each hit that fulfills the named marked-hero Contract. -/
+def markedHeroContract (base : CardDef) (hero : String) : CardDef :=
+  WTR.draftCard base [.triggered (.onCompleteHitContract (.markedHeroNamed hero)) false none none {
+      body := .prim (.draw .controller (.const 1)) }]
+
+/-- Defang the Dragon rewards each hit against a marked Fang. -/
+def HNT_030_R : CardDef := { markedHeroContract HNT_030_R_meta "Fang" with status := .full }
+
+/-- Extinguish the Flames rewards each hit against a marked Cindra. -/
+def HNT_031_R : CardDef := { markedHeroContract HNT_031_R_meta "Cindra" with status := .full }
+
+/-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  HNT_030_R, HNT_031_R,
   HNT_056,
   HNT_000_B, HNT_144, HNT_145, HNT_146, HNT_147, HNT_148,
   HNT_098, HNT_099, HNT_115, HNT_168,

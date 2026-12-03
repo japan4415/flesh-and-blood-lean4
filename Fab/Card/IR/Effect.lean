@@ -69,6 +69,8 @@ inductive ContractHitFilter where
   | infected
   /-- Require the hit hero to have this supertype. -/
   | hasSupertype (supertype : Supertype)
+  /-- Require the hit hero to be marked and to have this name or moniker. -/
+  | markedHeroNamed (name : String)
 deriving DecidableEq, Repr
 
 /-- One requirement for other cards in the same group of declared defenses (CR 7.0.5e). -/
