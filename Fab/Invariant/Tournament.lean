@@ -616,54 +616,66 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
           cases h
           exact updateSingleObject_turn_tournament_result s payment.source (fun obj => { obj with faceDown := false })
       · split at h
-        · rename_i p _
-          let movedFromHand := payHandSource s p payment.source payment.banishHandSource
-          change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
-            (before := some s),
-            movedFromHand.2)) = some (paid, events) at h
+        · rename_i player _
+          let banished := banishManyObjs s player false [payment.source]
+          change (if banished.2.isEmpty then none else
+            some (queueRuleEventTriggers banished.1 banished.2 (before := some s), banished.2)) =
+              some (paid, events) at h
           split at h
           · cases h
           · cases h
-            have hpaid : movedFromHand.1.turn = s.turn ∧ movedFromHand.1.tournament = s.tournament ∧
-                movedFromHand.1.result = s.result := by
-              let selected := (s.zone (.player p .hand)).filter (· == payment.source)
-              dsimp only [movedFromHand]
-              unfold payHandSource
-              split
-              · exact banishManyObjs_ttr p false selected s
-              · exact discardManyObjs_ttr p selected s
-            have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2 (before := some s)
-            exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
+            have moved := banishManyObjs_ttr player false [payment.source] s
+            have queued := queueRuleEventTriggers_fields banished.1 banished.2 (before := some s)
+            exact ⟨queued.1.trans moved.1, queued.2.1.trans moved.2.1, queued.2.2.trans moved.2.2⟩
         · split at h
+          · rename_i p _
+            let movedFromHand := payHandSource s p payment.source payment.banishHandSource
+            change (if movedFromHand.2.isEmpty then none else some (queueRuleEventTriggers movedFromHand.1 movedFromHand.2
+              (before := some s),
+              movedFromHand.2)) = some (paid, events) at h
+            split at h
+            · cases h
+            · cases h
+              have hpaid : movedFromHand.1.turn = s.turn ∧ movedFromHand.1.tournament = s.tournament ∧
+                  movedFromHand.1.result = s.result := by
+                let selected := (s.zone (.player p .hand)).filter (· == payment.source)
+                dsimp only [movedFromHand]
+                unfold payHandSource
+                split
+                · exact banishManyObjs_ttr p false selected s
+                · exact discardManyObjs_ttr p selected s
+              have queued := queueRuleEventTriggers_fields movedFromHand.1 movedFromHand.2 (before := some s)
+              exact ⟨queued.1.trans hpaid.1, queued.2.1.trans hpaid.2.1, queued.2.2.trans hpaid.2.2⟩
           · split at h
             · split at h
-              · cases h
-                exact ⟨rfl, rfl, rfl⟩
+              · split at h
+                · cases h
+                  exact ⟨rfl, rfl, rfl⟩
+                · rename_i kind n _
+                  cases h
+                  exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
               · rename_i kind n _
-                cases h
-                exact updateSingleObject_turn_tournament_result s payment.source (·.addCounterVal kind n)
-            · rename_i kind n _
-              split at h
-              · cases h
-                let remove := fun obj : Object => obj.removeCounterVal kind n
-                let paid := updateSingleObject s payment.source remove
-                have counted := updateSingleObject_turn_tournament_result s payment.source remove
-                have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s payment.source kind n)
-                exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
-                  queued.2.2.trans counted.2.2⟩
-              · cases h
-          · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-            cases h
-            have fields := moveObj_turn_tournament_result hm
-            let destination := Zone.player payment.owner (if payment.bottomSource then .deck else .graveyard)
-            let destroyed := if !payment.bottomSource && moved.locate spent == some destination then
-              [Event.destroyed payment.source] else []
-            let shown := if (s.obj? payment.source).any (·.faceDown) then
-              (s.cardDefOf? payment.source).toList.map (fun card => Event.madePublic payment.owner payment.source card.id)
-              else []
-            let events := shown ++ ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
-            have queued := queueArenaDepartures_fields s moved events
-            exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
+                split at h
+                · cases h
+                  let remove := fun obj : Object => obj.removeCounterVal kind n
+                  let paid := updateSingleObject s payment.source remove
+                  have counted := updateSingleObject_turn_tournament_result s payment.source remove
+                  have queued := queueRuleEventTriggers_fields paid (counterRemovalEvents s payment.source kind n)
+                  exact ⟨queued.1.trans counted.1, queued.2.1.trans counted.2.1,
+                    queued.2.2.trans counted.2.2⟩
+                · cases h
+            · obtain ⟨⟨moved, spent⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+              cases h
+              have fields := moveObj_turn_tournament_result hm
+              let destination := Zone.player payment.owner (if payment.bottomSource then .deck else .graveyard)
+              let destroyed := if !payment.bottomSource && moved.locate spent == some destination then
+                [Event.destroyed payment.source] else []
+              let shown := if (s.obj? payment.source).any (·.faceDown) then
+                (s.cardDefOf? payment.source).toList.map (fun card => Event.madePublic payment.owner payment.source card.id)
+                else []
+              let events := shown ++ ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
+              have queued := queueArenaDepartures_fields s moved events
+              exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
 
 private theorem payActivationSource_turn_tournament_result {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}

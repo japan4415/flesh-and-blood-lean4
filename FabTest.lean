@@ -517,6 +517,8 @@ public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
+import FabTest.BanishActivationCosts
+import FabTest.DtdSoulRewards
 import FabTest.AuraThresholdsAndRecovery
 import FabTest.EquipmentAndTower
 import FabTest.DefendHeroEffects

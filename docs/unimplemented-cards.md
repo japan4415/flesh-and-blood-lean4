@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **736 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **728 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -137,11 +137,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_047` | DTD047 | Soulbond Resolve | `todo` |
 | `DTD_051_R` | DTD051 | Beckoning Light | `todo` |
 | `DTD_052_R` | DTD052 | Spirit of War | `todo` |
-| `DTD_053_Y` | DTD053 | Prayer of Bellona | `todo` |
-| `DTD_075` | DTD075 | Radiant View | `todo` |
-| `DTD_076` | DTD076 | Radiant Raiment | `todo` |
-| `DTD_077` | DTD077 | Radiant Touch | `todo` |
-| `DTD_078` | DTD078 | Radiant Flow | `todo` |
 | `DTD_079_Y` | DTD079 | United We Stand | `todo` |
 | `DTD_080_Y` | DTD080 | Lumina Lance | `todo` |
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
@@ -153,7 +148,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_133` | DTD133 | Vynnset, Iron Maiden | `todo` |
 | `DTD_134` | DTD134 | Vynnset | `todo` |
 | `DTD_135` | DTD135 | Flail of Agony | `todo` |
-| `DTD_136` | DTD136 | Grimoire of the Haunt | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
 | `DTD_170_B` | DTD170 | Chains of Mephetis | `todo` |
 | `DTD_196_B` | DTD196 | Anthem of Spring | `todo` |
@@ -165,10 +159,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_205` | DTD205 | Decimator Great Axe | `todo` |
 | `DTD_208_Y` | DTD208 | Chorus of Ironsong | `todo` |
 | `DTD_209_B` | DTD209 | Morlock Hill | `todo` |
-| `DTD_210` | DTD210 | Scepter of Pain | `todo` |
 | `DTD_215_Y` | DTD215 | Alluring Inducement | `todo` |
 | `DTD_216` | DTD216 | Reality Refractor | `todo` |
-| `DTD_217` | DTD217 | Diadem of Dreamstate | `todo` |
 | `DTD_219_R` | DTD219 | Lost in Thought | `todo` |
 | `DTD_229_Y` | DTD229 | Hack to Reality | `todo` |
 | `DTD_230_B` | DTD230 | Warmonger's Diplomacy | `todo` |

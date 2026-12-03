@@ -848,7 +848,7 @@ def EVO_074_R : CardDef :=
 /-- Warband of Bellona offers a Charge on the next attack and rewards a yellow card moved by it. -/
 def EVO_247 : CardDef :=
   let charge := Effect.prim (.putHandCardIntoSoul true {
-    drawIf := { color := some .yellow }, countsAsCharge := true })
+    drawIf := some { color := some .yellow }, countsAsCharge := true })
   { WTR.draftCard EVO_247_meta [
       .activated .action false { actionPoints := 1, resources := 2 } [{ cost := .destroySelf }] none true {
         body := .grant (.nextAttack .any) (.grantTrigger .onAttack none charge) .thisTurn }]

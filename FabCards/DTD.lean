@@ -779,6 +779,52 @@ def DTD_095_Y : CardDef := { defenderOfDaybreak DTD_095_Y_meta with status := .f
 /-- Defender of Daybreak, blue. -/
 def DTD_096_B : CardDef := { defenderOfDaybreak DTD_096_B_meta with status := .full }
 
+/-- Radiant equipment can banish itself and one card in its controller's Soul for a prevention shield. -/
+def radiantEquipment (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant false {} [{ cost := .banishSelf }, { cost := .banishCardsFromSoul 1 }]
+    none false { body := .prim (.preventNextDamage .controller (.const 2) .thisTurn) }]
+
+/-- Radiant View. -/
+def DTD_075 : CardDef := { radiantEquipment DTD_075_meta with status := .full }
+
+/-- Radiant Raiment. -/
+def DTD_076 : CardDef := { radiantEquipment DTD_076_meta with status := .full }
+
+/-- Radiant Touch. -/
+def DTD_077 : CardDef := { radiantEquipment DTD_077_meta with status := .full }
+
+/-- Radiant Flow. -/
+def DTD_078 : CardDef := { radiantEquipment DTD_078_meta with status := .full }
+
+/-- Grimoire of the Haunt can banish itself to create Eloquence. -/
+def DTD_136 : CardDef :=
+  { WTR.draftCard DTD_136_meta [.activated .instant false { resources := 1 } [{ cost := .banishSelf }]
+      none false { body := .prim (.createToken .controller DTD_233.id 1) }]
+    with status := .full }
+
+/-- Prayer of Bellona strengthens the next attack and charges after a matching reveal. -/
+def DTD_053_Y : CardDef :=
+  { WTR.draftCard DTD_053_Y_meta [] (some { body := .seqL [
+      .grant (.nextAttack .any) (.addPower (.const 2)) .thisTurn,
+      .prim (.revealDeckTop (.takeMatchThenCharge { color := some .yellow })) ] }) with status := .full }
+
+/-- Scepter of Pain creates a Runechant for each point its activated ability actually deals. -/
+def DTD_210 : CardDef :=
+  let previous : VarId := ⟨0⟩
+  { WTR.draftCard DTD_210_meta [.activated .action true { resources := 2, actionPoints := 1 } [] none false {
+      targets := [{ kind := .livingCard true }]
+      body := .bindNumber previous .sourceArcaneDamage (.seqL [
+        .prim (.dealDamageToLiving .arcane (.slot 0) (.const 1)),
+        .prim (.createTokenAmount .controller ARC.runechantToken.id (.sourceArcaneDamageSince previous)) ]) }]
+    with status := .full }
+
+/-- Diadem of Dreamstate may buy a Ponder on its first qualifying Ward destruction of the turn. -/
+def DTD_217 : CardDef :=
+  let ward : CardFilter := { requiresWard := true, excludeTypes := [.token] }
+  { WTR.draftCard DTD_217_meta [.triggered (.onSelfOrControlledDestroyed ward) true none none {
+      body := .mayPayResources .controller 1 (.prim (.createToken .controller DYN.DYN_244.id 1)) }]
+    with status := .full }
+
 /-- Hold the Line prevents three damage if the attacking hero drew at least two cards this turn. -/
 def DTD_228_B : CardDef :=
   { WTR.draftCard DTD_228_B_meta [] (some {
@@ -788,6 +834,8 @@ def DTD_228_B : CardDef :=
 
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_075, DTD_076, DTD_077, DTD_078, DTD_136,
+  DTD_053_Y, DTD_210, DTD_217,
   DTD_060_R, DTD_061_Y, DTD_062_B,
   DTD_228_B,
   DTD_094_R, DTD_095_Y, DTD_096_B,
