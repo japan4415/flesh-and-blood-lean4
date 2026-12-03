@@ -3263,6 +3263,7 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
       fun trigger condition =>
         (match trigger with
         | .onDealDamage minimum heroOnly => amount >= minimum && (!heroOnly || hero.isSome)
+        | .onFirstDamageToHero => 0 < amount && hero.isSome
         | .onFirstDamageToDefendingHero =>
           0 < amount && hero.any (fun player => link.any (·.defender == player))
         | .onDealDamageToHeroWithTalent talent => amount > 0 && hero.any (s.heroHasTalent · talent)

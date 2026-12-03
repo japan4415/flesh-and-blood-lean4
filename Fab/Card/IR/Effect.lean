@@ -183,6 +183,8 @@ inductive Trigger where
   | onDealDamage (minDmg : Nat) (toHero : Bool)
   /-- The source dealt positive damage to the defending hero of its combat link for the first time. -/
   | onFirstDamageToDefendingHero
+  /-- The first event in which this source deals positive damage to any hero. -/
+  | onFirstDamageToHero
   /-- The source dealt positive damage to a hero with this talent. -/
   | onDealDamageToHeroWithTalent (talent : Talent)
   /-- Observe a damage event to a hero whose equipment count is at most the damage dealt. -/
