@@ -646,6 +646,7 @@ import FabTest.SoulbondResolve
 import FabTest.CombustionPoint
 import FabTest.DoubleStrike
 import FabTest.MarkedHeroContracts
+import FabTest.DouseInRuneblood
 
 /-!
 # FabTest

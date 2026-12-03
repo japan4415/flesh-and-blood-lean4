@@ -1568,6 +1568,7 @@ inductive Prim where
       (destination : CreatedCardDestination)
   /-- Create a number of tokens determined by a value at resolution (CR 8.5.2). -/
   | createTokenAmount (p : PlayerRef) (tokenId : CardId) (n : NumExpr)
+      (goAgainThreshold : Option Nat := none)
   /-- Make one new token choice per iteration, each as a separate creation event. -/
   | chooseTokenRepeatedly (tokens : List CardId) (count : NumExpr)
   /-- Create one token under the defending hero's control per live defender on this link. -/
@@ -1927,6 +1928,7 @@ inductive Prim where
   /-- Commit an already adjusted token batch with the chosen number of Crank payments. -/
   | finishTokenEntry (creator : PlayerId) (token : CardId) (count cranked : Nat)
       (entryCounters : List (CounterKind × Nat) := []) (reward : Option TokenCounterReward := none)
+      (goAgainThreshold : Option Nat := none)
   /-- Record an announced Crank payment for the card currently resolving on the stack. -/
   | declareCardCrank (card : ObjId)
   /-- Complete or ask for Crank before a card is put into the arena by an effect. -/
@@ -2812,8 +2814,8 @@ where
   | .createToken (.ownerOfSlot index) token count counters reward =>
     if index != slot then none else
     some (.createToken (.seated hero) token count counters reward)
-  | .createTokenAmount (.ownerOfSlot index) token amount =>
-    if index == slot then some (.createTokenAmount (.seated hero) token amount) else none
+  | .createTokenAmount (.ownerOfSlot index) token amount goAgainThreshold =>
+    if index == slot then some (.createTokenAmount (.seated hero) token amount goAgainThreshold) else none
   | .chooseTokenToCreate (.ownerOfSlot index) tokens =>
     if index == slot then some (.chooseTokenToCreate (.seated hero) tokens) else none
   | .arcaneDamageToMany (.fromHero (.ownerOfSlot index) amount) =>

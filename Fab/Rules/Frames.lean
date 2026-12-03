@@ -1670,8 +1670,8 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
-  | .prim (.createTokenAmount .controller token amount) =>
-    some (.prim (.createTokenAmount .controller token amount))
+  | .prim (.createTokenAmount .controller token amount goAgainThreshold) =>
+    some (.prim (.createTokenAmount .controller token amount goAgainThreshold))
   | .prim (.preventNextDamage .controller count duration kind token maximum) =>
     some (.prim (.preventNextDamage .controller count duration kind token maximum))
   | .nop => some .nop

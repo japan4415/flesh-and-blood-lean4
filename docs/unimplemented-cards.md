@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **443 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **442 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -275,7 +275,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
 | `HNT_253_Y` | HNT253 | Chain Reaction | `todo` |
-| `HNT_254_R` | HNT254 | Douse in Runeblood | `todo` |
 | `HNT_255_B` | HNT255 | Spur Locked | `todo` |
 | `HNT_257_Y` | HNT257 | War Cry of Themis | `todo` |
 | `HNT_258_Y` | HNT258 | War Cry of Bellona | `todo` |
