@@ -1043,8 +1043,19 @@ def OUT_149_Y : CardDef := { hurl OUT_149_Y_meta with status := .full }
 /-- Hurl, blue. -/
 def OUT_150_B : CardDef := { hurl OUT_150_B_meta with status := .full }
 
+/-- Burdens of the Past watches names in the chosen hero's public graveyard through this turn. -/
+def OUT_187_B : CardDef :=
+  let target := PlayerRef.ownerOfSlot 0
+  let reactions : CardFilter := { types := [.defenseReaction] }
+  { WTR.draftCard OUT_187_B_meta [] (some {
+      targets := [{ kind := .hero }]
+      body := .ifThen (.heroInGame target) (.seqL [
+        .grant (.player target) .cantPlayGraveyardNamedDefenseReaction .thisTurn,
+        .ifThen (.zoneCountGe target .graveyard reactions 10) (.prim (.draw .controller (.const 1))) .nop ]) .nop })
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
+def overrides : List CardDef := [OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

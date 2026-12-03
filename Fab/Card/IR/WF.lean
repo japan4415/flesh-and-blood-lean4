@@ -540,6 +540,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
     decide (0 < amount)
   | .conditionalPower c _ | .conditionalKeyword c _ | .conditionalDefenderDefense c _ _ => c.wfBool numSlots
   | .loseAllAbilities | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations
+  | .cantPlayGraveyardNamedDefenseReaction
   | .extraBowInstantActivation | .extraArsenalWithFaceUpCard => true
   | .extraBowActivations count => decide (0 < count)
   | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantGainAttackActionPower | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks

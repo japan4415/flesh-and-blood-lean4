@@ -972,8 +972,12 @@ private theorem HiddenEquiv.nameRestricted_eq {p : PlayerId} {s1 s2 : GameState}
     s1.isCardNameRestricted id mode forPlay fromHand forPitch announcing =
       s2.isCardNameRestricted id mode forPlay fromHand forPitch announcing := by
   have ho : s1.obj? id = s2.obj? id := by simp [GameState.obj?, h.objects]
+  have hgrave : s1.graveyardSharesCardName = s2.graveyardSharesCardName := by
+    funext player names
+    simp only [GameState.graveyardSharesCardName, GameState.faceUpGraveyardContents,
+      h.visibleZones (.player player .graveyard) rfl, GameState.obj?, h.objects, h.characteristics_eq]
   delta GameState.isCardNameRestricted
-  rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id]
+  rw [h.activeEffects, h.arenaContents_eq, h.characteristics_eq id, ho, h.baseCardDef_eq id, hgrave]
 
 private theorem HiddenEquiv.canTakeAction_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) : s1.canTakeAction p = s2.canTakeAction p := by
