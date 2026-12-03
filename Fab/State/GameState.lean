@@ -253,6 +253,8 @@ structure LayerInfo where
   triggerEquipment : Option (Option PlayerId × ObjId × Option CounterKind) := none
   /-- The exact Dagger this triggered effect declared as a target. -/
   triggerDagger : Option (ObjId × Bool) := none
+  /-- Exact hero object jointly targeted by a triggered Dagger damage effect. -/
+  triggerDaggerHero : Option ObjId := none
   /-- Aura target and controller restriction rechecked when the triggered layer resolves. -/
   triggerAura : Option (Option PlayerId × CardFilter × ObjId) := none
   /-- Declared living object and its opposing-target restriction (CR 1.8.9). -/

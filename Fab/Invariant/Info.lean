@@ -1051,7 +1051,7 @@ private theorem HiddenEquiv.triggerTargetChoices_eq {p : PlayerId} {s1 s2 : Game
   · split
     · rw [hdefender]
     · split
-      · rw [h.arenaContents_eq, h.controlsDagger_eq]
+      · simp only [h.arenaContents_eq, h.controlsDagger_eq, h.turnOrder, h.heroTargetObject_eq]
       · split
         · rw [hfreeze]
         · simp only [haura, h.arenaContents_eq, htarget, h.livingTargetChoices_eq, h.turnOrder, h.heroTargetObject_eq]
