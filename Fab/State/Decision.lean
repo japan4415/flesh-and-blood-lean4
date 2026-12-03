@@ -482,8 +482,8 @@ structure DeckSearchChoice where
   keywordOnHandMove : Option (ObjId × KeywordInst) := none
   /-- Look at the deck or order the viewed cards that remain there. -/
   bottomSelection : Option DeckBottomSelection := none
-  /-- Source destroyed if this selection does not move the full number of pitch cards to deck bottom. -/
-  destroySourceUnlessBottomed : Option (ObjId × Nat) := none
+  /-- Destroy the source unless this many cards move from the specified zone to the destination. -/
+  maintenancePayment : Option (ObjId × Nat × Zone) := none
   /-- The exact number of cards chosen in top-to-bottom order to put on top of the deck. -/
   topSelection : Option Nat := none
   /-- Keep the selected deck prefix in place and reorder it after selection. -/
@@ -545,6 +545,8 @@ def shuffleSelectionCanConfirm (selected : List ObjId) (search : Option DeckSear
       selected.isEmpty || (selected.length == 3 && plan.canComplete selected [])
     else if let some reveal := choice.revealHandChoice then
       (choice.mayFail && selected.isEmpty) || selected.length == reveal.count
+    else if let some (_, count, _) := choice.maintenancePayment then
+      selected.length == count || (choice.mayFail && selected.isEmpty)
     else if let some count := choice.topSelection then
       selected.length == count
     else match choice.bottomSelection with

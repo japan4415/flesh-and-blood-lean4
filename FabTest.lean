@@ -517,9 +517,13 @@ public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
+import FabTest.FirstKeywordAttacks
+import FabTest.PenConditionalCardEffects
+import FabTest.SupGraveyardAndReactions
 import FabTest.FigmentAwakening
 import FabTest.BanishActivationCosts
 import FabTest.DtdSoulRewards
+import FabTest.RedGraveyardMaintenance
 import FabTest.AuraThresholdsAndRecovery
 import FabTest.EquipmentAndTower
 import FabTest.DefendHeroEffects

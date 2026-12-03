@@ -273,6 +273,8 @@ inductive Trigger where
   | onAttackActionHit
   /-- An attack controlled by this object’s controller hits a hero (CR 7.5.3). -/
   | onControlledAttackHitsHero
+  /-- An attack with this subtype from a source the controller controls becomes attacking. -/
+  | onControlledAttackWithSubtype (subtype : Subtype)
   /-- When a controlled attack action card with this supertype hits. -/
   | onAttackActionHitWithSupertype (kind : Supertype)
   /-- A controlled attack action card of this supertype hits a hero. -/
@@ -1106,6 +1108,14 @@ inductive CounterRemovalReward where
   | defenseThisLink (amount : Nat)
 deriving DecidableEq, Repr
 
+/-- How a source is kept in play for each maintenance counter on it. -/
+inductive CounterMaintenance where
+  /-- Put one matching pitch card on the bottom of the controller's deck per flow counter. -/
+  | channel (supertype : Supertype)
+  /-- Banish one matching card from the controller's graveyard per counter. -/
+  | graveyard (counter : CounterKind) (filter : CardFilter)
+deriving DecidableEq, Repr
+
 /-- Who is frozen and whose next turn ends the freeze. -/
 inductive HeroFreezeScope where
   /-- Freeze the hero and their equipment until the effect controller's next turn. -/
@@ -1210,8 +1220,8 @@ inductive Prim where
   | banishOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
   /-- Return every card in the affected player's arsenal to their hand (CR 8.5.15). -/
   | returnArsenalToHand (p : PlayerRef)
-  /-- Keep the source by putting one matching pitch card on deck bottom per flow counter. -/
-  | payChannel (supertype : Supertype)
+  /-- Pay the maintenance cost for all existing counters or destroy the source. -/
+  | payCounterMaintenance (maintenance : CounterMaintenance)
   /-- Inspect or modify cards already in the banished zone. -/
   | banishedCardEffect (instruction : BanishedCardEffect)
   /-- Turn the exact source object of Watery Grave face-down if still in its owner's graveyard. -/
@@ -1660,6 +1670,9 @@ abbrev freezeHeroAndEquipment (p : PlayerRef) : Prim := .freezeHero p .heroAndEq
 abbrev banishUntilPowerOrDefeat (minimum : Int) : Prim :=
   .banishedCardEffect (.untilPowerOrDefeat minimum)
 
+/-- Keep a Channel aura by paying one matching pitch card per flow counter. -/
+abbrev payChannel (supertype : Supertype) : Prim := .payCounterMaintenance (.channel supertype)
+
 /-- Choose a matching card from your graveyard that can be played as an instant after banishment. -/
 abbrev banishGraveyardToPlayAsInstant (filter : CardFilter) : Prim :=
   .banishGraveyardForPlay (.asInstant filter)
@@ -2067,6 +2080,8 @@ inductive ContinuousMod where
   | suppressPhantasmOnFirstAttack (subtype : Subtype)
   /-- The first attack of the specified supertype loses and cannot gain Phantasm. -/
   | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
+  /-- Give the first attack with this keyword of the turn Go Again. -/
+  | firstAttackWithKeywordGoAgain (keyword : KeywordInst) (controllerOnly : Bool := true)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
   /-- Remove the source from the game instead of moving it to a graveyard. -/
@@ -2121,8 +2136,8 @@ inductive ContinuousMod where
   | cantDrawCards
   /-- The affected hero's life gain is zero during the designated action phase. -/
   | cantGainLife
-  /-- Heroes with strictly more life than every other hero cannot gain life. -/
-  | preventLifeGainOfLeader
+  /-- Heroes cannot gain life, optionally restricted to the hero with strictly the most life. -/
+  | preventLifeGain (leaderOnly : Bool)
   /-- Affected weapon may attack an additional time this turn (Dorinthea). -/
   | additionalWeaponAttack
   /-- Damage dealt by affected attack to a hero is doubled (Pounding Gale). -/

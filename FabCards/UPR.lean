@@ -1087,9 +1087,16 @@ def UPR_190_Y : CardDef :=
     .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
     with status := .full }
 
+/-- Burn Them All makes a controlled Dragon deal arcane damage on its first qualifying attack. -/
+def UPR_005_R : CardDef :=
+  { WTR.draftCard UPR_005_R_meta [
+    .triggered (.onControlledAttackWithSubtype .dragon) true none none {
+      body := .prim (.dealArcaneDamageToOpponents 1) },
+    WTR.graveyardMaintenance (.named "raze") { color := some .red } ] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
-  [
+  [UPR_005_R,
   UPR_004, UPR_013_R, UPR_087_R, UPR_125, UPR_126_B, UPR_139_B, UPR_189_Y, UPR_190_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,

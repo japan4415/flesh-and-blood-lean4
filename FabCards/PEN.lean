@@ -1089,9 +1089,23 @@ def PEN_299 : CardDef :=
         .prim (.inspectAndDiscardFromHand .attackingHero .any)] }]
     with status := .full }
 
+/-- Glyph Power Spell deals extra arcane damage if its controller has a Sigil as it resolves. -/
+def PEN_113_R : CardDef :=
+  let sigil : CardFilter := { nameContains := some "Sigil" }
+  let damage (amount : Int) := Effect.prim (.dealDamageToLiving .arcane (.slot 0) (.const amount))
+  { WTR.draftCard PEN_113_R_meta [] (some {
+    targets := [{ kind := .livingCard }]
+    body := .ifThen (.controlledCardsGe sigil 1) (damage 6) (damage 4) }) with status := .full }
+
+/-- Unyielding Grip gains defense while its controller's hand is empty. -/
+def PEN_317 : CardDef :=
+  { WTR.draftCard PEN_317_meta [
+    .static_ (some (.handCountEq 0)) .self_ (.addDefense (.const 3)) ] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_113_R, PEN_317,
   PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,

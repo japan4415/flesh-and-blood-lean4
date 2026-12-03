@@ -3830,6 +3830,18 @@ def playedCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
         { trigger with effect := .prim (.gainResource recipient (.const (Int.ofNat count))) }
       | _ => trigger
 
+/-- Observe a matching controlled attack and attribute its triggered damage to the attack source. -/
+def installedSubtypeAttackTriggers (s : GameState) : List (PendingTrigger × Bool) := Id.run do
+  let some link := s.combat.bind CombatChain.activeLink? | return []
+  let source := link.attackSource.or link.attack
+  let some source := source | return []
+  let characters := s.characteristics source
+  let triggers := installedCardTriggers s link.attacker fun
+    | .onControlledAttackWithSubtype subtype => characters.any (·.subtypes.contains subtype)
+    | _ => false
+  return triggers.map fun (trigger, once) =>
+    ({ trigger with damageOrigin := some (link.attacker, source) }, once)
+
 /-- Collect an attack's own triggered abilities when it becomes attacking (CR 7.2.3). -/
 def attackingCardTriggers (s : GameState) (source : ObjId) (controller : PlayerId)
     (fromArsenal : Bool) (granted : List Ability := []) : List (PendingTrigger × Bool) :=
@@ -4935,6 +4947,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
   | .prim (.moveCard (.slot 0) .hand .top false) =>
     if spec.kind == .cardInZone .controller .graveyard then
       some (.prim (.moveCard (.declared id) .hand .top false))
+    else none
+  | .prim (.moveCard (.slot 0) .deck .top faceDown) =>
+    if spec.kind == .cardInZone .controller .graveyard then
+      some (.prim (.moveCard (.declared id) .deck .top faceDown))
     else none
   | _ => none
 
@@ -6120,11 +6136,12 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     selected.reverse.eraseDups.map fun id =>
       Frame.run p placement.source false [] [.prim (.addCounter (.declared id) placement.kind
         (.const (Int.ofNat (placement.amount * selected.count id))))]
-  let unpaid := (search.bind (·.destroySourceUnlessBottomed)).toList.flatMap fun (source, count) =>
-    let paid := events.countP fun
-      | .moved _ _ (.player owner .pitch) (.player receiver .deck) => owner == p && receiver == p
-      | _ => false
-    if paid == count then [] else [Frame.run p source false [] [.prim (.destroy .self_)]]
+  let unpaid := search.toList.flatMap fun choice =>
+    choice.maintenancePayment.toList.flatMap fun (source, count, origin) =>
+      let paid := events.countP fun
+        | .moved _ _ previous current => previous == origin && current == choice.destination
+        | _ => false
+      if paid == count then [] else [Frame.run p source false [] [.prim (.destroy .self_)]]
   let exchange := (search.bind (·.cycleArsenal)).toList.flatMap fun (source, subtype, keyword) =>
     selected.head?.toList.map fun id =>
       Frame.run p source false [] [.prim (.cycleArsenal .controller subtype keyword (some id))]
@@ -7598,7 +7615,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           treasureIslandTrigger s1 info.controller (.addGold false)
         else []
       let queued := queueCardTriggers s1
-        (attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities ++ treasure)
+        (attackingCardTriggers s1 atkId info.controller info.fromArsenal info.attackAbilities ++
+          installedSubtypeAttackTriggers s1 ++ treasure)
       let triggerFrames := if queued.pendingTriggers.isEmpty && eff == .nop then [] else [.flushTriggers]
       some ({ queued with
                 pending := effFrames ++ [.gameStateProcess] ++ triggerFrames ++
@@ -7826,6 +7844,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attacksWithWagerWinThisTurn := []
       attackSubtypesThisTurn := []
       attackSupertypesThisTurn := []
+      attackKeywordsThisTurn := []
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []

@@ -30,6 +30,13 @@ def preventionRewardCard (base : CardDef) (amount : Nat) (token : CardId) : Card
   draftCard base [] (some {
     body := .prim (.preventDamageOnce .controller (.const amount) none (some token)) })
 
+/-- Add an upkeep counter and keep the permanent by banishing one matching card per counter. -/
+def graveyardMaintenance (counter : CounterKind) (filter : CardFilter) : Ability :=
+  .triggered .onStartOfEndPhase false none none {
+    body := .ifThen .sourceInstalledPermanent (.seqL [
+      .prim (.addCounter .self_ counter (.const 1)),
+      .prim (.payCounterMaintenance (.graveyard counter filter)) ]) .nop }
+
 /-- Mark a vanilla or keyword-only card (no additional text abilities) as `.drafted`. -/
 def draftVanilla (base : CardDef) : CardDef :=
   { base with status := .drafted }

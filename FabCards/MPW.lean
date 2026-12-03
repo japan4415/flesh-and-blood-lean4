@@ -490,6 +490,13 @@ def DDD_006 : CardDef :=
   { WTR.draftCard DDD_006_meta [.triggered (.onControlledWeaponHitMatching sword) false none none {
       body := reward }] with status := .full }
 
+/-- Blade Rush gives the first Sword attack Go Again and adds one power to the second. -/
+def MPW_063_Y : CardDef :=
+  { WTR.draftCard MPW_063_Y_meta [] (some { body := .seqL [
+      .grant (.attackSubtypeOrdinal 1 [.sword]) (.grantKeyword .goAgain) .thisTurn,
+      .grant (.attackSubtypeOrdinal 2 [.sword]) (.addPower (.const 1)) .thisTurn ] })
+    with status := .full }
+
 /-- Lessons Learned shuffles up to three differently named attack reactions from the graveyard into the deck. -/
 def MPW_036_B : CardDef :=
   { WTR.draftCard MPW_036_B_meta [] (some {
@@ -498,6 +505,7 @@ def MPW_036_B : CardDef :=
 
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_063_Y,
   MPW_036_B,
   DDD_006,
   MPW_059_R,

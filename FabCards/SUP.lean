@@ -2,6 +2,7 @@ module
 
 public import FabCards.SUP.Meta
 public import FabCards.EVR
+public import FabCards.HVY
 public import FabCards.TCC
 public import FabCards.WTR
 
@@ -1028,6 +1029,34 @@ def SUP_062_B : CardDef := { crowdTrap SUP_062_B_meta .reviled "Might" SUP_241.i
 /-- Not So Tuff trades a Revered attacker's Toughness for a Might. -/
 def SUP_124_B : CardDef := { crowdTrap SUP_124_B_meta .revered "Toughness" TCC.TCC_105.id with status := .full }
 
+/-- Helm of Hindsight targets an attack action in its controller's graveyard before paying the cost. -/
+def SUP_211 : CardDef :=
+  { WTR.draftCard SUP_211_meta [
+    .activated .instant false { resources := 3 } [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .cardInZone .controller .graveyard, filter := .attackAction }]
+      body := .prim (.moveCard (.slot 0) .deck .top true) } ] with status := .full }
+
+/-- Visit the Boneyard chooses a high-power card on resolution and creates a Vigor token. -/
+def SUP_139_B : CardDef :=
+  { WTR.draftCard SUP_139_B_meta [] (some { body := .seqL [
+    .prim (.putGraveyardCardOnDeck .controller WTR.power6Filter (mayDecline := false)),
+    .prim (.createToken .controller TCC.TCC_107.id 1) ] }) with status := .full }
+
+/-- Arrogant Showboating counts only defending cards currently controlled by opponents. -/
+def SUP_096_B : CardDef :=
+  { WTR.draftCard SUP_096_B_meta [] (some {
+    body := .prim (.createTokenAmount .controller TCC.TCC_105.id (.defendingCardsOnChain true)) })
+    with status := .full }
+
+/-- Blood Follows Blade gives a Sword attack Go Again and its controller a Sellsword on hit. -/
+def SUP_252_Y : CardDef :=
+  let sword := ModScope.obj (.slot 0)
+  let create := Effect.prim (.createToken .controller HVY.HVY_134.id 1)
+  { WTR.draftCard SUP_252_Y_meta [] (some {
+    targets := [{ kind := .weaponAttack, filter := { subtypes := [.sword] } }]
+    body := .seqL [.grant sword (.grantKeyword .goAgain) .thisChainLink,
+      .grant sword (.grantTrigger .onHit none create) .thisChainLink] }) with status := .full }
+
 /-- Angelic Attendant awakens a controlled Figment, then goes to its controller's Soul. -/
 def SUP_265_Y : CardDef :=
   { WTR.draftCard SUP_265_Y_meta [] (some {
@@ -1035,10 +1064,17 @@ def SUP_265_Y : CardDef :=
     body := .seqL [.prim (.transform (.awaken (.slot 0))), .prim (.moveCard .self_ .soul .top false)] })
     with status := .full }
 
+/-- Parched Terrain prevents all life gain while its controller pays for it with red cards. -/
+def SUP_260_R : CardDef :=
+  { WTR.draftCard SUP_260_R_meta [.static_ none .self_ (.preventLifeGain false),
+    WTR.graveyardMaintenance (.named "sand") { color := some .red } ] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y,
   SUP_265_Y,
+  SUP_260_R,
   SUP_104_B, SUP_106_B,
   SUP_062_B, SUP_124_B,
   SUP_020_Y,

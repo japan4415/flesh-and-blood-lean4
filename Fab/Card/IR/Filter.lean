@@ -353,8 +353,8 @@ inductive NumExpr where
   | turnBoostCount
   /-- Count matching cards pitched by the controller this turn. -/
   | pitchedMatchingCountThisTurn (filter : CardFilter)
-  /-- Count distinct defending cards still present on the combat chain. -/
-  | defendingCardsOnChain
+  /-- Count distinct defending cards still on the combat chain, optionally only those opponents control. -/
+  | defendingCardsOnChain (opposingOnly : Bool := false)
   /-- Count cards in every pitch zone, multiplied by this factor. -/
   | allPitchCardsTimes (factor : Nat)
   /-- Count other heroes still in the game. -/
@@ -778,6 +778,8 @@ inductive Condition where
   | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The effect's controller controls at least this many matching public cards in the arena or on the stack. -/
+  | controlledCardsGe (filter : CardFilter) (minimum : Nat)
   /-- The controller has at least this many Gold objects. -/
   | controlledGoldGe (minimum : Nat)
   /-- The controller has this many public cards with the name on the stack or in the arena. -/

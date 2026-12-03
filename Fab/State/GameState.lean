@@ -476,6 +476,8 @@ structure BoardSnapshot where
   attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
   /-- Supertypes that appeared on a particular player's attacks this turn. -/
   attackSupertypesThisTurn : List (PlayerId × Supertype) := []
+  /-- The keyword and attacker pairs observed on attacks declared this turn. -/
+  attackKeywordsThisTurn : List (PlayerId × KeywordInst) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -674,6 +676,8 @@ structure GameState where
   attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
   /-- Supertypes that appeared on a particular player's attacks this turn. -/
   attackSupertypesThisTurn : List (PlayerId × Supertype) := []
+  /-- The keyword and attacker pairs observed on attacks declared this turn. -/
+  attackKeywordsThisTurn : List (PlayerId × KeywordInst) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -1218,6 +1222,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attacksWithWagerWinThisTurn := s.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := s.attackSubtypesThisTurn
     attackSupertypesThisTurn := s.attackSupertypesThisTurn
+    attackKeywordsThisTurn := s.attackKeywordsThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
@@ -1310,6 +1315,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attacksWithWagerWinThisTurn := snap.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := snap.attackSubtypesThisTurn
     attackSupertypesThisTurn := snap.attackSupertypesThisTurn
+    attackKeywordsThisTurn := snap.attackKeywordsThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
@@ -1914,6 +1920,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .controlledNamedCardsGe name minimum =>
     ((s.zone .stack).contains id || (s.zone .combatChain).contains id) &&
       decide (minimum ≤ s.controlledNamedCardCount base.controller name)
+  | .handCountEq count =>
+    ((activationArenaZones s).flatMap s.zone).contains id && (s.zone (.player base.controller .hand)).length == count
   | .controlledPermanentCountGe filter count =>
     decide (count ≤ s.visibleControlledPermanentCount base.controller filter) &&
       ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id)
@@ -2079,6 +2087,7 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.handCountEq _)) .self_ (.addDefense (.const amount))
     | .static_ (some condition@(.controlledPermanentCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
     | .static_ (some condition@(.controlledTokenThisTurn _)) .self_ (.addDefense (.const amount)) =>

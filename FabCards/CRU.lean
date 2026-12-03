@@ -838,7 +838,7 @@ def CRU_105_R : CardDef :=
 /-- Reaping Blade prevents each current unique life leader from gaining life. -/
 def CRU_140 : CardDef :=
   { WTR.draftCard CRU_140_meta [WTR.weaponAttackAbility 1,
-      .static_ none .self_ .preventLifeGainOfLeader] with status := .full }
+      .static_ none .self_ (.preventLifeGain true)] with status := .full }
 
 /-- Talishar rusts when its attack is paid for and breaks at its controller's end phase. -/
 def CRU_177 : CardDef :=
