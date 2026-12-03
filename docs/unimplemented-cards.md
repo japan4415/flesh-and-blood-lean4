@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **480 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **479 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -454,7 +454,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
 | `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
 | `PEN_034_R` | PEN034 | Gentle Breeze | `todo` |
-| `PEN_035_R` | PEN035 | Tigrine Reflex | `todo` |
 | `PEN_040_R` | PEN040 | Become the Cup | `todo` |
 | `PEN_041_Y` | PEN041 | Become the Cup | `todo` |
 | `PEN_042_B` | PEN042 | Become the Cup | `todo` |
