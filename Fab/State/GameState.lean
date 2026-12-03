@@ -275,6 +275,8 @@ structure CardPlayRecord where
   object : ObjId
   /-- The functional types of the face or meld that was played. -/
   types : List CardType
+  /-- The functional subtypes of the face or meld that was played. -/
+  subtypes : List Subtype := []
   /-- The supertypes of the face or meld that was played. -/
   supertypes : List Supertype
 deriving DecidableEq, Repr
@@ -1453,6 +1455,48 @@ def auraWeaponEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
         target := .obj id, op, timestamp := (source.map (·.timestamp)).getD ⟨0⟩ }
   | none => []
 
+/-- Static modifiers on a face-up installed object, with its current controller and timestamp. -/
+def installedStaticModifiers (s : GameState) (id : ObjId) :
+    List (PlayerId × Timestamp × ModScope × ContinuousMod) :=
+  match s.obj? id, s.objectFace? id with
+  | some obj, some face =>
+    if obj.faceDown then [] else
+    let modifiers := face.abilities.filterMap fun
+      | .static_ none scope modifier => some (scope, modifier)
+      | _ => none
+    if modifiers.isEmpty then [] else
+    let chars := evalCharacteristics s.activeEffects obj face id
+    if chars.abilitiesLost then [] else
+    modifiers.map fun (scope, modifier) => (chars.controller, obj.timestamp, scope, modifier)
+  | _, _ => []
+
+/-- Live power granted to the first paid attack action of a supertype (CR 6.2.3). -/
+def firstPlayedAttackPowerEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
+  match s.cardPlaysThisTurn.find? (·.object == id) with
+  | none => []
+  | some play =>
+    if !play.types.contains .action || !play.subtypes.contains .attack then []
+    else ((installedArenaZones s).flatMap s.zone).flatMap fun source =>
+      (installedStaticModifiers s source).filterMap fun
+        | (controller, timestamp, .self_, .firstAttackActionOfSupertypePower supertype amount) =>
+          if controller == play.player && play.supertypes.contains supertype &&
+              (s.cardPlaysThisTurn.reverse.find? fun earlier =>
+                earlier.player == controller && earlier.types.contains .action &&
+                earlier.subtypes.contains .attack && earlier.supertypes.contains supertype).any
+                (·.object == id) then
+            some {
+              id := 0, source, controller, timestamp, target := .obj id
+              op := .addPower amount, duration := .whileSourceInArena }
+          else none
+        | _ => none
+
+/-- Whether a live installed card prevents all non-attack action cards from having Go Again. -/
+def nonAttackActionGoAgainDenied (s : GameState) : Bool :=
+  ((installedArenaZones s).flatMap s.zone).any fun source =>
+    (installedStaticModifiers s source).any fun
+      | (_, _, .self_, .denyNonAttackActionGoAgain) => true
+      | _ => false
+
 /-- Collect live static combat modifications from arena sources (CR 6.2.3, 6.3.2). -/
 def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
   let arena := (activationArenaZones s).flatMap s.zone
@@ -1464,7 +1508,8 @@ def arenaCombatEffects (s : GameState) (id : ObjId) : List ContinuousEffect :=
     (allPlayers s.playerCount).flatMap (fun owner => s.zone (.player owner .arsenal)) else []
   let effects := arena.flatMap (s.arenaCombatSourceEffects defending participating ·) ++
     arsenals.flatMap (s.arenaCombatSourceEffects defending participating · true) ++
-    s.defendingAgainstPowerEffects id ++ s.controlledAttackDefenderEffects arena id ++ s.auraWeaponEffects id
+    s.defendingAgainstPowerEffects id ++ s.controlledAttackDefenderEffects arena id ++
+    s.auraWeaponEffects id ++ firstPlayedAttackPowerEffects s id
   if effects.isEmpty then [] else
   let nextId := s.activeEffects.foldl (fun n effect => max n (effect.id + 1)) 0
   effects.zipIdx.map fun (effect, i) => { effect with id := nextId + i }
@@ -2225,7 +2270,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords
         else chars.keywords.filter (!lost.contains ·) }
-    if chars.types.contains .action && s.hasActionPhaseEffect chars.controller .cantGainGoAgain then
+    if chars.types.contains .action &&
+        (s.hasActionPhaseEffect chars.controller .cantGainGoAgain ||
+          (o.kind.isCard && !chars.subtypes.contains .attack && chars.keywords.contains .goAgain &&
+            nonAttackActionGoAgainDenied s)) then
       some { chars with keywords := chars.keywords.filter (· != .goAgain) }
     else some chars
   | _, _ => none

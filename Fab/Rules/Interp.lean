@@ -3581,6 +3581,8 @@ private theorem performInvocationTransformation_inv {s s' : GameState} {player :
 /-- Whether a layer is eligible to have Go Again under active player restrictions (CR 8.3.5). -/
 def layerCanGainGoAgain (s : GameState) (id : ObjId) (p : PlayerId) : Bool :=
   if (s.layerMeta.get? id.n).any (·.attackGoAgainForbidden) then false
+  else if s.nonAttackActionGoAgainDenied && (s.obj? id).any (·.kind.isCard) &&
+      (s.characteristics id).any (fun chars => chars.types.contains .action && !chars.subtypes.contains .attack) then false
   else if !s.hasActionPhaseEffect p .cantGainGoAgain then true else
   match (s.obj? id).map Object.kind with
   | some (.attackProxy _ _) => false

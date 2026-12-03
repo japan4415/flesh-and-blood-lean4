@@ -333,6 +333,7 @@ import FabTest.WateryGravePlay
 import FabTest.GraveyardBanishPlay
 import FabTest.DeckPitchAndCogs
 import FabTest.DelayedArrowReturn
+import FabTest.LiveAuraEffects
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
