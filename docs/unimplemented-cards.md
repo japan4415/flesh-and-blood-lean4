@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **985 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **978 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -682,17 +682,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |
 | `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
 | `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
-| `SUP_015_B` | SUP015 | Turning Point | `todo` |
 | `SUP_020_Y` | SUP020 | No Hero Stands Alone | `todo` |
 | `SUP_021_R` | SUP021 | A Good Clean Fight | `todo` |
 | `SUP_025_B` | SUP025 | Renounce Violence | `todo` |
 | `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
-| `SUP_030_Y` | SUP030 | Disarm | `todo` |
-| `SUP_031_R` | SUP031 | Disembody | `todo` |
-| `SUP_032_B` | SUP032 | Disperse | `todo` |
 | `SUP_033_R` | SUP033 | Fight Fair | `todo` |
 | `SUP_034_R` | SUP034 | Shining Courage | `todo` |
-| `SUP_035_B` | SUP035 | Will of the Crowd | `todo` |
 | `SUP_046_R` | SUP046 | Tough Smashup | `todo` |
 | `SUP_047_Y` | SUP047 | Tough Smashup | `todo` |
 | `SUP_048_B` | SUP048 | Tough Smashup | `todo` |
@@ -712,7 +707,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
 | `SUP_096_B` | SUP096 | Arrogant Showboating | `todo` |
-| `SUP_097_B` | SUP097 | Concealed Object | `todo` |
 | `SUP_104_B` | SUP104 | Goon Battery | `todo` |
 | `SUP_106_B` | SUP106 | Goon Tactics | `todo` |
 | `SUP_124_B` | SUP124 | Not So Tuff | `todo` |
@@ -743,7 +737,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_207_B` | SUP207 | The Suspense is Killing Me | `todo` |
 | `SUP_208_B` | SUP208 | To Be Continued... | `todo` |
 | `SUP_209_B` | SUP209 | What Happens Next? | `todo` |
-| `SUP_210_R` | SUP210 | Sit! | `todo` |
 | `SUP_215_R` | SUP215 | Cutting Retort | `todo` |
 | `SUP_216_B` | SUP216 | Overcrowded | `todo` |
 | `SUP_217_Y` | SUP217 | Kick the Hornet's Nest | `todo` |
