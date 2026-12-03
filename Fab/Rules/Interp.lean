@@ -2878,6 +2878,7 @@ def spellvoidEffects (s : GameState) (p : PlayerId) (firstAvailableId : Nat := 0
     List ReplacementEffect :=
   arenaKeywordPrevention s p firstAvailableId fun
     | .spellvoid (n + 1) => some (.spellvoidPrevent (n + 1))
+    | .spellvoidByEquipmentName words => some (.spellvoidByEquipmentNamePrevent words)
     | _ => none
 
 /-- Collect the affected hero's printed Quell effects for any damage kind (CR 8.3.19). -/
@@ -2958,7 +2959,8 @@ def damagePreventionFrame? (s : GameState) (p : PlayerId) (kind : DamageKind) (a
       | _ => effect.rewardToken.isSome
     let needsChoice := candidates.any fun effect =>
       match effect.action with
-      | .banishPrevent _ | .spellvoidPrevent _ | .quellPrevent _ | .resistPrevent _
+      | .banishPrevent _ | .spellvoidPrevent _ | .spellvoidByEquipmentNamePrevent _
+      | .quellPrevent _ | .resistPrevent _
       | .permanentPrevent _ => true
       | _ => false
     if batch.isSome || !barriers.isEmpty || needsChoice || (canRequireOrder && candidates.length > 1) then

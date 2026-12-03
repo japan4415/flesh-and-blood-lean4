@@ -349,6 +349,10 @@ inductive PropertyValue where
   | distinctPitchCostsTimes (factor : Nat)
   /-- The number of public permanents of this name controlled by this card's controller. -/
   | controlledPermanentNames (name : String)
+  /-- The number of controlled equipment whose live name contains these words. -/
+  | controlledEquipmentWithName (words : String)
+  /-- The greatest base power among the controller's weapons, or zero if none has power. -/
+  | highestControlledWeaponBasePower
   /-- Choose the base property according to control of a matching arena object (CR 5.4.5). -/
   | ifControlsNamedArenaObject (names : List String) (present absent : Int)
   /-- The number of opposing living heroes with more life than this card's controller. -/
