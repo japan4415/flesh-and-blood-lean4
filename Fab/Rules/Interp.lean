@@ -232,7 +232,8 @@ def matchingActiveAttack (s : GameState) (link : ChainLink) (spec : TargetSpec) 
       let face ← s.objectFace? id
       let chars ← s.characteristics id
       let keywords := if chars.abilitiesLost then [] else chars.keywords ++ link.grantedKeywords
-      if cardFaceMatches spec.filter { face with supertypes := chars.supertypes, keywords } then some attack else none
+      if cardFaceMatches spec.filter { face with supertypes := chars.supertypes, keywords, power := chars.basePower }
+        then some attack else none
     | _, _ => none
 
 

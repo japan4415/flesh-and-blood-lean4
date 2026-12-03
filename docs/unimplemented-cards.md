@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,021 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,018 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -453,11 +453,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_221_B` | HNT221 | Rotten Remains | `todo` |
 | `HNT_228_R` | HNT228 | Imperial Seal of Command | `todo` |
 | `HNT_229_B` | HNT229 | Relentless Pursuit | `todo` |
-| `HNT_235_R` | HNT235 | Outed | `todo` |
 | `HNT_236_Y` | HNT236 | Lay Low | `todo` |
 | `HNT_237_B` | HNT237 | Exposed | `todo` |
-| `HNT_238_B` | HNT238 | Put in Context | `todo` |
-| `HNT_239_B` | HNT239 | Nip at the Heels | `todo` |
 | `HNT_244` | HNT244 | Marked | `todo` |
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |

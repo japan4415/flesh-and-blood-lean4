@@ -966,8 +966,8 @@ private theorem HiddenEquiv.linkAllowsDefender_eq {p : PlayerId} {s1 s2 : GameSt
   have hnames : s1.linkAttackNames = s2.linkAttackNames := by
     funext previous
     simp only [GameState.linkAttackNames, hchars]
-  simp only [linkAllowsDefender, h.activeAttackPrintedAbilities_eq, h.combat, hchars, hnames,
-    h.countMatchingEquippedCards_eq]
+  simp only [linkAllowsDefender, linkBasePower, (h.cardDef_face id).2, h.activeAttackPrintedAbilities_eq,
+    h.combat, hchars, hnames, h.countMatchingEquippedCards_eq] <;> rfl
 
 private theorem HiddenEquiv.activeAttackForbidsHandDefense_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) :
@@ -1158,7 +1158,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hpermanent, harsenal, h.canReserveRandomBanishCost_eq, hcost,
     hlinkDefenders,
-    hnonAttackLimit, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
+    hnonAttackLimit, isPlayerMarked, h.markedPlayers, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.characteristics_eq,
     h.arenaContents_eq,
     GameState.lifeOf, h.heroLife, h.turnOrder,
