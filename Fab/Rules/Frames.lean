@@ -5702,6 +5702,13 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     Frame.run p instruction.source false [] [
       .prim (.lookAtDeckTop (.seated instruction.owner)
         (.finishPrefixPitch (choice.viewedCards.getD []) selected.head? instruction.filter instruction.reward)) ]
+  let delayedArsenal := (search.bind (·.delayedArsenalEntry)).toList.flatMap fun (source, bonus) =>
+    events.filterMap fun
+      | .moved _ id (.player fromOwner .hand) (.player toOwner .banished) =>
+        if fromOwner == p && toOwner == p then
+          some (.run p source false [] [.prim (.arsenalEffect (.scheduleBanishmentLoad id bonus))])
+        else none
+      | _ => none
   let nextHeldChoice := (search.bind (·.heldCardBatch)).toList.flatMap fun batch =>
     heldCardBatchFrames entered { batch with selected := selected ++ batch.selected }
   let sourceShield := (search.bind (·.sourceShield)).toList.flatMap fun (source, recipient, amount, life) =>
@@ -5884,7 +5891,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ nextHeldChoice ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++
@@ -7078,7 +7085,17 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                 pending := turnFrames tp ++ [.beginTurn] ++ rest },
             [])
   | .startPhaseWork tp :: rest =>
-    let starting := { s.startTurnEffects with phase := .startPhase }
+    let (selected, waiting) := s.delayedTriggers.partition fun trigger =>
+      match trigger.watch with
+      | .nextPlayerStartPhase player afterTurn => player == tp && afterTurn < s.turn
+      | _ => false
+    let starting := { s.startTurnEffects with phase := .startPhase, delayedTriggers := waiting }
+    let delayed := selected.map fun trigger =>
+      ({
+        id := trigger.id, source := trigger.source, controller := trigger.controller
+        sourceLki := trigger.sourceLki.getD (captureLki starting trigger.source trigger.controller)
+        effect := trigger.effect : PendingTrigger
+      }, false)
     let opponents := (allPlayers starting.playerCount).filter (· != tp)
     let others := opponents.flatMap fun player =>
       installedCardTriggers starting player (· == .onOpponentStartOfTurn)
@@ -7088,7 +7105,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let queued := queueCardTriggers starting
       (initialCounters ++ installedCardTriggers starting tp (· == .onStartOfTurn) ++
         graveyardStartOfTurnTriggers starting tp ++ others ++
-        mentorArsenalTriggers starting tp true (· == .onStartOfTurnFaceDownInArsenal))
+        mentorArsenalTriggers starting tp true (· == .onStartOfTurnFaceDownInArsenal) ++ delayed)
     let offered := cloakedStartOffers starting tp
     let triggers := if queued.pendingTriggers.isEmpty && offered.isEmpty then [] else [.flushTriggers, .resolveStack]
     let defeat := if s.lifeOf tp > 0 && starting.lifeOf tp == 0 then [.gameStateProcess] else []

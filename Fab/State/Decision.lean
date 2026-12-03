@@ -452,6 +452,8 @@ structure DeckSearchChoice where
   entryCounter : Option CounterKind := none
   /-- Source and modifier for the card selected into arsenal until the end of this turn. -/
   arsenalEntryBonus : Option (ObjId × ArsenalEntryBonus) := none
+  /-- Source and modifier for a banished hand card to put into arsenal on the next turn. -/
+  delayedArsenalEntry : Option (ObjId × ArsenalEntryBonus) := none
   /-- The option alongside +1 power after an arrow was selected into arsenal. -/
   loadedArrowKeyword : Option KeywordInst := none
   /-- Keep the selected card in its deck and place it on top after any shuffle. -/

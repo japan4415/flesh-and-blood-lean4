@@ -1137,9 +1137,15 @@ def SEA_048_B : CardDef :=
       body := .prim (.lookAtDeckTop .controller (.pitchFromPrefix 2 { color := some .blue }
         ({ color := some .yellow }, DYN.DYN_243.id))) }) with status := .full }
 
+/-- Return Fire banishes an arrow on defense and loads that card at the next own start phase. -/
+def SEA_099_R : CardDef :=
+  { WTR.draftCard SEA_099_R_meta [.triggered .onDefend false none none {
+      body := .prim (.arsenalEffect (.banishToLoadNextTurn { subtypes := [.arrow] } (.power 3))) }]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
-  SEA_011_R, SEA_014_B, SEA_048_B,
+  SEA_011_R, SEA_014_B, SEA_048_B, SEA_099_R,
   SEA_043, SEA_044, SEA_045,
   SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,
   SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,

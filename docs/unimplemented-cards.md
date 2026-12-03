@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **864 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **863 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -471,7 +471,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_012_R` | SEA012 | Palantir Aeronought | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
-| `SEA_099_R` | SEA099 | Return Fire | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |
 | `SEA_151_Y` | SEA151 | Lost in Transit | `todo` |
