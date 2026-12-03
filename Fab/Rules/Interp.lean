@@ -148,11 +148,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
                       supertypes := chars.supertypes, power := chars.basePower, cost := chars.baseCost,
                       keywords := chars.keywords, color := chars.color, defense := chars.baseDefense }
         | _, _ => false)
-  | .controlledCardsNamed name =>
-    let sources := (((activationArenaZones s).flatMap s.zone) ++ s.zone .stack).eraseDups
-    Int.ofNat (sources.countP fun id =>
-      (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) &&
-        (s.characteristics id).any (fun chars => chars.name == name && chars.controller == ctrl))
+  | .controlledCardsNamed name factor =>
+    Int.ofNat (factor * s.controlledNamedCardCount ctrl name)
   | .controlledEquipment player => Int.ofNat (s.controlledEquipmentCount (evalPlayerRef s ctrl player))
   | .halfRoundDown v =>
     let raw := lookupVar env v
@@ -358,6 +355,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       ((s.characteristics target).bind (·.defense)).any (fun defense => defense ≤ limit)
   | .playedFromArsenal => fromArsenal
   | .hasDestructionChoice filter => !(permanentDestructionChoices s ctrl filter).isEmpty
+  | .controlledNamedCardsGe name minimum => decide (minimum ≤ s.controlledNamedCardCount ctrl name)
   | .controlledPermanentCountGe filter minimum =>
     decide (minimum ≤ s.visibleControlledPermanentCount ctrl filter)
   | .equippedCountGe filter minimum =>
@@ -2297,7 +2295,9 @@ def activeDamageReplacements (s : GameState) (p : PlayerId) (kind : DamageKind :
       | none => []
   let damageSource := origin.map fun (_, id) => damageSourceCardId s id
   let applicable := s.activeReplacements.filter fun effect =>
-    effect.onlyDamageSource.all (fun id => some id == damageSource)
+    effect.onlyDamageSource.all (fun id => some id == damageSource) &&
+      effect.onlyMatchingDamageSource.all (fun filter =>
+        origin.any (fun (_, source) => matchesDamageCard s source filter))
   let active := withMatchingDamageReplacements s kind origin
     (applicable ++ (if kind == .arcane then sourceArcaneDamageReplacements s else []))
   let firstId := active.foldl (fun id effect => max id (effect.id + 1)) s.nextTimestamp
@@ -6349,7 +6349,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let next := if offerLife && low then [.chooseModal ctrl src false env choices (some player)] else []
       ({ s with activeReplacements := s.activeReplacements ++ [protection], nextTimestamp := s.nextTimestamp + 1 },
         [], next)
-  | .preventNextDamage pref n _ onlyKind token | .preventDamageOnce pref n onlyKind token =>
+  | .preventNextDamage pref n _ onlyKind token | .preventDamageOnce pref n onlyKind token _ =>
     let target := evalPlayerRef s ctrl pref
     let amt := clampNonNeg (evalNumExpr s ctrl env n (some src))
     if amt = 0 then
@@ -6364,6 +6364,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             | .preventNextDamage .. => .shieldPrevent amt onlyKind
             | _ => .fixedPrevent amt onlyKind
           rewardToken := token.map fun card => (ctrl, card)
+          onlyMatchingDamageSource := match p with
+            | .preventDamageOnce _ _ _ _ filter => filter
+            | _ => none
           optional := false }
       ({ s with
           activeReplacements := s.activeReplacements ++ [re]
@@ -7534,7 +7537,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           List.Perm.refl _, rfl, rfl⟩
   | preventDamageAtMost _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl, GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | preventNextDamage pref n _ _ _ | preventDamageOnce pref n _ _ =>
+  | preventNextDamage pref n _ _ _ | preventDamageOnce pref n _ _ _ =>
     unfold execPrim; dsimp only
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -8565,7 +8568,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · split <;> exact ⟨rfl, rfl, id⟩
   | preventDamageAtMost _ _ => exact ⟨rfl, rfl, id⟩
-  | preventNextDamage _ _ _ _ _ | preventDamageOnce _ _ _ _ =>
+  | preventNextDamage _ _ _ _ _ | preventDamageOnce _ _ _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | charge pref =>
     unfold execPrim; dsimp only

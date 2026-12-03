@@ -709,6 +709,11 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.visibleZones _ rfl
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, hobj, hface]
+    have hnamed (controller : PlayerId) (name : String) :
+        s1.controlledNamedCardCount controller name = s2.controlledNamedCardCount controller name := by
+      have hobj : s1.obj? = s2.obj? := funext fun _ => by simp [GameState.obj?, h.objects]
+      simp only [GameState.controlledNamedCardCount, h.arenaContents_eq, h.visibleZones .stack rfl,
+        hobj, hface, h.activeEffects]
     have hpreceding : s1.precedingAttackHasSupertype = s2.precedingAttackHasSupertype := by
       funext source supertype
       have habj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
@@ -745,7 +750,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
       funext condition
       simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
         h.lessGoldThanOpponent_eq,
-        hcontrolled, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
+        hcontrolled, hnamed, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,
         h.nonAttackActionsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.itemsDestroyedThisTurn,
         h.attackRecipientsThisTurn, h.discardedCardForPlay, h.chargedThisTurn, h.transcendedThisTurn,

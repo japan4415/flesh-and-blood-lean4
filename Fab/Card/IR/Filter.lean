@@ -235,6 +235,8 @@ inductive TargetKind where
   | anyPermanent
   /-- A face-up aura permanent controlled by a player. -/
   | aura (p : PlayerRef)
+  /-- A public aura in the arena or waiting to resolve on the stack. -/
+  | anyAura
   /-- A public non-hero permanent controlled by the specified player. -/
   | permanent (p : PlayerRef)
   /-- A controlled equipment permanent with at least one counter of the specified kind. -/
@@ -344,7 +346,7 @@ inductive NumExpr where
   /-- Other live cards controlled on the combat chain, matching by base power and cost. -/
   | otherMatchingChainCards (filter : CardFilter)
   /-- Face-up cards of the named kind controlled on the stack or in the arena. -/
-  | controlledCardsNamed (name : String)
+  | controlledCardsNamed (name : String) (factor : Nat := 1)
   /-- Number of equipment cards controlled by the indicated hero, including chain defenders. -/
   | controlledEquipment (player : PlayerRef)
   /-- Count matching cards in a zone and add a printed constant to that count. -/
@@ -712,6 +714,8 @@ inductive Condition where
   | hasDestructionChoice (filter : CardFilter)
   /-- The controller has at least this many face-up permanents matching the filter. -/
   | controlledPermanentCountGe (filter : CardFilter) (minimum : Nat)
+  /-- The controller has this many public cards with the name on the stack or in the arena. -/
+  | controlledNamedCardsGe (name : String) (minimum : Nat)
   /-- The controller has at least this many equipped cards matching the filter. -/
   | equippedCountGe (filter : CardFilter) (minimum : Nat)
   /-- The controller has paid a Crank entry cost this turn. -/

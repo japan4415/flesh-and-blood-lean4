@@ -409,6 +409,10 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
         | .static_ (some .attackingHeroWithSoul) .self_ (.addPower (.const amount)) =>
           if link.targetsHero && !(s.zone (.player link.defender .soul)).isEmpty then
             total + adjust amount else total
+        | .static_ (some (.chainLinkAtLeast minimum)) .self_ (.addPower (.controlledCardsNamed name factor)) =>
+          if minimum ≤ link.linkId.n then
+            total + adjust (Int.ofNat (factor * s.controlledNamedCardCount link.attacker name))
+          else total
         | .static_ (some (.prevChainLinkNamed name)) .self_ (.addPower amount) =>
           if (s.combat.bind (·.prevLinkOf? source)).any (fun link => (s.linkAttackNames link).contains name) then
             total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total

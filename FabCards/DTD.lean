@@ -693,8 +693,41 @@ def DTD_191_Y : CardDef := { tearThroughThePortal DTD_191_Y_meta .yellow with st
 /-- Tear Through the Portal, blue. -/
 def DTD_192_B : CardDef := { tearThroughThePortal DTD_192_B_meta .blue with status := .full }
 
+/-- Cleansing Light may use instant timing once a card has entered the controller's soul. -/
+def cleansingLight (base : CardDef) (color : ColorStrip) : CardDef :=
+  let timed := { base with front := { base.front with instantTiming := some .afterCardEnteredSoul } }
+  WTR.draftCard timed [] (some {
+    targets := [{ kind := .anyAura, filter := { color := some color } }]
+    requiresValidObjectTarget := true
+    body := .prim (.destroy (.slot 0)) })
+
+/-- Cleansing Light, red. -/
+def DTD_088_R : CardDef := { cleansingLight DTD_088_R_meta .red with status := .full }
+
+/-- Cleansing Light, yellow. -/
+def DTD_089_Y : CardDef := { cleansingLight DTD_089_Y_meta .yellow with status := .full }
+
+/-- Cleansing Light, blue. -/
+def DTD_090_B : CardDef := { cleansingLight DTD_090_B_meta .blue with status := .full }
+
+/-- Break of Dawn prevents part of the next matching event from a Shadow source. -/
+def breakOfDawn (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .prim (.preventDamageOnce .controller (.const amount)
+      (onlySource := some { supertypes := [.talent .shadow] })) })
+
+/-- Break of Dawn, red. -/
+def DTD_100_R : CardDef := { breakOfDawn DTD_100_R_meta 4 with status := .full }
+
+/-- Break of Dawn, yellow. -/
+def DTD_101_Y : CardDef := { breakOfDawn DTD_101_Y_meta 3 with status := .full }
+
+/-- Break of Dawn, blue. -/
+def DTD_102_B : CardDef := { breakOfDawn DTD_102_B_meta 2 with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_088_R, DTD_089_Y, DTD_090_B, DTD_100_R, DTD_101_Y, DTD_102_B,
   DTD_172_R, DTD_173_Y, DTD_174_B, DTD_187_R, DTD_188_Y, DTD_189_B, DTD_190_R, DTD_191_Y, DTD_192_B,
   DTD_082_R, DTD_083_Y, DTD_084_B,
   DTD_000_Y, DTD_226_R, DTD_054_Y, DTD_055_Y, DTD_056_Y,
