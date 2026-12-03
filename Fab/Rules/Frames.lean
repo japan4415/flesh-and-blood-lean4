@@ -1078,6 +1078,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       if s.lessGoldThanOpponent p then total + delta else total
     | .static_ (some .drewCardThisTurn) .self_ (.modifyCost delta) =>
       if s.drewCardThisTurn.contains p then total + delta else total
+    | .static_ (some (.crowdResponseThisTurn response)) .self_ (.modifyCost delta) =>
+      if s.crowdResponsesThisTurn.contains (p, response) then total + delta else total
     | .static_ (some .playedFromBanished) .self_ (.modifyCost delta) =>
       if fromBanished then total + delta else total
     | .static_ (some (.controlledPermanentCountGe filter minimum)) .self_ (.modifyCost delta) =>
@@ -4639,6 +4641,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some (.playedColorThisTurn color) => evalCondition s p source false (.playedColorThisTurn color)
   | some (.playedSupertypeThisTurn supertype) => s.supertypesPlayedThisTurn.contains (p, supertype)
   | some .opposingTurn => evalCondition s p source false .opposingTurn
+  | some condition@(.compareLifeToOtherHeroes _) => evalCondition s p source false condition
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some (.fusedThisTurn talent) => s.hasFusedThisTurn p talent
   | some .attackAndNonAttackActionPlayedThisTurn =>

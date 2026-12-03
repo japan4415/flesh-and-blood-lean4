@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,004 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **993 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -667,12 +667,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_002` | SUP002 | Tuffnut | `todo` |
 | `SUP_009` | SUP009 | Pleiades, Superstar | `todo` |
 | `SUP_010` | SUP010 | Pleiades | `todo` |
-| `SUP_018` | SUP018 | Hold Firm | `todo` |
 | `SUP_063` | SUP063 | Kayo, Underhanded Cheat | `todo` |
 | `SUP_064` | SUP064 | Kayo, Strong-arm | `todo` |
 | `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `todo` |
 | `SUP_072` | SUP072 | Lyath Goldmane | `todo` |
-| `SUP_080` | SUP080 | Mightybone Knuckles | `todo` |
 | `SUP_168` | SUP168 | Ironfist Revelation | `todo` |
 | `SUP_211` | SUP211 | Helm of Hindsight | `todo` |
 | `SUP_253` | SUP253 | Adaptive Alpha Mold | `todo` |
@@ -681,16 +679,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_273` | SUP273 | Virtuoso Bodice | `todo` |
 | `SUP_274` | SUP274 | Attention Grabbers | `todo` |
 | `SUP_000_B` | SUP000 | Authority of Ataya | `todo` |
-| `SUP_005_R` | SUP005 | Jaws of Victory | `todo` |
 | `SUP_007_Y` | SUP007 | Numbskull Charm | `todo` |
 | `SUP_012_R` | SUP012 | Cries of Encore | `todo` |
 | `SUP_013_Y` | SUP013 | Thespian Charm | `todo` |
-| `SUP_014_B` | SUP014 | Up on a Pedestal | `todo` |
 | `SUP_015_B` | SUP015 | Turning Point | `todo` |
-| `SUP_019_Y` | SUP019 | Crowd Goes Wild | `todo` |
 | `SUP_020_Y` | SUP020 | No Hero Stands Alone | `todo` |
 | `SUP_021_R` | SUP021 | A Good Clean Fight | `todo` |
-| `SUP_024_R` | SUP024 | Tame the Beastly Behavior | `todo` |
 | `SUP_025_B` | SUP025 | Renounce Violence | `todo` |
 | `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
 | `SUP_030_Y` | SUP030 | Disarm | `todo` |
@@ -703,7 +697,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_047_Y` | SUP047 | Tough Smashup | `todo` |
 | `SUP_048_B` | SUP048 | Tough Smashup | `todo` |
 | `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
-| `SUP_061_Y` | SUP061 | Darling of the Crowd | `todo` |
 | `SUP_062_B` | SUP062 | Not So Mighty | `todo` |
 | `SUP_066_B` | SUP066 | Outside Interference | `todo` |
 | `SUP_067_R` | SUP067 | Big Bully | `todo` |
@@ -722,7 +715,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_097_B` | SUP097 | Concealed Object | `todo` |
 | `SUP_104_B` | SUP104 | Goon Battery | `todo` |
 | `SUP_106_B` | SUP106 | Goon Tactics | `todo` |
-| `SUP_123_Y` | SUP123 | Disdainful Delight | `todo` |
 | `SUP_124_B` | SUP124 | Not So Tuff | `todo` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
 | `SUP_128_R` | SUP128 | Show of Strength | `todo` |
@@ -962,7 +954,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_088_R` | OMN088 | Arcanic Cunning | `todo` |
 | `OMN_089_Y` | OMN089 | Arcanic Cunning | `todo` |
 | `OMN_090_B` | OMN090 | Arcanic Cunning | `todo` |
-| `OMN_098_R` | OMN098 | Astral Bridge | `todo` |
 | `OMN_099_Y` | OMN099 | Echoflash | `todo` |
 | `OMN_112_R` | OMN112 | Enion Surge | `todo` |
 | `OMN_113_Y` | OMN113 | Enion Surge | `todo` |
@@ -976,7 +967,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
 | `OMN_149_R` | OMN149 | Flowshard Elemental | `todo` |
-| `OMN_151_R` | OMN151 | Visionary of Orbits | `todo` |
 | `OMN_152_R` | OMN152 | Flowing Stormstrike | `todo` |
 | `OMN_153_R` | OMN153 | Meteoric Rise | `todo` |
 | `OMN_154_R` | OMN154 | Voltic Impact | `todo` |
@@ -999,7 +989,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_232_B` | OMN232 | Evasive Nageboshi | `todo` |
 | `OMN_233_B` | OMN233 | Razor Ring | `todo` |
 | `OMN_234_B` | OMN234 | Stun Star | `todo` |
-| `OMN_235_R` | OMN235 | Gear Turner | `todo` |
 | `OMN_237_R` | OMN237 | Settle the Bill | `todo` |
 | `OMN_238_B` | OMN238 | Beckon Steel | `todo` |
 | `OMN_239_Y` | OMN239 | Crash Site Salvage | `todo` |

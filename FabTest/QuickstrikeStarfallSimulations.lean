@@ -145,4 +145,49 @@ private def starfall (card : CardDef) (shield : Nat) (token : Option CardDef)
 ].all fun (card, shield, token, untaps) => starfall card shield token untaps false false == some true &&
   starfall card shield token untaps true false == some true && starfall card shield token untaps false true == some true
 
+private def astralBridge (instantOnTop : Bool) : Option Bool := do
+  let card := OMN.OMN_098_R
+  let top := if instantOnTop then instant else filler
+  let (s, _) ← placeCard (game [card]) payer .deck top
+  let done ← cast s card [act (.pickHeroTarget opponent)]
+  return (done.zone (.player payer .deck)).isEmpty &&
+    (done.zone (.player payer .graveyard)).any (fun id => (done.cardDefOf? id).any (·.id == top.id)) &&
+    done.lifeOf opponent == (if instantOnTop then 39 else 40)
+
+#guard [false, true].all fun instantOnTop => astralBridge instantOnTop == some true
+
+private def visionary (recover : Bool) : Option Bool := do
+  let card := OMN.OMN_151_R
+  let (s, spell) ← placeCard (game [card]) payer .graveyard instant
+  let (s, ineligible) ← placeCard s payer .graveyard filler
+  let entered ← cast s card
+  let struck ← fight entered
+  let choosing ← resolveSingleTrigger struck
+  let choose (id : Option ObjId) := act (.pickShuffleCard id)
+  let done ← runActions choosing ((if recover then [choose (some spell)] else []) ++ [choose none])
+  return !(legalActions choosing |>.contains (choose (some ineligible))) &&
+    (done.locate spell).isNone == recover &&
+    (done.zone (.player payer .deck)).length == (if recover then 1 else 0)
+
+#guard [false, true].all fun recover => visionary recover == some true
+
+private def gearTurner (search : Bool) : Option Bool := do
+  let card := OMN.OMN_235_R
+  let cog : CardDef :=
+    { id := ⟨"Fixture cog item"⟩
+      front := { name := "Fixture cog item", types := [.action], subtypes := [.item, .cog] } }
+  let (s, part) ← placeCard (game [card, cog]) payer .deck cog
+  let (s, _) ← placeCard s payer .deck filler
+  let entered ← cast s card
+  let struck ← fight entered
+  let offered ← resolveSingleTrigger struck
+  let decided ← runActions offered [act (.pickMay search)]
+  let done ← if search then
+      runActions decided [act (.pickShuffleCard (some part)), act (.pickShuffleCard none)]
+    else some decided
+  return countTokens done cog == (if search then 1 else 0) &&
+    (done.zone (.player payer .deck)).length == (if search then 1 else 2)
+
+#guard [false, true].all fun search => gearTurner search == some true
+
 end FabTest.QuickstrikeStarfallSimulations

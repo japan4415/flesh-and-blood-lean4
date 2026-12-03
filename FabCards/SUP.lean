@@ -727,9 +727,61 @@ def SUP_055_B : CardDef := { crowdAtEntryAndExit SUP_055_B_meta .cheer with stat
 /-- Booze! boos its player once when it enters and once when it leaves. -/
 def SUP_117_B : CardDef := { crowdAtEntryAndExit SUP_117_B_meta .boo with status := .full }
 
+/-- Jaws of Victory rewards a cheer and can earn it by attacking a hero with higher life. -/
+def SUP_005_R : CardDef :=
+  { WTR.draftCard SUP_005_R_meta [
+    .triggered .onAttackHero false none (some (.compareLifeToDefendingHero .lt)) {
+      body := .prim (.crowdRespond (.player .controller) .cheer) },
+    .static_ (some (.crowdResponseThisTurn .cheer)) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
+/-- Up on a Pedestal can recover either a Revered or a Guardian attack on entry and departure. -/
+def SUP_014_B : CardDef :=
+  let eligible := { CardFilter.attackAction with anySupertypes := [.talent .revered, .class_ .guardian] }
+  let recover : EffectDef := { body := .prim (.putGraveyardCardOnDeck .controller eligible) }
+  { suspenseAura SUP_014_B_meta [
+    .triggered .onEnterArena false none none recover, .triggered .onLeaveArena false none none recover ]
+    with status := .full }
+
+/-- Sacrifice the equipment if its player's life compares as required to every other living hero. -/
+def gearForLifeRanking (base token : CardDef) (ordering : Ordering) : CardDef :=
+  WTR.draftCard base [.activated .action false { actionPoints := 1, resources := 3 }
+    [{ cost := .destroySelf }] (some (.compareLifeToOtherHeroes ordering)) true {
+      body := .prim (.createToken .controller token.id 3) } ]
+
+/-- Hold Firm creates three Toughness if its controller has strictly the least life. -/
+def SUP_018 : CardDef := { gearForLifeRanking SUP_018_meta SUP_241 .lt with status := .full }
+
+/-- Crowd Goes Wild costs three fewer resources after a cheer. -/
+def SUP_019_Y : CardDef :=
+  { WTR.draftCard SUP_019_Y_meta [
+    .static_ (some (.crowdResponseThisTurn .cheer)) .self_ (.modifyCost (-3)) ] with status := .full }
+
+/-- Tame the Beastly Behavior gets stronger attacking a Reviled hero and bottoms their arsenal on hit. -/
+def SUP_024_R : CardDef :=
+  let reviled := some (Condition.activeDefenderSupertype (.talent .reviled))
+  { WTR.draftCard SUP_024_R_meta [
+    .triggered .onAttackHero false none reviled { body := .grant .self_ (.addPower (.const 1)) .thisChainLink },
+    .triggered .onHitHero false none reviled { body := .prim (.putArsenalOnDeckBottom .defendingHero) } ]
+    with status := .full }
+
+/-- A blocker gets one defense after the matching crowd response, while it is defending. -/
+def crowdBlock (base : CardDef) (response : CrowdResponse) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some (.and_ .sourceDefending (.crowdResponseThisTurn response))) .self_ (.addDefense (.const 1)) ]
+
+/-- Darling of the Crowd rewards a cheer. -/
+def SUP_061_Y : CardDef := { crowdBlock SUP_061_Y_meta .cheer with status := .full }
+
+/-- Mightybone Knuckles creates three Might if its controller has strictly the most life. -/
+def SUP_080 : CardDef := { gearForLifeRanking SUP_080_meta TCC.TCC_105 .gt with status := .full }
+
+/-- Disdainful Delight rewards a boo. -/
+def SUP_123_Y : CardDef := { crowdBlock SUP_123_Y_meta .boo with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,
   SUP_055_B, SUP_117_B,
   SUP_039_Y, SUP_110_R,
   SUP_006_B, SUP_017, SUP_079,
