@@ -7418,11 +7418,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [.chanceShuffle hand, .run ctrl src false [] [.prim (.intimidateHandFront target)]])
     else intimidateHandFront s ctrl target
   | .intimidateHandFront target => intimidateHandFront s ctrl target
-  | .chooseDefendingCardMove (.returnToHand includePriorLinks weaponSubtype) filter =>
+  | .chooseDefendingCardMove (.returnToHand includePriorLinks weaponSubtype onlyWeaponAttacks) filter =>
     let links := (defendingReturnLinks s includePriorLinks).filter fun link =>
-      weaponSubtype.all (linkUsesControlledWeaponSubtype s link ctrl)
+      (!onlyWeaponAttacks || link.attackLki.types.contains .weapon) &&
+        weaponSubtype.all (linkUsesControlledWeaponSubtype s link ctrl)
+    let mandatory := onlyWeaponAttacks || weaponSubtype.isSome
     let eligible (id : ObjId) :=
-      if weaponSubtype.isSome then matchesPublicCombatCard s filter id (includeTokens := true)
+      if mandatory then matchesPublicCombatCard s filter id (includeTokens := true)
       else (s.objectFace? id).any (cardFaceMatches filter)
     let cards := (links.flatMap fun link =>
       link.defending.filterMap fun id =>
@@ -7430,7 +7432,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       |>.eraseDupsBy (fun first second => first.1 == second.1)
     let choices := cards.map fun (id, link) =>
       Effect.prim (.returnChosenDefendingCard id includePriorLinks (some link))
-    let options := if weaponSubtype.isSome then choices else .nop :: choices
+    let options := if mandatory then choices else .nop :: choices
     let frames := if choices.isEmpty then [] else [Frame.chooseModal ctrl src false env options]
     (s, [], frames)
   | .chooseDefendingCardMove (.joinFrom source) filter =>
@@ -9512,7 +9514,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | intimidateHandFront target => exact intimidateHandFront_inv ctrl target hwf hok
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | returnToHand _ _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | returnAtLinkResolution _ _ =>
       unfold execPrim
       dsimp only
@@ -10827,7 +10829,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | intimidateHandFront target => exact intimidateHandFront_ttr s ctrl target
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨rfl, rfl, id⟩
+    | returnToHand _ _ _ | joinFrom _ | banishActive | banishBelowChainLinks _ _ => exact ⟨rfl, rfl, id⟩
     | returnAtLinkResolution _ _ =>
       unfold execPrim
       dsimp only

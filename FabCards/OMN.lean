@@ -1114,10 +1114,18 @@ def OMN_204 : CardDef :=
         body := .prim (.preventDamageOnce .controller (.const 1)) } ]
     with status := .full }
 
+/-- Fortitude of Anvilheim returns an action card defending a weapon attack. -/
+def OMN_242 : CardDef :=
+  let body : Effect := .prim (.chooseDefendingCardMove (.returnToHand true (onlyWeaponAttacks := true))
+    { types := [.action] })
+  { WTR.draftCard OMN_242_meta [
+      .activated .attackReaction false { resources := 2 } [{ cost := .tapHero }, { cost := .destroySelf }]
+        none false { body } ] with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_141, OMN_146_R, OMN_204, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_243_R, OMN_250,
+  OMN_141, OMN_146_R, OMN_204, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_242, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,
