@@ -1434,7 +1434,7 @@ inductive Prim where
   /-- Prevent up to `n` damage from the next single event this turn (CR 6.4.10i). -/
   | preventDamageOnce (p : PlayerRef) (n : NumExpr)
       (onlyKind : Option DamageKind := none) (firstToken : Option CardId := none)
-      (onlySource : Option CardFilter := none)
+      (onlySource : Option CardFilter := none) (chooseLivingHero : Bool := false)
   /-- Prevent the next positive damage event at or below this amount, in full. -/
   | preventDamageAtMost (p : PlayerRef) (maximum : Nat)
   /-- Select a source at resolution and shield the recipient against its damage this turn. -/

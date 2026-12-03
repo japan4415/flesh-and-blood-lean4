@@ -274,6 +274,18 @@ def TCC_080 : CardDef :=
           body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Interlude shields a hero chosen on resolution and rewards preventing damage to another hero. -/
+def interlude (base : CardDef) (amount : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.preventDamageOnce .controller (.const amount)
+    (firstToken := some CRU.CRU_197.id) (chooseLivingHero := true)) })
+
+/-- Interlude, red. -/
+def TCC_058_R : CardDef := { interlude TCC_058_R_meta 3 with status := .full }
+/-- Interlude, yellow. -/
+def TCC_062_Y : CardDef := { interlude TCC_062_Y_meta 2 with status := .full }
+/-- Interlude, blue. -/
+def TCC_075_B : CardDef := { interlude TCC_075_B_meta 1 with status := .full }
+
 /-- Draw a card by destroying the mask after its controller's third hit on this chain. -/
 def TCC_079 : CardDef :=
   { WTR.draftCard TCC_079_meta [
@@ -282,6 +294,7 @@ def TCC_079 : CardDef :=
 
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
+  TCC_058_R, TCC_062_Y, TCC_075_B,
   TCC_079, TCC_080,
   TCC_028, TCC_049, TCC_050, TCC_052, TCC_053, TCC_054, TCC_061_Y,
   TCC_051,

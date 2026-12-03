@@ -338,6 +338,7 @@ import FabTest.ArcaneFrostbiteTriggers
 import FabTest.IceAfflictions
 import FabTest.ArcaneCardEffects
 import FabTest.EquipmentClashEffects
+import FabTest.InterludePrevention
 import FabTest.LightDefenseAndToughness
 import FabTest.CombatArcanePrevention
 import FabTest.FrozenAndEquipmentDestruction
