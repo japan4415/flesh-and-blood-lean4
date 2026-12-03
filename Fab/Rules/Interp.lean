@@ -448,6 +448,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .lessLifeThanOpponentWithTalent talent =>
     s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&
       0 < s.lifeOf player && s.lifeOf ctrl < s.lifeOf player
+  | .sourceBanishedFromHandThisTurn =>
+    (s.obj? src).any (·.banishedFromHandOnTurn == some s.turn)
+  | .sourceAttackedOnThisChain =>
+    s.combat.any fun chain => chain.links.any (fun link => link.attackSource.or link.attack == some src)
   | .sourceInBanished => (s.zone (.player ctrl .banished)).contains src
   | .sourceDefenseAtLeast minimum =>
     (s.characteristics src).any fun chars =>

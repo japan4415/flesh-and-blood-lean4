@@ -900,8 +900,17 @@ def OUT_196_Y : CardDef := { lookingForAScrap OUT_196_Y_meta with status := .ful
 /-- Looking for a Scrap, blue. -/
 def OUT_197_B : CardDef := { lookingForAScrap OUT_197_B_meta with status := .full }
 
+/-- Redback Shroud can return for two Silver and discount the next attack reaction card. -/
+def OUT_011 : CardDef :=
+  { WTR.draftCard OUT_011_meta [
+    DYN.silverRecovery (.prim .equipSelfFromGraveyard),
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      body := .grant (.nextCardCosts { types := [.attackReaction] } 1) (.modifyCost (-1)) .thisTurn } ]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_011,
   OUT_195_R, OUT_196_Y, OUT_197_B,
   OUT_062_R, OUT_063_Y, OUT_064_B,
   OUT_049, OUT_068_R, OUT_069_Y, OUT_070_B,

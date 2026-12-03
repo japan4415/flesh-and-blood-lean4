@@ -962,8 +962,19 @@ def EVO_049_Y : CardDef :=
 def EVO_246_R : CardDef :=
   { UPR.ashMaterial EVO_246_R_meta "Cromai" with status := .full }
 
+/-- Shriek Razors can return for two Silver and weaken an action card defending an Assassin attack. -/
+def EVO_235 : CardDef :=
+  let assassin : CardFilter := { supertypes := [.class_ .assassin] }
+  { WTR.draftCard EVO_235_meta [
+    DYN.silverRecovery (.prim .equipSelfFromGraveyard),
+    .activated .attackReaction false {} [{ cost := .destroySelf }] none false {
+      targets := [{ kind := .cardDefendingAttack assassin, filter := .attackAction }]
+      body := .grant (.obj (.slot 0)) (.addDefense (.const (-1))) .thisCombatChain } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
+  EVO_235,
   EVO_246_R,
   EVO_034_Y, EVO_035_Y, EVO_036_Y, EVO_037_Y, EVO_046_Y, EVO_047_Y, EVO_048_Y, EVO_049_Y,
   EVO_042_R, EVO_043_R, EVO_044_R, EVO_045_R, EVO_050_Y, EVO_051_Y, EVO_052_Y, EVO_053_Y,

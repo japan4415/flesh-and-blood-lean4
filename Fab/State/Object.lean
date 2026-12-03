@@ -76,6 +76,8 @@ structure Object where
   faceState : FaceState := .front
   /-- Announced side or sides of a split card for this object instance (CR 9.2.3). -/
   splitPlay : Option MeldMode := none
+  /-- If banished from hand, the turn in which this object entered banishment (CR 3.0.9c). -/
+  banishedFromHandOnTurn : Option Nat := none
   /-- Number of `-1{d}` counters from Battleworn, Temper, or Guardwell (CR 8.3). -/
   minusDefenseCounters : Nat := 0
   /-- Number of `+1{p}` counters. -/
@@ -101,6 +103,7 @@ def Object.resetOnZoneChange (o : Object) (ts : Timestamp) (faceDown : Bool := f
     faceDown := faceDown
     concealments := 0
     splitPlay := none
+    banishedFromHandOnTurn := none
     minusDefenseCounters := 0
     plusPowerCounters := 0
     extraCounters := []
@@ -118,7 +121,10 @@ theorem Object.resetOnZoneChange_owner (o : Object) (ts : Timestamp) (fd : Bool)
 
 /-- Turn an object face down while preserving its identity and invalidating public references. -/
 def Object.conceal (o : Object) : Object :=
-  { o with faceDown := true, concealments := o.concealments + if o.faceDown then 0 else 1 }
+  { o with
+    faceDown := true
+    concealments := o.concealments + if o.faceDown then 0 else 1
+    banishedFromHandOnTurn := if o.faceDown then o.banishedFromHandOnTurn else none }
 
 /-- Read counter count of kind `k` on object `o`. -/
 def Object.counterCount (o : Object) : CounterKind → Nat :=
