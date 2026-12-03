@@ -647,6 +647,7 @@ import FabTest.CombustionPoint
 import FabTest.DoubleStrike
 import FabTest.MarkedHeroContracts
 import FabTest.DouseInRuneblood
+import FabTest.Ignite
 
 /-!
 # FabTest

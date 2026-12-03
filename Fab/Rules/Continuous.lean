@@ -282,6 +282,8 @@ inductive EffectOp where
   | discountPlayAttackingInfectedHero (filter : CardFilter) (amount : Nat)
   /-- A one-use discount tied to a declared hero attack recipient. -/
   | discountNextAttackTargetingHeroName (name : String) (amount : Nat)
+  /-- A shared one-use discount for playing or activating a card with this supertype. -/
+  | discountNextCardPlayOrActivation (supertype : Supertype) (amount : Nat)
   /-- Increase arcane damage dealt by the attached source. -/
   | addArcaneDamageFromSource (amount : Nat)
   /-- Replace each arcane damage event from the attached layer with a larger one. -/
@@ -371,7 +373,8 @@ deriving DecidableEq, Repr
 /-- Which of the 8 stages an `EffectOp` belongs to (CR 6.3.2). -/
 def EffectOp.stage : EffectOp → EffectStage
   | .restrictCardName _ _ | .chosenCardName _ => .stage6Ability
-  | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _ => .stage8ModNumeric
+  | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
+  | .discountNextCardPlayOrActivation _ _ => .stage8ModNumeric
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack => .stage6Ability
   | .copyFace _ => .stage1Copy
   | .setController _ => .stage2Controller
@@ -401,7 +404,8 @@ def EffectOp.stage : EffectOp → EffectStage
 /-- Which sub-stage within its stage an `EffectOp` belongs to (CR 6.3.3). -/
 def EffectOp.subStage : EffectOp → SubStage
   | .restrictCardName _ _ | .loseOwnedNames => .restrict
-  | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _ => .sub
+  | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
+  | .discountNextCardPlayOrActivation _ _ => .sub
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
@@ -433,6 +437,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
   | .restrictCardName _ _ | .loseOwnedNames | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _ | .discountNextAttackTargetingHeroName _ _
+  | .discountNextCardPlayOrActivation _ _
   | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _ => c
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .loseOwnedBaseProperty _ => c
   | .copyFace face =>
