@@ -604,6 +604,10 @@ inductive Condition where
   | controllerLifeAtMost (maximum : Nat)
   /-- The controller's life compares to the current link's defending hero's life. -/
   | compareLifeToDefendingHero (ordering : Ordering)
+  /-- Compare the two heroes' currently controlled equipment counts. -/
+  | compareEquipmentToDefendingHero (ordering : Ordering)
+  /-- Compare the two heroes' currently controlled token counts. -/
+  | compareTokensToDefendingHero (ordering : Ordering)
   /-- The controller's life compares to the current attacking hero's life. -/
   | compareLifeToAttackingHero (ordering : Ordering)
   /-- The controller's life compares the same way to every other hero's life. -/

@@ -902,8 +902,46 @@ def HVY_195 : CardDef :=
       (some (.opponentDrewCards 2)) false { body := .prim (.draw .controller (.const 1)) }]
     with status := .full }
 
+/-- Primed to Fight remembers Vigor for its cost and Might for its power. -/
+def HVY_058_R : CardDef :=
+  { WTR.draftCard HVY_058_R_meta [
+      .static_ (some (.controlledTokenThisTurn TCC.TCC_107.id)) .self_ (.modifyCost (-1)),
+      .static_ (some (.controlledTokenThisTurn TCC.TCC_105.id)) .self_ (.addPower (.const 1)) ]
+    with status := .full }
+
+/-- Commanding Performance strengthens the next Warrior attack and threatens opposing arsenals. -/
+def HVY_104_R : CardDef :=
+  let warrior : CardFilter := { supertypes := [.class_ .warrior] }
+  let destroy := Effect.prim (.destroyOneArsenal .defendingHero)
+  { WTR.draftCard HVY_104_R_meta [] (some { body := .seqL [
+      .grant (.nextAttack warrior) (.addPower (.const 3)) .thisTurn,
+      .grant (.allAttacks warrior) (.grantTrigger (.onDefendedBy .attackAction) none destroy) .thisTurn ] })
+    with status := .full }
+
+/-- Down But Not Out checks the defender's life, equipment and tokens when its ability resolves. -/
+def downButNotOut (base : CardDef) : CardDef :=
+  let behind := Condition.and_ (.compareLifeToDefendingHero .lt)
+    (.and_ (.compareEquipmentToDefendingHero .lt) (.compareTokensToDefendingHero .lt))
+  let tokens := Effect.seqL ([HVY_240.id, TCC.TCC_105.id, TCC.TCC_107.id].map fun token =>
+    .prim (.createToken .controller token 1))
+  let bonus := Effect.seqL [
+    .grant .self_ (.addPower (.const 3)) .thisChainLink,
+    .grant .self_ (.grantKeyword .overpower) .thisChainLink,
+    .grant .self_ (.grantTrigger .onHit none tokens) .thisChainLink ]
+  WTR.draftCard base [.triggered .onAttackHero false none none { body := .ifThen behind bonus .nop }]
+
+/-- Down But Not Out, red. -/
+def HVY_213_R : CardDef := { downButNotOut HVY_213_R_meta with status := .full }
+
+/-- Down But Not Out, yellow. -/
+def HVY_214_Y : CardDef := { downButNotOut HVY_214_Y_meta with status := .full }
+
+/-- Down But Not Out, blue. -/
+def HVY_215_B : CardDef := { downButNotOut HVY_215_B_meta with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_058_R, HVY_104_R, HVY_213_R, HVY_214_Y, HVY_215_B,
   HVY_195,
   HVY_097, HVY_142_R,
   HVY_050,

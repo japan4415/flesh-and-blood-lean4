@@ -275,6 +275,8 @@ inductive Trigger where
   | onAttackActionHit
   /-- An attack controlled by this object’s controller hits a hero (CR 7.5.3). -/
   | onControlledAttackHitsHero
+  /-- A controlled source hits an opposing hero who was marked before the hit. -/
+  | onControlledHitMarkedHero
   /-- An attack with this subtype from a source the controller controls becomes attacking. -/
   | onControlledAttackWithSubtype (subtype : Subtype)
   /-- When a controlled attack action card with this supertype hits. -/
@@ -1040,6 +1042,13 @@ inductive CardDestruction where
   | frozenArsenalOrPermanent
   /-- Put defense penalties on one chosen equipment, destroying it at zero defense. -/
   | weakenEquipment (amount : Nat)
+  /-- Each living hero chooses and destroys their own matching permanent in turn order. -/
+  | eachHeroChooses (filter : CardFilter)
+  /-- Choose any number of living heroes whose matching permanents can be destroyed. -/
+  | chooseHeroes (filter : CardFilter) (controllerChooses : Bool) (selected : List PlayerId := [])
+  /-- Collect one permanent per remaining hero, then destroy the complete selection. -/
+  | collectPermanents (filter : CardFilter) (controllerChooses : Bool) (remaining : List PlayerId)
+      (selected : List ObjId)
 deriving DecidableEq, Repr
 
 /-- Follow-up to choosing a card from an inspected hand for the bottom of its owner's deck. -/
