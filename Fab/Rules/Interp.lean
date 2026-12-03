@@ -2674,18 +2674,6 @@ def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option 
     some (chain, link, attack)
   else none
 
-/-- Compile the selected prize into ordinary effects for its winning player. -/
-def wagerPrizeEffect (winner other : PlayerId) : WagerPrize → Effect
-  | .tokens cards => .seqL (cards.map fun card => .prim (.createToken (.seated winner) card 1))
-  | .draw => .prim (.draw (.seated winner) (.const 1))
-  | .drawAndOtherDiscards =>
-    .seqL [.prim (.draw (.seated winner) (.const 1)),
-      .prim (.discardChoice (.seated other) .any (.const 1))]
-  | .loseLife amount => .prim (.loseLife (.seated winner) (.const amount))
-  | .discard => .prim (.discardChoice (.seated winner) .any (.const 1))
-  | .destroyOwnArsenal => .prim (.destroyOneArsenal (.seated winner))
-  | .nextEndPhaseIntellect => .grant (.hero (.seated winner)) (.addIntellect 1) .nextEndPhase
-
 /-- Public Disease objects that can be selected by a Cure effect, in clockwise order. -/
 def cureCandidates (s : GameState) (ctrl : PlayerId) (scope : CureScope) :
     List (ObjId × DerivedChars) :=
@@ -3233,6 +3221,30 @@ def returningEquipmentZone? (s : GameState) (p : PlayerId) (source : ObjId) : Op
       let hands := Zone.player p .weapon
       if card.isEquipment && s.canEquipInWeaponZone p card then some hands
       else none
+
+/-- Compile the selected prize into ordinary effects for its winning player. -/
+def wagerPrizeEffect (s : GameState) (winner other : PlayerId) : WagerPrize → Effect
+  | .tokens cards =>
+    let bonus := s.activeEffects.foldl (fun total effect =>
+      match effect.op with
+      | .wagerTokenBonus amount => if effect.waitsForNextTurn then total else total + amount
+      | _ => total) 0
+    .seqL (cards.eraseDups.map fun card => .prim (.createToken (.seated winner) card (cards.count card + bonus)))
+  | .draw => .prim (.draw (.seated winner) (.const 1))
+  | .drawAndOtherDiscards =>
+    .seqL [.prim (.draw (.seated winner) (.const 1)),
+      .prim (.discardChoice (.seated other) .any (.const 1))]
+  | .loseLife amount => .prim (.loseLife (.seated winner) (.const amount))
+  | .discard => .prim (.discardChoice (.seated winner) .any (.const 1))
+  | .destroyOwnArsenal => .prim (.destroyOneArsenal (.seated winner))
+  | .nextEndPhaseIntellect => .grant (.hero (.seated winner)) (.addIntellect 1) .nextEndPhase
+  | .equipFromGraveyard =>
+    let choices := (s.zone (.player winner .graveyard)).filter fun id =>
+      (s.obj? id).any (!·.faceDown) && (s.characteristics id).any (·.types.contains .equipment) &&
+        (returningEquipmentZone? s winner id).isSome
+    if choices.isEmpty then .nop
+    else .chooseOneL
+      (.nop :: choices.map fun id => .prim (.equipFromGraveyard (.declared id)))
 
 /-- Match public materials controlled by the resolver, including physical cards and tokens. -/
 def transformationChoices (s : GameState) (player : PlayerId) (filter : CardFilter) : List ObjId :=
@@ -4630,13 +4642,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match equipEvo s ctrl src slot with
     | none => (s, [], [])
     | some (equipped, _, events) => (equipped, events, [])
-  | .equipSelfFromGraveyard =>
-    match returningEquipmentZone? s ctrl src with
+  | .equipFromGraveyard target =>
+    match evalObjRef src target with
     | none => (s, [], [])
-    | some zone =>
-      match moveRuleObj s src zone .top false with
+    | some source =>
+      match returningEquipmentZone? s ctrl source with
       | none => (s, [], [])
-      | some (equipped, id) => (equipped, ruleMoveEvents s src id (.player ctrl .graveyard) zone, [])
+      | some zone =>
+        match moveRuleObj s source zone .top false with
+        | none => (s, [], [])
+        | some (equipped, id) => (equipped, ruleMoveEvents s source id (.player ctrl .graveyard) zone, [])
   | .crowdRespond audience response =>
     let players := match audience with
       | .player player => [evalPlayerRef s ctrl player]
@@ -5214,19 +5229,20 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           source := src, sourceLki := captureLki s src ctrl, prize }
       let controller := ((link.attackSource.or link.attack).bind s.characteristics).map
         (·.controller) |>.getD link.attacker
-      let (bonus, own, remaining) := s.activeEffects.foldr (fun effect (bonus, own, effects) =>
+      let (bonus, own, keywords, remaining) := s.activeEffects.foldr (fun effect (bonus, own, keywords, effects) =>
         match effect.target, effect.op with
-        | .player player, .nextWagerPower amount =>
-          if player == controller && !effect.waitsForNextTurn then
+        | .player player, .nextWagerPower amount anyAttack keyword =>
+          if (anyAttack || player == controller) && !effect.waitsForNextTurn then
             let applies := effect.isOwnOrReaction attack
             let forbidden := attackPowerGainForbidden s link || (applies && attackOwnOrReactionPowerForbidden s link)
             let added := if forbidden then 0 else amount
-            (bonus + added, own + if applies then added else 0, effects)
-          else (bonus, own, effect :: effects)
-        | _, _ => (bonus, own, effect :: effects)) (0, 0, [])
+            (bonus + added, own + if applies then added else 0, keyword.toList ++ keywords, effects)
+          else (bonus, own, keywords, effect :: effects)
+        | _, _ => (bonus, own, keywords, effect :: effects)) (0, 0, [], [])
       let registered := chain.updateActiveLink fun current =>
         { current with pendingWagers := current.pendingWagers ++ [wager]
                        powerBonus := current.powerBonus + Int.ofNat bonus
+                       grantedKeywords := keywords.foldl (fun current keyword => insertUnique keyword current) current.grantedKeywords
                        ownOrReactionPowerGains := current.ownOrReactionPowerGains + own }
       ({ s with combat := some registered, activeEffects := remaining }, [.wagered ctrl attack], [])
   | .awardWager attack winner other prize attackWinner =>
@@ -5234,9 +5250,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let first := attackWinner.filter (fun _ => !s.attacksWithWagerWinThisTurn.contains attack)
       let history := if first.isSome then attack :: s.attacksWithWagerWinThisTurn else s.attacksWithWagerWinThisTurn
       let events := Event.wagerWon winner attack :: first.toList.map (fun player => .attackWonFirstWager player attack)
-      let chooser := if prize == .destroyOwnArsenal then winner else ctrl
+      let chooser := match prize with
+        | .destroyOwnArsenal | .equipFromGraveyard => winner
+        | _ => ctrl
       ({ s with attacksWithWagerWinThisTurn := history }, events,
-        [.run chooser src false [] [wagerPrizeEffect winner other prize]])
+        [.run chooser src false [] [wagerPrizeEffect s winner other prize]])
     else (s, [], [])
   | .sharpenControlled filter =>
     let effects := (permanentDestructionChoices s ctrl filter).map fun id =>
@@ -6671,17 +6689,20 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · rename_i equipped id events he
       exact equipEvo_inv hwf hok he
-  | equipSelfFromGraveyard =>
+  | equipFromGraveyard target =>
     simp only [execPrim]
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    · rename_i zone _
-      cases hmove : moveRuleObj s src zone .top false with
-      | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-      | some _ =>
-        have fields := moveObj_config_rollback hmove
-        exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
-          moveObj_physIds hwf hmove, fields.1, fields.2⟩
+    · rename_i source _
+      split
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      · rename_i zone _
+        cases hmove : moveRuleObj s source zone .top false with
+        | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        | some _ =>
+          have fields := moveObj_config_rollback hmove
+          exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
+            moveObj_physIds hwf hmove, fields.1, fields.2⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_inv hwf hok player (s.zone (.player player .hero)).head?
@@ -7795,16 +7816,19 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · rename_i equipped id events he
       have h := equipEvo_ttr he
       exact ⟨h.1, h.2.1, fun result => h.2.2 ▸ result⟩
-  | equipSelfFromGraveyard =>
+  | equipFromGraveyard target =>
     simp only [execPrim]
     split
     · exact ⟨rfl, rfl, id⟩
-    · rename_i zone _
-      cases hmove : moveRuleObj s src zone .top false with
-      | none => exact ⟨rfl, rfl, id⟩
-      | some _ =>
-        have fields := moveObj_ttr_core hmove
-        exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+    · rename_i source _
+      split
+      · exact ⟨rfl, rfl, id⟩
+      · rename_i zone _
+        cases hmove : moveRuleObj s source zone .top false with
+        | none => exact ⟨rfl, rfl, id⟩
+        | some _ =>
+          have fields := moveObj_ttr_core hmove
+          exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_ttr s player (s.zone (.player player .hero)).head?
@@ -8794,9 +8818,13 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | bonus + 1 => some (.addDamageFromMatching (bonus + 1) (some .arcane) false)
       | .nextNonAttackActionGoAgain => some .nextNonAttackActionGoAgain
       | .nextActionGoAgain => some .nextActionGoAgain
-      | .nextWagerPower amount =>
+      | .nextWagerPower amount anyAttack keyword =>
         match scope with
-        | .player _ => some (.nextWagerPower amount)
+        | .player _ => some (.nextWagerPower amount anyAttack keyword)
+        | _ => none
+      | .wagerTokenBonus amount =>
+        match scope with
+        | .player _ => some (.wagerTokenBonus amount)
         | _ => none
       | .nextMatchingActionGoAgain supertypes => some (.nextMatchingActionGoAgain supertypes)
       | .cantUntapUnless supertype => some (.cantUntapUnless supertype)
@@ -8925,7 +8953,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .addToNextEphemeralCreation _
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain
-        | .player player, .nextActionGoAgain | .player player, .nextWagerPower _
+        | .player player, .nextActionGoAgain | .player player, .nextWagerPower _ _ _
+        | .player player, .wagerTokenBonus _
         | .player player, .nextMatchingActionGoAgain _ | .player player, .addPowerAgainstHeroTalent _ _
         | .player player, .addPowerAgainstMarkedHero _
         | .player player, .nextPlayedCardSupertype _ =>

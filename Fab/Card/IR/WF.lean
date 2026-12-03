@@ -146,7 +146,8 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .untapHero p => p.wfBool numSlots
   | .crowdRespond (.player p) _ => p.wfBool numSlots
   | .crowdRespond (.heroesWith _) _ => true
-  | .equipSelfFromGraveyard | .retrieveWeapon _ | .equipEvo _ => true
+  | .equipFromGraveyard target => target.wfBool numSlots env
+  | .retrieveWeapon _ | .equipEvo _ => true
   | .taxOpposingPaymentsThisTurn amount | .taxCardPlaysThisTurn amount
   | .taxNextDefendingHeroPlay _ amount | .discountCardPlaysOnLink _ amount _ => decide (0 < amount)
   | .untapPermanents p _ _ _ => p.wfBool numSlots
@@ -395,7 +396,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .modifyPlayCostPerMatchingPermanent _ _ | .modifyPlayCostPerEquipped _ _ => true
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addAuraTokenCreation _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain | .extraDieIgnoreLowest => true
-  | .nextWagerPower amount => decide (0 < amount)
+  | .nextWagerPower amount _ _ | .wagerTokenBonus amount => decide (0 < amount)
   | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
