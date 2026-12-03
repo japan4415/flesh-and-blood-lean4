@@ -454,6 +454,8 @@ inductive ExtraCost where
   | discardChoice (f : CardFilter) (n : Nat)
   /-- Put a card from hand on the bottom of deck (Enlightened Strike). -/
   | putHandCardOnDeckBottom
+  /-- Put a card from hand or arsenal on the bottom of the deck as an activation cost. -/
+  | putHeldCardOnDeckBottom
   /-- Put a chosen hand card at this deck position as a play cost. -/
   | putHandCardAtDeckIndex (preceding : Nat)
   /-- Put the source card on the bottom of its owner's deck to pay for an activation. -/
@@ -884,6 +886,8 @@ deriving DecidableEq, Repr
 
 /-- Follow-up effects of publicly revealing the top cards of a deck. -/
 inductive DeckTopRevealEffect where
+  /-- Reveal through the first matching card, take it into hand, then shuffle. -/
+  | takeFirstMatchThenShuffle (filter : CardFilter)
   /-- Reveal the controller's top card and give this attack a keyword on a match. -/
   | grantAttackKeyword (filter : CardFilter) (keyword : KeywordInst)
   /-- Reveal that hero's top card and strengthen the source on a matching face. -/

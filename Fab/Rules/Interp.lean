@@ -5669,6 +5669,11 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     else (s, declared, [])
   | .revealDeckTop effect =>
     match effect with
+    | .takeFirstMatchThenShuffle filter =>
+      let selected := banishedPlayFromDeckCards s ctrl filter .revealThroughMatch
+      let reveals := revealThroughDeckSelection s ctrl selected
+      let (moved, events) := moveManyObjs s selected (.player ctrl .hand) .top false
+      (moved, reveals ++ events, [.chanceShuffle (.player ctrl .deck)])
     | .grantAttackKeyword filter keyword =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -8498,6 +8503,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       exact banishManyObjs_inv ctrl false (banishMatchingDeckTop s (evalPlayerRef s ctrl pref) name) hwf hok
   | revealDeckTop effect =>
     cases effect with
+    | takeFirstMatchThenShuffle filter =>
+      exact moveManyObjs_inv (.player ctrl .hand) .top false
+        (banishedPlayFromDeckCards s ctrl filter .revealThroughMatch) hwf hok
     | pitchMatching filter =>
       unfold execPrim
       dsimp only
@@ -9918,6 +9926,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | revealDeckTop effect =>
     cases effect with
+    | takeFirstMatchThenShuffle filter =>
+      have moved := moveManyObjs_ttr (.player ctrl .hand) .top false
+        (banishedPlayFromDeckCards s ctrl filter .revealThroughMatch) s
+      exact ⟨moved.1, moved.2.1, fun hr => moved.2.2.symm.trans hr⟩
     | pitchMatching filter =>
       unfold execPrim
       dsimp only

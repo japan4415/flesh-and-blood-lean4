@@ -5558,6 +5558,11 @@ def canTurnArsenalCardFaceUp (s : GameState) (p : PlayerId) (card : ObjId) : Boo
   (s.zone (.player p .arsenal)).contains card &&
     (s.obj? card).any (·.faceDown) && (s.cardDefOf? card).isSome
 
+/-- Revalidate an arsenal card selected to pay for an activation. -/
+def canBottomArsenalActivation (s : GameState) (p : PlayerId) (id : ObjId) (faceDownOnly : Bool) : Bool :=
+  if faceDownOnly then canTurnArsenalCardFaceUp s p id else
+  (s.zone (.player p .arsenal)).contains id && (s.cardDefOf? id).isSome
+
 /-- Read an activation surcharge determined by the arena when the cost is locked in. -/
 def activationPermanentSurcharge (s : GameState) (p : PlayerId) : List ExtraCostSpec → Option Nat
   | [{ cost := .resourcePerControlledPermanent card, optional := false, cond := none }] =>
@@ -5747,7 +5752,9 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | .attackReaction =>
         s.combat.any fun cc => cc.step == .reaction && cc.activeLink?.any (fun link => link.attacker == p)
       | .defenseReaction => canActivateDefenseReaction s p && !combatResponseRestricted s p
-    let bottomHand := extra == [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }]
+    let bottomHeld := extra == [{ cost := .putHeldCardOnDeckBottom }, { cost := .destroySelf }]
+    let bottomHand := extra == [{ cost := .putHandCardOnDeckBottom }, { cost := .destroySelf }] ||
+      (bottomHeld && target.isNone)
     let banishOtherDown := extra == [{ cost := .banishHandCardFaceDown }]
     let banishFilter := match extra with
       | [{ cost := .banishHandCard filter, optional := false, cond := none }] => some filter
@@ -5800,8 +5807,11 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | _ => none
     let turnArsenalFaceUp := extra == [{ cost := .turnArsenalFaceUp }]
     let arsenalCard := if turnArsenalFaceUp then target.filter (canTurnArsenalCardFaceUp s p) else none
-    let bottomArsenal := extra == [{ cost := .putArsenalCardOnDeckBottom true }]
-    let bottomCard := if bottomArsenal then target.filter (canTurnArsenalCardFaceUp s p) else none
+    let bottomFaceDownArsenal := extra == [{ cost := .putArsenalCardOnDeckBottom true }]
+    let bottomArsenal := bottomFaceDownArsenal || (bottomHeld && target.isSome)
+    let bottomCard := if bottomArsenal then
+      (target.filter fun id => canBottomArsenalActivation s p id bottomFaceDownArsenal).map (·, bottomFaceDownArsenal)
+      else none
     let usesArsenalCost := turnArsenalFaceUp || bottomArsenal
     let canRemove := removeCounters.any fun (kind, n) => decide (n ≤ obj.counterCount kind)
     let surcharge := activationPermanentSurcharge s p extra
@@ -5817,7 +5827,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
           !sacrificesSource || id != source
         if n + 1 ≤ candidates.length then some (filter, n + 1) else none
       | _ => cureController.map (fun _ => (disease, 1))
-    let destroy := bottomHand || extra == [destroySelf] ||
+    let destroy := bottomHand || (bottomHeld && bottomCard.isSome) || extra == [destroySelf] ||
       (sacrificesSource && (chargeOther || discardHandCost.isSome || destroyPermanents.isSome))
     if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled source chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
@@ -5893,7 +5903,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, banishArenaSource,
         tracksTurnUsage := tracksUsage, extraBowUse, destroySourceOnCombatClose := scheduleDestruction,
         removeCounters, removeDeclaredCounters := counterPayment, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
-        bottomFaceDownArsenal := bottomCard.map (p, ·)
+        bottomArsenalCard := bottomCard.map fun (id, faceDownOnly) => (p, id, faceDownOnly)
         turnEquipmentFaceUp
         isAttackReaction := speed == .attackReaction
         isDefenseReaction := speed == .defenseReaction
@@ -5910,7 +5920,9 @@ def availableActivations (s : GameState) (p : PlayerId) : List (ObjId × Nat × 
     (activationOptions s source).zipIdx.flatMap fun ((ability, _), index) =>
       match ability with
       | .activated _ _ _ extra _ _ effect =>
-        if extra.any (fun entry => entry.cost == .turnArsenalFaceUp ||
+        if extra.any (·.cost == .putHeldCardOnDeckBottom) then
+          (source, index, none, none) :: (s.zone (.player p .arsenal)).map (fun id => (source, index, some id, none))
+        else if extra.any (fun entry => entry.cost == .turnArsenalFaceUp ||
             entry.cost == .putArsenalCardOnDeckBottom true) then
           let choices := s.zone (.player p .arsenal)
           if effect.targets == [{ kind := .hero }] && extra.any (·.cost == .turnArsenalFaceUp) then
@@ -5975,7 +5987,7 @@ def ActivationPayment.counterRemoval (payment : ActivationPayment) : Option (Obj
   declared.or own
 
 /-- Pay the cost taken from an activation's source before returning priority (CR 5.2.2b). -/
-def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
+def payActivationCostsAfterArsenal (s : GameState) (payment : ActivationPayment) :
     Option (GameState × List Event) := do
   if let some token := payment.createToken then
     let controller ← (s.characteristics payment.source).map (·.controller)
@@ -5986,19 +5998,14 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
       let events := List.replicate created (.tokenCreated controller controller token)
       some (queueRuleEventTriggers paid events (before := some s), events)
   else
-  match payment.turnArsenalFaceUp, payment.bottomFaceDownArsenal with
-  | some (p, id), _ =>
+  match payment.turnArsenalFaceUp with
+  | some (p, id) =>
     if canTurnArsenalCardFaceUp s p id then
       let card ← s.cardDefOf? id
       let paid := updateSingleObject s id (fun obj => { obj with faceDown := false })
       some (paid, [.madePublic p id card.id])
     else none
-  | none, some (p, id) =>
-    if !canTurnArsenalCardFaceUp s p id then none else
-    let deck := Zone.player p .deck
-    let (paid, moved) ← moveObj s id deck .bottom true
-    some (paid, [.moved id moved (.player p .arsenal) deck])
-  | none, none =>
+  | none =>
     if payment.turnEquipmentFaceUp then
       let object ← s.obj? payment.source
       if !object.faceDown then none else
@@ -6041,6 +6048,17 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
           else []
         let events := shown ++ ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
         some (queueArenaDepartures s paid events, events)
+
+/-- Pay any reserved arsenal card and then the other costs taken from the activation's source. -/
+def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
+    Option (GameState × List Event) := do
+  let some (p, id, faceDownOnly) := payment.bottomArsenalCard
+    | payActivationCostsAfterArsenal s payment
+  if !canBottomArsenalActivation s p id faceDownOnly then none else
+  let deck := Zone.player p .deck
+  let (withBottomCard, moved) ← moveObj s id deck .bottom true
+  let (paid, events) ← payActivationCostsAfterArsenal withBottomCard payment
+  return (paid, .moved id moved (.player p .arsenal) deck :: events)
 
 /-- Perform the declared tap state change only while it is still a valid cost. -/
 def payActivationTapCost (s : GameState) (p : PlayerId) (id : ObjId) (tapped : Bool) :

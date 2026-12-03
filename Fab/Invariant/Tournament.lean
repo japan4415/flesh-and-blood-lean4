@@ -583,11 +583,11 @@ private theorem timeLimitBounded_processGameStateWithDeaths {deadline : Nat} {s 
     (hres ∘ fields.2.2)
 
 set_option maxHeartbeats 1200000 in
-private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameState}
+private theorem payActivationCostsAfterArsenal_ttr {s paid : GameState}
     {payment : ActivationPayment} {events : List Event}
-    (h : payActivationSourceCosts s payment = some (paid, events)) :
+    (h : payActivationCostsAfterArsenal s payment = some (paid, events)) :
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
-  unfold payActivationSourceCosts at h
+  unfold payActivationCostsAfterArsenal at h
   split at h
   · rename_i token _
     obtain ⟨controller, _, h⟩ := Option.bind_eq_some_iff.mp h
@@ -608,11 +608,6 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
         unfold updateSingleObject
         split <;> exact ⟨rfl, rfl, rfl⟩
       · cases h
-    · split at h
-      · cases h
-      · obtain ⟨⟨next, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
-        cases h
-        exact moveObj_turn_tournament_result hm
     · split at h
       · obtain ⟨_, _, h⟩ := Option.bind_eq_some_iff.mp h
         dsimp only at h
@@ -686,6 +681,22 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
               let events := shown ++ ruleMoveEvents s payment.source spent payment.origin destination ++ destroyed
               have queued := queueArenaDepartures_fields s moved events
               exact ⟨queued.1.trans fields.1, queued.2.1.trans fields.2.1, queued.2.2.trans fields.2.2⟩
+
+private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameState}
+    {payment : ActivationPayment} {events : List Event}
+    (h : payActivationSourceCosts s payment = some (paid, events)) :
+    paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
+  unfold payActivationSourceCosts at h
+  split at h
+  · split at h
+    · cases h
+    · obtain ⟨⟨_, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨_, _⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
+      cases h
+      have moved := moveObj_turn_tournament_result hm
+      have after := payActivationCostsAfterArsenal_ttr hs
+      exact ⟨after.1.trans moved.1, after.2.1.trans moved.2.1, after.2.2.trans moved.2.2⟩
+  · exact payActivationCostsAfterArsenal_ttr h
 
 private theorem payActivationTaps_turn_tournament_result (taps : List (PlayerId × ObjId × Bool))
     {s paid : GameState} {events : List Event}

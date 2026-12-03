@@ -1018,8 +1018,16 @@ def OUT_185_R : CardDef :=
           (maxCostExclusive := some .sourceAttackPower) (reveal := true)) }]
     with status := .full }
 
+/-- Mask of Malicious Manifestations pays its bottom-deck cost before revealing for an attack action. -/
+def OUT_157 : CardDef :=
+  { WTR.draftCard OUT_157_meta [
+      .activated .action false { actionPoints := 1, resources := 1 }
+        [{ cost := .putHeldCardOnDeckBottom }, { cost := .destroySelf }] none true {
+          body := .prim (.revealDeckTop (.takeFirstMatchThenShuffle .attackAction)) }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_186_R, OUT_140, OUT_185_R,
+def overrides : List CardDef := [OUT_186_R, OUT_140, OUT_185_R, OUT_157,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,
