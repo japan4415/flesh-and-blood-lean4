@@ -114,6 +114,8 @@ inductive DelayedTriggerWatch where
   | nextPlayerStartPhase (player : PlayerId) (afterTurn : Nat)
   /-- Trigger once during the next combat-chain Close Step (CR 6.6.3a, 7.7.3). -/
   | combatClose
+  /-- The next positive arcane damage this effect’s controller deals to a hero this turn. -/
+  | nextHeroArcaneDamageThisTurn (turn : Nat) (token : CardId)
   /-- Repeat for the first destruction of each different Disease name during this turn. -/
   | firstDiseaseDestructionThisTurn (turn : Nat)
   /-- Trigger every time the controller pays a boost cost in the specified turn. -/
