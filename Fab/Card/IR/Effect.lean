@@ -143,6 +143,8 @@ inductive Trigger where
   | onHitHeroCheckPower
   /-- An opposing hero was hit on the link on which this source is the attacking card. -/
   | onHeroHitOnSourceLink
+  /-- An object of this subtype owned by the source's controller hit a hero on the same chain. -/
+  | onOwnedSubtypeHitHeroOnChain (subtype : Subtype)
   /-- A controlled attack has won its first wager. -/
   | onControlledAttackFirstWagerWin
   /-- A controlled attack declares a wager. -/
