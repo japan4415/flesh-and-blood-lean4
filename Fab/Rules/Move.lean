@@ -120,6 +120,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
       let id' : ObjId := ⟨s.nextId⟩
       let controller := match dst with
         | .player player .permanent => player
+        | .combatChain => if src == .stack then o.controller else o.owner
         | _ => o.owner
       let invocation := (s.cardDefOf? id).filter (fun card => card.front.hasSubtype .invocation)
       let back := if src == .stack && dst == .player controller .permanent then invocation.bind (·.back) else none

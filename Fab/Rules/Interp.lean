@@ -4247,11 +4247,12 @@ def heldCardBatchFrames (s : GameState) (batch : HeldCardBatch) : List Frame :=
     [.chooseShuffleCards hero 1 (s.zone (.player hero origin)) [] false (some choice)]
 
 /-- The top card or first matching card selected for a banished play permission. -/
-def banishedPlayFromDeckCards (s : GameState) (p : PlayerId) (filter : CardFilter)
-    (revealUntilMatch : Bool) : List ObjId :=
-  let deck := s.zone (.player p .deck)
-  if revealUntilMatch then (deck.find? (fun id => (s.objectFace? id).any (cardFaceMatches filter))).toList
-  else deck.take 1
+def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFilter) :
+    BanishedDeckSource → List ObjId
+  | .top owner => (s.zone (.player (evalPlayerRef s ctrl owner) .deck)).take 1
+  | .revealThroughMatch =>
+    ((s.zone (.player ctrl .deck)).find? (fun id => (s.objectFace? id).any (cardFaceMatches filter))).toList
+  | .eachTop => (heroEffectOrder s ctrl).flatMap fun player => (s.zone (.player player .deck)).take 1
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
@@ -6518,27 +6519,28 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward := power.toList.map fun amount =>
       Frame.run ctrl src false env [.grant .self_ (.addPower (.const amount)) .thisChainLink]
     (after, events, reward)
-  | .banishTopWithPlayPermission filter duration revealUntilMatch =>
-    let cards := banishedPlayFromDeckCards s ctrl filter revealUntilMatch
+  | .banishTopWithPlayPermission filter duration source =>
+    let cards := banishedPlayFromDeckCards s ctrl filter source
+    let revealUntilMatch := source == .revealThroughMatch
     let deck := Zone.player ctrl .deck
     let (banished, events) := banishManyObjs s ctrl false cards
     let reveals := if revealUntilMatch then
         let revealedCards := (s.zone deck).takeWhile (fun id => !cards.contains id) ++ cards
         revealedCards.filterMap (fun id => (s.cardDefOf? id).map (fun card => Event.revealed ctrl id card.id))
       else []
-    let played := events.findSome? fun
-      | .banished owner id false _ =>
-        if owner == ctrl && (banished.objectFace? id).any (cardFaceMatches filter) then some id else none
+    let played := events.filterMap fun
+      | .banished _ id false _ =>
+        if (banished.objectFace? id).any (cardFaceMatches filter) then some id else none
       | _ => none
-    let allowed := match played with
-      | none => banished
-      | some id =>
-        let permission : ContinuousEffect :=
-          { id := banished.nextTimestamp, source := src, controller := ctrl, target := .obj id
-            op := .allowBanishedPlay none, duration
-            endAfterTurnOf := if duration == .untilEndOfNextTurn then some (ctrl, s.turn) else none
-            timestamp := ⟨banished.nextTimestamp⟩ }
-        { banished with activeEffects := banished.activeEffects ++ [permission], nextTimestamp := banished.nextTimestamp + 1 }
+    let permissions := played.zipIdx.map fun (id, index) =>
+      let timestamp := banished.nextTimestamp + index
+      { id := timestamp, source := src, controller := ctrl, target := .obj id
+        op := .allowBanishedPlay none, duration
+        endAfterTurnOf := if duration == .untilEndOfNextTurn then some (ctrl, s.turn) else none
+        timestamp := ⟨timestamp⟩ : ContinuousEffect }
+    let allowed := { banished with
+      activeEffects := banished.activeEffects ++ permissions,
+      nextTimestamp := banished.nextTimestamp + permissions.length }
     (allowed, reveals ++ events, if revealUntilMatch then [.chanceShuffle deck] else [])
   | .shuffleOwnedCardsOnChain filter =>
     let deck := Zone.player ctrl .deck
@@ -7616,12 +7618,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact banishManyObjs_inv ctrl false _ hwf hok
-  | banishTopWithPlayPermission filter _ revealUntilMatch =>
-    let ids := banishedPlayFromDeckCards s ctrl filter revealUntilMatch
+  | banishTopWithPlayPermission filter _ source =>
+    let ids := banishedPlayFromDeckCards s ctrl filter source
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
-    unfold execPrim
-    dsimp only
-    split <;> exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
+    exact ⟨GameState.WF.congr hw rfl rfl rfl rfl,
       GameState.OwnerOk.congr ho rfl rfl, hp, hc, hr⟩
   | chooseSteamCounterRemoval _ | choosePermanentCounterRemoval _ _ _ _ _ | removeSteamCountersAndDamage _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -8648,12 +8648,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishTopForAttackPower _ =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishTopWithPlayPermission filter _ revealUntilMatch =>
-    let ids := banishedPlayFromDeckCards s ctrl filter revealUntilMatch
+  | banishTopWithPlayPermission filter _ source =>
+    let ids := banishedPlayFromDeckCards s ctrl filter source
     obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false ids s
-    unfold execPrim
-    dsimp only
-    split <;> exact ⟨turn, tournament, fun hn => result ▸ hn⟩
+    exact ⟨turn, tournament, fun hn => result ▸ hn⟩
   | moveChosenHeldCards cards destination =>
     cases destination with
     | bottomDeck =>

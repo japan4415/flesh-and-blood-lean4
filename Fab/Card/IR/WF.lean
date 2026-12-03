@@ -310,8 +310,11 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishChosenGraveyardCard | .prepareBanishedAttackAgainstTalent _ _ _ => true
   | .banishGraveyardActionsForArcane _ owner => owner.isNone
   | .banishTopDeck p _ _ => p.wfBool numSlots
-  | .banishTopWithPlayPermission _ duration _ =>
-    duration == .thisTurn || duration == .thisCombatChain || duration == .untilEndOfNextTurn
+  | .banishTopWithPlayPermission _ duration source =>
+    let valid := match source with
+      | .top owner => owner.wfBool numSlots
+      | _ => true
+    valid && (duration == .thisTurn || duration == .thisCombatChain || duration == .untilEndOfNextTurn)
   | .shuffleOwnedCardsOnChain _ | .putPitchOnTop
   | .shuffleHandAndArsenalThenDraw => true
   | .banishFromGraveyard p _ _ => p.wfBool numSlots

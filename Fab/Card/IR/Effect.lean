@@ -855,6 +855,16 @@ inductive BanishedCardEffect where
   | grant (filter : CardFilter) (bonus : BanishedCardBonus) (chosen : Option ObjId := none)
 deriving DecidableEq, Repr
 
+/-- The deck cards that an instruction banishes and makes playable. -/
+inductive BanishedDeckSource where
+  /-- The top card of the named hero's deck. -/
+  | top (owner : PlayerRef)
+  /-- Reveal the controller's deck through the first card that matches the instruction's filter. -/
+  | revealThroughMatch
+  /-- The top card of each living hero's deck. -/
+  | eachTop
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1248,7 +1258,7 @@ inductive Prim where
   | banishTopDeck (p : PlayerRef) (n : Nat) (faceDown : Bool)
   /-- Banish the controller's top card and grant the specified play permission if it matches. -/
   | banishTopWithPlayPermission (filter : CardFilter) (duration : Duration)
-      (revealUntilMatch : Bool := false)
+      (source : BanishedDeckSource := .top .controller)
   /-- Shuffle the controller's matching owned cards on the combat chain into their deck. -/
   | shuffleOwnedCardsOnChain (filter : CardFilter)
   /-- Put every card from the controller's pitch zone on top of their deck in a private order. -/

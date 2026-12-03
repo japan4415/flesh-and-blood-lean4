@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,128 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,126 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -110,7 +110,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `OUT_000_Y` | OUT000 | Plague Hive | `todo` |
 | `OUT_003` | OUT003 | Arakni, Solitary Confinement | `todo` |
-| `OUT_012_R` | OUT012 | Infiltrate | `todo` |
 | `OUT_050_Y` | OUT050 | Cyclone Roundhouse | `todo` |
 | `OUT_051_B` | OUT051 | Dishonor | `todo` |
 | `OUT_055_B` | OUT055 | Visit the Floating Dojo | `todo` |
@@ -1030,7 +1029,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_270_B` | PEN270 | Manifest Muscle | `todo` |
 | `PEN_271_B` | PEN271 | Mistborn Protector | `todo` |
 | `PEN_273_B` | PEN273 | Look Within | `todo` |
-| `PEN_277_Y` | PEN277 | Tome of Pandemonium | `todo` |
 | `PEN_278_B` | PEN278 | Descend into Madness | `todo` |
 | `PEN_279_R` | PEN279 | Concoct Disorder | `todo` |
 | `PEN_280_Y` | PEN280 | Concoct Disorder | `todo` |

@@ -1021,11 +1021,13 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.visibleZones _ (by simp [Zone.isSecretTo])
   have hbanished (asInstant : Bool) :
       canPlayFromBanished s1 p id asInstant = canPlayFromBanished s2 p id asInstant := by
+    have hpublic : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
     have hsoul : ∀ other, s1.zone (.player other .soul) = s2.zone (.player other .soul) :=
       fun other => h.visibleZones _ (by simp [Zone.isSecretTo])
-    simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, hb, hobj, hface,
+    simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, banishedPlayCandidates,
+      hb, hobj, hface, h.playerCount, hpublic,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
       h.heroLife, hsoul] <;> rfl
@@ -1578,10 +1580,9 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 h.visibleZones _ (by simp [Zone.isSecretTo])
               have ha : s1.zone (.player q .arsenal) = s2.zone (.player q .arsenal) :=
                 h.visibleZones _ (by simp [Zone.isSecretTo])
-              have hb : s1.zone (.player q .banished) = s2.zone (.player q .banished) :=
-                h.visibleZones _ (by simp [Zone.isSecretTo])
               have hcards : playCardCandidateIds s1 q = playCardCandidateIds s2 q := by
-                simp only [playCardCandidateIds, hh, ha, hb]
+                have hpublic : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
+                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic]
               have hwep : canAttackWithWeapon s1 q = canAttackWithWeapon s2 q :=
                 funext h.canAttackWithWeapon_eq
               have hplay :
