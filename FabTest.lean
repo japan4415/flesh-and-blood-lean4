@@ -598,13 +598,6 @@ import FabTest.EquipmentAndTower
 import FabTest.DefendHeroEffects
 import FabTest.GuardianCrushEffects
 import FabTest.DiscardAndBladeEffects
-
-/-!
-# FabTest
-
-Test driver for `lake test`. Tests are checked at build time (`#guard`, `example ... := by decide`).
--/
-
 import FabTest.TowerThresholds
 import FabTest.MaulingQiDamageBatch
 import FabTest.ReactionTaxAndAuraDefense
@@ -617,3 +610,9 @@ import FabTest.ShapelessForm
 import FabTest.AnnexationOfTheForge
 import FabTest.SuspenseAuraDepartures
 import FabTest.MagmaticAndDigits
+
+/-!
+# FabTest
+
+Test driver for `lake test`. Tests are checked at build time (`#guard`, `example ... := by decide`).
+-/
