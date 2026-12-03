@@ -87,6 +87,8 @@ def faceEntryCounters (s : GameState) (controller : PlayerId) (face : CardFace) 
   face.entryCounters ++ face.abilities.filterMap fun
     | .static_ none .self_ (.entersWithTurnBoostCounters kind) =>
       some (kind, s.boostsThisTurn.count controller)
+    | .static_ none .self_ (.entersWithPitchCounter filter kind) =>
+      if s.pitchedMatchingThisTurn controller filter then some (kind, 1) else none
     | _ => none
 
 /-- Fixed and turn-dependent counters attached as a card enters an arena zone. -/

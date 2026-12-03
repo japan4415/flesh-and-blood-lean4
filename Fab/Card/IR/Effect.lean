@@ -1586,6 +1586,8 @@ inductive ContinuousMod where
   | addDefenseWhileDefending (delta : Int)
   /-- Ward has the current number of these counters as its value (CR 8.3.21). -/
   | wardByCounter (kind : CounterKind)
+  /-- Ward value is a multiple of the controller's matching pitches this turn. -/
+  | wardByPitchCount (filter : CardFilter) (factor : Nat)
   /-- A single Ward ability with a value that depends on whether a counter is present. -/
   | wardWithCounter (kind : CounterKind) (present absent : Nat)
   /-- Modify hero intellect `{i}` by `delta` (Helm of Isen's Peak). -/
@@ -1679,6 +1681,8 @@ inductive ContinuousMod where
   | destroyRunechantsToPreventDamage
   /-- Enter the arena with one of these counters for each Boost paid this turn. -/
   | entersWithTurnBoostCounters (kind : CounterKind)
+  /-- Enter with this counter if the controller pitched a matching card this turn. -/
+  | entersWithPitchCounter (filter : CardFilter) (kind : CounterKind)
   /-- Grant a keyword such as `goAgain` or `dominate`. -/
   | grantKeyword (kw : KeywordInst)
   /-- The affected card loses and cannot gain Phantasm. -/

@@ -643,7 +643,10 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     funext defending participating source inArsenal
     have hobj : s1.obj? source = s2.obj? source := by simp [GameState.obj?, h.objects]
     unfold GameState.arenaCombatSourceEffects
-    rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl]
+    have hcount : s1.pitchedMatchingCountThisTurn = s2.pitchedMatchingCountThisTurn := by
+      funext player filter
+      simp only [GameState.pitchedMatchingCountThisTurn, h.pitchedCardFacesThisTurn]
+    rw [hobj, (h.cardDef_face source).1, h.activeEffects, h.combat, h.visibleZones .combatChain rfl, hcount]
   have hpower : s1.defendingAgainstPowerEffects id = s2.defendingAgainstPowerEffects id := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun source => (h.cardDef_face source).2)

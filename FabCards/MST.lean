@@ -476,6 +476,44 @@ def pitchReaction (base : CardDef) (power : Nat) (reward : CardId) : CardDef :=
       .grant (.obj (.slot 0)) (.addPower (.const power)) .thisChainLink,
       .ifThen pitchedBlue (.prim (.createCard .controller reward (.const 1) .hand)) .nop ] })
 
+/-- The blue cards pitched this turn are used even if they later leave the pitch zone. -/
+def bluePitchCount : NumExpr := .pitchedMatchingCountThisTurn { color := some .blue }
+
+/-- Deep Blue Sea gains power equal to the controller's blue pitch count. -/
+def MST_084_B : CardDef :=
+  { WTR.draftCard MST_084_B_meta [.static_ none .self_ (.addPower bluePitchCount)] with status := .full }
+
+/-- Wide Blue Yonder gives the declared attack power based on this hero's blue pitches. -/
+def MST_085_B : CardDef :=
+  { WTR.draftCard MST_085_B_meta [] (some {
+      targets := [{ kind := .attackOnChainOrQueue }]
+      body := .grant (.obj (.slot 0)) (.addPower bluePitchCount) .thisChainLink })
+    with status := .full }
+
+/-- Big Blue Sky gains defense equal to the controller's blue pitch count. -/
+def MST_086_B : CardDef :=
+  { WTR.draftCard MST_086_B_meta [.static_ none .self_ (.addDefense bluePitchCount)] with status := .full }
+
+/-- Three Visits recalculates Ward from the controller's blue pitch count. -/
+def MST_033_R : CardDef :=
+  let card := WTR.draftCard MST_033_R_meta [
+    .static_ none .self_ (.wardByPitchCount { color := some .blue } 3)]
+  { card with front := { card.front with keywords := card.front.keywords.filter (· != .wardVariable) }
+              status := .full }
+
+/-- Waxing Specter checks for a blue pitch as it enters the arena. -/
+def waxingSpecter (base : CardDef) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.entersWithPitchCounter { color := some .blue } .plusOnePower)]
+
+/-- Waxing Specter, red. -/
+def MST_043_R : CardDef := { waxingSpecter MST_043_R_meta with status := .full }
+
+/-- Waxing Specter, yellow. -/
+def MST_044_Y : CardDef := { waxingSpecter MST_044_Y_meta with status := .full }
+
+/-- Waxing Specter, blue. -/
+def MST_045_B : CardDef := { waxingSpecter MST_045_B_meta with status := .full }
+
 /-- Haze Shelter uses exactly one Ward value according to the controller's pitch history. -/
 def hazeShelter (base : CardDef) (power : Nat) : CardDef :=
   let card := WTR.draftCard base [
@@ -647,6 +685,7 @@ def overrides : List CardDef := [
   MST_127_R, MST_128_Y, MST_129_B,
   MST_197_R, MST_198_R, MST_199_R, MST_203_R, MST_204_Y, MST_205_B,
   MST_143_R, MST_144_Y, MST_145_B, MST_146_R, MST_147_Y, MST_148_B,
+  MST_033_R, MST_043_R, MST_044_Y, MST_045_B, MST_084_B, MST_085_B, MST_086_B,
   MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
   MST_092_B, MST_093_B, MST_094_B, MST_095_B, MST_096_B, MST_097_B, MST_098_B, MST_099_B, MST_100_B, MST_101_B, MST_102_B,
   MST_185_R, MST_186_Y, MST_187_B, MST_212_R, MST_213_Y, MST_214_B, MST_218_R, MST_219_Y, MST_220_B]

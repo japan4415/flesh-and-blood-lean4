@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,214 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,207 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -379,10 +379,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_030` | MST030 | Uphold Tradition | `todo` |
 | `MST_031_B` | MST031 | Manifestation of Miragai | `todo` |
 | `MST_032_B` | MST032 | Sacred Art: Immortal Lunar Shrine | `todo` |
-| `MST_033_R` | MST033 | Three Visits | `todo` |
-| `MST_043_R` | MST043 | Waxing Specter | `todo` |
-| `MST_044_Y` | MST044 | Waxing Specter | `todo` |
-| `MST_045_B` | MST045 | Waxing Specter | `todo` |
 | `MST_046` | MST046 | Zen, Tamer of Purpose | `todo` |
 | `MST_047` | MST047 | Zen | `todo` |
 | `MST_048` | MST048 | Twelve Petal Kāṣāya | `todo` |
@@ -403,9 +399,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_076_B` | MST076 | Cosmic Awakening | `todo` |
 | `MST_077_B` | MST077 | Levels of Enlightenment | `todo` |
 | `MST_079_B` | MST079 | Dense Blue Mist | `todo` |
-| `MST_084_B` | MST084 | Deep Blue Sea | `todo` |
-| `MST_085_B` | MST085 | Wide Blue Yonder | `todo` |
-| `MST_086_B` | MST086 | Big Blue Sky | `todo` |
 | `MST_103_B` | MST103 | Bonds of Agony | `todo` |
 | `MST_104_B` | MST104 | Persuasive Prognosis | `todo` |
 | `MST_105_R` | MST105 | Just a Nick | `todo` |

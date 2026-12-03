@@ -331,6 +331,8 @@ inductive NumExpr where
   | chainBoostCount
   /-- The number of Boost costs paid by the controller during this turn. -/
   | turnBoostCount
+  /-- Count matching cards pitched by the controller this turn. -/
+  | pitchedMatchingCountThisTurn (filter : CardFilter)
   /-- Count distinct defending cards still present on the combat chain. -/
   | defendingCardsOnChain
   /-- Count cards in every pitch zone, multiplied by this factor. -/

@@ -862,6 +862,10 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
 def pitchedMatchingThisTurn (s : GameState) (player : PlayerId) (filter : CardFilter) : Bool :=
   s.pitchedCardFacesThisTurn.any fun (pitcher, face) => pitcher == player && cardFaceMatches filter face
 
+/-- Count pitches of a matching public face, including cards that later left pitch. -/
+def pitchedMatchingCountThisTurn (s : GameState) (player : PlayerId) (filter : CardFilter) : Nat :=
+  s.pitchedCardFacesThisTurn.countP fun (pitcher, face) => pitcher == player && cardFaceMatches filter face
+
 /-- Whether an opponent has strictly more life than this player. -/
 def lessLifeThanOpponent (s : GameState) (p : PlayerId) : Bool :=
   (allPlayers s.playerCount).any fun opponent => opponent != p && s.lifeOf p < s.lifeOf opponent
@@ -1229,6 +1233,15 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
           some (fun player => (.matchingControlledCard player { types := [.hero] }, .addSupertype supertype))
       | .static_ none (.allMatchingCards filter) (.addIntellect delta) =>
         if inArsenal then none else some (fun _ => (.matchingAllCards filter, .addIntellect delta))
+      | .static_ none .self_ (.addPower (.pitchedMatchingCountThisTurn filter)) =>
+        if inArsenal then none else some (fun player =>
+          (.obj source, .addPower (Int.ofNat (s.pitchedMatchingCountThisTurn player filter))))
+      | .static_ none .self_ (.addDefense (.pitchedMatchingCountThisTurn filter)) =>
+        if inArsenal then none else some (fun player =>
+          (.obj source, .addDefense (Int.ofNat (s.pitchedMatchingCountThisTurn player filter))))
+      | .static_ none .self_ (.wardByPitchCount filter factor) =>
+        if inArsenal then none else some (fun player =>
+          (.obj source, .grantKeyword (.ward (factor * s.pitchedMatchingCountThisTurn player filter))))
       | .static_ none .self_ (.wardByCounter kind) =>
         if inArsenal then none else some (fun _ => (.obj source, .grantKeyword (.ward (obj.counterCount kind))))
       | .static_ none .self_ (.wardWithCounter kind present absent) =>

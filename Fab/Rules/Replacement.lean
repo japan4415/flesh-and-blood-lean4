@@ -107,6 +107,8 @@ structure ReplacementEffect where
   optional : Bool := false
   /-- For a source-specific shield, the exact card whose damage it can prevent. -/
   onlyDamageSource : Option ObjId := none
+  /-- A Ward amount that follows the controller's pitch history while prevention is in progress. -/
+  wardPitchCount : Option (CardFilter × Nat) := none
   /-- One token for the controller of the effect after its first positive prevention. -/
   rewardToken : Option (PlayerId × CardId) := none
 deriving DecidableEq, Repr
