@@ -659,6 +659,12 @@ private theorem HiddenEquiv.countMatchingEquippedCards_eq {p : PlayerId} {s1 s2 
   simp only [GameState.countMatchingEquippedCards, h.equippedCardIds_eq, hobj, h.copiableObjectFace_eq,
     h.withOwnedHeroClasses_eq, h.propertyStaticFace_eq, h.activeEffects]
 
+private theorem HiddenEquiv.installedStaticModifiers_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) : s1.installedStaticModifiers = s2.installedStaticModifiers := by
+  funext source
+  have hobj : s1.obj? source = s2.obj? source := by simp only [GameState.obj?, h.objects]
+  simp only [GameState.installedStaticModifiers, hobj, (h.cardDef_face source).2, h.activeEffects]
+
 set_option maxHeartbeats 600000 in
 private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) :
@@ -704,9 +710,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     have haura : s1.auraWeaponEffects id = s2.auraWeaponEffects id := by
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
       simp only [GameState.auraWeaponEffects, h.auraWeaponGrant_eq, hobj]
+    have hfirst : s1.firstPlayedAttackPowerEffects id = s2.firstPlayedAttackPowerEffects id := by
+      simp only [GameState.firstPlayedAttackPowerEffects, h.cardPlaysThisTurn,
+        h.installedArenaContents_eq, h.installedStaticModifiers_eq]
     unfold GameState.arenaCombatEffects
     simp only [hgroup, h.arenaContents_eq, h.combat, h.visibleZones .combatChain rfl,
-      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura]
+      h.visibleZones .stack rfl, h.copiableObjectFace_eq, harsenal, hpower, h.activeEffects, haura, hfirst]
     simp only [hsource]
   have hphase : s1.hasActionPhaseEffect = s2.hasActionPhaseEffect := by
     funext player op
@@ -816,10 +825,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
     simp only [GameState.attackKeywordDenied, h.activeEffects]
   have hobjectDenied : s1.attackObjectKeywordDenials id = s2.attackObjectKeywordDenials id := by
     simp only [GameState.attackObjectKeywordDenials, h.activeEffects]
+  have hgoAgain : s1.nonAttackActionGoAgainDenied = s2.nonAttackActionGoAgainDenied := by
+    simp only [GameState.nonAttackActionGoAgainDenied, h.installedArenaContents_eq, h.installedStaticModifiers_eq]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied]
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied, hgoAgain]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
