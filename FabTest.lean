@@ -346,6 +346,7 @@ import FabTest.FrozenAndEquipmentDestruction
 import FabTest.TreasureIsland
 import FabTest.DaggerChainDamage
 import FabTest.DeclaredFrozenAllies
+import FabTest.LowestLifeAttacks
 import FabTest.EquippedCountersAndFrozenAlly
 import FabTest.LightningAttackAndArcaneEffects
 import FabTest.SeismicSurgeHistory

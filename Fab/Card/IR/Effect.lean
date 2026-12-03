@@ -2108,6 +2108,8 @@ inductive ContinuousMod where
   | addPowerPerNonEquipmentDefender (amount : Int)
   /-- Add this much power for each live equipment defending this attack. -/
   | addPowerPerEquipmentDefender (amount : Int)
+  /-- Add this much power per live controlled permanent that matches the filter. -/
+  | addPowerPerControlledPermanent (filter : CardFilter) (amount : Int)
   /-- Add power for every live defender with at least the specified effective power. -/
   | addPowerPerDefenderWithPower (minimum : Nat) (amount : Int)
   /-- Equipment cannot defend this attack while the ability is functional (CR 7.3.2c). -/

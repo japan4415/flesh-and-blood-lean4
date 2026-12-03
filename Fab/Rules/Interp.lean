@@ -466,6 +466,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
       link.attacker == ctrl && decide (minimum ≤ link.attackReactionCount))
   | .opposingTurn => s.active.any (· != ctrl)
   | .lessLifeThanOpponent => s.lessLifeThanOpponent ctrl
+  | .lessLifeThanEachOpponent => s.lessLifeThanEachOpponent ctrl
   | .lessGoldThanOpponent => s.lessGoldThanOpponent ctrl
   | .moreLifeThanOpponentWithTalent talent =>
     s.turnOrder.any fun player => player != ctrl && s.heroHasTalent player talent &&

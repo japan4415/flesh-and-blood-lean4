@@ -489,7 +489,8 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .cantDrawCards | .cantGainLife | .preventLifeGainOfLeader | .onlyPlayFromArsenal | .cantPlayFromBanished
   | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens => true
   | .additionalWeaponAttack | .allowSecondWeaponAttack | .addPowerPerNonEquipmentDefender _
-  | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _ => true
+  | .addPowerPerEquipmentDefender _ | .addPowerPerDefenderWithPower _ _
+  | .addPowerPerControlledPermanent _ _ => true
   | .aurasAsWeapons _ _ _ => true
   | .doubleDamageToHero | .forbidDamagePrevention | .suppressHitTriggers | .suppressAttackActionHitTriggers
   | .countsAsRunechant | .countsAsGold | .modifyPlayCostPerRunechant _ => true
