@@ -30,7 +30,7 @@ def ObjRef.wfBool (numSlots : Nat) (env : List VarId) : ObjRef → Bool
 when `hasX` is true. -/
 def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr → Bool
   | .const _ | .heroesWithLifeLossThisTurn | .arcaneDamageToOpposingHeroes
-  | .defendingCardsOnChain _ | .allPitchCardsTimes _ | .opposingHeroCount | .controlledGold => true
+  | .defendingCardsOnChain _ _ | .allPitchCardsTimes _ | .opposingHeroCount | .controlledGold => true
   | .defendingCardsOnTargetAttack _ _ | .attacksWithTargetWeapon _ => decide (0 < numSlots)
   | .xValue | .xValuePlus _ => hasX
   | .sourceCounterCount _ | .sourceArcaneDamage | .banishedForPlayCount _ | .chargedForPlayCount _
@@ -469,7 +469,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX
   | .setBaseDefense _ => true
   | .addNames names => !names.isEmpty && names.all (!·.isEmpty)
-  | .addDefenseWhileDefending _ => true
+  | .addDefenseWhileDefending _ | .addDefensePerControlledTokenWhileDefending _ => true
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX
   | .modifyCost _ | .modifyCostPerOpposingHero _ | .addPowerPerOpposingHero _ | .attackAnyOpposingHero

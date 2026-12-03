@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **504 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **501 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -349,7 +349,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
 | `BDD_001` | BDD001 | Bravo, Flattering Showman | `todo` |
-| `MPG_009` | MPG009 | Hoarding of Denial | `todo` |
 | `MPG_113` | MPG113 | Base of the Mountain | `todo` |
 | `SMP_001` | SMP001 | Bolfar, Bear Hands | `todo` |
 | `SMP_003` | SMP003 | Fightmaster Kox | `todo` |
@@ -385,11 +384,9 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_013_B` | MPG013 | Ley Line of the Old Ones | `todo` |
 | `MPG_014_Y` | MPG014 | Break Stature | `todo` |
 | `MPG_016_B` | MPG016 | Headbutt | `todo` |
-| `MPG_023_B` | MPG023 | Seismic Shelter | `todo` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
-| `MPG_045_B` | MPG045 | Promising Terrain | `todo` |
 | `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
 | `MPG_126_R` | MPG126 | Call for Backup | `todo` |
 | `MPG_127_B` | MPG127 | Captain of the Guard | `todo` |

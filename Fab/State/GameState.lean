@@ -1522,6 +1522,10 @@ def arenaCombatSourceEffects (s : GameState) (defending participating : Bool) (s
         if inArsenal then none else some (fun player => (.matchingCard player filter, .addDefense bonus))
       | .static_ none (.allMatching .controller filter) (.addDefenseWhileDefending bonus) =>
         if !inArsenal && defending then some (fun player => (.matchingCard player filter, .addDefense bonus)) else none
+      | .static_ none (.allMatching .controller filter) (.addDefensePerControlledTokenWhileDefending name) =>
+        if !inArsenal && defending then some (fun player =>
+          let count := (s.controlledArenaFaces player .token).countP fun (_, live) => live.allNames.contains name
+          (.matchingControlledCard player filter, .addDefense (Int.ofNat count))) else none
       | .static_ none (.allMatching .controller filter) (.grantKeyword keyword) =>
         if inArsenal then none else some (fun player => (.matchingControlledCard player filter, .grantKeyword keyword))
       | .static_ none (.hero .controller) (.addSupertype supertype) =>

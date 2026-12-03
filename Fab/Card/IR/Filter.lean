@@ -402,7 +402,7 @@ inductive NumExpr where
   /-- Clashes won by the controller this turn, multiplied by this factor. -/
   | clashWinsThisTurn (factor : Nat)
   /-- Count distinct defending cards still on the combat chain, optionally only those opponents control. -/
-  | defendingCardsOnChain (opposingOnly : Bool := false)
+  | defendingCardsOnChain (opposingOnly : Bool := false) (filter : CardFilter := .any)
   /-- Count current defending cards on the declared attack target, scaled and offset. -/
   | defendingCardsOnTargetAttack (factor : Nat) (base : Int)
   /-- Count the controller's attacks this turn with the weapon behind the declared attack target. -/

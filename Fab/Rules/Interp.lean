@@ -162,11 +162,18 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
       total + (if link.hitWeaponSubtypes.contains subtype then 1 else 0) +
         (if subtype == .dagger then link.flickedDaggerHits.length else 0)) 0)
   | .weaponAttackHitsThisTurn => s.weaponAttackHitsThisTurn.count ctrl
-  | .defendingCardsOnChain opposingOnly =>
+  | .defendingCardsOnChain opposingOnly filter =>
     let defenders := ((s.combat.map (·.links)).getD []).flatMap (·.defending)
     defenders.eraseDups.countP fun id =>
       (s.zone .combatChain).contains id &&
-        (!opposingOnly || (s.characteristics id).any (·.controller != ctrl))
+        (!opposingOnly || (s.characteristics id).any (·.controller != ctrl)) &&
+        (filter == .any || match s.objectFace? id, s.characteristics id with
+          | some card, some live =>
+            cardFaceMatches filter { card with
+              name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes
+              supertypes := live.supertypes, color := live.color, keywords := live.keywords
+              cost := live.cost, power := live.power, defense := live.defense }
+          | _, _ => false)
   | .defendingCardsOnTargetAttack factor base =>
     ((declaredAttackLink? s source).map fun link =>
       Int.ofNat (factor * s.liveDefenderCount link) + base).getD 0
@@ -1022,6 +1029,12 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
             if minimum ≤ s.publicBanishedSupertypeCount player supertype then total + extra else total
           | _ => total) total) 0
       else 0
+    let permanentBonus := ((installedArenaZones s).flatMap s.zone).foldl (fun total id =>
+      (s.installedStaticModifiers id).foldl (fun total (controller, _, scope, modifier) =>
+        match scope, modifier with
+        | .self_, .addTokenCreationMatching filter extra =>
+          if controller == player && tokenFace.any (cardFaceMatches filter) then total + extra else total
+        | _, _ => total) total) 0
     s.activeEffects.foldl (fun total effect =>
       match effect.target, effect.op with
       | .player receiver, .addTokenCreation id extra =>
@@ -1029,7 +1042,7 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
       | .player affected, .addTokenCreationMatching filter extra =>
         if affected == player && !effect.waitsForNextTurn && tokenFace.any (cardFaceMatches filter) then
           total + extra else total
-      | _, _ => total) (amount + auraBonus)
+      | _, _ => total) (amount + auraBonus + permanentBonus)
 
 /-- `createTokens` preserves `WF`. -/
 theorem createTokens_wf (p : PlayerId) (tokId : CardId) :
