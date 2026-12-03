@@ -85,6 +85,8 @@ inductive CounterKind where
   | plusOneDefense
   /-- `+1{p}` power counter (Dawnblade). -/
   | plusOnePower
+  /-- `-1{p}` power counter (Miller's Grindstone). -/
+  | minusOnePower
   /-- Energy counter (Fyendal's Spring Tunic). -/
   | energy
   /-- Steam counter (Mechanologist items). -/

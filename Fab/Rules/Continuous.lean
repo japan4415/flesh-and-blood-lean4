@@ -846,8 +846,11 @@ def applyStage (oid : ObjId) (effs : List ContinuousEffect) (st : EffectStage)
 def applyCounters (o : Object) (c : DerivedChars) : DerivedChars :=
   { c with
     power :=
-      if c.powerLocked || c.powerGainForbidden then c.power
-      else c.power.map (· + Int.ofNat o.plusPowerCounters)
+      if c.powerLocked then c.power
+      else
+        let increases := if c.powerGainForbidden then 0 else o.plusPowerCounters
+        let decreases := o.counterCount .minusOnePower
+        c.power.map (· + Int.ofNat increases - Int.ofNat decreases)
     defense := c.defense.map (· + Int.ofNat (o.counterCount .plusOneDefense) - Int.ofNat o.minusDefenseCounters) }
 
 /-- Full 8-stage continuous-effect evaluator returning `(derivedChars, totalSteps)`

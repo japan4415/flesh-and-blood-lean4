@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **967 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **960 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -264,7 +264,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_016_R` | HVY016 | No Fear | `todo` |
 | `HVY_047` | HVY047 | Victor Goldmane, High and Mighty | `todo` |
 | `HVY_048` | HVY048 | Victor Goldmane | `todo` |
-| `HVY_050` | HVY050 | Miller's Grindstone | `todo` |
 | `HVY_053` | HVY053 | Gauntlets of Iron Will | `todo` |
 | `HVY_058_R` | HVY058 | Primed to Fight | `todo` |
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
@@ -685,9 +684,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_026_Y` | SUP026 | Never Give Up | `todo` |
 | `SUP_033_R` | SUP033 | Fight Fair | `todo` |
 | `SUP_034_R` | SUP034 | Shining Courage | `todo` |
-| `SUP_046_R` | SUP046 | Tough Smashup | `todo` |
-| `SUP_047_Y` | SUP047 | Tough Smashup | `todo` |
-| `SUP_048_B` | SUP048 | Tough Smashup | `todo` |
 | `SUP_056_Y` | SUP056 | Heroic Grit | `todo` |
 | `SUP_062_B` | SUP062 | Not So Mighty | `todo` |
 | `SUP_066_B` | SUP066 | Outside Interference | `todo` |
@@ -717,9 +713,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_137_B` | SUP137 | Strongest Survive | `todo` |
 | `SUP_139_B` | SUP139 | Visit the Boneyard | `todo` |
 | `SUP_142_R` | SUP142 | Familiar Stench | `todo` |
-| `SUP_164_R` | SUP164 | Vigorous Smashup | `todo` |
-| `SUP_165_Y` | SUP165 | Vigorous Smashup | `todo` |
-| `SUP_166_B` | SUP166 | Vigorous Smashup | `todo` |
 | `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |
 | `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
 | `SUP_176_B` | SUP176 | Turn Heads | `todo` |

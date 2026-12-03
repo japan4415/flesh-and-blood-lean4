@@ -3755,8 +3755,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := .prim (.loseLife (.seated attack.attacker) amount) }, once)
       | .prim (.transferPermanent .attackingHero next filter draw chosen), some attack =>
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
-      | .prim (.clash .attackingHero award), some attack =>
-        ({ trigger with effect := .prim (.clash (.seated attack.attacker) award) }, once)
+      | .prim (.clash .attackingHero award mayBottom), some attack =>
+        ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
       | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero), some attack =>
         ({ trigger with effect := .prim (.addCounterToControlledPermanent filter kind amount stack optional
             (.seated attack.attacker)) }, once)
