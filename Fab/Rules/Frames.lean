@@ -2925,6 +2925,7 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
       else []
     | .countersEmptied source kind => emptiedCounterTriggers s (.countersEmptied source kind)
     | .tokenCreated creator _ card => mentorArsenalTriggers s creator false (· == .onCreateToken card)
+    | .attackWonFirstWager player _ => installedCardTriggers s player (· == .onControlledAttackFirstWagerWin)
     | other => if suppressed then [] else hitTriggers other
     (before.map (fun prior => leavingArenaTriggers prior event ++ destructionEventTriggers prior event ++
       controlledDestructionTriggers prior s events event)).getD [] ++
@@ -3216,11 +3217,15 @@ def finishCombatDamage (s : GameState) (attack : ObjId) (amount : Nat)
       let cleared : GameState := { withDamage with markedPlayers := withDamage.markedPlayers.filter fun p =>
         !(hit && link.targetsHero && link.attacker != link.defender && p == link.defender) }
       let wagerTriggers := if s.result.isNone then link.pendingWagers.map fun wager =>
-        let (winner, other) := if hit && link.attack == some wager.attack then
-          (wager.controller, wager.opposing) else (wager.opposing, wager.controller)
+        let attackWon := hit && link.attack == some wager.attack
+        let attackController := ((link.attackSource.or link.attack).bind s.characteristics).map
+          (·.controller) |>.getD link.attacker
+        let (winner, other) := if attackWon then (wager.controller, wager.opposing)
+          else (wager.opposing, wager.controller)
         ({ id := 0, source := wager.source, sourceLki := wager.sourceLki,
            controller := wager.controller,
-           effect := .prim (.awardWager wager.attack winner other wager.prize) : PendingTrigger }, false)
+           effect := .prim (.awardWager wager.attack winner other wager.prize
+             (if attackWon then some attackController else none)) : PendingTrigger }, false)
         else []
       let suppressed := damagedLink.hitTriggersSuppressed || suppressedByTrap
       let auraSuppression := hit && attackActionHitEffectsSuppressed withDamage
@@ -7015,6 +7020,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       sharpenedThisTurn := []
       attacksThisTurn := []
       attackNamesThisTurn := []
+      attacksWithWagerWinThisTurn := []
       attackSubtypesThisTurn := []
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []

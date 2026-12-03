@@ -400,6 +400,8 @@ structure BoardSnapshot where
   attacksThisTurn : List PlayerId := []
   /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
   attackNamesThisTurn : List String := []
+  /-- Exact attacks that have already won a wager in this turn. -/
+  attacksWithWagerWinThisTurn : List ObjId := []
   /-- Controller and subtypes captured at each attack declaration in this turn. -/
   attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
@@ -572,6 +574,8 @@ structure GameState where
   attacksThisTurn : List PlayerId := []
   /-- Names of attacks this turn, latest first, including attacks on closed chains. -/
   attackNamesThisTurn : List String := []
+  /-- Exact attacks that have already won a wager in this turn. -/
+  attacksWithWagerWinThisTurn : List ObjId := []
   /-- Controller and subtypes captured at each attack declaration in this turn. -/
   attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
@@ -1078,6 +1082,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     lifeLostThisTurn := s.lifeLostThisTurn
     attacksThisTurn := s.attacksThisTurn
     attackNamesThisTurn := s.attackNamesThisTurn
+    attacksWithWagerWinThisTurn := s.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := s.attackSubtypesThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
@@ -1157,6 +1162,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     lifeLostThisTurn := snap.lifeLostThisTurn
     attacksThisTurn := snap.attacksThisTurn
     attackNamesThisTurn := snap.attackNamesThisTurn
+    attacksWithWagerWinThisTurn := snap.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := snap.attackSubtypesThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn

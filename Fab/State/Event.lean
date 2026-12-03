@@ -99,6 +99,8 @@ inductive Event where
   | wagered (player : PlayerId) (attack : ObjId)
   /-- The player won the wager upon resolution of its trigger (CR 8.5.46a). -/
   | wagerWon (winner : PlayerId) (attack : ObjId)
+  /-- The attacking object won its first wager for its controller. -/
+  | attackWonFirstWager (controller : PlayerId) (attack : ObjId)
   /-- The indicated permanent changed from untapped to tapped (CR 8.5.55). -/
   | tapped (player : PlayerId) (permanent : ObjId)
   /-- The indicated permanent changed from tapped to untapped (CR 8.5.56). -/

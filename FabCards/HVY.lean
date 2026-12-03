@@ -493,6 +493,17 @@ def HVY_238_Y : CardDef :=
 def HVY_051 : CardDef :=
   { WTR.draftCard HVY_051_meta [.static_ none .self_ .countsAsGold] with status := .full }
 
+/-- Olympia creates Gold for the first wager won by each controlled attack. -/
+def olympia (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onControlledAttackFirstWagerWin false none none {
+    body := .prim (.createToken .controller DYN.DYN_243.id 1) }]
+
+/-- Olympia, Prized Fighter. -/
+def HVY_092 : CardDef := { olympia HVY_092_meta with status := .full }
+
+/-- Olympia, young. -/
+def HVY_093 : CardDef := { olympia HVY_093_meta with status := .full }
+
 /-- Stonewall Impasse gains defense when its controller wins the clash it starts. -/
 def HVY_052 : CardDef :=
   { defendAndClash HVY_052_meta (.sourceDefenseOnWin 1) with status := .full }
@@ -820,7 +831,7 @@ def overrides : List CardDef := [
   HVY_156_R, HVY_127_R, HVY_128_Y, HVY_129_B,
   HVY_023_R, HVY_024_Y, HVY_025_B, HVY_026_R, HVY_027_Y, HVY_028_B, HVY_035_R, HVY_036_Y, HVY_037_B, HVY_041_R, HVY_042_Y, HVY_043_B,
   HVY_051, HVY_052, HVY_077_R, HVY_078_Y, HVY_079_B, HVY_080_R, HVY_081_Y, HVY_082_B,
-  HVY_238_Y,
+  HVY_238_Y, HVY_092, HVY_093,
   HVY_011, HVY_056, HVY_100,
   HVY_020_R, HVY_022_B,
   HVY_202, HVY_203, HVY_204, HVY_205, HVY_206,

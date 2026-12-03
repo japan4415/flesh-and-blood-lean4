@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,243 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,238 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -327,8 +327,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_070_B` | HVY070 | Stacked in Your Favor | `todo` |
 | `HVY_090` | HVY090 | Kassai of the Golden Sand | `todo` |
 | `HVY_091` | HVY091 | Kassai | `todo` |
-| `HVY_092` | HVY092 | Olympia, Prized Fighter | `todo` |
-| `HVY_093` | HVY093 | Olympia | `todo` |
 | `HVY_095` | HVY095 | Hot Streak | `todo` |
 | `HVY_097` | HVY097 | Grains of Bloodspill | `todo` |
 | `HVY_098` | HVY098 | Prized Galea | `todo` |
@@ -1282,9 +1280,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_079_Y` | MPW079 | Carve Up | `todo` |
 | `MPW_083_B` | MPW083 | Dice Up | `todo` |
 | `MPW_089_R` | MPW089 | Slice Up | `todo` |
-| `MPW_099_R` | MPW099 | Check-Raise | `todo` |
-| `MPW_100_Y` | MPW100 | Check-Raise | `todo` |
-| `MPW_101_B` | MPW101 | Check-Raise | `todo` |
 | `MPW_130_R` | MPW130 | Swordmaster's Path | `todo` |
 | `MPW_131_Y` | MPW131 | Swordmaster's Path | `todo` |
 | `MPW_132_B` | MPW132 | Swordmaster's Path | `todo` |
