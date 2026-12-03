@@ -4078,8 +4078,13 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     matchesAction effect ||
       (nonAttack && card.any (fun c => effect.appliesNextNonAttackGoAgain p (announcedFace s layerId c.front)))
   let grantedGoAgain := s.activeEffects.any consumesGoAgain
+  let typeGoAgain := s.activeEffects.any fun effect =>
+    effect.target == .player p && !effect.waitsForNextTurn &&
+      match effect.op with
+      | .cardTypePlayGoAgain kind => face.any (·.types.contains kind)
+      | _ => false
   let hasGoAgain :=
-    (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain || grantedGoAgain) &&
+    (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain || grantedGoAgain || typeGoAgain) &&
     !isAttack && s.active == some p && layerCanGainGoAgain s layerId p
   let modeOnAttack : Option Effect := do
     let effect ← card.bind (·.front.playEffect)
@@ -4124,7 +4129,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
       attackKeywords := if isAttack &&
-          (hasBoostGoAgain || (grantedGoAgain && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
+          (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain) && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList ++
           paidWeaponAttackAbilities s layerId
@@ -4241,6 +4246,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     cardNamesPlayedThisTurn := (s.objectFace? layerId).toList.flatMap
       (fun face => face.names.map (p, ·)) ++ s.cardNamesPlayedThisTurn
     cardColorsPlayedThisTurn := color.toList.map (fun c => (p, c, layerId)) ++ s.cardColorsPlayedThisTurn
+    cardPlaysThisTurn := (face.toList.map (fun chars =>
+      { player := p, object := layerId, types := chars.types, supertypes := chars.supertypes })) ++ s.cardPlaysThisTurn
     pending := flush ++ (.priority p 0 :: rest) }
 
 /-- The actual outcome of one or more declared Boost costs. -/
@@ -4595,6 +4602,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some .sourceAttacking => s.isSourceAttacking source
   | some .weaponAttackAboveDoubleBase => controlsWeaponAttackAboveDoubleBase s p
   | some .sourceDefending => s.isSourceDefending source
+  | some condition@(.playedCardTypeThisTurn _) => evalCondition s p source false condition
   | some .sourceInBanished => (s.zone (.player p .banished)).contains source
   | some .attackedWithWeaponThisTurn => s.weaponAttackersThisTurn.contains p
   | some condition@(.attackedWithNameThisTurn _) => evalCondition s p source false condition
@@ -7264,6 +7272,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       supertypesPlayedThisTurn := []
       nonAttackActionSupertypesThisTurn := []
       cardColorsPlayedThisTurn := []
+      cardPlaysThisTurn := []
       transcendedThisTurn := []
       arcaneDamageThisTurn := []
       nonArcaneDamageThisTurn := []

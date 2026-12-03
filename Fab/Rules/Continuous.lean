@@ -238,6 +238,8 @@ inductive EffectOp where
   | nextNonAttackActionGoAgain
   /-- A one-use award to the affected player's next paid action. -/
   | nextActionGoAgain
+  /-- Grant Go Again when the affected player pays for a card of this type. -/
+  | cardTypePlayGoAgain (kind : CardType)
   /-- Pending power bonus reserved for an attack's wager event. -/
   | nextWagerPower (amount : Nat) (anyAttack : Bool) (keyword : Option KeywordInst)
   /-- Increase each token batch created as a wager prize. -/
@@ -340,7 +342,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
   | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .stage8ModNumeric
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
@@ -371,7 +373,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => .add
   | .loseKeyword _ | .suppressPhantasm | .loseAllAbilities | .subPower _ | .subDefense _ | .subCostRes _ => .sub
 
 /-- Helper: append an element to a list only if not already present. -/
@@ -421,7 +423,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
-  | .nextActionGoAgain | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
+  | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c
   | .loseKeyword kw => { c with keywords := c.keywords.filter (· != kw) }
   | .suppressPhantasm => { c with keywords := c.keywords.filter (· != .phantasm) }
   | .loseAllAbilities => { c with keywords := [], abilitiesLost := true }
