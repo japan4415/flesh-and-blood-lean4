@@ -6439,11 +6439,13 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
   let exchange := (search.bind (·.cycleArsenal)).toList.flatMap fun (source, subtype, keyword) =>
     selected.head?.toList.map fun id =>
       Frame.run p source false [] [.prim (.cycleArsenal .controller subtype keyword (some id))]
+  let defenderOrigin := (search.bind (·.defendingSource)).getD .deck
   let defenders := events.filterMap fun
-    | .moved _ id (.player owner .deck) .combatChain => if owner == p then some id else none
+    | .moved _ id (.player owner origin) .combatChain =>
+      if owner == p && origin == defenderOrigin then some id else none
     | _ => none
   let combat := entered.combat.map fun chain => chain.updateActiveLink fun link =>
-    defenders.foldl (fun current id => current.addDefender id false
+    defenders.foldl (fun current id => current.addDefender id (defenderOrigin == .hand)
       ((entered.objectFace? id).any (·.hasType .action))) link
   let individualDefense := (defenders.head?.map (nextDefendEffects entered p ·)).getD entered.activeEffects
   let defenseEffects := nextDefendGroupEffects entered p defenders individualDefense
@@ -6470,14 +6472,14 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       { id := 0, source := attack, sourceLki := captureLki finished attack link.attacker,
         controller := link.attacker, effect := .prim (.reactionPhantasm attack) }
     return [(trigger, false)]
-  let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished p ·)) ++
+  let defenseTriggers := (defenders.flatMap (defendingCardTriggers finished p · (defenderOrigin == .arsenal))) ++
     attackDefendedTriggers finished defenders
   let queued := queueCardTriggers finished (heaves.map Prod.fst ++ defenseTriggers ++ latePhantasm)
   let attribution := (search.bind (·.banishingSource)).or (continuation.map fun plan => (plan.controller, plan.source))
   (queueRuleEventTriggers queued recorded (resolvingActionOrActivation s rest)
     (before := some s) (source := attribution), recorded)
 
-/-- The selected deck card can join the active link only if no rule forbids that defense (CR 7.0.5b). -/
+/-- A selected card joins the active link only if no rule forbids that defense (CR 7.0.5b). -/
 def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option DeckSearchChoice)
     (selected : List ObjId) : List ObjId :=
   let movers := if (chosenCrankPermanent? s search selected).isSome then []
@@ -6486,11 +6488,16 @@ def allowedShuffleMovers (s : GameState) (player : PlayerId) (search : Option De
     match s.combat.bind CombatChain.activeLink? with
     | some link =>
       if link.defender != player || !link.targetsHero then [] else
+      let origin := (search.bind (·.defendingSource)).getD .deck
       movers.filter fun id =>
-        (s.zone (.player player .deck)).contains id && !s.isCardNameRestricted id (forPlay := true) (announcing := some player) &&
+        (s.zone (.player player origin)).contains id &&
+          !s.isCardNameRestricted id (forPlay := true) (announcing := some player) &&
           linkAllowsDefender s link id && (s.characteristics id).any (fun card =>
             card.defense.isSome &&
               (card.types.contains .block || linkCanAddNonBlockDefense s link) &&
+              (origin == .deck || (canActivateDefenseReaction s player &&
+                !s.hasObjectRestriction id .preventDefending &&
+                canLinkTakeDefenseReaction s link player (origin == .hand) (card.types.contains .block))) &&
               (!card.types.contains .action || !linkHasKeyword s link .overpower || link.defendedActionCount == 0))
     | none => []
 

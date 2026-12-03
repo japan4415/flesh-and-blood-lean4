@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **606 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **603 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -341,7 +341,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_196` | HNT196 | Starting Point | `todo` |
 | `HNT_198_R` | HNT198 | Savor Bloodshed | `todo` |
 | `HNT_215` | HNT215 | Quickdodge Flexors | `todo` |
-| `HNT_220` | HNT220 | Bunker Beard | `todo` |
 | `HNT_221_B` | HNT221 | Rotten Remains | `todo` |
 | `HNT_228_R` | HNT228 | Imperial Seal of Command | `todo` |
 | `HNT_229_B` | HNT229 | Relentless Pursuit | `todo` |
@@ -526,7 +525,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
-| `PEN_316` | PEN316 | Burnished Bunkerplate | `todo` |
 | `PEN_008_Y` | PEN008 | Rip Off the Top | `todo` |
 | `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
 | `PEN_021_B` | PEN021 | Sense Weakness | `todo` |
@@ -640,7 +638,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_007` | MPW007 | Golden Grail | `todo` |
 | `MPW_018` | MPW018 | Heart of Bladehold | `todo` |
 | `MPW_019` | MPW019 | Dealer's Grip | `todo` |
-| `MPW_138` | MPW138 | Clip Flexor | `todo` |
 | `DDD_011_Y` | DDD011 | Back for Seconds | `todo` |
 | `MPW_023_R` | MPW023 | Into the Muck | `todo` |
 | `MPW_024_Y` | MPW024 | Overwhelming Swing | `todo` |

@@ -413,6 +413,8 @@ deriving DecidableEq, Repr
 structure DeckSearchChoice where
   /-- Zone that receives the chosen cards before the deck is shuffled. -/
   destination : Zone
+  /-- Original zone for cards added to the combat chain as defenders by an effect. -/
+  defendingSource : Option ZoneKind := none
   /-- Whether to reveal the chosen cards before moving them. -/
   reveal : Bool
   /-- Whether the player may finish without selecting a card. -/

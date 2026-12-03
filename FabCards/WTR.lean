@@ -18,6 +18,12 @@ namespace FabCards.WTR
 open Fab
 open FabCards.WTR.Meta
 
+/-- Equipment that is destroyed to add a card from hand or arsenal as a defender. -/
+def defendWithHeldCardEquipment (card : CardDef) (origin : ZoneRef) (filter : CardFilter) : CardDef :=
+  { card with front := { card.front with abilities := [
+    .activated .defenseReaction false {} [{ cost := .destroySelf }] none false {
+      body := .prim (.chooseDefendingCardMove (.joinFrom origin) filter) }] } }
+
 /-- Attach abilities and an optional play effect to a generated card, marking it `.drafted`. -/
 def draftCard (base : CardDef) (abilities : List Ability := [])
     (playEffect : Option EffectDef := none) : CardDef :=
