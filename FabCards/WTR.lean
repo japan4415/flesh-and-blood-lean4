@@ -31,6 +31,11 @@ def draftCard (base : CardDef) (abilities : List Ability := [])
     front := { base.front with abilities := abilities, playEffect := playEffect }
     status := .drafted }
 
+/-- Spend an action point to equip this modular card to a different empty armor slot. -/
+def modularEquipmentAction (allowOpponent : Bool := false) : Ability :=
+  .activated .action false { actionPoints := 1 } [] none false {
+    body := .prim (.equipmentOperation (.moveModular allowOpponent)) }
+
 /-- A play effect that awards a token if it prevents damage from the next event. -/
 def preventionRewardCard (base : CardDef) (amount : Nat) (token : CardId) : CardDef :=
   draftCard base [] (some {

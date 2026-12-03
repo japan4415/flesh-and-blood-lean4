@@ -1094,6 +1094,14 @@ inductive EquipmentFaceEffect where
   | turnSourceFaceUp
 deriving DecidableEq, Repr
 
+/-- Changes to an equipped object's visibility or occupied armor slot. -/
+inductive EquipmentOperation where
+  /-- Reveal a face or turn the source face up. -/
+  | face (change : EquipmentFaceEffect)
+  /-- Equip the source to another empty armor slot chosen during resolution. -/
+  | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
+deriving DecidableEq, Repr
+
 /-- Select the cards to destroy together and any reward for their destruction. -/
 inductive CardDestruction where
   /-- Destroy every card in the arsenal, optionally rewarding each destruction. -/
@@ -1306,7 +1314,7 @@ inductive Prim where
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
   /-- Process public announcement or a face-up change to an equipped card. -/
-  | equipmentFace (step : EquipmentFaceEffect)
+  | equipmentOperation (step : EquipmentOperation)
   /-- Tap the indicated hero or a matching permanent they control. -/
   | tapCards (instruction : TapInstruction)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/
@@ -1889,6 +1897,10 @@ abbrev putArsenalOnDeckBottom (p : PlayerRef) : Prim :=
 
 /-- Equip the source card from the controller's graveyard. -/
 abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard
+
+/-- Describe a visibility change using the shared equipment operation. -/
+@[match_pattern] abbrev equipmentFace (step : EquipmentFaceEffect) : Prim :=
+  .equipmentOperation (.face step)
 
 /-- Choose matching permanents to transform into the given token. -/
 abbrev transformTokens (filter : CardFilter) (result : CardId) (count : Nat) : Prim :=

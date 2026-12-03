@@ -1094,6 +1094,10 @@ def SUP_260_R : CardDef :=
   { WTR.draftCard SUP_260_R_meta [.static_ none .self_ (.preventLifeGain false),
     WTR.graveyardMaintenance (.named "sand") { color := some .red } ] with status := .full }
 
+/-- Adaptive Alpha Mold can also be equipped to an opponent's empty armor slot. -/
+def SUP_253 : CardDef :=
+  { WTR.draftCard SUP_253_meta [WTR.modularEquipmentAction true] with status := .full }
+
 /-- Tuffnut can pitch a high-power deck card to get cheered, and makes a Toughness when cheered. -/
 def tuffnut (base : CardDef) : CardDef :=
   WTR.draftCard base [
@@ -1169,7 +1173,7 @@ def SUP_089_R : CardDef :=
 def supCards : List CardDef :=
   let overrides := [
   SUP_001, SUP_002, SUP_009, SUP_010, SUP_033_R, SUP_082_Y, SUP_089_R, SUP_127_R, SUP_218_R, SUP_219_B,
-  SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y,
+  SUP_096_B, SUP_139_B, SUP_211, SUP_252_Y, SUP_253,
   SUP_265_Y,
   SUP_260_R,
   SUP_104_B, SUP_106_B,

@@ -982,6 +982,12 @@ def EVO_003 : CardDef :=
     .triggered (.onControlledPermanentEnters item) false none none {
       body := .ifThen (.sourceCounterLt .steam 6) (.may add .nop) .nop } ] with status := .full }
 
+/-- Adaptive Plating moves between armor slots and may Galvanize when it defends. -/
+def EVO_013 : CardDef := { WTR.draftCard EVO_013_meta [
+  WTR.modularEquipmentAction,
+  .triggered .onDefend false none none { body := .prim (.galvanize (.defense 2)) } ]
+  with status := .full }
+
 /-- Behavior overrides for the generated EVO metadata. -/
 def overrides : List CardDef := [
   EVO_003,
@@ -992,7 +998,7 @@ def overrides : List CardDef := [
   EVO_073_B,
   EVO_074_R, EVO_247,
   EVO_237_Y,
-  EVO_014, EVO_015, EVO_016, EVO_017,
+  EVO_013, EVO_014, EVO_015, EVO_016, EVO_017,
   EVO_138_R, EVO_155_R, EVO_236_R, EVO_240_B,
   EVO_004, EVO_005, EVO_006, EVO_234,
   EVO_009, EVO_054_R, EVO_055_R, EVO_056_R, EVO_243_B,

@@ -892,6 +892,38 @@ def copiedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
 def copiableObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
   (s.copiedObjectFace? id).orElse (fun _ => s.printedObjectFace? id)
 
+/-- Armor slots exclude weapon zones (CR 8.3.30a). -/
+def armorZoneKinds : List ZoneKind := [.head, .chest, .arms, .legs]
+
+/-- Equipment subtype supplied by an armor slot. -/
+def armorZoneSubtype : ZoneKind → Option Subtype
+  | .head => some .head
+  | .chest => some .chest
+  | .arms => some .arms
+  | .legs => some .legs
+  | _ => none
+
+/-- The armor zone a card is equipped to, including its zone while it defends. -/
+def equippedArmorZone? (s : GameState) (id : ObjId) : Option (PlayerId × ZoneKind) :=
+  let installed := (allPlayers s.playerCount).findSome? fun player =>
+    (armorZoneKinds.find? fun kind => (s.zone (.player player kind)).contains id).map (player, ·)
+  installed.orElse fun _ =>
+    if !(s.zone .combatChain).contains id then none else
+    (s.combat.toList.flatMap (·.links)).findSome? fun link =>
+      link.defendingEquipmentOrigins.findSome? fun (source, origin) =>
+        match origin with
+        | .player player kind =>
+          if source == id && link.defending.contains id && armorZoneKinds.contains kind then some (player, kind)
+          else none
+        | _ => none
+
+/-- Modular equipment has the subtype of the armor zone it currently occupies (CR 8.3.30). -/
+def withModularSubtype (s : GameState) (id : ObjId) (face : CardFace) : CardFace :=
+  if !face.keywords.contains .modular then face else
+  { face with subtypes :=
+      face.subtypes.filter (fun subtype => (Subtype.toEquipSlot? subtype).isNone) ++
+        ((s.equippedArmorZone? id).bind (armorZoneSubtype ∘ Prod.snd)).toList }
+
 /-- Remove owned base properties before independently granted properties are added (CR 6.3.6). -/
 def withOwnedBasePropertyLoss (s : GameState) (object : Object) (face : CardFace) : CardFace :=
   if !object.kind.isCard then face else
@@ -955,7 +987,7 @@ def cardDefOf? (s : GameState) (id : ObjId) : Option CardDef :=
     let object ← s.obj? id
     let card ← s.declaredCardDefOf? id
     let visible := fun face => s.withOwnedHeroClasses id
-      (s.withPublicFaceUpTalents id (s.withOwnedBasePropertyLoss object face))
+      (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
     return { card with front := visible card.front, back := card.back.map visible }
 
 /-- Current turn-scoped asset pool of player `p` (CR 1.14.2). -/
@@ -1042,7 +1074,8 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let object ← s.obj? id
   let face ← s.copiableObjectFace? id
   let face := s.propertyStaticFace object face id
-  return s.withOwnedHeroClasses id (s.withPublicFaceUpTalents id (s.withOwnedBasePropertyLoss object face))
+  return s.withOwnedHeroClasses id
+    (s.withPublicFaceUpTalents id (s.withModularSubtype id (s.withOwnedBasePropertyLoss object face)))
 
 /-- Read the face during an explicit reveal, while its zone can still be private. -/
 def revealedObjectFace? (s : GameState) (id : ObjId) : Option CardFace :=
@@ -1427,7 +1460,8 @@ def countMatchingEquippedCards (s : GameState) (player : PlayerId) (filter : Car
   (s.equippedCardIds player).countP fun id =>
     match s.obj? id, s.copiableObjectFace? id with
     | some obj, some printed =>
-      let face := s.withOwnedHeroClasses id (s.propertyStaticFace obj printed id)
+      let face := s.withOwnedHeroClasses id
+        (s.withModularSubtype id (s.withOwnedBasePropertyLoss obj (s.propertyStaticFace obj printed id)))
       let live := evalCharacteristics s.activeEffects obj face id
       !obj.faceDown && live.controller == player && cardFaceMatches filter {
         face with
@@ -2427,7 +2461,8 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
       | .back => c.back.getD c.front
     let copied := s.copiedObjectFace? id
     let face := copied.getD face
-    let face := s.withPublicFaceUpTalents id (s.withOwnedBasePropertyLoss o (s.propertyStaticFace o face id))
+    let face := s.withPublicFaceUpTalents id
+      (s.withModularSubtype id (s.withOwnedBasePropertyLoss o (s.propertyStaticFace o face id)))
     let face := { face with keywords := face.keywords ++ s.materialKeywords o }
     let classes := (s.ownedCardHeroClassGrants o).map fun (effect, supertypes) =>
       { effect with target := .obj id, op := .addSupertypes supertypes }
