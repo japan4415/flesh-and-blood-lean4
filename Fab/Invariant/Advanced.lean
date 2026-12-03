@@ -54,11 +54,13 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
             rw [hoRaw]
           have hnot : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .invocation) = false := by
             simpa only [GameState.cardDefOf?, GameState.declaredCardDefOf?, GameState.baseCardDefOf?,
-              GameState.withOwnedHeroClasses, CardFace.hasSubtype, hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
+              GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, CardFace.hasSubtype,
+              hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
               Option.any_map, Option.pure_def] using notInvocation
           have hfigment : (sF.cardDefOf? id).any (fun card => card.front.hasSubtype .figment && card.back.isSome) = false := by
             simpa only [GameState.cardDefOf?, GameState.declaredCardDefOf?, GameState.baseCardDefOf?,
-              GameState.withOwnedHeroClasses, CardFace.hasSubtype, hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
+              GameState.withOwnedHeroClasses, GameState.withPublicFaceUpTalents, CardFace.hasSubtype,
+              hoF, ho, hcards, Option.bind_eq_bind, Option.bind_some,
               Option.any_map, Option.pure_def, Option.isSome_map] using notFigment
           cases hm : moveObj sF id (.player o.owner .hand) .top false with
           | none => rw [hm] at h; cases h
