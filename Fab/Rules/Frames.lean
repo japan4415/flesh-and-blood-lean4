@@ -1905,7 +1905,9 @@ def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
     ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
       fun id => (none, some id)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
-  | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id)
+  | some (p, spec), _, _ =>
+    let targets := (triggerAuraChoices s p spec.filter).map fun id => (none, some id)
+    if spec.minCount == 0 then (none, none) :: targets else targets
   | none, some (p, counter), _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
       if equipmentControlledBy s p id counter then some (none, some id) else none
@@ -2015,17 +2017,19 @@ def anyEquipmentTrigger (effect : EffectDef) : Bool :=
   effect.targets == [{ kind := .anyPermanent, filter := { types := [.equipment] } }] &&
     effect.body == .prim (.lockEquipmentActivations (.slot 0))
 
-/-- Recognize a mandatory aura target for a triggered destruction effect. -/
+/-- Recognize a triggered effect's supported aura declaration. -/
 def auraTriggerTarget? (effect : EffectDef) (damageRecipient : Option PlayerId) :
-    Option (Option PlayerId × CardFilter) := do
+    Option (Option PlayerId × TargetSpec) := do
   let [spec] := effect.targets | none
-  if spec != { kind := spec.kind, filter := spec.filter } then none else
   match effect.body with
+  | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)) =>
+    if spec == { kind := .anyAura, filter := spec.filter, minCount := 0 } then some (none, spec) else none
   | .prim (.destroy (.slot 0)) | .destroyThen (.slot 0) _ =>
+    if spec != { kind := spec.kind, filter := spec.filter } then none else
     match spec.kind with
-    | .aura .defendingHero => damageRecipient.map fun player => (some player, spec.filter)
+    | .aura .defendingHero => damageRecipient.map fun player => (some player, spec)
     | .anyPermanent =>
-      if spec.filter.subtypes.contains .aura then some (none, spec.filter) else none
+      if spec.filter.subtypes.contains .aura then some (none, spec) else none
     | _ => none
   | _ => none
 
@@ -6655,7 +6659,7 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       invalidLivingTargetEffect := living.bind fun (_, spec) =>
         if spec.resolveUntargetedEffects then bindLivingCardTarget none none trig.effect else none
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
-      triggerAura := trig.auraTarget.bind fun (player, filter) => equipment.map (player, filter, ·)
+      triggerAura := trig.auraTarget.bind fun (player, spec) => equipment.map (player, spec.filter, ·)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
         equipment.map (fun target => (player, target, counter))
       triggerDagger := trig.daggerTarget.bind fun offLink => equipment.map (·, offLink)

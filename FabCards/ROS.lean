@@ -479,6 +479,21 @@ def ROS_214 : CardDef := { ELE.preventAfterTakingDamage ROS_214_meta with status
 def attackDecompose (base : CardDef) (reward : Effect) : CardDef :=
   WTR.draftCard base [.triggered .onAttack false none none { body := .decompose reward }]
 
+/-- Declare an optional aura before deciding whether to Decompose. -/
+def summersFall (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none {
+    targets := [{ kind := .anyAura, minCount := 0 }]
+    body := .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)) }]
+
+/-- Summer's Fall, red. -/
+def ROS_039_R : CardDef := { summersFall ROS_039_R_meta with status := .full }
+
+/-- Summer's Fall, yellow. -/
+def ROS_040_Y : CardDef := { summersFall ROS_040_Y_meta with status := .full }
+
+/-- Summer's Fall, blue. -/
+def ROS_041_B : CardDef := { summersFall ROS_041_B_meta with status := .full }
+
 /-- The four-Earth threshold counts only face-up cards in the controller's banished zone. -/
 def fourBanishedEarth : Condition := .publicBanishedSupertypeCountGe (.talent .earth) 4
 
@@ -1028,6 +1043,7 @@ def overrides : List CardDef := [
   ROS_204_R, ROS_205_Y, ROS_206_B,
     ROS_055_R, ROS_056_Y, ROS_057_B, ROS_104_R, ROS_105_Y, ROS_106_B,
   ROS_113_B, ROS_210_B, ROS_005_Y, ROS_006_R, ROS_016_B, ROS_036_R, ROS_037_Y, ROS_038_B, ROS_045_B, ROS_082_R, ROS_083_Y,
+  ROS_039_R, ROS_040_Y, ROS_041_B,
   ROS_084_B, ROS_088_B, ROS_061_R, ROS_062_Y, ROS_063_B, ROS_067_R, ROS_068_Y,
   ROS_069_B, ROS_094_B, ROS_110_R, ROS_111_Y, ROS_112_B, ROS_116,
   ROS_143_R, ROS_144_Y, ROS_145_B, ROS_239, ROS_240, ROS_241,
