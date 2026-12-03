@@ -5988,7 +5988,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     else []
   let token := search.toList.flatMap fun instruction =>
     let moved := events.any fun
-      | .moved _ _ _ zone => zone == instruction.destination
+      | .moved id _ _ (.player _ .deck) => selected.contains id
       | _ => false
     if !moved then [] else
       instruction.tokenOnSelection.toList.map fun (source, recipient, card) =>
