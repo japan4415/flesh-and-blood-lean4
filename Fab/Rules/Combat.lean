@@ -1755,7 +1755,7 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
           (prevLinks.findSome? fun link =>
             if link.attackSource == some source then link.attackSourceOrigin else none)
       playedFromHand := (s.obj? layerId).any (·.kind.isCard) &&
-        !attackInfo.fromArsenal && !attackInfo.fromBanished
+        !attackInfo.fromArsenal && !attackInfo.fromBanished && !attackInfo.fromGraveyard
       playedFromArsenal := attackInfo.fromArsenal
       playedFromBanished := attackInfo.fromBanished
       playedAttackNames := if (s.obj? layerId).any (·.kind.isCard) then

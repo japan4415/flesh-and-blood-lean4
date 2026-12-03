@@ -109,6 +109,8 @@ structure LayerInfo where
   faceUpFromArsenal : Bool := false
   /-- Whether the card was announced from a public banished zone (CR 5.1.1a). -/
   fromBanished : Bool := false
+  /-- Whether this card was played from a graveyard. -/
+  fromGraveyard : Bool := false
   /-- Chosen modal index when the card has play-time `ModeSpec`s (CR 5.1.2a). -/
   modeIdx : Option Nat := none
   /-- The right side of this melded layer has resolved and the layer is waiting to resolve again. -/
@@ -330,6 +332,10 @@ structure BoardSnapshot where
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
   colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Colors of cards that actually entered each player's graveyard face up this turn. -/
+  colorsEnteredGraveyardThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Players who already paid for a Watery Grave card from their graveyard this turn. -/
+  playedWateryGraveFromGraveyardThisTurn : List PlayerId := []
   /-- Owners whose graveyard received an Ally card this turn. -/
   alliesEnteredGraveyardThisTurn : List PlayerId := []
   /-- Players who have paid to play a card from banishment on this turn. -/
@@ -518,6 +524,10 @@ structure GameState where
   cardsEnteredSoulThisTurn : List PlayerId := []
   /-- Public colors of cards put into each hero's soul this turn. -/
   colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Colors of cards that actually entered each player's graveyard face up this turn. -/
+  colorsEnteredGraveyardThisTurn : List (PlayerId × ColorStrip) := []
+  /-- Players who already paid for a Watery Grave card from their graveyard this turn. -/
+  playedWateryGraveFromGraveyardThisTurn : List PlayerId := []
   /-- Owners whose graveyard received an Ally card this turn. -/
   alliesEnteredGraveyardThisTurn : List PlayerId := []
   /-- Players who have paid to play a card from banishment on this turn. -/
@@ -1105,6 +1115,8 @@ def snapshot (s : GameState) : BoardSnapshot :=
     cardsEnteredBanishedThisTurn := s.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+    colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
+    playedWateryGraveFromGraveyardThisTurn := s.playedWateryGraveFromGraveyardThisTurn
     alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
     playedFromBanishmentThisTurn := s.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
@@ -1192,6 +1204,8 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     cardsEnteredBanishedThisTurn := snap.cardsEnteredBanishedThisTurn
     cardsEnteredSoulThisTurn := snap.cardsEnteredSoulThisTurn
     colorsEnteredSoulThisTurn := snap.colorsEnteredSoulThisTurn
+    colorsEnteredGraveyardThisTurn := snap.colorsEnteredGraveyardThisTurn
+    playedWateryGraveFromGraveyardThisTurn := snap.playedWateryGraveFromGraveyardThisTurn
     alliesEnteredGraveyardThisTurn := snap.alliesEnteredGraveyardThisTurn
     playedFromBanishmentThisTurn := snap.playedFromBanishmentThisTurn
     instantsEnteredGraveyardThisTurn := snap.instantsEnteredGraveyardThisTurn

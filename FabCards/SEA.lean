@@ -1093,8 +1093,30 @@ def SEA_123 : CardDef :=
     .triggered (.onActivateAbilityFrom { nameIn := ["Goldkiss Rum"] }) false none none {
       body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
 
+/-- Gravy Bones spends Gold to draw and discard, and can play Watery Grave cards after a blue entry. -/
+def gravyBones (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ none .self_ (.playWateryGraveAfterColor .blue),
+    .activated .instant false {} [{ cost := .tapSource }, { cost := .destroyPermanent .gold 1 }] none false {
+      body := .seqL [
+        .prim (.draw .controller (.const 1)), .prim (.discardChoice .controller .any (.const 1)) ] } ]
+
+/-- Gravy Bones, Shipwrecked Looter. -/
+def SEA_043 : CardDef := { gravyBones SEA_043_meta with status := .full }
+
+/-- Gravy Bones. -/
+def SEA_044 : CardDef := { gravyBones SEA_044_meta with status := .full }
+
+/-- Compass of Sunken Depths looks at the deck top and grants Go Again to the first Watery Grave play. -/
+def SEA_045 : CardDef :=
+  { WTR.draftCard SEA_045_meta [
+    .activated .instant false {} [{ cost := .tapSource }] none false {
+      body := .prim .lookAtOwnDeckTop },
+    .static_ none .self_ .firstWateryGravePlayGoAgain ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_043, SEA_044, SEA_045,
   SEA_001, SEA_002, SEA_082, SEA_083, SEA_123,
   SEA_061_Y, SEA_093, SEA_148_B, SEA_188_Y,
   SEA_125, SEA_131_Y, SEA_184,

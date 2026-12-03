@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **872 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **869 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -462,9 +462,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `AGB_007` | AGB007 | Breakwater Undertow | `todo` |
 | `SEA_003` | SEA003 | Polly Cranka | `todo` |
 | `SEA_007` | SEA007 | Spitfire | `todo` |
-| `SEA_043` | SEA043 | Gravy Bones, Shipwrecked Looter | `todo` |
-| `SEA_044` | SEA044 | Gravy Bones | `todo` |
-| `SEA_045` | SEA045 | Compass of Sunken Depths | `todo` |
 | `SEA_095` | SEA095 | Sealace Sarong | `todo` |
 | `SEA_124` | SEA124 | Sticky Fingers | `todo` |
 | `SEA_247` | SEA247 | Treasure Island | `todo` |

@@ -95,6 +95,10 @@ structure CanonicalBoard where
   result : Option GameResult
   /-- Colors that entered each player's soul this turn and can affect plays and attacks. -/
   colorsEnteredSoulThisTurn : List (PlayerId × ColorStrip)
+  /-- Graveyard entry colors may confer permission to play a graveyard card. -/
+  colorsEnteredGraveyardThisTurn : List (PlayerId × ColorStrip)
+  /-- The first Watery Grave card played from the graveyard may have a benefit this turn. -/
+  playedWateryGraveFromGraveyardThisTurn : List PlayerId
   /-- Graveyards that received an Ally and can affect defenses and activations. -/
   alliesEnteredGraveyardThisTurn : List PlayerId
   /-- Players who have completed a Cannon activation. -/
@@ -120,6 +124,8 @@ def canonicalBoard (s : GameState) : CanonicalBoard :=
     pendingCount := s.pending.length
     result := s.result
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
+    colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
+    playedWateryGraveFromGraveyardThisTurn := s.playedWateryGraveFromGraveyardThisTurn
     alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
     cannonActivatedThisTurn := s.cannonActivatedThisTurn
     crankEventsThisTurn := s.crankEventsThisTurn

@@ -473,9 +473,23 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
 def banishedPlayCandidates (s : GameState) : List ObjId :=
   (allPlayers s.playerCount).flatMap s.faceUpBanishedContents
 
+/-- Watery Grave cards exposed by a source that permits playing them from the graveyard. -/
+def wateryGravePlayCandidates (s : GameState) (p : PlayerId) : List ObjId :=
+  let permitted := (s.zone (.player p .hero)).any fun id =>
+    (s.obj? id).any (!·.faceDown) &&
+      (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+      (s.objectFace? id).any (fun face => face.abilities.any fun
+        | .static_ none .self_ (.playWateryGraveAfterColor color) =>
+          s.colorsEnteredGraveyardThisTurn.contains (p, color)
+        | _ => false)
+  if permitted then
+    (s.faceUpGraveyardContents p).filter (fun id => faceUpObjectHasKeyword s .wateryGrave id)
+  else []
+
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
-  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s
+  s.zone (.player p .hand) ++ s.zone (.player p .arsenal) ++ banishedPlayCandidates s ++
+    wateryGravePlayCandidates s p
 
 /-- Whether an active permission waives the printed resource cost of this banished card. -/
 def banishedPlayWaivesResources (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
@@ -754,8 +768,10 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
     (mode : MeldMode := .left) : Bool :=
   let fromHand := id ∈ s.zone (.player p .hand)
   let fromArsenal := id ∈ s.zone (.player p .arsenal)
+  let fromGraveyard := (s.zone (.player p .graveyard)).contains id &&
+    (wateryGravePlayCandidates s p).contains id
   if !opposingAnnouncementsProhibited s p && !s.isFrozen id &&
-      (fromHand || fromArsenal || canPlayFromBanished s p id) then
+      (fromHand || fromArsenal || canPlayFromBanished s p id || fromGraveyard) then
     match s.baseCardDefOf? id with
     | none => false
     | some registered =>
@@ -860,7 +876,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           | some link => canLinkTakeDefenseReaction s link p fromHand (c.front.hasType .block) &&
               linkAllowsDefender s link id &&
               !linkForbidsDefenseReactions s link
-                (if fromHand then .hand else if fromArsenal then .arsenal else .banished)
+                (if fromHand then .hand else if fromArsenal then .arsenal
+                 else if fromGraveyard then .graveyard else .banished)
           | none => false
         | none => false
       else
@@ -1557,10 +1574,12 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
   let isBlock := (s.characteristics layerId).any (·.types.contains .block)
   (s.combat.bind CombatChain.activeLink?).any fun link =>
-    canLinkTakeDefenseReaction s link info.controller (!info.fromArsenal && !info.fromBanished) isBlock &&
+    canLinkTakeDefenseReaction s link info.controller
+      (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) isBlock &&
       linkAllowsDefender s link layerId &&
       !linkForbidsDefenseReactions s link
-        (if info.fromArsenal then .arsenal else if info.fromBanished then .banished else .hand)
+        (if info.fromArsenal then .arsenal else if info.fromBanished then .banished
+         else if info.fromGraveyard then .graveyard else .hand)
 
 /-- Bind pending defense modifiers to all matching cards in the same defense event (CR 7.0.5e). -/
 def nextDefendGroupEffects (s : GameState) (player : PlayerId) (defenders : List ObjId)
@@ -4172,8 +4191,16 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       match effect.op with
       | .cardTypePlayGoAgain kind => face.any (·.types.contains kind)
       | _ => false
+  let fromGraveyard := (s.layerMeta.get? layerId.n).any (·.fromGraveyard)
+  let wateryGravePlay := fromGraveyard && (s.characteristics layerId).any (·.keywords.contains .wateryGrave)
+  let wateryGoAgain := wateryGravePlay && !s.playedWateryGraveFromGraveyardThisTurn.contains p &&
+    ((activationArenaZones s).flatMap s.zone).any fun id =>
+      (s.obj? id).any (!·.faceDown) &&
+        (s.characteristics id).any (fun chars => chars.controller == p && !chars.abilitiesLost) &&
+        (s.objectFace? id).any (fun face => face.abilities.contains (.static_ none .self_ .firstWateryGravePlayGoAgain))
   let hasGoAgain :=
-    (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain || grantedGoAgain || typeGoAgain) &&
+    (card.any (fun c => c.front.keywords.contains .goAgain) || hasBoostGoAgain ||
+        grantedGoAgain || typeGoAgain || wateryGoAgain) &&
     !isAttack && s.active == some p && layerCanGainGoAgain s layerId p
   let modeOnAttack : Option Effect := do
     let effect ← card.bind (·.front.playEffect)
@@ -4192,6 +4219,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       fromHand := (s.layerMeta.get? layerId.n).any (·.fromHand)
       faceUpFromArsenal := (s.layerMeta.get? layerId.n).any (·.faceUpFromArsenal)
       fromBanished := (s.layerMeta.get? layerId.n).any (·.fromBanished)
+      fromGraveyard
       modeIdx := modeIdx
       heroTarget := (s.layerMeta.get? layerId.n).bind (·.heroTarget)
       secondHeroTarget := (s.layerMeta.get? layerId.n).bind (·.secondHeroTarget)
@@ -4218,7 +4246,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
       attackKeywords := if isAttack &&
-          (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain) && layerCanGainGoAgain s layerId p)) then [.goAgain] else []
+          (hasBoostGoAgain || ((grantedGoAgain || typeGoAgain || wateryGoAgain) &&
+            layerCanGainGoAgain s layerId p)) then [.goAgain] else []
       attackAbilities :=
         (modeOnAttack.map fun body => Ability.triggered .onAttack false none none { body := body }).toList ++
           paidWeaponAttackAbilities s layerId
@@ -4324,6 +4353,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
     playRollback := none
     activatedThisTurn := s.activatedThisTurn ++ activation.toList
     nonAttackActionsThisTurn := if nonAttack then p :: s.nonAttackActionsThisTurn else s.nonAttackActionsThisTurn
+    playedWateryGraveFromGraveyardThisTurn := if wateryGravePlay then
+      insertUnique p s.playedWateryGraveFromGraveyardThisTurn else s.playedWateryGraveFromGraveyardThisTurn
     playedFromBanishmentThisTurn := if isCard && updatedInfo.fromBanished then
       insertUnique p s.playedFromBanishmentThisTurn else s.playedFromBanishmentThisTurn
     attackActionCardsPlayedThisTurn := if isAttack && card.any (fun c => c.front.hasType .action) then
@@ -6176,6 +6207,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       let fromArsenal := id ∈ s.zone (.player p .arsenal)
       let srcZone := (s.locate id).getD (.player p .hand)
       let fromBanished := match srcZone with | .player _ .banished => true | _ => false
+      let fromGraveyard := srcZone == .player p .graveyard
       let snap := s.snapshot
       let discount := banishedPlayDiscount s p id
       let original := s.baseCardDefOf? id
@@ -6210,11 +6242,13 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           { obj with controller := p, splitPlay := declaration })
         let fromHand := srcZone == .player p .hand
         let faceUpFromArsenal := fromArsenal && (s.obj? id).any (fun obj => !obj.faceDown)
-        let layerMeta := if discount = 0 && !canGate && !fromBanished && !faceUpFromArsenal && !fromHand then
+        let layerMeta := if discount = 0 && !canGate && !fromBanished && !fromGraveyard &&
+            !faceUpFromArsenal && !fromHand then
             moved.layerMeta
           else moved.layerMeta.insert layerId.n {
             controller := p
             fromBanished
+            fromGraveyard
             fromHand
             faceUpFromArsenal
             banishedResourceDiscount := if mustGate || useWaiver then 0 else discount
@@ -7214,7 +7248,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           match moveObj s1 layerId .combatChain .top false with
           | some (sMoved, id') =>
             let cc' := sMoved.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.addDefender id' (!info.fromArsenal && !info.fromBanished) false
+              l.addDefender id' (!info.fromArsenal && !info.fromBanished && !info.fromGraveyard) false
             ({ sMoved with
                 combat := cc'
                 activeEffects := defenseReactionEffects
@@ -7418,6 +7452,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       cardsEnteredBanishedThisTurn := []
       cardsEnteredSoulThisTurn := []
       colorsEnteredSoulThisTurn := []
+      colorsEnteredGraveyardThisTurn := []
+      playedWateryGraveFromGraveyardThisTurn := []
       alliesEnteredGraveyardThisTurn := []
       playedFromBanishmentThisTurn := []
       instantsEnteredGraveyardThisTurn := []
