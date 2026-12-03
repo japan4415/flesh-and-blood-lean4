@@ -519,6 +519,7 @@ public import FabTest.ArsenalAndHitSimulations
 import FabTest.OwnedDaggerHit
 import FabTest.VengeanceNamedTargets
 import FabTest.HuntedShuffleAndCoat
+import FabTest.AuraCreationAndDraw
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

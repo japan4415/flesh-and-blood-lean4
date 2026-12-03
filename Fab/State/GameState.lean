@@ -2396,6 +2396,15 @@ def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }
   else chars
 
+/-- Whether a public functional source in the arena has an unconditional static modifier. -/
+def hasArenaStaticModifier (s : GameState) (predicate : ContinuousMod → Bool) : Bool :=
+  ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (fun object => !object.faceDown) &&
+    (s.characteristics source).any (fun chars => !chars.abilitiesLost) &&
+    (s.objectFace? source).any fun face => face.abilities.any fun
+      | .static_ none .self_ modifier => predicate modifier
+      | _ => false
+
 /-- The player's number of arsenal zones, including live grants from arena cards (CR 3.3). -/
 def arsenalCapacity (s : GameState) (p : PlayerId) : Nat :=
   let arsenal := s.zone (.player p .arsenal)

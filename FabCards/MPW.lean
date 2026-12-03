@@ -529,9 +529,16 @@ def MPW_046_B : CardDef := { weaponCounterReaction MPW_046_B_meta MPW_135 with s
 /-- Quicksilver Dance creates Blade Dance and draws if the weapon loses its counter. -/
 def MPW_047_B : CardDef := { weaponCounterReaction MPW_047_B_meta MPW_134 with status := .full }
 
+/-- Peaceful Sanctuary prevents aura token creation until the controller's next action phase. -/
+def MPW_144_R : CardDef :=
+  { WTR.draftCard MPW_144_R_meta [
+      .static_ none .self_ (.cantCreateTokenSubtype .aura),
+      .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+    with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
-  MPW_013, MPW_046_B, MPW_047_B,
+  MPW_013, MPW_046_B, MPW_047_B, MPW_144_R,
   MPW_009, MPW_063_Y,
   MPW_036_B,
   DDD_006,

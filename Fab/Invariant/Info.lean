@@ -1579,7 +1579,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
     have hhero : s1.zone (.player p .hero) = s2.zone (.player p .hero) := h.visibleZones _ rfl
     have htokens (token : CardId) :
         tokenCreationCount s1 p token 1 (some p) = tokenCreationCount s2 p token 1 (some p) := by
-      simp only [tokenCreationCount, h.activeEffects, h.cards, hheroZones, hobjects, hfaces,
+      simp only [tokenCreationCount, GameState.hasArenaStaticModifier, h.arenaContents_eq,
+        h.activeEffects, h.cards, hheroZones, hobjects, hfaces,
         h.characteristics_eq, h.publicBanishedSupertypeCount_eq]
     have hcrank (token : CardId) : tokenCanCrank s1 p token = tokenCanCrank s2 p token := by
       have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])

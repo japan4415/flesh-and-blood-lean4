@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **661 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **658 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -452,7 +452,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_028_R` | MPG028 | Smelting of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
-| `MPG_034_R` | MPG034 | Renounce Grandeur | `todo` |
 | `MPG_045_B` | MPG045 | Promising Terrain | `todo` |
 | `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
 | `MPG_126_R` | MPG126 | Call for Backup | `todo` |
@@ -623,7 +622,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_263_B` | PEN263 | Wax and Wane | `todo` |
 | `PEN_264_B` | PEN264 | Shapeless Form | `todo` |
 | `PEN_278_B` | PEN278 | Descend into Madness | `todo` |
-| `PEN_289_B` | PEN289 | By the Book | `todo` |
 | `PEN_298_Y` | PEN298 | Walk in My Shoes | `todo` |
 | `PEN_302_R` | PEN302 | Snarky Prick | `todo` |
 | `PEN_322_B` | PEN322 | Rockyard Rodeo | `todo` |
@@ -713,7 +711,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_079_Y` | MPW079 | Carve Up | `todo` |
 | `MPW_083_B` | MPW083 | Dice Up | `todo` |
 | `MPW_089_R` | MPW089 | Slice Up | `todo` |
-| `MPW_144_R` | MPW144 | Peaceful Sanctuary | `todo` |
 
 ## IAR
 

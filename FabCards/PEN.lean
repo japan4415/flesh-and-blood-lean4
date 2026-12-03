@@ -1158,9 +1158,17 @@ def PEN_280_Y : CardDef := { concoctDisorder PEN_280_Y_meta with status := .full
 /-- Concoct Disorder, blue. -/
 def PEN_281_B : CardDef := { concoctDisorder PEN_281_B_meta with status := .full }
 
+/-- By the Book may use instant timing at the lowest life total and prohibits action-phase draws. -/
+def PEN_289_B : CardDef :=
+  let card := WTR.draftCard PEN_289_B_meta [
+    .static_ none .self_ .cantDrawDuringActionPhases,
+    .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
+  { card with front := { card.front with instantTiming := some .lowerLifeThanEachOpponent }, status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_289_B,
   PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,
