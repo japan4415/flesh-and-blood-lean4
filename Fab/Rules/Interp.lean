@@ -3040,7 +3040,8 @@ def handArsenalFrames (s : GameState) (player : PlayerId) (source : ObjId)
   else
     let choice : DeckSearchChoice :=
       { destination := arsenal, reveal := false, mayFail := !required, shuffleAfter := false,
-        searchesDeck := false, moveFaceDown := faceDown, arsenalPowerBonus := powerBonus.map (source, ·) }
+        searchesDeck := false, moveFaceDown := faceDown
+        arsenalEntryBonus := powerBonus.map (fun amount => (source, .power amount)) }
     [.chooseShuffleCards player 1 matching [] drawAfter (some choice)]
 
 /-- Deduplicate the full card names available to a naming effect (CR 8.5.21). -/
@@ -6054,6 +6055,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | .mayBottomBlind =>
         if top.isEmpty then [] else
           [.chooseMay ctrl src false env (.prim (.putChosenDeckCardsOnBottom (.seated owner) top)) .nop]
+      | .mayLoadArrow bonus =>
+        let eligible := top.filter fun id => (s.objectFace? id).any (·.hasSubtype .arrow)
+        if eligible.isEmpty || !s.hasArsenalSpace ctrl then acknowledgePrivateCards ctrl top
+        else
+          let choice : DeckSearchChoice := {
+            destination := .player ctrl .arsenal, reveal := false, mayFail := true
+            shuffleAfter := false, searchesDeck := false, viewedCards := some top
+            arsenalEntryBonus := some (src, bonus) }
+          [.chooseShuffleCards ctrl 1 eligible [] false (some choice)]
     (s, [], next)
   | .lookAtHand pref =>
     let hand := s.zone (.player (evalPlayerRef s ctrl pref) .hand)

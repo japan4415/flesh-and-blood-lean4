@@ -855,8 +855,27 @@ def SEA_080 : CardDef :=
     (some .allyEnteredGraveyardThisTurn) false { body := .prim (.gainResource .controller (.const 1)) }]
     with status := .full }
 
+/-- Look at the deck top and optionally load an Arrow with a specific modifier until end of turn. -/
+def loadTopArrow (base : CardDef) (bonus : ArsenalEntryBonus) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.lookAtDeckTop .controller (.mayLoadArrow bonus)) })
+
+/-- Hook gives the loaded Arrow one power. -/
+def SEA_103_B : CardDef := { loadTopArrow SEA_103_B_meta (.power 1) with status := .full }
+
+/-- Line gives the loaded Arrow Go Again. -/
+def SEA_104_B : CardDef := { loadTopArrow SEA_104_B_meta (.keyword .goAgain) with status := .full }
+
+/-- Sinker gives the loaded Arrow Overpower. -/
+def SEA_105_B : CardDef := { loadTopArrow SEA_105_B_meta (.keyword .overpower) with status := .full }
+
+/-- Scouting Shot offers a private look when it is placed into arsenal face up. -/
+def SEA_109_R : CardDef :=
+  { WTR.draftCard SEA_109_R_meta [.triggered .onPlacedFaceUpIntoArsenal false none none {
+    body := .may (.prim .lookAtOwnDeckTop) .nop }] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_103_B, SEA_104_B, SEA_105_B, SEA_109_R,
   SEA_080,
   SEA_006, SEA_013_R, SEA_136_Y, SEA_145_B, SEA_150_B, SEA_216_R,
   SEA_015_R, SEA_016_Y, SEA_017_B, SEA_018_R, SEA_019_Y, SEA_020_B, SEA_023_B,

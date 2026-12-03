@@ -408,8 +408,8 @@ structure DeckSearchChoice where
   arcaneDamageOnHandSelection : Option (ObjId × PlayerId) := none
   /-- An extra counter for a single selected card entering the arena. -/
   entryCounter : Option CounterKind := none
-  /-- Source and power bonus for the card selected into arsenal until the end of this turn. -/
-  arsenalPowerBonus : Option (ObjId × Int) := none
+  /-- Source and modifier for the card selected into arsenal until the end of this turn. -/
+  arsenalEntryBonus : Option (ObjId × ArsenalEntryBonus) := none
   /-- The option alongside +1 power after an arrow was selected into arsenal. -/
   loadedArrowKeyword : Option KeywordInst := none
   /-- Keep the selected card in its deck and place it on top after any shuffle. -/
