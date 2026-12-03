@@ -86,7 +86,7 @@ private def remember : Option Bool := do
   let canPlay := fun state => (legalActions state).contains ⟨.player opponent, .playCard banished⟩
   let otherTurn := ({ selected with turn := 5 }).finishTurnEffects
   let nextTurn := { selected with active := some opponent, turn := 5 }
-  return chooser == payer && choice.viewedCards.isNone && first == id && second == other &&
+  return chooser == payer && choice.viewedCards == some [second, first] && first == id && second == other &&
     events.isEmpty && banished != id && (selected.zone (.player opponent .hand)) == [other] &&
     canPlay selected && canPlay otherTurn && canPlay nextTurn && !canPlay nextTurn.finishTurnEffects
 
