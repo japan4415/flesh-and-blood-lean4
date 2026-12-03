@@ -1065,8 +1065,19 @@ def OUT_000_Y : CardDef :=
       body := .prim (.createTokensForHeroes OUT_234.id (.randomForOpponents [OUT_235.id, OUT_236.id])) }]
     with status := .full }
 
+/-- Concealed Blade equips a Dagger from inventory when the chosen attack hits. -/
+def OUT_143_B : CardDef :=
+  let filter := { CardFilter.attackAction with anySupertypes := [.class_ .assassin, .class_ .ninja] }
+  let target := ModScope.obj (.slot 0)
+  let equip := Effect.prim (.retrieveWeapon { subtypes := [.dagger] } .inventory)
+  { WTR.draftCard OUT_143_B_meta [] (some {
+      targets := [{ kind := .anyAttack, filter }]
+      body := .seqL [
+        .grant target (.addPower (.const 1)) .thisChainLink,
+        .grant target (.grantTrigger .onHit none equip) .thisChainLink ] }) with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
-def overrides : List CardDef := [OUT_000_Y, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
+def overrides : List CardDef := [OUT_000_Y, OUT_143_B, OUT_183_R, OUT_187_B, OUT_186_R, OUT_140, OUT_185_R, OUT_157, OUT_148_R, OUT_149_Y, OUT_150_B,
   OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,

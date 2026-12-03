@@ -5936,17 +5936,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           let moves := matchingCards.map fun id => Effect.prim (.moveCard (.declared id) .hand .top false)
           [.run ctrl src false env moves]
       ({ s with unopenedBoosters := remaining }, [.boosterOpened ctrl cards], after)
-  | .retrieveWeapon filter =>
+  | .retrieveWeapon filter source =>
+    let candidates := match source with
+      | .graveyardAtResourceCost => s.faceUpGraveyardContents ctrl
+      | .inventory => s.zone (.player ctrl .inventory)
     let available := emptyWeaponZones s ctrl
-    let weapons := (s.faceUpGraveyardContents ctrl).filter fun id =>
+    let weapons := candidates.filter fun id =>
       (s.objectFace? id).any fun face => face.hasType .weapon && cardFaceMatches filter face &&
         (if face.hasSubtype .twoHanded then 2 else 1) ≤ available
     let options := weapons.map fun id =>
-      Effect.mayPayResources .controller 1 (.prim (.moveCard (.declared id) .weapon .top false))
+      let equip := Effect.prim (.moveCard (.declared id) .weapon .top false)
+      if source == .inventory then equip else .mayPayResources .controller 1 equip
     let follow := match options with
       | [] => []
       | [only] => [Frame.run ctrl src false env [only]]
-      | _ => [.chooseModal ctrl src false env (.nop :: options)]
+      | _ => [.chooseModal ctrl src false env (if source == .inventory then options else .nop :: options)]
     (s, [], follow)
   | .equipEvo slot =>
     match equipEvo s ctrl src slot with
@@ -8538,7 +8542,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain | reactionPhantasm _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
-  | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _
+  | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _ _
   | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _ | createTokenForChosenOpponent _ | cure _ _ | selectCure _ _ | clash _ _ _ =>
     exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9961,7 +9965,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
-  | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
+  | chooseTokenToCreate _ _ | retrieveWeapon _ _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
   | closeCombatChain | reactionPhantasm _ | banishTopDeckForEachHero _ | banishFromHeroesWithLifeLoss _ | createTokensForHeroes _ _
   | createTokenForChosenOpponent _ | createTokenForDefendingCards _ | gainResource _ _ | gainChi _ _ | cure _ _ | selectCure _ _ | destroySelfAtEndPhase | clash _ _ _ =>
     exact ⟨rfl, rfl, id⟩

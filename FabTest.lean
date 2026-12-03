@@ -646,3 +646,4 @@ import FabTest.StarStruck
 import FabTest.DigUpDinner
 import FabTest.WarriorDefense
 import FabTest.PlagueHive
+import FabTest.ConcealedBlade

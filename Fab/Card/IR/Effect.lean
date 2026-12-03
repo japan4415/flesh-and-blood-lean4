@@ -1358,6 +1358,14 @@ inductive GraveyardDeckCostLimit where
   | resolvedPower (power : Nat)
 deriving DecidableEq, Repr
 
+/-- Where the equipped weapon comes from and whether the choice costs resources. -/
+inductive WeaponRetrievalSource where
+  /-- Select an eligible weapon from the graveyard and pay one resource to equip it. -/
+  | graveyardAtResourceCost
+  /-- Equip a weapon from inventory without paying a cost. -/
+  | inventory
+deriving DecidableEq, Repr
+
 /-- Recipient choice for creating one token per living hero. -/
 inductive HeroTokenRecipients where
   /-- Give the token to all eligible heroes, optionally excluding the effect controller. -/
@@ -1427,7 +1435,7 @@ inductive Prim where
   /-- Transform the equipped Base in this slot into the resolving Evo (CR 8.5.36). -/
   | equipEvo (slot : EquipSlot)
   /-- Choose a matching weapon in your graveyard and optionally pay one resource to equip it. -/
-  | retrieveWeapon (filter : CardFilter)
+  | retrieveWeapon (filter : CardFilter) (source : WeaponRetrievalSource := .graveyardAtResourceCost)
   /-- Choose controlled matching permanents to untap (CR 8.5.56). -/
   | untapPermanents (p : PlayerRef) (filter : CardFilter) (maximum : Nat) (optional : Bool)
   /-- Runtime continuation carrying one chosen permanent. -/
