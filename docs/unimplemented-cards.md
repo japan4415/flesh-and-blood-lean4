@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,194 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,182 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -123,9 +123,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_056_R` | OUT056 | Bonds of Ancestry | `todo` |
 | `OUT_057_Y` | OUT057 | Bonds of Ancestry | `todo` |
 | `OUT_058_B` | OUT058 | Bonds of Ancestry | `todo` |
-| `OUT_062_R` | OUT062 | Spinning Wheel Kick | `todo` |
-| `OUT_063_Y` | OUT063 | Spinning Wheel Kick | `todo` |
-| `OUT_064_B` | OUT064 | Spinning Wheel Kick | `todo` |
 | `OUT_065_R` | OUT065 | Back Heel Kick | `todo` |
 | `OUT_066_Y` | OUT066 | Back Heel Kick | `todo` |
 | `OUT_067_B` | OUT067 | Back Heel Kick | `todo` |
@@ -185,9 +182,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_079_Y` | DTD079 | United We Stand | `todo` |
 | `DTD_080_Y` | DTD080 | Lumina Lance | `todo` |
 | `DTD_081_Y` | DTD081 | Radiant Forcefield | `todo` |
-| `DTD_082_R` | DTD082 | Lay to Rest | `todo` |
-| `DTD_083_Y` | DTD083 | Lay to Rest | `todo` |
-| `DTD_084_B` | DTD084 | Lay to Rest | `todo` |
 | `DTD_088_R` | DTD088 | Cleansing Light | `todo` |
 | `DTD_089_Y` | DTD089 | Cleansing Light | `todo` |
 | `DTD_090_B` | DTD090 | Cleansing Light | `todo` |
@@ -309,9 +303,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_059_Y` | HVY059 | The Golden Son | `todo` |
 | `HVY_060_B` | HVY060 | Boast | `todo` |
 | `HVY_061_R` | HVY061 | Trounce | `todo` |
-| `HVY_068_R` | HVY068 | Stacked in Your Favor | `todo` |
-| `HVY_069_Y` | HVY069 | Stacked in Your Favor | `todo` |
-| `HVY_070_B` | HVY070 | Stacked in Your Favor | `todo` |
 | `HVY_090` | HVY090 | Kassai of the Golden Sand | `todo` |
 | `HVY_091` | HVY091 | Kassai | `todo` |
 | `HVY_095` | HVY095 | Hot Streak | `todo` |
@@ -398,9 +389,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MST_109_R` | MST109 | Bonds of Attraction | `todo` |
 | `MST_110_Y` | MST110 | Bonds of Attraction | `todo` |
 | `MST_111_B` | MST111 | Bonds of Attraction | `todo` |
-| `MST_112_R` | MST112 | Double Trouble | `todo` |
-| `MST_113_Y` | MST113 | Double Trouble | `todo` |
-| `MST_114_B` | MST114 | Double Trouble | `todo` |
 | `MST_115_R` | MST115 | Bonds of Memory | `todo` |
 | `MST_116_Y` | MST116 | Bonds of Memory | `todo` |
 | `MST_117_B` | MST117 | Bonds of Memory | `todo` |

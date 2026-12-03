@@ -658,8 +658,25 @@ def MST_237_R : CardDef :=
 def MST_235_R : CardDef :=
   { UPR.ashMaterial MST_235_R_meta "Miragai" with status := .full }
 
+/-- Two paid attack reactions give Double Trouble power and a deck banishment on a hit. -/
+def doubleTrouble (base : CardDef) : CardDef :=
+  let ready := some (Condition.attackReactionsAtLeast 2)
+  WTR.draftCard base [
+    .static_ ready .self_ (.addPower (.const 2)),
+    .triggered .onHitHero false none ready { body := .prim (.banishTopDeck .defendingHero 2 false) } ]
+
+/-- Double Trouble, red. -/
+def MST_112_R : CardDef := { doubleTrouble MST_112_R_meta with status := .full }
+
+/-- Double Trouble, yellow. -/
+def MST_113_Y : CardDef := { doubleTrouble MST_113_Y_meta with status := .full }
+
+/-- Double Trouble, blue. -/
+def MST_114_B : CardDef := { doubleTrouble MST_114_B_meta with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
   MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_237_R,
   MST_200_R, MST_201_Y, MST_202_B,

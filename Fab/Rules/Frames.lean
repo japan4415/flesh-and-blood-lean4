@@ -2491,6 +2491,10 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
   | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))
+  | .prim (.chooseBanishedToConceal choice selected) =>
+    if choice.target == .defendingHero then
+      .prim (.chooseBanishedToConceal { choice with target := .seated p } selected)
+    else .prim (.chooseBanishedToConceal choice selected)
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .prim (.lookDeckToBanish .defendingHero count filter mayDecline permission) =>
     .prim (.lookDeckToBanish (.seated p) count filter mayDecline permission)

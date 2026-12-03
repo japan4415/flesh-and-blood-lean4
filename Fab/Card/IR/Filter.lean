@@ -512,6 +512,8 @@ inductive Condition where
   | fusedThisTurn (talent : Option Talent := none)
   /-- The effect's controller has the given talent on their hero. -/
   | controllerHasTalent (talent : Talent)
+  /-- This attack is targeting a hero with the indicated talent. -/
+  | defendingHeroHasTalent (talent : Talent)
   /-- Last card discarded to pay for the source matches `f` (Bloodrush Bellow, Savage Feast). -/
   | lastDiscardedMatches (f : CardFilter)
   /-- Check the card successfully banished by the enclosing choice (CR 8.5.1). -/

@@ -634,8 +634,26 @@ def DTD_226_R : CardDef :=
       body := .prim (.restrictNamedCard none (.playerThroughNextTurn .defendingHero)) }]
     with status := .full }
 
+/-- Lay to Rest strengthens the attack against a Shadow hero and may conceal one banished card on a hit. -/
+def layToRest (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onAttackHero false none (some (.defendingHeroHasTalent .shadow)) {
+      body := .grant .self_ (.addPower (.const 1)) .thisChainLink },
+    .triggered .onHitHero false none none {
+      body := .prim (.chooseBanishedToConceal { target := .defendingHero, optional := true }) } ]
+
+/-- Lay to Rest, red. -/
+def DTD_082_R : CardDef := { layToRest DTD_082_R_meta with status := .full }
+
+/-- Lay to Rest, yellow. -/
+def DTD_083_Y : CardDef := { layToRest DTD_083_Y_meta with status := .full }
+
+/-- Lay to Rest, blue. -/
+def DTD_084_B : CardDef := { layToRest DTD_084_B_meta with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_082_R, DTD_083_Y, DTD_084_B,
   DTD_000_Y, DTD_226_R, DTD_054_Y, DTD_055_Y, DTD_056_Y,
   DTD_169_R,
   DTD_165, DTD_166, DTD_167, DTD_168,

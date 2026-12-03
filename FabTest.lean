@@ -282,6 +282,7 @@ import FabTest.MistveilTranscend
 import FabTest.MistveilPitchCounts
 import FabTest.NamedCardEffects
 import FabTest.GainedCardNames
+import FabTest.AttackAndDefenseRewards
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
