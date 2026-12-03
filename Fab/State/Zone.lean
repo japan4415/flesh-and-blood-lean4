@@ -21,6 +21,8 @@ inductive Pos where
   | top
   /-- Insert at the end, for example bottom of deck during End Phase pitch return (CR 4.4.3c). -/
   | bottom
+  /-- Insert after this many preceding objects, or at the bottom if fewer remain. -/
+  | index (preceding : Nat)
 deriving DecidableEq, Repr, Hashable
 
 /-- Per-player arena and non-arena zones (CR 3.0-3.16), plus outside-game storage. -/

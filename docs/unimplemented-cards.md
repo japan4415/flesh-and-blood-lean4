@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **657 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **651 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -560,9 +560,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_008_Y` | PEN008 | Rip Off the Top | `todo` |
 | `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
 | `PEN_021_B` | PEN021 | Sense Weakness | `todo` |
-| `PEN_023_R` | PEN023 | Distant Rumbling | `todo` |
-| `PEN_024_Y` | PEN024 | Distant Rumbling | `todo` |
-| `PEN_025_B` | PEN025 | Distant Rumbling | `todo` |
 | `PEN_034_R` | PEN034 | Gentle Breeze | `todo` |
 | `PEN_035_R` | PEN035 | Tigrine Reflex | `todo` |
 | `PEN_040_R` | PEN040 | Become the Cup | `todo` |
@@ -595,9 +592,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_170_Y` | PEN170 | Break Open the Chests! | `todo` |
-| `PEN_174_R` | PEN174 | Submerge | `todo` |
-| `PEN_175_Y` | PEN175 | Submerge | `todo` |
-| `PEN_176_B` | PEN176 | Submerge | `todo` |
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |
 | `PEN_178_Y` | PEN178 | Roaring Beam | `todo` |
 | `PEN_182_Y` | PEN182 | Blessing of Themis | `todo` |

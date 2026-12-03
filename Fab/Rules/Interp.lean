@@ -5723,7 +5723,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         match zoneOfRef o.owner dstRef with
         | none => (s, [], [])
         | some dstZ =>
-          let pos : Pos := match dpos with | .bottom => .bottom | _ => .top
+          let pos := dpos.toPos
           match applyRuleMove s oid srcZ dstZ pos fd with
           | some (s1, _, events) =>
             let layerMeta := if srcZ == .stack && dstZ != .stack && oid != src then
