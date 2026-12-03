@@ -141,8 +141,8 @@ structure PreparedLivingArcaneDamage where
   shield : Option CounterKind := none
 deriving DecidableEq, Repr
 
-/-- Arcane damage to multiple living recipients whose life totals change together (CR 4.5.4a). -/
-structure ArcaneDamageBatch where
+/-- Damage to multiple living recipients whose life totals change together (CR 4.5.4a). -/
+structure DamageBatch where
   /-- Player controlling the effect that initiated the batch. -/
   controller : PlayerId
   /-- Source of the effect credited with the resulting damage. -/
@@ -155,6 +155,8 @@ structure ArcaneDamageBatch where
   livingRemaining : List (ObjId × Nat) := []
   /-- Living targets prepared before the hero's replacement choices. -/
   livingSettled : List PreparedLivingArcaneDamage := []
+  /-- Damage kind of the hero recipients. Mixed hero and permanent batches are arcane. -/
+  kind : DamageKind := .arcane
 deriving DecidableEq, Repr
 
 /-- State threaded through the 4-stage replacement pipeline (CR 6.4-6.5). -/
@@ -189,8 +191,8 @@ structure ReplacementState where
   daggerFlick : Option DaggerFlickOutcome := none
   /-- Whether prevention can reduce this event's damage (CR 6.4.10h). -/
   damagePreventable : Bool := true
-  /-- Deferred life changes when this is part of simultaneous arcane damage. -/
-  batch : Option ArcaneDamageBatch := none
+  /-- Deferred life changes when this is part of simultaneous damage. -/
+  batch : Option DamageBatch := none
 deriving DecidableEq, Repr
 
 /-- A source already paid as part of this damage event cannot pay again. -/

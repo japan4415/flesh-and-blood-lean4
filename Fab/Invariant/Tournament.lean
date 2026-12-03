@@ -350,7 +350,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | nop | seq _ | ifThen _ _ _ | may _ _ | rollDie6 _ _ _ | bindRevealTopCount _ _ _ _ _
     | bindRevealTopPitch _ _ _ _ | bindNumber _ _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextInstantCardThisLink _ _ | onNextBanishedCardThisTurn _ _ | discardChosen _ _ _ _ _
-    | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
+    | banishChosen _ _ _ _ _ _ _ _ | decompose _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | damageOpposingHeroes _ _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _
     | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
     | onPlayerEndPhase _ _
@@ -919,7 +919,7 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
           hr.symm.trans (fields.2.2 noneResult)⟩
       exact settled _ _ rfl rfl rfl
 
-private theorem applyArcaneLivingLosses_fields (batch : ArcaneDamageBatch) (s : GameState)
+private theorem applyArcaneLivingLosses_fields (batch : DamageBatch) (s : GameState)
     (damages : List PreparedLivingArcaneDamage) :
     let next := (applyArcaneLivingLosses batch s damages).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
@@ -942,19 +942,19 @@ private theorem applyArcaneLivingLosses_fields (batch : ArcaneDamageBatch) (s : 
         have later := ih recorded
         exact ⟨later.1.trans same.1, later.2.1.trans same.2.1, later.2.2.trans same.2.2⟩
 
-private theorem applyArcaneBatch_fields (s : GameState) (batch : ArcaneDamageBatch) :
-    let next := (applyArcaneBatch s batch).1
+private theorem applyDamageBatch_fields (s : GameState) (batch : DamageBatch) :
+    let next := (applyDamageBatch s batch).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
   let prepared := prepareLivingArcaneDamage s batch
   let ready := { s with activeReplacements := prepared.1 }
   exact applyArcaneLivingLosses_fields batch ready prepared.2
 
 set_option maxHeartbeats 2000000 in
-private theorem completedArcaneBatch_ttr (state : GameState) (completed : ArcaneDamageBatch)
+private theorem completedArcaneBatch_ttr (state : GameState) (completed : DamageBatch)
     (rest : List Frame) :
-    let losses := (applyArcaneBatch state completed).1
+    let losses := (applyDamageBatch state completed).1
     let damaged := checkHeroDefeat losses
-    let events := (applyArcaneBatch state completed).2
+    let events := (applyDamageBatch state completed).2
     let recorded := queueRuleEventTriggers damaged events (before := some state)
       (source := some (completed.controller, completed.source))
     let next := { recorded with pending := if damaged.result.isSome then [] else rest }
@@ -965,14 +965,14 @@ private theorem completedArcaneBatch_ttr (state : GameState) (completed : Arcane
   obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
     (before := some state) (source := some (completed.controller, completed.source))
   obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
-  obtain ⟨hl, hln, hlr⟩ := applyArcaneBatch_fields state completed
+  obtain ⟨hl, hln, hlr⟩ := applyDamageBatch_fields state completed
   exact ⟨ht.trans (hd.trans hl), htn.trans (hdn.trans hln),
     fun noneResult => hlr.symm.trans (hdr (hr.symm.trans noneResult))⟩
 
 set_option maxHeartbeats 2000000 in
-private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
-    (result : ReplacementState) (batch : ArcaneDamageBatch) (rest : List Frame) :
-    let next := (finishArcaneBatch s p result batch rest).1
+private theorem finishDamageBatch_ttr (s : GameState) (p : PlayerId)
+    (result : ReplacementState) (batch : DamageBatch) (rest : List Frame) :
+    let next := (finishDamageBatch s p result batch rest).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ (next.result = none → s.result = none) := by
   let prevention := settleDamagePrevention s result
   let prepared := queueRuleEventTriggers prevention.1 prevention.2 (before := some s)
@@ -982,7 +982,7 @@ private theorem finishArcaneBatch_ttr (s : GameState) (p : PlayerId)
       prepared.result = s.result :=
     ⟨queued.1.trans costs.1, queued.2.1.trans costs.2.1, queued.2.2.trans costs.2.2⟩
   dsimp only [prepared, prevention] at beforeDamage
-  unfold finishArcaneBatch
+  unfold finishDamageBatch
   generalize hprevention : settleDamagePrevention s result = outcome at beforeDamage ⊢
   rcases outcome with ⟨preparedBoard, preventionEvents⟩
   dsimp only at beforeDamage ⊢
@@ -1012,7 +1012,7 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
   cases batch : result.batch with
   | some value =>
     simp only [batch]
-    exact finishArcaneBatch_ttr s p result value rest
+    exact finishDamageBatch_ttr s p result value rest
   | none =>
     simp only [batch]
     have preserved := settleDamage_ttr s p (preventionDamageKind damage) result
@@ -2151,7 +2151,7 @@ theorem applyFrame_turn_tournament_result {s s' : GameState} {a : Action} {es : 
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
     · cases h
-  · -- chooseArcaneDamageOrder pickHeroTarget
+  · -- chooseDamageOrder pickHeroTarget
     split at h
     · simp only [Option.some.injEq, Prod.mk.injEq] at h; obtain ⟨rfl, -⟩ := h; exact ⟨rfl, rfl, rfl⟩
     · cases h

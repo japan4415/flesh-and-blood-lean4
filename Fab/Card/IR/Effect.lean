@@ -2098,6 +2098,8 @@ inductive Effect where
       (onlyIfMatching : Bool := false)
   /-- Each opponent chooses a matching permanent they control and destroys it. -/
   | opponentsDestroyPermanent (filter : CardFilter)
+  /-- Deal one simultaneous damage event to each opposing living hero. -/
+  | damageOpposingHeroes (kind : DamageKind) (amount : Nat)
   /-- Optionally pay by destroying a chosen set of controlled permanents. -/
   | mayDestroyPermanentsToPay (player : PlayerRef) (filter : CardFilter) (count : Nat) (reward : Effect)
   /-- Optionally tap one matching permanent the effect's controller controls, then resolve the reward. -/

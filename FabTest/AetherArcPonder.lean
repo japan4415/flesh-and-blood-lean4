@@ -36,7 +36,7 @@ private def arc (multi firstShield secondShield amp : Bool) : Option Bool := do
   let paid := if amp then (execPrim paid payer source [] (.amp .controller 2)).1 else paid
   let passed ← runActions paid (seats.map fun seat => ⟨.player seat, .pass⟩)
   let done ← match passed.pending with
-    | .chooseArcaneDamageOrder _ _ _ _ :: _ =>
+    | .chooseDamageOrder _ _ _ _ .arcane :: _ =>
       runActions passed [⟨.player payer, .pickHeroTarget opponent⟩]
     | _ => some passed
   let first := 1 + (if amp then 2 else 0) - (if firstShield then 1 else 0)

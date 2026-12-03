@@ -347,9 +347,16 @@ def TCC_036_R : CardDef :=
       body := .prim (.destroyCards .defendingHero (.permanents auraTokens)) }]
     with status := .full }
 
+/-- Mauling Qi deals simultaneous damage to opponents after a Crouching Tiger link. -/
+def TCC_088_R : CardDef :=
+  { WTR.draftCard TCC_088_R_meta [
+      .triggered .onHit false none (some (.prevChainLinkNamed "Crouching Tiger")) {
+        body := .damageOpposingHeroes .generic 1 } ]
+    with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  TCC_034_R, TCC_035_R, TCC_036_R,
+  TCC_034_R, TCC_035_R, TCC_036_R, TCC_088_R,
   TCC_058_R, TCC_062_Y, TCC_075_B,
   TCC_079, TCC_080,
   TCC_028, TCC_049, TCC_050, TCC_052, TCC_053, TCC_054, TCC_061_Y,

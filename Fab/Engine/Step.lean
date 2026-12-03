@@ -157,7 +157,7 @@ def legalFrameActions (s : GameState) : List Action :=
       [⟨.player p, .cancelPlay⟩]
   | .chooseAfflictionController p _ candidates :: _ =>
     candidates.map fun hero => ⟨.player p, .pickHeroTarget hero⟩
-  | .chooseArcaneDamageOrder p _ _ damages :: _ =>
+  | .chooseDamageOrder p _ _ damages _ :: _ =>
     (damages.map Prod.fst).map fun hero => ⟨.player p, .pickHeroTarget hero⟩
   | .choosePlayWeapon p _ _ _ _ candidates :: _ =>
     candidates.map (fun id => ⟨.player p, .pickWeaponTarget id⟩) ++ [⟨.player p, .cancelPlay⟩]
