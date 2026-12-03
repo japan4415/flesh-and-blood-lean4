@@ -340,6 +340,14 @@ def primeCrowd (base : CardDef) (power : Nat) : CardDef :=
     .prim (.crowdRespond (.heroesWith (.talent .revered)) .cheer),
     .prim (.crowdRespond (.heroesWith (.talent .reviled)) .boo) ] })
 
+/-- Big Bully compares life when the trigger resolves and doubles base power while attacking. -/
+def SUP_067_R : CardDef := { WTR.draftCard SUP_067_R_meta [
+  .triggered .onAttackHero false none none {
+    body := .ifThen (.compareLifeToHero .defendingHero .gt)
+      (.prim (.crowdRespond (.player .controller) .boo)) .nop },
+  .static_ (some (.and_ .sourceAttacking (.crowdResponseThisTurn .boo))) .self_ (.multiplyBasePower 2) ]
+  with status := .full }
+
 /-- Comeback Kid, red. -/
 def SUP_027_R : CardDef := { crowdForLifeGap SUP_027_R_meta .lt 1 .cheer with status := .full }
 
@@ -1203,7 +1211,7 @@ def supCards : List CardDef :=
   SUP_214, SUP_247, SUP_248, SUP_249, SUP_250, SUP_273, SUP_274, SUP_275, SUP_075_B,
     SUP_036_R, SUP_037_Y, SUP_038_B, SUP_098_R, SUP_099_Y, SUP_100_B,
     SUP_221_R, SUP_222_R, SUP_223_R, SUP_224_R, SUP_225_Y, SUP_226_B,
-    SUP_027_R, SUP_028_Y, SUP_029_B,
+    SUP_027_R, SUP_028_Y, SUP_029_B, SUP_067_R,
     SUP_040_R, SUP_041_Y, SUP_042_B,
     SUP_049_R, SUP_050_Y, SUP_051_B,
     SUP_057_R, SUP_058_Y, SUP_059_B,

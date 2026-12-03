@@ -50,7 +50,7 @@ def NumExpr.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : NumExpr �
 
 /-- Check whether a `Condition` stays within `numSlots` target slots. -/
 def Condition.wfBool (numSlots : Nat) : Condition → Bool
-  | .heroInGame p | .heroRefNamed p _ | .attackedHeroThisTurn p => p.wfBool numSlots
+  | .heroInGame p | .heroRefNamed p _ | .attackedHeroThisTurn p | .compareLifeToHero p _ => p.wfBool numSlots
   | .zoneCountGe p _ _ _ => p.wfBool numSlots
   | .zoneEmpty p _ => p.wfBool numSlots
   | .handCountLess first second => first.wfBool numSlots && second.wfBool numSlots
@@ -462,7 +462,7 @@ def DieBranchList.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Die
 
 /-- Static well-formedness check for `ContinuousMod`. -/
 def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : ContinuousMod → Bool
-  | .definePower _ | .defineDefense _ | .addPowerWithKeyword _ _ => true
+  | .definePower _ | .defineDefense _ | .multiplyBasePower _ | .addPowerWithKeyword _ _ => true
   | .grantAllyAttack _ _ | .materialKeyword _ | .materialKeywordUnlessNamed _ _ | .materialPower _ => true
   | .replacePitchWithResources _ _ => true
   | .addPower d => d.wfBool numSlots env hasX

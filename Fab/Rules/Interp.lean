@@ -545,6 +545,9 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .compareLifeToDefendingHero ordering =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       compare (s.lifeOf ctrl) (s.lifeOf link.defender) == ordering
+  | .compareLifeToHero hero ordering =>
+    let other := evalPlayerRef s ctrl hero
+    s.turnOrder.contains other && compare (s.lifeOf ctrl) (s.lifeOf other) == ordering
   | .compareEquipmentToDefendingHero ordering =>
     (s.combat.bind CombatChain.activeLink?).any fun link =>
       compare (s.controlledEquipmentCount ctrl) (s.controlledEquipmentCount link.defender) == ordering
