@@ -4769,31 +4769,41 @@ def namedOpposingGraveyardCards (s : GameState) (controller : PlayerId) (name : 
     (s.zone (.player player .graveyard)).filter fun id =>
       matchesPublicCombatCard s { nameIn := [name] } id
 
+/-- A mandatory replacement applied to a draw during an action phase. -/
+inductive ActionPhaseDrawReplacement where
+  /-- Destroy the replacement source and reduce the number of cards drawn. -/
+  | destroyAndReduce (amount : Nat)
+  /-- Banish the cards and allow the recipient to play them for this turn. -/
+  | banishAndAllowPlay
+
 /-- Find functional sources that can replace this particular draw. -/
-def opposingDrawReplacements (s : GameState) (request : DrawReplacementRequest) : List (ObjId × Nat) :=
+def actionPhaseDrawReplacements (s : GameState) (request : DrawReplacementRequest) :
+    List (ObjId × ActionPhaseDrawReplacement) :=
   if request.count == 0 || s.phase != .actionPhase || (s.zone (.player request.recipient .deck)).isEmpty ||
       drawForbidden s request.recipient then [] else
-  match s.active with
-  | none => []
-  | some turnPlayer =>
-    if turnPlayer == request.recipient then [] else
-    ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun source =>
-      if request.applied.contains source || (s.obj? source).any (·.faceDown) ||
-          !(s.characteristics source).any (fun chars => !chars.abilitiesLost && chars.controller == turnPlayer) then none
-      else
-        ((s.objectFace? source).map (·.abilities)).getD [] |>.findSome? fun
-          | .static_ none .self_ (.reduceOpposingActionPhaseDraw amount) =>
-            if amount == 0 then none else some (source, amount)
-          | _ => none
+  ((activationArenaZones s).flatMap s.zone).eraseDups.filterMap fun source => do
+    if request.applied.contains source || (s.obj? source).any (·.faceDown) then none else
+    let chars ← (s.characteristics source).filter (!·.abilitiesLost)
+    let face ← s.objectFace? source
+    face.abilities.findSome? fun
+      | .static_ none .self_ (.reduceOpposingActionPhaseDraw amount) =>
+        if s.active == some chars.controller && chars.controller != request.recipient && 0 < amount then
+          some (source, .destroyAndReduce amount)
+        else none
+      | .static_ none .self_ .banishInsteadOfActionPhaseDraw => some (source, .banishAndAllowPlay)
+      | _ => none
 
 /-- Apply one replacement or perform the resulting draw as a single event. -/
 def finishDrawEffect (s : GameState) (controller : PlayerId) (source : ObjId)
     (request : DrawReplacementRequest) : GameState × List Event × List Frame :=
-  let candidates := opposingDrawReplacements s request
+  let candidates := actionPhaseDrawReplacements s request
   let selected := (request.chosen.bind (fun id => candidates.find? (·.1 == id))).or
     (match candidates with | [only] => some only | _ => none)
   match selected with
-  | some (replacer, amount) =>
+  | some (_, .banishAndAllowPlay) =>
+    let banish := Effect.prim (.banishTopWithPlayPermission .any .thisTurn (.topCount request.count))
+    (s, [], [.run request.recipient source false [] [banish]])
+  | some (replacer, .destroyAndReduce amount) =>
     let (destroyed, events) := destroyManyObjs s [replacer]
     let updated := { request with count := request.count - amount, applied := replacer :: request.applied, chosen := none }
     let next := if updated.count == 0 then [] else [.run controller source false [] [.prim (.finishDraw updated)]]
@@ -4816,6 +4826,7 @@ private theorem finishDrawEffect_inv (controller : PlayerId) (source : ObjId) (r
   unfold finishDrawEffect
   dsimp only
   split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   · exact destroyManyObjs_inv _ hwf hok
   · split
     · exact drawEffectCards_inv request.recipient request.count hwf hok
@@ -4829,6 +4840,7 @@ private theorem finishDrawEffect_ttr (s : GameState) (controller : PlayerId) (so
   unfold finishDrawEffect
   dsimp only
   split
+  · exact ⟨rfl, rfl, rfl⟩
   · exact destroyManyObjs_ttr _ s
   · split
     · exact drawEffectCards_ttr s request.recipient request.count
@@ -4923,6 +4935,7 @@ def grantBanishedCardWaivers (s : GameState) (controller : PlayerId) (source : O
 def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFilter) :
     BanishedDeckSource → List ObjId
   | .top owner => (s.zone (.player (evalPlayerRef s ctrl owner) .deck)).take 1
+  | .topCount count => (s.zone (.player ctrl .deck)).take count
   | .revealThroughMatch =>
     ((s.zone (.player ctrl .deck)).find? (fun id => (s.revealedObjectFace? id).any (cardFaceMatches filter))).toList
   | .eachTop => (heroEffectOrder s ctrl).flatMap fun player => (s.zone (.player player .deck)).take 1
