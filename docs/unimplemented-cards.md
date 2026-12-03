@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **432 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **431 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -455,7 +455,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_086` | OMN086 | Gauntlet of Sword and Sorcery | `todo` |
 | `OMN_094` | OMN094 | Oscilio, Forked Continuum | `todo` |
 | `OMN_095` | OMN095 | Oscilio, Scion of the Third Age | `todo` |
-| `OMN_242` | OMN242 | Fortitude of Anvilheim | `todo` |
 | `OMN_247` | OMN247 | Lionclaw Maul | `todo` |
 | `OMN_248` | OMN248 | Starfield Veil | `todo` |
 | `OMN_249` | OMN249 | Starfield Carapace | `todo` |

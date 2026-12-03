@@ -1333,6 +1333,7 @@ deriving DecidableEq, Repr
 inductive DefendingCardMove where
   /-- Return a defender to its owner, optionally requiring a controlled weapon attack of this subtype. -/
   | returnToHand (includePriorLinks : Bool) (controlledWeaponSubtype : Option Subtype := none)
+      (onlyWeaponAttacks : Bool := false)
   /-- Choose a card from hand or arsenal to add as a defending card. -/
   | joinFrom (origin : ZoneRef)
   /-- Banish a chosen defender on the active chain link. -/

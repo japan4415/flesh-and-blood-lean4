@@ -312,7 +312,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .moveChosenHeldCards _ _ => false
   | .randomHandMove player count _ sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
-  | .chooseDefendingCardMove (.returnToHand _ _) _ | .chooseDefendingCardMove .banishActive _
+  | .chooseDefendingCardMove (.returnToHand _ _ _) _ | .chooseDefendingCardMove .banishActive _
   | .returnChosenDefendingCard _ _ _ => true
   | .chooseDefendingCardMove (.joinFrom origin) _ => origin == .hand || origin == .arsenal
   | .chooseDefendingCardMove (.banishBelowChainLinks _ resolved) _ => resolved.isNone

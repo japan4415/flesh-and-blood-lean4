@@ -652,6 +652,7 @@ import FabTest.ChainReaction
 import FabTest.ElectromagneticSomersault
 import FabTest.Dishonor
 import FabTest.MercurialSkies
+import FabTest.FortitudeOfAnvilheim
 
 /-!
 # FabTest
