@@ -490,8 +490,15 @@ def DDD_006 : CardDef :=
   { WTR.draftCard DDD_006_meta [.triggered (.onControlledWeaponHitMatching sword) false none none {
       body := reward }] with status := .full }
 
+/-- Lessons Learned shuffles up to three differently named attack reactions from the graveyard into the deck. -/
+def MPW_036_B : CardDef :=
+  { WTR.draftCard MPW_036_B_meta [] (some {
+      body := .prim (.shuffleZoneIntoDeck .controller .graveyard { types := [.attackReaction] } (some 3) false true) })
+    with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
+  MPW_036_B,
   DDD_006,
   MPW_059_R,
   MPW_145_Y,

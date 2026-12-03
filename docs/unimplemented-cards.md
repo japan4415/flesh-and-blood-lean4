@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **747 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **744 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -552,8 +552,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_093_B` | SUP093 | Overturn the Results | `todo` |
 | `SUP_094_Y` | SUP094 | Cheap Shot | `todo` |
 | `SUP_096_B` | SUP096 | Arrogant Showboating | `todo` |
-| `SUP_104_B` | SUP104 | Goon Battery | `todo` |
-| `SUP_106_B` | SUP106 | Goon Tactics | `todo` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
@@ -785,7 +783,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_030_Y` | MPW030 | Drawn to the Blade | `todo` |
 | `MPW_031_B` | MPW031 | Honed for Honor | `todo` |
 | `MPW_034_R` | MPW034 | Terms of Combat | `todo` |
-| `MPW_036_B` | MPW036 | Lessons Learned | `todo` |
 | `MPW_037_Y` | MPW037 | Stand Tall | `todo` |
 | `MPW_038_B` | MPW038 | Backside of the Blade | `todo` |
 | `MPW_046_B` | MPW046 | Olé | `todo` |
