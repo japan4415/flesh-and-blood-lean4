@@ -271,6 +271,7 @@ import FabTest.DragonControlRules
 import FabTest.DragonPrevention
 import FabTest.DraconicCombatEffects
 import FabTest.DragonRevealCounts
+import FabTest.ConditionalCardRewards
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

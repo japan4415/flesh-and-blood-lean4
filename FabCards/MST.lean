@@ -121,6 +121,22 @@ def MST_144_Y : CardDef := { sigilOfSolitude MST_144_Y_meta with status := .full
 /-- Sigil of Solitude, blue. -/
 def MST_145_B : CardDef := { sigilOfSolitude MST_145_B_meta with status := .full }
 
+/-- Add power counters when the entry trigger resolves without another Illusionist aura. -/
+def singleMindedDetermination (base : CardDef) (count : Nat) : CardDef :=
+  let aura : CardFilter := { subtypes := [.aura], supertypes := [.class_ .illusionist] }
+  WTR.draftCard base [.triggered .onEnterArena false none none {
+    body := .ifThen (.controlsOtherPermanent aura) .nop
+      (.prim (.addCounter .self_ .plusOnePower (.const (Int.ofNat count)))) }]
+
+/-- Single Minded Determination, red. -/
+def MST_146_R : CardDef := { singleMindedDetermination MST_146_R_meta 3 with status := .full }
+
+/-- Single Minded Determination, yellow. -/
+def MST_147_Y : CardDef := { singleMindedDetermination MST_147_Y_meta 2 with status := .full }
+
+/-- Single Minded Determination, blue. -/
+def MST_148_B : CardDef := { singleMindedDetermination MST_148_B_meta 1 with status := .full }
+
 /-- Solitary Companion, red. -/
 def MST_149_R : CardDef := { solitaryCompanion MST_149_R_meta with status := .full }
 
@@ -130,6 +146,12 @@ def MST_150_Y : CardDef := { solitaryCompanion MST_150_Y_meta with status := .fu
 /-- Solitary Companion, blue. -/
 def MST_151_B : CardDef := { solitaryCompanion MST_151_B_meta with status := .full }
 
+
+/-- First Tenet of Chi: Wind grants Go Again to the next blue action card played this turn. -/
+def MST_094_B : CardDef :=
+  { WTR.draftCard MST_094_B_meta [] (some {
+      body := .grant (.nextCardPlayed { types := [.action], color := some .blue }) (.grantKeyword .goAgain) .thisTurn })
+    with status := .full }
 
 /-- Emissary of Moon exchanges a chosen card from hand for a draw. -/
 def MST_197_R : CardDef :=
@@ -567,8 +589,9 @@ def overrides : List CardDef := [
   MST_060_R, MST_061_Y, MST_062_B, MST_063_R, MST_064_Y, MST_065_B,
   MST_234_R,
   MST_127_R, MST_128_Y, MST_129_B,
-  MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
-  MST_092_B, MST_093_B, MST_096_B, MST_100_B, MST_101_B,
+  MST_197_R, MST_143_R, MST_144_Y, MST_145_B, MST_146_R, MST_147_Y, MST_148_B,
+  MST_149_R, MST_150_Y, MST_151_B, MST_082_B, MST_083_B, MST_087_B, MST_088_B, MST_089_B, MST_090_B,
+  MST_092_B, MST_093_B, MST_094_B, MST_096_B, MST_100_B, MST_101_B,
   MST_185_R, MST_186_Y, MST_187_B, MST_212_R, MST_213_Y, MST_214_B, MST_218_R, MST_219_Y, MST_220_B]
 
 /-- Logical cards first printed in Part the Mistveil and its launch decks. -/

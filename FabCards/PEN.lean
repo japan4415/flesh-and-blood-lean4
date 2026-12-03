@@ -673,6 +673,20 @@ def PEN_196_Y : CardDef := { depthsOfDespair PEN_196_Y_meta with status := .full
 /-- Depths of Despair, blue. -/
 def PEN_197_B : CardDef := { depthsOfDespair PEN_197_B_meta with status := .full }
 
+/-- Give Go Again to the next action card of the specified color played this turn. -/
+def fastingCarcass (base : CardDef) (color : ColorStrip) : CardDef :=
+  let action : CardFilter := { types := [.action], color := some color }
+  WTR.draftCard base [] (some { body := .grant (.nextCardPlayed action) (.grantKeyword .goAgain) .thisTurn })
+
+/-- Fasting Carcass, red. -/
+def PEN_198_R : CardDef := { fastingCarcass PEN_198_R_meta .red with status := .full }
+
+/-- Fasting Carcass, yellow. -/
+def PEN_199_Y : CardDef := { fastingCarcass PEN_199_Y_meta .yellow with status := .full }
+
+/-- Fasting Carcass, blue. -/
+def PEN_200_B : CardDef := { fastingCarcass PEN_200_B_meta .blue with status := .full }
+
 /-- Limbs of Lignum Vitae gains defense with at least four public banished Earth cards. -/
 def PEN_216 : CardDef :=
   { WTR.draftCard PEN_216_meta [.static_ (some ROS.fourBanishedEarth) .self_ (.addDefense (.const 1))]
@@ -681,7 +695,8 @@ def PEN_216 : CardDef :=
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B, PEN_216,
+  PEN_089_R, PEN_090_Y, PEN_091_B, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
+  PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
   PEN_137, PEN_138, PEN_139, PEN_140, PEN_142_R, PEN_144_R, PEN_145_Y, PEN_146_B,
   PEN_051_R, PEN_052_Y, PEN_053_B, PEN_291_R, PEN_292_Y, PEN_293_B,
