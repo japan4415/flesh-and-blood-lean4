@@ -1145,6 +1145,9 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       total + delta * Int.ofNat (s.visibleControlledPermanentCount p filter)
     | .static_ none .self_ (.modifyPlayCostPerEquipped filter delta) =>
       total + delta * Int.ofNat (s.countMatchingEquippedCards p filter)
+    | .static_ none .self_ (.modifyPlayCostPerActiveDefender delta) =>
+      let defenders := ((s.combat.bind CombatChain.activeLink?).map s.liveDefenderCount).getD 0
+      total + delta * Int.ofNat defenders
     | .static_ (some (.equippedCountGe filter minimum)) .self_ (.modifyCost delta) =>
       if minimum ≤ s.countMatchingEquippedCards p filter then total + delta else total
     | .static_ none .self_ (.modifyPlayCostPerRunechant delta) =>

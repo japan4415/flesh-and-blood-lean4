@@ -375,6 +375,10 @@ inductive NumExpr where
   | clashWinsThisTurn (factor : Nat)
   /-- Count distinct defending cards still on the combat chain, optionally only those opponents control. -/
   | defendingCardsOnChain (opposingOnly : Bool := false)
+  /-- Count current defending cards on the declared attack target, scaled and offset. -/
+  | defendingCardsOnTargetAttack (factor : Nat) (base : Int)
+  /-- Count the controller's attacks this turn with the weapon behind the declared attack target. -/
+  | attacksWithTargetWeapon (factor : Nat)
   /-- Count cards in every pitch zone, multiplied by this factor. -/
   | allPitchCardsTimes (factor : Nat)
   /-- Count other heroes still in the game. -/

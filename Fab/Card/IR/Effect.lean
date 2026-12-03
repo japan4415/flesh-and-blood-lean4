@@ -2134,6 +2134,8 @@ inductive ContinuousMod where
   | modifyPlayCostPerMatchingPermanent (filter : CardFilter) (delta : Int)
   /-- Adjust the resource cost per matching equipped card (CR 5.1.7). -/
   | modifyPlayCostPerEquipped (filter : CardFilter) (delta : Int)
+  /-- Adjust this card's resource cost per card defending the active link when it is played. -/
+  | modifyPlayCostPerActiveDefender (delta : Int)
   /-- Adjust this card's resource cost per controlled chain link of the indicated supertype (CR 5.1.7, 7.0.3c). -/
   | modifyPlayCostPerChainLink (supertype : Supertype) (delta : Int)
   /-- Adjust this card's resource cost for each controlled Runechant. -/

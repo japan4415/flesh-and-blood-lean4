@@ -1796,6 +1796,15 @@ def liveChainLinkChars (s : GameState) (link : ChainLink) : Option DerivedChars 
 def linkHasSupertype (s : GameState) (link : ChainLink) (supertype : Supertype) : Bool :=
   ((s.liveChainLinkChars link).map (·.supertypes) |>.getD link.attackLki.supertypes).contains supertype
 
+/-- Count defending cards that are still on the specified chain link. -/
+def liveDefenderCount (s : GameState) (link : ChainLink) : Nat :=
+  link.defending.countP (s.zone .combatChain).contains
+
+/-- Count one hero's attacks with the same physical weapon during the current turn. -/
+def attacksWithWeaponThisTurn (s : GameState) (hero : PlayerId) (weapon : ObjId) : Nat :=
+  (s.weaponSourcesAttackedThisTurn.zip s.weaponAttacksThisTurn).countP fun (source, player, _) =>
+    source == weapon && player == hero
+
 /-- Count controlled links of a particular supertype on the open chain (CR 7.0.3c). -/
 def controlledChainLinkCount (s : GameState) (controller : PlayerId) (supertype : Supertype) : Nat :=
   ((s.combat.map (·.links)).getD []).countP fun link =>

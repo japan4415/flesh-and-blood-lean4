@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **584 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **582 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -622,8 +622,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPW_007` | MPW007 | Golden Grail | `todo` |
 | `MPW_018` | MPW018 | Heart of Bladehold | `todo` |
 | `DDD_011_Y` | DDD011 | Back for Seconds | `todo` |
-| `MPW_024_Y` | MPW024 | Overwhelming Swing | `todo` |
-| `MPW_025_Y` | MPW025 | Point of Escalation | `todo` |
 | `MPW_027_R` | MPW027 | All In | `todo` |
 | `MPW_028_B` | MPW028 | And Again... | `todo` |
 | `MPW_030_Y` | MPW030 | Drawn to the Blade | `todo` |
