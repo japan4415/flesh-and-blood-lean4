@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **591 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **589 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -513,7 +513,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_168` | PEN168 | Trench of Watery Depths | `todo` |
 | `PEN_180` | PEN180 | Solray Plating | `todo` |
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
-| `PEN_192` | PEN192 | Embraforged Gauntlet | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
@@ -550,7 +549,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_141_R` | PEN141 | Lobotomy | `todo` |
 | `PEN_143_R` | PEN143 | Mist Hunter | `todo` |
 | `PEN_157_Y` | PEN157 | Bubba-Lubba, Run Aground | `todo` |
-| `PEN_158_Y` | PEN158 | Beneath the Surface | `todo` |
 | `PEN_166_Y` | PEN166 | Shallow Water Shark Harpoon | `todo` |
 | `PEN_169_R` | PEN169 | Cheating Scoundrel | `todo` |
 | `PEN_177_Y` | PEN177 | Herald of Victoria | `todo` |

@@ -546,6 +546,7 @@ import FabTest.WageredAttackReactions
 import FabTest.HuntedMarkHistory
 import FabTest.TalentBondRewards
 import FabTest.MandatoryHandBanish
+import FabTest.GraveyardFacing
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

@@ -241,6 +241,8 @@ inductive Trigger where
   | onEnterGraveyard
   /-- This card entered the graveyard from a zone other than the combat chain. -/
   | onEnterGraveyardOutsideCombat
+  /-- A defending card enters its controller's graveyard from the arena. -/
+  | onDefendingGraveyardEntry
   /-- Whenever controller discards a card matching `f` (Rhinar, Romping Club). -/
   | onDiscard (f : CardFilter) (duringActionPhase : Bool)
   /-- The source's controller discarded a matching card at random. -/
