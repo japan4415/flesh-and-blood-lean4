@@ -482,6 +482,15 @@ def PEN_204_R : CardDef :=
       .ifThen (.pitchedForCurrentPlay { supertypes := [.talent .lightning] })
         (.prim (.dealArcaneDamageToOpponents 1)) .nop ] }) with status := .full }
 
+/-- Elemental Strike gains each bonus matched by the same hand card banished to play it. -/
+def PEN_205_R : CardDef :=
+  let matched (talent : Talent) := Condition.banishedForPlayMatches { supertypes := [.talent talent] }
+  { WTR.draftCard PEN_205_R_meta [
+    .static_ (some (matched .earth)) .self_ (.addPower (.const 2)),
+    .static_ (some (matched .lightning)) .self_ (.grantKeyword .goAgain),
+    .static_ (some (matched .ice)) .self_ (.grantKeyword .dominate) ]
+    (some { body := .nop, extraCosts := [{ cost := .banishHandCard .any }] }) with status := .full }
+
 /-- Frosthaven Sheath gives Frostbite to the attacking hero after a paid Ice pitch. -/
 def PEN_207_R : CardDef := { WTR.draftCard PEN_207_R_meta [] (some {
     body := talentPitchReward .ice .attackingHero ELE.ELE_111.id }) with status := .full }
@@ -1344,7 +1353,7 @@ def penCards : List CardDef :=
   PEN_066_B, PEN_106,
   PEN_108,
   PEN_147_R, PEN_148_Y, PEN_149_B,
-  PEN_201_R, PEN_202_R, PEN_203_R, PEN_204_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
+  PEN_201_R, PEN_202_R, PEN_203_R, PEN_204_R, PEN_205_R, PEN_207_R, PEN_208_R, PEN_209_R, PEN_210_R, PEN_211_R, PEN_212_R,
   PEN_128_R,
   PEN_007_Y, PEN_009_R, PEN_010_Y, PEN_011_B,
   PEN_048_R,

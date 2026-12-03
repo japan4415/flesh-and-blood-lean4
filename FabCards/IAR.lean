@@ -1077,6 +1077,13 @@ def rallyShadowHorde (base : CardDef) : CardDef :=
     .activated .instant true {} [{ cost := .banishHandCard .any }] (some .sourceDefending) false {
       body := .grant .self_ (.addDefense (.const 2)) .thisTurn } ]
 
+/-- Harbinger of Destruction creates two Gates on hit after a Shadow banishment. -/
+def IAR_170_R : CardDef :=
+  let shadow := Condition.banishedForPlayMatches { supertypes := [.talent .shadow] }
+  { WTR.draftCard IAR_170_R_meta [
+    .triggered .onHit false none (some shadow) { body := .prim (.createToken .controller IAR_222.id 2) } ]
+    (some { body := .nop, extraCosts := [{ cost := .banishHandCard .any }] }) with status := .full }
+
 /-- Rally the Shadow Horde, red. -/
 def IAR_171_R : CardDef := { rallyShadowHorde IAR_171_R_meta with status := .full }
 
@@ -1119,7 +1126,7 @@ def overrides : List CardDef := [
   IAR_194_R, IAR_195_Y, IAR_196_B,
   IAR_197_R, IAR_198_Y, IAR_199_B,
   IAR_200_R, IAR_201_Y, IAR_202_B,
-  IAR_167_R, IAR_168_Y, IAR_169_B,
+  IAR_167_R, IAR_168_Y, IAR_169_B, IAR_170_R,
   IAR_178_R, IAR_218_R, IAR_219_Y, IAR_220_B,
   IAR_222, IAR_005, IAR_164_R, IAR_165_Y, IAR_177_R, IAR_181_B, IAR_020_R,
   IAR_021_Y, IAR_022_B, IAR_032_R, IAR_033_Y, IAR_034_B, IAR_078_R,

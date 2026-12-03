@@ -545,6 +545,7 @@ import FabTest.ArsenalRevealAndEnergyGold
 import FabTest.WageredAttackReactions
 import FabTest.HuntedMarkHistory
 import FabTest.TalentBondRewards
+import FabTest.MandatoryHandBanish
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

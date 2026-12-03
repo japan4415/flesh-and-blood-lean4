@@ -1096,6 +1096,13 @@ private theorem HiddenEquiv.faceUpGraveyardContents_eq {p : PlayerId} {s1 s2 : G
     GameState.obj?, h.objects]
 
 /-- Mandatory random payment availability depends on eligible cards in visible zones. -/
+private theorem HiddenEquiv.hasRequiredHandBanishPlayCost_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (excluded : ObjId) (card : CardDef) :
+    hasRequiredHandBanishPlayCost s1 p excluded card = hasRequiredHandBanishPlayCost s2 p excluded card := by
+  have hface : s1.objectFace? = s2.objectFace? := funext fun candidate => (h.cardDef_face candidate).2
+  simp only [hasRequiredHandBanishPlayCost, hasMatchingCardInHand,
+    h.visibleZones (.player p .hand) (by simp [Zone.isSecretTo]), hface]
+
 private theorem HiddenEquiv.canReserveRandomBanishCost_eq {p : PlayerId} {s1 s2 : GameState}
     (h : HiddenEquiv p s1 s2) (id : ObjId) (card : CardDef) :
     canReserveRandomBanishCost s1 p id card = canReserveRandomBanishCost s2 p id card := by
@@ -1277,7 +1284,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
     hweapon, hobjectTarget, hdiscard, hasHandDeckPlayCost, hh, hpermanent, harsenal,
-    h.canReserveRandomBanishCost_eq, hcost,
+    h.canReserveRandomBanishCost_eq, h.hasRequiredHandBanishPlayCost_eq, hcost,
     hlinkDefenders,
     hnonAttackLimit, isPlayerMarked, h.markedPlayers, hasSelectedBanishPlayCost, h.faceUpGraveyardContents_eq, h.visibleZones (.player p .soul) rfl,
     h.characteristics_eq,
@@ -1826,7 +1833,7 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                     h.fusionRequirementForPlay, fusionMaterials, h.optionalPowerRevealForPlay,
                     powerRevealMaterials, h.characteristics_eq,
                     h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hface,
-                    (h.cardDef_face layerId).1, hreserve] <;> rfl
+                    (h.cardDef_face layerId).1, hreserve, h.hasRequiredHandBanishPlayCost_eq] <;> rfl
                 simp only [paymentPitchableCards,
                   h.visibleZones (.player q .hand) (by simp [Zone.isSecretTo]), hcard]
               rw [hpitch]

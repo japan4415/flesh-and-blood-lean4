@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **593 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **591 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -559,7 +559,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_189_B` | PEN189 | Pound of Flesh | `todo` |
 | `PEN_190_B` | PEN190 | Deep Recesses of Existence | `todo` |
 | `PEN_193_Y` | PEN193 | Embalm | `todo` |
-| `PEN_205_R` | PEN205 | Elemental Strike | `todo` |
 | `PEN_206_R` | PEN206 | Colors of Aria | `todo` |
 | `PEN_218_R` | PEN218 | Doubling Season | `todo` |
 | `PEN_225_B` | PEN225 | Monolith of Galcia | `todo` |
@@ -679,7 +678,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `IAR_114_R` | IAR114 | Bloodsong Gloomblade | `todo` |
 | `IAR_120_Y` | IAR120 | Embrace Sin | `todo` |
 | `IAR_144_B` | IAR144 | Sonata Dystopia | `todo` |
-| `IAR_170_R` | IAR170 | Harbinger of Destruction | `todo` |
 | `IAR_179_B` | IAR179 | Dimenxxional Ferryman | `todo` |
 | `IAR_180_R` | IAR180 | Planar Chaos | `todo` |
 | `IAR_191_R` | IAR191 | Permanent Interment | `todo` |
