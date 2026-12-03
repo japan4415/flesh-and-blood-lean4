@@ -498,6 +498,8 @@ inductive Condition where
   | controlledAuraDestroyedThisTurn
   /-- The controller created an object with this card identity in the current turn. -/
   | createdObjectThisTurn (card : CardId)
+  /-- The controller has stolen an actual Gold token during the current turn. -/
+  | stoleGoldThisTurn
   /-- The controller has created a non-token card during this turn. -/
   | createdCardThisTurn
   /-- The controller successfully played a card of this supertype in the current turn. -/

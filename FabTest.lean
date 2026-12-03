@@ -326,6 +326,7 @@ import FabTest.CannonAndGoFish
 import FabTest.GoldTransfers
 import FabTest.HitsAndDefendingTargets
 import FabTest.AttackKeywordDenial
+import FabTest.GoldTheftHistory
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

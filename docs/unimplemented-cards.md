@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **884 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **881 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -473,8 +473,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_095` | SEA095 | Sealace Sarong | `todo` |
 | `SEA_123` | SEA123 | Scurv, Stowaway | `todo` |
 | `SEA_124` | SEA124 | Sticky Fingers | `todo` |
-| `SEA_125` | SEA125 | Gold-Baited Hook | `todo` |
-| `SEA_184` | SEA184 | Light Fingers | `todo` |
 | `SEA_247` | SEA247 | Treasure Island | `todo` |
 | `SEA_255` | SEA255 | Burn Bare | `todo` |
 | `AGB_027_B` | AGB027 | Loot the Arsenal | `todo` |
@@ -488,7 +486,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_061_Y` | SEA061 | Scooba, Salty Sea Dog | `todo` |
 | `SEA_098_R` | SEA098 | Barbed Barrage | `todo` |
 | `SEA_099_R` | SEA099 | Return Fire | `todo` |
-| `SEA_131_Y` | SEA131 | Loan Shark | `todo` |
 | `SEA_144_B` | SEA144 | Divvy Up | `todo` |
 | `SEA_148_B` | SEA148 | Shifting Tides | `todo` |
 | `SEA_149_Y` | SEA149 | Not So Fast | `todo` |

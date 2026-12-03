@@ -1002,8 +1002,39 @@ def SEA_250_Y : CardDef :=
       .activated .instant false {} [{ cost := .discardSelf }] none false {
         body := .grant clubs (.grantTrigger .onHitHero none smash) .thisTurn } ] with status := .full }
 
+/-- True when this controller has gone the turn without creating or stealing Gold. -/
+def withoutGoldThisTurn : Condition :=
+  .not_ (.or_ (.createdObjectThisTurn DYN.DYN_243.id) .stoleGoldThisTurn)
+
+/-- Gold-Baited Hook prepares a Pirate hit and breaks at end phase without Gold activity. -/
+def SEA_125 : CardDef :=
+  let pirate := ModScope.nextAttack { supertypes := [.class_ .pirate] }
+  let loot := Effect.prim (.permanentControl (.stealGold .defendingHero (some DYN.DYN_243.id)))
+  { WTR.draftCard SEA_125_meta [
+    .activated .action false { actionPoints := 1 } [{ cost := .tapSource }] none true {
+      body := .grant pirate (.grantTrigger .onHitHero none loot) .thisTurn },
+    .triggered .onStartOfEndPhase false none (some withoutGoldThisTurn) {
+      body := .prim (.destroy .self_) } ] with status := .full }
+
+/-- Loan Shark creates two Gold and demands a discard or life from a debtor without Gold activity. -/
+def SEA_131_Y : CardDef :=
+  let lose := Effect.prim (.loseLife .controller (.const 2))
+  let discard := Effect.prim (.discardChoice .controller .any (.const 1))
+  let debt := Effect.ifThen (.zoneEmpty .controller .hand) lose (.chooseOneL [lose, discard])
+  { WTR.draftCard SEA_131_Y_meta [
+    .triggered .onEnterArena false none none { body := .prim (.createToken .controller DYN.DYN_243.id 2) },
+    .triggered .onStartOfEndPhase false none (some withoutGoldThisTurn) {
+      body := .seqL [.prim (.destroy .self_), debt] } ] with status := .full }
+
+/-- Light Fingers lets a defending Thief steal Gold from the declared attack's hero. -/
+def SEA_184 : CardDef :=
+  { WTR.draftCard SEA_184_meta [
+    .triggered .onDefend false none (some (.activeDefenderSupertype (.class_ .thief))) {
+      body := .prim (.permanentControl (.stealGold .attackingHero)) } ] with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_125, SEA_131_Y, SEA_184,
   SEA_051_Y, SEA_087_Y, SEA_194_B, SEA_250_Y,
   SEA_132_B, SEA_176_B, SEA_177_B, SEA_178_B, SEA_203_R, SEA_204_Y, SEA_205_B,
   SEA_085_R, SEA_086_R, SEA_089_B, SEA_090_B, SEA_091_B,

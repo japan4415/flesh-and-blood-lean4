@@ -2679,6 +2679,8 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
   | .prim (.permanentControl (.transfer previous next filter draw chosen)) =>
     let bind (player : PlayerRef) := if player == .defendingHero then PlayerRef.seated p else player
     .prim (.transferPermanent (bind previous) (bind next) filter draw chosen)
+  | .prim (.permanentControl (.stealGold .defendingHero fallback chosen)) =>
+    .prim (.permanentControl (.stealGold (.seated p) fallback chosen))
   | .prim (.permanentControl (.demandGold .defendingHero damage remaining chosen)) =>
     .prim (.permanentControl (.demandGold (.seated p) damage remaining chosen))
   | .prim (.lookAtPrivateEquipmentOrArsenal .defendingHero) =>
@@ -3810,6 +3812,8 @@ def defendingCardTriggers (s : GameState) (defender : PlayerId) (source : ObjId)
         ({ trigger with effect := effect.getD .nop }, once)
       | .prim (.permanentControl (.transfer .attackingHero next filter draw chosen)), some attack =>
         ({ trigger with effect := .prim (.transferPermanent (.seated attack.attacker) next filter draw chosen) }, once)
+      | .prim (.permanentControl (.stealGold .attackingHero fallback chosen)), some attack =>
+        ({ trigger with effect := .prim (.permanentControl (.stealGold (.seated attack.attacker) fallback chosen)) }, once)
       | .prim (.clash .attackingHero award mayBottom), some attack =>
         ({ trigger with effect := .prim (.clash (.seated attack.attacker) award mayBottom) }, once)
       | .prim (.addCounterToControlledPermanent filter kind amount stack optional .attackingHero), some attack =>
@@ -7429,6 +7433,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       weaponHitsThisTurn := []
       weaponAttacksThisTurn := []
       cannonActivatedThisTurn := []
+      stoleGoldThisTurn := []
       weaponSourcesAttackedThisTurn := []
       weaponAttackHitsThisTurn := []
       attackActionHitsThisTurn := []

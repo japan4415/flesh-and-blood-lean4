@@ -99,6 +99,8 @@ structure CanonicalBoard where
   alliesEnteredGraveyardThisTurn : List PlayerId
   /-- Players who have completed a Cannon activation. -/
   cannonActivatedThisTurn : List PlayerId
+  /-- A player actually stole Gold during the current turn. -/
+  stoleGoldThisTurn : List PlayerId
   /-- Identifies attacks that can still be the first of their supertype this turn. -/
   attackSupertypesThisTurn : List (PlayerId × Supertype)
 deriving DecidableEq, Repr
@@ -118,6 +120,7 @@ def canonicalBoard (s : GameState) : CanonicalBoard :=
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
     alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
     cannonActivatedThisTurn := s.cannonActivatedThisTurn
+    stoleGoldThisTurn := s.stoleGoldThisTurn
     attackSupertypesThisTurn := s.attackSupertypesThisTurn }
 
 /-- Detect whether `cur` repeats any earlier canonical board state in `history` (**I19**) (TRP 4). -/

@@ -693,6 +693,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .controlledAuraDestroyedThisTurn =>
     s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
+  | .stoleGoldThisTurn => s.stoleGoldThisTurn.contains ctrl
   | .createdCardThisTurn => s.createdCardThisTurn ctrl
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
   | .playedOtherNonAttackActionThisTurn supertype =>
@@ -4407,7 +4408,7 @@ inductive PermanentControlPlan where
   /-- Run the next frames without moving a permanent. -/
   | proceed (frames : List Frame)
   /-- Transfer a permanent and use the follow-up corresponding to the result. -/
-  | change (giving receiving : PlayerId) (id : ObjId) (success failure : List Frame)
+  | change (giving receiving : PlayerId) (id : ObjId) (stealing : Bool) (success failure : List Frame)
 
 /-- Construct the choice or move from public control information at resolution. -/
 def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
@@ -4418,8 +4419,8 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
   let modes (choices : List Effect) (chooser : Option PlayerId := none) :=
     PermanentControlPlan.proceed [.chooseModal ctrl src false env choices chooser]
   let select (giving receiving : PlayerId) (candidates : List ObjId) (chosen : ObjId)
-      (success failure : List Frame) :=
-    if candidates.contains chosen then PermanentControlPlan.change giving receiving chosen success failure
+      (success failure : List Frame) (stealing : Bool := false) :=
+    if candidates.contains chosen then PermanentControlPlan.change giving receiving chosen stealing success failure
     else .proceed failure
   match instruction with
   | .transfer fromPlayer toPlayer filter drawIfUnchanged chosen =>
@@ -4432,7 +4433,17 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
       if candidates.isEmpty then .proceed fallback
       else modes (candidates.map fun id =>
         effect (.transfer (.seated giving) (.seated receiving) filter drawIfUnchanged (some id)))
-    | some id => select giving receiving candidates id [] fallback
+    | some id => select giving receiving candidates id [] fallback (receiving == ctrl)
+  | .stealGold previous createIfUnchanged chosen =>
+    let giving := evalPlayerRef s ctrl previous
+    let candidates := transferCandidates s giving ctrl gold
+    let fallback := createIfUnchanged.toList.map fun token =>
+      run [.prim (.createToken .controller token 1)]
+    match chosen with
+    | none =>
+      if candidates.isEmpty then .proceed fallback
+      else modes (candidates.map fun id => effect (.stealGold (.seated giving) createIfUnchanged (some id)))
+    | some id => select giving ctrl candidates id [] fallback true
   | .giveGold recipient chosen =>
     let others := (livingPlayers s).filter (· != ctrl)
     let candidates := transferablePermanents s ctrl gold
@@ -4477,7 +4488,7 @@ def preparePermanentControl (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | none =>
         if candidates.isEmpty then .proceed (resume false)
         else modes (candidates.map fun id => effect (.raidGold reward (some eligible) gained (some id)))
-      | some id => select giving ctrl candidates id (resume true) (resume false)
+      | some id => select giving ctrl candidates id (resume true) (resume false) true
 
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
@@ -5374,12 +5385,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .permanentControl instruction =>
     match preparePermanentControl s ctrl src env instruction with
     | .proceed frames => (s, [], frames)
-    | .change giving receiving id success failure =>
+    | .change giving receiving id stealing success failure =>
       match moveObj s id (.player receiving .permanent) with
       | none => (s, [], failure)
       | some (moved, current) =>
         let transferred := updateSingleObject moved current (fun object => { object with controller := receiving })
-        (transferred, [.changedControl current giving receiving], success)
+        let gold : CardFilter := { CardFilter.gold with types := [.token] }
+        let history := if stealing && (transferablePermanents s giving gold).contains id then
+            insertUnique receiving transferred.stoleGoldThisTurn
+          else transferred.stoleGoldThisTurn
+        ({ transferred with stoleGoldThisTurn := history }, [.changedControl current giving receiving], success)
   | .destroy oref =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -7350,7 +7365,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     dsimp only
     cases preparePermanentControl s ctrl src env instruction with
     | proceed => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | change giving receiving target success failure =>
+    | change giving receiving target stealing success failure =>
       dsimp only
       cases hm : moveObj s target (.player receiving .permanent) with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -7360,8 +7375,9 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         let transfer := fun object : Object => { object with controller := receiving }
         have fields := moveObj_config_rollback hm
         have unchanged := updateSingleObject_meta moved current transfer
-        refine ⟨updateSingleObject_wf (moveObj_wf hwf hm) current transfer,
-          updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) current (f := transfer) (fun _ => rfl),
+        have wf := updateSingleObject_wf (moveObj_wf hwf hm) current transfer
+        have owner := updateSingleObject_ownerOk (moveObj_ownerOk hwf hok hm) current (f := transfer) (fun _ => rfl)
+        refine ⟨wf.congr rfl rfl rfl rfl, owner.congr rfl rfl,
           ?_, unchanged.1.trans fields.1, unchanged.2.trans fields.2⟩
         have preserved := moveObj_physIds hwf hm
         change (updateSingleObject moved current transfer).physIds.Perm s.physIds
@@ -8480,7 +8496,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     dsimp only
     cases preparePermanentControl s ctrl src env instruction with
     | proceed => exact ⟨rfl, rfl, id⟩
-    | change giving receiving target success failure =>
+    | change giving receiving target stealing success failure =>
       dsimp only
       cases hm : moveObj s target (.player receiving .permanent) with
       | none => exact ⟨rfl, rfl, id⟩

@@ -380,6 +380,8 @@ structure BoardSnapshot where
   weaponAttacksThisTurn : List (PlayerId × List Subtype) := []
   /-- Players who completed a Cannon activation during the current turn. -/
   cannonActivatedThisTurn : List PlayerId := []
+  /-- Players who changed control of a Gold token by stealing it this turn. -/
+  stoleGoldThisTurn : List PlayerId := []
   /-- Weapon sources counted at attack declaration, including earlier combat chains. -/
   weaponSourcesAttackedThisTurn : List ObjId := []
   /-- Saved controllers of successful weapon attack links. -/
@@ -564,6 +566,8 @@ structure GameState where
   weaponAttacksThisTurn : List (PlayerId × List Subtype) := []
   /-- Players who completed a Cannon activation during the current turn. -/
   cannonActivatedThisTurn : List PlayerId := []
+  /-- Players who changed control of a Gold token by stealing it this turn. -/
+  stoleGoldThisTurn : List PlayerId := []
   /-- Weapon sources counted at attack declaration, including earlier combat chains. -/
   weaponSourcesAttackedThisTurn : List ObjId := []
   /-- Controller of each actual weapon attack that hit this turn (CR 7.5.3). -/
@@ -1122,6 +1126,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     weaponHitsThisTurn := s.weaponHitsThisTurn
     weaponAttacksThisTurn := s.weaponAttacksThisTurn
     cannonActivatedThisTurn := s.cannonActivatedThisTurn
+    stoleGoldThisTurn := s.stoleGoldThisTurn
     weaponSourcesAttackedThisTurn := s.weaponSourcesAttackedThisTurn
     weaponAttackHitsThisTurn := s.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := s.attackActionHitsThisTurn
@@ -1207,6 +1212,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     weaponHitsThisTurn := snap.weaponHitsThisTurn
     weaponAttacksThisTurn := snap.weaponAttacksThisTurn
     cannonActivatedThisTurn := snap.cannonActivatedThisTurn
+    stoleGoldThisTurn := snap.stoleGoldThisTurn
     weaponSourcesAttackedThisTurn := snap.weaponSourcesAttackedThisTurn
     weaponAttackHitsThisTurn := snap.weaponAttackHitsThisTurn
     attackActionHitsThisTurn := snap.attackActionHitsThisTurn
