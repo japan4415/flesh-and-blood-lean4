@@ -784,9 +784,68 @@ def PEN_277_Y : CardDef :=
   { WTR.draftCard PEN_277_Y_meta [] (some {
     body := .prim (.banishTopWithPlayPermission .any .thisTurn .eachTop) }) with status := .full }
 
+/-- Fire that Burns Within rewards actually discarding a Phoenix Flame. -/
+def PEN_255_R : CardDef :=
+  let flame := UPR.phoenixFlame
+  let reward := Effect.seqL [
+    .prim (.draw .controller (.const 1)),
+    .grant .self_ (.addPower (.const 2)) .thisChainLink ]
+  { WTR.draftCard PEN_255_R_meta [.triggered .onAttack false none none {
+    body := .ifThen (.zoneCountGe .controller .hand flame 1)
+      (.may (.discardChosen .controller flame flame reward .nop) .nop) .nop }]
+    with status := .full }
+
+/-- Four Feathers One Crown counts the Bannermen in its controller's graveyard on resolution. -/
+def PEN_256_R : CardDef :=
+  let bannermen : CardFilter := { nameContains := some "Phoenix Bannerman" }
+  { WTR.draftCard PEN_256_R_meta [.triggered .onAttack false none none {
+    body := .grant .self_ (.addPower (.zoneCountPlus .controller .graveyard bannermen 0)) .thisChainLink }]
+    with status := .full }
+
+/-- Each Phoenix Bannerman searches first, then creates its own token. -/
+def phoenixBannerman (base : CardDef) (token : CardId) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .prim (.searchDeck .controller UPR.phoenixFlame (some 1) .hand true none),
+    .prim (.createToken .controller token 1) ] })
+
+/-- Phoenix Bannerman: Head. -/
+def PEN_257_R : CardDef := { phoenixBannerman PEN_257_R_meta DYN.DYN_244.id with status := .full }
+
+/-- Phoenix Bannerman: Chest. -/
+def PEN_258_R : CardDef := { phoenixBannerman PEN_258_R_meta TCC.TCC_107.id with status := .full }
+
+/-- Phoenix Bannerman: Arms. -/
+def PEN_259_R : CardDef := { phoenixBannerman PEN_259_R_meta TCC.TCC_105.id with status := .full }
+
+/-- Phoenix Bannerman: Legs. -/
+def PEN_260_R : CardDef := { phoenixBannerman PEN_260_R_meta HVY.HVY_240.id with status := .full }
+
+/-- Fluid Motion has Go Again after its controller creates a card. -/
+def PEN_269_B : CardDef :=
+  { WTR.draftCard PEN_269_B_meta [.static_ (some .createdCardThisTurn) .self_ (.grantKeyword .goAgain)]
+    with status := .full }
+
+/-- Manifest Muscle has extra power after its controller creates a card. -/
+def PEN_270_B : CardDef :=
+  { WTR.draftCard PEN_270_B_meta [.static_ (some .createdCardThisTurn) .self_ (.addPower (.const 1))]
+    with status := .full }
+
+/-- Mistborn Protector gains defense after its controller creates a card while it is defending. -/
+def PEN_271_B : CardDef :=
+  { WTR.draftCard PEN_271_B_meta [
+    .static_ (some (.and_ .sourceDefending .createdCardThisTurn)) .self_ (.addDefense (.const 1))]
+    with status := .full }
+
+/-- Look Within reveals a Chi search result and places it on top after the shuffle. -/
+def PEN_273_B : CardDef :=
+  { WTR.draftCard PEN_273_B_meta [] (some {
+    body := .prim (.searchDeckToTop .controller { subtypes := [.chi] }) }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_255_R, PEN_256_R, PEN_257_R, PEN_258_R, PEN_259_R, PEN_260_R,
+  PEN_269_B, PEN_270_B, PEN_271_B, PEN_273_B,
   PEN_277_Y,
   PEN_054_R, PEN_055_Y, PEN_056_B,
   PEN_129_B,

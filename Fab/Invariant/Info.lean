@@ -755,6 +755,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         s1.conditionalSelfStaticApplies id obj base = s2.conditionalSelfStaticApplies id obj base := by
       funext condition
       simp only [GameState.conditionalSelfStaticApplies, GameState.defendsAttackActionCost,
+        GameState.createdCardThisTurn, h.cards,
         h.lessGoldThanOpponent_eq,
         hcontrolled, hnamed, h.controlledChainLinkCount_eq, h.publicBanishedSupertypeCount_eq,
         h.additionalCostPaidForCard, hinfected, h.arenaContents_eq, hlife, h.stackPlayFromArsenal, h.combat,

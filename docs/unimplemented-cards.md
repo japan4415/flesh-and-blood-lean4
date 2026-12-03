@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,070 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,060 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -959,20 +959,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_250_R` | PEN250 | Enflame the Firebrand | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |
-| `PEN_255_R` | PEN255 | Fire that Burns Within | `todo` |
-| `PEN_256_R` | PEN256 | Four Feathers One Crown | `todo` |
-| `PEN_257_R` | PEN257 | Phoenix Bannerman: Head | `todo` |
-| `PEN_258_R` | PEN258 | Phoenix Bannerman: Chest | `todo` |
-| `PEN_259_R` | PEN259 | Phoenix Bannerman: Arms | `todo` |
-| `PEN_260_R` | PEN260 | Phoenix Bannerman: Legs | `todo` |
 | `PEN_263_B` | PEN263 | Wax and Wane | `todo` |
 | `PEN_264_B` | PEN264 | Shapeless Form | `todo` |
 | `PEN_267_B` | PEN267 | Whispering Mist | `todo` |
 | `PEN_268_B` | PEN268 | Recede to Mistform | `todo` |
-| `PEN_269_B` | PEN269 | Fluid Motion | `todo` |
-| `PEN_270_B` | PEN270 | Manifest Muscle | `todo` |
-| `PEN_271_B` | PEN271 | Mistborn Protector | `todo` |
-| `PEN_273_B` | PEN273 | Look Within | `todo` |
 | `PEN_278_B` | PEN278 | Descend into Madness | `todo` |
 | `PEN_279_R` | PEN279 | Concoct Disorder | `todo` |
 | `PEN_280_Y` | PEN280 | Concoct Disorder | `todo` |

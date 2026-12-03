@@ -668,6 +668,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
+  | .createdCardThisTurn => s.createdCardThisTurn ctrl
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
   | .playedOtherNonAttackActionThisTurn supertype =>
     hasPlayedOtherNonAttackAction s ctrl src supertype
