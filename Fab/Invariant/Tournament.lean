@@ -906,14 +906,15 @@ private theorem completedArcaneBatch_ttr (state : GameState) (completed : Arcane
     let damaged := checkHeroDefeat losses
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
-    let recorded := queueRuleEventTriggers damaged events (source := some (completed.controller, completed.source))
+    let recorded := queueRuleEventTriggers damaged events (before := some state)
+      (source := some (completed.controller, completed.source))
     let next := { recorded with pending := if damaged.result.isSome then [] else rest }
     next.turn = state.turn ∧ next.tournament = state.tournament ∧
       (next.result = none → state.result = none) := by
   intro losses damaged events recorded next
   dsimp only [next]
   obtain ⟨ht, htn, hr⟩ := queueRuleEventTriggers_fields damaged events
-    (source := some (completed.controller, completed.source))
+    (before := some state) (source := some (completed.controller, completed.source))
   obtain ⟨hd, hdn, hdr⟩ := checkHeroDefeat_ttr_core losses
   exact ⟨ht.trans hd, htn.trans hdn, fun noneResult => hdr (hr.symm.trans noneResult)⟩
 
@@ -958,9 +959,13 @@ private theorem finishArcaneDamage_ttr (s : GameState) (p : PlayerId)
   split
   · exact finishArcaneBatch_ttr s p result _ rest
   · split
-    · let queued := queueArenaDepartures s settled outcome.2
+    · let departures := queueArenaDepartures s settled outcome.2
+      let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
+        firstDamageDealtTriggers s settled player outcome.2
+      let queued := queueCardTriggers departures firstDamage
       obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued _ (remainingDamage result.event) rest
-      have q := queueArenaDepartures_fields s settled outcome.2
+      have q : queued.turn = settled.turn ∧ queued.tournament = settled.tournament ∧
+          queued.result = settled.result := queueArenaDepartures_fields s settled outcome.2
       exact ⟨ht'.trans (q.1.trans ht), htn'.trans (q.2.1.trans htn),
         fun hn => hr (q.2.2.symm.trans (hr' hn))⟩
     · exact ⟨ht, htn, hr⟩
@@ -1543,8 +1548,15 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
               (.dealDamageToLiving .physical (.declared target)
                 (.const (Int.ofNat (linkDamageBeforePrevention s link))) (linkDamagePreventable s link))
             obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj h)
-            obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr output.1 atkId _ rest
-            exact timeLimitBounded_of_eq hb (ht'.trans turnEq) (htn'.trans timeEq) (resultEq ∘ hr')
+            let queued := queueRuleEventTriggers output.1 output.2.1 (before := some s)
+            let amount := (output.2.1.findSome? fun
+              | .damageDealtToLivingCard _ .physical n => some n
+              | _ => none).getD 0
+            obtain ⟨ht', htn', hr'⟩ := finishCombatDamage_ttr queued atkId amount rest
+            have fields := queueRuleEventTriggers_fields output.1 output.2.1 (before := some s)
+            exact timeLimitBounded_of_eq hb (ht'.trans (fields.1.trans turnEq))
+              (htn'.trans (fields.2.1.trans timeEq))
+              (fun hn => resultEq (fields.2.2.symm.trans (hr' hn)))
           | none =>
             rw [ht] at h
             cases hp : damagePreventionFrame? s link.defender .physical
@@ -1565,7 +1577,8 @@ theorem microStep_preserves_timeLimit {deadline : Nat} {s s' : GameState} {es : 
                   (preventable := linkDamagePreventable s link) with
               | mk settled events =>
                 rw [hd] at h httr
-                let queued := queueArenaDepartures s settled events
+                let departures := queueArenaDepartures s settled events
+                let queued := queueCardTriggers departures (firstDamageDealtTriggers s settled link.attacker events)
                 let amount := (events.reverse.findSome? fun
                   | .damageDealt _ .physical n => some n
                   | _ => none).getD 0
