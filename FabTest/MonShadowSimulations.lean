@@ -121,10 +121,10 @@ private def debtAttackScenario (power : Int) (cost : Nat) : Option Bool := do
   let funded := actionPhase.setPool payer { actionPoints := 1, resources := cost + 1 }
   let (banished, source) ← placeCard funded payer .banished attack
   let (rival, other) ← placeCard banished opponent .banished attack
-  let permission (id : ObjId) : ContinuousEffect :=
-    { id := id.n, source := id, controller := payer, target := .obj id, op := .allowBanishedPlay none
+  let permission (player : PlayerId) (id : ObjId) : ContinuousEffect :=
+    { id := id.n, source := id, controller := player, target := .obj id, op := .allowBanishedPlay none
       duration := .thisTurn, timestamp := ⟨0⟩ }
-  let ready := { rival with activeEffects := [permission source, permission other] }
+  let ready := { rival with activeEffects := [permission payer source, permission opponent other] }
   let hidden := updateSingleObject ready source (fun obj => { obj with faceDown := true })
   let cannotPay := ready.setPool payer { actionPoints := 1, resources := cost - 1 }
   let play : Action := ⟨.player payer, .playCard source⟩
