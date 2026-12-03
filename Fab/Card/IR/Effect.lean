@@ -1092,6 +1092,8 @@ inductive BanishedCardEffect where
   | borrowFromOpponent (filter : CardFilter) (chosen : Option PlayerId := none)
   /-- Grant the actual permission after the private deck choice has finished. -/
   | allowZonePlay (owner : PlayerId) (filter : CardFilter)
+  /-- Permit cards banished to pay for this play, matching their publicly recorded faces, during the next action phase. -/
+  | allowCostCardsNextActionPhase (filter : CardFilter)
   /-- Banish a hero's top card, then inspect their hand for another card of that color. -/
   | matchDeckTopInHand (owner : PlayerRef)
   /-- Search for a card sharing the chosen banishment's names, then grant play permission. -/
