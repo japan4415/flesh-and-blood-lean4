@@ -1102,6 +1102,11 @@ def PEN_317 : CardDef :=
   { WTR.draftCard PEN_317_meta [
     .static_ (some (.handCountEq 0)) .self_ (.addDefense (.const 3)) ] with status := .full }
 
+/-- Glory Plate gains defense for every Toughness token that left the arena on either side this turn. -/
+def PEN_287 : CardDef :=
+  { WTR.draftCard PEN_287_meta [
+    .static_ none .self_ (.addDefense (.departedTokenCountThisTurn "Toughness")) ] with status := .full }
+
 /-- A cheered hero who trails every opponent can spend Comeback Kicks for an action point. -/
 def PEN_288 : CardDef :=
   let gain := Effect.prim (.gainAP .controller (.const 1))
@@ -1237,7 +1242,7 @@ def penCards : List CardDef :=
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
-  PEN_113_R, PEN_215, PEN_288, PEN_317,
+  PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_317,
   PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,

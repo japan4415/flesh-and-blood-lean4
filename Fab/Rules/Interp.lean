@@ -114,6 +114,8 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .equippedCount p filter => s.countMatchingEquippedCards (evalPlayerRef s ctrl p) filter
   | .chainBoostCount => Int.ofNat (s.boostsOnChain.count ctrl)
   | .turnBoostCount => Int.ofNat (s.boostsThisTurn.count ctrl)
+  | .departedTokenCountThisTurn name =>
+    Int.ofNat (s.tokensLeftArenaThisTurn.countP (fun (_, token) => token == name))
   | .pitchedMatchingCountThisTurn filter =>
     Int.ofNat (s.pitchedMatchingCountThisTurn ctrl filter)
   | .chainHits =>
@@ -180,6 +182,10 @@ def evalNumExpr (s : GameState) (ctrl : PlayerId) (env : List (VarId × Int))
   | .sourceArcaneDamage => Int.ofNat ((source.map s.arcaneDamageFrom).getD 0)
   | .sourceArcaneDamageSince previous =>
     Int.ofNat ((source.map s.arcaneDamageFrom).getD 0) - lookupVar env previous
+  | .sourceArcaneHeroHits previous =>
+    let hits := s.arcaneDamageThisTurn.countP fun hit =>
+      source == some hit.source && hit.controller == ctrl && hit.permanentTarget.isNone && 0 < hit.amount
+    Int.ofNat hits - (previous.map (lookupVar env)).getD 0
   | .controlledCardCountPlus pref filters includeFrozen base =>
     let player := evalPlayerRef s ctrl pref
     let cards := ((.stack :: activationArenaZones s).flatMap s.zone).eraseDups

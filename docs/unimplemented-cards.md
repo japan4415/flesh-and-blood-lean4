@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **640 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **638 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -222,7 +222,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HVY_249_R` | HVY249 | Judge, Jury, Executioner | `todo` |
 | `HVY_250_B` | HVY250 | Reel In | `todo` |
 | `HVY_251_R` | HVY251 | Sonata Galaxia | `todo` |
-| `HVY_252_B` | HVY252 | Aether Arc | `todo` |
 | `HVY_254` | HVY254 | Luminaris, Angel's Glow | `todo` |
 
 ## MST
@@ -542,7 +541,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
 | `PEN_275` | PEN275 | Havoc Wrap | `todo` |
 | `PEN_276` | PEN276 | Topsy Turvy | `todo` |
-| `PEN_287` | PEN287 | Glory Plate | `todo` |
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |

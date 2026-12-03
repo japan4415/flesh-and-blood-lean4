@@ -363,6 +363,8 @@ inductive NumExpr where
   | turnBoostCount
   /-- Count matching cards pitched by the controller this turn. -/
   | pitchedMatchingCountThisTurn (filter : CardFilter)
+  /-- Arena departures during the current turn of tokens with this public name. -/
+  | departedTokenCountThisTurn (name : String)
   /-- Count distinct defending cards still on the combat chain, optionally only those opponents control. -/
   | defendingCardsOnChain (opposingOnly : Bool := false)
   /-- Count cards in every pitch zone, multiplied by this factor. -/
@@ -412,6 +414,8 @@ inductive NumExpr where
   | sourceArcaneDamage
   /-- Actual arcane damage dealt by this source since the bound total. -/
   | sourceArcaneDamageSince (previous : VarId)
+  /-- Positive arcane damage events this source dealt to heroes, optionally since a bound count. -/
+  | sourceArcaneHeroHits (previous : Option VarId := none)
   /-- Amount of life the indicated player has gained during the current turn. -/
   | lifeGainedThisTurn (p : PlayerRef)
   /-- Number of living heroes who lost life during the current turn. -/

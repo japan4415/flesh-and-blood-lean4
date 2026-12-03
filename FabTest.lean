@@ -528,6 +528,8 @@ import FabTest.AttackAndActivationPitch
 import FabTest.InvokeSuraya
 import FabTest.FilteredActivationPayment
 import FabTest.AzvolaiTargets
+import FabTest.GloryPlate
+import FabTest.AetherArcPonder
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
