@@ -882,8 +882,22 @@ def HNT_150_R : CardDef :=
     banishNamedPairAtUpkeep "Loyalty Beyond the Grave" (.prim (.draw .controller (.const 1))) ]
     with status := .full }
 
+/-- Devotion Never Dies can be replayed this turn after a hit with a Draconic predecessor. -/
+def HNT_072_R : CardDef :=
+  { WTR.draftCard HNT_072_R_meta [
+    .triggered .onHit false none (some (.precedingAttackHasSupertype (.talent .draconic))) {
+      body := .prim (.banishCardToPlay .self_) } ] with status := .full }
+
+/-- Bubble to the Surface reveals through the first red card, banishes it for play, and shuffles. -/
+def HNT_154_R : CardDef :=
+  { WTR.draftCard HNT_154_R_meta [
+    .static_ none .self_ (.modifyPlayCostPerChainLink (.talent .draconic) (-1)) ]
+    (some { body := .prim (.banishTopWithPlayPermission { color := some .red } .thisTurn true) })
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_072_R, HNT_154_R,
   HNT_150_R,
   HNT_249_B,
   HNT_251_B,

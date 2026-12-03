@@ -479,6 +479,10 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .not_ c => !evalCondition s ctrl src fromArsenal c
   -- Combat chain conditions read the active/previous ChainLink (CR 3.5.4, 8.3.6, 8.3.8)
   | .precedingAttackHasSupertype supertype => s.precedingAttackHasSupertype src supertype
+  | .chainHitsAtLeast minimum =>
+    let links := ((s.combat.map (·.links)).getD []).filter (·.attacker == ctrl)
+    decide (minimum ≤ links.foldl (fun count link =>
+      count + link.flickedDaggerHits.length + (if link.hit then 1 else 0)) 0)
   | .controlledChainLinksGe supertype minimum => decide (minimum ≤ s.controlledChainLinkCount ctrl supertype)
   | .prevChainLinkNamed name =>
     match s.combat.bind CombatChain.prevLink? with
@@ -4240,6 +4244,13 @@ def heldCardBatchFrames (s : GameState) (batch : HeldCardBatch) : List Frame :=
         heldCardBatch := some { batch with remaining := later } }
     [.chooseShuffleCards hero 1 (s.zone (.player hero origin)) [] false (some choice)]
 
+/-- The top card or first matching card selected for a banished play permission. -/
+def banishedPlayFromDeckCards (s : GameState) (p : PlayerId) (filter : CardFilter)
+    (revealUntilMatch : Bool) : List ObjId :=
+  let deck := s.zone (.player p .deck)
+  if revealUntilMatch then (deck.find? (fun id => (s.objectFace? id).any (cardFaceMatches filter))).toList
+  else deck.take 1
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4635,24 +4646,26 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward : List Frame := if matching.isEmpty then [] else
       [.run ctrl src false env [.prim (.createToken .controller token 1)]]
     (after, .namedCard ctrl name :: reveals ++ banished, reward)
-  | .permitBanishedAction ref =>
+  | .permitBanishedAction ref duration =>
     match evalObjRef src ref with
     | some id =>
-      if matchesBanishedAction s ctrl .any id then
+      if s.locate id == some (.player ctrl .banished) &&
+          (s.obj? id).any (fun obj => obj.kind.isCard && !obj.faceDown) then
         let permission : ContinuousEffect :=
           { id := s.nextTimestamp, source := src, controller := ctrl,
-            target := .obj id, op := .allowBanishedPlay none, duration := .thisTurn,
+            target := .obj id, op := .allowBanishedPlay none, duration,
+            endAfterTurnOf := if duration == .untilEndOfNextTurn then some (ctrl, s.turn) else none,
             timestamp := ⟨s.nextTimestamp⟩ }
         ({ s with activeEffects := s.activeEffects ++ [permission], nextTimestamp := s.nextTimestamp + 1 }, [], [])
       else (s, [], [])
     | none => (s, [], [])
-  | .banishCardToPlay ref =>
+  | .banishCardToPlay ref duration =>
     let (after, events) := banishManyObjs s ctrl false (evalObjRef src ref).toList
     let banished := events.findSome? fun
       | .banished _ id false _ => some id
       | _ => none
     let follow := banished.toList.map fun id =>
-      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id))]
+      Frame.run ctrl src false env [.prim (.permitBanishedAction (.declared id) duration)]
     (after, events, follow)
   | .banishUntilPowerOrDefeat minimum =>
     let (paid, events, found) := banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s
@@ -6503,8 +6516,14 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     let reward := power.toList.map fun amount =>
       Frame.run ctrl src false env [.grant .self_ (.addPower (.const amount)) .thisChainLink]
     (after, events, reward)
-  | .banishTopWithPlayPermission filter duration =>
-    let (banished, events) := banishManyObjs s ctrl false ((s.zone (.player ctrl .deck)).take 1)
+  | .banishTopWithPlayPermission filter duration revealUntilMatch =>
+    let cards := banishedPlayFromDeckCards s ctrl filter revealUntilMatch
+    let deck := Zone.player ctrl .deck
+    let (banished, events) := banishManyObjs s ctrl false cards
+    let reveals := if revealUntilMatch then
+        let revealedCards := (s.zone deck).takeWhile (fun id => !cards.contains id) ++ cards
+        revealedCards.filterMap (fun id => (s.cardDefOf? id).map (fun card => Event.revealed ctrl id card.id))
+      else []
     let played := events.findSome? fun
       | .banished owner id false _ =>
         if owner == ctrl && (banished.objectFace? id).any (cardFaceMatches filter) then some id else none
@@ -6518,7 +6537,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
             endAfterTurnOf := if duration == .untilEndOfNextTurn then some (ctrl, s.turn) else none
             timestamp := ⟨banished.nextTimestamp⟩ }
         { banished with activeEffects := banished.activeEffects ++ [permission], nextTimestamp := banished.nextTimestamp + 1 }
-    (allowed, events, [])
+    (allowed, reveals ++ events, if revealUntilMatch then [.chanceShuffle deck] else [])
   | .shuffleOwnedCardsOnChain filter =>
     let deck := Zone.player ctrl .deck
     let (moved, events) := moveManyObjs s (ownedCombatCardsMatching s ctrl filter) deck .top true
@@ -6706,7 +6725,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | rewardCount _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | permitBanishedAction _ =>
+  | permitBanishedAction _ _ =>
     unfold execPrim
     dsimp only
     split
@@ -7570,7 +7589,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact banishManyObjs_inv (evalPlayerRef s ctrl pref) false _ hwf hok
   | banishChosenSoulCard _ _ | banishChosenGraveyardCard | banishGraveyardActionsForArcane _ _
   | prepareBanishedAttackAgainstTalent _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | banishCardToPlay ref =>
+  | banishCardToPlay ref _ =>
     exact banishManyObjs_inv ctrl false (evalObjRef src ref).toList hwf hok
   | banishUntilPowerOrDefeat minimum =>
     let paid := (banishUntilPower ctrl minimum (s.lifeOf ctrl).toNat s).1
@@ -7595,8 +7614,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       split
       · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
       · exact banishManyObjs_inv ctrl false _ hwf hok
-  | banishTopWithPlayPermission _ _ =>
-    let ids := (s.zone (.player ctrl .deck)).take 1
+  | banishTopWithPlayPermission filter _ revealUntilMatch =>
+    let ids := banishedPlayFromDeckCards s ctrl filter revealUntilMatch
     obtain ⟨hw, ho, hp, hc, hr⟩ := banishManyObjs_inv ctrl false ids hwf hok
     unfold execPrim
     dsimp only
@@ -7872,7 +7891,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | rewardCount _ _ _ => exact ⟨rfl, rfl, id⟩
     | rewardDamageDealt _ | loadArrowAndDestroySource | damageAttackerOrBottom _ _ | banishFromHandOnMatch _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-  | permitBanishedAction _ =>
+  | permitBanishedAction _ _ =>
     unfold execPrim
     dsimp only
     split
@@ -8598,7 +8617,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishAttackAndDefendingCards link =>
     have h := banishManyObjs_ttr ctrl false (attackAndDefendingCards s src link) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishCardToPlay ref =>
+  | banishCardToPlay ref _ =>
     have h := banishManyObjs_ttr ctrl false (evalObjRef src ref).toList s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
   | banishUntilPowerOrDefeat minimum =>
@@ -8627,8 +8646,9 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | banishTopForAttackPower _ =>
     have h := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | banishTopWithPlayPermission _ _ =>
-    obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false ((s.zone (.player ctrl .deck)).take 1) s
+  | banishTopWithPlayPermission filter _ revealUntilMatch =>
+    let ids := banishedPlayFromDeckCards s ctrl filter revealUntilMatch
+    obtain ⟨turn, tournament, result⟩ := banishManyObjs_ttr ctrl false ids s
     unfold execPrim
     dsimp only
     split <;> exact ⟨turn, tournament, fun hn => result ▸ hn⟩

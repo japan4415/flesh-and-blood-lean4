@@ -674,8 +674,22 @@ def MST_113_Y : CardDef := { doubleTrouble MST_113_Y_meta with status := .full }
 /-- Double Trouble, blue. -/
 def MST_114_B : CardDef := { doubleTrouble MST_114_B_meta with status := .full }
 
+/-- Zen creates a Crouching Tiger and searches for a Combo card that can be played this turn. -/
+def zenSearch (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true { chi := 3 } [] none false {
+    body := .seqL [
+      DYN.createTiger 1 .hand,
+      .prim (.searchDeck .controller WTR.comboFilter (some 1) .banished true (some .thisTurn)) ] } ]
+
+/-- Zen, Tamer of Purpose. -/
+def MST_046 : CardDef := { zenSearch MST_046_meta with status := .full }
+
+/-- Zen, young. -/
+def MST_047 : CardDef := { zenSearch MST_047_meta with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_046, MST_047,
   MST_112_R, MST_113_Y, MST_114_B,
   MST_235_R,
   MST_228_B, MST_229_B, MST_230_B, MST_231_B, MST_237_R,

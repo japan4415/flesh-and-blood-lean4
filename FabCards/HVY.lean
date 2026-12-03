@@ -864,8 +864,15 @@ def HVY_069_Y : CardDef := { stackedInYourFavor HVY_069_Y_meta 2 with status := 
 /-- Stacked in Your Favor, blue. -/
 def HVY_070_B : CardDef := { stackedInYourFavor HVY_070_B_meta 1 with status := .full }
 
+/-- Ancestral Harmony strengthens live Combo attacks and banishes a potentially playable Combo card. -/
+def HVY_247_B : CardDef :=
+  { WTR.draftCard HVY_247_B_meta [] (some { body := .seqL [
+    .grant (.liveAttacks WTR.comboFilter true) (.addPower (.const 1)) .thisTurn,
+    .prim (.banishTopWithPlayPermission WTR.comboFilter .thisTurn) ] }) with status := .full }
+
 /-- Implemented Heavy Hitters card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  HVY_247_B,
   HVY_068_R, HVY_069_Y, HVY_070_B,
   HVY_007, HVY_045, HVY_046, HVY_055, HVY_096, HVY_098,
   HVY_106_R, HVY_107_Y, HVY_108_B, HVY_109_R, HVY_110_Y, HVY_111_B, HVY_112_R, HVY_113_Y, HVY_114_B, HVY_115_R, HVY_116_Y, HVY_117_B, HVY_118_R, HVY_119_Y, HVY_120_B, HVY_216_R, HVY_217_Y, HVY_218_B,
