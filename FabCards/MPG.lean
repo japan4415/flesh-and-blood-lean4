@@ -231,9 +231,46 @@ def MPG_021_B : CardDef := { WTR.draftCard MPG_021_B_meta [] (some {
     { supertypes := [.class_ .guardian], types := [.equipment], subtypes := [.offHand] }
     none false .xValue true) }) with status := .full }
 
+/-- Testament of Valahai gains two defense at three Seismic Surges and four at six. -/
+def MPG_004 : CardDef :=
+  let seismic : CardFilter := { types := [.token], nameIn := ["Seismic Surge"] }
+  { WTR.draftCard MPG_004_meta [
+      .static_ (some (.controlledPermanentCountGe seismic 3)) .self_ (.addDefense (.const 2)),
+      .static_ (some (.controlledPermanentCountGe seismic 6)) .self_ (.addDefense (.const 2)) ]
+    with status := .full }
+
+/-- Put 'Em In Their Place makes the damaged hero redraw as many cards as they discarded. -/
+def MPG_018_R : CardDef :=
+  { WTR.draftCard MPG_018_R_meta [.triggered .onCrush false none none {
+      body := .prim (.discardHand .defendingHero (some 0)) }]
+    with status := .full }
+
+/-- Leave a Dent gives the next Guardian attack a Crush trigger that destroys four top cards. -/
+def MPG_020_B : CardDef :=
+  let guardian : CardFilter := { supertypes := [.class_ .guardian] }
+  let destroy := Effect.prim (.destroyCards .defendingHero (.deckTop 4))
+  { WTR.draftCard MPG_020_B_meta [] (some {
+      body := .grant (.nextAttack guardian) (.grantTrigger .onCrush none destroy) .thisTurn })
+    with status := .full }
+
+/-- Disenchantment of the Old Ones destroys every Aura controlled by the Guardian hero it Crushes. -/
+def MPG_027_R : CardDef :=
+  { WTR.draftCard MPG_027_R_meta [.triggered .onCrush false none
+      (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .prim (.destroyCards .defendingHero (.permanents { subtypes := [.aura] })) }]
+    with status := .full }
+
+/-- Annexation of Grandeur takes control of one Aura controlled by the Guardian hero it Crushes. -/
+def MPG_030_Y : CardDef :=
+  { WTR.draftCard MPG_030_Y_meta [.triggered .onCrush false none
+      (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.aura] }) }]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,
   MPG_047_Y, MPG_048_Y, MPG_049_Y, MPG_050_Y, MPG_051_Y,
