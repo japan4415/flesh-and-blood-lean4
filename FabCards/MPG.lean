@@ -267,6 +267,18 @@ def MPG_030_Y : CardDef :=
         body := .prim (.transferPermanent .defendingHero .controller { subtypes := [.aura] }) }]
     with status := .full }
 
+/-- Knock 'Em Off Their Feet taps the hero who took Crush damage. -/
+def BDD_008_R : CardDef :=
+  { WTR.draftCard BDD_008_R_meta [.triggered .onCrush false none none {
+      body := .prim (.tapHeroOrPermanent .defendingHero { types := [.hero] }) }] with status := .full }
+
+/-- Smelting of the Old Ones destroys all equipment with -1 defense counters on the Guardian it Crushes. -/
+def MPG_028_R : CardDef :=
+  { WTR.draftCard MPG_028_R_meta [.triggered .onCrush false none
+      (some (.activeDefenderSupertype (.class_ .guardian))) {
+        body := .prim (.attackHitReward (.destroyEquipmentWithDefenseCounter .defendingHero true)) }]
+    with status := .full }
+
 /-- Fault Line gains power with an occupied arsenal and clears every arsenal when it crushes. -/
 def MPG_032_R : CardDef :=
   { WTR.draftCard MPG_032_R_meta [
@@ -286,7 +298,7 @@ def MPG_034_R : CardDef :=
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
-  MPG_032_R, MPG_034_R,
+  BDD_008_R, MPG_028_R, MPG_032_R, MPG_034_R,
   MPG_004, MPG_018_R, MPG_020_B, MPG_027_R, MPG_030_Y,
   MPG_103_R, MPG_104_Y, MPG_105_B,
   MPG_021_B,

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **643 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **641 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -435,7 +435,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SMP_030` | SMP030 | Rally the Underdog | `todo` |
 | `SMP_031` | SMP031 | The Moat Exchange | `todo` |
 | `SMP_032` | SMP032 | Tremor of Anticipation | `todo` |
-| `BDD_008_R` | BDD008 | Knock 'Em Off Their Feet | `todo` |
 | `MPG_013_B` | MPG013 | Ley Line of the Old Ones | `todo` |
 | `MPG_014_Y` | MPG014 | Break Stature | `todo` |
 | `MPG_015_Y` | MPG015 | Clash of Bravado | `todo` |
@@ -444,7 +443,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_022_B` | MPG022 | Daily Grind | `todo` |
 | `MPG_023_B` | MPG023 | Seismic Shelter | `todo` |
 | `MPG_026_R` | MPG026 | Blinding of the Old Ones | `todo` |
-| `MPG_028_R` | MPG028 | Smelting of the Old Ones | `todo` |
 | `MPG_029_Y` | MPG029 | Annexation of All Things Known | `todo` |
 | `MPG_031_Y` | MPG031 | Annexation of the Forge | `todo` |
 | `MPG_045_B` | MPG045 | Promising Terrain | `todo` |

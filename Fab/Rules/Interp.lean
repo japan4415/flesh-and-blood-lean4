@@ -5497,18 +5497,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         if previous == some id || (livingPermanent? s id).isNone then none
         else some (Effect.prim (.dealDamageToLiving .generic (.declared id) (.const (Int.ofNat amount))))
     (s, [], if damage.isEmpty then [] else [.chooseModal ctrl src false env (damage ++ [.nop])])
-  | .attackHitReward (.destroyEquipmentWithDefenseCounter player) =>
+  | .attackHitReward (.destroyEquipmentWithDefenseCounter player all) =>
     let owner := evalPlayerRef s ctrl player
-    let candidates := (arenaEquipment s).filterMap fun id =>
-      if (s.characteristics id).any (·.controller == owner) &&
-          (s.obj? id).any (fun obj => 0 < obj.counterCount .minusOneDefense) then
-        some (Effect.prim (.destroy (.declared id)))
-      else none
-    let next := match candidates with
-      | [] => []
-      | [only] => [Frame.run ctrl src false env [only]]
-      | _ => [Frame.chooseModal ctrl src false env candidates]
-    (s, [], next)
+    let candidates := (arenaEquipment s).filter fun id =>
+      (s.characteristics id).any (·.controller == owner) &&
+        (s.obj? id).any (fun obj => 0 < obj.counterCount .minusOneDefense)
+    if all then
+      let (destroyed, events) := destroyManyObjs s candidates
+      (destroyed, events, [])
+    else
+      let choices := candidates.map (fun id => Effect.prim (.destroy (.declared id)))
+      let next := match choices with
+        | [] => []
+        | [only] => [Frame.run ctrl src false env [only]]
+        | _ => [Frame.chooseModal ctrl src false env choices]
+      (s, [], next)
   | .attackHitReward (.destroySourceAndDefendingEquipment chosen) =>
     let equipped := (currentDefendingCards s).filter fun id =>
       (s.characteristics id).any (·.types.contains .equipment)
@@ -7547,6 +7550,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     exact finishDrawEffect_inv ctrl src request hwf hok
   | attackHitReward reward =>
     cases reward with
+    | destroyEquipmentWithDefenseCounter _ all =>
+      cases all with
+      | false => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+      | true => exact destroyManyObjs_inv _ hwf hok
     | destroySourceAndDefendingEquipment chosen =>
       cases chosen with
       | none =>
@@ -8855,6 +8862,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | attackHitReward reward =>
     cases reward with
+    | destroyEquipmentWithDefenseCounter _ all =>
+      cases all with
+      | false => exact ⟨rfl, rfl, id⟩
+      | true =>
+        obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr _ s
+        exact ⟨ht, hm, fun h => hr.symm.trans h⟩
     | destroySourceAndDefendingEquipment chosen =>
       cases chosen with
       | none =>

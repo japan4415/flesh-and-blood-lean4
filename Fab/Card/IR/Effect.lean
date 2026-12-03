@@ -981,7 +981,7 @@ inductive AttackHitReward where
   /-- Deal the actual hit damage to an optional different ally of the hit controller. -/
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
   /-- Destroy equipment with a -1 defense counter controlled by this hero. -/
-  | destroyEquipmentWithDefenseCounter (player : PlayerRef)
+  | destroyEquipmentWithDefenseCounter (player : PlayerRef) (all : Bool := false)
   /-- Optionally destroy the source together with one equipment defending on the combat chain. -/
   | destroySourceAndDefendingEquipment (chosen : Option ObjId := none)
 deriving DecidableEq, Repr

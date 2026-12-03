@@ -94,4 +94,50 @@ private def changeAuras (card : CardDef) (guardian transfer : Bool) : Option Boo
   changeAuras MPG.MPG_027_R guardian false == some true &&
   changeAuras MPG.MPG_030_Y guardian true == some true
 
+private def knock (defense : Nat) : Option Bool := do
+  let card := MPG.BDD_008_R
+  let hero : CardDef := { id := ⟨"tap-crush-hero"⟩, front := { name := "Target hero", types := [.hero] } }
+  let blocker : CardDef :=
+    { id := ⟨"tap-crush-block"⟩, front := { name := "Fixture block", types := [.block], defense := some defense } }
+  let (s, attacker) ← placeCard (board [card, hero, blocker]) payer .hero hero
+  let (s, victim) ← placeCard s opponent .hero hero
+  let (s, hand) ← placeInHand s payer card
+  let (s, block) ← placeInHand s opponent blocker
+  let damage ← finishAttack s hand (some block)
+  let crush := defense ≤ 4
+  let result ← if crush then resolveSingleTrigger damage else some damage
+  return card.wfBool && damage.lifeOf opponent == 40 - Int.ofNat (8 - defense) &&
+    damage.pendingTriggers.length == (if crush then 1 else 0) &&
+    (result.obj? attacker).any (!·.tapped) && (result.obj? victim).any (·.tapped == crush)
+
+#guard [3, 4, 5, 8].all fun defense => knock defense == some true
+
+private def smelt (guardian : Bool) : Option Bool := do
+  let card := MPG.MPG_028_R
+  let hero : CardDef := {
+    id := ⟨"smelting-hero"⟩
+    front := {
+      name := "Target hero", types := [.hero],
+      supertypes := [.class_ (if guardian then .guardian else .brute)] } }
+  let equipment : CardDef :=
+    { id := ⟨"smelting-equipment"⟩, front := { name := "Equipment", types := [.equipment], defense := some 1 } }
+  let (s, _) ← placeCard (board [card, hero, equipment]) opponent .hero hero
+  let (s, damagedHead) ← placeCard s opponent .head equipment
+  let (s, damagedChest) ← placeCard s opponent .chest equipment
+  let (s, soundArms) ← placeCard s opponent .arms equipment
+  let (s, ownHead) ← placeCard s payer .head equipment
+  let s := [damagedHead, damagedChest, ownHead].foldl
+    (fun state id => updateSingleObject state id (·.addCounterVal .minusOneDefense 1)) s
+  let (s, hand) ← placeInHand s payer card
+  let hit ← finishAttack s hand
+  let done ← if guardian then resolveSingleTrigger hit else some hit
+  return card.wfBool && hit.pendingTriggers.length == (if guardian then 1 else 0) &&
+    (done.zone (.player opponent .graveyard)).length == (if guardian then 2 else 0) &&
+    (done.locate damagedHead == some (.player opponent .head)) == !guardian &&
+    (done.locate damagedChest == some (.player opponent .chest)) == !guardian &&
+    done.locate soundArms == some (.player opponent .arms) &&
+    done.locate ownHead == some (.player payer .head)
+
+#guard [false, true].all fun guardian => smelt guardian == some true
+
 end FabTest.GuardianCrushEffects
