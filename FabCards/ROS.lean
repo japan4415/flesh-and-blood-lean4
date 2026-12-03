@@ -961,8 +961,15 @@ def ROS_074_B : CardDef :=
       .grant .self_ (.grantKeyword .goAgain) .thisChainLink,
       .grant (.player .controller) .nextActionGoAgain .thisTurn ]) .nop }] with status := .full }
 
+/-- Bloodtorn Bodice sacrifices itself and a controlled Aura for a resource. -/
+def ROS_115 : CardDef :=
+  { WTR.draftCard ROS_115_meta [
+    .activated .action false {} [{ cost := .destroySelf }, { cost := .destroyPermanent { subtypes := [.aura] } 1 }]
+      none true { body := .prim (.gainResource .controller (.const 1)) } ] with status := .full }
+
 /-- Behavior overrides for the generated ROS metadata. -/
 def overrides : List CardDef := [
+  ROS_115,
   ROS_071, ROS_073, ROS_074_B,
   ROS_077_Y,
   ROS_127_R, ROS_128_Y, ROS_129_B, ROS_152_R, ROS_153_Y, ROS_154_B,

@@ -181,6 +181,10 @@ def CardFace.hasContract (face : CardFace) : Bool :=
 def CardFace.isGold (face : CardFace) : Bool :=
   face.name == "Gold" || face.abilities.contains (.static_ none .self_ .countsAsGold)
 
+/-- Runechant by name or by a functional counts-as-Runechant ability. -/
+def CardFace.isRunechant (face : CardFace) : Bool :=
+  face.name == "Runechant" || face.abilities.contains (.static_ none .self_ .countsAsRunechant)
+
 /-- Test whether a `CardFace` matches a syntactic `CardFilter`. -/
 def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
   f.supertypes.all (face.supertypes.contains ·) &&
@@ -201,6 +205,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
     | _ => false)) &&
   (f.nameIn.isEmpty || face.names.any f.nameIn.contains) &&
   (!f.goldObject || face.isGold) &&
+  (!f.runechantObject || face.isRunechant) &&
   f.nameContains.all face.containsNameWords &&
   (!f.missingBaseDefense || face.defense.isNone) &&
   f.exactDefense.all (fun value => face.defense == some value) &&

@@ -303,7 +303,8 @@ def permanentDestructionChoices (s : GameState) (player : PlayerId) (filter : Ca
         cardFaceMatches { filter with exactDefense := none, exactBasePower := none } { face with
           name := chars.name, splitNames := chars.names, types := chars.types, subtypes := chars.subtypes,
           supertypes := chars.supertypes, keywords := chars.keywords, power := chars.power
-          abilities := if filter.goldObject && chars.abilitiesLost then [] else face.abilities }
+          abilities := if (filter.goldObject || filter.runechantObject) && chars.abilitiesLost then []
+            else face.abilities }
     | _, _, _ => false
 
 /-- The face-up permanents with a movable control zone that this hero may transfer. -/
@@ -1691,9 +1692,8 @@ def matchesBanishedAction (s : GameState) (p : PlayerId) (filter : CardFilter) (
 def isControlledRunechant (s : GameState) (p : PlayerId) (id : ObjId) : Bool :=
   (s.obj? id).any (fun obj => !obj.faceDown) &&
     (s.characteristics id).any fun chars =>
-      chars.controller == p && (chars.name == "Runechant" ||
-        (!chars.abilitiesLost && (s.objectFace? id).any fun face =>
-          face.abilities.contains (.static_ none .self_ .countsAsRunechant)))
+      chars.controller == p && (s.objectFace? id).any fun face =>
+        ({ face with name := chars.name, abilities := if chars.abilitiesLost then [] else face.abilities }).isRunechant
 
 /-- The public arena Runechants the given player currently controls. -/
 def controlledRunechants (s : GameState) (p : PlayerId) : List ObjId :=

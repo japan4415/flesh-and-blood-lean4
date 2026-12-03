@@ -899,9 +899,30 @@ def PEN_163_Y : CardDef := { tentacularToll PEN_163_Y_meta 2 with status := .ful
 /-- Tentacular Toll, blue. -/
 def PEN_164_B : CardDef := { tentacularToll PEN_164_B_meta 1 with status := .full }
 
+/-- Runebleed Robe gives a point of arcane-only prevention after both sacrifices. -/
+def PEN_094 : CardDef :=
+  { WTR.draftCard PEN_094_meta [
+    .activated .instant false {} [{ cost := .destroySelf }, { cost := .destroyPermanent { runechantObject := true } 1 }]
+      none false { body := .prim (.preventNextDamage .controller (.const 1) .thisTurn (some .arcane)) } ]
+    with status := .full }
+
+/-- Carrion Crown draws after paying both the Ally discard and the destruction. -/
+def PEN_152 : CardDef :=
+  { WTR.draftCard PEN_152_meta [
+    .activated .action false {} [{ cost := .discardChoice { subtypes := [.ally] } 1 }, { cost := .destroySelf }]
+      none true { body := .prim (.draw .controller (.const 1)) } ] with status := .full }
+
+/-- Reach Beyond the Grave returns an Ally before the discard instruction. -/
+def PEN_154 : CardDef :=
+  { WTR.draftCard PEN_154_meta [.activated .action false {} [{ cost := .destroySelf }] none true {
+    body := .seqL [
+      .prim (.recoverGraveyardCard { subtypes := [.ally] } false none),
+      .prim (.discardChoice .controller .any (.const 1)) ] }] with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_094, PEN_152, PEN_154,
   PEN_162_R, PEN_163_Y, PEN_164_B,
   PEN_100_R, PEN_101_Y, PEN_102_B, PEN_103_R, PEN_104_Y, PEN_105_B, PEN_241_R,
   PEN_255_R, PEN_256_R, PEN_257_R, PEN_258_R, PEN_259_R, PEN_260_R,

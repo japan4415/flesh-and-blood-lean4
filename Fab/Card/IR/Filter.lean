@@ -159,6 +159,8 @@ structure CardFilter where
   nameIn : List String := []
   /-- Match a Gold object, including an object with a functional counts-as-Gold ability. -/
   goldObject : Bool := false
+  /-- Match a Runechant, including a functional counts-as-Runechant ability. -/
+  runechantObject : Bool := false
   /-- Match a case-insensitive phrase of whole words in a printed or alternate card name (CR 2.7.5). -/
   nameContains : Option String := none
   /-- Minimum printed or effective resource cost (inclusive). -/
