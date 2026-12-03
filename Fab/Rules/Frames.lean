@@ -7654,7 +7654,11 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let equipped := s.turnOrder.flatMap fun p => (s.equippedCardIds p).flatMap fun id =>
       (equippedObjectTriggers s p id).map fun (trigger, _) => Frame.run p id false [] [trigger.effect]
     let draws := s.turnOrder.map fun p => Frame.draw p (s.intellectOf p)
-    some ({ s with pending := equipped ++ draws ++ rest }, [])
+    let omens := if s.config.usesOmensOfArcana then s.turnOrder.filterMap fun player =>
+      (s.heroTargetObject? player).map fun hero =>
+        Frame.run player hero false [] [.prim (.createToken .controller ⟨"OMN_203"⟩ 1)]
+      else []
+    some ({ s with pending := equipped ++ draws ++ omens ++ rest }, [])
   | .draw _ 0 :: rest =>
     some ({ s with pending := rest }, [])
   | .draw p (n + 1) :: rest =>

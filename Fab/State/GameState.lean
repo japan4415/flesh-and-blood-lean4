@@ -2406,6 +2406,11 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     let name (_ : Unit) := (evalCharacteristics effects o face id).name
     let materials := s.physicalMaterialEffects id o name
     let chars := evalCharacteristics (effects ++ s.conditionalSelfStaticEffects id o face effects ++ materials) o face id
+    let hasOmensSpellvoid := s.config.usesOmensOfArcana && !o.faceDown && !chars.abilitiesLost &&
+      chars.types.contains .token && chars.name == "Lightning Flow" &&
+      ((activationArenaZones s).flatMap s.zone).contains id
+    let chars := if hasOmensSpellvoid then { chars with keywords := chars.keywords ++ [.spellvoid 1] }
+      else chars
     let lost := if o.kind.isCard then s.ownedEndPhaseKeywordLosses o.owner else []
     let chars := { chars with keywords := if lost.isEmpty then chars.keywords
         else chars.keywords.filter (!lost.contains ·) }

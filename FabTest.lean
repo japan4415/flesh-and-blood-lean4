@@ -537,6 +537,7 @@ import FabTest.SpellvoidAndAuraTargets
 import FabTest.ArcaneTapAndEchoflash
 import FabTest.VariableArcaneBarrier
 import FabTest.PairedLivingTargets
+import FabTest.OmensOfArcana
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

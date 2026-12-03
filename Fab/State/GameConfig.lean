@@ -65,6 +65,11 @@ structure GameConfig where
   limitedSet : Option SetCode := none
 deriving DecidableEq, Repr
 
+/-- Omens of the Third Age draft and sealed games share the Omens of Arcana macro. -/
+def GameConfig.usesOmensOfArcana (config : GameConfig) : Bool :=
+  config.limitedSet == some ⟨"OMN"⟩ && (config.format == .draft || config.format == .sealed)
+
+
 /-- Standard 1v1 Classic Constructed configuration. -/
 def GameConfig.ccDuel (ruleSet : RuleSet := .coreOnly) (banList : FormatBanList := .empty) :
     GameConfig :=
