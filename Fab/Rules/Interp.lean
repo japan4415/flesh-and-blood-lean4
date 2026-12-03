@@ -6197,9 +6197,12 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .tapCards (.heroesAndAllies player) =>
     let (after, events) := changeTapStates s (heroesAndAlliesForTap s (player.map (evalPlayerRef s ctrl))) true
     (after, events, [])
-  | .destroyControlledRunechants =>
+  | .destroyControlledRunechants counter =>
     let (s1, events) := destroyManyObjs s (controlledRunechants s ctrl)
-    (s1, events, [])
+    let actual := events.countP fun | .destroyed _ => true | _ => false
+    let reward := if actual == 0 then [] else counter.toList.map fun kind =>
+      Frame.run ctrl src false env [.prim (.addCounter .self_ kind (.const (Int.ofNat actual)))]
+    (s1, events, reward)
   | .putTopIntoArsenal =>
     let top := (s.zone (.player ctrl .deck)).take (if s.hasArsenalSpace ctrl then 1 else 0)
     let (s1, events) := moveManyObjs s top (.player ctrl .arsenal) .top true
@@ -8321,7 +8324,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
         · obtain ⟨hw, ho, hp, hc, hr⟩ := tapObject_inv hwf hok id
           exact ⟨hw, ho, by rw [hp], hc, hr⟩
         · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | destroyControlledRunechants =>
+  | destroyControlledRunechants _ =>
     exact destroyManyObjs_inv (controlledRunechants s ctrl) hwf hok
   | putTopIntoArsenal =>
     exact moveManyObjs_inv (.player ctrl .arsenal) .top true _ hwf hok
@@ -9504,7 +9507,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         · unfold tapObject updateSingleObject
           cases s.objects[card.n]? <;> exact ⟨rfl, rfl, id⟩
         · exact ⟨rfl, rfl, id⟩
-  | destroyControlledRunechants =>
+  | destroyControlledRunechants _ =>
     have h := destroyManyObjs_ttr (controlledRunechants s ctrl) s
     exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
   | putTopIntoArsenal =>

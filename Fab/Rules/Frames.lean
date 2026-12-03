@@ -1409,7 +1409,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
 
 /-- A required hero followed by a bounded selection of living targets they control. -/
 def heroAndLivingPlaySpec? : List TargetSpec → Option TargetSpec
-  | [{ kind := .hero, filter := filter, minCount := 1, maxCount := some 1 },
+  | [{ kind := .hero, filter := filter, minCount := 1, maxCount := some 1, .. },
      spec@{ kind := .livingCard false, minCount := 0, maxCount := some _, .. }] =>
     if filter == .any then some spec else none
   | _ => none
@@ -1446,7 +1446,7 @@ def cardPlayTargetFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromAr
         chooseLiving eligible (spec.maxCount.getD 0)
     else
     match targets, cardPlayObjectChoices s p card modeIdx, cardWeaponTargetChoices s p card with
-    | [{ kind := .cardInZone .controller .graveyard, minCount := 0, maxCount := some maximum, filter }], _, _ =>
+    | [{ kind := .cardInZone .controller .graveyard, minCount := 0, maxCount := some maximum, filter, .. }], _, _ =>
       let graveyard := Zone.player p .graveyard
       let eligible := (s.zone graveyard).filter fun id => matchesPublicCombatCard s filter id
       if maximum == 0 || eligible.isEmpty then pay else
@@ -1487,18 +1487,20 @@ def layerMetaWithAttackTarget (s : GameState) (p : PlayerId) (layerId : ObjId)
 
 mutual
 
-/-- Bind a declared living-card target, including a hero, in each conditional branch. -/
-def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → Option Effect
+/-- Bind a living target, or suppress the instructions that require it when the target is absent. -/
+def bindLivingCardTarget (target : Option ObjId) (hero : Option PlayerId) : Effect → Option Effect
   | .prim (.dealDamageToLiving kind (.slot 0) amount preventable) =>
     some (match hero with
       | some player => .prim (.dealDamage kind (.seated player) amount)
-      | none => .prim (.dealDamageToLiving kind (.declared target) amount preventable))
+      | none => (target.map fun id => Effect.prim (.dealDamageToLiving kind (.declared id) amount preventable)).getD .nop)
   | .prim (.destroyCards player (.allyAtCost (.slot 0) token)) =>
-    some (if hero.isSome then .nop else .prim (.destroyCards player (.allyAtCost (.declared target) token)))
+    some (if hero.isSome then .nop else
+      (target.map fun id => Effect.prim (.destroyCards player (.allyAtCost (.declared id) token))).getD .nop)
   | .prim (.destroyFrozenAlly (.slot 0)) =>
-    some (if hero.isSome then .nop else .prim (.destroyFrozenAlly (.declared target)))
+    some (if hero.isSome then .nop else
+      (target.map fun id => Effect.prim (.destroyFrozenAlly (.declared id))).getD .nop)
   | .prim (.tapCards (.selected (.slot 0) tapped)) =>
-    some (.prim (.tapCards (.selected (.declared target) tapped)))
+    some ((target.map fun id => Effect.prim (.tapCards (.selected (.declared id) tapped))).getD .nop)
   | .ifThen (.heroInGame (.ownerOfSlot 0)) yes no =>
     match hero with
     | none => bindLivingCardTarget target none no
@@ -1522,6 +1524,7 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
+  | .prim (.removeCounter .self_ kind amount) => some (.prim (.removeCounter .self_ kind amount))
   | .prim (.banishCardToPlay .self_ duration rebanish) =>
     some (.prim (.banishCardToPlay .self_ duration rebanish))
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
@@ -1535,7 +1538,7 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | _ => none
 
 /-- Bind the same target throughout the supported sequence. -/
-def bindLivingCardTargetList (target : ObjId) (hero : Option PlayerId) : EffectList → Option EffectList
+def bindLivingCardTargetList (target : Option ObjId) (hero : Option PlayerId) : EffectList → Option EffectList
   | .nil => some .nil
   | .cons head tail => do
     let first ← bindLivingCardTarget target hero head
@@ -1622,7 +1625,7 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
         let hero := (s.locate target).bind fun
           | .player player .hero => some player
           | _ => none
-        (bindLivingCardTarget target hero effect).getD .nop
+        (bindLivingCardTarget (some target) hero effect).getD .nop
     else match effect, info.heroTarget, info.secondHeroTarget with
     | .prim (.arcaneDamageToMany (.pair (.ownerOfSlot 0) (.ownerOfSlot 1) amount)), some first, some second =>
       .prim (.dealArcaneDamageToPair (.seated first) (.seated second) amount)
@@ -1844,7 +1847,7 @@ def livingTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
   let [spec] := effect.targets | none
   let .livingCard _ := spec.kind | none
   if spec.minCount > 1 || spec.maxCount != some 1 ||
-      (bindLivingCardTarget ⟨0⟩ none effect.body).isNone then none
+      (bindLivingCardTarget (some ⟨0⟩) none effect.body).isNone then none
   else some spec
 
 /-- A supported trigger whose target is the single active attack (CR 6.6.6a). -/
@@ -1860,7 +1863,7 @@ def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
 
 /-- Identify a triggered defense modifier that needs a single defending card. -/
 def defendingTriggerFilter? (effect : EffectDef) : Option CardFilter := do
-  let [{ kind := .cardDefendingAttack attack, filter, minCount := 1, maxCount := some 1 }] := effect.targets | none
+  let [{ kind := .cardDefendingAttack attack, filter, minCount := 1, maxCount := some 1, .. }] := effect.targets | none
   if attack != .any then none else
     match effect.body with
     | .grant (.obj (.slot 0)) (.addDefense _) .thisChainLink => some filter
@@ -1868,7 +1871,7 @@ def defendingTriggerFilter? (effect : EffectDef) : Option CardFilter := do
 
 /-- Check the Dagger declaration for an optional flick followed by mandatory destruction. -/
 def daggerTriggerTarget? (effect : EffectDef) : Option Bool := do
-  let [{ kind := .dagger .controller offLink, minCount := 1, maxCount := some 1, filter := filter }] :=
+  let [{ kind := .dagger .controller offLink, minCount := 1, maxCount := some 1, filter := filter, .. }] :=
     effect.targets | none
   if filter != .any then none else
     match effect.body with
@@ -5005,7 +5008,7 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
       | .hero | .opposingHero | .heroWithName _ | .heroWithRepeatedCardPlay =>
         (activationHeroTarget? s id).bind effect.body.bindHeroTarget
       | .livingCard _ =>
-        (bindLivingCardTarget id (activationHeroTarget? s id) effect.body).orElse
+        (bindLivingCardTarget (some id) (activationHeroTarget? s id) effect.body).orElse
           (fun _ => bindActivationObjectTarget spec id effect.body)
       | _ => bindActivationObjectTarget spec id effect.body
     bound.map (fun resolved => (resolved, some (spec, id)))
@@ -6348,12 +6351,14 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       fromArsenal := trig.fromArsenal
       heroTarget := hero
       triggerEffect := some (match living with
-        | some (target, _) => (bindLivingCardTarget target (activationHeroTarget? s target) trig.effect).getD .nop
+        | some (target, _) => (bindLivingCardTarget (some target) (activationHeroTarget? s target) trig.effect).getD .nop
         | none => declared.getD .nop)
       triggerDamageOrigin := trig.damageOrigin
       triggerModalBeneficiary := trig.modalBeneficiary
       triggerAttackPowerCheck := trig.attackPowerCheck
       triggerLivingTarget := living
+      invalidLivingTargetEffect := living.bind fun (_, spec) =>
+        if spec.resolveUntargetedEffects then bindLivingCardTarget none none trig.effect else none
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
       triggerAura := trig.auraTarget.bind fun (player, filter) => equipment.map (player, filter, ·)
       triggerEquipment := trig.equipmentTarget.bind fun (player, counter) =>
@@ -7625,8 +7630,6 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
                   (fun link => matchingActiveAttack s link spec == some target)) ||
               !(info.triggerDefenseTarget.all fun (filter, target) =>
                 (defendingTargetChoices s filter).contains target) ||
-              !(info.triggerLivingTarget.all fun (target, spec) =>
-                (livingTargetChoices s info.controller spec).contains target) ||
               (info.triggerEffect.isSome && !info.heroTarget.all s.turnOrder.contains) ||
               !(info.triggerAttackPowerCheck.all fun (attack, known) =>
                 let hit := if s.locate attack != some .combatChain then none else
@@ -7635,6 +7638,9 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
               !(info.triggerOpposingHero.all fun target =>
                 target != info.controller && s.turnOrder.contains target) then
             .nop
+          else if !(info.triggerLivingTarget.all fun (target, spec) =>
+              (livingTargetChoices s info.controller spec).contains target) then
+            info.invalidLivingTargetEffect.getD .nop
           else if !info.activationGraveyardTargets.isEmpty then
             activationGraveyardResolution s info.controller info.activationGraveyardTargets
           else

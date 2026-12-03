@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **658 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **657 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -73,7 +73,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DYN_121_B` | DYN121 | Regicide | `todo` |
 | `DYN_172` | DYN172 | Annals of Sutcliffe | `todo` |
 | `DYN_173_Y` | DYN173 | Cryptic Crossing | `todo` |
-| `DYN_175_B` | DYN175 | Looming Doom | `todo` |
 | `DYN_192` | DYN192 | Surgent Aethertide | `todo` |
 | `DYN_196_B` | DYN196 | Brainstorm | `todo` |
 | `DYN_212_Y` | DYN212 | Invoke Suraya | `todo` |

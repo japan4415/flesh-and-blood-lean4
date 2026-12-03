@@ -193,7 +193,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .tapCards (.selected target _) => target.wfBool numSlots env
   | .tapCards (.controlledPermanents player _ _) => player.wfBool numSlots
   | .tapCards (.heroesAndAllies controller) => controller.all (PlayerRef.wfBool numSlots)
-  | .destroyControlledRunechants | .putTopIntoArsenal => true
+  | .destroyControlledRunechants _ | .putTopIntoArsenal => true
   | .destroyAllArsenals | .destroyRandomArenaItem => true
   | .destroyItemsForDamage p selected confirmed => p.wfBool numSlots && selected.isEmpty && !confirmed
   | .concealPublicCards (.choose choice selected) =>

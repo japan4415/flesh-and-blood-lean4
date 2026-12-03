@@ -291,6 +291,8 @@ structure TargetSpec where
   minCount : Nat := 1
   /-- Maximum number of targets allowed (`none` means X or unbounded). -/
   maxCount : Option Nat := some 1
+  /-- Independent instructions of a living-card trigger survive an invalid target (CR 5.3.4b). -/
+  resolveUntargetedEffects : Bool := false
 deriving DecidableEq, Repr
 
 /-- Object reference inside an effect body. -/
