@@ -58,7 +58,7 @@ theorem transcendCard_yields_back_face {s s' : GameState} {id id' : ObjId} {es :
           have hbase (face : CardFace) :
               sF.withOwnedBasePropertyLoss { o with faceState := .back } face =
                 s.withOwnedBasePropertyLoss o face := by
-            simp only [GameState.withOwnedBasePropertyLoss, heffects]
+            simp only [GameState.withOwnedBasePropertyLoss, GameState.losesOwnedNames, heffects] <;> rfl
           have hmodular : sF.withModularSubtype = s.withModularSubtype := by
             have hzones : sF.zones = s.zones := by
               unfold sF updateSingleObject
