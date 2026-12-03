@@ -50,8 +50,8 @@ structure PendingTrigger where
   modalBeneficiary : Option PlayerId := none
   /-- Controller and optional required counter of the equipment this trigger must target. -/
   equipmentTarget : Option (Option PlayerId × Option CounterKind) := none
-  /-- Optional controller restriction and other characteristics of the aura this trigger targets. -/
-  auraTarget : Option (Option PlayerId × CardFilter) := none
+  /-- Aura declaration rules and the required controller, if restricted. -/
+  auraTarget : Option (Option PlayerId × TargetSpec) := none
   /-- Declaration rules for zero or one public living target. -/
   livingTarget : Option TargetSpec := none
   /-- Whether the trigger must choose one opposing hero. -/
@@ -97,6 +97,8 @@ def PendingTrigger.declaredEffect (t : PendingTrigger) (hero : Option PlayerId)
   | .prim (.lockEquipmentActivations (.slot 0)), some id, _ =>
     .prim (.lockEquipmentActivations (.declared id))
   | .destroyThen (.slot 0) reward, some id, _ => .destroyThen (.declared id) reward
+  | .decompose (.prim (.moveCard (.slot 0) .deck .bottom false)), target, _ =>
+    .decompose ((target.map fun id => Effect.prim (.moveCard (.declared id) .deck .bottom false)).getD .nop)
   | .prim (.flickDagger (.slot 0) target offLink outcome), some id, _ =>
     .prim (.flickDagger (.declared id) target offLink outcome)
   | .seq (.cons (.may (.prim (.flickDagger (.slot 0) target offLink outcome)) .nop)

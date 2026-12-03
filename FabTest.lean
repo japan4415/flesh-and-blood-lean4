@@ -564,6 +564,7 @@ import FabTest.SwordHitFollowups
 import FabTest.DaggerFlickOutcomes
 import FabTest.BoostAndScrap
 import FabTest.OwnedBaseProperties
+import FabTest.RosettaAuraMovement
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
