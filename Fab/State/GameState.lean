@@ -1814,6 +1814,8 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
   | .crowdResponseThisTurn response =>
     s.crowdResponsesThisTurn.contains (base.controller, response) &&
       ((s.zone .stack).contains id || (s.zone .combatChain).contains id)
+  | .and_ .sourceDefending (.crowdResponseThisTurn response) =>
+    s.isSourceDefending id && s.crowdResponsesThisTurn.contains (base.controller, response)
   | .boostedThisTurn count =>
     decide (count ≤ s.boostsThisTurn.count base.controller) &&
       ((s.zone .stack).contains id || s.combat.any (fun chain => chain.links.any (·.attack == some id)))
@@ -2004,6 +2006,10 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (Condition.lessGoldThanOpponent, .grantKeyword keyword)
     | .static_ (some condition@(.crowdResponseThisTurn _)) .self_ (.addPower (.const amount)) =>
       some (condition, EffectOp.addPower amount)
+    | .static_ (some condition@(.crowdResponseThisTurn _)) .self_ (.grantKeyword keyword) =>
+      some (condition, EffectOp.grantKeyword keyword)
+    | .static_ (some condition@(.and_ .sourceDefending (.crowdResponseThisTurn _)))
+        .self_ (.addDefense (.const amount)) => some (condition, .addDefense amount)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.grantKeyword keyword) =>
       some (.intimidatedOpponentThisTurn, .grantKeyword keyword)
     | .static_ (some .intimidatedOpponentThisTurn) .self_ (.addPower (.const amount)) =>

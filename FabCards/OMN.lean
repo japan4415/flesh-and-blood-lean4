@@ -749,6 +749,10 @@ def starfallSpell (base : CardDef) (primary : Effect) : CardDef :=
     body := .seqL [primary, .ifThen .instantEnteredGraveyardThisTurn
       (.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))) .nop] })
 
+/-- Astral Bridge puts the top card into the graveyard before checking Starfall. -/
+def OMN_098_R : CardDef :=
+  { starfallSpell OMN_098_R_meta (.prim (.deckTopToGraveyard .controller 1)) with status := .full }
+
 /-- Cosmic Suture, red. -/
 def OMN_127_R : CardDef := { starfallSpell OMN_127_R_meta
   (.prim (.preventNextDamage .controller (.const 4) .thisTurn)) with status := .full }
@@ -818,9 +822,21 @@ def OMN_092_R : CardDef :=
 def OMN_093_R : CardDef :=
   { leechAttack OMN_093_R_meta (.prim (.gainLife .controller (.const 1))) with status := .full }
 
+/-- On hit, Visionary of Orbits lets its controller put an instant on top of their deck. -/
+def OMN_151_R : CardDef :=
+  { WTR.draftCard OMN_151_R_meta [.triggered .onHit false none none {
+    body := .prim (.putGraveyardCardOnDeck .controller { types := [.instant] }) }] with status := .full }
+
+/-- Gear Turner can search for a cog and put it directly into the arena. -/
+def OMN_235_R : CardDef :=
+  let search := Effect.prim (.searchDeck .controller { subtypes := [.cog] } (some 1) .arena false none)
+  { WTR.draftCard OMN_235_R_meta [.triggered .onHit false none none {
+    body := .may search .nop }] with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_098_R, OMN_151_R, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R,
   OMN_244_Y,
