@@ -8630,6 +8630,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       combatStatGainedThisTurn := false
       lifeLostThisTurn := []
       firstDamagePreventionsThisTurn := []
+      heroesWithDamageProposedThisTurn := []
       sharpenedThisTurn := []
       attacksThisTurn := []
       attackNamesThisTurn := []

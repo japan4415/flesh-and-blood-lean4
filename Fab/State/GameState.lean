@@ -362,6 +362,8 @@ structure BoardSnapshot where
   activeReplacements : List ReplacementEffect := []
   /-- Source instances whose first-damage prevention has applied during this turn. -/
   firstDamagePreventionsThisTurn : List ObjId := []
+  /-- Hero damage events that were positive before prevention during this turn. -/
+  heroesWithDamageProposedThisTurn : List PlayerId := []
   /-- Saved Charge history, with one entry per completed Charge. -/
   chargedThisTurn : List PlayerId := []
   /-- Saved Fusion talents paid for by each player this turn. -/
@@ -576,6 +578,8 @@ structure GameState where
   activeReplacements : List ReplacementEffect := []
   /-- Source instances whose first-damage prevention has applied during this turn. -/
   firstDamagePreventionsThisTurn : List ObjId := []
+  /-- Hero damage events that were positive before prevention during this turn. -/
+  heroesWithDamageProposedThisTurn : List PlayerId := []
   /-- Who charged their hero's soul this turn, with one entry per completed Charge (CR 8.5.29). -/
   chargedThisTurn : List PlayerId := []
   /-- The talents that each player revealed to complete Fusion costs this turn (CR 8.3.17). -/
@@ -1313,6 +1317,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     markedPlayers := s.markedPlayers
     activeReplacements := s.activeReplacements
     firstDamagePreventionsThisTurn := s.firstDamagePreventionsThisTurn
+    heroesWithDamageProposedThisTurn := s.heroesWithDamageProposedThisTurn
     chargedThisTurn := s.chargedThisTurn
     fusedTalentsThisTurn := s.fusedTalentsThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
@@ -1413,6 +1418,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     markedPlayers := snap.markedPlayers
     activeReplacements := snap.activeReplacements
     firstDamagePreventionsThisTurn := snap.firstDamagePreventionsThisTurn
+    heroesWithDamageProposedThisTurn := snap.heroesWithDamageProposedThisTurn
     chargedThisTurn := snap.chargedThisTurn
     fusedTalentsThisTurn := snap.fusedTalentsThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn

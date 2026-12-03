@@ -642,6 +642,7 @@ import FabTest.PlagueHive
 import FabTest.ConcealedBlade
 import FabTest.ChainsOfMephetis
 import FabTest.WarmongersDiplomacy
+import FabTest.SoulbondResolve
 
 /-!
 # FabTest
