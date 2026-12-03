@@ -6889,14 +6889,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, moveFaceDown := true }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
-  | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline =>
+  | .putGraveyardCardOnDeck pref filter putOnBottom mayDecline bonus =>
     let player := evalPlayerRef s ctrl pref
     let candidates := (s.faceUpGraveyardContents player).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
       { destination := .player player .deck, reveal := false, mayFail := mayDecline,
         shuffleAfter := false, searchesDeck := false,
-        bottomSelection := if putOnBottom then some (.moveToBottom 1) else none }
+        bottomSelection := if putOnBottom then some (.moveToBottom 1) else none
+        graveyardRecoveryPower := bonus.map (fun amount => (src, amount)) }
     (s, [], if candidates.isEmpty then [] else
       [.chooseShuffleCards player 1 candidates [] false (some choice)])
   | .recoverGraveyardCard filter mayDecline keywordOnRecovery maxCostExclusive =>
@@ -8799,7 +8800,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
-  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
   | chooseHeroToFreeze | destroyFrozenArsenal _
   | banishOneArsenal _ _ | destroyOneArsenal _ _
@@ -10042,7 +10043,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | lookDeckToTopAndBottom _ _ | banishHandToPlayAsInstant _ _ _ | banishHandThenDraw _ _ _
   | banishGraveyardForPlay _
   | putBanishedCardOnDeckTop _ _
-  | putGraveyardCardOnDeck _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
+  | putGraveyardCardOnDeck _ _ _ _ _ | recoverGraveyardCard _ _ _ _ | banishHandAttackForPlay _ _
   | putFromAnyGraveyardOnBottom _ _ _
   | freezeChosenObject _ | chooseHeroToFreeze
   | destroyFrozenArsenal _

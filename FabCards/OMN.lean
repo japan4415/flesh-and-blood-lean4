@@ -827,6 +827,12 @@ def OMN_151_R : CardDef :=
   { WTR.draftCard OMN_151_R_meta [.triggered .onHit false none none {
     body := .prim (.putGraveyardCardOnDeck .controller { types := [.instant] }) }] with status := .full }
 
+/-- Swift Pickup can recover a Shuriken Item to gain power for the current attack. -/
+def OMN_231_R : CardDef :=
+  { WTR.draftCard OMN_231_R_meta [.triggered .onAttack false none none {
+    body := .prim (.putGraveyardCardOnDeck .controller { subtypes := [.shuriken, .item] } true true (some 1)) }]
+    with status := .full }
+
 /-- Gear Turner can search for a cog and put it directly into the arena. -/
 def OMN_235_R : CardDef :=
   let search := Effect.prim (.searchDeck .controller { subtypes := [.cog] } (some 1) .arena false none)
@@ -1045,7 +1051,7 @@ def omnCards : List CardDef :=
     OMN_152_R, OMN_153_R, OMN_154_R, OMN_241_B,
   OMN_216_R, OMN_217_B, OMN_218_Y, OMN_229_Y,
   OMN_036_B, OMN_037_B,
-  OMN_098_R, OMN_151_R, OMN_235_R,
+  OMN_098_R, OMN_151_R, OMN_231_R, OMN_235_R,
   OMN_091_R, OMN_092_R, OMN_093_R,
   OMN_245_R,
   OMN_244_Y,

@@ -1607,8 +1607,8 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
   | .prim (.removeCounter .self_ kind amount) => some (.prim (.removeCounter .self_ kind amount))
   | .prim (.banishCardToPlay .self_ duration rebanish) =>
     some (.prim (.banishCardToPlay .self_ duration rebanish))
-  | .prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline) =>
-    some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline))
+  | .prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus) =>
+    some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus))
   | .grant .self_ (.grantKeyword keyword) duration =>
     some (.grant .self_ (.grantKeyword keyword) duration)
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
@@ -6376,6 +6376,14 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
       if selected.isEmpty then [] else
         [.run p ⟨0⟩ false [] [.prim (.putChosenDeckCardsOnBottom (.seated owner) selected)]]
     | some (.moveToBottom _) | some (.moveUpToBottom _) | none => []
+  let graveyardPower : List Frame := (search.bind (·.graveyardRecoveryPower)).toList.filterMap fun (source, amount) =>
+    let recovered := events.any fun
+      | .moved _ id (.player owner .graveyard) (.player recipient .deck) =>
+        owner == p && recipient == p && (entered.zone deck).contains id
+      | _ => false
+    if recovered && (entered.combat.bind CombatChain.activeLink?).any (·.attack == some source) then
+      some (.run p source false [] [.grant .self_ (.addPower (.const amount)) .thisChainLink])
+    else none
   let movedToBanished := events.filterMap fun
     | .moved _ id _ (.player owner .banished) => some (owner, id)
     | _ => none
@@ -6495,7 +6503,8 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     chargedThisTurn := List.replicate charged.length p ++ entered.chargedThisTurn
     pending := exchange ++ arcaneReward ++ shuffle ++ placeOnTop ++ topOrder ++ bottomSelection ++ draw ++ arsenalDefense ++ token ++ soulReward ++
       afterBanish ++ decomposition ++ pairDamage ++ recoveryReward ++ crankEntry ++
-      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++ graveyardPitch ++ delayedArsenal ++ nextHeldChoice ++ rest
+      view ++ discard ++ distribution ++ unpaid ++ arrowBonus ++ revealHand ++ sourceShield ++ pitch ++
+      graveyardPitch ++ graveyardPower ++ delayedArsenal ++ nextHeldChoice ++ rest
     activeEffects := defenseEffects ++ permissions ++ bonuses ++ banishedAttackEffects
     nextTimestamp := entered.nextTimestamp + permissions.length + bonuses.length + banishedAttackEffects.length }
   let recorded := revealed ++ heaves.map Prod.snd ++ events ++ charged.map (.charged p) ++

@@ -731,6 +731,15 @@ def PEN_090_Y : CardDef := { spellbaneTrap PEN_090_Y_meta 2 with status := .full
 /-- Spellbane Trap, blue. -/
 def PEN_091_B : CardDef := { spellbaneTrap PEN_091_B_meta 1 with status := .full }
 
+/-- Embalm recycles a Blood Debt attack and can be played with Go Again from banishment. -/
+def PEN_193_Y : CardDef :=
+  let attack := { CardFilter.attackAction with keywords := [.bloodDebt] }
+  { WTR.draftCard PEN_193_Y_meta [
+    .static_ none .self_ .playableFromBanished,
+    .static_ (some .playedFromBanished) .self_ (.grantKeyword .goAgain) ]
+    (some { body := .prim (.putGraveyardCardOnDeck .controller attack true false) })
+    with status := .full }
+
 /-- Embraforged Gauntlet is banished instead of entering its owner's graveyard. -/
 def PEN_192 : CardDef := { MON.banishInsteadOfGraveyard PEN_192_meta with status := .full }
 
@@ -811,6 +820,14 @@ def PEN_038_Y : CardDef := { becomeTheBottle PEN_038_Y_meta with status := .full
 
 /-- Become the Bottle, blue. -/
 def PEN_039_B : CardDef := { becomeTheBottle PEN_039_B_meta with status := .full }
+
+/-- Roaring Beam creates Courage and returns before charging if the soul is empty. -/
+def PEN_178_Y : CardDef :=
+  { WTR.draftCard PEN_178_Y_meta [] (some { body := .seqL [
+    .prim (.createToken .controller DTD.DTD_232.id 1),
+    .ifThen (.zoneEmpty .controller .soul) (.seqL [
+      .prim (.moveCard .self_ .hand .top false),
+      .prim (.putHandCardIntoSoul false { countsAsCharge := true }) ]) .nop ] }) with status := .full }
 
 /-- Blessing of Bellona creates Courage when a card enters its player's soul. -/
 def PEN_181_Y : CardDef :=
@@ -1378,10 +1395,10 @@ def penCards : List CardDef :=
   PEN_277_Y,
   PEN_054_R, PEN_055_Y, PEN_056_B,
   PEN_129_B,
-  PEN_181_Y, PEN_217_Y, PEN_237_B, PEN_238_R,
+  PEN_178_Y, PEN_181_Y, PEN_217_Y, PEN_237_B, PEN_238_R,
   PEN_037_R, PEN_038_Y, PEN_039_B,
   PEN_301_B,
-  PEN_186_R, PEN_187_Y, PEN_188_B,
+  PEN_186_R, PEN_187_Y, PEN_188_B, PEN_193_Y,
   PEN_089_R, PEN_090_Y, PEN_091_B, PEN_192, PEN_194_Y, PEN_195_R, PEN_196_Y, PEN_197_B,
   PEN_198_R, PEN_199_Y, PEN_200_B, PEN_216, PEN_297_R,
   PEN_068_B, PEN_069_B, PEN_070_B, PEN_071_B,
