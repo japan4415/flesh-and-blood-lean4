@@ -64,7 +64,7 @@ theorem progress_m6b_decisions {s : GameState} (hres : s.result = none) :
       s.turnOrder = p :: ps →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p rem rest t target, s.pending = .chooseTriggerOrder p rem :: rest →
-      t ∈ s.pendingTriggers → t.controller = p → target ∈ t.targetChoices s →
+      t ∈ s.pendingTriggers → t.controller = p → target ∈ t.targetDeclarations s →
       ∃ a ∈ legalActions s, a.kind ≠ .concede) ∧
     (∀ p rem t n id candidates selected rest,
       s.pending = .chooseTriggerGraveyard p rem t n (id :: candidates) selected :: rest →
