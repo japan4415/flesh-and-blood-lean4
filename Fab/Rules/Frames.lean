@@ -605,7 +605,8 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
     let matching := cardFaceMatches { filter with keywords := [] } { face with
       name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
       cost := live.baseCost, power := live.power, defense := live.defense }
-    let keywords := live.keywords ++ ((link.map (·.grantedKeywords)).getD [])
+    let keywords := (live.keywords ++ ((link.map (·.grantedKeywords)).getD [])).filter
+      (fun keyword => !(s.attackObjectKeywordDenials id).contains keyword)
     matching && filter.keywords.all keywords.contains && (!filter.requiresContract || !live.abilitiesLost)
   | _, _ => false)
 
@@ -4530,6 +4531,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
       matchesPublicCombatCard s spec.filter id (includeTokens := true)
   | .otherAttackOnChainOrQueue source =>
     source.all (· != id) && matchesAttackOnChainOrQueue s id spec.filter
+  | .attackOnChainOrQueue => matchesAttackOnChainOrQueue s id spec.filter
   | _ => false
 
 /-- Identify the two required public targets of a dagger-flicking activation (CR 5.2.2b). -/
@@ -4593,6 +4595,14 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     | .otherAttackOnChainOrQueue _ =>
       some (.seqL [.grant (.obj (.declared id)) modifier .thisCombatChain, .prim .destroySelfAtEndPhase])
     | _ => none
+  | .seq (.cons (.grant (.obj (.slot 0)) modifier@(.addPower _) .thisChainLink)
+      (.cons (.grant (.obj (.slot 0)) denial@(.denyAttackKeyword _) .thisCombatChain) .nil)) =>
+    if spec.kind == .attackOnChainOrQueue then some (.seqL [
+      .grant (.paidAttack id) modifier .thisChainLink, .grant (.paidAttack id) denial .thisCombatChain ])
+    else none
+  | .grant (.obj (.slot 0)) denial@(.denyAttackKeyword _) .thisCombatChain =>
+    if spec.kind == .attackOnChainOrQueue then some (.grant (.paidAttack id) denial .thisCombatChain)
+    else none
   | .grant (.obj (.slot 0)) modifier@(.addPower _) .thisCombatChain =>
     match spec.kind with
     | .otherAttackOnChainOrQueue _ => some (.grant (.obj (.declared id)) modifier .thisCombatChain)
@@ -7447,6 +7457,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       attackNamesThisTurn := []
       attacksWithWagerWinThisTurn := []
       attackSubtypesThisTurn := []
+      attackSupertypesThisTurn := []
       attackRecipientsThisTurn := []
       weaponAttackersThisTurn := []
       attackCardAttackersThisTurn := []

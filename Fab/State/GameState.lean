@@ -434,6 +434,8 @@ structure BoardSnapshot where
   attacksWithWagerWinThisTurn : List ObjId := []
   /-- Controller and subtypes captured at each attack declaration in this turn. -/
   attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
+  /-- Supertypes that appeared on a particular player's attacks this turn. -/
+  attackSupertypesThisTurn : List (PlayerId × Supertype) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -616,6 +618,8 @@ structure GameState where
   attacksWithWagerWinThisTurn : List ObjId := []
   /-- Controller and subtypes captured at each attack declaration in this turn. -/
   attackSubtypesThisTurn : List (PlayerId × List Subtype) := []
+  /-- Supertypes that appeared on a particular player's attacks this turn. -/
+  attackSupertypesThisTurn : List (PlayerId × Supertype) := []
   /-- The attacked hero for every actual hero-targeted attack during this turn. -/
   attackRecipientsThisTurn : List PlayerId := []
   /-- Controllers whose weapons have entered the combat chain this turn. -/
@@ -1145,6 +1149,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     attackNamesThisTurn := s.attackNamesThisTurn
     attacksWithWagerWinThisTurn := s.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := s.attackSubtypesThisTurn
+    attackSupertypesThisTurn := s.attackSupertypesThisTurn
     attackRecipientsThisTurn := s.attackRecipientsThisTurn
     weaponAttackersThisTurn := s.weaponAttackersThisTurn
     attackCardAttackersThisTurn := s.attackCardAttackersThisTurn
@@ -1229,6 +1234,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     attackNamesThisTurn := snap.attackNamesThisTurn
     attacksWithWagerWinThisTurn := snap.attacksWithWagerWinThisTurn
     attackSubtypesThisTurn := snap.attackSubtypesThisTurn
+    attackSupertypesThisTurn := snap.attackSupertypesThisTurn
     attackRecipientsThisTurn := snap.attackRecipientsThisTurn
     weaponAttackersThisTurn := snap.weaponAttackersThisTurn
     attackCardAttackersThisTurn := snap.attackCardAttackersThisTurn
@@ -2196,9 +2202,19 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
     else some chars
   | _, _ => none
 
+/-- Keywords a continuous effect denies to this exact attack, following it from the stack. -/
+def attackObjectKeywordDenials (s : GameState) (id : ObjId) : List KeywordInst :=
+  s.activeEffects.filterMap fun effect =>
+    if effect.waitsForNextTurn || effect.target != .playTrackedCard id then none else
+    match effect.op with
+    | .denyAttackKeyword keyword => some keyword
+    | _ => none
+
 /-- Evaluate the 8-stage derived characteristics of object `id` in state `s` (CR 6.3.2). -/
 def characteristics (s : GameState) (id : ObjId) : Option DerivedChars :=
-  let chars := s.characteristicsBeforeAttackKeywordDenial id
+  let denied := s.attackObjectKeywordDenials id
+  let chars := (s.characteristicsBeforeAttackKeywordDenial id).map fun live =>
+    if denied.isEmpty then live else { live with keywords := live.keywords.filter (!denied.contains ·) }
   if s.combat.any (fun chain => chain.links.any (·.attack == some id)) then
     chars.map fun live =>
       { live with keywords := live.keywords.filter (!s.attackKeywordDenied live.controller ·) }

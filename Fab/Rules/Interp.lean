@@ -231,7 +231,9 @@ def matchingActiveAttack (s : GameState) (link : ChainLink) (spec : TargetSpec) 
       let id := source.getD attack
       let face ← s.objectFace? id
       let chars ← s.characteristics id
-      let keywords := if chars.abilitiesLost then [] else chars.keywords ++ link.grantedKeywords
+      let keywords := if chars.abilitiesLost then [] else
+        (chars.keywords ++ link.grantedKeywords).filter
+          (fun keyword => !(s.attackObjectKeywordDenials attack).contains keyword)
       if cardFaceMatches spec.filter { face with
           types := chars.types, subtypes := chars.subtypes, supertypes := chars.supertypes,
           keywords, power := chars.basePower }
@@ -9121,8 +9123,9 @@ def actionPhaseRestriction? (scope : ModScope) (mod : ContinuousMod) : Option (P
   | .playerActionsAndAttacks player, .limitEachActionCardKind count => some (player, .limitEachActionCardKind count)
   | _, _ => none
 
-/-- The live attack's controller is subject to a restriction on this keyword. -/
+/-- The attack itself or its controller is subject to a restriction on this keyword. -/
 def linkAttackKeywordDenied (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
+  link.attack.any (fun id => (s.attackObjectKeywordDenials id).contains kw) ||
   (s.activeEffects.any (fun effect => effect.op == .denyAttackKeyword kw && !effect.waitsForNextTurn)) &&
     s.attackKeywordDenied ((link.attack.bind s.characteristics).map (·.controller) |>.getD link.attacker) kw
 
@@ -9131,13 +9134,27 @@ def attackCannotGainGoAgain (s : GameState) (link : ChainLink) : Bool :=
   link.goAgainForbidden || s.hasActionPhaseEffect link.attacker .cantGainGoAgain ||
     linkAttackKeywordDenied s link .goAgain
 
+/-- Record an exact attack's keyword restriction while that attack remains on the stack or chain. -/
+def attackObjectKeywordDenial (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (scope : ModScope) (modifier : ContinuousMod) (duration : Duration) : Option ContinuousEffect := do
+  let .paidAttack id := scope | none
+  let .denyAttackKeyword keyword := modifier | none
+  if duration != .thisCombatChain ||
+      !(s.zone .stack).contains id && !s.combat.any (fun chain => chain.links.any (·.attack == some id)) then
+    none
+  else some {
+    id := s.nextTimestamp, source := src, controller := ctrl
+    target := .playTrackedCard id, op := .denyAttackKeyword keyword
+    duration, timestamp := ⟨s.nextTimestamp⟩ }
+
 /-- Apply combat buffs to a pending attack or a combat-chain link, and register
 turn- and chain-scoped continuous effects in `s.activeEffects` (CR 6.2-6.3, 7.4). -/
 def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
     (env : List (VarId × Int)) (scope : ModScope) (mod : ContinuousMod) (dur : Duration) : GameState :=
   if let some (target, info) := modifyPendingAction s ctrl src env scope mod dur then
     { s with layerMeta := s.layerMeta.insert target.n info }
-  else if let some effect := linkDefenseGrant s ctrl src env scope mod dur then
+  else if let some effect := (linkDefenseGrant s ctrl src env scope mod dur).or
+      (attackObjectKeywordDenial s ctrl src scope mod dur) then
     { s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }
   else match dur, s.combat with
   | .thisChainLink, some cc =>
@@ -9164,6 +9181,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         else if kw == .goAgain then
           if attackCannotGainGoAgain s link || link.attackLki.keywords.contains kw then link
           else { link with grantedKeywords := insertUnique kw link.grantedKeywords }
+        else if linkAttackKeywordDenied s link kw then link
         else { link with grantedKeywords := kw :: link.grantedKeywords }
       | .cantGainGoAgain =>
         if targetsAttack then

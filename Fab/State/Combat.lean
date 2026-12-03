@@ -90,6 +90,8 @@ structure ChainLink where
   turnAttackOrdinal : Nat := 0
   /-- Subtypes of this player's earlier attacks, captured only for an actual attack declaration. -/
   priorAttackSubtypes : Option (List (List Subtype)) := none
+  /-- Supertypes already seen on this attacker's previous attacks this turn. -/
+  priorAttackSupertypes : List Supertype := []
   /-- Value of X declared when playing this attack action card. -/
   declaredX : Nat := 0
   /-- Attacking player. -/

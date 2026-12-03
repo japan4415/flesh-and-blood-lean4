@@ -1923,6 +1923,8 @@ inductive ContinuousMod where
   | suppressPhantasm
   /-- The controller's first attack of the subtype each turn loses and cannot gain Phantasm. -/
   | suppressPhantasmOnFirstAttack (subtype : Subtype)
+  /-- The first attack of the specified supertype loses and cannot gain Phantasm. -/
+  | suppressPhantasmOnFirstAttackSupertype (supertype : Supertype)
   /-- The affected card goes to the bottom of its owner's deck instead of a graveyard. -/
   | putOnDeckBottomInsteadOfGraveyard
   /-- Destroy this source to reduce an opponent's draw during the controller's action phase. -/

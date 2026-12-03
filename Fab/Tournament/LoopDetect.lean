@@ -99,6 +99,8 @@ structure CanonicalBoard where
   alliesEnteredGraveyardThisTurn : List PlayerId
   /-- Players who have completed a Cannon activation. -/
   cannonActivatedThisTurn : List PlayerId
+  /-- Identifies attacks that can still be the first of their supertype this turn. -/
+  attackSupertypesThisTurn : List (PlayerId × Supertype)
 deriving DecidableEq, Repr
 
 /-- Compute the `CanonicalBoard` projection of `GameState` `s` (TRP 4). -/
@@ -115,7 +117,8 @@ def canonicalBoard (s : GameState) : CanonicalBoard :=
     result := s.result
     colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
     alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
-    cannonActivatedThisTurn := s.cannonActivatedThisTurn }
+    cannonActivatedThisTurn := s.cannonActivatedThisTurn
+    attackSupertypesThisTurn := s.attackSupertypesThisTurn }
 
 /-- Detect whether `cur` repeats any earlier canonical board state in `history` (**I19**) (TRP 4). -/
 def detectLoop (history : List GameState) (cur : GameState) : Bool :=
