@@ -1215,6 +1215,14 @@ inductive ShufflePublicScope where
   | allControlledPermanents
 deriving DecidableEq, Repr
 
+/-- Select a card that joins or leaves the active chain link as a defender. -/
+inductive DefendingCardMove where
+  /-- Choose a defending card to return to its owner's hand. -/
+  | returnToHand (includePriorLinks : Bool)
+  /-- Choose a card from hand or arsenal to add as a defending card. -/
+  | joinFrom (origin : ZoneRef)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1407,8 +1415,8 @@ inductive Prim where
   into arsenal. Grant the specified keyword until end of turn if it has the given subtype. -/
   | cycleArsenal (p : PlayerRef) (subtype : Subtype) (keyword : KeywordInst)
       (selected : Option ObjId := none)
-  /-- Choose a matching defending card on the active link to return to its owner's hand (Rout). -/
-  | returnDefendingCardToHand (f : CardFilter) (includePriorLinks : Bool := false)
+  /-- Select a matching card to add to or remove from the chain as a defender. -/
+  | chooseDefendingCardMove (movement : DefendingCardMove) (filter : CardFilter)
   /-- Return the defending card picked during resolution. -/
   | returnChosenDefendingCard (id : ObjId) (includePriorLinks : Bool := false)
   /-- Search `p`'s deck for up to `maxCount` cards matching `f`, move to `dst`, optionally reveal,
@@ -1784,6 +1792,10 @@ abbrev putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : 
 /-- Tap the specified hero or one matching permanent they control. -/
 abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none) : Prim :=
   .tapCards (.heroOrPermanent p filter selected)
+
+/-- Choose a matching defending card and return it to its owner's hand. -/
+abbrev returnDefendingCardToHand (filter : CardFilter) (includePriorLinks : Bool := false) : Prim :=
+  .chooseDefendingCardMove (.returnToHand includePriorLinks) filter
 
 /-- Shuffle exactly one matching face-up card from a public zone, if able. -/
 abbrev shuffleOnePublicCard (source : ZoneRef) (filter : CardFilter) : Prim :=

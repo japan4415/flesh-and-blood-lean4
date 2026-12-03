@@ -379,6 +379,10 @@ def HNT_218 : CardDef := { bladeBeckonerArmor HNT_218_meta with status := .full 
 /-- Blade Beckoner Boots. -/
 def HNT_219 : CardDef := { bladeBeckonerArmor HNT_219_meta with status := .full }
 
+/-- Bunker Beard offers to defend with an action card from arsenal. -/
+def HNT_220 : CardDef :=
+  { WTR.defendWithHeldCardEquipment HNT_220_meta .arsenal { types := [.action] } with status := .full }
+
 /-- Fealty makes the next card Draconic and expires in an inactive end phase. -/
 def HNT_167 : CardDef :=
   let draconic := Supertype.talent .draconic
@@ -1199,7 +1203,7 @@ def overrides : List CardDef := [
   HNT_071_R,
   HNT_158_R, HNT_159_R, HNT_160_R, HNT_246_Y,
   HNT_192, HNT_193, HNT_194, HNT_195,
-  HNT_216, HNT_217, HNT_218, HNT_219,
+  HNT_216, HNT_217, HNT_218, HNT_219, HNT_220,
   HNT_223_Y,
   HNT_167, HNT_059_R, HNT_060_R, HNT_103_R, HNT_104_R,
   HNT_067_R, HNT_069_R, HNT_107_R, HNT_112_R,

@@ -1097,6 +1097,10 @@ def PEN_113_R : CardDef :=
     targets := [{ kind := .livingCard }]
     body := .ifThen (.controlledCardsGe sigil 1) (damage 6) (damage 4) }) with status := .full }
 
+/-- Burnished Bunkerplate offers to defend with an action card from arsenal. -/
+def PEN_316 : CardDef :=
+  { WTR.defendWithHeldCardEquipment PEN_316_meta .arsenal { types := [.action] } with status := .full }
+
 /-- Unyielding Grip gains defense while its controller's hand is empty. -/
 def PEN_317 : CardDef :=
   { WTR.draftCard PEN_317_meta [
@@ -1267,7 +1271,7 @@ def penCards : List CardDef :=
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
   PEN_003, PEN_030, PEN_064_R, PEN_109, PEN_156_Y, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
-  PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_317,
+  PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_316, PEN_317,
   PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,

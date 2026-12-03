@@ -322,6 +322,10 @@ def MPW_067_Y : CardDef :=
     body := .seqL [.prim (.destroy .self_), .prim (.draw .controller (.const 1))] }]
   { planned with front := { planned.front with playRequirement := some .attackedWithWeaponThisTurn }, status := .full }
 
+/-- Clip Flexor offers to defend with an attack reaction card from hand. -/
+def MPW_138 : CardDef :=
+  { WTR.defendWithHeldCardEquipment MPW_138_meta .hand { types := [.attackReaction] } with status := .full }
+
 /-- Vigilant Dodgers trades itself for one point of prevention after either player attacked with a weapon. -/
 def MPW_139 : CardDef :=
   { WTR.draftCard MPW_139_meta [.activated .instant false {} [{ cost := .destroySelf }]
@@ -550,7 +554,7 @@ def overrides : List CardDef := [
   MPW_071_B,
   MPW_106_R, MPW_107_Y, MPW_108_B,
   MPW_086_R, MPW_087_Y, MPW_088_B,
-  MPW_067_Y, MPW_139,
+  MPW_067_Y, MPW_138, MPW_139,
     MPW_017, MPW_032_R, MPW_048_R, MPW_050_B, MPW_064_Y,
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,

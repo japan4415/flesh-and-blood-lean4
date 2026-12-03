@@ -540,6 +540,7 @@ import FabTest.PairedLivingTargets
 import FabTest.OmensOfArcana
 import FabTest.GlyphOverlay
 import FabTest.StrongestSurvive
+import FabTest.EquipmentJoinsDefense
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments
