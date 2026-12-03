@@ -134,6 +134,10 @@ def Object.counterCount (o : Object) : CounterKind → Nat :=
 def Object.addCounterVal (o : Object) (k : CounterKind) (delta : Nat) : Object :=
   match k with
   | .minusOneDefense => { o with minusDefenseCounters := o.minusDefenseCounters + delta }
+  | .plusOneDefense =>
+    let count := o.counterCount .plusOneDefense
+    let rest := o.extraCounters.filter (·.1 != "plus-one-defense")
+    { o with extraCounters := ("plus-one-defense", count + delta) :: rest }
   | .plusOnePower => { o with plusPowerCounters := o.plusPowerCounters + delta }
   | .energy =>
     let cur := o.counterCount .energy
@@ -155,6 +159,7 @@ def Object.addCounterVal (o : Object) (k : CounterKind) (delta : Nat) : Object :
 /-- Remove all counters of kind `k` from object `o`. -/
 def Object.clearCounterVal (o : Object) : CounterKind → Object
   | .minusOneDefense => { o with minusDefenseCounters := 0 }
+  | .plusOneDefense => { o with extraCounters := o.extraCounters.filter (·.1 != "plus-one-defense") }
   | .plusOnePower => { o with plusPowerCounters := 0 }
   | .energy => { o with extraCounters := o.extraCounters.filter (·.1 != "energy") }
   | .steam => { o with extraCounters := o.extraCounters.filter (·.1 != "steam") }

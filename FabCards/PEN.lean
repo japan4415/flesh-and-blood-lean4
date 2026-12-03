@@ -919,9 +919,29 @@ def PEN_154 : CardDef :=
       .prim (.recoverGraveyardCard { subtypes := [.ally] } false none),
       .prim (.discardChoice .controller .any (.const 1)) ] }] with status := .full }
 
+/-- Rippling Wave may return a blue attack action card still defending on any open link. -/
+def PEN_265 : CardDef :=
+  { WTR.draftCard PEN_265_meta [
+    .activated .instant false { chi := 3 } [{ cost := .turnSelfFaceUp }] none false {
+      body := .prim (.returnDefendingCardToHand { CardFilter.attackAction with color := some .blue } true) } ]
+    with status := .full }
+
+/-- Kimono of Layered Lessons gains a defense counter when its paid ability resolves. -/
+def PEN_266 : CardDef :=
+  { WTR.draftCard PEN_266_meta [
+    .activated .instant false { chi := 3 } [{ cost := .turnSelfFaceUp }] none false {
+      body := .prim (.addCounter .self_ .plusOneDefense (.const 1)) },
+    .triggered .onStartOfTurn false none none { body := .prim (.destroy .self_) } ] with status := .full }
+
+/-- Recede to Mistform turns the selected Cloaked equipment face down after paying X. -/
+def PEN_268_B : CardDef :=
+  { WTR.draftCard PEN_268_B_meta [] (some {
+    body := .prim (.concealCloakedEquipment .xValue) }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_265, PEN_266, PEN_268_B,
   PEN_094, PEN_152, PEN_154,
   PEN_162_R, PEN_163_Y, PEN_164_B,
   PEN_100_R, PEN_101_Y, PEN_102_B, PEN_103_R, PEN_104_Y, PEN_105_B, PEN_241_R,

@@ -2572,6 +2572,7 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     let scope := match choice.scope with
       | .banished .defendingHero => PublicConcealScope.banished (.seated p)
       | .graveyard (some .defendingHero) => .graveyard (some (.seated p))
+      | .equippedCloaked .defendingHero => .equippedCloaked (.seated p)
       | other => other
     .prim (.concealPublicCards (.choose { choice with scope } selected))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)

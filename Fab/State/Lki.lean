@@ -51,6 +51,7 @@ deriving DecidableEq, Repr
 /-- Read a counter count from the fields shared by a live object and its snapshot. -/
 def readCounterCount (minusDef plusPow : Nat) (extra : List (String × Nat)) : CounterKind → Nat
   | .minusOneDefense => minusDef
+  | .plusOneDefense => (extra.find? (·.1 == "plus-one-defense")).map (·.2) |>.getD 0
   | .plusOnePower => plusPow
   | .energy => (extra.find? (·.1 == "energy")).map (·.2) |>.getD 0
   | .steam => (extra.find? (·.1 == "steam")).map (·.2) |>.getD 0

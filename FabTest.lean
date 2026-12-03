@@ -307,6 +307,7 @@ import FabTest.PenBanishAndDiscard
 import FabTest.RosettaPaidCardHistory
 import FabTest.GraveyardConcealment
 import FabTest.CombinedEquipmentCosts
+import FabTest.PenCloakCounters
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
