@@ -23,6 +23,8 @@ inductive Event where
   | destroyed (source : ObjId)
   /-- A public permanent changed controller without leaving the arena (CR 8.5.35). -/
   | changedControl (id : ObjId) (previous next : PlayerId)
+  /-- An equipment card has changed its equipped zone while remaining on the combat chain. -/
+  | equippedOnChain (id : ObjId) (player : PlayerId)
   /-- An effect produced a new card in the specified destination (CR 8.5.40). -/
   | cardCreated (creator owner : PlayerId) (object : ObjId) (card : CardId) (zone : Zone)
   /-- Player `player` drew object `obj` from deck to hand (CR 4.1.6, 4.4.3f). -/
