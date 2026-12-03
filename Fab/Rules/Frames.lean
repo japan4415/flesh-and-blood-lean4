@@ -1455,6 +1455,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
     let granted ← bindLivingCardTarget target hero yes
     let otherwise ← bindLivingCardTarget target hero no
     return .may granted otherwise
+  | .mayTapPermanent filter reward =>
+    (bindLivingCardTarget target hero reward).map (.mayTapPermanent filter)
   | .seq effects => (bindLivingCardTargetList target hero effects).map .seq
   | .bindNumber slot value body => (bindLivingCardTarget target hero body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))

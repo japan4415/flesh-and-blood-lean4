@@ -10090,8 +10090,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     let select := if offered.isEmpty then [] else [.chooseModal ctrl src fromArsenal env (.nop :: offered) (some chooser)]
     ({ s with pending := select ++ (continuation :: rest) }, [])
   | .mayTapPermanent filter reward :: more =>
-    let candidates := (permanentDestructionChoices s ctrl filter).filter fun id =>
-      (s.obj? id).any (!·.tapped)
+    let hero := if filter.types.contains .hero then
+        (s.heroTargetObject? ctrl).filter (fun id => (s.objectFace? id).any (cardFaceMatches filter))
+      else none
+    let eligible := hero.toList ++ permanentDestructionChoices s ctrl filter
+    let candidates := eligible.filter fun id => (s.obj? id).any (!·.tapped)
     let options := candidates.map fun id => Effect.seqL [
       .prim (.tapHeroOrPermanent (.seated ctrl) filter (some id)), reward ]
     let continuation := Frame.run ctrl src fromArsenal env more
