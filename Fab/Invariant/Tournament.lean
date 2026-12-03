@@ -688,7 +688,6 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
     paid.turn = s.turn ∧ paid.tournament = s.tournament ∧ paid.result = s.result := by
   unfold payActivationSourceCosts at h
   split at h
-  · exact payActivationCostsAfterArsenal_ttr h
   · split at h
     · cases h
     · obtain ⟨⟨_, _⟩, hm, h⟩ := Option.bind_eq_some_iff.mp h
@@ -697,6 +696,7 @@ private theorem payActivationSourceCosts_turn_tournament_result {s paid : GameSt
       have moved := moveObj_turn_tournament_result hm
       have after := payActivationCostsAfterArsenal_ttr hs
       exact ⟨after.1.trans moved.1, after.2.1.trans moved.2.1, after.2.2.trans moved.2.2⟩
+  · exact payActivationCostsAfterArsenal_ttr h
 
 private theorem payActivationTaps_turn_tournament_result (taps : List (PlayerId × ObjId × Bool))
     {s paid : GameState} {events : List Event}
