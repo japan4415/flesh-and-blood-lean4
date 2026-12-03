@@ -81,6 +81,8 @@ deriving DecidableEq, Repr
 inductive CounterKind where
   /-- `-1{d}` defense counter (Battleworn, Temper, Guardwell, Buckling Blow). -/
   | minusOneDefense
+  /-- A counter adding one defense to its object. -/
+  | plusOneDefense
   /-- `+1{p}` power counter (Dawnblade). -/
   | plusOnePower
   /-- Energy counter (Fyendal's Spring Tunic). -/

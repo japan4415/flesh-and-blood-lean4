@@ -2766,6 +2766,13 @@ def publicConcealCandidates (s : GameState) (ctrl : PlayerId) (choice : PublicCo
     let owners := player.map (fun ref => [evalPlayerRef s ctrl ref]) |>.getD (allPlayers s.playerCount)
     (owners.flatMap s.faceUpGraveyardContents).filter fun id =>
       (s.objectFace? id).any (cardFaceMatches choice.filter)
+  | .equippedCloaked player =>
+    let holder := evalPlayerRef s ctrl player
+    (s.equippedCardIds holder).filter fun id =>
+      (s.obj? id).any (!·.faceDown) &&
+      (s.characteristics id).any (fun chars =>
+        chars.controller == holder && chars.types.contains .equipment && chars.keywords.contains .cloaked) &&
+      (s.objectFace? id).any (cardFaceMatches choice.filter)
 
 /-- Read the eligible, distinct choices in their declared order. -/
 def selectedPublicConceal (s : GameState) (ctrl : PlayerId) (choice : PublicConcealChoice)
@@ -4319,6 +4326,11 @@ def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : 
         | _ => (s, [], [])
   | _, _ => (s, [], [])
 
+/-- The relevant links when a return effect may choose a defending card. -/
+def defendingReturnLinks (s : GameState) (includePriorLinks : Bool) : List ChainLink :=
+  if includePriorLinks then (s.combat.map (·.links)).getD []
+  else (s.combat.bind CombatChain.activeLink?).toList
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -5556,6 +5568,10 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     else
       let (s1, es) := discardManyObjs s target (matching.take cnt)
       (s1, es, [])
+  | .concealCloakedEquipment count =>
+    let limit := clampNonNeg (evalNumExpr s ctrl env count (some src))
+    let choice : PublicConcealChoice := { scope := .equippedCloaked .controller, limit }
+    (s, [], [publicConcealFrame s ctrl src env choice []])
   | .concealPublicCards (.choose choice selected) =>
     (s, [], [publicConcealFrame s ctrl src env choice selected])
   | .banishedCardEffect (.grant filter bonus chosen) =>
@@ -5806,15 +5822,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [.chanceShuffle hand, .run ctrl src false [] [.prim (.intimidateHandFront target)]])
     else intimidateHandFront s ctrl target
   | .intimidateHandFront target => intimidateHandFront s ctrl target
-  | .returnDefendingCardToHand f =>
-    let choices := ((s.combat.bind CombatChain.activeLink?).map (·.defending)).getD []
+  | .returnDefendingCardToHand f includePriorLinks =>
+    let choices := ((defendingReturnLinks s includePriorLinks).flatMap (·.defending)).eraseDups
     let choices := choices.filter fun id =>
       s.locate id == some .combatChain && (s.objectFace? id).any (cardFaceMatches f)
     if choices.isEmpty then (s, [], [])
     else (s, [], [.chooseModal ctrl src false env
-      (.nop :: choices.map (fun id => .prim (.returnChosenDefendingCard id)))])
-  | .returnChosenDefendingCard id =>
-    match s.combat.bind CombatChain.activeLink? with
+      (.nop :: choices.map (fun id => .prim (.returnChosenDefendingCard id includePriorLinks)))])
+  | .returnChosenDefendingCard id includePriorLinks =>
+    match (defendingReturnLinks s includePriorLinks).find? (·.defending.contains id) with
     | none => (s, [], [])
     | some link =>
       if link.defending.contains id && s.locate id == some .combatChain then
@@ -5825,8 +5841,9 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           match moveObj s id (.player o.owner .hand) .top false with
           | none => (s, [], [])
           | some (s1, id') =>
-            let cc' := s1.combat.map fun cc => cc.updateActiveLink fun l =>
-              l.removeDefender id isAction
+            let cc' := s1.combat.map fun cc =>
+              { cc with links := cc.links.map fun entry =>
+                if entry.linkId == link.linkId then entry.removeDefender id isAction else entry }
             ({ s1 with combat := cc' }, [.moved id id' .combatChain (.player o.owner .hand)], [])
       else (s, [], [])
   | .searchDeck pref f maxCount dstRef reveal playable shuffleAfter exactCost maxCost =>
@@ -7436,6 +7453,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
       have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
       exact ⟨hw, ho, hperm, hc, hr⟩
+  | concealCloakedEquipment _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | concealPublicCards instruction =>
     cases instruction with
     | choose _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -7498,12 +7516,12 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact intimidateHandFront_inv ctrl (evalPlayerRef s ctrl pref) hwf hok
   | intimidateHandFront target => exact intimidateHandFront_inv ctrl target hwf hok
-  | returnDefendingCardToHand f =>
+  | returnDefendingCardToHand f includePriorLinks =>
     unfold execPrim; dsimp only
     split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | returnChosenDefendingCard id =>
+  | returnChosenDefendingCard id includePriorLinks =>
     unfold execPrim; dsimp only
-    cases s.combat.bind CombatChain.activeLink? with
+    cases (defendingReturnLinks s includePriorLinks).find? (·.defending.contains id) with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some link =>
       dsimp only
@@ -8524,6 +8542,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | concealAll pref =>
       obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
       exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+  | concealCloakedEquipment _ => exact ⟨rfl, rfl, id⟩
   | concealPublicCards instruction =>
     cases instruction with
     | choose _ _ => exact ⟨rfl, rfl, id⟩
@@ -8592,12 +8611,12 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · exact intimidateHandFront_ttr s ctrl (evalPlayerRef s ctrl pref)
   | intimidateHandFront target => exact intimidateHandFront_ttr s ctrl target
-  | returnDefendingCardToHand f =>
+  | returnDefendingCardToHand f includePriorLinks =>
     unfold execPrim; dsimp only
     split <;> exact ⟨rfl, rfl, id⟩
-  | returnChosenDefendingCard did =>
+  | returnChosenDefendingCard did includePriorLinks =>
     unfold execPrim; dsimp only
-    cases s.combat.bind CombatChain.activeLink? with
+    cases (defendingReturnLinks s includePriorLinks).find? (·.defending.contains did) with
     | none => exact ⟨rfl, rfl, id⟩
     | some link =>
       dsimp only

@@ -842,13 +842,13 @@ def applyStage (oid : ObjId) (effs : List ContinuousEffect) (st : EffectStage)
     let (c', n) := applyBucket oid acc bucket
     (c', steps + n)) (c, 0)
 
-/-- Apply object counters (`+1{p}` and `-1{d}`) at the end of Stage 8 (CR 6.3.2h, 8.3). -/
+/-- Apply object power and defense counters at the end of Stage 8 (CR 6.3.2h, 8.3). -/
 def applyCounters (o : Object) (c : DerivedChars) : DerivedChars :=
   { c with
     power :=
       if c.powerLocked || c.powerGainForbidden then c.power
       else c.power.map (· + Int.ofNat o.plusPowerCounters)
-    defense := c.defense.map (· - Int.ofNat o.minusDefenseCounters) }
+    defense := c.defense.map (· + Int.ofNat (o.counterCount .plusOneDefense) - Int.ofNat o.minusDefenseCounters) }
 
 /-- Full 8-stage continuous-effect evaluator returning `(derivedChars, totalSteps)`
 (CR 6.3.2, 6.3.3). -/

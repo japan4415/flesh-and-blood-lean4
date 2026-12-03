@@ -182,8 +182,10 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     let validScope := match choice.scope with
       | .banished player => player.wfBool numSlots
       | .graveyard player => player.all (·.wfBool numSlots)
+      | .equippedCloaked player => player.wfBool numSlots
     validScope && decide (0 < choice.limit) && selected.isEmpty
   | .concealPublicCards (.finish _ _) => false
+  | .concealCloakedEquipment count => count.wfBool numSlots env hasX
   | .recoverBanished _ _ _ => true
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
@@ -258,7 +260,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .moveChosenHeldCards _ _ => false
   | .putRandomHandCardsOnBottom player count sampled =>
     player.wfBool numSlots && decide (count > 0) && !sampled
-  | .returnDefendingCardToHand _ | .returnChosenDefendingCard _ => true
+  | .returnDefendingCardToHand _ _ | .returnChosenDefendingCard _ _ => true
   | .searchDeck p _ _ _ _ _ _ price maximum =>
     p.wfBool numSlots && price.all (·.wfBool numSlots env hasX) && maximum.all (·.wfBool numSlots env hasX)
   | .putHandArsenal p _ _ _ | .putRequiredHandArsenal p _ _ _ | .returnArsenalToHand p => p.wfBool numSlots

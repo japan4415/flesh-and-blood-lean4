@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,024 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,021 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -836,8 +836,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_240` | PEN240 | Voltic Vanguard | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
-| `PEN_265` | PEN265 | Rippling Wave | `todo` |
-| `PEN_266` | PEN266 | Kimono of Layered Lessons | `todo` |
 | `PEN_275` | PEN275 | Havoc Wrap | `todo` |
 | `PEN_276` | PEN276 | Topsy Turvy | `todo` |
 | `PEN_287` | PEN287 | Glory Plate | `todo` |
@@ -927,7 +925,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_263_B` | PEN263 | Wax and Wane | `todo` |
 | `PEN_264_B` | PEN264 | Shapeless Form | `todo` |
 | `PEN_267_B` | PEN267 | Whispering Mist | `todo` |
-| `PEN_268_B` | PEN268 | Recede to Mistform | `todo` |
 | `PEN_278_B` | PEN278 | Descend into Madness | `todo` |
 | `PEN_279_R` | PEN279 | Concoct Disorder | `todo` |
 | `PEN_280_Y` | PEN280 | Concoct Disorder | `todo` |

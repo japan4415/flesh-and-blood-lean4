@@ -626,6 +626,8 @@ inductive PublicConcealScope where
   | banished (player : PlayerRef)
   /-- Face-up cards in this graveyard, or in any graveyard when no player is specified. -/
   | graveyard (player : Option PlayerRef)
+  /-- Face-up equipment with Cloaked equipped by this player. -/
+  | equippedCloaked (player : PlayerRef)
 deriving DecidableEq, Repr
 
 /-- Instructions for turning a selection of public cards face down together. -/
@@ -1033,6 +1035,8 @@ inductive Prim where
   | concealSourceInGraveyard
   /-- Select one or more public cards to turn face down. -/
   | concealPublicCards (instruction : PublicConcealment)
+  /-- Choose and turn this many equipped Cloaked cards face down. -/
+  | concealCloakedEquipment (count : NumExpr)
   /-- Choose a card in the player's banished zone and return it to its owner's graveyard. -/
   | recoverBanished (player : PlayerRef) (optional : Bool) (reward : BanishedRecoveryReward := .none)
   /-- Resolve the declared return and check the revealed card for a Zombie reward. -/
@@ -1123,9 +1127,9 @@ inductive Prim where
   | cycleArsenal (p : PlayerRef) (subtype : Subtype) (keyword : KeywordInst)
       (selected : Option ObjId := none)
   /-- Choose a matching defending card on the active link to return to its owner's hand (Rout). -/
-  | returnDefendingCardToHand (f : CardFilter)
+  | returnDefendingCardToHand (f : CardFilter) (includePriorLinks : Bool := false)
   /-- Return the defending card picked during resolution. -/
-  | returnChosenDefendingCard (id : ObjId)
+  | returnChosenDefendingCard (id : ObjId) (includePriorLinks : Bool := false)
   /-- Search `p`'s deck for up to `maxCount` cards matching `f`, move to `dst`, optionally reveal,
   and normally shuffle; optionally allow playing the banished card for `playableDuration`. -/
   | searchDeck (p : PlayerRef) (f : CardFilter) (maxCount : Option Nat) (dst : ZoneRef)
