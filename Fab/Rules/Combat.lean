@@ -409,12 +409,20 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
       let abilities := (activeAttackPrintedAbilities s source ++ link.grantedAbilities).map (·, true)
       let allForbidden := attackPowerGainForbidden s link
       let ownOrReactionForbidden := attackOwnOrReactionPowerForbidden s link
+      let qualifies (keyword : KeywordInst) :=
+        (keyword == .goAgain && powerGrantsGoAgain) || linkHasKeywordBeforePowerComparison s link keyword
+      let live := s.activeEffects.foldl (fun total effect =>
+        match effect.target, effect.op with
+        | .liveAttacks filter only, .addPowerWithKeyword keyword amount =>
+          if liveAttackEffectApplies s link effect filter only && qualifies keyword then
+            total + permittedPowerDelta (allForbidden || (ownOrReactionForbidden && effect.isOwnOrReaction source)) amount
+          else total
+        | _, _ => total) 0
       (abilities ++ link.grantedPowerAbilities).foldl (fun total (ability, ownOrReaction) =>
         let adjust := permittedPowerDelta (allForbidden || (ownOrReactionForbidden && ownOrReaction))
         match ability with
         | .static_ none .self_ (.addPowerWithKeyword keyword amount) =>
-          if (keyword == .goAgain && powerGrantsGoAgain) || linkHasKeywordBeforePowerComparison s link keyword
-          then total + adjust amount else total
+          if qualifies keyword then total + adjust amount else total
         | .static_ (some (.zoneEmpty .defendingHero .hand)) .self_ (.addPower (.const amount)) =>
           if link.targetsHero && (s.zone (.player link.defender .hand)).isEmpty then total + adjust amount else total
         | .static_ (some (.pitchedForCurrentPlay filter)) .self_ (.addPower (.const amount)) =>
@@ -438,7 +446,7 @@ def linkConditionalPowerBonuses (s : GameState) (link : ChainLink) (powerGrantsG
           let qualifies := (s.combat.bind (·.prevLinkOf? source)).any fun prev =>
             (s.linkAttackNames prev).any ([first, second].contains ·)
           if qualifies then total + adjust (evalNumExpr s link.attacker [] amount (some source)) else total
-        | _ => total) 0
+        | _ => total) live
 
 /-- Power granted by an arena ability while base power is below the number of matching links. -/
 def linkPowerBelowChainCount (s : GameState) (link : ChainLink) : Int :=

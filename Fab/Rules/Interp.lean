@@ -9771,6 +9771,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .addPowerWithKeyword keyword amount =>
         match scope with
         | .nextAttacks _ _ => some (.grantAttackAbility (.static_ none .self_ (.addPowerWithKeyword keyword amount)))
+        | .liveAttacks _ _ => some (.addPowerWithKeyword keyword amount)
         | _ => none
       | .addDefense d | .addDefenseOnNextDefend d => some (.addDefense (evalNumExpr s ctrl env d (some src)))
       | .setBaseDefense value => some (.setBaseDefense value)
@@ -9925,6 +9926,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .attackOrdinal ordinal, .addPower _ => .attackSubtypeOrdinal ordinal []
         | .attackSubtypeOrdinal ordinal subtypes, .addPower _ => .attackSubtypeOrdinal ordinal subtypes
         | .liveAttacks filter only, .addPower _
+        | .liveAttacks filter only, .addPowerWithKeyword _ _
         | .liveAttacks filter only, .grantKeyword _ => .liveAttacks filter only
         | .allFaceUpArsenalAttacks filter, .grantKeyword _ => .allFaceUpArsenalAttacks filter
         | .self_, .addPower _ | .obj .self_, .addPower _ =>

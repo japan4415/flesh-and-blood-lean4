@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **763 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **761 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -706,13 +706,11 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_229_B` | PEN229 | Channel Iceloch Glaze | `todo` |
 | `PEN_230_B` | PEN230 | Channel Galcia's Cradle | `todo` |
 | `PEN_238_R` | PEN238 | Strike Twice | `todo` |
-| `PEN_242_Y` | PEN242 | Ion Charged | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_250_R` | PEN250 | Enflame the Firebrand | `todo` |
 | `PEN_251_R` | PEN251 | Smoldering Steel | `todo` |
 | `PEN_263_B` | PEN263 | Wax and Wane | `todo` |
 | `PEN_264_B` | PEN264 | Shapeless Form | `todo` |
-| `PEN_267_B` | PEN267 | Whispering Mist | `todo` |
 | `PEN_278_B` | PEN278 | Descend into Madness | `todo` |
 | `PEN_279_R` | PEN279 | Concoct Disorder | `todo` |
 | `PEN_280_Y` | PEN280 | Concoct Disorder | `todo` |

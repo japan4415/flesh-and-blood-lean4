@@ -240,6 +240,7 @@ def cardFaceMatches (f : CardFilter) (face : CardFace) : Bool :=
       match face.power with
       | some p => p ≤ hi
       | none => false) &&
+  (!face.color.any f.excludeColors.contains) &&
   (match f.color with
     | none => true
     | some col => face.color == some col)

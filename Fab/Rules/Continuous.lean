@@ -199,6 +199,8 @@ inductive EffectOp where
   | addPowerAgainstHeroTalent (talent : Talent) (power : Int)
   /-- Live power adjustment for attacks targeting a marked hero. -/
   | addPowerAgainstMarkedHero (power : Int)
+  /-- A qualifying attack gains power as long as it has the specified keyword. -/
+  | addPowerWithKeyword (keyword : KeywordInst) (power : Int)
   /-- Stage 6: lose all abilities and keywords (CR 6.3.2f). -/
   | loseAllAbilities
   /-- Player restriction checked when a draw would occur (CR 8.5.6). -/
@@ -356,7 +358,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .setBasePower _ | .scaleBasePower _ _ | .halveBasePowerRoundedUp
   | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .stage7BaseNumeric
   | .lockPower | .cantGainAttackActionPower | .cantGainOwnOrReactionPower
-  | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _
+  | .mulPower _ | .divPower _ | .addPower _ | .subPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .subDefense _ | .addCostRes _ | .subCostRes _ | .addCostPerRunechant _
   | .addIntellect _ | .addPowerIfFewerDefenders _ _ => .stage8ModNumeric
 
@@ -377,7 +379,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .setBasePower _ | .setBaseDefense _ | .setBaseCostRes _ | .setBaseIntellect _ => .set
   | .scaleBasePower _ _ | .halveBasePowerRoundedUp | .mulPower _ | .divPower _ => .mulDiv
   | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
-  | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _
+  | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
   | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
@@ -394,7 +396,7 @@ def insertUnique {α : Type} [BEq α] (x : α) (xs : List α) : List α :=
 def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   match op with
   | .restrictCardName _ _ | .chosenCardName _ | .discountPlayAttackingInfectedHero _ _
-  | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ => c
+  | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .addPowerWithKeyword _ _ => c
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest => c
   | .copyFace face =>
     { c with
