@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **622 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **616 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -622,13 +622,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_059_R` | OMN059 | Mercurial Skies | `todo` |
 | `OMN_060_Y` | OMN060 | Mercurial Skies | `todo` |
 | `OMN_061_B` | OMN061 | Mercurial Skies | `todo` |
-| `OMN_099_Y` | OMN099 | Echoflash | `todo` |
-| `OMN_124_R` | OMN124 | Tap Lessons Past | `todo` |
-| `OMN_125_Y` | OMN125 | Tap Lessons Past | `todo` |
-| `OMN_126_B` | OMN126 | Tap Lessons Past | `todo` |
-| `OMN_134_R` | OMN134 | Aethersling | `todo` |
 | `OMN_135_R` | OMN135 | Nucleus Aetherbolt | `todo` |
-| `OMN_136_R` | OMN136 | Turn to Mindfire | `todo` |
 | `OMN_145_R` | OMN145 | Astral Strike | `todo` |
 | `OMN_146_R` | OMN146 | Flowstate Embodiment | `todo` |
 | `OMN_193_R` | OMN193 | Chromatic Refinement | `todo` |

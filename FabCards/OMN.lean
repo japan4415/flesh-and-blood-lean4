@@ -896,14 +896,17 @@ def OMN_066_Y : CardDef := { pathOfSameEnds OMN_066_Y_meta with status := .full 
 /-- Path of Same Ends, blue. -/
 def OMN_067_B : CardDef := { pathOfSameEnds OMN_067_B_meta with status := .full }
 
-/-- Enion Surge offers to tap the caster's hero for a Lightning Flow if damage was dealt. -/
-def enionSurge (base : CardDef) (damage : Nat) : CardDef :=
+/-- A wizard spell offers to tap its hero for a reward after dealing positive arcane damage. -/
+def arcaneThenTapHero (base : CardDef) (damage : Nat) (reward : Effect) : CardDef :=
   WTR.draftCard base [] (some {
     targets := [{ kind := .livingCard }]
     body := .seqL [
       .prim (.dealDamageToLiving .arcane (.slot 0) (.const damage)),
-      .ifThen .sourceDealtArcaneDamage
-        (.mayTapPermanent { types := [.hero] } (.prim (.createToken .controller OMN_203.id 1))) .nop ] })
+      .ifThen .sourceDealtArcaneDamage (.mayTapPermanent { types := [.hero] } reward) .nop ] })
+
+/-- Enion Surge offers to tap the caster's hero for a Lightning Flow if damage was dealt. -/
+def enionSurge (base : CardDef) (damage : Nat) : CardDef :=
+  arcaneThenTapHero base damage (.prim (.createToken .controller OMN_203.id 1))
 
 /-- Enion Surge, red. -/
 def OMN_112_R : CardDef := { enionSurge OMN_112_R_meta 3 with status := .full }
@@ -988,10 +991,37 @@ def OMN_250 : CardDef := { WTR.draftCard OMN_250_meta [
     body := .prim (.untapPermanents .controller { nameIn := ["Aphrodias"] } 1 false) } ]
   with status := .full }
 
+/-- Tap Lessons Past can recover an instant to the bottom of the deck after damage. -/
+def tapLessonsPast (base : CardDef) (amount : Nat) : CardDef :=
+  arcaneThenTapHero base amount (.prim (.putGraveyardCardOnDeck .controller { types := [.instant] } true false))
+
+/-- Tap Lessons Past, red. -/
+def OMN_124_R : CardDef := { tapLessonsPast OMN_124_R_meta 4 with status := .full }
+/-- Tap Lessons Past, yellow. -/
+def OMN_125_Y : CardDef := { tapLessonsPast OMN_125_Y_meta 3 with status := .full }
+/-- Tap Lessons Past, blue. -/
+def OMN_126_B : CardDef := { tapLessonsPast OMN_126_B_meta 2 with status := .full }
+
+/-- Aethersling can get Go Again after it deals damage. -/
+def OMN_134_R : CardDef := { arcaneThenTapHero OMN_134_R_meta 4
+  (.grant .self_ (.grantKeyword .goAgain) .thisTurn) with status := .full }
+
+/-- Turn to Mindfire can create a Ponder once it deals damage. -/
+def OMN_136_R : CardDef := { arcaneThenTapHero OMN_136_R_meta 5
+  (.prim (.createToken .controller DYN.DYN_244.id 1)) with status := .full }
+
+/-- Echoflash is the source of the played spell; its controller's hero is the source of the graveyard trigger. -/
+def OMN_099_Y : CardDef := { WTR.draftCard OMN_099_Y_meta [
+  .triggered .onEnterGraveyard false none none {
+    targets := [{ kind := .hero }]
+    body := .prim (.arcaneDamageToMany (.fromHero (.ownerOfSlot 0) 1)) } ] (some {
+    targets := [{ kind := .hero }]
+    body := .prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1)) }) with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_149_R, OMN_243_R, OMN_250,
+  OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_136_R, OMN_149_R, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

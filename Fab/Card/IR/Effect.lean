@@ -1155,8 +1155,10 @@ inductive ArcaneDamageFirst where
   | ally (id : ObjId)
 deriving DecidableEq, Repr
 
-/-- Arcane damage to multiple living recipients, with life changes committed together. -/
+/-- Arcane damage to declared recipients, including events with the controller's hero as source. -/
 inductive ArcaneDamageInstruction where
+  /-- The controller's hero deals the amount to the declared hero. -/
+  | fromHero (target : PlayerRef) (amount : Nat)
   /-- Deal the amount to each declared hero. -/
   | pair (first second : PlayerRef) (amount : Nat)
   /-- Deal the amount to every opposing hero, optionally including the controller. -/
@@ -2484,6 +2486,8 @@ where
     if index == slot then some (.createTokenAmount (.seated hero) token amount) else none
   | .chooseTokenToCreate (.ownerOfSlot index) tokens =>
     if index == slot then some (.chooseTokenToCreate (.seated hero) tokens) else none
+  | .arcaneDamageToMany (.fromHero (.ownerOfSlot index) amount) =>
+    if index == slot then some (.arcaneDamageToMany (.fromHero (.seated hero) amount)) else none
   | .dealDamage kind (.ownerOfSlot index) amount =>
     if index != slot then none else
     let amount := match amount with

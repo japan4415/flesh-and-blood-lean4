@@ -1566,6 +1566,10 @@ def bindLivingCardTarget (target : Option ObjId) (hero : Option PlayerId) : Effe
   | .prim (.removeCounter .self_ kind amount) => some (.prim (.removeCounter .self_ kind amount))
   | .prim (.banishCardToPlay .self_ duration rebanish) =>
     some (.prim (.banishCardToPlay .self_ duration rebanish))
+  | .prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline) =>
+    some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline))
+  | .grant .self_ (.grantKeyword keyword) duration =>
+    some (.grant .self_ (.grantKeyword keyword) duration)
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
