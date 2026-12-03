@@ -558,7 +558,7 @@ def matchesAttackOnChainOrQueue (s : GameState) (id : ObjId) (filter : CardFilte
   (inCombat || inQueue) && (filter == .any || match face, s.characteristics id with
   | some face, some live =>
     let matching := cardFaceMatches { filter with keywords := [] } { face with
-      name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
       cost := live.baseCost, power := live.power, defense := live.defense }
     let keywords := live.keywords ++ ((link.map (·.grantedKeywords)).getD [])
     matching && filter.keywords.all keywords.contains && (!filter.requiresContract || !live.abilitiesLost)
@@ -927,7 +927,7 @@ def nextWeaponAttackResourceCost (s : GameState) (p : PlayerId) (weapon : ObjId)
     let printed ← s.objectFace? weapon
     let live ← s.characteristics weapon
     return { printed with
-      name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+      name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
       keywords := live.keywords, power := live.power }
   let staticModifier := (face.map (installedWeaponAttackCostModifier s p)).getD 0
   let sourceModifier := ((s.characteristics weapon).map fun chars =>
@@ -1007,7 +1007,7 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
     | .static_ none .self_ (.modifyPlayCostPerCounter filter kind delta) =>
       total + delta * Int.ofNat (controlledMatchingCounterTotal s p filter kind)
     | .static_ (some (.prevChainLinkNamed name)) .self_ (.modifyCost delta) =>
-      if (s.combat.bind CombatChain.activeLink?).any (fun prior => prior.attackLki.name == name) then
+      if (s.combat.bind CombatChain.activeLink?).any (fun prior => (s.linkAttackNames prior).contains name) then
         total + delta else total
     | .static_ (some .attackingMarkedHero) .self_ (.modifyCost delta) =>
       if (s.combat.bind CombatChain.activeLink?).any (fun link =>
@@ -1143,7 +1143,7 @@ def graveyardTargetChoices (s : GameState) (p : PlayerId) (filter : CardFilter) 
 def playCostCondition (s : GameState) (p : PlayerId) (source : ObjId) (fromArsenal : Bool) :
     Condition → Bool
   | .prevChainLinkNamed name =>
-    (s.combat.bind CombatChain.activeLink?).any (fun link => link.attackLki.name == name)
+    (s.combat.bind CombatChain.activeLink?).any (fun link => (s.linkAttackNames link).contains name)
   | condition => evalCondition s p source fromArsenal condition
 
 /-- Resource-equivalent assets available from pitching are private to the payer (CR 1.14.3). -/
@@ -2016,7 +2016,7 @@ def destroyedArenaCard? (before : GameState) (event : Event) : Option (PlayerId 
   let face ← before.objectFace? destroyed
   if object.faceDown || !(before.locate destroyed).any Zone.isArena then none else
   some (live.controller, { face with
-    name := live.name, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
+    name := live.name, splitNames := live.names, supertypes := live.supertypes, types := live.types, subtypes := live.subtypes
     keywords := live.keywords, color := live.color, power := live.power, defense := live.defense, cost := live.baseCost })
 
 /-- Keep destruction history even when no ability was functioning when a card was destroyed. -/
@@ -2071,6 +2071,7 @@ def allyDeathTriggers (before after : GameState) : List (PendingTrigger × Bool)
         let owner := chars.controller
         let face := { base with
           name := chars.name
+          splitNames := chars.names
           supertypes := chars.supertypes
           types := chars.types
           subtypes := chars.subtypes
@@ -3126,7 +3127,7 @@ def delayedAttackHitTriggers (s : GameState) (link : ChainLink) :
     let face := match source.bind s.characteristics with
       | none => card
       | some chars => { card with
-          name := chars.name, supertypes := chars.supertypes, types := chars.types,
+          name := chars.name, splitNames := chars.names, supertypes := chars.supertypes, types := chars.types,
           subtypes := chars.subtypes, keywords := chars.keywords, power := chars.power }
     cardFaceMatches filter face
   s.delayedTriggers.foldr (fun trigger (fired, pending) =>
@@ -3874,7 +3875,8 @@ def bindNextPlayedCardCharacteristics (s : GameState) (p : PlayerId) (layer : Ob
       if effect.controller == p && played.any (cardFaceMatches filter) then
         { effect with target := .playTrackedCard layer, op := .addSupertype tag }
       else effect
-    | .nextAttackCard filter, .setBasePower _ =>
+    | .nextAttackCard filter, .setBasePower _
+    | .nextAttackCard filter, .addNames _ =>
       if effect.controller == p && played.any (cardFaceMatches filter) then
         { effect with target := .playTrackedCard layer }
       else effect
@@ -4237,7 +4239,7 @@ def matchingDefenderOnAttack (s : GameState) (source id : ObjId) (filter : CardF
     (s.obj? id).any (fun card => !card.faceDown && card.kind.cardId?.isSome) &&
     match s.objectFace? id, s.characteristics id with
     | some face, some live => cardFaceMatches filter { face with
-        name := live.name, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
+        name := live.name, splitNames := live.names, types := live.types, subtypes := live.subtypes, supertypes := live.supertypes
         keywords := live.keywords, cost := live.baseCost, power := live.power, defense := live.defense }
     | _, _ => false
 

@@ -418,6 +418,8 @@ inductive Condition where
   | attackMatchesAtStart (filter : CardFilter)
   /-- `Combo`: previous chain link attack had name `name` (CR 8.3.6). -/
   | prevChainLinkNamed (name : String)
+  /-- The prior attack has a name containing this sequence of whole words. -/
+  | prevChainLinkNameContains (phrase : String)
   /-- The attack immediately before the source on this combat chain hit (CR 3.5.4, 7.5.3). -/
   | precedingAttackHit
   /-- This attack did not hit its defending hero, who is still in the game (CR 7.5.5, 7.7.3). -/

@@ -26,10 +26,10 @@ Implements and verifies core Flesh and Blood combat and turn-end keywords:
 namespace Fab
 
 /-- **Combo** (CR 8.3.6): true iff the immediately preceding `ChainLink` on the active combat chain
-had an attack whose `LkiSnapshot.name` is in `prevNames`. -/
+had an attack with a name in `prevNames`. -/
 def comboActive (s : GameState) (prevNames : List String) : Bool :=
   match s.combat.bind CombatChain.prevLink? with
-  | some prev => prevNames.contains prev.attackLki.name
+  | some prev => (s.linkAttackNames prev).any prevNames.contains
   | none => false
 
 /-- **Crush** (CR 8.3.7): true iff the attack on `link` dealt 4 or more damage. -/

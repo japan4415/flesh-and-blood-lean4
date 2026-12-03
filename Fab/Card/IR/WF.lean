@@ -101,6 +101,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .restrictNamedCard name scope => name.all (!·.isEmpty) &&
     (match scope with | .playerThroughNextTurn player => player.wfBool numSlots | _ => true)
   | .modifyCardsByName _ name => name.isNone
+  | .gainNamesFromChain => true
   | .nameCardForChain name | .banishNamedOpposingGraveyardCards name => name.isNone
   | .banishThroughFirstOtherName p => p.wfBool numSlots
   | .banishNamedDeckTop p _ none => p.wfBool numSlots
@@ -389,6 +390,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .addPower d => d.wfBool numSlots env hasX
   | .addDefense d | .addDefenseOnNextDefend d => d.wfBool numSlots env hasX
   | .setBaseDefense _ => true
+  | .addNames names => !names.isEmpty && names.all (!·.isEmpty)
   | .addDefenseWhileDefending _ => true
   | .addIntellect _ => true
   | .setBaseIntellect value => value.wfBool numSlots env hasX

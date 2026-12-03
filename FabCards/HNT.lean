@@ -859,8 +859,18 @@ def HNT_251_B : CardDef :=
     .triggered .onEnterArena false none none { body := .prim (.restrictNamedCard none .pitchOrPlayFromHand) }]
   { item with front := { item.front with entryCounters := [(.steam, 2)] }, status := .full }
 
+/-- Retrace the Past names this attack and rewards a preceding Gustwave attack. -/
+def HNT_249_B : CardDef :=
+  { WTR.draftCard HNT_249_B_meta
+      [.triggered .onAttack false none (some (.prevChainLinkNameContains "Gustwave")) { body := .seqL [
+        .prim (.modifyCardsByName .nameSource),
+        .grant .self_ (.addPower (.const 2)) .thisChainLink,
+        .grant .self_ (.grantKeyword .goAgain) .thisChainLink ] }]
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_249_B,
   HNT_251_B,
   HNT_240_B,
   HNT_259_R,

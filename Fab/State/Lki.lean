@@ -20,6 +20,8 @@ structure LkiSnapshot where
   cardId : Option CardId
   /-- Effective card name at the moment of the snapshot. -/
   name : String
+  /-- Names available to rules if the object has multiple names. -/
+  names : List String := []
   /-- Owner of the object. -/
   owner : PlayerId
   /-- Controller of the object at the moment of the snapshot. -/
@@ -65,6 +67,7 @@ def LkiSnapshot.ofFace (owner controller : PlayerId) (cardId : Option CardId)
     (extraCounters : List (String × Nat) := []) : LkiSnapshot :=
   { cardId := cardId
     name := face.name
+    names := face.splitNames
     owner := owner
     controller := controller
     types := face.types
