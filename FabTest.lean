@@ -620,3 +620,4 @@ import FabTest.MagmaticAndDigits
 import FabTest.BarkAndIronfist
 import FabTest.NoTallTales
 import FabTest.Rewind
+import FabTest.SenseWeakness

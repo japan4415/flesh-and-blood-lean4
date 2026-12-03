@@ -3878,6 +3878,8 @@ def attackDamageTriggers (s : GameState) (link : ChainLink) : List PendingTrigge
       | .prim (.attackHitReward (.gainLife player)) =>
         let recipient := if player == .defendingHero then .seated link.defender else player
         { trigger with effect := .prim (.gainLife recipient (.const link.damageDealt)) }
+      | .prim (.attackHitReward (.damageAllAllies _)) =>
+        { trigger with effect := .prim (.attackHitReward (.damageAllAllies (some (link.defender, link.damageDealt)))) }
       | .prim (.attackHitReward .banishTopDeck) =>
         { trigger with effect := .prim (.banishTopDeck (.seated link.defender) link.damageDealt false) }
       | .prim (.banishAttackAndDefendingCards none) =>

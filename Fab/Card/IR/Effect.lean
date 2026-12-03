@@ -1040,6 +1040,8 @@ inductive AttackHitReward where
   | discardUnlessRevealStronger
   /-- Deal the actual hit damage to an optional different ally of the hit controller. -/
   | damageAnotherAlly (hit : Option (PlayerId × Option ObjId × Nat) := none)
+  /-- Deal the actual hit damage simultaneously to all Allies controlled by the hit hero. -/
+  | damageAllAllies (hit : Option (PlayerId × Nat) := none)
   /-- Destroy equipment with a -1 defense counter controlled by this hero. -/
   | destroyEquipmentWithDefenseCounter (player : PlayerRef) (all : Bool := false)
   /-- Optionally destroy the source together with one equipment defending on the combat chain. -/

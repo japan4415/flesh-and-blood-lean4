@@ -935,14 +935,14 @@ private theorem finishCombatDamage_ttr (s : GameState) (attack : ObjId) (amount 
           hr.symm.trans (fields.2.2 noneResult)⟩
       exact settled _ _ rfl rfl rfl
 
-private theorem applyArcaneLivingLosses_fields (batch : DamageBatch) (s : GameState)
-    (damages : List PreparedLivingArcaneDamage) :
-    let next := (applyArcaneLivingLosses batch s damages).1
+private theorem applyLivingDamageLosses_fields (batch : DamageBatch) (s : GameState)
+    (damages : List PreparedLivingDamage) :
+    let next := (applyLivingDamageLosses batch s damages).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
   induction damages generalizing s with
   | nil => exact ⟨rfl, rfl, rfl⟩
   | cons damage rest ih =>
-    simp only [applyArcaneLivingLosses]
+    simp only [applyLivingDamageLosses]
     split
     · exact ih s
     · rename_i controller life _
@@ -950,7 +950,9 @@ private theorem applyArcaneLivingLosses_fields (batch : DamageBatch) (s : GameSt
       let hit := updateSingleObject s damage.target update
       have same := updateSingleObject_ttr s damage.target update
       split
-      · have later := ih hit
+      · let history := recordNonArcaneDamage hit batch.kind damage.amount (some batch.controller)
+        let recorded := { hit with nonArcaneDamageThisTurn := history }
+        have later := ih recorded
         exact ⟨later.1.trans same.1, later.2.1.trans same.2.1, later.2.2.trans same.2.2⟩
       · let recorded := { hit with arcaneDamageThisTurn := {
           controller := batch.controller, source := batch.source, target := damage.controller,
@@ -961,9 +963,9 @@ private theorem applyArcaneLivingLosses_fields (batch : DamageBatch) (s : GameSt
 private theorem applyDamageBatch_fields (s : GameState) (batch : DamageBatch) :
     let next := (applyDamageBatch s batch).1
     next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
-  let prepared := prepareLivingArcaneDamage s batch
+  let prepared := prepareLivingDamage s batch
   let ready := { s with activeReplacements := prepared.1 }
-  exact applyArcaneLivingLosses_fields batch ready prepared.2
+  exact applyLivingDamageLosses_fields batch ready prepared.2
 
 set_option maxHeartbeats 2000000 in
 private theorem completedArcaneBatch_ttr (state : GameState) (completed : DamageBatch)
