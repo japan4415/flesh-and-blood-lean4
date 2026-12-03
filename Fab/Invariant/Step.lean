@@ -167,7 +167,7 @@ theorem mem_playCardCandidateIds_of_canPlayCard {s : GameState} {p : PlayerId} {
     · exact Or.inl (Or.inl (Or.inr ha))
     · simp only [canPlayFromBanished, Bool.and_eq_true, List.contains_iff_mem] at hb
       exact Or.inl (Or.inr hb.1.1)
-    · exact Or.inr hg.2
+    · exact Or.inr (List.contains_iff_mem.mp hg.2)
   · cases h
 
 /-- Helper: `canPitchCard` implies `id` is in `p`'s hand. -/
@@ -3074,8 +3074,10 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
             · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp hb
               exact fromZone owner .banished (List.mem_filter.mp membership).1
             · unfold wateryGravePlayCandidates at hg
+              dsimp only at hg
               split at hg
-              · exact fromZone q .graveyard (List.mem_filter.mp (List.mem_filter.mp hg).1).1
+              · have faceUp := (List.mem_filter.mp hg).1
+                exact fromZone q .graveyard (List.mem_filter.mp faceUp).1
               · cases hg
           cases hm' : moveObj s id .stack .top false with
           | none => rw [hm'] at hm; simp at hm

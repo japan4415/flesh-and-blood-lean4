@@ -334,15 +334,19 @@ private theorem finishResolvedLayer_pending (s : GameState) (layer : ObjId) (inf
   apply afterPermanentEntry_pending
 
 /-- **I9**: a resolved layer resumes priority or automatic resolution, preceded by pending
-triggers. Late Phantasm can instead close the affected combat chain (CR 5.3.5, 6.6.6, 8.3.13). -/
+triggers, allows a resolving Affliction's controller to choose an opponent, or closes the
+affected combat chain for late Phantasm (CR 5.3.5, 6.6.6, 8.2.11c, 8.3.13). -/
 theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest : List Frame}
     {es : List Event}
     (hp : s.pending = .finishResolve layerId :: rest)
     (hm : microStep s = some (s', es)) :
     (s'.pending = afterLayerResolution s' :: rest ∨
       s'.pending = .flushTriggers :: afterLayerResolution s' :: rest) ∨
-    ∃ attack, s'.pending =
-      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack) := by
+    (∃ attack, s'.pending =
+      .combatStep .close attack :: rest.filter (· != .combatStep .damage attack)) ∨
+    ∃ decision,
+      afflictionControllerPrompt? s layerId (s.layerMeta.getD layerId.n { controller := s.active.getD ⟨0⟩ }) =
+        some decision ∧ s'.pending = decision :: .finishResolve layerId :: rest := by
   unfold microStep at hm
   rw [hp] at hm
   dsimp only at hm
@@ -350,9 +354,14 @@ theorem finishResolve_continues_stack {s s' : GameState} {layerId : ObjId} {rest
   · simp only [Option.some.injEq, Prod.mk.injEq] at hm
     obtain ⟨rfl, -⟩ := hm
     exact Or.inl (afterPermanentEntry_pending _ [] rest)
-  simp only [Option.some.injEq, Prod.mk.injEq] at hm
-  obtain ⟨rfl, -⟩ := hm
-  exact finishResolvedLayer_pending _ layerId _ _ rest
+  split at hm
+  · rename_i decision choice
+    simp only [Option.some.injEq, Prod.mk.injEq] at hm
+    obtain ⟨rfl, -⟩ := hm
+    exact Or.inr (Or.inr ⟨decision, choice, rfl⟩)
+  · simp only [Option.some.injEq, Prod.mk.injEq] at hm
+    obtain ⟨rfl, -⟩ := hm
+    exact (finishResolvedLayer_pending _ layerId _ _ rest).elim Or.inl (fun close => Or.inr (Or.inl close))
 
 private theorem moveObj_pending {s s' : GameState} {id id' : ObjId} {dst : Zone} {pos : Pos}
     {faceDown : Bool} (moved : moveObj s id dst pos faceDown = some (s', id')) :
