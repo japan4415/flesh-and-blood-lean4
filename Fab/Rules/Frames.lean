@@ -1789,7 +1789,8 @@ def resolvedLayerGoAgain (s : GameState) (layerId : ObjId) (info : LayerInfo) : 
         chars.keywords.contains .goAgain
   let watery := info.firstWateryGravePlay && grantFirstWateryGraveGoAgain s info.controller
   s.active == some info.controller && s.phase == .actionPhase &&
-    (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller
+    (info.goAgain || acquired || watery) && layerCanGainGoAgain s layerId info.controller &&
+    !meldedLivingTargetsInvalid s layerId info
 
 /-- Recheck whether a defense reaction can become a defender when it resolves (CR 5.3.2b). -/
 def canResolveDefenseReaction (s : GameState) (layerId : ObjId) (info : LayerInfo) : Bool :=
@@ -8080,8 +8081,7 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
     let isDefReact := isDefenseReactionLayer s layerId
     let joinsDefense := isDefReact && canResolveDefenseReaction s layerId info
     let s1 :=
-      if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) &&
-          !meldedLivingTargetsInvalid s layerId info then
+      if resolvedLayerGoAgain s layerId info && (!isDefReact || joinsDefense) then
         s.setPool info.controller ((s.poolOf info.controller).addActionPoints 1)
       else
         s
