@@ -348,6 +348,8 @@ inductive EffectOp where
   | cantPitchOrPlayBaseCost (cost : Nat)
   /-- The affected player's defense reactions cannot share a name with their public graveyard. -/
   | cantPlayGraveyardNamedDefenseReaction
+  /-- Defense reaction cards cannot be played by any hero. -/
+  | forbidDefenseReactionCardPlays
   /-- Prevent activations from equipment the affected player controls. -/
   | disableEquipmentActivations
   /-- The affected object cannot become a defending card. -/
@@ -384,7 +386,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .loseOwnedBaseProperty .classAndTalent => .stage5Supertype
   | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources | .loseKeyword _ | .loseAllAbilities
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
@@ -412,7 +414,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens | .cantUntapUnless _ | .skipHeroEndPhaseUntap => .restrict
   | .copyFace _ | .setController _ | .setName _ | .setColor _ | .setSubtypes _
@@ -472,7 +474,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks
-  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
+  | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction | .forbidDefenseReactionCardPlays
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _

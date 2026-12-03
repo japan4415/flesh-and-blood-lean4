@@ -11465,6 +11465,10 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .extraBowActivations count => some (.extraBowActivations count)
       | .cantCreateDiseaseTokens => some .cantCreateDiseaseTokens
       | .cantReceiveOpposingTokens => some .cantReceiveOpposingTokens
+      | .forbidDefenseReactionCardPlays =>
+        match scope with
+        | .allMatchingCards _ => some .forbidDefenseReactionCardPlays
+        | _ => none
       | .cantPlayGraveyardNamedDefenseReaction =>
         match scope with
         | .player _ => some .cantPlayGraveyardNamedDefenseReaction

@@ -701,6 +701,18 @@ def HNT_156_R : CardDef :=
   { WTR.draftCard HNT_156_R_meta [] (some {
       body := .grant (.liveAttacks draconic false) (.addPower (.const 1)) .thisTurn }) with status := .full }
 
+/-- Imperial Seal of Command prevents defense reaction plays and rewards a Royal hero's next hit. -/
+def HNT_228_R : CardDef :=
+  let reactions : CardFilter := { types := [.defenseReaction] }
+  let clearArsenal := Effect.onAttackHitThisTurn { hitsHero := true, includeFlickedDaggers := true }
+    (.prim (.destroyArsenal .defendingHero))
+  let body := Effect.seqL [
+    .grant (.allMatchingCards reactions) .forbidDefenseReactionCardPlays .thisTurn,
+    .ifThen (.controllerHasTalent .royal) clearArsenal .nop ]
+  { WTR.draftCard HNT_228_R_meta [
+      .activated .action false { actionPoints := 1 } [{ cost := .destroySelf }] none true { body } ]
+    with status := .full }
+
 /-- Tremorshield Sabatons gives an arcane shield increased by controlling a Seismic Surge that turn. -/
 def HNT_247 : CardDef :=
   let shield (amount : Int) := Effect.prim (.preventNextDamage .controller (.const amount) .thisTurn (some .arcane))
@@ -1328,7 +1340,7 @@ def overrides : List CardDef := [
   HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172,
   HNT_173, HNT_174_R, HNT_175_B, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
-  HNT_058_R, HNT_101_R, HNT_247, HNT_252, HNT_253_Y, HNT_254_R]
+  HNT_058_R, HNT_101_R, HNT_228_R, HNT_247, HNT_252, HNT_253_Y, HNT_254_R]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=
