@@ -667,7 +667,7 @@ def isPublicCardTarget : TargetKind → Bool
   | .activeAttackingCard
   | .cardInZone .controller .graveyard | .cardInZone .opposingHero .graveyard
   | .cardInZone .controller .arsenal
-  | .permanent _ | .anyPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
+  | .permanent _ | .anyPermanent | .opposingPermanent | .anyAura | .aura .controller | .equipmentItemOrWeapon => true
   | _ => false
 
 /-- Options for a card's single targeted public object (CR 5.1.4a). -/
@@ -695,9 +695,10 @@ def cardPlayObjectChoices (s : GameState) (p : PlayerId) (card : CardDef)
       (matchesPublicCombatCard s spec.filter ·))
   else if spec.kind == .cardInZone .controller .arsenal then
     some ((s.zone (.player p .arsenal)).filter (matchesPublicCombatCard s spec.filter ·))
-  else if spec.kind == .anyPermanent then
+  else if spec.kind == .anyPermanent || spec.kind == .opposingPermanent then
     some ((destructionCandidates s spec.filter).filter fun id =>
-      (s.characteristics id).any (fun chars => !chars.types.contains .hero))
+      (s.characteristics id).any (fun chars =>
+        !chars.types.contains .hero && (spec.kind != .opposingPermanent || chars.controller != p)))
   else if spec.kind == .equipmentItemOrWeapon then
     some ((equipmentItemOrWeaponChoices s).filter fun id =>
       matchesPublicCombatCard s spec.filter id (includeTokens := true))
@@ -1638,8 +1639,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.transform (.invocation filter (.declared id)))).getD .nop
   | .prim (.transform (.awaken (.slot 0))) =>
     (target.map fun id => Effect.prim (.transform (.awaken (.declared id)))).getD .nop
-  | .prim (.removeSteamCountersAndDamage (.slot 0)) =>
-    (target.map fun id => Effect.prim (.removeSteamCountersAndDamage (.declared id))).getD .nop
+  | .prim (.clearCountersWithReward (.slot 0) kind reward) =>
+    (target.map fun id => Effect.prim (.clearCountersWithReward (.declared id) kind reward)).getD .nop
   | .prim (.removeWeaponCounter (.slot 0) kind reward optional) =>
     (target.map fun id => Effect.prim (.removeWeaponCounter (.declared id) kind reward optional)).getD .nop
   | .prim (.addCounter (.slot 0) counter amount) =>
@@ -5015,6 +5016,9 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
       matchesFace .weapon none (some (evalPlayerRef s p holder))
   | .anyWeapon => ((activationArenaZones s).flatMap s.zone).contains id && matchesFace .weapon none
   | .anyPermanent => (destructionCandidates s spec.filter).contains id
+  | .opposingPermanent =>
+    (destructionCandidates s spec.filter).contains id &&
+      (s.characteristics id).any (fun chars => !chars.types.contains .hero && chars.controller != p)
   | .permanent holder => (permanentDestructionChoices s (evalPlayerRef s p holder) spec.filter).contains id
   | .dagger who offLink =>
     spec.filter == .any && controlsDagger s (evalPlayerRef s p who) id offLink
