@@ -867,6 +867,8 @@ private theorem finishPaidActivation_ttr {s s' : GameState} {p : PlayerId} {laye
   let cannon := (s.characteristics payment.source).any (·.subtypes.contains .cannon)
   let paid := {
     committed with
+    heroAbilityActivatedThisTurn := if (s.characteristics payment.source).any (·.types.contains .hero) then
+      insertUnique p committed.heroAbilityActivatedThisTurn else committed.heroAbilityActivatedThisTurn
     extraBowActivationsUsed := newUses ++ committed.extraBowActivationsUsed
     cannonActivatedThisTurn := if cannon then insertUnique p committed.cannonActivatedThisTurn
       else committed.cannonActivatedThisTurn }
