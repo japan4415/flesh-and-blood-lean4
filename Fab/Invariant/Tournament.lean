@@ -354,7 +354,7 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
     | onContractCompletedThisTurn _ _ | unlessPayResources _ _ _ | mayPayResources _ _ _ | onCombatClose _
     | onHeroDamagedByAttackThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _
     | onPlayerEndPhase _ _
-    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | heave _ _ =>
+    | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl, id⟩
     | pitchGraveyardCard filter selected =>
       obtain ⟨turn, tournament, result⟩ := pitchGraveyardEffectStep_ttr s ctrl src filter selected
@@ -1203,19 +1203,53 @@ private theorem closeWithInvalidAttack_ttr {s : GameState} {deadline : Nat} (att
     (final.2.1.trans (projected.2.1.trans fields.2.1))
     (fun h => fields.2.2.symm.trans (projected.2.2.symm.trans (final.2.2.symm.trans h)))
 
+private theorem placeEquipmentDefender_fields {s moved : GameState} {src id : ObjId}
+    {origin : Zone} {events : List Event}
+    (h : placeEquipmentDefender s src origin = some (moved, id, events)) :
+    moved.turn = s.turn ∧ moved.tournament = s.tournament ∧ moved.result = s.result := by
+  unfold placeEquipmentDefender at h
+  split at h
+  · cases h
+    exact ⟨rfl, rfl, rfl⟩
+  · cases hm : moveObj s src .combatChain .top false with
+    | none => simp [hm] at h
+    | some placed =>
+      obtain ⟨board, current⟩ := placed
+      simp only [hm] at h
+      cases h
+      exact moveObj_turn_tournament_result hm
+
+private theorem runResolvedEffectStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (fa : Bool) (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
+    (runResolvedEffectStep s ctrl src fa env todo rest).1.turn = s.turn ∧
+    (runResolvedEffectStep s ctrl src fa env todo rest).1.tournament = s.tournament ∧
+    ((runResolvedEffectStep s ctrl src fa env todo rest).1.result = none → s.result = none) := by
+  unfold runResolvedEffectStep
+  split
+  · split
+    · exact ⟨rfl, rfl, id⟩
+    · split
+      · exact ⟨rfl, rfl, id⟩
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · rename_i hplace
+          obtain ⟨ht, htn, hr⟩ := placeEquipmentDefender_fields hplace
+          exact ⟨ht, htn, fun ongoing => hr.symm.trans ongoing⟩
+  · exact interpRunStep_ttr s ctrl src fa env todo rest
+
 set_option maxHeartbeats 1000000 in
 private theorem runEffectWithTriggers_preserves_timeLimit {deadline : Nat} {s : GameState}
     (hb : TimeLimitBounded deadline s) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) :
     TimeLimitBounded deadline (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
   let todo := resolveCombatEffectConditions s src todo
-  let ran := interpRunStep s ctrl src fromArsenal env todo rest
+  let ran := runResolvedEffectStep s ctrl src fromArsenal env todo rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let queued := queueRuleEventTriggers cleared.1 events (resolvingActionOrActivation s rest)
     (before := some s) (source := some (ctrl, src)) (drawFromActionCard := actionDraw)
-  have hi := interpRunStep_ttr s ctrl src fromArsenal env todo rest
+  have hi := runResolvedEffectStep_ttr s ctrl src fromArsenal env todo rest
   have hc := moveManyObjs_ttr (.player ⟨0⟩ .graveyard) .top false (orphanedSubcards ran.1) ran.1
   have hq := queueRuleEventTriggers_fields cleared.1 events (resolvingActionOrActivation s rest)
     (some s) (some (ctrl, src)) actionDraw

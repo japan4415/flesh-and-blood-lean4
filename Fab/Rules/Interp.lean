@@ -10952,7 +10952,7 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     GameState × List Event :=
   match todo with
   | [] => ({ s with pending := rest }, [])
-  | .nop :: more =>
+  | .nop :: more | .defendWithSourceEquipment _ :: more =>
     ({ s with pending := .run ctrl src fromArsenal env more :: rest }, [])
   | .prim p :: more =>
     let (s1, es, extra) := execPrim s ctrl src env p
@@ -11227,7 +11227,7 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.WF.congr hwf rfl rfl rfl rfl
     | pitchGraveyardCard filter selected =>
       exact GameState.WF.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).1 rfl rfl rfl rfl
@@ -11278,7 +11278,7 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact GameState.OwnerOk.congr hok rfl rfl
     | pitchGraveyardCard filter selected =>
       exact GameState.OwnerOk.congr (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.1 rfl rfl
@@ -11330,7 +11330,7 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact List.Perm.refl _
     | pitchGraveyardCard filter selected =>
       exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.1
@@ -11383,7 +11383,7 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
     | onCombatClose _ | onHeroDamagedByAttackThisTurn _ | onNextTalentFusionThisTurn _ _ | onNextHeroArcaneDamageCreate _ | onPlayerEndPhase _ _
     | onBoostThisTurn _ | installNextBoostBanishThisTurn _ | onWeaponAttackThisTurn _ | onAttackMarkedHeroThisTurn _ _ | onAttackHitThisTurn _ _ | onNextActionCardThisTurn _ _ | onNextBanishedCardThisTurn _ _ | onContractCompletedThisTurn _ _
     | discardChosen _ _ _ _ _ | decompose _ | banishChosen _ _ _ _ _ _ _ | destroyPermanentChoice _ _ _ _ _ _ | opponentsDestroyPermanent _ | mayDestroyPermanentsToPay _ _ _ _ | mayTapPermanent _ _ | custom _ _
-    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ =>
+    | unlessPayResources _ _ _ | mayPayResources _ _ _ | heave _ _ | defendWithSourceEquipment _ =>
       exact ⟨rfl, rfl⟩
     | pitchGraveyardCard filter selected =>
       exact (pitchGraveyardEffectStep_inv hwf hok ctrl src filter selected).2.2.2

@@ -4588,6 +4588,13 @@ def firstReactionCardPlayTriggers (s : GameState) (player : PlayerId) : List (Pe
             trigger == .onFirstReactionCardPlay &&
               cond.all (evalCondition s link.attacker source link.playedFromArsenal)
 
+/-- Collect opposing arena abilities once an attack reaction has been paid (CR 7.4.2a). -/
+def opposingAttackReactionTriggers (s : GameState) (p : PlayerId) (isAttackReaction : Bool) :
+    List (PendingTrigger × Bool) :=
+  if !isAttackReaction then [] else
+  (s.turnOrder.filter (· != p)).flatMap fun opponent =>
+    installedCardTriggers s opponent (· == .onOpposingAttackReaction) (includeDefendingEquipment := true)
+
 /-- Record a completed attack reaction payment only on its own active attack link (CR 7.4). -/
 def combatAfterPayment (s : GameState) (p : PlayerId) (isAttackReaction : Bool)
     (isReactionCard : Bool := false) (isInstantCard : Bool := false) : Option CombatChain :=
@@ -4813,7 +4820,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
   let queued := queueCardTriggers s
     (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane playedPower ++ delayed ++
-      reactionTriggers ++ costTriggers ++ fusionTriggers)
+      reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>
     if obj.kind.isCard then (s.objectFace? layerId).bind (·.color) else none
@@ -5941,7 +5948,8 @@ def finalizePaidActivation (s paidSource paid : GameState) (p : PlayerId) (layer
       finishPaidPlay paid p layerId false none rest
     else
       let sourceFace := s.objectFace? payment.source
-      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source) sourceFace)
+      let queued := queueCardTriggers paid (paidActivationTriggers paid p (some payment.source) sourceFace ++
+        opposingAttackReactionTriggers paid p payment.isAttackReaction)
       let resolvedEffect := match payment.turnArsenalFaceUp with
         | some (_, card) => info.triggerEffect.map (Effect.bindArsenalCostFace (paidSource.objectFace? card))
         | none => info.triggerEffect
@@ -7705,10 +7713,72 @@ def resolveCombatEffectConditions (s : GameState) (source : ObjId) : List Effect
     .prim (.revealDeckTop (.compareAttackPower player bonus (link.map (linkAttackPower s)))) :: more
   | todo => todo
 
+/-- Validate the source and active link when an effect offers or adds an equipment defender (CR 7.0.5). -/
+def equipmentDefensePlan? (s : GameState) (source : ObjId) : Option (CombatChain × ChainLink × Zone) := do
+  let chain ← s.combat
+  let link ← chain.activeLink?
+  let origin ← s.locate source
+  let face ← s.characteristics source
+  let eligibleSource := match origin with
+    | .player _ slot => ZoneKind.equipmentSlots.contains slot
+    | .combatChain => chain.links.tail.any (·.defending.contains source)
+    | _ => false
+  if chain.step != .reaction || !eligibleSource || link.defending.contains source ||
+      !(s.obj? source).any (!·.faceDown) || !face.types.contains .equipment || face.defense.isNone ||
+      s.hasObjectRestriction source .preventDefending || s.isCardNameRestricted source ||
+      linkForbidsEquipment s link || !linkAllowsDefender s link source ||
+      (!face.types.contains .block && !linkCanAddNonBlockDefense s link) ||
+      (face.types.contains .action && linkHasKeyword s link .overpower && 1 ≤ link.defendedActionCount) then
+    none
+  else some (chain, link, origin)
+
+/-- Equipment moving between links stays the same physical object in the combat chain zone. -/
+def placeEquipmentDefender (s : GameState) (source : ObjId) (origin : Zone) :
+    Option (GameState × ObjId × List Event) :=
+  if origin == .combatChain then some (s, source, []) else do
+    let (moved, id) ← moveObj s source .combatChain .top false
+    return (moved, id, [.moved source id origin .combatChain])
+
+/-- Move the defender designation, retain its original equipment slot, and fire defense triggers. -/
+def recordEquipmentDefense (s : GameState) (source defender : ObjId) (chain : CombatChain)
+    (link : ChainLink) (origin : Zone) (controller : PlayerId) : GameState :=
+  let isAction := (s.characteristics defender).any (·.types.contains .action)
+  let older := chain.links.tail
+  let slot := if origin == .combatChain then
+    older.findSome? fun prior =>
+      (prior.defendingEquipmentOrigins.find? (·.1 == source)).map Prod.snd
+    else some origin
+  let previous := older.map fun prior =>
+    if prior.defending.contains source then prior.removeDefender source isAction else prior
+  let defended := link.addDefender defender false isAction slot
+  let onChain := { s with combat := some { chain with links := defended :: previous } }
+  let effects := nextDefendGroupEffects onChain controller [defender] (nextDefendEffects onChain controller defender)
+  let ready := { onChain with activeEffects := effects }
+  queueCardTriggers ready (defendingCardTriggers ready controller defender false ++ attackDefendedTriggers ready [defender])
+
+/-- Resolve effects that need the combat rules, falling back to the ordinary IR interpreter. -/
+def runResolvedEffectStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
+    (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
+  match todo with
+  | .defendWithSourceEquipment confirmed :: more =>
+    let next := .run ctrl src fromArsenal env more :: rest
+    match equipmentDefensePlan? s src with
+    | none => ({ s with pending := next }, [])
+    | some (chain, link, origin) =>
+      if !confirmed then
+        ({ s with pending := .chooseMay ctrl src fromArsenal env (.defendWithSourceEquipment true) .nop :: next }, [])
+      else match placeEquipmentDefender s src origin with
+        | none => ({ s with pending := next }, [])
+        | some (moved, id, events) =>
+          let defender := ((moved.characteristics id).map (·.controller)).getD ctrl
+          let defended := recordEquipmentDefense moved src id chain link origin defender
+          ({ defended with pending := next }, events)
+  | _ => interpRunStep s ctrl src fromArsenal env todo rest
+
 /-- Run one effect step and record the rule events produced by that step. -/
 def runEffectWithTriggers (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool)
     (env : List (VarId × Int)) (todo : List Effect) (rest : List Frame) : GameState × List Event :=
-  let ran := interpRunStep s ctrl src fromArsenal env (resolveCombatEffectConditions s src todo) rest
+  let ran := runResolvedEffectStep s ctrl src fromArsenal env (resolveCombatEffectConditions s src todo) rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
