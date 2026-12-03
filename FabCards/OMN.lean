@@ -982,10 +982,16 @@ def OMN_243_R : CardDef :=
   { WTR.draftCard OMN_243_R_meta [] (some {
     body := .grant axes (.grantTrigger .onHitHero none discard) .thisTurn }) with status := .full }
 
+/-- Starfield Touch can untap a controlled Aphrodias after paying its activation cost. -/
+def OMN_250 : CardDef := { WTR.draftCard OMN_250_meta [
+  .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
+    body := .prim (.untapPermanents .controller { nameIn := ["Aphrodias"] } 1 false) } ]
+  with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_149_R, OMN_243_R,
+  OMN_149_R, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

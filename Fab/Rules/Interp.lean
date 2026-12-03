@@ -5943,20 +5943,30 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         bottomSelection := if recover then none else some (.moveToBottom 1) }
     let frames : List Frame := if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)]
     (s, [], frames)
-  | .putRandomHandCardsOnBottom pref count sampled =>
-    let player := evalPlayerRef s ctrl pref
-    let hand := Zone.player player .hand
-    let cards := s.zone hand
-    if cards.isEmpty || count == 0 then (s, [], [])
-    else if !sampled && count < cards.length then
-      (s, [], [.chanceShuffle hand, .run ctrl src false []
-        [.prim (.putRandomHandCardsOnBottom (.seated player) count true)]])
-    else
-      let chosen := cards.take count
-      let choice : DeckSearchChoice :=
-        { destination := .player player .deck, reveal := false, mayFail := false,
-          shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom chosen.length) }
-      (s, [], [.chooseShuffleCards player chosen.length chosen [] false (some choice)])
+  | .randomHandMove pref count destination sampled =>
+    let recipient := if destination == .banishAndDraw && pref == .defendingHero then
+      ((s.combat.bind CombatChain.activeLink?).filter ChainLink.targetsHero).map ChainLink.defender
+      else some (evalPlayerRef s ctrl pref)
+    let frames := recipient.toList.flatMap fun player =>
+      let hand := Zone.player player .hand
+      let cards := s.zone hand
+      if count == 0 then []
+      else if !sampled && count < cards.length then
+        [.chanceShuffle hand, .run ctrl src false env
+          [.prim (.randomHandMove (.seated player) count destination true)]]
+      else
+        let chosen := cards.take count
+        match destination with
+        | .deckBottom =>
+          if chosen.isEmpty then [] else
+            let choice : DeckSearchChoice :=
+              { destination := .player player .deck, reveal := false, mayFail := false,
+                shuffleAfter := false, searchesDeck := false, bottomSelection := some (.moveToBottom chosen.length) }
+            [.chooseShuffleCards player chosen.length chosen [] false (some choice)]
+        | .banishAndDraw =>
+          let banish := chosen.map fun id => Effect.prim (.banish (.declared id) false)
+          [.run ctrl src false env (banish ++ [.prim (.draw (.seated player) (.const 1))])]
+    (s, [], frames)
   | .putSelectedCardOnDeckBottom pref (.permanent filter) =>
     let player := evalPlayerRef s ctrl pref
     let options := (permanentDestructionChoices s player filter).map fun id =>
@@ -8628,11 +8638,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | preventAllDamageOnce _ _ | loseLifeForActionPlays _ _ | tokenForAbilityActivations _ _ =>
     exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
       GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
-  | putRandomHandCardsOnBottom _ _ _ =>
-    simp only [execPrim]
-    split
-    · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    · split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | randomHandMove _ _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | lookDeckToArsenal _ _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | revealTopToHandIf pref filter _ =>
@@ -9859,11 +9865,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | discountCardPlaysOnLink _ _ _ =>
     simp only [execPrim]
     split <;> exact ⟨rfl, rfl, id⟩
-  | putRandomHandCardsOnBottom _ _ _ =>
-    simp only [execPrim]
-    split
-    · exact ⟨rfl, rfl, id⟩
-    · split <;> exact ⟨rfl, rfl, id⟩
+  | randomHandMove _ _ _ _ => exact ⟨rfl, rfl, id⟩
   | putChosenDeckCardOnTop _ _ | lookDeckToArsenal _ _ _ | putChosenDeckCardsOnBottom _ _ | reorderDeckPrefix _ _ =>
     unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
   | putHandPermanent _ _ _ _ | putPublicPermanents _ _ _ _ => exact ⟨rfl, rfl, id⟩

@@ -1236,11 +1236,18 @@ def PEN_057 : CardDef :=
           body := .prim (.createToken .controller DYN.DYN_244.id 1) } ]
     with status := .full }
 
+/-- Blast Rig has one additional power for each equipped Evo and can pay Boost. -/
+def PEN_064_R : CardDef := { TCC.mechanicalStrength PEN_064_R_meta with status := .full }
+
+/-- Descend into Madness banishes before the defending hero draws a replacement. -/
+def PEN_278_B : CardDef := { WTR.draftCard PEN_278_B_meta [] (some {
+  body := .prim (.randomHandMove .defendingHero 1 .banishAndDraw) }) with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
   PEN_001, PEN_023_R, PEN_024_Y, PEN_025_B, PEN_057, PEN_082, PEN_097_R, PEN_174_R, PEN_175_Y, PEN_176_B, PEN_289_B,
-  PEN_003, PEN_171_R, PEN_172_Y, PEN_173_B,
+  PEN_003, PEN_064_R, PEN_171_R, PEN_172_Y, PEN_173_B, PEN_278_B,
   PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_287, PEN_288, PEN_317,
   PEN_227, PEN_299,

@@ -532,6 +532,7 @@ import FabTest.GloryPlate
 import FabTest.AetherArcPonder
 import FabTest.DefenderCountAndAxes
 import FabTest.ClashOutcomes
+import FabTest.EvoUntapAndRandomBanish
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

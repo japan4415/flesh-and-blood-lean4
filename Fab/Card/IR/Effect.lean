@@ -1191,6 +1191,14 @@ inductive HeroFreezeScope where
   | heroUntilOwnTurn
 deriving DecidableEq, Repr
 
+/-- Follow-up after sampling random cards from a hero's hand. -/
+inductive RandomHandDestination where
+  /-- Let the owner put the sampled cards on the bottom of their own deck in any order. -/
+  | deckBottom
+  /-- Banish the sampled cards face-up, then have the hero draw a card. -/
+  | banishAndDraw
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Put or remove gold counters on the shared macro if it is in play. -/
@@ -1618,8 +1626,9 @@ inductive Prim where
   | eachHeroMovesHeldCard (destination : HeldCardMove) (fromArsenal : Bool)
   /-- Commit the private choices of an effect affecting all heroes' hands or arsenals. -/
   | moveChosenHeldCards (cards : List ObjId) (destination : HeldCardMove)
-  /-- Sample the indicated hand's cards and order the sample on the bottom of its deck. -/
-  | putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : Bool := false)
+  /-- Sample cards from a hero's hand, then move them as instructed. -/
+  | randomHandMove (player : PlayerRef) (count : Nat) (destination : RandomHandDestination)
+      (sampled : Bool := false)
   /-- Create one copy of each differently named controlled token with the given subtype. -/
   | createDistinctTokenCopies (sourceController targetController : PlayerRef) (subtype : Subtype)
   /-- Deal damage to a living card selected by object identity (CR 8.5.3). -/
@@ -1751,6 +1760,10 @@ abbrev banishGraveyardToPlayAsInstant (filter : CardFilter) : Prim :=
 abbrev transferPermanent (previous next : PlayerRef) (filter : CardFilter)
     (drawIfUnchanged : Bool := false) (chosen : Option ObjId := none) : Prim :=
   .permanentControl (.transfer previous next filter drawIfUnchanged chosen)
+
+/-- Sample hand cards and let their owner order them on the bottom of their deck. -/
+abbrev putRandomHandCardsOnBottom (player : PlayerRef) (count : Nat) (sampled : Bool := false) : Prim :=
+  .randomHandMove player count .deckBottom sampled
 
 /-- Tap the specified hero or one matching permanent they control. -/
 abbrev tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none) : Prim :=
