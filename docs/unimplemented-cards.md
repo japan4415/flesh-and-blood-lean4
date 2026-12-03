@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **934 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **929 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -652,7 +652,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_211` | SUP211 | Helm of Hindsight | `todo` |
 | `SUP_253` | SUP253 | Adaptive Alpha Mold | `todo` |
 | `SUP_259` | SUP259 | Bait | `todo` |
-| `SUP_272` | SUP272 | Tiara of Suspense | `todo` |
 | `SUP_273` | SUP273 | Virtuoso Bodice | `todo` |
 | `SUP_274` | SUP274 | Attention Grabbers | `todo` |
 | `SUP_000_B` | SUP000 | Authority of Ataya | `todo` |
@@ -930,11 +929,7 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_201_B` | OMN201 | Spellbane Sigil | `todo` |
 | `OMN_214_R` | OMN214 | Step Between | `todo` |
 | `OMN_215_Y` | OMN215 | Tempt Over | `todo` |
-| `OMN_216_R` | OMN216 | Ominous Aggression | `todo` |
-| `OMN_217_B` | OMN217 | Ominous Excavation | `todo` |
-| `OMN_218_Y` | OMN218 | Ominous Respite | `todo` |
 | `OMN_228_B` | OMN228 | Unmake the Underlings | `todo` |
-| `OMN_229_Y` | OMN229 | Feral Instinct | `todo` |
 | `OMN_231_R` | OMN231 | Swift Pickup | `todo` |
 | `OMN_232_B` | OMN232 | Evasive Nageboshi | `todo` |
 | `OMN_233_B` | OMN233 | Razor Ring | `todo` |

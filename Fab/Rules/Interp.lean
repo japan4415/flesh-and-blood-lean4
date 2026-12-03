@@ -686,6 +686,8 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
   | .opposingBanishEntriesAtLeast minimum => s.opposingBanishEntriesAtLeast ctrl minimum
   | .cardEnteredSoulThisTurn => s.cardsEnteredSoulThisTurn.contains ctrl
   | .auraActivityThisTurn => s.auraActivityThisTurn.contains ctrl
+  | .controlledAuraDestroyedThisTurn =>
+    s.destroyedCardsThisTurn.any fun (player, face) => player == ctrl && face.hasSubtype .aura
   | .createdObjectThisTurn card => s.objectsCreatedThisTurn.contains (ctrl, card)
   | .createdCardThisTurn => s.createdCardThisTurn ctrl
   | .playedSupertypeThisTurn supertype => s.supertypesPlayedThisTurn.contains (ctrl, supertype)
@@ -6464,8 +6466,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       let follow := if limit == 0 then [.chanceShuffle deck]
         else [.chooseShuffleCards target limit matching [] drawSame choice]
       (s, [], follow)
-  | .shuffleOneBanishedCard filter =>
-    let eligible := (s.zone (.player ctrl .banished)).filter fun id =>
+  | .shuffleOnePublicCard source filter =>
+    let eligible := ((zoneOfRef ctrl source).map s.zone).getD [] |>.filter fun id =>
       (s.obj? id).any (!·.faceDown) && (s.objectFace? id).any (cardFaceMatches filter)
     let choice : DeckSearchChoice :=
       { destination := .player ctrl .deck, reveal := false, mayFail := false,
@@ -7691,7 +7693,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact moveManyObjs_inv (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) hwf hok
-  | shuffleZone _ _ | shuffleOneBanishedCard _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | shuffleZone _ _ | shuffleOnePublicCard _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount drawSame distinctNames =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with
@@ -8758,7 +8760,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
     · exact ⟨rfl, rfl, id⟩
     · have h := moveManyObjs_ttr (.player ctrl .permanent) .top false (banishedEventCard s ctrl card) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2.symm.trans hr⟩
-  | shuffleZone _ _ | shuffleOneBanishedCard _ => exact ⟨rfl, rfl, id⟩
+  | shuffleZone _ _ | shuffleOnePublicCard _ _ => exact ⟨rfl, rfl, id⟩
   | shuffleZoneIntoDeck pref srcRef f maxCount _ _ =>
     unfold execPrim; dsimp only
     cases zoneOfRef (evalPlayerRef s ctrl pref) srcRef with

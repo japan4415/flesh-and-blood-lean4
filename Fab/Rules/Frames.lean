@@ -1080,6 +1080,8 @@ def cardStaticResourceAdjustment (s : GameState) (p : PlayerId) (card : CardDef)
       if s.drewCardThisTurn.contains p then total + delta else total
     | .static_ (some (.crowdResponseThisTurn response)) .self_ (.modifyCost delta) =>
       if s.crowdResponsesThisTurn.contains (p, response) then total + delta else total
+    | .static_ (some .intimidatedOpponentThisTurn) .self_ (.modifyCost delta) =>
+      if s.intimidatedOpponentsThisTurn.contains p then total + delta else total
     | .static_ (some .playedFromBanished) .self_ (.modifyCost delta) =>
       if fromBanished then total + delta else total
     | .static_ (some (.controlledPermanentCountGe filter minimum)) .self_ (.modifyCost delta) =>
@@ -1500,7 +1502,9 @@ def cardLayerEffect (s : GameState) (layerId : ObjId) (info : LayerInfo) : Effec
           (payer.map fun player => Effect.unlessPayResources (.seated player) amount
             (bindCombatCardTarget selected targetsAttack declined)).getD .nop
         | _ =>
-          let bound := bindCombatCardTarget selected targetsAttack effect
+          let followsAttack := targetsAttack || (targets.any (·.kind == .combatCard) &&
+            matchesAttackOnChainOrQueue s target .attackAction)
+          let bound := bindCombatCardTarget selected followsAttack effect
           if targets == [{ kind := .anyEquipment }, { kind := .hero }] then
             (info.heroTarget.bind (fun hero => bound.bindHeroTarget hero 1)).getD bound
           else bound
@@ -4651,6 +4655,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
   | some (.playedSupertypeThisTurn supertype) => s.supertypesPlayedThisTurn.contains (p, supertype)
   | some .opposingTurn => evalCondition s p source false .opposingTurn
   | some condition@(.compareLifeToOtherHeroes _) => evalCondition s p source false condition
+  | some condition@(.crowdResponseThisTurn _) => evalCondition s p source false condition
   | some .nonAttackActionPlayedThisTurn => s.nonAttackActionsThisTurn.contains p
   | some (.fusedThisTurn talent) => s.hasFusedThisTurn p talent
   | some .attackAndNonAttackActionPlayedThisTurn =>

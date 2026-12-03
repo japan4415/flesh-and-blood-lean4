@@ -1287,8 +1287,8 @@ inductive Prim where
   If `drawSame`, they then draw that many cards (Remembrance, Hope Merchant's Hood). -/
   | shuffleZoneIntoDeck (p : PlayerRef) (src : ZoneRef) (f : CardFilter)
       (maxCount : Option Nat) (drawSame : Bool) (distinctNames : Bool := false)
-  /-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
-  | shuffleOneBanishedCard (filter : CardFilter)
+  /-- Shuffle exactly one matching face-up card from the given public zone into the controller's deck. -/
+  | shuffleOnePublicCard (source : ZoneRef) (filter : CardFilter)
   /-- Reveal the top card of `p`'s deck; if it matches `f`, put it into `p`'s arsenal (Nature's Path Pilgrimage). -/
   | revealTopToArsenalIf (p : PlayerRef) (f : CardFilter) (withAim : Bool := false)
   /-- Add `n` counters of kind `k` onto object `o`. -/
@@ -1491,6 +1491,10 @@ inductive Prim where
 deriving DecidableEq, Repr
 
 namespace Prim
+
+/-- Shuffle exactly one matching face-up banished card into the controller's deck, if able. -/
+abbrev shuffleOneBanishedCard (filter : CardFilter) : Prim :=
+  .shuffleOnePublicCard .banished filter
 
 /-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
 abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
