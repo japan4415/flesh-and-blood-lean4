@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **699 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **692 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -65,7 +65,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 |---|---|---|---|
 | `DYN_001` | DYN001 | Emperor, Dracai of Aesir | `todo` |
 | `DYN_025` | DYN025 | Yoji, Royal Protector | `todo` |
-| `DYN_029_B` | DYN029 | Never Yield | `todo` |
 | `DYN_066_Y` | DYN066 | Spirit of Eirina | `todo` |
 | `DYN_069` | DYN069 | Quicksilver Dagger | `todo` |
 | `DYN_072_R` | DYN072 | Ironsong Pride | `todo` |
@@ -484,10 +483,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 
 | Lean カードID | 印刷番号 | カード名 | ステータス |
 |---|---|---|---|
-| `SUP_001` | SUP001 | Tuffnut, Bumbling Hulkster | `todo` |
-| `SUP_002` | SUP002 | Tuffnut | `todo` |
-| `SUP_009` | SUP009 | Pleiades, Superstar | `todo` |
-| `SUP_010` | SUP010 | Pleiades | `todo` |
 | `SUP_063` | SUP063 | Kayo, Underhanded Cheat | `todo` |
 | `SUP_064` | SUP064 | Kayo, Strong-arm | `todo` |
 | `SUP_071` | SUP071 | Lyath Goldmane, Vile Savant | `todo` |
@@ -582,7 +577,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_275` | PEN275 | Havoc Wrap | `todo` |
 | `PEN_276` | PEN276 | Topsy Turvy | `todo` |
 | `PEN_287` | PEN287 | Glory Plate | `todo` |
-| `PEN_288` | PEN288 | Comeback Kicks | `todo` |
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
@@ -726,7 +720,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DDD_005` | DDD005 | Squire's Bracers | `todo` |
 | `MPW_005` | MPW005 | Zenith Blade | `todo` |
 | `MPW_007` | MPW007 | Golden Grail | `todo` |
-| `MPW_009` | MPW009 | Paragon Plate | `todo` |
 | `MPW_013` | MPW013 | Blunt Retort | `todo` |
 | `MPW_018` | MPW018 | Heart of Bladehold | `todo` |
 | `MPW_019` | MPW019 | Dealer's Grip | `todo` |

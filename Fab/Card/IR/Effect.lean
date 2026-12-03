@@ -177,6 +177,8 @@ inductive Trigger where
   | onEnterArena
   /-- A permanent matching the filter entered the arena under this source's controller. -/
   | onControlledPermanentEnters (filter : CardFilter)
+  /-- The crowd cheers or boos this ability's controller. -/
+  | onCrowdResponse (response : CrowdResponse)
   /-- This card has just been equipped to an equipment or weapon zone (CR 8.5.41). -/
   | onEquipped
   /-- The card was equipped from a zone other than a graveyard. -/
@@ -442,6 +444,8 @@ inductive ExtraCost where
   | banishChosenCardsFromSoul
   /-- Remove `n` counters of kind `k` from the source object (Fyendal's Spring Tunic). -/
   | removeCounters (k : CounterKind) (n : Nat)
+  /-- Remove counters from a chosen controlled permanent or the attacking card. -/
+  | removeCountersFrom (filter : CardFilter) (kind : CounterKind) (amount : Nat) (attacking : Bool := false)
   /-- Put `n` counters of the specified kind on the activation source (CR 5.2.2b). -/
   | addCounters (kind : CounterKind) (n : Nat)
   /-- Pay `n` additional generic resources `{r}` (Staunch Response). -/
@@ -897,6 +901,14 @@ inductive ArsenalEffect where
   | loadFromBanishment (card : ObjId) (concealments : Nat) (bonus : ArsenalEntryBonus)
 deriving DecidableEq, Repr
 
+/-- Follow-up after successfully pitching the top card of a deck. -/
+inductive DeckTopPitchReward where
+  /-- The crowd responds to the hero who pitched the card. -/
+  | crowd (response : CrowdResponse)
+  /-- The player who pitched the card creates one token. -/
+  | token (token : CardId)
+deriving DecidableEq, Repr
+
 /-- Choices offered when an effect reads the top card of a deck. -/
 inductive DeckTopLook where
   /-- Only the controller of the effect sees the top card. -/
@@ -911,6 +923,8 @@ inductive DeckTopLook where
   | mayLoadArrow (bonus : ArsenalEntryBonus)
   /-- Look at a deck prefix, offer to pitch one matching card, then put the rest into the graveyard. -/
   | pitchFromPrefix (count : Nat) (filter : CardFilter) (reward : CardFilter × CardId)
+  /-- Pitch the top card and issue the reward if the pitched card meets the filter. -/
+  | pitchTop (filter : CardFilter) (reward : DeckTopPitchReward)
   /-- Carry out the pitch, if selected, using only the cards actually viewed. -/
   | finishPrefixPitch (viewed : List ObjId) (chosen : Option ObjId) (filter : CardFilter)
       (reward : CardFilter × CardId)

@@ -1102,6 +1102,13 @@ def PEN_317 : CardDef :=
   { WTR.draftCard PEN_317_meta [
     .static_ (some (.handCountEq 0)) .self_ (.addDefense (.const 3)) ] with status := .full }
 
+/-- A cheered hero who trails every opponent can spend Comeback Kicks for an action point. -/
+def PEN_288 : CardDef :=
+  let gain := Effect.prim (.gainAP .controller (.const 1))
+  { WTR.draftCard PEN_288_meta [.triggered (.onCrowdResponse .cheer) false none none {
+    body := .ifThen (.compareLifeToOtherHeroes .lt) (.may (.destroyThen .self_ gain) .nop) .nop } ]
+    with status := .full }
+
 /-- Crown of Everbloom trades an arsenal card for a draw and a Spellbane Aegis. -/
 def PEN_215 : CardDef :=
   { WTR.draftCard PEN_215_meta [
@@ -1112,8 +1119,7 @@ def PEN_215 : CardDef :=
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
-  PEN_113_R, PEN_317,
-  PEN_215,
+  PEN_113_R, PEN_215, PEN_288, PEN_317,
   PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
   PEN_294_R, PEN_295_Y, PEN_296_B,

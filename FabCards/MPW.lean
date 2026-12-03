@@ -503,9 +503,17 @@ def MPW_036_B : CardDef :=
       body := .prim (.shuffleZoneIntoDeck .controller .graveyard { types := [.attackReaction] } (some 3) false true) })
     with status := .full }
 
+/-- Paragon Plate taps and removes a power counter from the controller's attacking Sword. -/
+def MPW_009 : CardDef :=
+  let sword : CardFilter := { types := [.weapon], subtypes := [.sword] }
+  { WTR.draftCard MPW_009_meta [
+      .activated .attackReaction false {}
+        [{ cost := .tapSource }, { cost := .removeCountersFrom sword .plusOnePower 1 (attacking := true) }]
+        none false { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
-  MPW_063_Y,
+  MPW_009, MPW_063_Y,
   MPW_036_B,
   DDD_006,
   MPW_059_R,
