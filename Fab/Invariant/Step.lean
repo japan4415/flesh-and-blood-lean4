@@ -268,6 +268,11 @@ private theorem queueRuleEventTriggers_preserves {s : GameState} (hwf : s.WF) (h
   unfold queueRuleEventTriggers
   exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
 
+private theorem queueCardTriggers_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (hrb : s.RollbackOk) (candidates : List (PendingTrigger × Bool)) :
+    StepPreserves s (queueCardTriggers s candidates) :=
+  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
+
 private theorem pending_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) (pending : List Frame) :
     StepPreserves s { s with pending } :=
@@ -1578,7 +1583,7 @@ private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
     let events := completed.settled.reverse.filterMap fun (target, amount) =>
       if amount == 0 then none else some (Event.damageDealt target .arcane amount)
     have hQueued := queueRuleEventTriggers_preserves hdamaged.wf hdamaged.ownerOk hdamaged.rollbackOk events
-      (source := some (batch.controller, batch.source))
+      (before := some prepared) (source := some (batch.controller, batch.source))
     exact hdamaged.trans (hQueued.trans (pending_preserves hQueued.wf hQueued.ownerOk hQueued.rollbackOk _))
   · exact hprepared.trans (pending_preserves hprepared.wf hprepared.ownerOk hprepared.rollbackOk _)
 
@@ -1603,9 +1608,12 @@ private theorem finishArcaneDamage_preserves {s : GameState} {p : PlayerId}
   split
   · exact finishArcaneBatch_preserves hwf hok hrb
   · split
-    · let queued := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
-      exact h.trans (queued.trans
-        (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ _ _))
+    · let departures := queueArenaDepartures_preserves h.wf h.ownerOk h.rollbackOk s outcome.2
+      let firstDamage := result.damageSource.toList.flatMap fun (player, _) =>
+        firstDamageDealtTriggers s settled player outcome.2
+      have queued := queueCardTriggers_preserves departures.wf departures.ownerOk departures.rollbackOk firstDamage
+      exact h.trans (departures.trans (queued.trans
+        (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ (remainingDamage result.event) rest)))
     · exact h.trans (sameBoard_preserves h.wf h.ownerOk h.rollbackOk rfl rfl rfl rfl rfl)
 
 private theorem advanceArcaneDamage_preserves {s : GameState} {p : PlayerId}
@@ -2137,7 +2145,12 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
             obtain ⟨hw, ho, hp, hcfg, hr⟩ := houtput
             have applied : StepPreserves s output.1 :=
               ⟨hw, ho, GameState.RollbackOk.preserve hrb hcfg hr hp, hp, hcfg⟩
-            exact applied.trans (finishCombatDamage_preserves hw ho applied.rollbackOk _ _ _)
+            let dealt := output.2.1.findSome? fun
+              | .damageDealtToLivingCard _ .physical n => some n
+              | _ => none
+            have queued := queueRuleEventTriggers_preserves hw ho applied.rollbackOk output.2.1 (before := some s)
+            exact applied.trans (queued.trans
+              (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk atkId (dealt.getD 0) rest))
           | none =>
             rw [ht] at h
             cases hp : damagePreventionFrame? s link.defender .physical
@@ -2162,9 +2175,14 @@ theorem microStep_preserves {s s' : GameState} {es : List Event}
                 obtain ⟨hw, ho, hp, hc, hr⟩ := hinv
                 have applied : StepPreserves s settled :=
                   ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
-                let queued := queueArenaDepartures_preserves hw ho applied.rollbackOk s events
-                exact applied.trans (queued.trans
-                  (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk _ _ _))
+                let departures := queueArenaDepartures_preserves hw ho applied.rollbackOk s events
+                let firstDamage := firstDamageDealtTriggers s settled link.attacker events
+                have queued := queueCardTriggers_preserves departures.wf departures.ownerOk departures.rollbackOk firstDamage
+                let amount := (events.reverse.findSome? fun
+                  | .damageDealt _ .physical n => some n
+                  | _ => none).getD 0
+                exact applied.trans (departures.trans (queued.trans
+                  (finishCombatDamage_preserves queued.wf queued.ownerOk queued.rollbackOk atkId amount rest)))
   · -- combatStep .resolution
     dsimp only at h
     split at h
