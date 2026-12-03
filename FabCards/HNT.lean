@@ -1072,8 +1072,20 @@ def HNT_013_B : CardDef :=
       targets := [{ kind := .cardInZone .controller .graveyard, filter := { subtypes := [.trap] } }]
       body := .prim (.banishCardToPlay (.slot 0) .thisTurn true) } ] with status := .full }
 
+/-- Two Sides to the Blade chooses between a dagger strike and marking from a Stealth attack action. -/
+def HNT_051_R : CardDef :=
+  let stealth := { CardFilter.attackAction with keywords := [.stealth] }
+  let attack := ModScope.obj (.slot 0)
+  let bonus := Effect.grant attack (.addPower (.const 3)) .thisChainLink
+  let mark := Effect.grant attack (.grantTrigger .onHitHero none markDefender) .thisChainLink
+  { WTR.draftCard HNT_051_R_meta [] (some { modes := [
+      { targets := [{ kind := .weaponAttack, filter := { subtypes := [.dagger] } }], body := bonus },
+      { targets := [{ kind := .anyAttack, filter := stealth }], body := .seqL [bonus, mark] }] })
+    with status := .full }
+
 /-- The Hunted definitions with native effects. -/
 def overrides : List CardDef := [
+  HNT_051_R,
   HNT_013_B,
   HNT_075_R,
   HNT_235_R, HNT_238_B, HNT_239_B,

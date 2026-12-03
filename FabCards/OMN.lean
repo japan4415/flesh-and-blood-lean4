@@ -964,9 +964,21 @@ def OMN_191_Y : CardDef := { stormReaction OMN_191_Y_meta (.addPower (.const (-3
 /-- Stormwhirl gives the declared Lightning attack Go Again. -/
 def OMN_192_B : CardDef := { stormReaction OMN_192_B_meta (.grantKeyword .goAgain) with status := .full }
 
+/-- Flowshard Elemental can discard an instant to create a Lightning Flow and gain Go Again. -/
+def OMN_149_R : CardDef :=
+  let instant : CardFilter := { types := [.instant] }
+  let reward := Effect.seqL [
+    .prim (.createToken .controller OMN_203.id 1),
+    .grant .self_ (.grantKeyword .goAgain) .thisChainLink ]
+  { WTR.draftCard OMN_149_R_meta [.triggered .onAttack false none none {
+      body := .ifThen (.zoneCountGe .controller .hand instant 1)
+        (.may (.discardChosen .controller instant instant reward .nop) .nop) .nop }]
+    with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
+  OMN_149_R,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,
