@@ -310,6 +310,11 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   cardsEnteredSoulThisTurn : s1.cardsEnteredSoulThisTurn = s2.cardsEnteredSoulThisTurn
   /-- Public colors known to have entered each hero's soul agree. -/
   colorsEnteredSoulThisTurn : s1.colorsEnteredSoulThisTurn = s2.colorsEnteredSoulThisTurn
+  /-- Colors of face-up cards entering a graveyard are public. -/
+  colorsEnteredGraveyardThisTurn : s1.colorsEnteredGraveyardThisTurn = s2.colorsEnteredGraveyardThisTurn
+  /-- The first paid Watery Grave play from a player's graveyard is public history. -/
+  playedWateryGraveFromGraveyardThisTurn :
+    s1.playedWateryGraveFromGraveyardThisTurn = s2.playedWateryGraveFromGraveyardThisTurn
   /-- Public Ally entries into graveyards agree. -/
   alliesEnteredGraveyardThisTurn : s1.alliesEnteredGraveyardThisTurn = s2.alliesEnteredGraveyardThisTurn
   /-- Both states agree on which players have played cards from banishment this turn. -/
@@ -1057,6 +1062,16 @@ private theorem HiddenEquiv.opposingAnnouncementsProhibited_eq {p : PlayerId} {s
     h.objects, h.characteristics_eq, hfaces]
 
 /-- Helper: `HiddenEquiv p s1 s2` preserves `canPlayCard s p id`. -/
+private theorem HiddenEquiv.wateryGravePlayCandidates_eq {p : PlayerId} {s1 s2 : GameState}
+    (h : HiddenEquiv p s1 s2) (player : PlayerId) :
+    wateryGravePlayCandidates s1 player = wateryGravePlayCandidates s2 player := by
+  have hobject : s1.obj? = s2.obj? := funext fun id => by simp only [GameState.obj?, h.objects]
+  have hface : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+  simp only [wateryGravePlayCandidates, h.visibleZones (.player player .hero) rfl, hobject,
+    hface, h.characteristics_eq, h.colorsEnteredGraveyardThisTurn,
+    h.faceUpGraveyardContents_eq, faceUpObjectHasKeyword]
+
+/-- Play legality for the viewing player depends only on observable information. -/
 theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : HiddenEquiv p s1 s2)
     (id : ObjId) (asInstant : Bool := false) (mode : MeldMode := .left) :
     canPlayCard s1 p id asInstant mode = canPlayCard s2 p id asInstant mode := by
@@ -1187,7 +1202,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
     simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, GameState.obj?, h.objects, hfaces]
   unfold canPlayCard
-  simp only [hbanished, h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq, hname]
+  simp only [hbanished, h.wateryGravePlayCandidates_eq, h.visibleZones (.player p .graveyard) rfl,
+    h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
     h.boostsThisTurn, h.banishedSixPowerThisTurn, h.discardedSixPowerThisTurn, h.weaponAttackersThisTurn,
     h.weaponAttacksThisTurn,
@@ -1654,7 +1670,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 h.visibleZones _ (by simp [Zone.isSecretTo])
               have hcards : playCardCandidateIds s1 q = playCardCandidateIds s2 q := by
                 have hpublic : s1.faceUpBanishedContents = s2.faceUpBanishedContents := funext h.faceUpBanished
-                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic]
+                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hpublic,
+                  h.wateryGravePlayCandidates_eq]
               have hwep : canAttackWithWeapon s1 q = canAttackWithWeapon s2 q :=
                 funext h.canAttackWithWeapon_eq
               have hplay :
@@ -1914,7 +1931,8 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
-      colorsEnteredSoulThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
+      colorsEnteredSoulThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
+      playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
@@ -2028,7 +2046,8 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
-      colorsEnteredSoulThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
+      colorsEnteredSoulThisTurn := rfl, colorsEnteredGraveyardThisTurn := rfl,
+      playedWateryGraveFromGraveyardThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,

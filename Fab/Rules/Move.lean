@@ -178,6 +178,13 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
             insertUnique player s.alliesEnteredGraveyardThisTurn
           else s.alliesEnteredGraveyardThisTurn
         | _ => s.alliesEnteredGraveyardThisTurn
+      let graveyardColors := match dst with
+        | .player player .graveyard =>
+          if o.kind.isCard && !faceDown then
+            ((s.characteristics id).bind (·.color)).map (fun color =>
+              insertUnique (player, color) s.colorsEnteredGraveyardThisTurn) |>.getD s.colorsEnteredGraveyardThisTurn
+          else s.colorsEnteredGraveyardThisTurn
+        | _ => s.colorsEnteredGraveyardThisTurn
       let sixPowerThisTurn := match dst with
         | .player player .banished =>
           if publicDuringMove src o.faceDown faceDown && o.kind.isCard && !s.isSourceAttacking id &&
@@ -200,6 +207,7 @@ def moveObj (s : GameState) (id : ObjId) (dst : Zone) (pos : Pos := .top)
                 cardsEnteredSoulThisTurn := soulThisTurn
                 colorsEnteredSoulThisTurn := soulColors
                 alliesEnteredGraveyardThisTurn := alliesThisTurn
+                colorsEnteredGraveyardThisTurn := graveyardColors
                 instantsEnteredGraveyardThisTurn := instantsThisTurn
                 cardEnteredGraveyardThisTurn := graveyardThisTurn }, id')
     else
@@ -329,6 +337,7 @@ def SameMeta (s s' : GameState) : Prop :=
       cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
       colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
       alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
+      colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
       instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
       cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } = s
 
@@ -351,6 +360,7 @@ theorem trans {s s' s'' : GameState} (h1 : SameMeta s s') (h2 : SameMeta s' s'')
          cardsEnteredSoulThisTurn := s.cardsEnteredSoulThisTurn
          colorsEnteredSoulThisTurn := s.colorsEnteredSoulThisTurn
          alliesEnteredGraveyardThisTurn := s.alliesEnteredGraveyardThisTurn
+         colorsEnteredGraveyardThisTurn := s.colorsEnteredGraveyardThisTurn
          instantsEnteredGraveyardThisTurn := s.instantsEnteredGraveyardThisTurn
          cardEnteredGraveyardThisTurn := s.cardEnteredGraveyardThisTurn } :
       GameState)) h2

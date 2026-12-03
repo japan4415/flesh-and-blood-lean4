@@ -182,6 +182,8 @@ structure ChainLink where
   goAgainGranted : Bool := false
   /-- An effect prevents this exact attack from having Go Again, even after its object leaves the link. -/
   goAgainForbidden : Bool := false
+  /-- The attack card was the first Watery Grave card played from the graveyard this turn. -/
+  firstWateryGravePlay : Bool := false
   /-- The attacker successfully played or activated an attack reaction on this link. -/
   attackReactionUsed : Bool := false
   /-- Total attack-reaction cards and abilities actually paid for on this link. -/

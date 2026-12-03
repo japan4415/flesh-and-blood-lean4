@@ -2007,6 +2007,10 @@ inductive ContinuousMod where
   | suppressAttackActionHitTriggers
   /-- Affected card may be played from its owner's banished zone during duration (MON: Shadow). -/
   | playableFromBanished
+  /-- The controller may play Watery Grave cards from their graveyard after a matching color entered. -/
+  | playWateryGraveAfterColor (color : ColorStrip)
+  /-- The controller's first paid Watery Grave card from the graveyard each turn gains Go Again. -/
+  | firstWateryGravePlayGoAgain
   /-- The affected weapon may be used twice during the turn. -/
   | allowSecondWeaponAttack
   /-- Matching auras are weapons in this source's controller's action phase. -/
