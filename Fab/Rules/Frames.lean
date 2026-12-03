@@ -1801,6 +1801,17 @@ def installedCardTriggers (s : GameState) (p : PlayerId) (matchesEvent : Trigger
         matchesEvent event && (cond.map (evalCondition s p source false)).getD true
     else []
 
+/-- Offer face-down equipment triggers privately before the simultaneous abilities are stacked. -/
+def cloakedStartOffers (s : GameState) (p : PlayerId) : List Frame :=
+  (s.equippedCardIds p).flatMap fun source =>
+    if !(s.obj? source).any (fun object => object.faceDown && object.controller == p) then [] else
+    let abilities := ((s.objectFace? source).map (·.abilities)).getD []
+    abilities.zipIdx.filterMap fun
+      | (.triggered .onOptionalStartOfTurnFaceDownEquipped false none none _, index) =>
+        some (.chooseMay p source false []
+          (.prim (.equipmentFace (.announceOptionalStartTrigger index))) .nop)
+      | _ => none
+
 /-- Collect triggers when the player finishes paying an activated ability (CR 5.2.2). -/
 def paidActivationTriggers (s : GameState) (p : PlayerId) (activated : Option ObjId := none) :
     List (PendingTrigger × Bool) :=
@@ -2986,6 +2997,12 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
     | .madePublic owner id _ =>
       if prior.locate id == some (.player owner .arsenal) && (prior.obj? id).any (·.faceDown) then
         arsenalFaceUp owner id
+      else if (prior.obj? id).any (·.faceDown) && (s.obj? id).any (!·.faceDown) then
+        let controller := (s.characteristics id).map (·.controller) |>.getD owner
+        if (s.equippedCardIds controller).contains id then
+          (installedCardTriggers s controller (· == .onEquippedTurnedFaceUp)).filter fun (trigger, _) =>
+            trigger.source == id
+        else []
       else []
     | .moved _ id origin (.player controller slot) =>
       if origin != .combatChain && ZoneKind.equipmentSlots.contains slot then
@@ -6733,9 +6750,10 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
       (initialCounters ++ installedCardTriggers starting tp (· == .onStartOfTurn) ++
         graveyardStartOfTurnTriggers starting tp ++ others ++
         mentorArsenalTriggers starting tp true (· == .onStartOfTurnFaceDownInArsenal))
-    let triggers := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers, .resolveStack]
+    let offered := cloakedStartOffers starting tp
+    let triggers := if queued.pendingTriggers.isEmpty && offered.isEmpty then [] else [.flushTriggers, .resolveStack]
     let defeat := if s.lifeOf tp > 0 && starting.lifeOf tp == 0 then [.gameStateProcess] else []
-    some ({ queued with pending := defeat ++ triggers ++ rest }, [])
+    some ({ queued with pending := defeat ++ offered ++ triggers ++ rest }, [])
   | .actionPhaseStart tp :: rest =>
     let s1 := { s.startActionPhaseEffects tp with phase := .actionPhase }
     let queued := queueCardTriggers s1 (installedCardTriggers s1 tp (· == .onStartOfActionPhase))

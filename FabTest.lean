@@ -295,6 +295,7 @@ import FabTest.MistveilChiPayoffs
 import FabTest.MistveilSpectralAuras
 import FabTest.MistveilSacredArts
 import FabTest.MistveilCloakedEquipment
+import FabTest.MistveilCloakedTriggers
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

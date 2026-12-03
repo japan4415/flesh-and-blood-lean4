@@ -660,6 +660,8 @@ inductive Condition where
   | sourceInFaceUpArsenal
   /-- This equipment is equipped face down under the activating player's control. -/
   | sourceEquippedFaceDown
+  /-- The controlling hero's current life is exactly the printed amount. -/
+  | controllerLifeEq (amount : Int)
   /-- Source has fewer than `n` counters of kind `k` (Fyendal's Spring Tunic). -/
   | sourceCounterLt (k : CounterKind) (n : Nat)
   /-- Controller has charged their hero's soul this turn (MON: Light Warrior). -/

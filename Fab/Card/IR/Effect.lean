@@ -225,6 +225,10 @@ inductive Trigger where
   | onStartOfTurnInGraveyard
   /-- At the start of the owner's turn while this card is face down in arsenal. -/
   | onStartOfTurnFaceDownInArsenal
+  /-- The owner may generate this trigger while the equipment is face down at their start phase. -/
+  | onOptionalStartOfTurnFaceDownEquipped
+  /-- The source changed from face-down to face-up while equipped. -/
+  | onEquippedTurnedFaceUp
   /-- At the start of a turn taken by one of the controller's opponents (CR 4.2.2). -/
   | onOpponentStartOfTurn
   /-- At the beginning of controller's action phase (Guardian Auras, Seismic Surge). -/
@@ -881,6 +885,14 @@ structure TokenCounterReward where
   count : Nat
 deriving DecidableEq, Repr
 
+/-- Separate showing a face to announce a hidden trigger from turning the equipment face up. -/
+inductive EquipmentFaceEffect where
+  /-- Show the concealed source and create the selected triggered layer. -/
+  | announceOptionalStartTrigger (ability : Nat)
+  /-- Expose the equipment permanently while preserving its identity and counters. -/
+  | turnSourceFaceUp
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -907,6 +919,8 @@ inductive Prim where
   | copyHeroUntilNextTurn (target : ObjRef)
   /-- Untap the specified player's hero (CR 8.5.56). -/
   | untapHero (p : PlayerRef)
+  /-- Process public announcement or a face-up change to an equipped card. -/
+  | equipmentFace (step : EquipmentFaceEffect)
   /-- Tap the indicated hero or a matching permanent they control. -/
   | tapHeroOrPermanent (p : PlayerRef) (filter : CardFilter) (selected : Option ObjId := none)
   /-- The crowd cheers or boos the given heroes (CR 8.5.57). -/

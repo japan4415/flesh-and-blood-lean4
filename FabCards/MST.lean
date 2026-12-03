@@ -919,8 +919,41 @@ def MST_030 : CardDef :=
     body := .prim (.addCounterToControlledPermanent { subtypes := [.aura], requiresWard := true }
       .plusOnePower 1 (includeStack := true)) } ] with status := .full }
 
+/-- The owner can announce the hidden start trigger before its life-total condition is checked. -/
+def heirloomStart : Ability :=
+  .triggered .onOptionalStartOfTurnFaceDownEquipped false none none {
+    body := .ifThen (.controllerLifeEq 1) (.prim (.equipmentFace .turnSourceFaceUp)) .nop }
+
+/-- Heirloom of Snake Hide. -/
+def MST_005 : CardDef := { WTR.draftCard MST_005_meta [heirloomStart] with status := .full }
+
+/-- Heirloom of Rabbit Hide. -/
+def MST_028 : CardDef := { WTR.draftCard MST_028_meta [heirloomStart] with status := .full }
+
+/-- Heirloom of Tiger Hide. -/
+def MST_049 : CardDef := { WTR.draftCard MST_049_meta [heirloomStart] with status := .full }
+
+/-- Truths Retold exposes itself as a cost before choosing a graveyard Aura. -/
+def MST_029 : CardDef :=
+  { WTR.draftCard MST_029_meta [
+    .activated .instant false { resources := 1 } [{ cost := .turnSelfFaceUp }] none false {
+      body := .prim (.putGraveyardCardOnDeck .controller { subtypes := [.aura] } true false) } ]
+    with status := .full }
+
+/-- Koi Blessed Kimono's second trigger searches after it is turned face up. -/
+def MST_068 : CardDef :=
+  { WTR.draftCard MST_068_meta [
+    heirloomStart,
+    .triggered .onEquippedTurnedFaceUp false none none {
+      body := .seqL [
+        .prim (.destroy .self_),
+        .prim (.searchDeck .controller { nameIn := ["Inner Chi"], subtypes := [.chi] }
+          (some 1) .hand true none) ] } ]
+    with status := .full }
+
 /-- Behavior overrides for the generated MST metadata. -/
 def overrides : List CardDef := [
+  MST_005, MST_028, MST_029, MST_049, MST_068,
   MST_030, MST_067, MST_069, MST_070, MST_071, MST_072, MST_073, MST_074,
   MST_001, MST_002, MST_006, MST_007, MST_008_Y, MST_031_B, MST_076_B, MST_225_B,
   MST_132_B, MST_137_R, MST_138_Y, MST_139_B, MST_140_R, MST_141_Y, MST_142_B, MST_152_R, MST_153_Y, MST_154_B,

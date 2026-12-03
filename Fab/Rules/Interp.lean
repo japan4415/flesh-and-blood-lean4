@@ -361,6 +361,7 @@ def matchesPublicArsenalFilter (s : GameState) (filter : CardFilter) (id : ObjId
 def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) :
     Condition → Bool
   | .always => true
+  | .controllerLifeEq life => s.lifeOf ctrl == life
   | .attackMatchesAtStart filter => (s.objectFace? src).any (cardFaceMatches filter)
   | .declaredDefenseAtMost target limit =>
     (s.locate target).any Zone.isArena &&
@@ -4284,6 +4285,28 @@ def banishedPlayFromDeckCards (s : GameState) (ctrl : PlayerId) (filter : CardFi
     ((s.zone (.player ctrl .deck)).find? (fun id => (s.objectFace? id).any (cardFaceMatches filter))).toList
   | .eachTop => (heroEffectOrder s ctrl).flatMap fun player => (s.zone (.player player .deck)).take 1
 
+/-- Reveal an accepted hidden ability or turn equipped gear face up. -/
+def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : EquipmentFaceEffect) :
+    GameState × List Event × List Frame :=
+  match s.obj? src, s.cardDefOf? src with
+  | some object, some card =>
+    if !object.faceDown || !(s.equippedCardIds ctrl).contains src || object.controller != ctrl then
+      (s, [], [])
+    else
+      let shown := [Event.madePublic object.owner src card.id]
+      match action with
+      | .turnSourceFaceUp =>
+        (updateSingleObject s src (fun obj => { obj with faceDown := false }), shown, [])
+      | .announceOptionalStartTrigger index =>
+        match (s.objectFace? src).bind (fun face => face.abilities[index]?) with
+        | some (.triggered .onOptionalStartOfTurnFaceDownEquipped false none none effect) =>
+          let trigger : PendingTrigger := {
+            id := s.nextTimestamp, source := src, sourceLki := captureLki s src ctrl,
+            controller := ctrl, abilityIdx := index, effect := effect.body }
+          ({ s with pendingTriggers := s.pendingTriggers ++ [trigger], nextTimestamp := s.nextTimestamp + 1 }, shown, [])
+        | _ => (s, [], [])
+  | _, _ => (s, [], [])
+
 /-- Execute a single atomic `Prim`, returning `(newState, emittedEvents, pushedFrames)`.
 Total by design: impossible instructions become no-ops (CR 1.0.1b). -/
 def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
@@ -4769,6 +4792,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         match moveRuleObj s source zone .top false with
         | none => (s, [], [])
         | some (equipped, id) => (equipped, ruleMoveEvents s source id (.player ctrl .graveyard) zone, [])
+  | .equipmentFace change => equipmentFaceStep s ctrl src change
   | .crowdRespond audience response =>
     let players := match audience with
       | .player player => [evalPlayerRef s ctrl player]
@@ -6885,6 +6909,30 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           have fields := moveObj_config_rollback hmove
           exact ⟨moveObj_wf hwf hmove, moveObj_ownerOk hwf hok hmove,
             moveObj_physIds hwf hmove, fields.1, fields.2⟩
+  | equipmentFace action =>
+    cases action with
+    | announceOptionalStartTrigger index =>
+      unfold execPrim equipmentFaceStep
+      dsimp only
+      split
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · split <;> exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+            GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | turnSourceFaceUp =>
+      unfold execPrim equipmentFaceStep
+      dsimp only
+      split
+      · split
+        · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+        · let expose := fun obj : Object => { obj with faceDown := false }
+          have hm := updateSingleObject_meta s src expose
+          have hp := updateSingleObject_physIds s src (f := expose) (fun _ => rfl)
+          exact ⟨updateSingleObject_wf hwf src expose,
+            updateSingleObject_ownerOk hok src (f := expose) (fun _ => rfl),
+            by change (updateSingleObject s src expose).physIds.Perm s.physIds; rw [hp], hm.1, hm.2⟩
+      · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_inv hwf hok player (s.zone (.player player .hero)).head?
@@ -8032,6 +8080,25 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | some _ =>
           have fields := moveObj_ttr_core hmove
           exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
+  | equipmentFace action =>
+    cases action with
+    | announceOptionalStartTrigger index =>
+      unfold execPrim equipmentFaceStep
+      dsimp only
+      split
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · split <;> exact ⟨rfl, rfl, id⟩
+      · exact ⟨rfl, rfl, id⟩
+    | turnSourceFaceUp =>
+      unfold execPrim equipmentFaceStep
+      dsimp only
+      split
+      · split
+        · exact ⟨rfl, rfl, id⟩
+        · unfold updateSingleObject
+          split <;> exact ⟨rfl, rfl, id⟩
+      · exact ⟨rfl, rfl, id⟩
   | untapHero pref =>
     let player := evalPlayerRef s ctrl pref
     exact untapOne_ttr s player (s.zone (.player player .hero)).head?
