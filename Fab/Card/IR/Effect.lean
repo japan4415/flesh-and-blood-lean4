@@ -913,6 +913,8 @@ deriving DecidableEq, Repr
 inductive HeldCardMove where
   /-- Move the selected card face down to the bottom of its owner's deck. -/
   | bottomDeck
+  /-- Move the selections to deck bottoms, let each successful chooser draw, and create tokens for actual draws. -/
+  | bottomDeckThenDraw (token : CardId)
   /-- Each chooser banishes their selected card face up. -/
   | banish
 deriving DecidableEq, Repr

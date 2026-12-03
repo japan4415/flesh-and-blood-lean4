@@ -409,6 +409,8 @@ inductive NumExpr where
   | attacksWithTargetWeapon (factor : Nat)
   /-- Count cards in every pitch zone, multiplied by this factor. -/
   | allPitchCardsTimes (factor : Nat)
+  /-- Actual card draws after the specified size of this turn's draw history. -/
+  | drawsSince (historySize : Nat)
   /-- Count other heroes still in the game. -/
   | opposingHeroCount
   /-- Count Gold objects the controller currently controls. -/
