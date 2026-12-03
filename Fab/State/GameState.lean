@@ -2060,6 +2060,10 @@ def conditionalSelfStaticApplies (s : GameState) (id : ObjId) (obj : Object)
       decide (minimum ≤ s.countMatchingEquippedCards base.controller filter)
   | .banishedForPlayMatches filter minimum =>
     decide (minimum ≤ (s.effectCostBanishedForCard id).countP (cardFaceMatches filter))
+  | .receivedArcaneDamageThisTurn =>
+    (((activationArenaZones s).flatMap s.zone).contains id || (s.zone .combatChain).contains id) &&
+      s.arcaneDamageThisTurn.any fun damage =>
+        damage.target == base.controller && damage.permanentTarget.isNone && damage.amount > 0
   | .playedInstantCardOnLink defending => s.playedInstantCardOnLink id base.controller defending
   | .defendingWeaponAttack =>
     s.combat.any fun chain =>
@@ -2217,6 +2221,8 @@ def materializeConditionalSelfStatics (id : ObjId) (obj : Object) (face : CardFa
       some (condition, EffectOp.grantKeyword keyword)
     | .static_ (some .lessLifeThanOpponent) .self_ (.addDefense (.const amount)) =>
       some (Condition.lessLifeThanOpponent, EffectOp.addDefense amount)
+    | .static_ (some .receivedArcaneDamageThisTurn) .self_ (.addDefense (.const amount)) =>
+      some (.receivedArcaneDamageThisTurn, .addDefense amount)
     | .static_ (some condition@(.publicBanishedSupertypeCountGe _ _)) .self_ (.addDefense (.const amount)) =>
       some (condition, EffectOp.addDefense amount)
     | .static_ (some .additionalCostPaid) .self_ (.grantKeyword keyword) =>

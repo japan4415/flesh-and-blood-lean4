@@ -133,6 +133,10 @@ inductive Trigger where
   | onPlayCardWhileDefending (filter : CardFilter)
   /-- Its controller plays a matching card while this source is attacking on an open link. -/
   | onPlayCardWhileAttacking (filter : CardFilter)
+  /-- Observe an instant played by the attacker of the current, unresolved combat link. -/
+  | onPlayInstantOnActiveAttackLink
+  /-- Observe the first paid card of this supertype during another player's turn. -/
+  | onFirstOffTurnPlayWithSupertype (supertype : Supertype)
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
   | onPlayNthNonAttackAction (ordinal : Nat)
   /-- The controller finished paying to play a card with an arcane damage effect. -/
