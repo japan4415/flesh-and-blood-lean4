@@ -454,6 +454,8 @@ inductive ExtraCost where
   | discardSelf
   /-- Banish the source from its owner's hand, face-up. -/
   | banishSelfFromHand
+  /-- Banish the source card from the arena, face up, as an activation cost. -/
+  | banishSelf
   /-- Charge the player's soul with a chosen hand card (CR 8.5.29). -/
   | chargeHandCard
   /-- Charge any number of cards from hand for one play. -/
@@ -735,7 +737,7 @@ deriving DecidableEq, Repr
 /-- Rewards checked independently against a card actually put into soul. -/
 structure SoulEntryReward where
   /-- Draw a card when the moved card matches this filter. -/
-  drawIf : CardFilter
+  drawIf : Option CardFilter := none
   /-- Create one token when the moved card matches this filter. -/
   tokenIf : Option (CardFilter × CardId) := none
   /-- A successful move into soul is a Charge made by the receiving player. -/
@@ -828,6 +830,8 @@ inductive DeckTopRevealEffect where
   | putInSoulOrBottom (filter : CardFilter) (life : Nat)
   /-- Reveal the top card and move a match into soul, optionally giving the source attack power. -/
   | putMatchInSoul (filter : CardFilter) (mayDecline : Bool) (bonus : Nat := 0)
+  /-- Reveal the top card. On a match, take it into hand and then charge a card. -/
+  | takeMatchThenCharge (filter : CardFilter)
   /-- Reveal the top card, then apply the independent damage and optional banishment matches. -/
   | damageAndBanish (damageMatch : CardFilter) (amount : Nat) (banishMatch : CardFilter)
   /-- Reveal the controller’s top card. If its power exceeds their damage dealt this turn,

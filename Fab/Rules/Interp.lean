@@ -5023,6 +5023,15 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
           else if mayDecline then [Effect.may (.seqL (put :: boost)) .nop]
           else put :: boost
         (s, [.revealed ctrl id card.id], [.run ctrl src false env effects])
+    | .takeMatchThenCharge filter =>
+      match revealedDeckTop s ctrl with
+      | none => (s, [], [])
+      | some (id, card) =>
+        let next := if (s.objectFace? id).any (cardFaceMatches filter) then
+          [Frame.run ctrl src false env [.prim (.moveCard (.declared id) .hand .top false),
+            .prim (.putHandCardIntoSoul false { countsAsCharge := true })]]
+          else []
+        (s, [.revealed ctrl id card.id], next)
     | .damageAndBanish damageMatch amount banishMatch =>
       match revealedDeckTop s ctrl with
       | none => (s, [], [])
@@ -7428,7 +7437,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | keepOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | putInSoulOrBottom _ _ | putMatchInSoul _ _ _ =>
+    | putInSoulOrBottom _ _ | putMatchInSoul _ _ _ | takeMatchThenCharge _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -8705,7 +8714,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | keepOrBottom _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
-    | putInSoulOrBottom _ _ | putMatchInSoul _ _ _ =>
+    | putInSoulOrBottom _ _ | putMatchInSoul _ _ _ | takeMatchThenCharge _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩
     | damageAndBanish _ _ _ =>
       unfold execPrim; dsimp only; split <;> exact ⟨rfl, rfl, id⟩

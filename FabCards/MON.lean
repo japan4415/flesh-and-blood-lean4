@@ -223,14 +223,14 @@ def MON_104 : CardDef := { MON_104_meta with status := .full }
 def MON_006_Y : CardDef := { WTR.draftCard MON_006_Y_meta [
   .triggered .onStartOfTurn false none none {
     body := .prim (.putHandCardIntoSoul true {
-      drawIf := { supertypes := [.talent .light] }
+      drawIf := some { supertypes := [.talent .light] }
       tokenIf := some ({ supertypes := [.class_ .illusionist] }, MON_104.id) }) } ]
   with status := .full }
 
 /-- Halo of Illumination puts a chosen hand card into soul and draws for a Light card. -/
 def MON_061 : CardDef := { WTR.draftCard MON_061_meta [
   .activated .instant false { resources := 1 } [{ cost := .destroySelf }] none false {
-    body := .prim (.putHandCardIntoSoul false { drawIf := { supertypes := [.talent .light] } }) } ]
+    body := .prim (.putHandCardIntoSoul false { drawIf := some { supertypes := [.talent .light] } }) } ]
   with status := .full }
 
 /-- Vestige of Sol replaces the assets produced by a Light pitch after a card entered soul this turn. -/

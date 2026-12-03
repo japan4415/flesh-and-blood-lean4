@@ -1509,6 +1509,8 @@ def bindLivingCardTarget (target : ObjId) (hero : Option PlayerId) : Effect → 
   | .prim (.amp .controller amount) => some (.prim (.amp .controller amount))
   | .prim (.createToken .controller token amount counters) =>
     some (.prim (.createToken .controller token amount counters))
+  | .prim (.createTokenAmount .controller token amount) =>
+    some (.prim (.createTokenAmount .controller token amount))
   | .prim (.preventNextDamage .controller count duration kind token maximum) =>
     some (.prim (.preventNextDamage .controller count duration kind token maximum))
   | .nop => some .nop
@@ -4928,6 +4930,9 @@ def activationResolution? (s : GameState) (p : PlayerId) (effect : EffectDef) (t
     if spec.minCount != 1 || spec.maxCount != some 1 || !matchesActivationTarget s p spec id then none else
     let bound := match spec.kind with
       | .hero | .opposingHero | .heroWithRepeatedCardPlay => (activationHeroTarget? s id).bind effect.body.bindHeroTarget
+      | .livingCard _ =>
+        (bindLivingCardTarget id (activationHeroTarget? s id) effect.body).orElse
+          (fun _ => bindActivationObjectTarget spec id effect.body)
       | _ => bindActivationObjectTarget spec id effect.body
     bound.map (fun resolved => (resolved, some (spec, id)))
   | _, _ => none
@@ -5161,10 +5166,16 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       | [{ cost := .discardChoice filter (n + 1), optional := false, cond := none }] =>
         if !discardOther && n + 1 ≤ countMatchingInZone s p .hand filter then some (filter, n + 1) else none
       | _ => none
-    let banishSoulCost := match extra with
+    let banishSelf : ExtraCostSpec := { cost := .banishSelf }
+    let banishesSource := extra.contains banishSelf
+    let soulCosts := extra.erase banishSelf
+    let banishSoulCost := match soulCosts with
       | [{ cost := .banishCardsFromSoul (n + 1), optional := false, cond := none }] =>
         if n + 1 ≤ (s.zone (.player p .soul)).length then some (n + 1) else none
       | _ => none
+    let banishArenaSource :=
+      if banishesSource && origin.isArena && obj.kind.isCard && (soulCosts.isEmpty || banishSoulCost.isSome)
+      then some p else none
     let handDestination := if banishOtherDown then some ActivationHandDestination.banishedFaceDown
       else if banishOtherUp then some .banishedFaceUp
       else if discardOther then some .discard
@@ -5213,10 +5224,12 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     if !timely || !canReserveHand || !availableGrant || chars.abilitiesLost || s.equipmentActivationsDisabled source chars ||
         (!fromHand && chars.controller != p && !effect.anyHeroMayActivate) ||
         !activationConditionMet s p source condition ||
+        (banishesSource && banishArenaSource.isNone) ||
         limit.any (fun maximum => maximum ≤ s.activatedThisTurn.count (source, index)) ||
         !tap.all (fun (id, tapped) => canPayActivationTapCost s p tapped id) ||
         !(extra.isEmpty || handCost || banishOther || discardOther || discardHandCost.isSome || banishSoulCost.isSome ||
-          chargeOther || destroy || bottomSource || canRemove || addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
+          chargeOther || destroy || bottomSource || banishArenaSource.isSome || canRemove ||
+          addCounters.isSome || arsenalCard.isSome || bottomCard.isSome ||
           surcharge.isSome || destroyPermanents.isSome || subcard.isSome || createToken.isSome ||
           turnEquipmentFaceUp) ||
         !(effect.modes.isEmpty && effect.extraCosts.isEmpty) ||
@@ -5256,10 +5269,10 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
       else resources
     let cost := { cost with resources }
     some (speed, limit.isSome, extraUse.map (fun grant => (grant.id, grant.abilityIndex)),
-      cost, destroy, bottomSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
+      cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard, bottomCard, goAgain, body, declared, graveyard,
       tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
       discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp))
-  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, removeCounters, arsenalCard,
+  let (speed, tracksUsage, extraBowUse, cost, destroy, bottomSource, banishArenaSource, removeCounters, arsenalCard,
     bottomCard, goAgain, body, declared, graveyard,
     tap, banishHand, destroyPermanents, cureController, handDestination, addCounters, createToken,
     discardHandCost, banishSoulCost, subcard, turnEquipmentFaceUp) := terms
@@ -5275,7 +5288,7 @@ def activationPlan? (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     else canPitchForCost s p cost reserved
   if cost.actionPoints ≤ pool.actionPoints && (pool.canPay cost || canPitch) then
     let payment : ActivationPayment :=
-      { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource,
+      { source, index, origin, owner := obj.owner, destroySource := destroy, bottomSource, banishArenaSource,
         tracksTurnUsage := tracksUsage, extraBowUse,
         removeCounters, isAction, turnArsenalFaceUp := arsenalCard.map (p, ·)
         bottomFaceDownArsenal := bottomCard.map (p, ·)
@@ -5378,6 +5391,9 @@ def payActivationSourceCosts (s : GameState) (payment : ActivationPayment) :
         let card ← s.cardDefOf? payment.source
         let paid := updateSingleObject s payment.source (fun obj => { obj with faceDown := false })
         some (paid, [.madePublic object.owner payment.source card.id])
+    else if let some player := payment.banishArenaSource then
+      let (paid, events) := banishManyObjs s player false [payment.source]
+      if events.isEmpty then none else some (queueRuleEventTriggers paid events (before := some s), events)
     else
     match payment.origin with
     | .player p .hand =>
@@ -5953,7 +5969,7 @@ def finishShuffleSelection (s entered : GameState) (events : List Event) (p : Pl
     (enteredSoul.head?.bind entered.objectFace?).toList.flatMap fun face =>
       let token := reward.tokenIf.toList.filterMap fun (filter, token) =>
         if cardFaceMatches filter face then some (Effect.prim (.createToken .controller token 1)) else none
-      let effects := token ++ if cardFaceMatches reward.drawIf face then [.prim (.draw .controller (.const 1))] else []
+      let effects := token ++ if reward.drawIf.any (fun filter => cardFaceMatches filter face) then [.prim (.draw .controller (.const 1))] else []
       if effects.isEmpty then [] else [.run p source false [] effects]
   let arcaneReward := (search.bind (·.arcaneDamageOnHandSelection)).toList.flatMap fun (source, target) =>
     let count := events.countP fun

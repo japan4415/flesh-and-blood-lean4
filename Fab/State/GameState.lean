@@ -57,6 +57,8 @@ structure ActivationPayment where
   destroySource : Bool
   /-- Whether paying for the ability moves the source to the owner's deck bottom. -/
   bottomSource : Bool := false
+  /-- Credit this player for banishing the physical source from the arena as payment. -/
+  banishArenaSource : Option PlayerId := none
   /-- Whether a successful payment counts toward a per-turn limit. -/
   tracksTurnUsage : Bool
   /-- Grant timestamp and original ability index for an additional bow activation. -/
