@@ -116,6 +116,8 @@ private def actionPreview (s : GameState) : ActionKind → String × Option ObjI
         if idx == 0 then ("confirm", none, "") else ("destroySelect", selected.getLast?, "")
       | some (.prim (.arcaneDamageToMany (.livingObjects _ _ (some id)))) =>
         ("arcaneFirst", some id, "")
+      | some (.prim (.returnChosenDefendingCard id _ _)) =>
+        ("returnDefender", some id, "")
       | _ => ("mode", none, toString (idx + 1))
     | _ => ("mode", none, toString (idx + 1))
   | .pickHeroTarget p => ("heroTarget", none, toString p.n)

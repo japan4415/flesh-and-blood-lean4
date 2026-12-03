@@ -4773,9 +4773,21 @@ def equipmentFaceStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (action : 
   | _, _ => (s, [], [])
 
 /-- The relevant links when a return effect may choose a defending card. -/
-def defendingReturnLinks (s : GameState) (includePriorLinks : Bool) : List ChainLink :=
-  if includePriorLinks then (s.combat.map (·.links)).getD []
-  else (s.combat.bind CombatChain.activeLink?).toList
+def defendingReturnLinks (s : GameState) (includePriorLinks : Bool)
+    (exactLink : Option LinkId := none) : List ChainLink :=
+  let links := if includePriorLinks then (s.combat.map (·.links)).getD []
+    else (s.combat.bind CombatChain.activeLink?).toList
+  links.filter fun link => exactLink.all (· == link.linkId)
+
+/-- Check the weapon behind a link, using the attack snapshot if the weapon has left the arena. -/
+def linkUsesControlledWeaponSubtype (s : GameState) (link : ChainLink) (controller : PlayerId)
+    (subtype : Subtype) : Bool :=
+  let live := (link.attackSource.filter (fun id => (s.locate id).any Zone.isArena)).bind s.characteristics
+  let weaponMatches (types : List CardType) (subtypes : List Subtype) :=
+    types.contains .weapon && subtypes.contains subtype
+  link.attacker == controller &&
+    ((live.map fun weapon => weaponMatches weapon.types weapon.subtypes).getD
+      (weaponMatches link.attackLki.types link.attackLki.subtypes))
 
 /-- The interpreter's next choice or a validated transfer of one object. -/
 inductive PermanentControlPlan where
@@ -6745,13 +6757,21 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       (s, [], [.chanceShuffle hand, .run ctrl src false [] [.prim (.intimidateHandFront target)]])
     else intimidateHandFront s ctrl target
   | .intimidateHandFront target => intimidateHandFront s ctrl target
-  | .chooseDefendingCardMove (.returnToHand includePriorLinks) f =>
-    let choices := ((defendingReturnLinks s includePriorLinks).flatMap (·.defending)).eraseDups
-    let choices := choices.filter fun id =>
-      s.locate id == some .combatChain && (s.objectFace? id).any (cardFaceMatches f)
-    if choices.isEmpty then (s, [], [])
-    else (s, [], [.chooseModal ctrl src false env
-      (.nop :: choices.map (fun id => .prim (.returnChosenDefendingCard id includePriorLinks)))])
+  | .chooseDefendingCardMove (.returnToHand includePriorLinks weaponSubtype) filter =>
+    let links := (defendingReturnLinks s includePriorLinks).filter fun link =>
+      weaponSubtype.all (linkUsesControlledWeaponSubtype s link ctrl)
+    let eligible (id : ObjId) :=
+      if weaponSubtype.isSome then matchesPublicCombatCard s filter id (includeTokens := true)
+      else (s.objectFace? id).any (cardFaceMatches filter)
+    let cards := (links.flatMap fun link =>
+      link.defending.filterMap fun id =>
+        if s.locate id == some .combatChain && eligible id then some (id, link.linkId) else none)
+      |>.eraseDupsBy (fun first second => first.1 == second.1)
+    let choices := cards.map fun (id, link) =>
+      Effect.prim (.returnChosenDefendingCard id includePriorLinks (some link))
+    let options := if weaponSubtype.isSome then choices else .nop :: choices
+    let frames := if choices.isEmpty then [] else [Frame.chooseModal ctrl src false env options]
+    (s, [], frames)
   | .chooseDefendingCardMove (.joinFrom source) filter =>
     let origin := if source == .hand then ZoneKind.hand else .arsenal
     let candidates := (s.zone (.player ctrl origin)).filter fun id =>
@@ -6772,8 +6792,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         shuffleAfter := false, searchesDeck := false, banishingPlayer := some ctrl
         banishingSource := some (ctrl, src) }
     (s, [], if candidates.isEmpty then [] else [.chooseShuffleCards ctrl 1 candidates [] false (some choice)])
-  | .returnChosenDefendingCard id includePriorLinks =>
-    match (defendingReturnLinks s includePriorLinks).find? (·.defending.contains id) with
+  | .returnChosenDefendingCard id includePriorLinks exactLink =>
+    match (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
     | none => (s, [], [])
     | some link =>
       if link.defending.contains id && s.locate id == some .combatChain then
@@ -8672,13 +8692,10 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
   | intimidateHandFront target => exact intimidateHandFront_inv ctrl target hwf hok
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ =>
-      unfold execPrim; dsimp only
-      split <;> exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | joinFrom _ | banishActive => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | returnChosenDefendingCard id includePriorLinks =>
+    | returnToHand _ _ | joinFrom _ | banishActive => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | returnChosenDefendingCard id includePriorLinks exactLink =>
     unfold execPrim; dsimp only
-    cases (defendingReturnLinks s includePriorLinks).find? (·.defending.contains id) with
+    cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains id) with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some link =>
       dsimp only
@@ -9896,13 +9913,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
   | intimidateHandFront target => exact intimidateHandFront_ttr s ctrl target
   | chooseDefendingCardMove movement _ =>
     cases movement with
-    | returnToHand _ =>
-      unfold execPrim; dsimp only
-      split <;> exact ⟨rfl, rfl, id⟩
-    | joinFrom _ | banishActive => exact ⟨rfl, rfl, id⟩
-  | returnChosenDefendingCard did includePriorLinks =>
+    | returnToHand _ _ | joinFrom _ | banishActive => exact ⟨rfl, rfl, id⟩
+  | returnChosenDefendingCard did includePriorLinks exactLink =>
     unfold execPrim; dsimp only
-    cases (defendingReturnLinks s includePriorLinks).find? (·.defending.contains did) with
+    cases (defendingReturnLinks s includePriorLinks exactLink).find? (·.defending.contains did) with
     | none => exact ⟨rfl, rfl, id⟩
     | some link =>
       dsimp only
