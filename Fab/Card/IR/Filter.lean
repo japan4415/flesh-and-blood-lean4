@@ -488,6 +488,10 @@ inductive Condition where
   | opposingBanishEntriesAtLeast (minimum : Nat)
   /-- A card has been put into the controller's hero's Soul during the current turn. -/
   | cardEnteredSoulThisTurn
+  /-- A card of this color entered the controller's soul this turn. -/
+  | colorEnteredSoulThisTurn (color : ColorStrip)
+  /-- An Ally card entered the controller's graveyard this turn. -/
+  | allyEnteredGraveyardThisTurn
   /-- This player has played or created an Aura in the current turn. -/
   | auraActivityThisTurn
   /-- An aura the controller controlled was destroyed during this turn. -/

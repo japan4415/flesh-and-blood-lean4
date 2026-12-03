@@ -302,6 +302,10 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   cardsEnteredBanishedThisTurn : s1.cardsEnteredBanishedThisTurn = s2.cardsEnteredBanishedThisTurn
   /-- Public Soul entries this turn agree. -/
   cardsEnteredSoulThisTurn : s1.cardsEnteredSoulThisTurn = s2.cardsEnteredSoulThisTurn
+  /-- Public colors known to have entered each hero's soul agree. -/
+  colorsEnteredSoulThisTurn : s1.colorsEnteredSoulThisTurn = s2.colorsEnteredSoulThisTurn
+  /-- Public Ally entries into graveyards agree. -/
+  alliesEnteredGraveyardThisTurn : s1.alliesEnteredGraveyardThisTurn = s2.alliesEnteredGraveyardThisTurn
   /-- Both states agree on which players have played cards from banishment this turn. -/
   playedFromBanishmentThisTurn : s1.playedFromBanishmentThisTurn = s2.playedFromBanishmentThisTurn
   /-- The turn's public draw history agrees. -/
@@ -766,6 +770,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         h.supertypesPlayedThisTurn,
         h.boostsThisTurn, h.objectsCreatedThisTurn, h.playedCardFromBanished, h.chargedColorForCard,
         h.cardsEnteredBanishedThisTurn, h.drewCardThisTurn, h.auraActivityThisTurn, h.crowdResponsesThisTurn,
+        h.alliesEnteredGraveyardThisTurn,
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
         h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
@@ -1158,7 +1163,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, hkindLimit,
     hpermanentCount, harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
-    h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
+    h.cardsEnteredSoulThisTurn, h.colorsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
     canLinkTakeDefenseReaction, h.activeAttackForbidsHandDefense_eq, h.linkCanAddNonBlockDefense_eq,
     h.linkAllowsDefender_eq, hdom, hdefense, attackReactionCanTarget, h.hasRequiredAttackTarget_eq,
@@ -1393,6 +1398,8 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, evalCondition, GameState.lifeOf, h.playerCount, h.heroLife] <;> rfl
       | crowdResponseThisTurn _ =>
         simp only [activationConditionMet, evalCondition, h.crowdResponsesThisTurn] <;> rfl
+      | allyEnteredGraveyardThisTurn =>
+        simp only [activationConditionMet, h.alliesEnteredGraveyardThisTurn] <;> rfl
       | zoneEmpty player zone =>
         cases player <;> cases zone <;> simp [activationConditionMet, hhand]
       | handCountEq count | handCountAtLeast count => simp only [activationConditionMet, hhand]
@@ -1874,6 +1881,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
         unfold GameState.discardedCardForPlay GameState.reorder
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .deck from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
+      colorsEnteredSoulThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,
@@ -1986,6 +1994,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
         unfold GameState.discardedCardForPlay
         rw [GameState.zone_setZone_ne s (show Zone.stack ≠ .player q .hand from by intro he; cases he) l] <;> rfl,
       cardsEnteredBanishedThisTurn := rfl, cardsEnteredSoulThisTurn := rfl, drewCardThisTurn := rfl,
+      colorsEnteredSoulThisTurn := rfl, alliesEnteredGraveyardThisTurn := rfl,
       instantsEnteredGraveyardThisTurn := rfl, cardEnteredGraveyardThisTurn := rfl, auraActivityThisTurn := rfl, crowdResponsesThisTurn := rfl,
       dieResultsThisTurn := rfl,
       objectsCreatedThisTurn := rfl, playedFromBanishmentThisTurn := rfl,

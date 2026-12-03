@@ -974,9 +974,28 @@ def PEN_290_Y : CardDef :=
   { WTR.draftCard PEN_290_Y_meta [
     .static_ (some (.crowdResponseThisTurn .cheer)) .self_ (.modifyCost (-3)) ] with status := .full }
 
+/-- Mournful Casket gains one defense after an Ally enters its controller's graveyard. -/
+def PEN_153 : CardDef :=
+  { WTR.draftCard PEN_153_meta [
+    .static_ (some .allyEnteredGraveyardThisTurn) .self_ (.addDefense (.const 1)) ] with status := .full }
+
+/-- Require a yellow soul entry even if the card that entered has since left. -/
+def dutyBoundBlitz (base : CardDef) : CardDef :=
+  { base with front := { base.front with playRequirement := some (.colorEnteredSoulThisTurn .yellow) } }
+
+/-- Duty Bound Blitz, red. -/
+def PEN_183_R : CardDef := { dutyBoundBlitz PEN_183_R_meta with status := .full }
+
+/-- Duty Bound Blitz, yellow. -/
+def PEN_184_Y : CardDef := { dutyBoundBlitz PEN_184_Y_meta with status := .full }
+
+/-- Duty Bound Blitz, blue. -/
+def PEN_185_B : CardDef := { dutyBoundBlitz PEN_185_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_153, PEN_183_R, PEN_184_Y, PEN_185_B,
   PEN_290_Y,
   PEN_029, PEN_031, PEN_033, PEN_179, PEN_240,
   PEN_265, PEN_266, PEN_268_B,

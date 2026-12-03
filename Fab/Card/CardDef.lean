@@ -56,6 +56,8 @@ inductive PlayRequirement where
   | controlsExactlyRunechants (count : Nat)
   /-- A card with at least six power entered the player's banished zone this turn. -/
   | banishedSixPowerThisTurn
+  /-- A card of this color entered the announcing player's soul this turn. -/
+  | colorEnteredSoulThisTurn (color : ColorStrip)
   /-- Require this many face-up Blood Debt cards currently in the player's banished zone. -/
   | banishedBloodDebtAtLeast (count : Nat)
   /-- Require this many cards with Blood Debt to have been played this turn. -/

@@ -849,8 +849,15 @@ def SEA_216_R : CardDef :=
         body := .prim (.dealDamageToLiving .physical (.slot 0) (.const 1)) } ] }
     status := .full }
 
+/-- Dead Threads generates a resource after an Ally has entered the controller's graveyard. -/
+def SEA_080 : CardDef :=
+  { WTR.draftCard SEA_080_meta [.activated .instant false {} [{ cost := .tapSource }]
+    (some .allyEnteredGraveyardThisTurn) false { body := .prim (.gainResource .controller (.const 1)) }]
+    with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_080,
   SEA_006, SEA_013_R, SEA_136_Y, SEA_145_B, SEA_150_B, SEA_216_R,
   SEA_015_R, SEA_016_Y, SEA_017_B, SEA_018_R, SEA_019_Y, SEA_020_B, SEA_023_B,
   SEA_053_R, SEA_054_R, SEA_055_R,
