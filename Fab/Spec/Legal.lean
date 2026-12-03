@@ -120,8 +120,8 @@ def LegalFrame (s : GameState) (a : Action) : Prop :=
     q = p ∧ id ∈ s.zone (.player p .pitch)
   | .chooseTriggerStart tp :: _, .player q, .pickTriggerStart start =>
     q = tp ∧ start ∈ s.turnOrder
-  | .chooseTriggerOrder p _ :: _, .player q, .pickTrigger tid hero equipment =>
-    q = p ∧ (s.pendingTriggers.any fun t => t.matchesDeclaration s tid p hero equipment) = true
+  | .chooseTriggerOrder p _ :: _, .player q, .pickTrigger tid hero first second =>
+    q = p ∧ (s.pendingTriggers.any fun t => t.matchesDeclaration s tid p hero first second) = true
   | .chooseTriggerMode p _ trig :: _, .player q, .pickMode idx =>
     q = trig.modalBeneficiary.getD p ∧ idx < trig.modes.length
   | .chooseTriggerGraveyard p _ _ _ candidates _ :: _, .player q, .pickTriggerGraveyardCard id =>

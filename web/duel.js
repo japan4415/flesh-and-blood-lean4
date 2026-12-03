@@ -22,7 +22,8 @@ const actionLabels = {
   arsenal: "アーセナルに置く", skipArsenal: "アーセナルに置かない", pitchReturn: "山札の下へ戻す",
   concede: "投了", triggerStart: "誘発の開始席", trigger: "誘発効果", graveTarget: "墓地から選ぶ",
   offerDraw: "引き分けを提案", acceptDraw: "引き分けを承諾", declineDraw: "引き分けを断る",
-  replacement: "置換効果", choose: "選ぶ",
+  triggerLivingTarget: "秘術ダメージの対象にする", triggerNoTarget: "対象を選ばない",
+  arcaneFirst: "この対象から処理する", replacement: "置換効果", choose: "選ぶ",
   rerollStart: "振り直しの開始席", reroll: "破壊して振り直す", keepDice: "振り直さない",
 };
 
@@ -142,6 +143,7 @@ export function createDuelBoard(submit, { standalone = false } = {}) {
     if (standalone && move.action === "fill") label = "40枚まで自動で入れる";
     if (move.action === "confirm" && current.board.zones.inspection) label = "確認しました";
     let detail = move.detail === "-" ? "" : move.detail;
+    if (move.action === "triggerLivingTarget" && detail) label = "2体を対象にする";
     if (["first", "heroTarget", "triggerStart", "rerollStart"].includes(move.action)) detail = person(detail);
     if (move.action === "copyHeroTarget") {
       const [seat, ...name] = detail.split(" ");

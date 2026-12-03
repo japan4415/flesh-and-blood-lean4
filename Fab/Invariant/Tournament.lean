@@ -1930,9 +1930,9 @@ private theorem confirmShuffleCards_ttr (s : GameState) (p : PlayerId) (selected
 
 private theorem stackPendingTrigger_turn_tournament_result
     {s s' : GameState} {p : PlayerId} {trig : PendingTrigger} {hero : Option PlayerId}
-    {equipment : Option ObjId} {targets : List ObjId} {rem : List PlayerId}
+    {equipment secondTarget : Option ObjId} {targets : List ObjId} {rem : List PlayerId}
     {rest : List Frame} {es : List Event}
-    (h : stackPendingTrigger s p trig hero equipment targets rem rest = some (s', es)) :
+    (h : stackPendingTrigger s p trig hero equipment targets rem rest secondTarget = some (s', es)) :
     s'.turn = s.turn ∧ s'.tournament = s.tournament ∧ s'.result = s.result := by
   unfold stackPendingTrigger at h
   simp only [bind, Option.bind] at h

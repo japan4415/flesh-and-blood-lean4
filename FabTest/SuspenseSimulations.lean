@@ -24,7 +24,7 @@ private def settle (target : Option PlayerId := none) : Nat → GameState → Op
     let next := (legalFrameActions s).find? fun action =>
       match action.kind with
       | .pickTriggerStart start => start == payer
-      | .pickTrigger _ hero _ => hero == target || hero.isNone
+      | .pickTrigger _ hero _ _ => hero == target || hero.isNone
       | .pass => !(s.zone .stack).isEmpty
       | _ => false
     if let some action := next then

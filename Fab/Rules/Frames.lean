@@ -1823,35 +1823,42 @@ def defendingTargetChoices (s : GameState) (filter : CardFilter) : List ObjId :=
   (combatDefenderChoices s .any).eraseDups.filter fun id =>
     matchesPublicCombatCard s filter id (includeTokens := true)
 
+/-- Enumerate the distinct pairs from the public list in a stable order. -/
+def livingTargetPairs : List ObjId → List (Option PlayerId × Option ObjId × Option ObjId)
+  | [] => []
+  | target :: rest => rest.map (fun second => (none, some target, some second)) ++ livingTargetPairs rest
+
 /-- Legal declarations for a pending trigger. Equipment defending on the chain is in the arena. -/
 def PendingTrigger.targetChoices (t : PendingTrigger) (s : GameState) :
-    List (Option PlayerId × Option ObjId) :=
+    List (Option PlayerId × Option ObjId × Option ObjId) :=
   if let some spec := t.optionalAttackTarget then
     let attacks := ((s.zone .stack ++ s.zone .combatChain).filter
       (matchesAttackOnChainOrQueue s · spec.filter)).eraseDups
-    (none, none) :: attacks.map (fun attack => (none, some attack))
+    (none, none, none) :: attacks.map (fun attack => (none, some attack, none))
   else if let some filter := t.defendingTarget then
-    (defendingTargetChoices s filter).map fun id => (none, some id)
+    (defendingTargetChoices s filter).map fun id => (none, some id, none)
   else if let some offLink := t.daggerTarget then
     ((activationArenaZones s).flatMap s.zone |>.filter (controlsDagger s t.controller · offLink)).map
-      fun id => (none, some id)
+      fun id => (none, some id, none)
   else match t.auraTarget, t.equipmentTarget, t.livingTarget with
-  | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id)
+  | some (p, filter), _, _ => (triggerAuraChoices s p filter).map fun id => (none, some id, none)
   | none, some (p, counter), _ =>
     ((activationArenaZones s).flatMap s.zone).filterMap fun id =>
-      if equipmentControlledBy s p id counter then some (none, some id) else none
+      if equipmentControlledBy s p id counter then some (none, some id, none) else none
   | none, none, some spec =>
-    let targets := (livingTargetChoices s t.controller spec).map fun id => (none, some id)
-    if spec.minCount == 0 then (none, none) :: targets else targets
+    let candidates := livingTargetChoices s t.controller spec
+    let singles := candidates.map fun id => (none, some id, none)
+    let pairs := if spec.maxCount == some 2 then livingTargetPairs candidates else []
+    (if spec.minCount == 0 then [(none, none, none)] else []) ++ singles ++ pairs
   | none, none, none =>
     if t.effect.needsHeroObjectDeclaration then
-      (s.turnOrder.filter (fun player => (s.heroTargetObject? player).isSome)).map (fun player => (some player, none))
-    else (t.heroChoices s.turnOrder).map fun p => (p, none)
+      (s.turnOrder.filter (fun player => (s.heroTargetObject? player).isSome)).map (fun player => (some player, none, none))
+    else (t.heroChoices s.turnOrder).map fun p => (p, none, none)
 
 /-- Match a declaration against a trigger and its target choices (CR 6.6.6a). -/
 def PendingTrigger.matchesDeclaration (t : PendingTrigger) (s : GameState) (id : Nat) (p : PlayerId)
-    (hero : Option PlayerId) (equipment : Option ObjId) : Bool :=
-  t.id == id && t.controller == p && (t.targetChoices s).contains (hero, equipment)
+    (hero : Option PlayerId) (objectTarget secondTarget : Option ObjId) : Bool :=
+  t.id == id && t.controller == p && (t.targetChoices s).contains (hero, objectTarget, secondTarget)
 
 /-- Advance to the next player in `order` who still controls at least one pending triggered ability,
 returning `[.chooseTriggerOrder q rem]` or `[]` when all pending triggers are stacked (CR 6.6.6b). -/
@@ -1881,13 +1888,17 @@ def resolvingSource (s : GameState) (layer : ObjId) : ObjId :=
   | some (.layer src _ _ _) => src
   | _ => layer
 
-/-- Recognize a trigger targeting up to one or exactly one living object. -/
+/-- Recognize supported targets for a trigger affecting living objects. -/
 def livingTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
   let [spec] := effect.targets | none
   let .livingCard _ := spec.kind | none
-  if spec.minCount > 1 || spec.maxCount != some 1 ||
-      (bindLivingCardTarget (some ⟨0⟩) none effect.body).isNone then none
-  else some spec
+  match effect.body with
+  | .prim (.arcaneDamageToMany (.livingObjects _ [] none)) =>
+    if spec.minCount == 0 && spec.maxCount == some 2 then some spec else none
+  | _ =>
+    if spec.minCount > 1 || spec.maxCount != some 1 ||
+        (bindLivingCardTarget (some ⟨0⟩) none effect.body).isNone then none
+    else some spec
 
 /-- A supported trigger whose target is the single active attack (CR 6.6.6a). -/
 def attackTriggerSpec? (effect : EffectDef) : Option TargetSpec := do
@@ -6396,7 +6407,8 @@ def confirmShuffleCards (s : GameState) (p : PlayerId) (selected : List ObjId)
 /-- Add a triggered layer with its declared targets, then continue trigger ordering (CR 6.6.6). -/
 def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
     (hero : Option PlayerId) (equipment : Option ObjId) (graveyard : List ObjId)
-    (rem : List PlayerId) (rest : List Frame) : Option (GameState × List Event) := do
+    (rem : List PlayerId) (rest : List Frame) (secondTarget : Option ObjId := none) :
+    Option (GameState × List Event) := do
   let layerObj : Object :=
     { kind := .layer trig.source (some trig.sourceLki) trig.abilityIdx true
       owner := p
@@ -6404,7 +6416,9 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       timestamp := ⟨s.nextTimestamp⟩ }
   let (s1, lid) ← addObject s .stack layerObj .top
   let remTrigs := s1.pendingTriggers.filter (fun t => t.id != trig.id)
-  let living := trig.livingTarget.bind fun spec => equipment.map (·, spec)
+  let living := (trig.livingTarget.filter (·.maxCount == some 1)).bind fun spec => equipment.map (·, spec)
+  let livingTargets := (trig.livingTarget.filter (·.maxCount == some 2)).map fun spec =>
+    (spec, equipment.toList ++ secondTarget.toList)
   let selectedAttack := if let some spec := trig.optionalAttackTarget then
     equipment.map (spec, ·)
     else trig.attackTarget
@@ -6422,11 +6436,12 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
       heroTarget := hero
       triggerEffect := some (match living with
         | some (target, _) => (bindLivingCardTarget (some target) (activationHeroTarget? s target) trig.effect).getD .nop
-        | none => declared.getD .nop)
+        | none => if livingTargets.isSome then trig.effect else declared.getD .nop)
       triggerDamageOrigin := trig.damageOrigin
       triggerModalBeneficiary := trig.modalBeneficiary
       triggerAttackPowerCheck := trig.attackPowerCheck
       triggerLivingTarget := living
+      triggerLivingTargets := livingTargets
       invalidLivingTargetEffect := living.bind fun (_, spec) =>
         if spec.resolveUntargetedEffects then bindLivingCardTarget none none trig.effect else none
       triggerOpposingHero := if trig.requiresOpposingHero then hero else none
@@ -6440,7 +6455,8 @@ def stackPendingTrigger (s : GameState) (p : PlayerId) (trig : PendingTrigger)
   let s2 := { s1 with pendingTriggers := remTrigs, layerMeta := s1.layerMeta.insert lid.n info }
   let objectEvent := match living with
     | some (target, _) => [Event.targetedLivingCard lid target]
-    | none => if trig.optionalAttackTarget.isSome then []
+    | none => if let some (_, targets) := livingTargets then targets.map (.targetedLivingCard lid)
+      else if trig.optionalAttackTarget.isSome then []
       else if trig.defendingTarget.isSome then (equipment.map (.targetedDefendingCard lid)).toList
       else if trig.auraTarget.isSome then (equipment.map (.targetedAura lid)).toList
       else if trig.daggerTarget.isSome then equipment.toList.map fun id =>
@@ -7208,9 +7224,9 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
       some ({ s with pending := nextTriggerFrame s order ++ rest }, [])
     else
       none
-  | .chooseTriggerOrder p rem :: rest, .player q, .pickTrigger tid hero equipment =>
+  | .chooseTriggerOrder p rem :: rest, .player q, .pickTrigger tid hero equipment secondTarget =>
     if p = q then
-      match s.pendingTriggers.find? (fun t => t.matchesDeclaration s tid p hero equipment) with
+      match s.pendingTriggers.find? (fun t => t.matchesDeclaration s tid p hero equipment secondTarget) with
       | none => none
       | some trig =>
         if trig.modes.isEmpty then
@@ -7218,7 +7234,7 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
           | some (remaining + 1, filter) =>
             let candidates := graveyardTargetChoices s p filter
             some ({ s with pending := .chooseTriggerGraveyard p rem trig (remaining + 1) candidates [] :: rest }, [])
-          | _ => stackPendingTrigger s p trig hero equipment [] rem rest
+          | _ => stackPendingTrigger s p trig hero equipment [] rem rest secondTarget
         else some ({ s with pending := .chooseTriggerMode p rem trig :: rest }, [])
     else
       none
@@ -7710,6 +7726,12 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           else if !(info.triggerLivingTarget.all fun (target, spec) =>
               (livingTargetChoices s info.controller spec).contains target) then
             info.invalidLivingTargetEffect.getD .nop
+          else if let some (spec, chosen) := info.triggerLivingTargets then
+            match info.triggerEffect with
+            | some (.prim (.arcaneDamageToMany (.livingObjects amount _ _))) =>
+              let valid := livingTargetChoices s info.controller spec
+              .prim (.arcaneDamageToMany (.livingObjects amount (chosen.filter valid.contains)))
+            | _ => .nop
           else if !info.activationGraveyardTargets.isEmpty then
             activationGraveyardResolution s info.controller info.activationGraveyardTargets
           else

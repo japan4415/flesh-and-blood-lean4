@@ -527,6 +527,7 @@ import FabTest.Doomsaying
 import FabTest.AttackAndActivationPitch
 import FabTest.InvokeSuraya
 import FabTest.FilteredActivationPayment
+import FabTest.AzvolaiTargets
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

@@ -79,7 +79,8 @@ theorem progress_m6b_decisions {s : GameState} (hres : s.result = none) :
     rw [legalActions_iff]
     exact ⟨⟨hres, Or.inl (by simp [LegalFrame, hp, hord])⟩, rfl⟩
   · intro p rem rest t target hp hmem hctrl htarget
-    refine ⟨⟨.player p, .pickTrigger t.id target.1 target.2⟩, ?_, by simp⟩
+    rcases target with ⟨hero, first, second⟩
+    refine ⟨⟨.player p, .pickTrigger t.id hero first second⟩, ?_, by simp⟩
     rw [legalActions_iff]
     refine ⟨⟨hres, Or.inl ?_⟩, rfl⟩
     unfold LegalFrame

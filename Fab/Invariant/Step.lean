@@ -732,10 +732,10 @@ private theorem confirmShuffleCards_preserves {s : GameState} (hwf : s.WF) (hok 
       moved.2 p selected drawSame search rest))
 
 private theorem stackPendingTrigger_preserves {s s' : GameState} {p : PlayerId}
-    {trig : PendingTrigger} {hero : Option PlayerId} {equipment : Option ObjId}
+    {trig : PendingTrigger} {hero : Option PlayerId} {equipment secondTarget : Option ObjId}
     {targets : List ObjId} {rem : List PlayerId} {rest : List Frame} {es : List Event}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
-    (h : stackPendingTrigger s p trig hero equipment targets rem rest = some (s', es)) :
+    (h : stackPendingTrigger s p trig hero equipment targets rem rest secondTarget = some (s', es)) :
     StepPreserves s s' := by
   unfold stackPendingTrigger at h
   simp only [bind, Option.bind] at h
@@ -1576,49 +1576,11 @@ private theorem finishCombatDamage_preserves {s : GameState}
     · exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
     · refine sameBoard_processGameStateWithDeaths hwf hok hrb ?_ ?_ ?_ ?_ ?_ _ <;> rfl
 
-private theorem applyArcaneBatchLosses_preserves {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
-    (hrb : s.RollbackOk) (batch : ArcaneDamageBatch) :
-    StepPreserves s (applyArcaneBatchLosses s batch) :=
-  sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-
-private theorem applyArcaneLivingLosses_preserves (batch : ArcaneDamageBatch) {s : GameState}
-    (damages : List PreparedLivingArcaneDamage) (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
-    StepPreserves s (applyArcaneLivingLosses batch s damages).1 := by
-  induction damages generalizing s with
-  | nil => exact sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  | cons damage rest ih =>
-    simp only [applyArcaneLivingLosses]
-    split
-    · exact ih hwf hok hrb
-    · rename_i controller life _
-      let update := settleLivingDamage life damage.amount damage.shield
-      let hit := updateSingleObject s damage.target update
-      have stable := updateSingleObject_meta s damage.target update
-      have samePhys : hit.physIds.Perm s.physIds := by
-        change (updateSingleObject s damage.target update).physIds.Perm s.physIds
-        rw [updateSingleObject_physIds s damage.target (fun obj => by simp [update])]
-      have hhit : StepPreserves s hit :=
-        ⟨updateSingleObject_wf hwf damage.target update,
-          updateSingleObject_ownerOk hok damage.target (fun obj => by simp [update]),
-          GameState.RollbackOk.preserve hrb stable.1 stable.2 samePhys, samePhys, stable.1⟩
-      split
-      · exact hhit.trans (ih hhit.wf hhit.ownerOk hhit.rollbackOk)
-      · let recorded := { hit with arcaneDamageThisTurn := {
-          controller := batch.controller, source := batch.source, target := damage.controller,
-          amount := damage.amount, permanentTarget := some damage.target } :: hit.arcaneDamageThisTurn }
-        have hrecorded : StepPreserves hit recorded :=
-          sameBoard_preserves hhit.wf hhit.ownerOk hhit.rollbackOk rfl rfl rfl rfl rfl
-        exact hhit.trans (hrecorded.trans (ih hrecorded.wf hrecorded.ownerOk hrecorded.rollbackOk))
-
 private theorem applyArcaneBatch_preserves {s : GameState} (batch : ArcaneDamageBatch)
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk) :
     StepPreserves s (applyArcaneBatch s batch).1 := by
-  let prepared := prepareLivingArcaneDamage s batch
-  let ready := { s with activeReplacements := prepared.1 }
-  have hready : StepPreserves s ready := sameBoard_preserves hwf hok hrb rfl rfl rfl rfl rfl
-  have hliving := applyArcaneLivingLosses_preserves batch prepared.2 hready.wf hready.ownerOk hready.rollbackOk
-  exact hready.trans (hliving.trans
-    (applyArcaneBatchLosses_preserves hliving.wf hliving.ownerOk hliving.rollbackOk batch))
+  obtain ⟨hw, ho, hp, hc, hr⟩ := applyArcaneBatch_inv batch hwf hok
+  exact ⟨hw, ho, GameState.RollbackOk.preserve hrb hc hr hp, hp, hc⟩
 
 set_option maxHeartbeats 1000000 in
 private theorem finishArcaneBatch_preserves {s : GameState} {p : PlayerId}
@@ -2531,7 +2493,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | chanceFirstChooser _ | pickFirstPlayer _ | shuffleOrder _ | pass | playCard _ _
         | attackWeapon _ | activateAbility _ _ _ _ | defendCard _ | defendDone
         | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _
-        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map, List.mem_filter,
             Action.mk.injEq, Actor.player.injEq, iff_false]
@@ -2605,7 +2567,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | defendCard _ | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _
         | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _
-        | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp [Actor.isPlayer]
       | chance | clock | judge =>
@@ -2665,7 +2627,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _
-        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp [Actor.isPlayer]
       | chance | clock | judge =>
@@ -2733,7 +2695,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _
-        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp [Actor.isPlayer]
       | chance | clock | judge =>
@@ -2770,7 +2732,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
-        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp [Actor.isPlayer]
       | chance | clock | judge =>
@@ -2814,7 +2776,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
-        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_singleton,
             Action.mk.injEq, iff_false]
@@ -2846,15 +2808,15 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
       cases actor with
       | player q =>
         cases kind with
-        | pickTrigger tid hero equipment =>
+        | pickTrigger tid hero equipment secondTarget =>
           simp only [Actor.isPlayer, and_true, List.mem_flatMap, List.mem_map, List.mem_filter,
             Action.mk.injEq, Actor.player.injEq, ActionKind.pickTrigger.injEq, List.any_eq_true,
             PendingTrigger.matchesDeclaration, Bool.and_eq_true, beq_iff_eq, List.contains_iff_mem]
           constructor
-          · rintro ⟨t, ⟨hmem, hctrl⟩, ⟨_, _⟩, htarget, rfl, rfl, rfl, rfl⟩
+          · rintro ⟨t, ⟨hmem, hctrl⟩, ⟨_, _, _⟩, htarget, rfl, rfl, rfl, rfl, rfl⟩
             exact ⟨rfl, t, hmem, ⟨rfl, hctrl⟩, htarget⟩
           · rintro ⟨rfl, t, hmem, ⟨rfl, hctrl⟩, htarget⟩
-            exact ⟨t, ⟨hmem, hctrl⟩, (hero, equipment), htarget, rfl, rfl, rfl, rfl⟩
+            exact ⟨t, ⟨hmem, hctrl⟩, (hero, equipment, secondTarget), htarget, rfl, rfl, rfl, rfl, rfl⟩
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
@@ -2906,7 +2868,7 @@ theorem legalFrameActions_iff (s : GameState) (a : Action) :
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
         | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _
         | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw
-        | pickTriggerStart _ | pickTrigger _ _ _
+        | pickTriggerStart _ | pickTrigger _ _ _ _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           simp only [Actor.isPlayer, and_true, List.mem_append, List.mem_map,
             Action.mk.injEq, iff_false]
@@ -3023,9 +2985,9 @@ private theorem startActivation_isSome {s : GameState} {p : PlayerId} {source : 
   simp [bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
 private theorem stackPendingTrigger_isSome {s : GameState} {p : PlayerId}
-    {trig : PendingTrigger} {hero : Option PlayerId} {equipment : Option ObjId}
+    {trig : PendingTrigger} {hero : Option PlayerId} {equipment secondTarget : Option ObjId}
     {targets : List ObjId} {rem : List PlayerId} {rest : List Frame} :
-    (stackPendingTrigger s p trig hero equipment targets rem rest).isSome = true := by
+    (stackPendingTrigger s p trig hero equipment targets rem rest secondTarget).isSome = true := by
   simp [stackPendingTrigger, bind, addObject, Zone.valid_stack, Zone.allowsOwner]
 
 set_option maxHeartbeats 900000 in
@@ -3093,7 +3055,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | shuffleOrder _ | pass | playCard _ _
         | attackWeapon _ | activateAbility _ _ _ _ | defendCard _ | defendDone
         | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _
-        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3162,7 +3124,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | defendCard _ | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _
         | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _
-        | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3208,7 +3170,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _
         | pitchCard _ | cancelPlay | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _
-        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3226,7 +3188,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _
-        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3276,7 +3238,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pickMay _ | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _
-        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3372,7 +3334,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | die6Roll _ | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _
-        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3392,7 +3354,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
         | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _
-        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3438,7 +3400,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
-        | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3478,7 +3440,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
-        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | arsenalPut _ | arsenalSkip | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3508,7 +3470,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
-        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | pitchReturnPick _ | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3535,7 +3497,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | chanceFirstChooser _ | pickFirstPlayer _ | loadoutEquip _ | loadoutToDeck _
         | loadoutDone | shuffleOrder _ | pass | playCard _ _ | attackWeapon _ | activateAbility _ _ _ _ | defendCard _
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
-        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ | pickReplacement _
+        | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw | pickTriggerStart _ | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3552,7 +3514,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
         | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _
         | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw
-        | pickTrigger _ _ _ | pickReplacement _
+        | pickTrigger _ _ _ _ | pickReplacement _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>
@@ -3561,10 +3523,10 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
       cases actor with
       | player q =>
         cases kind with
-        | pickTrigger tid hero equipment =>
+        | pickTrigger tid hero equipment secondTarget =>
           obtain ⟨rfl, hany⟩ := hlf
           simp only [↓reduceIte]
-          cases hf : s.pendingTriggers.find? (fun t => t.matchesDeclaration s tid q hero equipment) with
+          cases hf : s.pendingTriggers.find? (fun t => t.matchesDeclaration s tid q hero equipment secondTarget) with
           | none =>
             exfalso
             rw [List.any_eq_true] at hany
@@ -3617,7 +3579,7 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
         | defendDone | pickMode _ | pickHeroTarget _ | pickWeaponTarget _ | pickObjectTarget _ | pitchCard _ | cancelPlay | pickMay _ | die6Roll _
         | handToDeckPick _ | pickDiscardCard _ | pickShuffleCard _ | pickHandCostCard _ | pickGraveyardCost _ | optPick _ _ | arsenalPut _ | arsenalSkip | pitchReturnPick _
         | concede | timeExpired | offerDraw | acceptDraw | declineDraw | judgeLoopDraw
-        | pickTriggerStart _ | pickTrigger _ _ _
+        | pickTriggerStart _ | pickTrigger _ _ _ _
         | pickVariableResources _ | pickTriggerGraveyardCard _ =>
           exact False.elim hlf
       | chance | clock | judge =>

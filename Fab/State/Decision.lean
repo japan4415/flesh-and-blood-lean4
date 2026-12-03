@@ -129,7 +129,8 @@ inductive ActionKind where
   /-- Turn-player picks which seated player starts stacking simultaneous triggers (CR 6.6.6b). -/
   | pickTriggerStart (start : PlayerId)
   /-- Player picks a pending trigger to stack and declares its required target (CR 6.6.6). -/
-  | pickTrigger (trigId : Nat) (hero : Option PlayerId := none) (equipment : Option ObjId := none)
+  | pickTrigger (trigId : Nat) (hero : Option PlayerId := none) (objectTarget : Option ObjId := none)
+      (secondObjectTarget : Option ObjId := none)
   /-- Add a graveyard target to the selected triggered layer (CR 6.6.6a). -/
   | pickTriggerGraveyardCard (id : ObjId)
   /-- Affected player chooses an optional/competing replacement effect ID or declines (CR 6.5.1). -/
