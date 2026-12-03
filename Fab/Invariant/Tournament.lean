@@ -966,7 +966,7 @@ private theorem advanceArcaneDamage_ttr (s : GameState) (p : PlayerId)
     unfold advanceArcaneDamage
     dsimp only
     split
-    · exact hfinish
+    · exact finishArcaneDamage_ttr s p _ damage rest attack
     · split <;> exact ⟨rfl, rfl, id⟩
     · exact ⟨rfl, rfl, id⟩
   | readChoice =>
