@@ -1074,10 +1074,31 @@ def OMN_201_B : CardDef := { WTR.draftCard OMN_201_B_meta [
 /-- The shared OMN draft and sealed macro is handled by the game configuration and setup. -/
 def OMN_227 : CardDef := { OMN_227_meta with status := .full }
 
+/-- Plutonic Starplate gains a resource for the first Lightning card played during each opponent's turn. -/
+def OMN_141 : CardDef :=
+  { WTR.draftCard OMN_141_meta [
+      .triggered (.onFirstOffTurnPlayWithSupertype (.talent .lightning)) false none none {
+        body := .prim (.gainResource .controller (.const 1)) } ]
+    with status := .full }
+
+/-- Flowstate Embodiment lets its controller choose either token after an instant on this link. -/
+def OMN_146_R : CardDef :=
+  { WTR.draftCard OMN_146_R_meta [.triggered .onPlayInstantOnActiveAttackLink false none none {
+      body := .prim (.chooseTokenToCreate .controller [ELE.ELE_110.id, OMN_203.id]) }]
+    with status := .full }
+
+/-- Boots of Omnis Ward gain defense after received arcane damage and can create a one-point shield. -/
+def OMN_204 : CardDef :=
+  { WTR.draftCard OMN_204_meta [
+      .static_ (some .receivedArcaneDamageThisTurn) .self_ (.addDefense (.const 1)),
+      .activated .instant false {} [{ cost := .tapHero }, { cost := .destroySelf }] none false {
+        body := .prim (.preventDamageOnce .controller (.const 1)) } ]
+    with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_243_R, OMN_250,
+  OMN_141, OMN_146_R, OMN_204, OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

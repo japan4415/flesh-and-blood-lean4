@@ -4300,13 +4300,19 @@ def combatCardPlayTriggers (s : GameState) (player : PlayerId) (played : ObjId) 
         let eligible := match trigger with
           | .onPlayCardWhileDefending filter => defending && matchesPublicCombatCard s filter played true
           | .onPlayCardWhileAttacking filter => attacking && matchesPublicCombatCard s filter played true
+          | .onPlayInstantOnActiveAttackLink =>
+            (s.characteristics played).any (·.types.contains .instant) &&
+              s.combat.any fun chain =>
+                chain.step != .layer && chain.step != .resolution && chain.step != .close &&
+                  chain.activeLink?.any (·.attack == some id)
           | _ => false
         eligible && condition.all (evalCondition s player id false)
       triggers.map fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack played false }, once)
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
 def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
-    (dealsArcane : Bool) (playedPower : Unit → Option Int := fun _ => none) :
+    (dealsArcane : Bool) (priorSupertypes : List (PlayerId × Supertype))
+    (playedPower : Unit → Option Int := fun _ => none) :
     List (PendingTrigger × Bool) :=
   match (s.obj? layerId).map Object.kind with
   | some (.attackProxy _ _) => paidActivationTriggers s p
@@ -4316,6 +4322,9 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
     | some face =>
       let triggers := installedCardTriggers s p fun
         | .onPlayCard filter => cardFaceMatches filter face
+        | .onFirstOffTurnPlayWithSupertype supertype =>
+          s.active.any (· != p) && !priorSupertypes.contains (p, supertype) &&
+            (s.characteristics layerId).any (·.supertypes.contains supertype)
         | .onPlayNthBoostCard ordinal =>
           (s.characteristics layerId).any (·.keywords.contains .boost) &&
             s.boostCardsPlayedThisTurn.count p + 1 == ordinal
@@ -5005,7 +5014,8 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       let withEffects := { s with activeEffects := effects }
       ((withEffects.characteristics layerId).bind (·.power)).map (· + updatedInfo.attackPowerBonus)
   let queued := queueCardTriggers s
-    (newTriggers.map (·, false) ++ installedCardPlayTriggers s layerId p dealsArcane playedPower ++ delayed ++
+    (newTriggers.map (·, false) ++
+      installedCardPlayTriggers s layerId p dealsArcane current.supertypesPlayedThisTurn playedPower ++ delayed ++
       reactionTriggers ++ opposingAttackReactionTriggers s p attackReaction ++ costTriggers ++ fusionTriggers)
   let flush := if queued.pendingTriggers.isEmpty then [] else [.flushTriggers]
   let color := (s.obj? layerId).bind fun obj =>

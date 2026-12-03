@@ -883,7 +883,7 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
         hpreceding, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl, hpitch, hgrave, hface, hinstant, houtside,
         h.handSizes, h.deckSizes,
         GameState.faceUpGraveyardContents, GameState.obj?, h.objects,
-        h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, hdamaged,
+        h.effectCostBanishedForCard, hpitchHistory, hotherColor, hmarked, h.intimidatedOpponentsThisTurn, harcane, h.arcaneDamageThisTurn, hdamaged,
         GameState.isSourceAttacking, GameState.isSourceDefending, hbanishEntries, h.countMatchingEquippedCards_eq,
         h.arsenalSizes] <;> rfl
     unfold GameState.conditionalSelfStaticEffects
