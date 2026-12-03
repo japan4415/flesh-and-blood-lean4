@@ -2317,6 +2317,10 @@ def characteristicsBeforeAttackKeywordDenial (s : GameState) (id : ObjId) : Opti
         if !o.faceDown && eligible &&
           ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
           some effect else none
+      | .matchingOpposingCards _ _, _ =>
+        if !o.faceDown && o.kind.isCard &&
+          ((s.zone .stack).contains id || ((activationArenaZones s).flatMap s.zone).contains id) then
+          some effect else none
       | .attackingCards _ _, _ =>
         if s.isSourceAttacking id && o.kind.isCard then some effect else none
       | .attackDefenders attack filter, _ => do

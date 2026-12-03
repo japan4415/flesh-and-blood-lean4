@@ -340,6 +340,8 @@ inductive Trigger where
   | onChargedToSoul
   /-- A card has entered the controller's soul, including outside of Charge. -/
   | onCardEnteredSoul
+  /-- A matching card entered the controller's soul, optionally only during an action phase. -/
+  | onMatchingCardEnteredSoul (filter : CardFilter) (actionPhaseOnly : Bool := false)
   /-- When the controller activates and pays for a weapon attack. -/
   | onActivateWeaponAttack
   /-- When this defends and the attack meets the event-time criterion. -/
@@ -538,6 +540,8 @@ inductive ModScope where
   | allMatching (p : PlayerRef) (f : CardFilter)
   /-- Cards matching the filter regardless of their controller. -/
   | allMatchingCards (f : CardFilter)
+  /-- Cards controlled by an opponent that match the filter. -/
+  | allOpposingMatchingCards (f : CardFilter)
   /-- Cards owned by a given player, regardless of their current controller. -/
   | allOwnedMatchingCards (p : PlayerRef) (f : CardFilter)
   /-- All arena objects of the given type controlled by player `p` when the effect is generated. -/
@@ -644,6 +648,8 @@ deriving DecidableEq, Repr
 inductive PublicConcealScope where
   /-- Face-up banished cards belonging to this player. -/
   | banished (player : PlayerRef)
+  /-- Face-up cards in any player's banished zone. -/
+  | anyBanished
   /-- Face-up cards in this graveyard, or in any graveyard when no player is specified. -/
   | graveyard (player : Option PlayerRef)
   /-- Face-up equipment with Cloaked equipped by this player. -/
@@ -948,6 +954,8 @@ inductive Transformation where
   | targetedToken (filter : CardFilter) (result : CardId) (target : ObjRef) (power : Int)
   /-- Resolve a double-faced invocation into the arena with the selected material underneath. -/
   | invocation (filter : CardFilter) (target : ObjRef)
+  /-- Flip a controlled Figment to its back face without changing its identity. -/
+  | awaken (target : ObjRef)
 deriving DecidableEq, Repr
 
 /-- A continuous bonus for a specifically chosen banished card. -/

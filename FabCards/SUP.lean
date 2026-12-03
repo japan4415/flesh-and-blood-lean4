@@ -1028,9 +1028,17 @@ def SUP_062_B : CardDef := { crowdTrap SUP_062_B_meta .reviled "Might" SUP_241.i
 /-- Not So Tuff trades a Revered attacker's Toughness for a Might. -/
 def SUP_124_B : CardDef := { crowdTrap SUP_124_B_meta .revered "Toughness" TCC.TCC_105.id with status := .full }
 
+/-- Angelic Attendant awakens a controlled Figment, then goes to its controller's Soul. -/
+def SUP_265_Y : CardDef :=
+  { WTR.draftCard SUP_265_Y_meta [] (some {
+    targets := [{ kind := .permanent .controller, filter := { subtypes := [.figment] } }]
+    body := .seqL [.prim (.transform (.awaken (.slot 0))), .prim (.moveCard .self_ .soul .top false)] })
+    with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_265_Y,
   SUP_104_B, SUP_106_B,
   SUP_062_B, SUP_124_B,
   SUP_020_Y,
