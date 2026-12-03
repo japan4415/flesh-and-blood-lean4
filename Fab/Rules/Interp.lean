@@ -720,6 +720,13 @@ def livingPermanent? (s : GameState) (target : ObjId) : Option (PlayerId × Int)
       let life ← obj.life.or chars.life
       if !obj.faceDown && life > 0 then some (chars.controller, life) else none
 
+/-- Replacements that add an extra Sharpen to this player's current Sharpen event. -/
+def extraSharpenMatches (ctrl : PlayerId) (subtypes : List Subtype) (effect : ContinuousEffect) : Bool :=
+  match effect.target, effect.op with
+  | .player player, .extraNextSharpen subtype =>
+    player == ctrl && subtypes.contains subtype && !effect.waitsForNextTurn
+  | _, _ => false
+
 /-- Resolve a weapon slot or an already bound reference to a public arena object. -/
 def sharpenTarget (s : GameState) (src : ObjId) (target : ObjRef) : Option ObjId := do
   let id ← if target == .slot 0 then declaredWeapon s src else evalObjRef src target
@@ -2830,13 +2837,14 @@ def controlledWeapons (s : GameState) (player : PlayerId) : List ObjId :=
 
 /-- Record a delayed effect and its source identity at creation (CR 6.6.3). -/
 def registerDelayedEffect (s : GameState) (ctrl : PlayerId) (src : ObjId)
-    (watch : DelayedTriggerWatch) (body : Effect) : GameState :=
+    (watch : DelayedTriggerWatch) (body : Effect) (count : Nat := 1) : GameState :=
   let delayed : DelayedTrigger :=
     { id := s.nextTimestamp, controller := ctrl, source := src
       sourceLki := some (captureLki s src ctrl)
       watch := watch
       effect := body }
-  { s with delayedTriggers := s.delayedTriggers ++ [delayed], nextTimestamp := s.nextTimestamp + 1 }
+  let triggers := (List.range count).map fun offset => { delayed with id := delayed.id + offset }
+  { s with delayedTriggers := s.delayedTriggers ++ triggers, nextTimestamp := s.nextTimestamp + count }
 
 /-- Resolve the wager's attack using a declared target or the active link. -/
 def wagerAttack? (s : GameState) (source : ObjId) (reference : ObjRef) : Option (CombatChain × ChainLink × ObjId) := do
@@ -5729,14 +5737,17 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     match sharpenTarget s src target with
     | none => (s, [], [])
     | some id =>
-      let sharpened := updateSingleObject s id (·.addCounterVal .plusOnePower 1)
+      let subtypes := ((s.characteristics id).map (·.subtypes)).getD []
+      let (used, remaining) := s.activeEffects.partition (extraSharpenMatches ctrl subtypes)
+      let count := 1 + used.length
+      let sharpened := updateSingleObject s id (·.addCounterVal .plusOnePower count)
       let cleanup := Effect.prim (.removeAllCounters (.declared id) .plusOnePower)
-      let scheduled := registerDelayedEffect sharpened ctrl src (.phase .endPhase) cleanup
-      let record : Sharpening :=
-        { player := ctrl
-          target := id
-          wasSword := (s.characteristics id).any (·.subtypes.contains .sword) }
-      ({ scheduled with sharpenedThisTurn := record :: s.sharpenedThisTurn }, [.sharpened ctrl id], [])
+      let scheduled := registerDelayedEffect sharpened ctrl src (.phase .endPhase) cleanup count
+      let record : Sharpening := { player := ctrl, target := id, wasSword := subtypes.contains .sword }
+      ({ scheduled with
+        activeEffects := remaining
+        sharpenedThisTurn := List.replicate count record ++ s.sharpenedThisTurn },
+        List.replicate count (.sharpened ctrl id), [])
   | .addCounter oref k n =>
     match evalObjRef src oref with
     | none => (s, [], [])
@@ -7835,14 +7846,16 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     cases sharpenTarget s src target with
     | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | some id =>
-      let add := fun obj : Object => obj.addCounterVal .plusOnePower 1
+      let subtypes := ((s.characteristics id).map (·.subtypes)).getD []
+      let count := 1 + (s.activeEffects.partition (extraSharpenMatches ctrl subtypes)).1.length
+      let add := fun obj : Object => obj.addCounterVal .plusOnePower count
       have hm := updateSingleObject_meta s id add
       exact ⟨GameState.WF.congr (updateSingleObject_wf hwf id add) rfl rfl rfl rfl,
         GameState.OwnerOk.congr
-          (updateSingleObject_ownerOk hok id (fun obj => Object.addCounterVal_owner obj .plusOnePower 1)) rfl rfl,
+          (updateSingleObject_ownerOk hok id (fun obj => Object.addCounterVal_owner obj .plusOnePower count)) rfl rfl,
         by
           change (updateSingleObject s id add).physIds.Perm s.physIds
-          rw [updateSingleObject_physIds s id (fun obj => Object.addCounterVal_kind obj .plusOnePower 1)],
+          rw [updateSingleObject_physIds s id (fun obj => Object.addCounterVal_kind obj .plusOnePower count)],
         hm.1, hm.2⟩
   | addCounter oref k n =>
     unfold execPrim; dsimp only
@@ -9763,6 +9776,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
       | .modifyPlayCostPerRunechant amount => some (.addCostPerRunechant amount)
       | .discountPlayAttackingInfectedHero filter amount => some (.discountPlayAttackingInfectedHero filter amount)
       | .addToNextEphemeralCreation amount => some (.addToNextEphemeralCreation amount)
+      | .extraNextSharpen subtype => some (.extraNextSharpen subtype)
       | .addTokenCreation token amount => some (.addTokenCreation token amount)
       | .extraDieIgnoreLowest => some .extraDieIgnoreLowest
       | .addToNextArcaneCard amount filter consumeWithoutArcane =>
@@ -9917,7 +9931,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .player player, .onlyPlayFromArsenal => .player (evalPlayerRef s ctrl player)
         | .obj ref, .denyArcaneDamageIncreases =>
           (evalObjRef src ref).map EffectTarget.playTrackedCard |>.getD (.objects [])
-        | .player player, .addToNextEphemeralCreation _
+        | .player player, .addToNextEphemeralCreation _ | .player player, .extraNextSharpen _
         | .player player, .nextArcaneCardDestroysFrozenArsenal
         | .player player, .addTokenCreation _ _ | .player player, .addToNextArcaneCard _ _ _
         | .player player, .nextCardAsInstant _ _ | .player player, .nextNonAttackActionGoAgain

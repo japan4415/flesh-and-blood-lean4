@@ -328,6 +328,8 @@ inductive EffectOp where
   | denyAttackKeyword (keyword : KeywordInst)
   /-- Increase the next ephemeral card-creation batch of the affected player by this amount. -/
   | addToNextEphemeralCreation (copies : Nat)
+  /-- Replace the affected player's next matching Sharpen with one additional Sharpen. -/
+  | extraNextSharpen (subtype : Subtype)
 deriving DecidableEq, Repr
 
 /-- Which of the 8 stages an `EffectOp` belongs to (CR 6.3.2). -/
@@ -346,7 +348,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
-  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
+  | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .suppressPhantasm => .stage6Ability
@@ -377,7 +379,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .addNames _ | .addType _ | .addSubtype _ | .addSupertype _ | .addSupertypes _ | .nextPlayedCardSupertype _ | .grantKeyword _ | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
   | .addPower _ | .nextPlayedCardPowerFromBase | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _
   | .addDefense _ | .addCostRes _ | .addCostPerRunechant _ | .addIntellect _
-  | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
+  | .addPowerIfFewerDefenders _ _ | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _
   | .addArcaneDamageFromSource _ | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _
   | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
@@ -429,7 +431,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .cantCreateDiseaseTokens | .cantReceiveOpposingTokens
-  | .addToNextEphemeralCreation _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
+  | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .addTokenCreation _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
   | .replaceArcaneDamageFromSource _ | .nextArcaneCardDestroysFrozenArsenal | .destroyFrozenArsenalOnArcaneDamage
   | .denyArcaneDamageIncreases | .addDamageFromMatching _ _ _ | .nextCardAsInstant _ _ | .nextNonAttackActionGoAgain
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _ | .nextWagerPower _ _ _ | .wagerTokenBonus _ => c

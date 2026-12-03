@@ -467,6 +467,21 @@ def MPW_059_R : CardDef :=
       .grant sword (.addPower (.const 4)) .thisTurn,
       .grant sword (.grantTrigger .onHitHero (some warrior) destroy) .thisTurn ] }) with status := .full }
 
+/-- Strengthen the next sword attack and sharpen the next sword an additional time. -/
+def swordmastersPath (base : CardDef) (bonus : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .seqL [
+    .grant (.nextAttack swordAttack) (.addPower (.const bonus)) .thisTurn,
+    .grant (.player .controller) (.extraNextSharpen .sword) .thisTurn ] })
+
+/-- Swordmaster's Path, red. -/
+def MPW_130_R : CardDef := { swordmastersPath MPW_130_R_meta 3 with status := .full }
+
+/-- Swordmaster's Path, yellow. -/
+def MPW_131_Y : CardDef := { swordmastersPath MPW_131_Y_meta 2 with status := .full }
+
+/-- Swordmaster's Path, blue. -/
+def MPW_132_B : CardDef := { swordmastersPath MPW_132_B_meta 1 with status := .full }
+
 /-- Mastery Pack Warrior cards with native behavior. -/
 def overrides : List CardDef := [
   MPW_059_R,
@@ -482,7 +497,7 @@ def overrides : List CardDef := [
     MPW_045_R, MPW_051_R,MPW_003, MPW_004, MPW_014, MPW_016, MPW_026_R, MPW_070_R, MPW_080_R, MPW_081_Y, MPW_082_B,
   MPW_096_R, MPW_097_Y, MPW_098_B, MPW_099_R, MPW_100_Y, MPW_101_B,
   MPW_103_R, MPW_104_Y, MPW_105_B, MPW_115_B, MPW_119_R, MPW_120_Y, MPW_121_B,
-  MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,
+  MPW_123_R, MPW_124_Y, MPW_125_B, MPW_129_B, MPW_130_R, MPW_131_Y, MPW_132_B, MPW_133_R, MPW_134, MPW_135, MPW_151_R,
   MPW_029_Y, MPW_033_B, MPW_042_B, MPW_043_R, MPW_044_Y, MPW_060_R, MPW_061_Y, MPW_062_B, MPW_076_R,
   MPW_077_Y, MPW_078_B, MPW_090_R, MPW_091_Y, MPW_092_B, MPW_109_R,
   MPW_110_Y, MPW_111_B, MPW_126_R, MPW_127_Y, MPW_128_B]

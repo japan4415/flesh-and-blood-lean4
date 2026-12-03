@@ -333,4 +333,45 @@ private def sparks (weaponCard : CardDef) (expectSuccess : Bool) : Option Bool :
 #guard sparks saber true == some true
 #guard sparks FabCards.WTR.WTR_040 false == some true
 
+private def playSwordmastersPath (s : GameState) (card : CardDef) : Option GameState := do
+  let (ready, id) ← placeInHand s payer card
+  runActions ready (⟨.player payer, .playCard id⟩ :: passBoth)
+
+private def swordmastersPathPower (card : CardDef) (bonus : Nat) : Option Bool := do
+  let resolved ← playSwordmastersPath (arena [card, sword, attackCard]) card
+  let unrelated ← attack resolved false
+  let unrelatedLink ← unrelated.combat.bind CombatChain.activeLink?
+  let swordAttack ← attack resolved true
+  let swordLink ← swordAttack.combat.bind CombatChain.activeLink?
+  return card.wfBool && (resolved.poolOf payer).actionPoints == 2 &&
+    linkAttackPower unrelated unrelatedLink == (attackCard.front.power.getD 0).toNat &&
+    linkAttackPower swordAttack swordLink == (sword.front.power.getD 0).toNat + bonus
+
+#guard [(FabCards.MPW.MPW_130_R, 3), (FabCards.MPW.MPW_131_Y, 2), (FabCards.MPW.MPW_132_B, 1)].all
+  fun (card, bonus) => swordmastersPathPower card bonus == some true
+
+private def swordmastersPathSharpen (copies : Nat) : Option Bool := do
+  let path := FabCards.MPW.MPW_130_R
+  let edict := FabCards.MPW.MPW_104_Y
+  let flurry := FabCards.MPW.MPW_135
+  let axe := { saber with
+    id := ⟨"swordmasters-path-fixture-axe"⟩
+    front := { saber.front with subtypes := [.axe, .oneHanded] } }
+  let (withSword, weapon) ← placeCard (arena [path, edict, flurry, saber, axe]) payer .weapon saber
+  let (ready, other) ← placeCard withSword payer .weapon axe
+  let installed ← (List.replicate copies path).foldlM playSwordmastersPath ready
+  let otherSharpened := (execPrim installed payer other [] (.sharpen .self_)).1
+  let resolved ← resolveSharpen otherSharpened edict weapon
+  let repeated := (execPrim resolved payer weapon [] (.sharpen .self_)).1
+  let (finishedTurn, _) ← microStep { installed with pending := [.endTurnFinish] }
+  let expired := (execPrim finishedTurn payer weapon [] (.sharpen .self_)).1
+  return swordCounter otherSharpened other == 1 &&
+    swordCounter resolved weapon == 1 + copies &&
+    controlledPermanentCount resolved payer flurry.id == 1 &&
+    resolved.delayedTriggers.length == 2 + copies &&
+    resolved.sharpenedThisTurn.countP (·.wasSword) == 1 + copies &&
+    swordCounter repeated weapon == 2 + copies && swordCounter expired weapon == 1
+
+#guard [1, 2].all fun copies => swordmastersPathSharpen copies == some true
+
 end FabTest.WarriorPackSimulations
