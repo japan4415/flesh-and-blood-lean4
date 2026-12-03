@@ -111,7 +111,7 @@ structure DelayedAttackHit where
   requirePowerAboveBase : Bool := false
   /-- An optional identity restriction in addition to the attack filter. -/
   weapon : DelayedHitWeapon := .any
-  /-- Also observe each hit dealt by a flicked Dagger. Requires a recurring effect. -/
+  /-- Also observe qualifying hits dealt by flicked Daggers. -/
   includeFlickedDaggers : Bool := false
 deriving DecidableEq, Repr
 
@@ -2527,6 +2527,8 @@ inductive ContinuousMod where
   | cantPitchOrPlayBaseCost (cost : Nat)
   /-- Prohibit playing defense reactions sharing a name with a card in the player's graveyard. -/
   | cantPlayGraveyardNamedDefenseReaction
+  /-- No hero may play a defense reaction card while this effect is active. -/
+  | forbidDefenseReactionCardPlays
   /-- Equipment the affected player controls loses and cannot gain activated abilities. -/
   | disableEquipmentActivations
   /-- This arena card grants another arsenal zone while its controller has a face-up arsenal card. -/

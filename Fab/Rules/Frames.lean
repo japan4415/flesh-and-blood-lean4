@@ -909,6 +909,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         (s.prohibitsActionCategory p (c.front.hasSubtype .attack || c.front.hasType .weapon) ||
           s.actionCardKindLimitReached p (c.front.hasSubtype .attack) ||
           (!c.front.hasSubtype .attack && nonAttackActionLimitReached s p))
+      let prohibitedDefenseReaction := c.front.hasType .defenseReaction &&
+        s.activeEffects.any (fun effect => effect.op == .forbidDefenseReactionCardPlays && !effect.waitsForNextTurn)
       let restrictedResponse := (c.front.hasType .instant || c.front.hasType .defenseReaction || asInstant ||
           (c.front.hasType .action && canPlayFromBanished s p id true)) && combatResponseRestricted s p
       if !registered.meldModes.contains mode || s.isCardNameRestricted id (some mode) (forPlay := true) (fromHand := fromHand) (announcing := some p) ||
@@ -919,7 +921,7 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !hasSelectedBanishPlayCost s p c ||
           !attackReactionCanTarget s p c ||
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
-          restrictedResponse || restrictedActionCards || restrictedSupertype ||
+          prohibitedDefenseReaction || restrictedResponse || restrictedActionCards || restrictedSupertype ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
           (cardWeaponTargetChoices s p c).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
@@ -3372,6 +3374,40 @@ def ownedSubtypeHitTriggers (s : GameState) (owner target : PlayerId) (subtypes 
             subtypes.contains subtype && condition.all (evalCondition s owner source link.playedFromArsenal)
           | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
 
+/-- Match a delayed hit effect against the source and recipient of a dagger flick. -/
+def DelayedTrigger.matchesFlickedDaggerHit (trigger : DelayedTrigger) (s : GameState)
+    (controller target : PlayerId) (dagger : ObjId) : Bool :=
+  match trigger.watch with
+  | .attackHitThisTurn turn watch =>
+    let weaponMatches := match watch.weapon with
+      | .any => true
+      | .playTarget => false
+      | .exact weapon => weapon == dagger
+    turn == s.turn && watch.includeFlickedDaggers && weaponMatches &&
+      (!watch.controllerOnly || trigger.controller == controller) &&
+      watch.defenderTalent.all (s.heroHasTalent target) &&
+      matchesPublicCombatCard s watch.filter dagger false true
+  | _ => false
+
+/-- Consume each one-use delayed effect on its first matching dagger hit, including in a batch. -/
+def firstDelayedFlickedDaggerHits (s : GameState) (events : List Event) (waiting : List DelayedTrigger) :
+    List DelayedTrigger × List (PendingTrigger × Bool) :=
+  events.foldl (fun (scheduled, hits) event =>
+    match event with
+    | .flickedDaggerHit controller target dagger =>
+      let (ready, later) := scheduled.partition fun trigger =>
+        match trigger.watch with
+        | .attackHitThisTurn _ watch => watch.once && trigger.matchesFlickedDaggerHit s controller target dagger
+        | _ => false
+      let queued := ready.map fun trigger =>
+        let pending : PendingTrigger := {
+          id := trigger.id, source := trigger.source, controller := trigger.controller
+          sourceLki := trigger.sourceLki.getD (captureLki s trigger.source trigger.controller)
+          effect := trigger.effect.bindDefendingHero target }
+        (pending, false)
+      (later, hits ++ queued)
+    | _ => (scheduled, hits)) (waiting, [])
+
 /-- Queue the dagger's hit effects and the link's first consecutive hit independently. -/
 def flickedDaggerHitTriggers (before after : GameState) (controller target : PlayerId)
     (dagger : ObjId) : List (PendingTrigger × Bool) :=
@@ -3403,15 +3439,8 @@ def flickedDaggerHitTriggers (before after : GameState) (controller target : Pla
     | .onControlledHitMarkedHero => target != controller && isPlayerMarked before target
     | _ => false).map fun (trigger, once) => (trigger.bindDefendingHero target, once)
   let delayed := before.delayedTriggers.filterMap fun trigger => do
-    let .attackHitThisTurn turn watch := trigger.watch | none
-    let weaponMatches := match watch.weapon with
-      | .any => true
-      | .playTarget => false
-      | .exact weapon => weapon == dagger
-    if turn == before.turn && watch.includeFlickedDaggers && !watch.once && weaponMatches &&
-        (!watch.controllerOnly || trigger.controller == controller) &&
-        watch.defenderTalent.all (before.heroHasTalent target) &&
-        matchesPublicCombatCard before watch.filter dagger false true then
+    let .attackHitThisTurn _ watch := trigger.watch | none
+    if !watch.once && trigger.matchesFlickedDaggerHit before controller target dagger then
       some ({
         id := trigger.id
         source := trigger.source
@@ -3674,9 +3703,11 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
           cond.all (evalCondition s owner id false)
     else []
   let arcane := nextHeroArcaneDamageTriggers observed events source
-  let observed := { observed with delayedTriggers := arcane.1 }
+  let flicks := if s.result.isSome then (arcane.1, []) else firstDelayedFlickedDaggerHits prior events arcane.1
+  let observed := { observed with delayedTriggers := flicks.1 }
+  let delayedHits := if suppressed then [] else flicks.2
   let queued := queueCardTriggers (queueContractCompletions observed completions)
-    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++
+    (deaths ++ copied ++ reveals ++ draws ++ crankProgress.2 ++ firstDamage ++ arcane.2 ++ delayedHits ++
       delayedAuraDepartureTriggers prior s events ++ (events.flatMap fun event =>
     let standard := match event with
     | .discarded p id => discardEventTriggers observed p id (events.contains (.discardedAtRandom p id))
