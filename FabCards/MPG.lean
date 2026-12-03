@@ -9,6 +9,11 @@ namespace FabCards.MPG
 
 open Fab FabCards.MPG.Meta
 
+/-- Jarl's Ice plays place Frostbite in an opposing exposed armor slot. -/
+def MPG_000 : CardDef := { WTR.draftCard MPG_000_meta [
+  .triggered (.onPlayCard { supertypes := [.talent .ice] }) false none none {
+    body := .prim (.equipmentOperation (.createFrostbiteAt .chooseOpposing)) } ] with status := .full }
+
 /-- Seismic Eruption creates three Seismic Surges at instant speed. -/
 def MPG_024_Y : CardDef := { WTR.draftCard MPG_024_Y_meta [] (some {
   body := .prim (.createToken .controller WTR.WTR_075.id 3) }) with status := .full }
@@ -323,7 +328,7 @@ def mpgCards : List CardDef :=
   MPG_114, MPG_115, MPG_116, MPG_117, MPG_128_B,
   MPG_008,
   MPG_044_B,
-  MPG_001, MPG_007,
+  MPG_000, MPG_001, MPG_007,
   MPG_019_B,
   MPG_076_R, MPG_077_Y, MPG_078_B, MPG_079_R, MPG_080_Y, MPG_081_B,
   MPG_082_R, MPG_083_Y, MPG_084_B, MPG_091_R, MPG_092_Y, MPG_093_B,

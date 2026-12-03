@@ -841,12 +841,13 @@ theorem enteringToken_nonphysical (s : GameState) (p : PlayerId) (token : CardId
 /-- Create copies of a token with their entry counters. The first `cranked` copies pay Crank. -/
 def createTokens (s : GameState) (p : PlayerId) (tokId : CardId)
     (count : Nat) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-    (entryCounters : List (CounterKind × Nat) := []) : GameState :=
+    (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) : GameState :=
   match count with
   | 0 => s
   | n + 1 =>
-    match addObject s (.player p zone) (enteringToken s p tokId (decide (0 < cranked)) entryCounters) .top with
-    | some (s1, _) => createTokens s1 p tokId n (cranked - 1) zone entryCounters
+    let token := enteringToken s p tokId (decide (0 < cranked)) entryCounters
+    match addObject s (.player p zone) (owner.elim token (fun player => { token with owner := player })) .top with
+    | some (s1, _) => createTokens s1 p tokId n (cranked - 1) zone entryCounters owner
     | none => s
 
 /-- Convert a card-creation instruction to its destination zone. -/
@@ -1029,50 +1030,61 @@ def tokenCreationCount (s : GameState) (p : PlayerId) (token : CardId) (amount :
 /-- `createTokens` preserves `WF`. -/
 theorem createTokens_wf (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) {s : GameState}, s.WF → ∀ (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []), (createTokens s p tokId n cranked zone entryCounters).WF
-  | 0, _, hwf, _, _, _ => hwf
-  | n + 1, s, hwf, cranked, zone, counters => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
+        (createTokens s p tokId n cranked zone entryCounters owner).WF
+  | 0, _, hwf, _, _, _, _ => hwf
+  | n + 1, s, hwf, cranked, zone, counters, owner => by
     unfold createTokens
+    dsimp only
     split
     · rename_i s1 id hm
-      exact createTokens_wf p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters
+      exact createTokens_wf p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters owner
     · exact hwf
 
 /-- `createTokens` preserves `OwnerOk`. -/
 theorem createTokens_ownerOk (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) {s : GameState}, s.WF → s.OwnerOk → ∀ (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []), (createTokens s p tokId n cranked zone entryCounters).OwnerOk
-  | 0, _, _, hok, _, _, _ => hok
-  | n + 1, s, hwf, hok, cranked, zone, counters => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
+        (createTokens s p tokId n cranked zone entryCounters owner).OwnerOk
+  | 0, _, _, hok, _, _, _, _ => hok
+  | n + 1, s, hwf, hok, cranked, zone, counters, owner => by
     unfold createTokens
+    dsimp only
     split
     · rename_i s1 id hm
-      exact createTokens_ownerOk p tokId n (addObject_wf hwf hm) (addObject_ownerOk hwf hok hm) (cranked - 1) zone counters
+      exact createTokens_ownerOk p tokId n (addObject_wf hwf hm) (addObject_ownerOk hwf hok hm)
+        (cranked - 1) zone counters owner
     · exact hok
 
 /-- `createTokens` preserves `physIds` (tokens have no `PhysId`: I1). -/
 theorem createTokens_physIds (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) {s : GameState}, s.WF → ∀ (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []), (createTokens s p tokId n cranked zone entryCounters).physIds.Perm s.physIds
-  | 0, _, _, _, _, _ => List.Perm.refl _
-  | n + 1, s, hwf, cranked, zone, counters => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
+        (createTokens s p tokId n cranked zone entryCounters owner).physIds.Perm s.physIds
+  | 0, _, _, _, _, _, _ => List.Perm.refl _
+  | n + 1, s, hwf, cranked, zone, counters, owner => by
     unfold createTokens
+    dsimp only
     split
     · rename_i s1 id hm
-      have hp1 : s1.physIds.Perm s.physIds := addObject_physIds hwf (enteringToken_nonphysical s p tokId _ counters) hm
-      have hp2 := createTokens_physIds p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters
+      let token := enteringToken s p tokId (decide (0 < cranked)) counters
+      have hnonphysical : (owner.elim token (fun player => { token with owner := player })).kind.phys? = none := by
+        cases owner <;> exact enteringToken_nonphysical s p tokId _ counters
+      have hp1 : s1.physIds.Perm s.physIds := addObject_physIds hwf hnonphysical hm
+      have hp2 := createTokens_physIds p tokId n (addObject_wf hwf hm) (cranked - 1) zone counters owner
       exact hp2.trans hp1
     · exact List.Perm.refl _
 
 /-- `createTokens` preserves `config` and `playRollback`. -/
 theorem createTokens_meta (p : PlayerId) (tokId : CardId) :
     ∀ (n : Nat) (s : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-      (entryCounters : List (CounterKind × Nat) := []),
-      (createTokens s p tokId n cranked zone entryCounters).config = s.config ∧
-      (createTokens s p tokId n cranked zone entryCounters).playRollback = s.playRollback
-  | 0, _, _, _, _ => ⟨rfl, rfl⟩
-  | n + 1, s, cranked, zone, counters => by
+      (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none),
+      (createTokens s p tokId n cranked zone entryCounters owner).config = s.config ∧
+      (createTokens s p tokId n cranked zone entryCounters owner).playRollback = s.playRollback
+  | 0, _, _, _, _, _ => ⟨rfl, rfl⟩
+  | n + 1, s, cranked, zone, counters, owner => by
     unfold createTokens
+    dsimp only
     split
     · rename_i s1 id hm
       have h1 : s1.config = s.config ∧ s1.playRollback = s.playRollback := by
@@ -1083,7 +1095,7 @@ theorem createTokens_meta (p : PlayerId) (tokId : CardId) :
           obtain ⟨rfl, rfl⟩ := hm
           exact ⟨rfl, rfl⟩
         · cases hm
-      have h2 := createTokens_meta p tokId n s1 (cranked - 1) zone counters
+      have h2 := createTokens_meta p tokId n s1 (cranked - 1) zone counters owner
       exact ⟨h2.1.trans h1.1, h2.2.trans h1.2⟩
     · exact ⟨rfl, rfl⟩
 
@@ -2249,24 +2261,26 @@ def applyResolvedDamage (s : GameState) (target : PlayerId) (kind : DamageKind)
 
 /-- Creating tokens preserves the turn, tournament, and game result. -/
 theorem createTokens_ttr (p : PlayerId) (tokId : CardId) (k : Nat) (st : GameState) (cranked : Nat := 0) (zone : ZoneKind := .permanent)
-    (entryCounters : List (CounterKind × Nat) := []) :
-    (createTokens st p tokId k cranked zone entryCounters).turn = st.turn ∧
-    (createTokens st p tokId k cranked zone entryCounters).tournament = st.tournament ∧
-    (createTokens st p tokId k cranked zone entryCounters).result = st.result := by
+    (entryCounters : List (CounterKind × Nat) := []) (owner : Option PlayerId := none) :
+    (createTokens st p tokId k cranked zone entryCounters owner).turn = st.turn ∧
+    (createTokens st p tokId k cranked zone entryCounters owner).tournament = st.tournament ∧
+    (createTokens st p tokId k cranked zone entryCounters owner).result = st.result := by
   induction k generalizing st cranked with
   | zero => exact ⟨rfl, rfl, rfl⟩
   | succ k ih =>
     unfold createTokens
-    cases ha : addObject st (.player p zone)
-        (enteringToken st p tokId (decide (0 < cranked)) entryCounters) .top with
-    | none => exact ⟨rfl, rfl, rfl⟩
-    | some res =>
-      have h1 : res.1.turn = st.turn ∧ res.1.tournament = st.tournament ∧ res.1.result = st.result := by
+    dsimp only
+    split
+    · rename_i next _ ha
+      have h1 : next.turn = st.turn ∧ next.tournament = st.tournament ∧ next.result = st.result := by
         unfold addObject at ha; split at ha
-        · simp only [Option.some.injEq] at ha; subst ha; exact ⟨rfl, rfl, rfl⟩
+        · simp only [Option.some.injEq, Prod.mk.injEq] at ha
+          obtain ⟨rfl, _⟩ := ha
+          exact ⟨rfl, rfl, rfl⟩
         · cases ha
-      have h2 := ih res.1 (cranked - 1)
+      have h2 := ih next (cranked - 1)
       exact ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.trans h1.2.2⟩
+    · exact ⟨rfl, rfl, rfl⟩
 
 /-- Consume used shields and register the delayed destruction of paid Quell sources (CR 8.3.19). -/
 def damagePreventionBoard (s : GameState) (result : ReplacementState) : GameState :=
@@ -3593,12 +3607,15 @@ def controlledItem (s : GameState) (controller : PlayerId) (id : ObjId) : Bool :
 def galvanizeTargets (s : GameState) (controller : PlayerId) : List ObjId :=
   ((activationArenaZones s).flatMap s.zone).filter (controlledItem s controller)
 
+/-- Map an armor slot to its corresponding arena zone kind. -/
+def EquipSlot.zoneKind : EquipSlot → ZoneKind
+  | .head => .head
+  | .chest => .chest
+  | .arms => .arms
+  | .legs => .legs
+
 /-- Map an `EquipSlot` to player `p`'s corresponding Arena equipment `Zone`. -/
-def equipSlotZone (p : PlayerId) : EquipSlot → Zone
-  | .head => .player p .head
-  | .chest => .player p .chest
-  | .arms => .player p .arms
-  | .legs => .player p .legs
+def equipSlotZone (p : PlayerId) (slot : EquipSlot) : Zone := .player p slot.zoneKind
 
 /-- Physical sub-cards in their owners' rule-storage zones (CR 3.0.14). -/
 def physicalSubcards (s : GameState) : List ObjId :=
@@ -4888,6 +4905,85 @@ def moveModularEquipment (s : GameState) (ctrl : PlayerId) (src : ObjId) (allowO
         let changed := if previous == player then [] else [Event.changedControl id previous player]
         (updateSingleObject moved id (fun object => { object with controller := player }), events ++ changed, [])
 
+/-- The exposed armor slots available to the effect (CR 3.0.1a). -/
+def exposedFrostbiteChoices (s : GameState) (ctrl : PlayerId) (placement : ExposedArmorPlacement) :
+    List (PlayerId × EquipSlot) :=
+  let players := match placement with
+    | .chooseAny => livingPlayers s
+    | .chooseOpposing => (livingPlayers s).filter (· != ctrl)
+    | .eachOf player => (livingPlayers s).filter (· == evalPlayerRef s ctrl player)
+  players.flatMap fun player =>
+    ([.head, .chest, .arms, .legs] : List EquipSlot).filterMap fun slot =>
+      if (equippedArmor? s player slot).isNone then some (player, slot) else none
+
+/-- Place a Frostbite batch in each selected zone, keeping creation credit with its creator. -/
+def fillExposedFrostbiteZones (creator : PlayerId) (s : GameState) :
+    List (PlayerId × EquipSlot) → GameState × List Event
+  | [] => (s, [])
+  | (player, slot) :: rest =>
+    let frostbite : CardId := ⟨"ELE_111"⟩
+    let count := tokenCreationCount s player frostbite 1 (some creator)
+    let created := createTokens s player frostbite count 0 slot.zoneKind [] (some creator)
+    let (after, events) := fillExposedFrostbiteZones creator created rest
+    (after, List.replicate (created.nextId - s.nextId) (.tokenCreated creator player frostbite) ++ events)
+
+/-- Placing Frostbite tokens only adds nonphysical objects to the board. -/
+theorem fillExposedFrostbiteZones_inv (creator : PlayerId) (targets : List (PlayerId × EquipSlot))
+    {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) :
+    let next := (fillExposedFrostbiteZones creator s targets).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
+      next.config = s.config ∧ next.playRollback = s.playRollback := by
+  induction targets generalizing s with
+  | nil => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | cons target rest ih =>
+    obtain ⟨player, slot⟩ := target
+    let frostbite : CardId := ⟨"ELE_111"⟩
+    let count := tokenCreationCount s player frostbite 1 (some creator)
+    have wf := createTokens_wf player frostbite count hwf 0 slot.zoneKind [] (some creator)
+    have owners := createTokens_ownerOk player frostbite count hwf hok 0 slot.zoneKind [] (some creator)
+    have phys := createTokens_physIds player frostbite count hwf 0 slot.zoneKind [] (some creator)
+    have fields := createTokens_meta player frostbite count s 0 slot.zoneKind [] (some creator)
+    obtain ⟨hw, ho, hp, hc, hr⟩ := ih wf owners
+    exact ⟨hw, ho, hp.trans phys, hc.trans fields.1, hr.trans fields.2⟩
+
+/-- Placing Frostbite tokens preserves turn and tournament fields. -/
+theorem fillExposedFrostbiteZones_ttr (creator : PlayerId) (s : GameState)
+    (targets : List (PlayerId × EquipSlot)) :
+    let next := (fillExposedFrostbiteZones creator s targets).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  induction targets generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons target rest ih =>
+    obtain ⟨player, slot⟩ := target
+    let frostbite : CardId := ⟨"ELE_111"⟩
+    let count := tokenCreationCount s player frostbite 1 (some creator)
+    let created := createTokens s player frostbite count 0 slot.zoneKind [] (some creator)
+    obtain ⟨turn, tournament, result⟩ :=
+      createTokens_ttr player frostbite count s 0 slot.zoneKind [] (some creator)
+    obtain ⟨nextTurn, nextTournament, nextResult⟩ := ih created
+    exact ⟨nextTurn.trans turn, nextTournament.trans tournament, nextResult.trans result⟩
+
+/-- Select all eligible armor slots or revalidate the resolver's one selection. -/
+def selectedExposedFrostbiteZones (choices : List (PlayerId × EquipSlot))
+    (placement : ExposedArmorPlacement) (selected : Option (PlayerId × EquipSlot)) :
+    List (PlayerId × EquipSlot) :=
+  match placement with
+  | .eachOf _ => choices
+  | _ => (selected.filter choices.contains).toList
+
+/-- Place Frostbite in all indicated slots or offer a single exposed slot during resolution. -/
+def placeFrostbiteInExposed (s : GameState) (ctrl : PlayerId) (src : ObjId)
+    (placement : ExposedArmorPlacement) (selected : Option (PlayerId × EquipSlot)) :
+    GameState × List Event × List Frame :=
+  let choices := exposedFrostbiteChoices s ctrl placement
+  let each := match placement with | .eachOf _ => true | _ => false
+  let targets := selectedExposedFrostbiteZones choices placement selected
+  let placed := fillExposedFrostbiteZones ctrl s targets
+  let options := choices.map fun choice =>
+    Effect.prim (.equipmentOperation (.createFrostbiteAt placement (some choice)))
+  (placed.1, placed.2, if each || selected.isSome || options.isEmpty then []
+    else [.chooseModal ctrl src false [] options])
+
 /-- The relevant links when a return effect may choose a defending card. -/
 def defendingReturnLinks (s : GameState) (includePriorLinks : Bool)
     (exactLink : Option LinkId := none) : List ChainLink :=
@@ -5620,6 +5716,8 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
   | .equipmentOperation (.face change) => equipmentFaceStep s ctrl src change
   | .equipmentOperation (.moveModular allowOpponent destination) =>
     moveModularEquipment s ctrl src allowOpponent destination
+  | .equipmentOperation (.createFrostbiteAt placement selected) =>
+    placeFrostbiteInExposed s ctrl src placement selected
   | .crowdRespond audience response =>
     let players := match audience with
       | .player player => [evalPlayerRef s ctrl player]
@@ -8214,6 +8312,8 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
             moveObj_physIds hwf hmove, fields.1, fields.2⟩
   | equipmentOperation operation =>
     cases operation with
+    | createFrostbiteAt placement selected =>
+      exact fillExposedFrostbiteZones_inv ctrl _ hwf hok
     | moveModular allowOpponent destination =>
       cases destination with
       | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
@@ -9535,6 +9635,10 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           exact ⟨fields.1, fields.2.1, fun hr => fields.2.2 ▸ hr⟩
   | equipmentOperation operation =>
     cases operation with
+    | createFrostbiteAt placement selected =>
+      let choices := exposedFrostbiteChoices s ctrl placement
+      have fields := fillExposedFrostbiteZones_ttr ctrl s (selectedExposedFrostbiteZones choices placement selected)
+      exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
     | moveModular allowOpponent destination =>
       cases destination with
       | none => exact ⟨rfl, rfl, id⟩

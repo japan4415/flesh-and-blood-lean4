@@ -1094,12 +1094,24 @@ inductive EquipmentFaceEffect where
   | turnSourceFaceUp
 deriving DecidableEq, Repr
 
-/-- Changes to an equipped object's visibility or occupied armor slot. -/
+/-- Which exposed armor slots receive a token from an effect. -/
+inductive ExposedArmorPlacement where
+  /-- Choose one empty armor slot, including the creator's own. -/
+  | chooseAny
+  /-- Choose one empty armor slot belonging to an opponent. -/
+  | chooseOpposing
+  /-- Fill every empty armor slot of the indicated hero. -/
+  | eachOf (player : PlayerRef)
+deriving DecidableEq, Repr
+
+/-- Instructions affecting a card or slot in the armor zones. -/
 inductive EquipmentOperation where
   /-- Reveal a face or turn the source face up. -/
   | face (change : EquipmentFaceEffect)
   /-- Equip the source to another empty armor slot chosen during resolution. -/
   | moveModular (allowOpponent : Bool) (destination : Option (PlayerId × EquipSlot) := none)
+  /-- Create Frostbite in exposed armor zones, under the control of their respective heroes. -/
+  | createFrostbiteAt (placement : ExposedArmorPlacement) (selected : Option (PlayerId × EquipSlot) := none)
 deriving DecidableEq, Repr
 
 /-- Select the cards to destroy together and any reward for their destruction. -/

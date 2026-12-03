@@ -950,6 +950,16 @@ def IAR_166_R : CardDef := { WTR.draftCard IAR_166_R_meta [
     .triggered .onBanishedFromHandOrDeck false none none { body := createGate } ]
   with status := .full }
 
+/-- Ice Aged Oak fills the hit hero's exposed armor slots only after an Ice pitch for this play. -/
+def IAR_260_B : CardDef :=
+  let ice := Condition.pitchedForCurrentPlay { supertypes := [.talent .ice] }
+  { WTR.draftCard IAR_260_B_meta [
+    .static_ (some ice) .self_ (.grantKeyword .dominate),
+    .triggered .onHitHero false none none { body := .prim (.createToken .controller ELE.ELE_109.id 1) },
+    .triggered .onHitHero false none (some ice) {
+      body := .prim (.equipmentOperation (.createFrostbiteAt (.eachOf .defendingHero))) } ]
+    with status := .full }
+
 /-- Ancient Earth Oak creates Frostbite and uses only its own paid Earth pitch to check Earth Bond. -/
 def IAR_261_R : CardDef :=
   let earth := Condition.pitchedForCurrentPlay { supertypes := [.talent .earth] }
@@ -1105,7 +1115,7 @@ def overrides : List CardDef := [
   IAR_123_R, IAR_124_Y, IAR_125_B,
   IAR_113_B, IAR_129_R, IAR_130_Y, IAR_131_B,
   IAR_006_R, IAR_007_Y, IAR_160,
-  IAR_261_R,
+  IAR_260_B, IAR_261_R,
   IAR_064_R, IAR_065_R, IAR_089_R, IAR_112_R, IAR_166_R,
     IAR_117_R, IAR_118_Y, IAR_119_B,
   IAR_090, IAR_060_R, IAR_061_Y, IAR_062_B, IAR_069_R, IAR_070_Y, IAR_071_B,
