@@ -913,10 +913,17 @@ def SUP_142_R : CardDef := { familiarDefenseReward SUP_142_R_meta TCC.TCC_107 .b
 /-- Familiar Story rewards a batch of Guardian defenders with Confidence. -/
 def SUP_185_R : CardDef := { familiarDefenseReward SUP_185_R_meta SUP_239 .guardian with status := .full }
 
+/-- Untap a controlled Cog to power the attack or give it Go Again. -/
+def SUP_254_R : CardDef :=
+  { WTR.draftCard SUP_254_R_meta [.activated .instant true {}
+    [{ cost := .setPermanentTapped { subtypes := [.cog] } false }]
+    none false { body := WTR.powerOrGoAgain 1 }] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
   SUP_046_R, SUP_047_Y, SUP_048_B, SUP_164_R, SUP_165_Y, SUP_166_B,
+  SUP_254_R,
   SUP_142_R, SUP_185_R,
   SUP_015_B, SUP_030_Y, SUP_031_R, SUP_032_B, SUP_035_B, SUP_097_B, SUP_210_R,
   SUP_128_R, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,

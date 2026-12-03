@@ -395,16 +395,20 @@ private theorem payActivationSource_preserves {s paid : GameState}
   unfold payActivationSource at h
   split at h
   · exact payActivationSourceCosts_preserves hwf hok hrb h
-  · rename_i player id _
-    obtain ⟨tapped, ht, h⟩ := Option.bind_eq_some_iff.mp h
-    unfold payTapCost at ht
+  · rename_i player id tapped _
+    obtain ⟨changed, ht, h⟩ := Option.bind_eq_some_iff.mp h
+    unfold payActivationTapCost at ht
     split at ht
     · cases ht
       obtain ⟨⟨spent, spentEvents⟩, hs, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
-      obtain ⟨hWf, hOwner, hIds, hConfig, hRollback⟩ := tapObject_inv hwf hok id
-      have hPerm : (tapObject s id).physIds.Perm s.physIds := by rw [hIds]
-      have hNext : StepPreserves s (tapObject s id) :=
+      let change (object : Object) : Object := { object with tapped }
+      have hWf := updateSingleObject_wf hwf id change
+      have hOwner := updateSingleObject_ownerOk hok id (f := change) (fun _ => rfl)
+      have ⟨hConfig, hRollback⟩ := updateSingleObject_meta s id change
+      have hPerm : (updateSingleObject s id change).physIds.Perm s.physIds := by
+        rw [updateSingleObject_physIds s id (f := change) (fun _ => rfl)]
+      have hNext : StepPreserves s (updateSingleObject s id change) :=
         ⟨hWf, hOwner, GameState.RollbackOk.preserve hrb hConfig hRollback hPerm, hPerm, hConfig⟩
       exact hNext.trans (payActivationSourceCosts_preserves hWf hOwner hNext.rollbackOk hs)
     · cases ht

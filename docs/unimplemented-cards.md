@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **952 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **944 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -467,7 +467,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_003` | SEA003 | Polly Cranka | `todo` |
 | `SEA_006` | SEA006 | Cogwerx Blunderbuss | `todo` |
 | `SEA_007` | SEA007 | Spitfire | `todo` |
-| `SEA_009` | SEA009 | Rust Belt | `todo` |
 | `SEA_043` | SEA043 | Gravy Bones, Shipwrecked Looter | `todo` |
 | `SEA_044` | SEA044 | Gravy Bones | `todo` |
 | `SEA_045` | SEA045 | Compass of Sunken Depths | `todo` |
@@ -496,12 +495,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SEA_019_Y` | SEA019 | Cogwerx Zeppelin | `todo` |
 | `SEA_020_B` | SEA020 | Cogwerx Zeppelin | `todo` |
 | `SEA_023_B` | SEA023 | Pinion Sentry | `todo` |
-| `SEA_024_R` | SEA024 | Cloud Skiff | `todo` |
-| `SEA_025_Y` | SEA025 | Cloud Skiff | `todo` |
-| `SEA_026_B` | SEA026 | Cloud Skiff | `todo` |
-| `SEA_027_R` | SEA027 | Sky Skimmer | `todo` |
-| `SEA_028_Y` | SEA028 | Sky Skimmer | `todo` |
-| `SEA_029_B` | SEA029 | Sky Skimmer | `todo` |
 | `SEA_048_B` | SEA048 | Chart the High Seas | `todo` |
 | `SEA_050_Y` | SEA050 | Chum, Friendly First Mate | `todo` |
 | `SEA_051_Y` | SEA051 | Moray le Fay | `todo` |
@@ -731,7 +724,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_245_B` | SUP245 | Hunter or Hunted? | `todo` |
 | `SUP_251_B` | SUP251 | Beat of the Ironsong | `todo` |
 | `SUP_252_Y` | SUP252 | Blood Follows Blade | `todo` |
-| `SUP_254_R` | SUP254 | Backspin Thrust | `todo` |
 | `SUP_255_B` | SUP255 | Hit the Gas | `todo` |
 | `SUP_257_R` | SUP257 | Mage Hunter Arrow | `todo` |
 | `SUP_258_R` | SUP258 | Take the Bait | `todo` |

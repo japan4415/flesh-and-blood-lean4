@@ -715,8 +715,39 @@ def SEA_224_Y : CardDef := { rallyCoastGuard SEA_224_Y_meta with status := .full
 /-- Rally the Coast Guard, blue. -/
 def SEA_225_B : CardDef := { rallyCoastGuard SEA_225_B_meta with status := .full }
 
+/-- Rust Belt taps a controlled Cog and destroys itself to generate a resource. -/
+def SEA_009 : CardDef :=
+  { WTR.draftCard SEA_009_meta [.activated .instant false {}
+    [{ cost := .setPermanentTapped { subtypes := [.cog] } true }, { cost := .destroySelf }]
+    none false { body := .prim (.gainResource .controller (.const 1)) }] with status := .full }
+
+/-- Tap one controlled Cog for a choice of attack modifier. -/
+def cogPoweredFlight (base : CardDef) : CardDef :=
+  WTR.draftCard base [.activated .instant true {}
+    [{ cost := .setPermanentTapped { subtypes := [.cog] } true }]
+    none false { body := WTR.powerOrGoAgain 1 }]
+
+/-- Cloud Skiff, red. -/
+def SEA_024_R : CardDef := { cogPoweredFlight SEA_024_R_meta with status := .full }
+
+/-- Cloud Skiff, yellow. -/
+def SEA_025_Y : CardDef := { cogPoweredFlight SEA_025_Y_meta with status := .full }
+
+/-- Cloud Skiff, blue. -/
+def SEA_026_B : CardDef := { cogPoweredFlight SEA_026_B_meta with status := .full }
+
+/-- Sky Skimmer, red. -/
+def SEA_027_R : CardDef := { cogPoweredFlight SEA_027_R_meta with status := .full }
+
+/-- Sky Skimmer, yellow. -/
+def SEA_028_Y : CardDef := { cogPoweredFlight SEA_028_Y_meta with status := .full }
+
+/-- Sky Skimmer, blue. -/
+def SEA_029_B : CardDef := { cogPoweredFlight SEA_029_B_meta with status := .full }
+
 /-- High Seas definitions with native effects. -/
 def overrides : List CardDef := [
+  SEA_009, SEA_024_R, SEA_025_Y, SEA_026_B, SEA_027_R, SEA_028_Y, SEA_029_B,
   SEA_223_R, SEA_224_Y, SEA_225_B,
   SEA_179,
   SEA_133_B, SEA_146_B, SEA_147_B,

@@ -315,6 +315,7 @@ import FabTest.SuperSlamDefenderChoices
 import FabTest.DefendingActivationArtistry
 import FabTest.ClashBottomAndGrindstone
 import FabTest.TargetsAndAttackEffects
+import FabTest.CogActivationCosts
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
