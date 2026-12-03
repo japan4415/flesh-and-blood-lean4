@@ -338,6 +338,8 @@ structure BoardSnapshot where
   markedPlayers : List PlayerId := []
   /-- Saved active replacement / prevention effects (CR 6.4-6.5). -/
   activeReplacements : List ReplacementEffect := []
+  /-- Source instances whose first-damage prevention has applied during this turn. -/
+  firstDamagePreventionsThisTurn : List ObjId := []
   /-- Saved Charge history, with one entry per completed Charge. -/
   chargedThisTurn : List PlayerId := []
   /-- Saved Fusion talents paid for by each player this turn. -/
@@ -534,6 +536,8 @@ structure GameState where
   markedPlayers : List PlayerId := []
   /-- Active replacement and damage-prevention effects evaluated on proposed events (CR 6.4-6.5). -/
   activeReplacements : List ReplacementEffect := []
+  /-- Source instances whose first-damage prevention has applied during this turn. -/
+  firstDamagePreventionsThisTurn : List ObjId := []
   /-- Who charged their hero's soul this turn, with one entry per completed Charge (CR 8.5.29). -/
   chargedThisTurn : List PlayerId := []
   /-- The talents that each player revealed to complete Fusion costs this turn (CR 8.3.17). -/
@@ -1142,6 +1146,7 @@ def snapshot (s : GameState) : BoardSnapshot :=
     chosenReplacements := s.chosenReplacements
     markedPlayers := s.markedPlayers
     activeReplacements := s.activeReplacements
+    firstDamagePreventionsThisTurn := s.firstDamagePreventionsThisTurn
     chargedThisTurn := s.chargedThisTurn
     fusedTalentsThisTurn := s.fusedTalentsThisTurn
     completedContractsThisTurn := s.completedContractsThisTurn
@@ -1233,6 +1238,7 @@ def restore (s : GameState) (snap : BoardSnapshot) : GameState :=
     chosenReplacements := snap.chosenReplacements
     markedPlayers := snap.markedPlayers
     activeReplacements := snap.activeReplacements
+    firstDamagePreventionsThisTurn := snap.firstDamagePreventionsThisTurn
     chargedThisTurn := snap.chargedThisTurn
     fusedTalentsThisTurn := snap.fusedTalentsThisTurn
     completedContractsThisTurn := snap.completedContractsThisTurn

@@ -1988,6 +1988,8 @@ inductive ContinuousMod where
       (combatOrStackOnly : Bool := false)
   /-- Prevent a damage event if exactly this amount would reach the controller. -/
   | preventExactDamage (amount : Nat)
+  /-- Prevent this much on the first damage event this source replaces each turn (CR 6.4.2b). -/
+  | preventFirstDamageEachTurn (amount : Nat)
   /-- Remove counters from the source to reduce damage dealt to its controller. -/
   | removeCountersToPreventDamage (kind : CounterKind)
   /-- Remove one counter to prevent this amount of damage to this living permanent. -/

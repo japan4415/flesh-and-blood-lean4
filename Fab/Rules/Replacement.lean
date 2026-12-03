@@ -79,6 +79,8 @@ inductive ReplacementAction where
   | fixedPrevent (amt : Nat) (onlyKind : Option DamageKind := none)
   /-- Prevent all remaining damage of this event (CR 6.4.10b). -/
   | fixedPreventAll
+  /-- Fixed prevention with an application limit for the source's current turn. -/
+  | firstDamagePrevent (amt : Nat)
   /-- Mandatory prevention of an exact amount of damage. -/
   | exactPrevent (amount : Nat)
   /-- Prevent all damage from the next event that is no larger than this amount. -/
@@ -151,6 +153,8 @@ structure ReplacementState where
   destroyedSources : List ObjId := []
   /-- Sources banished in exchange for prevention before the damage is dealt. -/
   banishedSources : List ObjId := []
+  /-- Sources whose first-damage prevention has applied to this event. -/
+  firstDamagePreventions : List ObjId := []
   /-- Sources marked to be destroyed at end of chain/turn by Quell (CR 8.3.19). -/
   quellMarked : List ObjId := []
   /-- Remaining resource points `{r}` available to pay Arcane Barrier / Quell costs. -/
@@ -210,6 +214,8 @@ def ReplacementEffect.eligible (e : ReplacementEffect) (stage : ReplacementStage
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
   | .fixedPrevent _ onlyKind, .damage target kind dmg _ =>
     e.controller == target && decide (0 < dmg) && onlyKind.all (· == kind)
+  | .firstDamagePrevent _, .damage target _ dmg _ =>
+    e.controller == target && st.preventionSourceAvailable e.source && decide (0 < dmg)
   | .fixedPreventAll, .damage target _ dmg _ =>
     e.controller == target && decide (0 < dmg)
   | .exactPrevent (amount + 1), .damage target _ dmg _ =>
@@ -274,6 +280,10 @@ def applyOneReplacement (st : ReplacementState) (e : ReplacementEffect) : Replac
         stUsed.shieldRemainders }
   | .fixedPrevent amt _, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg amt) tag, preventionRewards := rewards dmg amt }
+  | .firstDamagePrevent amt, .damage target kind dmg tag =>
+    { stUsed with
+      event := .damage target kind (remaining dmg amt) tag
+      firstDamagePreventions := e.source :: st.firstDamagePreventions }
   | .fixedPreventAll, .damage target kind dmg tag
   | .exactPrevent _, .damage target kind dmg tag | .boundedPrevent _, .damage target kind dmg tag =>
     { stUsed with event := .damage target kind (remaining dmg dmg) tag }
