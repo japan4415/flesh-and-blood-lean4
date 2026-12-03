@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,182 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,170 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -147,9 +147,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OUT_185_R` | OUT185 | Give and Take | `todo` |
 | `OUT_186_R` | OUT186 | Gore Belching | `todo` |
 | `OUT_187_B` | OUT187 | Burdens of the Past | `todo` |
-| `OUT_195_R` | OUT195 | Looking for a Scrap | `todo` |
-| `OUT_196_Y` | OUT196 | Looking for a Scrap | `todo` |
-| `OUT_197_B` | OUT197 | Looking for a Scrap | `todo` |
 
 ## DTD
 
@@ -204,15 +201,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `DTD_136` | DTD136 | Grimoire of the Haunt | `todo` |
 | `DTD_164` | DTD164 | Levia, Redeemed | `todo` |
 | `DTD_170_B` | DTD170 | Chains of Mephetis | `todo` |
-| `DTD_172_R` | DTD172 | Hungering Demigon | `todo` |
-| `DTD_173_Y` | DTD173 | Hungering Demigon | `todo` |
-| `DTD_174_B` | DTD174 | Hungering Demigon | `todo` |
-| `DTD_187_R` | DTD187 | Beseech the Demigon | `todo` |
-| `DTD_188_Y` | DTD188 | Beseech the Demigon | `todo` |
-| `DTD_189_B` | DTD189 | Beseech the Demigon | `todo` |
-| `DTD_190_R` | DTD190 | Tear Through the Portal | `todo` |
-| `DTD_191_Y` | DTD191 | Tear Through the Portal | `todo` |
-| `DTD_192_B` | DTD192 | Tear Through the Portal | `todo` |
 | `DTD_196_B` | DTD196 | Anthem of Spring | `todo` |
 | `DTD_197_B` | DTD197 | Northern Winds | `todo` |
 | `DTD_198_Y` | DTD198 | Call Down the Lightning | `todo` |

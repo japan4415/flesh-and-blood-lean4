@@ -551,6 +551,7 @@ def evalCondition (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
     match s.combat.bind CombatChain.activeLink? with
     | some cur => decide (nonEquipmentDefenderCount s cur < n)
     | none => false
+  | .opposingSoulNonempty => s.opposingSoulNonempty ctrl
   | .additionalCostPaid => s.additionalCostPaidForCard src
   | .scrappedForPlay => decide (0 < s.cardsScrappedForPlay src)
   | .fusedWith talent => s.fusedWith src talent
@@ -2711,13 +2712,16 @@ def newCureChoices (s : GameState) (ctrl : PlayerId) (selected : List ObjId) :
   (cureCandidates s ctrl .distinctOpposing).filter fun (_, chars) =>
     seen.all fun earlier => earlier.controller == chars.controller && earlier.name != chars.name
 
+/-- Return the public banished cards whose live characteristics match the filter. -/
+def matchingBanishedCards (s : GameState) (owner : PlayerId) (filter : CardFilter) : List ObjId :=
+  (s.zone (.player owner .banished)).filter fun id =>
+    (s.obj? id).any (fun card => !card.faceDown && card.kind.isCard) &&
+      (s.objectFace? id).any (cardFaceMatches filter)
+
 /-- Cards available to turn face down are the public ones matching the effect's current filter. -/
 def banishedConcealCandidates (s : GameState) (ctrl : PlayerId) (choice : BanishedConcealChoice) :
     List ObjId :=
-  let target := evalPlayerRef s ctrl choice.target
-  (s.zone (.player target .banished)).filter fun id =>
-    (s.obj? id).any (fun card => !card.faceDown) &&
-      (s.objectFace? id).any (cardFaceMatches choice.filter)
+  matchingBanishedCards s (evalPlayerRef s ctrl choice.target) choice.filter
 
 /-- Read the eligible, distinct choices in their declared order. -/
 def selectedBanishedConceal (s : GameState) (ctrl : PlayerId) (choice : BanishedConcealChoice)
@@ -2727,14 +2731,14 @@ def selectedBanishedConceal (s : GameState) (ctrl : PlayerId) (choice : Banished
 /-- Select the requested cards without changing them until the choice is complete. -/
 def banishedConcealFrame (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId × Int))
     (choice : BanishedConcealChoice) (selected : List ObjId) : Frame :=
-  let finish := Effect.prim (.concealChosenBanished choice selected)
+  let finish := Effect.prim (.banishedCardEffect (.concealChosen choice selected))
   let remaining := (banishedConcealCandidates s ctrl choice).filter (!selected.contains ·)
   if remaining.isEmpty || choice.limit ≤ selected.length then .run ctrl src false env [finish]
   else
     let picks := remaining.map fun id =>
       let chosen := selected ++ [id]
-      if chosen.length == choice.limit then Effect.prim (.concealChosenBanished choice chosen)
-      else .prim (.chooseBanishedToConceal choice chosen)
+      if chosen.length == choice.limit then Effect.prim (.banishedCardEffect (.concealChosen choice chosen))
+      else .prim (.banishedCardEffect (.chooseToConceal choice chosen))
     let options := if choice.optional then finish :: picks else picks
     match options with
     | [only] => .run ctrl src false env [only]
@@ -5465,8 +5469,28 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
     else
       let (s1, es) := discardManyObjs s target (matching.take cnt)
       (s1, es, [])
-  | .chooseBanishedToConceal choice selected =>
+  | .banishedCardEffect (.chooseToConceal choice selected) =>
     (s, [], [banishedConcealFrame s ctrl src env choice selected])
+  | .banishedCardEffect (.grant filter bonus chosen) =>
+    let candidates := matchingBanishedCards s ctrl filter
+    let changes : List ContinuousEffect := match chosen with
+      | some id =>
+        if candidates.contains id then
+          let op := match bonus with
+            | .power amount => EffectOp.addPower amount
+            | .goAgain => .grantKeyword .goAgain
+          [{ id := s.nextTimestamp, source := src, controller := ctrl, target := .playTrackedCard id,
+             op, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }]
+        else []
+      | none => []
+    let choices := candidates.map fun id => Effect.prim (.banishedCardEffect (.grant filter bonus (some id)))
+    let next := if chosen.isSome then [] else
+      match choices with
+      | [] => []
+      | [only] => [.run ctrl src false env [only]]
+      | _ => [.chooseModal ctrl src false env choices]
+    ({ s with activeEffects := s.activeEffects ++ changes, nextTimestamp := s.nextTimestamp + changes.length },
+      [], next)
   | .recoverBanished pref optional reward =>
     let player := evalPlayerRef s ctrl pref
     let cards := (s.zone (.player player .banished)).filter fun id =>
@@ -5498,13 +5522,13 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
         let frames := if followUp.isEmpty then [] else [.run ctrl src false env followUp]
         (after, events, frames)
     else (s, [], [])
-  | .concealChosenBanished choice selected =>
+  | .banishedCardEffect (.concealChosen choice selected) =>
     let eligible := selectedBanishedConceal s ctrl choice selected
     let rewards := choice.reward.toList.flatMap fun (filter, token) =>
       let count := eligible.countP fun id => (s.objectFace? id).any (cardFaceMatches filter)
       if count == 0 then [] else [.run ctrl src false env [.prim (.createToken .controller token count)]]
     (concealCards s eligible, [], rewards)
-  | .concealBanished pref =>
+  | .banishedCardEffect (.concealAll pref) =>
     let target := evalPlayerRef s ctrl pref
     (concealCards s (s.zone (.player target .banished)), [], [])
   | .concealSourceInGraveyard =>
@@ -7252,7 +7276,21 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     split
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     · exact discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok
-  | chooseBanishedToConceal _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  | banishedCardEffect instruction =>
+    cases instruction with
+    | chooseToConceal _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | grant _ _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+        GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
+    | concealChosen choice selected =>
+      let ids := selectedBanishedConceal s ctrl choice selected
+      obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
+      have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
+      exact ⟨hw, ho, hperm, hc, hr⟩
+    | concealAll pref =>
+      let ids := s.zone (.player (evalPlayerRef s ctrl pref) .banished)
+      obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
+      have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
+      exact ⟨hw, ho, hperm, hc, hr⟩
   | recoverBanished _ _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
   | recoverSelectedBanished player oid reward =>
     unfold execPrim
@@ -7263,16 +7301,6 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
       · rename_i moved newId events hm
         exact applyRuleMove_inv hwf hok hm
     · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | concealChosenBanished choice selected =>
-    let ids := selectedBanishedConceal s ctrl choice selected
-    obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
-    have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
-    exact ⟨hw, ho, hperm, hc, hr⟩
-  | concealBanished pref =>
-    let ids := s.zone (.player (evalPlayerRef s ctrl pref) .banished)
-    obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv ids hwf hok
-    have hperm : (concealCards s ids).physIds.Perm s.physIds := by rw [hp]
-    exact ⟨hw, ho, hperm, hc, hr⟩
   | concealSourceInGraveyard =>
     obtain ⟨hw, ho, hp, hc, hr⟩ := concealCards_inv (wateryGraveObject s ctrl src) hwf hok
     have hperm : (concealCards s (wateryGraveObject s ctrl src)).physIds.Perm s.physIds := by rw [hp]
@@ -8315,7 +8343,16 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
             match s.objectFace? id with | some face => cardFaceMatches f face | none => false).take
           (clampNonNeg (evalNumExpr s ctrl env n (some src)))) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
-  | chooseBanishedToConceal _ _ => exact ⟨rfl, rfl, id⟩
+  | banishedCardEffect instruction =>
+    cases instruction with
+    | chooseToConceal _ _
+    | grant _ _ _ => exact ⟨rfl, rfl, id⟩
+    | concealChosen choice selected =>
+      obtain ⟨ht, htn, hr⟩ := concealCards_ttr (selectedBanishedConceal s ctrl choice selected) s
+      exact ⟨ht, htn, fun h => hr.symm.trans h⟩
+    | concealAll pref =>
+      obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
+      exact ⟨ht, htn, fun h => hr.symm.trans h⟩
   | recoverBanished _ _ _ => exact ⟨rfl, rfl, id⟩
   | recoverSelectedBanished player oid reward =>
     unfold execPrim
@@ -8327,12 +8364,6 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         have fields := applyRuleMove_ttr hm
         exact ⟨fields.1, fields.2.1, fun result => fields.2.2 ▸ result⟩
     · exact ⟨rfl, rfl, id⟩
-  | concealChosenBanished choice selected =>
-    obtain ⟨ht, htn, hr⟩ := concealCards_ttr (selectedBanishedConceal s ctrl choice selected) s
-    exact ⟨ht, htn, fun h => hr.symm.trans h⟩
-  | concealBanished pref =>
-    obtain ⟨ht, htn, hr⟩ := concealCards_ttr (s.zone (.player (evalPlayerRef s ctrl pref) .banished)) s
-    exact ⟨ht, htn, fun h => hr.symm.trans h⟩
   | concealSourceInGraveyard =>
     obtain ⟨ht, htn, hr⟩ := concealCards_ttr (wateryGraveObject s ctrl src) s
     exact ⟨ht, htn, fun h => hr.symm.trans h⟩

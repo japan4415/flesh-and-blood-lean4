@@ -528,7 +528,7 @@ def IAR_157_Y : CardDef :=
 
 /-- Empower the next attack and conceal the hit hero's banished cards. -/
 def IAR_229_R : CardDef :=
-  let hit := Effect.prim (.concealBanished .defendingHero)
+  let hit := Effect.prim (.banishedCardEffect (.concealAll .defendingHero))
   { WTR.draftCard IAR_229_R_meta [] (some {
       body := .seqL [
         .grant (.nextAttack .any) (.addPower (.const 3)) .thisTurn,
@@ -691,7 +691,7 @@ def IAR_252_B : CardDef :=
 def repentance (base : CardDef) : CardDef :=
   let choice : BanishedConcealChoice := { target := .controller, filter := { keywords := [.bloodDebt] } }
   WTR.draftCard base [.activated .instant false {} [{ cost := .destroySelf }] none false {
-    body := .prim (.chooseBanishedToConceal choice) }]
+    body := .prim (.banishedCardEffect (.chooseToConceal choice)) }]
 
 /-- Grille of Repentance. -/
 def IAR_161 : CardDef := { repentance IAR_161_meta with status := .full }
@@ -705,7 +705,7 @@ def IAR_163 : CardDef := { repentance IAR_163_meta with status := .full }
 /-- When defending, conceal a card in the attacking hero's banished zone. -/
 def IAR_223 : CardDef :=
   { WTR.draftCard IAR_223_meta [.triggered .onDefend false none none {
-    body := .prim (.chooseBanishedToConceal { target := .attackingHero }) }] with status := .full }
+    body := .prim (.banishedCardEffect (.chooseToConceal { target := .attackingHero })) }] with status := .full }
 
 /-- Conceal up to three cards, creating one Runechant for each Shadow card turned face down. -/
 def IAR_121_Y : CardDef :=
@@ -714,7 +714,7 @@ def IAR_121_Y : CardDef :=
     limit := 3
     optional := true
     reward := some ({ supertypes := [.talent .shadow] }, ARC.runechantToken.id) }
-  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.chooseBanishedToConceal choice) })
+  { WTR.draftCard IAR_121_Y_meta [] (some { body := .prim (.banishedCardEffect (.chooseToConceal choice)) })
     with status := .full }
 
 /-- Reveal the top card while defending and keep only a six-power match on top. -/

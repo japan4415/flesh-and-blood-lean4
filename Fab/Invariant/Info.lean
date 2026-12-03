@@ -1018,9 +1018,12 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
       canPlayFromBanished s1 p id asInstant = canPlayFromBanished s2 p id asInstant := by
     have hobj : s1.obj? = s2.obj? := funext (fun _ => by simp [GameState.obj?, h.objects])
     have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
+    have hsoul : ∀ other, s1.zone (.player other .soul) = s2.zone (.player other .soul) :=
+      fun other => h.visibleZones _ (by simp [Zone.isSecretTo])
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, hb, hobj, hface,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
-      h.banishedSixPowerThisTurn]
+      h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf,
+      h.heroLife, hsoul] <;> rfl
   have hs : s1.zone .stack = s2.zone .stack := h.visibleZones _ rfl
   have hp : s1.poolOf p = s2.poolOf p := by simp [GameState.poolOf, h.pools]
   have hdom (link : ChainLink) : linkHasKeyword s1 link .dominate = linkHasKeyword s2 link .dominate :=

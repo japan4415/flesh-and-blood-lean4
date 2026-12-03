@@ -858,6 +858,11 @@ def objectFace? (s : GameState) (id : ObjId) : Option CardFace := do
   let face ← s.copiableObjectFace? id
   return s.withOwnedHeroClasses id (s.propertyStaticFace object face id)
 
+/-- Whether one of this hero's living opponents has a card in their soul. -/
+def opposingSoulNonempty (s : GameState) (p : PlayerId) : Bool :=
+  s.turnOrder.any fun other =>
+    other != p && 0 < s.lifeOf other && !(s.zone (.player other .soul)).isEmpty
+
 /-- Whether the player pitched a matching public face during this turn. -/
 def pitchedMatchingThisTurn (s : GameState) (player : PlayerId) (filter : CardFilter) : Bool :=
   s.pitchedCardFacesThisTurn.any fun (pitcher, face) => pitcher == player && cardFaceMatches filter face

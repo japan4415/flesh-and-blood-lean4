@@ -590,6 +590,8 @@ inductive Condition where
   | anyWeaponAttackedThisTurn
   /-- The controller has already paid for a non-attack action card this turn. -/
   | nonAttackActionPlayedThisTurn
+  /-- At least one living opponent currently has a card in their soul. -/
+  | opposingSoulNonempty
   /-- At least one hero lost life during the current turn. -/
   | heroLostLifeThisTurn
   /-- The controller has paid for both an attack action card and a non-attack action card this turn. -/

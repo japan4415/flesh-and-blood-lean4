@@ -640,7 +640,7 @@ def layToRest (base : CardDef) : CardDef :=
     .triggered .onAttackHero false none (some (.defendingHeroHasTalent .shadow)) {
       body := .grant .self_ (.addPower (.const 1)) .thisChainLink },
     .triggered .onHitHero false none none {
-      body := .prim (.chooseBanishedToConceal { target := .defendingHero, optional := true }) } ]
+      body := .prim (.banishedCardEffect (.chooseToConceal { target := .defendingHero, optional := true })) } ]
 
 /-- Lay to Rest, red. -/
 def DTD_082_R : CardDef := { layToRest DTD_082_R_meta with status := .full }
@@ -651,8 +651,51 @@ def DTD_083_Y : CardDef := { layToRest DTD_083_Y_meta with status := .full }
 /-- Lay to Rest, blue. -/
 def DTD_084_B : CardDef := { layToRest DTD_084_B_meta with status := .full }
 
+/-- Hungering Demigon can come from banishment while an opponent has a card in soul. -/
+def hungeringDemigon (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .static_ (some .opposingSoulNonempty) .self_ .playableFromBanished,
+    .triggered .onHitHero false none none { body := .prim (.banishChosenSoulCard .defendingHero false) } ]
+
+/-- Hungering Demigon, red. -/
+def DTD_172_R : CardDef := { hungeringDemigon DTD_172_R_meta with status := .full }
+
+/-- Hungering Demigon, yellow. -/
+def DTD_173_Y : CardDef := { hungeringDemigon DTD_173_Y_meta with status := .full }
+
+/-- Hungering Demigon, blue. -/
+def DTD_174_B : CardDef := { hungeringDemigon DTD_174_B_meta with status := .full }
+
+/-- Beseech the Demigon strengthens one banished attack action chosen as the card resolves. -/
+def beseechTheDemigon (base : CardDef) (power : Int) : CardDef :=
+  WTR.draftCard base [] (some { body := .prim (.banishedCardEffect (.grant .attackAction (.power power))) })
+
+/-- Beseech the Demigon, red. -/
+def DTD_187_R : CardDef := { beseechTheDemigon DTD_187_R_meta 3 with status := .full }
+
+/-- Beseech the Demigon, yellow. -/
+def DTD_188_Y : CardDef := { beseechTheDemigon DTD_188_Y_meta 2 with status := .full }
+
+/-- Beseech the Demigon, blue. -/
+def DTD_189_B : CardDef := { beseechTheDemigon DTD_189_B_meta 1 with status := .full }
+
+/-- Tear Through the Portal grants Go Again to an action of the corresponding color in banishment. -/
+def tearThroughThePortal (base : CardDef) (color : ColorStrip) : CardDef :=
+  WTR.draftCard base [] (some {
+    body := .prim (.banishedCardEffect (.grant { types := [.action], color := some color } .goAgain)) })
+
+/-- Tear Through the Portal, red. -/
+def DTD_190_R : CardDef := { tearThroughThePortal DTD_190_R_meta .red with status := .full }
+
+/-- Tear Through the Portal, yellow. -/
+def DTD_191_Y : CardDef := { tearThroughThePortal DTD_191_Y_meta .yellow with status := .full }
+
+/-- Tear Through the Portal, blue. -/
+def DTD_192_B : CardDef := { tearThroughThePortal DTD_192_B_meta .blue with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
+  DTD_172_R, DTD_173_Y, DTD_174_B, DTD_187_R, DTD_188_Y, DTD_189_B, DTD_190_R, DTD_191_Y, DTD_192_B,
   DTD_082_R, DTD_083_Y, DTD_084_B,
   DTD_000_Y, DTD_226_R, DTD_054_Y, DTD_055_Y, DTD_056_Y,
   DTD_169_R,

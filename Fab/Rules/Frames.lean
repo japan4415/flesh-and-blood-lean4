@@ -475,6 +475,8 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
           s.nonAttackActionsThisTurn.contains p
         | .static_ (some .banishedSixPowerThisTurn) .self_ .playableFromBanished =>
           s.banishedSixPowerThisTurn.contains p
+        | .static_ (some .opposingSoulNonempty) .self_ .playableFromBanished =>
+          s.opposingSoulNonempty p
         | _ => false
   let granted := s.activeEffects.any fun effect =>
     effect.controller == p && effect.target == .obj id && !effect.waitsForNextTurn &&
@@ -1265,8 +1267,7 @@ def cardPaymentFrame (s : GameState) (p : PlayerId) (layerId : ObjId) (fromArsen
         (graveyardTargetChoices s p filter).length
     else .playPayCost p layerId fromArsenal modeIdx cost
   | some { extraCosts := [{ cost := .banishFromGraveyard filter 1, optional := true, cond := none }], .. } =>
-    let candidates := (s.faceUpGraveyardContents p).filter fun id =>
-      (s.objectFace? id).any (cardFaceMatches filter)
+    let candidates := graveyardTargetChoices s p filter
     if candidates.isEmpty then .playPayCost p layerId fromArsenal modeIdx cost
     else .chooseGraveyardCost p layerId fromArsenal modeIdx cost candidates
   | some { extraCosts := [{ cost := .banishHandCard filter, optional := true, cond := none }], .. } =>
@@ -2490,11 +2491,11 @@ def Effect.bindDefendingHero (p : PlayerId) : Effect → Effect
     .prim (.arsenalEffect (.banishWithDeckTop (.seated p) choice))
   | .prim (.banishChosenSoulCard .defendingHero mayDecline) =>
     .prim (.banishChosenSoulCard (.seated p) mayDecline)
-  | .prim (.concealBanished .defendingHero) => .prim (.concealBanished (.seated p))
-  | .prim (.chooseBanishedToConceal choice selected) =>
+  | .prim (.banishedCardEffect (.concealAll .defendingHero)) => .prim (.banishedCardEffect (.concealAll (.seated p)))
+  | .prim (.banishedCardEffect (.chooseToConceal choice selected)) =>
     if choice.target == .defendingHero then
-      .prim (.chooseBanishedToConceal { choice with target := .seated p } selected)
-    else .prim (.chooseBanishedToConceal choice selected)
+      .prim (.banishedCardEffect (.chooseToConceal { choice with target := .seated p } selected))
+    else .prim (.banishedCardEffect (.chooseToConceal choice selected))
   | .prim (.banishTopDeck .defendingHero count faceDown) => .prim (.banishTopDeck (.seated p) count faceDown)
   | .prim (.lookDeckToBanish .defendingHero count filter mayDecline permission) =>
     .prim (.lookDeckToBanish (.seated p) count filter mayDecline permission)
