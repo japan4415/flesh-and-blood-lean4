@@ -992,9 +992,18 @@ def PEN_184_Y : CardDef := { dutyBoundBlitz PEN_184_Y_meta with status := .full 
 /-- Duty Bound Blitz, blue. -/
 def PEN_185_B : CardDef := { dutyBoundBlitz PEN_185_B_meta with status := .full }
 
+/-- Sacrifice Unflinching Foothold to deny Dominate to the declared attack. -/
+def PEN_318 : CardDef :=
+  { WTR.draftCard PEN_318_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] none false {
+        targets := [{ kind := .attackOnChainOrQueue }]
+        body := .grant (.obj (.slot 0)) (.denyAttackKeyword .dominate) .thisCombatChain } ]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_318,
   PEN_153, PEN_183_R, PEN_184_Y, PEN_185_B,
   PEN_290_Y,
   PEN_029, PEN_031, PEN_033, PEN_179, PEN_240,

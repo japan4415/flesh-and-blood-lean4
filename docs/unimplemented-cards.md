@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **887 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **884 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -24,7 +24,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `EVR_137` | EVR137 | Crown of Reflection | `todo` |
 | `EVR_138_R` | EVR138 | Fractal Replication | `todo` |
 | `EVR_139_R` | EVR139 | Miraging Metamorph | `todo` |
-| `EVR_142_B` | EVR142 | Passing Mirage | `todo` |
 | `EVR_143_B` | EVR143 | Pierce Reality | `todo` |
 | `EVR_158_B` | EVR158 | Cash Out | `todo` |
 | `EVR_159_R` | EVR159 | Knick Knack Bric-a-brac | `todo` |
@@ -600,7 +599,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_111_B` | MPG111 | Crash and Bash | `todo` |
 | `MPG_126_R` | MPG126 | Call for Backup | `todo` |
 | `MPG_127_B` | MPG127 | Captain of the Guard | `todo` |
-| `MPG_128_B` | MPG128 | Fearless Confrontation | `todo` |
 
 ## SUP
 
@@ -735,7 +733,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
 | `PEN_316` | PEN316 | Burnished Bunkerplate | `todo` |
 | `PEN_317` | PEN317 | Unyielding Grip | `todo` |
-| `PEN_318` | PEN318 | Unflinching Foothold | `todo` |
 | `PEN_008_Y` | PEN008 | Rip Off the Top | `todo` |
 | `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
 | `PEN_021_B` | PEN021 | Sense Weakness | `todo` |

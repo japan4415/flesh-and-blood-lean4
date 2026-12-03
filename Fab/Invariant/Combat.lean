@@ -257,7 +257,8 @@ private theorem ruleMoveParameters_queueBookkeeping (s : GameState) (combat : Op
   have hdenied : queued.attackKeywordDenied = base.attackKeywordDenied := rfl
   have hchars : queued.characteristics id = base.characteristics id := by
     unfold GameState.characteristics
-    rw [hcore, hactive, hdenied]
+    rw [hcore, hactive, hdenied, show queued.attackObjectKeywordDenials id =
+      base.attackObjectKeywordDenials id from rfl]
   simp only [ruleMoveParameters, replacesMoveWithRemoval, replacesGraveyardWithDeckBottom,
     replacesGraveyardWithBanishment, hobj, hzone, hface, hchars] <;> rfl
 

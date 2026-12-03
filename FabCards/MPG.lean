@@ -144,9 +144,20 @@ def MPG_008 : CardDef :=
       body := .grant (.nextAttackCardFromArsenal WTR.guardianAttackAction) (.grantKeyword .dominate) .thisTurn } ]
     with status := .full }
 
+/-- Discard Fearless Confrontation to weaken the declared attack and deny it Dominate. -/
+def MPG_128_B : CardDef :=
+  { WTR.draftCard MPG_128_B_meta [
+      .activated .instant false {} [{ cost := .discardSelf }] none false {
+        targets := [{ kind := .attackOnChainOrQueue }]
+        body := .seqL [
+          .grant (.obj (.slot 0)) (.addPower (.const (-1))) .thisChainLink,
+          .grant (.obj (.slot 0)) (.denyAttackKeyword .dominate) .thisCombatChain ] } ]
+    with status := .full }
+
 /-- Logical cards introduced with Mastery Pack Guardian and Smash Palace. -/
 def mpgCards : List CardDef :=
   let overrides := [
+  MPG_128_B,
   MPG_008,
   MPG_044_B,
   MPG_001, MPG_007,

@@ -348,16 +348,18 @@ def linkPitchConditionalKeyword (s : GameState) (link : ChainLink) (keyword : Ke
         granted == keyword && s.pitchPowerExceedsBase link.attacker attack
       | _ => false
 
-/-- Check whether a continuous effect denies Phantasm on this turn's first attack of a subtype. -/
+/-- Check whether a live continuous effect suppresses Phantasm for a first attack this turn. -/
 def firstAttackPhantasmSuppressed (s : GameState) (link : ChainLink) : Bool :=
-  link.priorAttackSubtypes.any fun prior =>
-    ((activationArenaZones s).flatMap s.zone).any fun source =>
-      (s.obj? source).any (fun obj => !obj.faceDown) &&
-        (s.characteristics source).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
-        (((s.objectFace? source).map (·.abilities)).getD []).any fun
-          | .static_ none .self_ (.suppressPhantasmOnFirstAttack subtype) =>
-            link.attackLki.subtypes.contains subtype && !(prior.any (·.contains subtype))
-          | _ => false
+  ((activationArenaZones s).flatMap s.zone).any fun source =>
+    (s.obj? source).any (fun obj => !obj.faceDown) &&
+      (s.characteristics source).any (fun chars => chars.controller == link.attacker && !chars.abilitiesLost) &&
+      (((s.objectFace? source).map (·.abilities)).getD []).any fun
+        | .static_ none .self_ (.suppressPhantasmOnFirstAttack subtype) =>
+          link.attackLki.subtypes.contains subtype && link.priorAttackSubtypes.any
+            (fun prior => !(prior.any (·.contains subtype)))
+        | .static_ none .self_ (.suppressPhantasmOnFirstAttackSupertype supertype) =>
+          link.attackLki.supertypes.contains supertype && !link.priorAttackSupertypes.contains supertype
+        | _ => false
 
 /-- Keywords determined before effects that compare the current attack's power (CR 6.3.2a). -/
 def linkHasKeywordBeforePowerComparison (s : GameState) (link : ChainLink) (kw : KeywordInst) : Bool :=
@@ -1740,6 +1742,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
       turnAttackOrdinal := s.attacksThisTurn.count attacker + 1
       priorAttackSubtypes := some (s.attackSubtypesThisTurn.filterMap fun (player, subtypes) =>
         if player == attacker then some subtypes else none)
+      priorAttackSupertypes := s.attackSupertypesThisTurn.filterMap fun (player, supertype) =>
+        if player == attacker then some supertype else none
       declaredX := attackInfo.variableResources.getD 0
       attacker := attacker
       defender := defender
@@ -1784,6 +1788,8 @@ def enterAttackStep (s : GameState) (layerId : ObjId) (attacker : PlayerId) :
     attackNamesThisTurn := ((attackState.characteristics (srcWeapon?.getD atkId)).map DerivedChars.name).getD lki.name ::
       s2.attackNamesThisTurn
     attackSubtypesThisTurn := (attacker, lki.subtypes) :: s2.attackSubtypesThisTurn
+    attackSupertypesThisTurn := lki.supertypes.foldl (fun history supertype =>
+      insertUnique (attacker, supertype) history) s2.attackSupertypesThisTurn
     attackRecipientsThisTurn := if newLink.targetsHero then defender :: s2.attackRecipientsThisTurn
       else s2.attackRecipientsThisTurn
     weaponAttackersThisTurn := if lki.types.contains .weapon then

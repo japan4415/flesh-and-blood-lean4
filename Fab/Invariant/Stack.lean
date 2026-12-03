@@ -128,7 +128,8 @@ private theorem characteristics_after_setPool (s : GameState) (p : PlayerId) (po
   have hcombat : (s.setPool p pool).combat = s.combat := rfl
   have hdenied : (s.setPool p pool).attackKeywordDenied = s.attackKeywordDenied := rfl
   unfold GameState.characteristics
-  rw [hcore, hcombat, hdenied]
+  rw [hcore, hcombat, hdenied, show (s.setPool p pool).attackObjectKeywordDenials id =
+    s.attackObjectKeywordDenials id from rfl]
 
 set_option maxHeartbeats 700000 in
 private theorem noCardSelection_after_setPool {s : GameState} {p : PlayerId}

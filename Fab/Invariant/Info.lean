@@ -251,6 +251,8 @@ structure HiddenEquiv (p : PlayerId) (s1 s2 : GameState) : Prop where
   attacksAboveBasePower : attacksAboveBasePower s1 = attacksAboveBasePower s2
   /-- Same public participants in the turn's ordered attack history. -/
   attacksThisTurn : s1.attacksThisTurn = s2.attacksThisTurn
+  /-- Attacks already made with each supertype are public history. -/
+  attackSupertypesThisTurn : s1.attackSupertypesThisTurn = s2.attackSupertypesThisTurn
   /-- Same public names in the turn's ordered attack history. -/
   attackNamesThisTurn : s1.attackNamesThisTurn = s2.attackNamesThisTurn
   /-- The same players have attacked with weapons this turn. -/
@@ -803,10 +805,12 @@ private theorem HiddenEquiv.characteristics_eq {p : PlayerId} {s1 s2 : GameState
   have hdenied : s1.attackKeywordDenied = s2.attackKeywordDenied := by
     funext player keyword
     simp only [GameState.attackKeywordDenied, h.activeEffects]
+  have hobjectDenied : s1.attackObjectKeywordDenials id = s2.attackObjectKeywordDenials id := by
+    simp only [GameState.attackObjectKeywordDenials, h.activeEffects]
   unfold GameState.characteristics GameState.characteristicsBeforeAttackKeywordDenial
   rw [hmaterial, hphysicalMaterials, ho, h.declaredCardDef_eq id, hcopied, h.ownedCardHeroClassGrants_eq, h.activeEffects,
     hstatic, hconditional, hphase, h.propertyStaticFace_eq, h.visibleZones .stack rfl,
-    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied]
+    h.arenaContents_eq, h.combat, h.phase, h.active, hattacking, hdefending, hlost, hdenied, hobjectDenied]
 
 /-- The cards and active combat link determine whether an attack target can be declared. -/
 private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : GameState}
@@ -818,8 +822,10 @@ private theorem HiddenEquiv.matchingActiveAttack_eq {p : PlayerId} {s1 s2 : Game
   | none => rfl
   | some attack =>
     cases link.attackSource with
-    | none => cases spec.kind <;> simp [(h.cardDef_face attack).2, h.characteristics_eq attack]
-    | some source => cases spec.kind <;> simp [(h.cardDef_face source).2, h.characteristics_eq source]
+    | none => cases spec.kind <;> simp [(h.cardDef_face attack).2, h.characteristics_eq attack,
+        GameState.attackObjectKeywordDenials, h.activeEffects]
+    | some source => cases spec.kind <;> simp [(h.cardDef_face source).2, h.characteristics_eq source,
+        GameState.attackObjectKeywordDenials, h.activeEffects]
 
 /-- The public combat chain and stack determine which objects are attacks. -/
 private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2 : GameState}
@@ -830,7 +836,8 @@ private theorem HiddenEquiv.matchesAttackOnChainOrQueue_eq {p : PlayerId} {s1 s2
   have hisAttack : isAttackLayer s1 id = isAttackLayer s2 id := by
     simp only [isAttackLayer, hobjects, (h.cardDef_face id).1]
   simp only [matchesAttackOnChainOrQueue, h.visibleZones .stack rfl, h.visibleZones .combatChain rfl,
-    h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq]
+    h.combat, hisAttack, hobjects, hfaces, h.characteristics_eq,
+    GameState.attackObjectKeywordDenials, h.activeEffects]
 
 /-- Legal reaction targets are independent of hidden zones. -/
 theorem HiddenEquiv.hasRequiredAttackTarget_eq {p : PlayerId} {s1 s2 : GameState}
@@ -961,6 +968,7 @@ theorem HiddenEquiv.linkHasKeyword_eq_of_ne_goAgain {p : PlayerId} {s1 s2 : Game
     simp only [firstAttackPhantasmSuppressed, h.arenaContents_eq, GameState.obj?, h.objects, hchars, hfaces]
   rw [hmods, hboost, hpitch, hlive, hchars, hfirst]
   simp only [linkGrantsKeywordAboveBase, linkAttackKeywordDenied, GameState.attackKeywordDenied,
+    GameState.attackObjectKeywordDenials,
     h.activeEffects, hchars, hfirst, h.activeAttackPrintedAbilities_eq, h.attacksAboveBasePower] <;> rfl
 
 private theorem HiddenEquiv.linkCanAddNonBlockDefense_eq {p : PlayerId} {s1 s2 : GameState}
@@ -1859,7 +1867,7 @@ theorem reorder_deck_noninterference {s : GameState} (p q : PlayerId) {l : List 
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
-      attacksThisTurn := rfl, attackNamesThisTurn := rfl,
+      attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       cannonActivatedThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,
@@ -1973,7 +1981,7 @@ theorem opp_hand_noninterference {s : GameState} {p q : PlayerId} (hne : q ≠ p
     { config := rfl, cards := rfl, objects := rfl, pools := rfl, heroLife := rfl,
       turn := rfl, active := rfl, pending := rfl, turnOrder := rfl, phase := rfl,
       result := rfl, combat := rfl, attackPower := hpower, weaponAttackersThisTurn := rfl,
-      attacksThisTurn := rfl, attackNamesThisTurn := rfl,
+      attacksThisTurn := rfl, attackNamesThisTurn := rfl, attackSupertypesThisTurn := rfl,
       weaponAttacksThisTurn := rfl,
       cannonActivatedThisTurn := rfl,
       weaponSourcesAttackedThisTurn := rfl,

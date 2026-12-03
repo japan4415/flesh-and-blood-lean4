@@ -959,9 +959,16 @@ def EVR_174_Y : CardDef := { evenBiggerThanThat EVR_174_Y_meta 2 with status := 
 /-- Even Bigger Than That!, blue. -/
 def EVR_175_B : CardDef := { evenBiggerThanThat EVR_175_B_meta 1 with status := .full }
 
+/-- A live Passing Mirage suppresses Phantasm on the controller's first Illusionist attack. -/
+def EVR_142_B : CardDef :=
+  { WTR.draftCard EVR_142_B_meta [
+      .static_ none .self_ (.suppressPhantasmOnFirstAttackSupertype (.class_ .illusionist)) ]
+    with status := .full }
+
 /-- Implemented Everfest card rules over the generated metadata. -/
 def overrides : List CardDef :=
   [
+  EVR_142_B,
   EVR_033_R, EVR_034_Y, EVR_035_B,
   EVR_173_R, EVR_174_Y, EVR_175_B,
   EVR_104_R,

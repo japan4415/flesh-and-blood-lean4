@@ -325,6 +325,7 @@ import FabTest.LivingTargetsAndTapEffects
 import FabTest.CannonAndGoFish
 import FabTest.GoldTransfers
 import FabTest.HitsAndDefendingTargets
+import FabTest.AttackKeywordDenial
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations
