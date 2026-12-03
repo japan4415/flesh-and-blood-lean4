@@ -552,6 +552,7 @@ def hasBanishedPlayPermission (s : GameState) (p : PlayerId) (id : ObjId)
       match effect.op with
       | .allowBanishedPlayAsInstant _ => true
       | .allowDiscountedBanishedPlay _ => !asInstant
+      | .allowBanishedPlayInActionPhase => !asInstant && s.phase == .actionPhase && s.active == some p
       | .allowBanishedPlay attack =>
         !asInstant && attack.all (fun source => ((s.combat.bind CombatChain.activeLink?).bind (·.attack)) == some source)
       | _ => false
@@ -4949,6 +4950,7 @@ def finishPaidPlay (announced : GameState) (p : PlayerId) (layerId : ObjId) (fro
       boostBanishedForPlay := boostBanished
       pitchedForPlay := ((s.layerMeta.get? layerId.n).map (·.pitchedForPlay)).getD []
       effectCostBanished := ((s.layerMeta.get? layerId.n).map (·.effectCostBanished)).getD []
+      effectCostBanishedIds := ((s.layerMeta.get? layerId.n).map (·.effectCostBanishedIds)).getD []
       attackPowerBonus := ((s.layerMeta.get? layerId.n).map (·.attackPowerBonus)).getD 0
       attackOwnOrReactionPowerGains := ((s.layerMeta.get? layerId.n).map (·.attackOwnOrReactionPowerGains)).getD 0
       attackKeywords := if isAttack &&
@@ -6465,15 +6467,16 @@ def reserveActivationCostCards (s : GameState) (p : PlayerId) (layer : ObjId) (c
 /-- Record the public face of each card actually banished to pay this layer's cost. -/
 def recordBanishPayment (s : GameState) (p : PlayerId) (layerId : ObjId) (events : List Event)
     (additional : Bool := true) (scrap : Bool := false) : GameState :=
-  let faces := events.filterMap fun
-    | .banished _ id false _ => s.objectFace? id
+  let banished := events.filterMap fun
+    | .banished _ id false _ => (s.objectFace? id).map (id, ·)
     | _ => none
   let info := s.layerMeta.getD layerId.n { controller := p }
-  let paidExtra := additional && (!scrap || !faces.isEmpty)
+  let paidExtra := additional && (!scrap || !banished.isEmpty)
   let recorded := { info with
-    effectCostBanished := faces
+    effectCostBanished := banished.map Prod.snd
+    effectCostBanishedIds := banished.map Prod.fst
     additionalCostPaid := info.additionalCostPaid || paidExtra
-    cardsScrapped := if scrap then faces.length else info.cardsScrapped }
+    cardsScrapped := if scrap then banished.length else info.cardsScrapped }
   { s with layerMeta := s.layerMeta.insert layerId.n recorded }
 
 /-- Add one Scrap event for each card actually banished to pay that keyword. -/

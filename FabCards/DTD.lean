@@ -1000,9 +1000,14 @@ def DTD_079_Y : CardDef :=
     .ifThen (.heroNamed hero) (.prim (.createToken .controller token 1)) .nop)
   { WTR.defendTogether DTD_079_Y_meta [{ fromHand := true }] body with status := .full }
 
+/-- Expendable Limbs preserves the exact qualifying random payment until the owner's next action phase. -/
+def DTD_110_B : CardDef :=
+  { handBanishPlay DTD_110_B_meta []
+      (.prim (.banishedCardEffect (.allowCostCardsNextActionPhase { minPower := some 6 }))) with status := .full }
+
 /-- Implemented Dusk till Dawn card rules over the generated metadata. -/
 def overrides : List CardDef := [
-  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
+  DTD_051_R, DTD_052_R, DTD_079_Y, DTD_110_B, DTD_196_B, DTD_197_B, DTD_198_Y, DTD_216, DTD_231_B,
   DTD_107_B, DTD_108_Y,
   DTD_219_R,
   DTD_001, DTD_002, DTD_005_Y, DTD_006_Y, DTD_007_Y, DTD_008_Y,

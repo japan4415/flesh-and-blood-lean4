@@ -217,6 +217,8 @@ structure LayerInfo where
   pitchedForPlay : List CardFace := []
   /-- Faces of cards actually banished to pay this layer's effect-cost (CR 5.1.8). -/
   effectCostBanished : List CardFace := []
+  /-- Exact new identities paired in order with the faces of cards banished for this play. -/
+  effectCostBanishedIds : List ObjId := []
   /-- Whether this layer has Go Again on resolution (CR 5.3.4, 8.3.5). -/
   goAgain : Bool := false
   /-- Power granted to an attack before it enters the combat chain. -/

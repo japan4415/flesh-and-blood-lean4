@@ -222,6 +222,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
   | .banishedCardEffect (.grant _ _ chosen) => chosen.isNone
   | .banishedCardEffect (.borrowFromOpponent _ chosen) => chosen.isNone
   | .banishedCardEffect (.allowZonePlay _ _) => false
+  | .banishedCardEffect (.allowCostCardsNextActionPhase _) => true
   | .banishedCardEffect (.matchDeckTopInHand owner) => owner.wfBool numSlots
   | .banishedCardEffect (.searchDeckForSameName _ names) => names.isNone
   | .banishedCardEffect (.revealAttackForPowerLoss missing) => decide (0 ≤ missing)

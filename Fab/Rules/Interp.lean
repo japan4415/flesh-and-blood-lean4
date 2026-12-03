@@ -6867,6 +6867,16 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       id := s.nextTimestamp, source := src, controller := ctrl, target := .player ctrl
       op := .waiveBanishedZoneResources owner filter, duration := .thisTurn, timestamp := ⟨s.nextTimestamp⟩ }
     ({ s with activeEffects := s.activeEffects ++ [effect], nextTimestamp := s.nextTimestamp + 1 }, [], [])
+  | .banishedCardEffect (.allowCostCardsNextActionPhase filter) =>
+    let paid := (s.layerMeta.get? src.n).map fun info => info.effectCostBanishedIds.zip info.effectCostBanished
+    let allowed := (paid.getD []).filterMap fun (id, face) =>
+      if (s.faceUpBanishedContents ctrl).contains id && cardFaceMatches filter face then some id else none
+    let effects := allowed.zipIdx.map fun (id, index) =>
+      { id := s.nextTimestamp + index, controller := ctrl, source := src
+        target := .obj id, op := .allowBanishedPlayInActionPhase
+        duration := .untilEndOfNextTurn, endAfterTurnOf := some (ctrl, s.turn), waitsForNextTurn := true
+        timestamp := ⟨s.nextTimestamp + index⟩ : ContinuousEffect }
+    ({ s with activeEffects := s.activeEffects ++ effects, nextTimestamp := s.nextTimestamp + effects.length }, [], [])
   | .banishedCardEffect (.revealAttackForPowerLoss missing) =>
     let selected := banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch
     let reveals := revealThroughDeckSelection s ctrl selected
@@ -9277,7 +9287,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
     | revealAttackForPowerLoss _ =>
       exact banishManyObjs_inv ctrl false (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) hwf hok
     | searchDeckForSameName _ _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-    | grant _ _ _ | allowZonePlay _ _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
+    | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨GameState.WF.congr hwf rfl rfl rfl rfl,
         GameState.OwnerOk.congr hok rfl rfl, List.Perm.refl _, rfl, rfl⟩
     | concealAll pref =>
       let ids := s.zone (.player (evalPlayerRef s ctrl pref) .banished)
@@ -10555,7 +10565,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
         (banishedPlayFromDeckCards s ctrl .attackAction .revealThroughMatch) s
       exact ⟨preserved.1, preserved.2.1, fun hr => preserved.2.2.symm.trans hr⟩
     | searchDeckForSameName _ _ => exact ⟨rfl, rfl, id⟩
-    | grant _ _ _ | allowZonePlay _ _ => exact ⟨rfl, rfl, id⟩
+    | grant _ _ _ | allowZonePlay _ _ | allowCostCardsNextActionPhase _ => exact ⟨rfl, rfl, id⟩
     | matchDeckTopInHand pref =>
       have h := banishManyObjs_ttr ctrl false ((s.zone (.player (evalPlayerRef s ctrl pref) .deck)).take 1) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
