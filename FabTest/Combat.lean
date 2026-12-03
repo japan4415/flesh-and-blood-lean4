@@ -2304,7 +2304,7 @@ meta def checkSingingSteelblade : Option Bool := do
     (legalActionsFor player search).contains (pick (some otherReaction)) &&
     (step 64 search (pick (some wrong))).toOption.isNone &&
     failSearch.zone banished == [unrelated] && failSearch.zone deck == [reaction, wrong, otherReaction] &&
-    found.contains (.banished player chosen false) && found.contains (.revealed player reaction reactionId) &&
+    found.contains (.banished player chosen false (some player)) && found.contains (.revealed player reaction reactionId) &&
     enabled.zone banished == [chosen, unrelated] && enabled.zone deck == [otherReaction, wrong] &&
     (legalActionsFor player enabled).contains (play chosen) &&
     !(legalActionsFor player enabled).contains (play unrelated) &&
