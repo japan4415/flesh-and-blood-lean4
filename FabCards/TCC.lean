@@ -274,9 +274,15 @@ def TCC_080 : CardDef :=
           body := .prim (.gainResource .controller (.const 1)) } ]
     with status := .full }
 
+/-- Draw a card by destroying the mask after its controller's third hit on this chain. -/
+def TCC_079 : CardDef :=
+  { WTR.draftCard TCC_079_meta [
+      .activated .instant false {} [{ cost := .destroySelf }] (some (.chainHitsAtLeast 3)) false {
+        body := .prim (.draw .controller (.const 1)) } ] with status := .full }
+
 /-- Card definitions with native behavior in the simulation database. -/
 def overrides : List CardDef := [
-  TCC_080,
+  TCC_079, TCC_080,
   TCC_028, TCC_049, TCC_050, TCC_052, TCC_053, TCC_054, TCC_061_Y,
   TCC_051,
   TCC_012_R, TCC_023_B,

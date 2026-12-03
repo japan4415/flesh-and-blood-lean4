@@ -342,6 +342,7 @@ import FabTest.FrozenAndEquipmentDestruction
 import FabTest.EquippedCountersAndFrozenAlly
 import FabTest.LightningAttackAndArcaneEffects
 import FabTest.SeismicSurgeHistory
+import FabTest.SeismicGeyserAndChainDraw
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

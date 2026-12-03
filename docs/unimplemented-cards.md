@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **823 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **819 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -208,7 +208,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `TCC_058_R` | TCC058 | Interlude | `todo` |
 | `TCC_062_Y` | TCC062 | Interlude | `todo` |
 | `TCC_075_B` | TCC075 | Interlude | `todo` |
-| `TCC_079` | TCC079 | Mask of Three Tails | `todo` |
 | `TCC_088_R` | TCC088 | Mauling Qi | `todo` |
 
 ## EVO
@@ -547,9 +546,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `MPG_034_R` | MPG034 | Renounce Grandeur | `todo` |
 | `MPG_045_B` | MPG045 | Promising Terrain | `todo` |
 | `MPG_046_B` | MPG046 | Tectonic Instability | `todo` |
-| `MPG_103_R` | MPG103 | Geyser of Seismic Stirrings | `todo` |
-| `MPG_104_Y` | MPG104 | Geyser of Seismic Stirrings | `todo` |
-| `MPG_105_B` | MPG105 | Geyser of Seismic Stirrings | `todo` |
 | `MPG_126_R` | MPG126 | Call for Backup | `todo` |
 | `MPG_127_B` | MPG127 | Captain of the Guard | `todo` |
 
