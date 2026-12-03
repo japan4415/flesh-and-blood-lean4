@@ -954,8 +954,28 @@ def OUT_003 : CardDef :=
   { WTR.draftCard OUT_003_meta [.static_ none .self_ (.firstAttackWithKeywordGoAgain .stealth)]
     with status := .full }
 
+/-- The Codices create their tokens after the group arsenal instruction resolves. -/
+def codex (card : CardDef) (load : ArsenalEffect) (disease : CardId) : CardDef :=
+  WTR.draftCard card [] (some { body := .seqL [
+    .prim (.arsenalEffect load),
+    .prim (.createToken .controller DYN.DYN_244.id 1),
+    .prim (.createTokenForEachHero disease false) ] })
+
+/-- Codex of Bloodrot requires a hand card where there is space. -/
+def OUT_159_Y : CardDef :=
+  { codex OUT_159_Y_meta .eachHeroLoadsHand OUT_234.id with status := .full }
+
+/-- Codex of Frailty loads an attack from each graveyard, then those heroes discard. -/
+def OUT_160_Y : CardDef :=
+  { codex OUT_160_Y_meta (.loadForEachHero .attackFromGraveyard) OUT_235.id with status := .full }
+
+/-- Codex of Inertia loads each deck top, then those heroes discard. -/
+def OUT_161_Y : CardDef :=
+  { codex OUT_161_Y_meta (.loadForEachHero (.deckTop none)) OUT_236.id with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  OUT_159_Y, OUT_160_Y, OUT_161_Y,
   OUT_003,
   OUT_182,
   OUT_145_R, OUT_146_Y, OUT_147_B,

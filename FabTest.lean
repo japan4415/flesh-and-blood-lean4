@@ -517,6 +517,7 @@ public import FabTest.PrintedAttackModifiers
 public import FabTest.ArsenalAndHitSimulations
 
 import FabTest.OwnedDaggerHit
+import FabTest.GroupArsenalLoads
 import FabTest.HeroPermanentChoices
 import FabTest.CrowdAndGuardianRecovery
 import FabTest.HeavyHittersAttackConditions

@@ -1116,9 +1116,24 @@ def PEN_215 : CardDef :=
       body := .prim (.putSelectedCardOnDeckBottom .controller (.arsenalForDrawAndToken DYN.DYN_246.id)) } ]
     with status := .full }
 
+/-- Concoct Disorder gains Go Again only after at least two successful arsenal entries. -/
+def concoctDisorder (card : CardDef) : CardDef :=
+  WTR.draftCard card [.triggered .onAttack false none none {
+    body := .prim (.arsenalEffect (.loadForEachHero (.deckTop (some 2)))) }]
+
+/-- Concoct Disorder, red. -/
+def PEN_279_R : CardDef := { concoctDisorder PEN_279_R_meta with status := .full }
+
+/-- Concoct Disorder, yellow. -/
+def PEN_280_Y : CardDef := { concoctDisorder PEN_280_Y_meta with status := .full }
+
+/-- Concoct Disorder, blue. -/
+def PEN_281_B : CardDef := { concoctDisorder PEN_281_B_meta with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_279_R, PEN_280_Y, PEN_281_B,
   PEN_113_R, PEN_215, PEN_288, PEN_317,
   PEN_227, PEN_299,
   PEN_242_Y, PEN_267_B, PEN_285_B, PEN_286_Y,
