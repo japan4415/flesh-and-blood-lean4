@@ -131,6 +131,8 @@ inductive Trigger where
   | onPlayNthBoostCard (ordinal : Nat)
   /-- The defending card observes its controller playing a matching card. -/
   | onPlayCardWhileDefending (filter : CardFilter)
+  /-- Its controller plays a matching card while this source is attacking on an open link. -/
+  | onPlayCardWhileAttacking (filter : CardFilter)
   /-- Observe the controller's indicated non-attack action card paid this turn. -/
   | onPlayNthNonAttackAction (ordinal : Nat)
   /-- The controller finished paying to play a card with an arcane damage effect. -/
@@ -860,6 +862,8 @@ inductive NamedCardModifier where
   | nameNextAttackAction
   /-- The source card gains the chosen name while it remains on the combat chain. -/
   | nameSource
+  /-- Give the exact card observed by the play trigger an additional name. -/
+  | namePlayedCard (object : Option ObjId := none)
 deriving DecidableEq, Repr
 
 /-- Follow-up selected after the controller counts matching revealed cards. -/
@@ -2520,6 +2524,8 @@ def Effect.bindPlayedAttack (attack : ObjId) (bindCurrent : Bool := true) : Effe
   | .grant (.obj .currentAttack) mod duration =>
     .grant (if bindCurrent then .paidAttack attack else .obj .currentAttack) mod duration
   | .grant .playedCard mod duration => .grant (.paidAttack attack) mod duration
+  | .prim (.modifyCardsByName (.namePlayedCard none) chosen) =>
+    .prim (.modifyCardsByName (.namePlayedCard (some attack)) chosen)
   | .mayPayResources player amount paid => .mayPayResources player amount (paid.bindPlayedAttack attack bindCurrent)
   | .may yes no => .may (yes.bindPlayedAttack attack bindCurrent) (no.bindPlayedAttack attack bindCurrent)
   | .prim (.scalePlayedAttackBasePower none numerator denominator) =>

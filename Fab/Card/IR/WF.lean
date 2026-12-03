@@ -102,6 +102,7 @@ def TargetSpec.wfBool (numSlots : Nat) (t : TargetSpec) : Bool :=
 def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Bool
   | .restrictNamedCard name scope => name.all (!·.isEmpty) &&
     (match scope with | .playerThroughNextTurn player => player.wfBool numSlots | _ => true)
+  | .modifyCardsByName (.namePlayedCard object) name => object.isNone && name.isNone
   | .modifyCardsByName _ name => name.isNone
   | .gainNamesFromChain => true
   | .treasureIsland (.addGold _) | .treasureIsland .divvyUp | .treasureIsland (.takeOne false) => true

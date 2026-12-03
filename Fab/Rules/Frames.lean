@@ -4278,19 +4278,23 @@ def arenaAttackPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId) :
     (attack ++ weapon ++ card).map fun trigger =>
       { trigger with effect := trigger.effect.bindPlayedAttack layerId }
 
-/-- Collect play observers that are functioning as defenders on an open combat chain. -/
-def defendingCardPlayTriggers (s : GameState) (player : PlayerId) (played : ObjId) :
+/-- Collect play observers that are attacking or defending on an open combat chain. -/
+def combatCardPlayTriggers (s : GameState) (player : PlayerId) (played : ObjId) :
     List (PendingTrigger × Bool) :=
   (s.zone .combatChain).flatMap fun id =>
-    if !s.isSourceDefending id || !(s.obj? id).any (fun obj => !obj.faceDown) ||
+    let defending := s.isSourceDefending id
+    let attacking := s.isSourceAttacking id
+    if !(defending || attacking) || !(s.obj? id).any (fun obj => !obj.faceDown) ||
         !(s.characteristics id).any (fun card => card.controller == player && !card.abilitiesLost) then []
     else
       let abilities := ((s.objectFace? id).map (·.abilities)).getD []
-      matchingCardTriggers s id player false abilities fun trigger condition =>
-        match trigger with
-        | .onPlayCardWhileDefending filter =>
-          matchesPublicCombatCard s filter played true && condition.all (evalCondition s player id false)
-        | _ => false
+      let triggers := matchingCardTriggers s id player false abilities fun trigger condition =>
+        let eligible := match trigger with
+          | .onPlayCardWhileDefending filter => defending && matchesPublicCombatCard s filter played true
+          | .onPlayCardWhileAttacking filter => attacking && matchesPublicCombatCard s filter played true
+          | _ => false
+        eligible && condition.all (evalCondition s player id false)
+      triggers.map fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack played false }, once)
 
 /-- Collect card-play triggers from installed objects after a successful card payment. -/
 def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
@@ -4338,7 +4342,7 @@ def installedCardPlayTriggers (s : GameState) (layerId : ObjId) (p : PlayerId)
         | .onPlayCard filter => cardFaceMatches filter face
         | .onPlayCardWithPowerAtLeast minimum => (playedPower ()).any (fun value => decide (minimum ≤ value))
         | _ => false
-      arena ++ defendingCardPlayTriggers s p layerId ++
+      arena ++ combatCardPlayTriggers s p layerId ++
         mentors.map (fun (trigger, once) => ({ trigger with effect := trigger.effect.bindPlayedAttack layerId }, once))
 
 /-- Create the Fragment layer for each qualifying card that defends the attack (CR 8.3.43). -/
