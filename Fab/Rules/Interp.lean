@@ -9348,6 +9348,7 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextTargetedWeaponAttack, .subCostRes _ | .nextTargetedWeaponAttack, .addCostRes _
         | .nextTargetedWeaponAttack, .grantKeyword _ =>
           (weaponTarget.map EffectTarget.nextWeaponAttack).getD (.objects [])
+        | .nextSourceWeaponAttack, .grantKeyword _ => .nextWeaponAttack src
         | .triggerAttackSource, _ => .objects []
         | .arenaObjectsOfType player kind, _ =>
           let affected := evalPlayerRef s ctrl player
