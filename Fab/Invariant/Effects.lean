@@ -112,19 +112,20 @@ theorem repriseActive_iff (link : ChainLink) :
   unfold repriseActive
   simp
 
-/-- **Combo + LKI** (CR 8.3.6, 3.5.4b): `comboActive` inspects `prevLink.attackLki.name` directly,
-so Combo still activates even after the previous link's physical card left the Combat Chain
-(`prevLink.attack = none`). -/
+/-- **Combo + LKI** (CR 8.3.6, 3.5.4b): when the previous attacker has no live
+characteristics, any recorded name of that attacker can still satisfy Combo. -/
 theorem comboActive_reads_prevLink_lki {s : GameState} {cc : CombatChain}
     {cur prev : ChainLink} {older : List ChainLink} {names : List String}
     (hcc : s.combat = some cc) (hlinks : cc.links = cur :: prev :: older)
-    (hmem : prev.attackLki.name ∈ names) :
+    (hmissing : (prev.attackSource.or prev.attack).bind s.characteristics = none)
+    (hmem : ∃ name, name ∈ (if prev.attackLki.names.isEmpty then [prev.attackLki.name]
+      else prev.attackLki.names) ∧ name ∈ names) :
     comboActive s names = true := by
   unfold comboActive
   rw [hcc]
   dsimp only [Option.bind, CombatChain.prevLink?]
   rw [hlinks]
-  simpa using hmem
+  simpa [GameState.linkAttackNames, hmissing] using hmem
 
 /-- **Phantasm vs Illusionist** (CR 8.3.13): a defending card whose derived supertypes include
 `ClassType.illusionist` NEVER triggers Phantasm, regardless of its power. -/
