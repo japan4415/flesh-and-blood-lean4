@@ -139,6 +139,8 @@ inductive Trigger where
   | onPlayCardWithPowerAtLeast (minimum : Int)
   /-- A player completed their first reaction card play on this attack's chain link. -/
   | onFirstReactionCardPlay
+  /-- An opponent finished paying for an attack reaction card or ability (CR 7.4.2a). -/
+  | onOpposingAttackReaction
   /-- When this attacks (CR 7.2). -/
   | onAttack
   /-- Trigger when this object attacks or when it leaves the arena. -/
@@ -1990,6 +1992,8 @@ inductive Effect where
   | bindNumber (bindVar : VarId) (value : NumExpr) (cont : Effect)
   /-- Offer to pitch one matching face-up card from the controller's graveyard. -/
   | pitchGraveyardCard (filter : CardFilter) (selected : Option ObjId := none)
+  /-- Offer to add this equipment to the active link, then carry out the accepted defense. -/
+  | defendWithSourceEquipment (confirmed : Bool := false)
   /-- Reveal the top deck card and run the continuation with its pitch. An empty deck skips the
   continuation unless the effect supplies a fallback value. -/
   | bindRevealTopPitch (p : PlayerRef) (bindVar : VarId) (cont : Effect)

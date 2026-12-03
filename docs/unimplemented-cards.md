@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **567 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **563 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -331,10 +331,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_118_Y` | HNT118 | Sharpened Senses | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
 | `HNT_149_R` | HNT149 | Oath of Loyalty | `todo` |
-| `HNT_169` | HNT169 | Leap Frog Vocal Sac | `todo` |
-| `HNT_170` | HNT170 | Leap Frog Slime Skin | `todo` |
-| `HNT_171` | HNT171 | Leap Frog Gloves | `todo` |
-| `HNT_172` | HNT172 | Leap Frog Leggings | `todo` |
 | `HNT_173` | HNT173 | Danger Digits | `todo` |
 | `HNT_174_R` | HNT174 | Pain in the Backside | `todo` |
 | `HNT_175_B` | HNT175 | Throw Dagger | `todo` |

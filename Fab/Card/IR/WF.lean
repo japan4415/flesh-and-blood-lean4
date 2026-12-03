@@ -395,6 +395,7 @@ def Effect.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Effect →
     let env' := bindVar :: env
     branches.wfBool numSlots env' hasX && cont.wfBool numSlots env' hasX
   | .pitchGraveyardCard _ selected => selected.isNone
+  | .defendWithSourceEquipment confirmed => !confirmed
   | .bindRevealTopCount p _ _ bindVar cont | .bindBanishTopCount p _ _ bindVar cont _
   | .bindRevealTopPitch p bindVar cont _ =>
     p.wfBool numSlots && cont.wfBool numSlots (bindVar :: env) hasX

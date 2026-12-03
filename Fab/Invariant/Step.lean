@@ -1783,20 +1783,54 @@ private theorem closeWithInvalidAttack_preserves {s : GameState} (attack : ObjId
   exact StepPreserves.trans (s2 := moved.1) hm
     (StepPreserves.trans (s2 := queued) ready (markClose queued ready.wf ready.ownerOk ready.rollbackOk))
 
+private theorem placeEquipmentDefender_preserves {s moved : GameState} {src id : ObjId}
+    {origin : Zone} {events : List Event} (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (h : placeEquipmentDefender s src origin = some (moved, id, events)) : StepPreserves s moved := by
+  unfold placeEquipmentDefender at h
+  split at h
+  · cases h
+    exact StepPreserves.refl hwf hok hrb
+  · cases hm : moveObj s src .combatChain .top false with
+    | none => simp [hm] at h
+    | some placed =>
+      obtain ⟨board, current⟩ := placed
+      simp only [hm, Option.bind_some] at h
+      cases h
+      exact moveObj_preserves hwf hok hrb hm
+
+private theorem runResolvedEffectStep_preserves {s : GameState}
+    (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
+    (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
+    (todo : List Effect) (rest : List Frame) :
+    StepPreserves s (runResolvedEffectStep s ctrl src fromArsenal env todo rest).1 := by
+  have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
+  have hperm := interpRunStep_physIds hwf hok ctrl src fromArsenal env todo rest
+  have interpret : StepPreserves s (interpRunStep s ctrl src fromArsenal env todo rest).1 :=
+    ⟨interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest,
+      interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
+      GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
+  unfold runResolvedEffectStep
+  split
+  · split
+    · exact pending_preserves hwf hok hrb _
+    · split
+      · exact pending_preserves hwf hok hrb _
+      · split
+        · exact pending_preserves hwf hok hrb _
+        · rename_i hplace
+          have hp := placeEquipmentDefender_preserves hwf hok hrb hplace
+          exact hp.trans (sameBoard_preserves hp.wf hp.ownerOk hp.rollbackOk rfl rfl rfl rfl rfl)
+  · exact interpret
+
 private theorem runEffectWithTriggers_preserves {s : GameState}
     (hwf : s.WF) (hok : s.OwnerOk) (hrb : s.RollbackOk)
     (ctrl : PlayerId) (src : ObjId) (fromArsenal : Bool) (env : List (VarId × Int))
     (todo : List Effect) (rest : List Frame) :
     StepPreserves s (runEffectWithTriggers s ctrl src fromArsenal env todo rest).1 := by
   let todo := resolveCombatEffectConditions s src todo
-  let ran := interpRunStep s ctrl src fromArsenal env todo rest
+  let ran := runResolvedEffectStep s ctrl src fromArsenal env todo rest
   let actionDraw := (ran.2.any fun | .drawn _ _ => true | _ => false) && effectFromActionCard s src rest
-  have hmeta := interpRunStep_meta hwf hok ctrl src fromArsenal env todo rest
-  have hperm := interpRunStep_physIds hwf hok ctrl src fromArsenal env todo rest
-  have hRun : StepPreserves s ran.1 :=
-    ⟨interpRunStep_wf hwf hok ctrl src fromArsenal env todo rest,
-      interpRunStep_ownerOk hwf hok ctrl src fromArsenal env todo rest,
-      GameState.RollbackOk.preserve hrb hmeta.1 hmeta.2 hperm, hperm, hmeta.1⟩
+  have hRun := runResolvedEffectStep_preserves hwf hok hrb ctrl src fromArsenal env todo rest
   let cleared := clearOrphanedSubcards ran.1
   let events := if cleared.2.isEmpty then ran.2 else ran.2 ++ cleared.2
   have hClear := clearOrphanedSubcards_preserves hRun.wf hRun.ownerOk hRun.rollbackOk

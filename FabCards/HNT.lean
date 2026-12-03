@@ -56,6 +56,23 @@ def HNT_166_R : CardDef :=
   { WTR.nextMatchingAttackPower HNT_166_R_meta { supertypes := [.talent .draconic] } 3
     with status := .full }
 
+/-- Leap Frog gear can defend after an opponent has paid for an attack reaction. -/
+def leapFrogEquipment (base : CardDef) : CardDef :=
+  WTR.draftCard base [
+    .triggered .onOpposingAttackReaction false none none { body := .defendWithSourceEquipment } ]
+
+/-- Leap Frog Vocal Sac. -/
+def HNT_169 : CardDef := { leapFrogEquipment HNT_169_meta with status := .full }
+
+/-- Leap Frog Slime Skin. -/
+def HNT_170 : CardDef := { leapFrogEquipment HNT_170_meta with status := .full }
+
+/-- Leap Frog Gloves. -/
+def HNT_171 : CardDef := { leapFrogEquipment HNT_171_meta with status := .full }
+
+/-- Leap Frog Leggings. -/
+def HNT_172 : CardDef := { leapFrogEquipment HNT_172_meta with status := .full }
+
 /-- Mark the Prey, red. -/
 def HNT_038_R : CardDef := { markingAttack HNT_038_R_meta with status := .full }
 
@@ -1239,7 +1256,7 @@ def overrides : List CardDef := [
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
   HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,
   HNT_092_R, HNT_093_Y, HNT_094_B, HNT_095_R, HNT_096_Y, HNT_097_B,
-  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_224_R, HNT_225_R,
+  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_169, HNT_170, HNT_171, HNT_172, HNT_224_R, HNT_225_R,
   HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
   HNT_101_R, HNT_252]
 
