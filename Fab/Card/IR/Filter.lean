@@ -229,6 +229,8 @@ inductive TargetKind where
   | weapon (p : PlayerRef)
   /-- A public Dagger controlled by the specified player, optionally off the active link. -/
   | dagger (p : PlayerRef) (offLink : Bool)
+  /-- A public Dagger card or token in the arena or on the stack, with no controller restriction. -/
+  | anyDagger
   /-- A weapon permanent without a controller requirement. -/
   | anyWeapon
   /-- An equipment permanent controlled by a player. -/

@@ -1066,7 +1066,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have href (who : PlayerRef) : evalPlayerRef s1 p who = evalPlayerRef s2 p who := by
       cases who <;> simp only [evalPlayerRef, h.playerCount, h.active]
     unfold cardWeaponTargetChoices
-    simp only [href, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
+    simp only [href, hs, h.arenaContents_eq, hobj, hface, h.characteristics_eq]
   have hliving (card : CardDef) (choice : Option Nat) :
       cardPlayLivingChoices s1 p card choice = cardPlayLivingChoices s2 p card choice := by
     unfold cardPlayLivingChoices
@@ -1143,6 +1143,12 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     simp only [heroAllowsArsenalInstant, h.active, h.visibleZones (.player p .hero) rfl,
       GameState.obj?, h.objects, h.characteristics_eq, hfaces]
   have hname (fromHand : Bool) := h.nameRestricted_eq id (some mode) true fromHand false (some p)
+  have hpermanentCount (filter : CardFilter) :
+      s1.visibleControlledPermanentCount p filter = s2.visibleControlledPermanentCount p filter := by
+    have hzone (owner : PlayerId) :
+        s1.zone (.player owner .permanent) = s2.zone (.player owner .permanent) := h.visibleZones _ rfl
+    have hfaces : s1.objectFace? = s2.objectFace? := funext fun id => (h.cardDef_face id).2
+    simp only [GameState.visibleControlledPermanentCount, h.playerCount, hzone, GameState.obj?, h.objects, hfaces]
   unfold canPlayCard
   simp only [hbanished, h.isFrozen_eq id, h.opposingAnnouncementsProhibited_eq, hname]
   rw [hh, ha, h.baseCardDef_eq id, h.withOwnedHeroClasses_eq, hs, hp, h.phase, h.active, h.combat,
@@ -1150,7 +1156,7 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     h.weaponAttacksThisTurn,
     h.controlledChainLinkCount_eq, h.controlsNamedArenaObject_eq, h.canTakeAction_eq, h.activeEffects]
   simp only [hasPlayedOtherNonAttackAction, h.nonAttackActionSupertypesThisTurn, hpower, hkindLimit,
-    harsenalTiming, h.combatResponseRestricted,
+    hpermanentCount, harsenalTiming, h.combatResponseRestricted,
     GameState.hasDealtArcaneDamage, h.arcaneDamageThisTurn, GameState.hasFusedThisTurn, h.fusedTalentsThisTurn,
     h.cardsEnteredSoulThisTurn, h.lifeLostThisTurn, h.controlledRunechants_eq,
     GameState.tookDamage, h.heroDamageThisTurn, h.combatDamageDealersThisTurn,
@@ -1370,6 +1376,7 @@ private theorem HiddenEquiv.availableActivations_eq {p : PlayerId} {s1 s2 : Game
         simp only [activationConditionMet, h.equippedCardIds_eq, GameState.obj?, h.objects]
       | playedColorThisTurn color => simp only [activationConditionMet, evalCondition, h.cardColorsPlayedThisTurn]
       | playedCardTypeThisTurn kind => simp only [activationConditionMet, evalCondition, h.cardPlaysThisTurn]
+      | chainHitsAtLeast _ => simp only [activationConditionMet, evalCondition, h.combat]
       | playedSupertypeThisTurn supertype => simp only [activationConditionMet, h.supertypesPlayedThisTurn]
       | publicBanishedSupertypeCountGe supertype minimum =>
         simp only [activationConditionMet, h.publicBanishedSupertypeCount_eq]

@@ -204,7 +204,7 @@ def fireTenet (card : CardDef) : CardDef :=
 
 /-- The play program of a reaction aimed at the active dagger attack. -/
 def daggerReactionEffect (body : Effect) : EffectDef :=
-  { targets := [{ kind := .weaponAttack, filter := { subtypes := [.dagger] } }], body }
+  { targets := [{ kind := .anyAttack, filter := { subtypes := [.dagger] } }], body }
 
 /-- A reaction aimed at the active dagger attack. -/
 def daggerReaction (card : CardDef) (body : Effect) : CardDef :=
@@ -612,6 +612,23 @@ def HNT_209_Y : CardDef := { sharpenDaggerReaction HNT_209_Y_meta 2 true with st
 /-- Scar Tissue, blue. -/
 def HNT_210_B : CardDef := { sharpenDaggerReaction HNT_210_B_meta 1 true with status := .full }
 
+/-- On a marked hero hit, the weapon's controller may gain one more attack with it. -/
+def takeAStab (base : CardDef) (power : Int) : CardDef :=
+  let attack := ModScope.obj (.slot 0)
+  let hit := Effect.may (.grant (.obj .currentAttack) .additionalWeaponAttack .thisTurn) .nop
+  daggerReaction base (.seqL [
+    .grant attack (.addPower (.const power)) .thisChainLink,
+    .grant attack (.grantTrigger .onHitHero (some .attackingMarkedHero) hit) .thisChainLink ])
+
+/-- Take a Stab, red. -/
+def HNT_211_R : CardDef := { takeAStab HNT_211_R_meta 3 with status := .full }
+
+/-- Take a Stab, yellow. -/
+def HNT_212_Y : CardDef := { takeAStab HNT_212_Y_meta 2 with status := .full }
+
+/-- Take a Stab, blue. -/
+def HNT_213_B : CardDef := { takeAStab HNT_213_B_meta 1 with status := .full }
+
 /-- Mark of the Funnel Web, red. -/
 def HNT_035_R : CardDef := { markFunnelWeb HNT_035_R_meta with status := .full }
 
@@ -633,6 +650,14 @@ def HNT_250 : CardDef :=
   { WTR.draftCard HNT_250_meta [
       .activated .instant false {} [{ cost := .destroySelf }] none false {
         body := .ifThen (.boostedThisTurn 1) (shield 2) (shield 1) }] with status := .full }
+
+/-- Enchanted Quiver's arcane shield is stronger with a face-up arrow in arsenal. -/
+def HNT_252 : CardDef :=
+  let shield (amount : Int) := Effect.prim (.preventNextDamage .controller (.const amount) .thisTurn (some .arcane))
+  { WTR.draftCard HNT_252_meta [
+    .activated .instant false {} [{ cost := .destroySelf }] none false {
+      body := .ifThen (.faceUpArsenalCardMatches { subtypes := [.arrow] }) (shield 2) (shield 1) } ]
+    with status := .full }
 
 /-- Cut Through gains power and Go Again while its controller has a dagger hit on this chain. -/
 def cutThrough (base : CardDef) : CardDef :=
@@ -826,9 +851,42 @@ def daggerStance (base : CardDef) (modifier : ContinuousMod) : CardDef :=
 def HNT_125_Y : CardDef :=
   { daggerStance HNT_125_Y_meta (.grantKeyword .goAgain) with status := .full }
 
+/-- Flurry Stance raises the attack limit of each controlled Dagger for the turn. -/
+def HNT_126_R : CardDef :=
+  let daggers : CardFilter := { types := [.weapon], subtypes := [.dagger] }
+  { WTR.draftCard HNT_126_R_meta [.triggered .onStartOfTurn false none none { body := .seqL [
+      .prim (.destroy .self_),
+      .grant (.allMatching .controller daggers) .allowSecondWeaponAttack .thisTurn ] }]
+    with status := .full }
+
 /-- Power Stance adds one power to Dagger attacks. -/
 def HNT_127_B : CardDef :=
   { daggerStance HNT_127_B_meta (.addPower (.const 1)) with status := .full }
+
+/-- Fire and Brimstone improves controlled Daggers and gives the weapons one additional attack. -/
+def HNT_105_R : CardDef :=
+  let daggers : CardFilter := { subtypes := [.dagger] }
+  let weapons := ModScope.allMatching .controller { daggers with types := [.weapon] }
+  { draconicLinkDiscount HNT_105_R_meta (some { body := .seqL [
+      .grant (.allMatching .controller daggers) (.addPower (.const 1)) .thisTurn,
+      .grant weapons .allowSecondWeaponAttack .thisTurn ] }) with status := .full }
+
+/-- Hunt's End requires three Fealty tokens to announce a dagger reaction. -/
+def HNT_101_R : CardDef :=
+  let card := daggerReaction HNT_101_R_meta (.grant (.obj (.slot 0)) (.addPower (.const 4)) .thisChainLink)
+  let fealty : CardFilter := { types := [.token], nameIn := ["Fealty"] }
+  { card with
+    front := { card.front with playRequirement := some (.controlledPermanentCountGe fealty 3) }
+    status := .full }
+
+/-- Perforate grants another attack and reduces every activation cost of the selected Dagger this turn. -/
+def HNT_197_Y : CardDef :=
+  { WTR.draftCard HNT_197_Y_meta [] (some {
+      targets := [{ kind := .anyDagger }]
+      body := .seqL [
+        .grant (.obj (.slot 0)) .additionalWeaponAttack .thisTurn,
+        .grant .targetedWeaponAttacks (.modifyCost (-1)) .thisTurn,
+        .prim (.draw .controller (.const 1)) ] }) with status := .full }
 
 /-- Wrath of Retribution lowers its own play cost and improves controlled Daggers for the chain. -/
 def HNT_061_R : CardDef :=
@@ -960,6 +1018,15 @@ def HNT_235_R : CardDef :=
   let card := WTR.draftCard base [.static_ (some .attackingMarkedHero) .self_ (.addPower (.const 1))]
   { card with front := { card.front with playRequirement := some .unmarked }, status := .full }
 
+/-- Exposed strengthens the selected attack and marks its defending hero. -/
+def HNT_237_B : CardDef :=
+  let card := WTR.draftCard HNT_237_B_meta [] (some {
+    targets := [{ kind := .anyAttack }]
+    body := .seqL [
+      .grant (.obj (.slot 0)) (.addPower (.const 1)) .thisChainLink,
+      markDefender ] })
+  { card with front := { card.front with playRequirement := some .unmarked }, status := .full }
+
 /-- Put in Context can defend only attacks with no more than three base power. -/
 def HNT_238_B : CardDef :=
   { WTR.draftCard HNT_238_B_meta [.static_ none .self_ (.onlyDefendAttackBasePowerAtMost 3)]
@@ -1019,7 +1086,9 @@ def overrides : List CardDef := [
   HNT_009, HNT_010, HNT_012_R, HNT_038_R, HNT_039_Y, HNT_040_B,
   HNT_041_R, HNT_042_Y, HNT_043_B, HNT_047_R, HNT_048_Y, HNT_049_B,
   HNT_092_R, HNT_093_Y, HNT_094_B, HNT_095_R, HNT_096_Y, HNT_097_B,
-  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_224_R, HNT_225_R]
+  HNT_128_R, HNT_129_Y, HNT_130_B, HNT_166_R, HNT_224_R, HNT_225_R,
+  HNT_105_R, HNT_126_R, HNT_197_Y, HNT_211_R, HNT_212_Y, HNT_213_B, HNT_237_B,
+  HNT_101_R, HNT_252]
 
 /-- Logical cards first printed in The Hunted and its launch decks. -/
 def hntCards : List CardDef :=

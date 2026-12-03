@@ -445,20 +445,25 @@ def attackReactionCanTarget (s : GameState) (p : PlayerId) (card : CardDef) : Bo
   if modeCount = 0 then hasRequiredAttackTarget s p card none
   else (List.range modeCount).any fun idx => hasRequiredAttackTarget s p card (some idx)
 
-/-- The public weapon permanents matching a card's single required weapon target (CR 1.8.5). -/
+/-- Public weapon or Dagger objects matching the card's single declared target (CR 1.8.5). -/
 def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Option (List ObjId) := do
   let effect ← card.front.playEffect
   let [spec] := effect.targets | none
   let controller ← match spec.kind with
     | .weapon who => some (some (evalPlayerRef s p who))
-    | .anyWeapon => some none
+    | .anyWeapon | .anyDagger => some none
     | _ => none
+  let arena := (activationArenaZones s).flatMap s.zone
+  let candidates := if spec.kind == .anyDagger then s.zone .stack ++ arena else arena
   if spec.minCount != 1 || spec.maxCount != some 1 then none else
-    some ((activationArenaZones s).flatMap s.zone |>.filter fun id =>
+    some (candidates.filter fun id =>
       (s.obj? id).any (fun obj => !obj.faceDown) &&
         match s.objectFace? id, s.characteristics id with
         | some face, some chars =>
-          controller.all (· == chars.controller) && chars.types.contains .weapon &&
+          let matchesKind := if spec.kind == .anyDagger then
+            chars.subtypes.contains .dagger && (s.obj? id).any (·.kind.cardId?.isSome)
+            else chars.types.contains .weapon
+          controller.all (· == chars.controller) && matchesKind &&
             cardFaceMatches spec.filter { face with
               types := chars.types, subtypes := chars.subtypes, keywords := chars.keywords,
               cost := chars.baseCost }
@@ -743,6 +748,8 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         | .boostedAtLeast count => decide (count ≤ s.boostsThisTurn.count p)
         | .needsChainLinks supertype count => decide (count ≤ s.controlledChainLinkCount p supertype)
         | .controlsNamedArenaObject names => s.controlsNamedArenaObject p names
+        | .controlledPermanentCountGe filter minimum =>
+          decide (minimum ≤ s.visibleControlledPermanentCount p filter)
         | .controlsExactlyRunechants count => (controlledRunechants s p).length == count
         | .banishedSixPowerThisTurn => s.banishedSixPowerThisTurn.contains p
         | .banishedBloodDebtAtLeast count => decide (count ≤ bloodDebtCount s p)
@@ -801,13 +808,14 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
           !arrowAllowed || (arsenalRequired && !fromArsenal) || restrictedPower || restrictedCost ||
           restrictedResponse || restrictedActionCards ||
           (cardPlayObjectChoices s p c none).any List.isEmpty ||
+          (cardWeaponTargetChoices s p c).any List.isEmpty ||
           (asInstant && !hasTimingPermission) then
         false
       else if c.front.hasType .instant &&
           (registered.splitRight.isNone || !c.front.hasType .action) then
         true
       else if c.front.hasType .action && (asInstant || canPlayFromBanished s p id true) then
-        s.canTakeAction p && (cardWeaponTargetChoices s p c).all (fun targets => !targets.isEmpty)
+        s.canTakeAction p
       else if c.front.hasType .action then
         let chainOk :=
           match s.combat with
@@ -817,7 +825,6 @@ def canPlayCard (s : GameState) (p : PlayerId) (id : ObjId) (asInstant : Bool :=
         s.active == some p &&
         (s.zone .stack).isEmpty &&
         chainOk &&
-        (cardWeaponTargetChoices s p c).all (fun targets => !targets.isEmpty) &&
         s.canTakeAction p &&
         1 ≤ (s.poolOf p).actionPoints
       else if c.front.hasType .attackReaction then
@@ -974,6 +981,7 @@ def preparedAttackActivationResources (s : GameState) (p : PlayerId) (source : O
   (s.activeEffects.foldl (fun total effect =>
     let applies := match effect.target with
       | .nextWeaponAttack id => id == source
+      | .weaponAttacks id => id == source
       | .nextAttack filter | .allAttacks filter => face.any (fun card => cardFaceMatches filter card)
       | _ => false
     if effect.controller == p && applies && !effect.waitsForNextTurn then
@@ -4599,6 +4607,7 @@ def activationConditionMet (s : GameState) (p : PlayerId) (source : ObjId) : Opt
     (s.equippedCardIds p).contains source && (s.obj? source).any (·.faceDown)
   | none => true
   | some .weaponHitThisTurn => hasWeaponHitThisTurn s p
+  | some condition@(.chainHitsAtLeast _) => evalCondition s p source false condition
   | some .tookDamageThisTurn => s.tookDamage p
   | some .involvedInPhysicalDamageThisTurn => s.physicalDamageParticipantsThisTurn.contains p
   | some .sourceAttacking => s.isSourceAttacking source
@@ -6198,10 +6207,12 @@ def applyFrame (s : GameState) (a : Action) : Option (GameState × List Event) :
   | .choosePlayWeapon p layerId fromArsenal modeIdx cost candidates :: rest, .player q, .pickWeaponTarget id =>
     if p = q ∧ id ∈ candidates then
       let info := s.layerMeta.getD layerId.n { controller := p }
+      let event := if (s.characteristics id).any (·.types.contains .weapon) then
+        Event.targetedWeapon layerId id else Event.targetedCombatCard layerId id
       some ({ s with
         layerMeta := s.layerMeta.insert layerId.n { info with weaponTarget := some id }
         pending := cardPaymentFrame s p layerId fromArsenal modeIdx cost :: rest },
-        [.targetedWeapon layerId id])
+        [event])
     else none
   | .choosePlayWeapon p _ _ _ _ _ :: rest, .player q, .cancelPlay =>
     if p = q then some (rollbackPlay s rest, []) else none

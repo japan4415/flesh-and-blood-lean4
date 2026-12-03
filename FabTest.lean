@@ -309,6 +309,7 @@ import FabTest.GraveyardConcealment
 import FabTest.CombinedEquipmentCosts
 import FabTest.PenCloakCounters
 import FabTest.HuntedBasePower
+import FabTest.HuntedCompendiumThresholds
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

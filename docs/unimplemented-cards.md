@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,018 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,004 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -417,13 +417,10 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_098` | HNT098 | Fang, Dracai of Blades | `todo` |
 | `HNT_099` | HNT099 | Fang | `todo` |
 | `HNT_100` | HNT100 | Obsidian Fire Vein | `todo` |
-| `HNT_101_R` | HNT101 | Hunt's End | `todo` |
 | `HNT_102_R` | HNT102 | Long Whisker Loyalty | `todo` |
-| `HNT_105_R` | HNT105 | Fire and Brimstone | `todo` |
 | `HNT_115` | HNT115 | Kabuto of Imperial Authority | `todo` |
 | `HNT_117_B` | HNT117 | Provoke | `todo` |
 | `HNT_118_Y` | HNT118 | Sharpened Senses | `todo` |
-| `HNT_126_R` | HNT126 | Flurry Stance | `todo` |
 | `HNT_143` | HNT143 | Dragonscaler Flight Path | `todo` |
 | `HNT_144` | HNT144 | Vow of Vengeance | `todo` |
 | `HNT_145` | HNT145 | Heart of Vengeance | `todo` |
@@ -443,22 +440,16 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `HNT_186_Y` | HNT186 | Poisoned Blade | `todo` |
 | `HNT_187_B` | HNT187 | Poisoned Blade | `todo` |
 | `HNT_196` | HNT196 | Starting Point | `todo` |
-| `HNT_197_Y` | HNT197 | Perforate | `todo` |
 | `HNT_198_R` | HNT198 | Savor Bloodshed | `todo` |
-| `HNT_211_R` | HNT211 | Take a Stab | `todo` |
-| `HNT_212_Y` | HNT212 | Take a Stab | `todo` |
-| `HNT_213_B` | HNT213 | Take a Stab | `todo` |
 | `HNT_215` | HNT215 | Quickdodge Flexors | `todo` |
 | `HNT_220` | HNT220 | Bunker Beard | `todo` |
 | `HNT_221_B` | HNT221 | Rotten Remains | `todo` |
 | `HNT_228_R` | HNT228 | Imperial Seal of Command | `todo` |
 | `HNT_229_B` | HNT229 | Relentless Pursuit | `todo` |
 | `HNT_236_Y` | HNT236 | Lay Low | `todo` |
-| `HNT_237_B` | HNT237 | Exposed | `todo` |
 | `HNT_244` | HNT244 | Marked | `todo` |
 | `HNT_247` | HNT247 | Tremorshield Sabatons | `todo` |
 | `HNT_248_B` | HNT248 | Roiling Fissure | `todo` |
-| `HNT_252` | HNT252 | Enchanted Quiver | `todo` |
 | `HNT_253_Y` | HNT253 | Chain Reaction | `todo` |
 | `HNT_254_R` | HNT254 | Douse in Runeblood | `todo` |
 | `HNT_255_B` | HNT255 | Spur Locked | `todo` |
@@ -799,11 +790,8 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_003` | PEN003 | Predatory Plating | `todo` |
 | `PEN_015` | PEN015 | Shield Beater | `todo` |
 | `PEN_017` | PEN017 | Magmatic Carapace | `todo` |
-| `PEN_029` | PEN029 | Wind Cutter | `todo` |
 | `PEN_030` | PEN030 | Mask of the Swarming Claw | `todo` |
-| `PEN_031` | PEN031 | Double Cross Strap | `todo` |
 | `PEN_032` | PEN032 | Dyed Silk Sleeves | `todo` |
-| `PEN_033` | PEN033 | Two Steps Forward | `todo` |
 | `PEN_043` | PEN043 | Templar Spellbane | `todo` |
 | `PEN_057` | PEN057 | Synapse Sparkcap | `todo` |
 | `PEN_058` | PEN058 | mBrio Base Vizier | `todo` |
@@ -822,7 +810,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_155` | PEN155 | Scuttle Toes | `todo` |
 | `PEN_167` | PEN167 | Gloves of Azure Waves | `todo` |
 | `PEN_168` | PEN168 | Trench of Watery Depths | `todo` |
-| `PEN_179` | PEN179 | Solforge Gauntlet | `todo` |
 | `PEN_180` | PEN180 | Solray Plating | `todo` |
 | `PEN_191` | PEN191 | Vestige of Flagellation | `todo` |
 | `PEN_192` | PEN192 | Embraforged Gauntlet | `todo` |
@@ -830,7 +817,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_227` | PEN227 | Crown of Frozen Thoughts | `todo` |
 | `PEN_228` | PEN228 | Shattering Grasp | `todo` |
 | `PEN_239` | PEN239 | Stormweaver's Aegis | `todo` |
-| `PEN_240` | PEN240 | Voltic Vanguard | `todo` |
 | `PEN_252` | PEN252 | Dynastic Diadem | `todo` |
 | `PEN_253` | PEN253 | Smoldering Scales | `todo` |
 | `PEN_275` | PEN275 | Havoc Wrap | `todo` |
