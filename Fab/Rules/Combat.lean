@@ -873,6 +873,10 @@ def linkCanAddNonBlockDefense (s : GameState) (link : ChainLink) : Bool :=
 /-- Check the defending card against live restrictions declared by this attack. -/
 def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
   let abilities := (link.attack.map (activeAttackPrintedAbilities s)).getD [] ++ link.grantedAbilities
+  let sourceRestrictions := (link.attackSource.map (activeAttackPrintedAbilities s)).getD []
+  let sourceTypes := sourceRestrictions.filterMap fun
+    | .static_ none .self_ (.forbidDefendingTypes types) => some types
+    | _ => none
   let preceding := (link.attack.bind fun attack => s.combat.bind (·.prevLinkOf? attack)).map (s.linkAttackNames)
   let defender := s.characteristics id
   let countLinks (_ : Unit) := ((s.combat.map (·.links)).getD []).countP fun current =>
@@ -883,9 +887,12 @@ def linkAllowsDefender (s : GameState) (link : ChainLink) (id : ObjId) : Bool :=
     (s.objectFace? id).all fun face => face.abilities.all fun
       | .static_ none .self_ (.onlyDefendAttackBasePowerAtMost maximum) => decide (linkBasePower s link ≤ maximum)
       | _ => true
-  defenderAllows && abilities.all fun
+  defenderAllows && !sourceTypes.any (fun types => defender.any (fun chars => chars.types.any types.contains)) &&
+  abilities.all fun
     | .static_ none .self_ (.forbidDefendingSubtype subtype) =>
       !defender.any (fun chars => chars.subtypes.contains subtype)
+    | .static_ none .self_ (.forbidDefendingTypes types) =>
+      !defender.any (fun chars => chars.types.any types.contains)
     | .static_ none .self_ (.onlyActionDefenders attackCards) =>
       defender.any (fun chars =>
         chars.types.contains .action && chars.subtypes.contains .attack == attackCards)
@@ -1071,6 +1078,12 @@ def weaponAttackTapCost? (c : CardDef) : Option Nat :=
       if effect.body == .prim .weaponAttack && costs.contains { cost := .tapSource } then some index else none
     | _ => none
 
+/-- Read the cost that schedules the source's destruction when the chain closes. -/
+def weaponAttackCombatCloseCost? (c : CardDef) : Option Nat := do
+  let (index, _, _) ← weaponAttackSpec? c
+  let .activated _ _ _ costs _ _ _ ← c.front.abilities[index]? | none
+  if costs.contains { cost := .destroySelfOnCombatClose } then some index else none
+
 /-- The ability index that a successful activation uses up for this turn. -/
 def limitedWeaponAttackIndex? (c : CardDef) : Option Nat := do
   let (index, once, _) ← weaponAttackSpec? c
@@ -1111,6 +1124,12 @@ def weaponAttackCardDef? (s : GameState) (id : ObjId) : Option CardDef := do
 /-- Capture an aura attack's granted characteristics in case its provider ceases to exist. -/
 def weaponProxyLki (s : GameState) (id : ObjId) (p : PlayerId) : LkiSnapshot :=
   let lki := captureLki s id p
+  let hasGoAgain := (weaponAttackCardDef? s id).any fun card =>
+    (weaponAttackSpec? card).any fun (index, _, _) =>
+      match card.front.abilities[index]? with
+      | some (.activated _ _ _ _ _ goAgain _) => goAgain
+      | _ => false
+  let lki := if hasGoAgain then { lki with keywords := insertUnique .goAgain lki.keywords } else lki
   match s.auraWeaponGrant? id, s.characteristics id with
   | some (_, _, _, goAgain), some chars =>
     let inherited := chars.keywords.filter (· != .goAgain)

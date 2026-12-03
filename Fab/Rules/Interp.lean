@@ -8046,7 +8046,7 @@ def execPrim (s : GameState) (ctrl : PlayerId) (src : ObjId) (env : List (VarId 
       | none => false
     let (s1, es) := banishManyObjs s target false (matching.take n)
     (s1, es, [])
-  | .weaponAttack | .allyAttack =>
+  | .weaponAttack | .arenaAttack _ =>
     (s, [], [])
 
 set_option maxHeartbeats 1000000 in
@@ -8136,7 +8136,7 @@ theorem execPrim_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : Play
           · exact destroyManyObjs_inv [src, id] hwf hok
           · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
     | _ => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
-  | opt _ _ | optValue _ _ | weaponAttack | allyAttack | closeCombatChain | reactionPhantasm _
+  | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _ | closeCombatChain | reactionPhantasm _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | createTokenForDefendingCards _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | ampAmount _ _ | chooseTokenToCreate _ _ | retrieveWeapon _
@@ -9493,7 +9493,7 @@ theorem execPrim_ttr_core (s : GameState) (ctrl : PlayerId) (src : ObjId)
           · exact ⟨rfl, rfl, fun h => h⟩
     | _ => exact ⟨rfl, rfl, fun h => h⟩
   | crowdRespond _ _ | drawOnNextAttackActionHit _ | suppressNextAttackActionHit | watchRandomDiscardsForReveal _
-  | opt _ _ | optValue _ _ | weaponAttack | allyAttack
+  | opt _ _ | optValue _ _ | weaponAttack | arenaAttack _
   | adjustExtremeHeroLife _ _ _ | offerArcaneDamageIncrease _ _ _ | increasePlayedArcaneDamage _ _ | scalePlayedAttackBasePower _ _ _
   | eachHeroCreatesToken _ | drawForEachHero _ | gainLifeForEachHero _ | chooseTokenRepeatedly _ _
   | chooseTokenToCreate _ _ | retrieveWeapon _ | bottomGraveyardCardForEachOtherHero _ | createTokenForLifeDifference _ _
@@ -10956,6 +10956,8 @@ def applyChainLinkMod (s : GameState) (ctrl : PlayerId) (src : ObjId)
         | .nextDefend filter, .addDefense _ => .nextDefend filter
         | .nextDefendGroup who filter, .addDefense _ =>
           .nextDefendGroup (evalPlayerRef s ctrl who) filter
+        | .nextMatchingDefender who filter, .addDefense _ =>
+          .nextMatchingDefender (evalPlayerRef s ctrl who) filter
         | .matchingDefenders filter, .addDefense _ => .matchingDefenders filter
         | .allAttacks filter, .addPower _
         | .allAttacks filter, .grantAttackAbility _

@@ -73,7 +73,7 @@ def ModScope.wfBool (numSlots : Nat) (env : List VarId) : ModScope → Bool
   | .attackOrdinal n => decide (0 < n)
   | .attackSubtypeOrdinal n subtypes => decide (0 < n) && !subtypes.isEmpty
   | .nextDefend _ => true
-  | .nextDefendGroup who _ => who.wfBool numSlots
+  | .nextDefendGroup who _ | .nextMatchingDefender who _ => who.wfBool numSlots
   | .allMatching p _ => p.wfBool numSlots
   | .allMatchingCards _ | .allOpposingMatchingCards _ => true
   | .allOwnedMatchingCards p _ => p.wfBool numSlots
@@ -123,7 +123,7 @@ def Prim.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Prim → Boo
     | _ => true
   | .resolveFragment _ => false
   | .resolveDecay => true
-  | .weaponAttack | .allyAttack => true
+  | .weaponAttack | .arenaAttack _ => true
   | .copyHeroUntilNextTurn target => target.wfBool numSlots env
   | .sharpen target => target.wfBool numSlots env
   | .sharpenControlled _ => true
@@ -482,7 +482,7 @@ def ContinuousMod.wfBool (numSlots : Nat) (env : List VarId) (hasX : Bool) : Con
   | .nextActionGoAgain | .cardTypePlayGoAgain _ | .nextMatchingActionGoAgain _ | .cantUntapUnless _
   | .addPowerAgainstHeroTalent _ _ | .addPowerAgainstMarkedHero _ | .playArsenalAsInstantOffTurn _ => true
   | .forbidDefenseReactionsFrom _ | .nextPlayedCardSupertype _ | .onlyDefendIfAttackerDrew => true
-  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .onlyDefendAttackBasePowerAtMost _
+  | .forbidDefenseReactionsOnAttack | .forbidEquipmentDefenseOnAttack | .forbidDefendingSubtype _ | .forbidDefendingTypes _ | .onlyDefendAttackBasePowerAtMost _
   | .nonBlockDefenseLimit _
   | .requireEquipmentDefenseForBoosts | .requireEquipmentDefenseAfterBoost
   | .forbidHandDefenseAtPowerAtMost _
