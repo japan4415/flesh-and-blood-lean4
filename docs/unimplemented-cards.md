@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **571 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **570 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -517,7 +517,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_300` | PEN300 | Line Crossers | `todo` |
 | `PEN_314` | PEN314 | Helm of Safe Haven | `todo` |
 | `PEN_315` | PEN315 | Myrkhellir Helm | `todo` |
-| `PEN_008_Y` | PEN008 | Rip Off the Top | `todo` |
 | `PEN_020_R` | PEN020 | Seismic Shift | `todo` |
 | `PEN_021_B` | PEN021 | Sense Weakness | `todo` |
 | `PEN_034_R` | PEN034 | Gentle Breeze | `todo` |

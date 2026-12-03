@@ -555,6 +555,7 @@ import FabTest.ShoveOff
 import FabTest.RecoveryAndCharge
 import FabTest.SwordHitRewards
 import FabTest.DeckLookAndDefenseDiscard
+import FabTest.RandomPitch
 import FabTest.ArsenalBottomAndSight
 import FabTest.WeaponCounterSpells
 import FabTest.PenOptionalAttackPayments

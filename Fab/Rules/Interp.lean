@@ -10897,6 +10897,48 @@ theorem pitchGraveyardEffectStep_ttr (s : GameState) (p : PlayerId) (src : ObjId
         exact pitchOne_ttr hp
     · exact ⟨rfl, rfl, rfl⟩
 
+/-- Pitch the sampled hand card if it can be pitched and retain the face seen in the pitch. -/
+def pitchSampledHandCard (s : GameState) (player : PlayerId) : GameState × List Event × Option CardFace :=
+  let candidate := ((s.zone (.player player .hand)).head?).filter (canPitchCard s player ·)
+  match candidate with
+  | none => (s, [], none)
+  | some id =>
+    match pitchOne s player id with
+    | none => (s, [], none)
+    | some (pitched, _, events) => (pitched, events, pitched.pitchedCardFacesThisTurn.head?.map Prod.snd)
+
+private theorem pitchSampledHandCard_inv {s : GameState} (hwf : s.WF) (hok : s.OwnerOk)
+    (p : PlayerId) :
+    let next := (pitchSampledHandCard s p).1
+    next.WF ∧ next.OwnerOk ∧ next.physIds.Perm s.physIds ∧
+      next.config = s.config ∧ next.playRollback = s.playRollback := by
+  unfold pitchSampledHandCard
+  dsimp only
+  split
+  · exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+  · rename_i id _
+    cases hp : pitchOne s p id with
+    | none => exact ⟨hwf, hok, List.Perm.refl _, rfl, rfl⟩
+    | some result =>
+      obtain ⟨state, current, events⟩ := result
+      exact ⟨pitchOne_wf hwf hp, pitchOne_ownerOk hwf hok hp, pitchOne_physIds hwf hp,
+        pitchOne_config_rollback hp⟩
+
+/-- Pitching a randomly selected hand card preserves the turn, tournament, and result. -/
+theorem pitchSampledHandCard_ttr (s : GameState) (p : PlayerId) :
+    let next := (pitchSampledHandCard s p).1
+    next.turn = s.turn ∧ next.tournament = s.tournament ∧ next.result = s.result := by
+  unfold pitchSampledHandCard
+  dsimp only
+  split
+  · exact ⟨rfl, rfl, rfl⟩
+  · rename_i id _
+    cases hp : pitchOne s p id with
+    | none => exact ⟨rfl, rfl, rfl⟩
+    | some result =>
+      obtain ⟨state, current, events⟩ := result
+      exact pitchOne_ttr hp
+
 /-- Identify the top card a deck-destruction instruction is permitted to destroy. -/
 def destructionDeckTop (s : GameState) (player : PlayerId) (filter : CardFilter)
     (onlyIfMatching : Bool) : List ObjId :=
@@ -11050,6 +11092,11 @@ def interpRunStep (s : GameState) (ctrl : PlayerId) (src : ObjId) (fromArsenal :
         | _, _ => false
     let next := if matched then ifMatches else otherwise
     ({ discarded with pending := .run ctrl src fromArsenal env (next :: more) :: rest }, markRandomDiscards events)
+  | .pitchTopOfHand pref filter reward :: more =>
+    let player := evalPlayerRef s ctrl pref
+    let (pitched, events, face) := pitchSampledHandCard s player
+    let next := if face.any (cardFaceMatches filter) then reward :: more else more
+    ({ pitched with pending := .run ctrl src fromArsenal env next :: rest }, events)
   | .discardChosen pref eligible classify ifMatches otherwise :: more =>
     let player := evalPlayerRef s ctrl pref
     let choices := (s.zone (.player player .hand)).filter fun id =>
@@ -11188,6 +11235,8 @@ theorem interpRunStep_wf {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl : 
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact GameState.WF.congr h.1 rfl rfl rfl rfl
+    | pitchTopOfHand pref _ _ =>
+      exact GameState.WF.congr (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).1 rfl rfl rfl rfl
     | discardTopOfHand pref _ _ _ =>
       exact GameState.WF.congr (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).1 rfl rfl rfl rfl
     | payDestroyedPermanents player filter count selected _ =>
@@ -11237,6 +11286,8 @@ theorem interpRunStep_ownerOk {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact GameState.OwnerOk.congr h.2.1 rfl rfl
+    | pitchTopOfHand pref _ _ =>
+      exact GameState.OwnerOk.congr (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.1 rfl rfl
     | discardTopOfHand pref _ _ _ =>
       exact GameState.OwnerOk.congr (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.1 rfl rfl
     | payDestroyedPermanents player filter count selected _ =>
@@ -11287,6 +11338,8 @@ theorem interpRunStep_physIds {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ct
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact h.2.2.1
+    | pitchTopOfHand pref _ _ =>
+      exact (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.2.1
     | discardTopOfHand pref _ _ _ =>
       exact (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.2.1
     | payDestroyedPermanents player filter count selected _ =>
@@ -11338,6 +11391,8 @@ theorem interpRunStep_meta {s : GameState} (hwf : s.WF) (hok : s.OwnerOk) (ctrl 
       let target := evalPlayerRef s ctrl pref
       have h := banishManyObjs_inv ctrl false ((s.zone (.player target .deck)).take n) hwf hok
       exact h.2.2.2
+    | pitchTopOfHand pref _ _ =>
+      exact (pitchSampledHandCard_inv hwf hok (evalPlayerRef s ctrl pref)).2.2.2
     | discardTopOfHand pref _ _ _ =>
       exact (discardManyObjs_inv (evalPlayerRef s ctrl pref) _ hwf hok).2.2.2
     | payDestroyedPermanents player filter count selected _ =>

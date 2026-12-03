@@ -380,6 +380,9 @@ theorem interpRunStep_ttr (s : GameState) (ctrl : PlayerId) (src : ObjId)
       let top := destructionDeckTop s (evalPlayerRef s ctrl player) filter onlyIfMatching
       obtain ⟨ht, hm, hr⟩ := destroyManyObjs_ttr top s
       exact ⟨ht, hm, fun h => hr.symm.trans h⟩
+    | pitchTopOfHand pref _ _ =>
+      have h := pitchSampledHandCard_ttr s (evalPlayerRef s ctrl pref)
+      exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
     | discardTopOfHand pref _ _ _ =>
       have h := discardManyObjs_ttr (evalPlayerRef s ctrl pref) ((s.zone (.player (evalPlayerRef s ctrl pref) .hand)).take 1) s
       exact ⟨h.1, h.2.1, fun hr => h.2.2 ▸ hr⟩
