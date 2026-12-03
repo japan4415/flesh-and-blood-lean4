@@ -157,12 +157,16 @@ inductive Trigger where
   | onDealDamageAtLeastEquipment
   /-- Observe a positive damage event caused by this card to an opposing hero. -/
   | onDealDamageToOpponent
+  /-- This living permanent deals or receives positive damage. -/
+  | onThisDealsOrReceivesDamage
   /-- When this defends (CR 7.3). -/
   | onDefend
   /-- This card is the sole card in the event adding it to the chain as a defender. -/
   | onDefendAlone
   /-- When the combat chain closes (CR 7.7). -/
   | onChainClose
+  /-- The chain closes while this defends an attack of at most the specified power. -/
+  | onChainCloseDefendingPowerAtMost (maximum : Nat)
   /-- When this object's chain link resolves (CR 7.6.2). -/
   | onChainLinkResolves
   /-- When this object moves away from the combat chain (CR 7.7.5). -/
@@ -1404,7 +1408,7 @@ inductive Prim where
   | banishNamedDeckTop (p : PlayerRef) (token : CardId) (chosen : Option String := none)
   /-- Resolve the automatic Fragment ability for a defended attack (CR 8.3.43). -/
   | resolveFragment (defender : PlayerId)
-  /-- Apply the automatic Decay ability to its source (CR 8.3.45). -/
+  /-- Put a -1 life counter on the source if it is still living, as with Decay (CR 8.3.45). -/
   | resolveDecay
   /-- Optionally destroy one controlled Item to produce the printed reward. -/
   | galvanize (reward : GalvanizeReward)

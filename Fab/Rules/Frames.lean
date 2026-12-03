@@ -2697,6 +2697,7 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
         | .onDealDamageAtLeastEquipment =>
           hero.any (fun target => 0 < amount && s.controlledEquipmentCount target ≤ amount)
         | .onDealDamageToOpponent => 0 < amount && hero.any (· != chars.controller)
+        | .onThisDealsOrReceivesDamage => 0 < amount
         | _ => false) && condition.all (evalCondition s chars.controller source false)).map fun (trigger, once) =>
         let trigger := match trigger.effect with
           | .prim (.attackHitReward (.createToken player token)) =>
@@ -2704,6 +2705,15 @@ def sourceDamageTriggers (s : GameState) (hero : Option PlayerId) (amount : Nat)
           | _ => trigger
         ((hero.map trigger.bindDefendingHero).getD trigger, once)
   | none => []
+
+/-- Use the receiving permanent's abilities from immediately before the damage. -/
+def livingDamageReceiverTriggers (s : GameState) (target : ObjId) : List (PendingTrigger × Bool) :=
+  match s.characteristics target, s.objectFace? target with
+  | some chars, some face =>
+    if chars.abilitiesLost then [] else
+      matchingCardTriggers s target chars.controller false face.abilities fun trigger condition =>
+        trigger == .onThisDealsOrReceivesDamage && condition.all (evalCondition s chars.controller target false)
+  | _, _ => []
 
 /-- Collect each participant's triggers for one positive damage event. -/
 def damageParticipantTriggers (s : GameState) (controller target : Option PlayerId) :
@@ -2996,8 +3006,16 @@ def queueRuleEventTriggers (s : GameState) (events : List Event)
               controlledDamageTriggers s controller p amount (some id) ++
               (if prior.isAttackDamageSource id then heroDamagedByAttackTriggers prior p else []))
       else []
-    | .damageDealtToLivingCard _ _ amount =>
-      if amount > 0 && s.result.isNone then damageParticipantTriggers s (source.map Prod.fst) none else []
+    | .damageDealtToLivingCard target _ amount =>
+      if amount > 0 && s.result.isNone then
+        let origin := source.map fun (_, id) =>
+          match (prior.obj? id).map Object.kind with
+          | some (.attackProxy permanent _) => permanent
+          | _ => id
+        let received := if origin == some target then [] else livingDamageReceiverTriggers prior target
+        received ++ origin.toList.flatMap (sourceDamageTriggers prior none amount) ++
+          damageParticipantTriggers s (source.map Prod.fst) none
+      else []
     | .lifeLost p amount => ownTurnLifeLossTriggers s p amount
     | .lifeGained p amount =>
       if amount > 0 && s.active == some p && s.result.isNone then
@@ -4402,6 +4420,7 @@ def matchesActivationTarget (s : GameState) (p : PlayerId) (spec : TargetSpec) (
     ((activationArenaZones s).flatMap s.zone).contains id &&
       matchesFace .weapon none (some (evalPlayerRef s p holder))
   | .anyWeapon => ((activationArenaZones s).flatMap s.zone).contains id && matchesFace .weapon none
+  | .permanent holder => (permanentDestructionChoices s (evalPlayerRef s p holder) spec.filter).contains id
   | .dagger who offLink =>
     spec.filter == .any && controlsDagger s (evalPlayerRef s p who) id offLink
   | .hero => spec.filter == .any && (activationHeroTarget? s id).isSome
@@ -4509,6 +4528,10 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
   | .prim (.sharpen (.slot 0)) =>
     match spec.kind with
     | .weapon _ | .anyWeapon => some (.prim (.sharpen (.declared id)))
+    | _ => none
+  | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
+    match spec.kind with
+    | .permanent _ => some (.prim (.transform (.targetedToken filter card (.declared id) power)))
     | _ => none
   | .prim (.permitBanishedAction (.slot 0) duration) =>
     if spec.kind == .cardInZone .controller .banished then
@@ -5167,6 +5190,7 @@ def startActivation (s : GameState) (p : PlayerId) (source : ObjId) (index : Nat
     additionalTargets ++ plan.target.toList.flatMap (fun (spec, id) =>
       match spec.kind with
       | .weapon _ | .anyWeapon => [.targetedWeapon layerId id]
+      | .permanent _ => [.targetedPermanent layerId id]
       | .dagger .. =>
         if (s.characteristics id).any (·.types.contains .weapon) then [.targetedWeapon layerId id]
         else [.targetedAttack layerId id]
@@ -6625,7 +6649,12 @@ def combatCloseTriggers (s : GameState) (chain : CombatChain) : List (PendingTri
           let fromArsenal := link.attack == some id && link.playedFromArsenal
           let abilities := face.abilities ++ grantedAttackAbilities s id
           let triggers := matchingCardTriggers s id chars.controller fromArsenal abilities fun kind cond =>
-            kind == .onChainClose && cond.all (evalCondition s chars.controller id fromArsenal)
+            let qualifies := match kind with
+              | .onChainClose => true
+              | .onChainCloseDefendingPowerAtMost maximum =>
+                link.defending.contains id && linkAttackExists s link && decide (linkAttackPower s link ≤ maximum)
+              | _ => false
+            qualifies && cond.all (evalCondition s chars.controller id fromArsenal)
           triggers.map fun (trigger, once) =>
             (trigger.bindDefendingHero link.defender, once)
       | _, _ => []
@@ -7071,7 +7100,8 @@ def microStep (s : GameState) : Option (GameState × List Event) :=
           let dealt := events.findSome? fun
             | .damageDealtToLivingCard _ .physical n => some n
             | _ => none
-          some (finishCombatDamage damaged atkId (dealt.getD 0) rest, events)
+          let queued := queueRuleEventTriggers damaged events (before := some s)
+          some (finishCombatDamage queued atkId (dealt.getD 0) rest, events)
         | none =>
           let preventable := linkDamagePreventable s link
           let origin := some (link.attacker, atkId)

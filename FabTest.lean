@@ -301,6 +301,7 @@ import FabTest.MistveilDefenseTriggers
 import FabTest.RosettaAuraExchanges
 import FabTest.PenPhoenixAndCreation
 import FabTest.HuntedMarkingTraps
+import FabTest.UprisingDragonAndDefense
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

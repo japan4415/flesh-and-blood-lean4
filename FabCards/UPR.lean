@@ -1002,9 +1002,29 @@ def UPR_161_R : CardDef :=
     body := .prim (.banishTopWithPlayPermission .attackAction .untilEndOfNextTurn) } ]
     with status := .full }
 
+/-- Silken Form sacrifices itself to transform an Ash declared as its target. -/
+def UPR_004 : CardDef :=
+  let ash : CardFilter := { subtypes := [.ash] }
+  { WTR.draftCard UPR_004_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    targets := [{ kind := .permanent .controller, filter := ash }]
+    requiresValidObjectTarget := true
+    body := .prim (.transform (.targetedToken ash UPR_042.id (.slot 0) 0)) }] with status := .full }
+
+/-- Nekria loses one life to a permanent counter and creates Ash for each qualifying damage event. -/
+def UPR_013_R : CardDef :=
+  { invokeDragon UPR_013_R_meta [
+    .triggered .onThisDealsOrReceivesDamage false none none {
+      body := .seqL [.prim .resolveDecay, .prim (.createToken .controller UPR_043.id 1)] } ] with status := .full }
+
+/-- That All You Got? checks the power of the defended attack at combat-chain close. -/
+def UPR_189_Y : CardDef :=
+  { WTR.draftCard UPR_189_Y_meta [.triggered (.onChainCloseDefendingPowerAtMost 2) false none none {
+    body := .prim (.draw .controller (.const 1)) }] with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef :=
   [
+  UPR_004, UPR_013_R, UPR_189_Y,
   UPR_161_R,
   UPR_048_R, UPR_091_R, UPR_159,
   UPR_102,

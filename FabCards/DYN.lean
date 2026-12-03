@@ -1139,8 +1139,15 @@ def DYN_215_Y : CardDef :=
   { WTR.draftCard DYN_215_Y_meta [.triggered .onAttack false none none {
       body := .prim (.modifyCardsByName .grantIllusionist) }] with status := .full }
 
+/-- Amethyst Tiara gives the controller's Runechants Spellvoid for the turn. -/
+def DYN_171 : CardDef :=
+  { WTR.draftCard DYN_171_meta [.activated .instant false {} [{ cost := .destroySelf }] none false {
+    body := .grant (.allMatching .controller { nameIn := ["Runechant"] }) (.grantKeyword (.spellvoid 1)) .thisTurn }]
+    with status := .full }
+
 /-- Card definitions with behavior available in the simulation database. -/
 def overrides : List CardDef := [
+  DYN_171,
   DYN_215_Y,
   DYN_002_R, DYN_003_R, DYN_004_R, DYN_089,
   DYN_005, DYN_030_R, DYN_031_Y, DYN_032_B,
