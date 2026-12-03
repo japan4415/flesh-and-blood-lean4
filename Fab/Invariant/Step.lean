@@ -992,7 +992,7 @@ theorem applyFrame_preserves {s s' : GameState} {a : Action} {es : List Event}
         have hmeta := moveObj_config_rollback hm
         have hperm := moveObj_physIds hwf hm
         let declaration := if (s.baseCardDefOf? id).any (·.splitRight.isSome) then some mode else none
-        let select (obj : Object) := { obj with splitPlay := declaration }
+        let select (obj : Object) := { obj with controller := p, splitPlay := declaration }
         let declared := updateSingleObject s1 layerId select
         have hphysical : declared.physIds = s1.physIds :=
           updateSingleObject_physIds s1 layerId (f := select) (fun _ => rfl)
@@ -3019,18 +3019,19 @@ theorem applyFrame_isSome {s : GameState} {a : Action}
           obtain ⟨rfl, hcan⟩ := hlf
           simp only [hcan, and_self, ↓reduceIte]
           have hm : (moveObj s id .stack .top false).isSome = true := by
-            have fromZone (kind : ZoneKind) (hmem : id ∈ s.zone (.player q kind)) :
+            have fromZone (owner : PlayerId) (kind : ZoneKind) (hmem : id ∈ s.zone (.player owner kind)) :
                 (moveObj s id .stack .top false).isSome = true := by
-              have hq : q.n < s.playerCount := player_lt_of_mem_zone hwf hmem
-              apply moveObj_isSome hwf (Zone.valid_player hq kind) hmem
+              have howner : owner.n < s.playerCount := player_lt_of_mem_zone hwf hmem
+              apply moveObj_isSome hwf (Zone.valid_player howner kind) hmem
               intro o _
               exact ⟨Zone.valid_stack s.playerCount, by intro heq; cases heq⟩
             have hmem := mem_playCardCandidateIds_of_canPlayCard hcan
             simp only [playCardCandidateIds, List.mem_append] at hmem
             rcases hmem with (hh | ha) | hb
-            · exact fromZone .hand hh
-            · exact fromZone .arsenal ha
-            · exact fromZone .banished hb
+            · exact fromZone q .hand hh
+            · exact fromZone q .arsenal ha
+            · obtain ⟨owner, _, membership⟩ := List.mem_flatMap.mp hb
+              exact fromZone owner .banished (List.mem_filter.mp membership).1
           cases hm' : moveObj s id .stack .top false with
           | none => rw [hm'] at hm; simp at hm
           | some _ => rfl

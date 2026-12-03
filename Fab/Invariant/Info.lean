@@ -1025,11 +1025,8 @@ theorem HiddenEquiv.canPlayCard_eq {p : PlayerId} {s1 s2 : GameState} (h : Hidde
     have hface : s1.objectFace? = s2.objectFace? := funext (fun item => (h.cardDef_face item).2)
     have hsoul : ∀ other, s1.zone (.player other .soul) = s2.zone (.player other .soul) :=
       fun other => h.visibleZones _ (by simp [Zone.isSecretTo])
-    have hdecks (owner : PlayerId) :
-        s1.zone (.player owner .banished) = s2.zone (.player owner .banished) :=
-      h.visibleZones _ (by simp [Zone.isSecretTo])
     simp only [canPlayFromBanished, hasBanishedPlayPermission, canRuneGate, banishedPlayCandidates,
-      hb, hobj, hface, h.playerCount, hdecks,
+      hb, hobj, hface, h.playerCount, h.faceUpBanished,
       h.characteristics_eq, h.combat, h.activeEffects, h.controlledRunechants_eq, h.nonAttackActionsThisTurn,
       h.banishedSixPowerThisTurn, GameState.opposingSoulNonempty, h.turnOrder, GameState.lifeOf, h.turn,
       h.heroLife, hsoul] <;> rfl
@@ -1582,13 +1579,8 @@ theorem hiddenEquiv_legalActionsFor_eq {p : PlayerId} {s1 s2 : GameState}
                 h.visibleZones _ (by simp [Zone.isSecretTo])
               have ha : s1.zone (.player q .arsenal) = s2.zone (.player q .arsenal) :=
                 h.visibleZones _ (by simp [Zone.isSecretTo])
-              have hb : s1.zone (.player q .banished) = s2.zone (.player q .banished) :=
-                h.visibleZones _ (by simp [Zone.isSecretTo])
               have hcards : playCardCandidateIds s1 q = playCardCandidateIds s2 q := by
-                have hzones (owner : PlayerId) :
-                    s1.zone (.player owner .banished) = s2.zone (.player owner .banished) :=
-                  h.visibleZones _ (by simp [Zone.isSecretTo])
-                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, hzones]
+                simp only [playCardCandidateIds, hh, ha, banishedPlayCandidates, h.playerCount, h.faceUpBanished]
               have hwep : canAttackWithWeapon s1 q = canAttackWithWeapon s2 q :=
                 funext h.canAttackWithWeapon_eq
               have hplay :

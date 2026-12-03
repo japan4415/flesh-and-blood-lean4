@@ -460,7 +460,7 @@ def cardWeaponTargetChoices (s : GameState) (p : PlayerId) (card : CardDef) : Op
 
 /-- Public banished objects may be played by another hero if an effect grants that permission. -/
 def banishedPlayCandidates (s : GameState) : List ObjId :=
-  (allPlayers s.playerCount).flatMap fun owner => s.zone (.player owner .banished)
+  (allPlayers s.playerCount).flatMap s.faceUpBanishedContents
 
 /-- Card IDs that might supply plays during priority (CR 5.1.1a). -/
 def playCardCandidateIds (s : GameState) (p : PlayerId) : List ObjId :=
