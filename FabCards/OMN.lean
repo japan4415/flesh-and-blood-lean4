@@ -1032,10 +1032,13 @@ def OMN_201_B : CardDef := { WTR.draftCard OMN_201_B_meta [
     .triggered .onStartOfActionPhase false none none { body := .prim (.destroy .self_) } ]
   with status := .full }
 
+/-- The shared OMN draft and sealed macro is handled by the game configuration and setup. -/
+def OMN_227 : CardDef := { OMN_227_meta with status := .full }
+
 /-- Logical cards introduced with Omens of the Third Age. -/
 def omnCards : List CardDef :=
   let overrides : List CardDef := [
-  OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_243_R, OMN_250,
+  OMN_099_Y, OMN_124_R, OMN_125_Y, OMN_126_B, OMN_134_R, OMN_135_R, OMN_136_R, OMN_149_R, OMN_201_B, OMN_227, OMN_243_R, OMN_250,
     OMN_159_R, OMN_190_R, OMN_191_Y, OMN_192_B,
     OMN_088_R, OMN_089_Y, OMN_090_B,
     OMN_065_R, OMN_066_Y, OMN_067_B, OMN_112_R, OMN_113_Y, OMN_114_B,

@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **613 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **612 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -611,7 +611,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `OMN_095` | OMN095 | Oscilio, Scion of the Third Age | `todo` |
 | `OMN_141` | OMN141 | Plutonic Starplate | `todo` |
 | `OMN_204` | OMN204 | Boots of Omnis Ward | `todo` |
-| `OMN_227` | OMN227 | Omens of Arcana | `todo` |
 | `OMN_242` | OMN242 | Fortitude of Anvilheim | `todo` |
 | `OMN_247` | OMN247 | Lionclaw Maul | `todo` |
 | `OMN_248` | OMN248 | Starfield Veil | `todo` |
