@@ -644,6 +644,7 @@ import FabTest.ChainsOfMephetis
 import FabTest.WarmongersDiplomacy
 import FabTest.SoulbondResolve
 import FabTest.CombustionPoint
+import FabTest.DoubleStrike
 
 /-!
 # FabTest

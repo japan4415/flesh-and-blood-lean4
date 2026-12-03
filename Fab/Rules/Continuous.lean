@@ -183,6 +183,8 @@ inductive EffectOp where
   | allowWeaponAttack
   /-- Allow the designated card to be played from banished, optionally on a specific attack's link. -/
   | allowBanishedPlay (attack : Option ObjId)
+  /-- Remove one printed chain-link resolution trigger from a replayed card. -/
+  | suppressPrintedResolutionTrigger (abilityIndex : Nat)
   /-- Permit normal play from banishment only during the active permission owner's action phase. -/
   | allowBanishedPlayInActionPhase
   /-- Allow a particular banished action to be played as an instant with a resource discount. -/
@@ -381,7 +383,7 @@ def EffectOp.stage : EffectOp → EffectStage
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard
-  | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _
+  | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _
   | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _ | .cantCreateDiseaseTokens | .cantCreateTokenSubtype _ | .cantCreateAurasWithNames _ | .cantReceiveOpposingTokens
   | .addToNextEphemeralCreation _ | .extraNextSharpen _ | .replaceNextLifeGainWithLoss
   | .addTokenCreation _ _ | .addTokenCreationMatching _ _ | .addToNextArcaneCard _ _ _ | .addArcaneDamageFromSource _
@@ -403,7 +405,7 @@ def EffectOp.subStage : EffectOp → SubStage
   | .allowAttackActionDefendFromArsenal | .extraDieIgnoreLowest | .allowSecondWeaponAttack | .chosenCardName _ => .add
   | .extraBowInstantActivation | .extraBowActivations _ => .add
   | .lockPower | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .cantGainAttackActionPower
-  | .denyAttackKeyword _ | .replaceNextLifeGainWithLoss
+  | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
   | .cantGainOwnOrReactionPower | .forbidOpponentWeaponAttacks
   | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .limitActions _ | .limitEachActionCardKind _ | .cantPitchColor _ | .onlyPlayFromArsenal | .onlyPlayWithSupertype _
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
@@ -463,7 +465,7 @@ def applyEffectOp (c : DerivedChars) (op : EffectOp) : DerivedChars :=
   | .grantKeyword (.arcaneBarrier n) => { c with keywords := .arcaneBarrier n :: c.keywords }
   | .grantKeyword kw => { c with keywords := insertUnique kw c.keywords }
   | .grantAttackAbility _ | .grantOwnedCardHeroClass | .allowWeaponAttack | .allowSecondWeaponAttack | .allowBanishedPlay _ | .allowBanishedPlayInActionPhase | .allowBanishedPlayAsInstant _ | .allowDiscountedBanishedPlay _ | .waiveBanishedZoneResources _ _ | .waiveBanishedCardResources
-  | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .replaceNextLifeGainWithLoss
+  | .extraBowInstantActivation | .extraBowActivations _ | .denyAttackKeyword _ | .suppressPrintedResolutionTrigger _ | .replaceNextLifeGainWithLoss
   | .cantDrawCards | .cantGainLife | .cantGainGoAgain | .cantGainOwnedCardGoAgain | .cantPlayFromBanished | .freeze | .prohibitAttackActionBasePowerLE _ | .prohibitAttacksBasePowerLE _ | .allowActionCategory _ | .forbidOpponentWeaponAttacks
   | .cantPitchOrPlayBaseCost _ | .disableEquipmentActivations | .preventDefending | .cantPlayGraveyardNamedDefenseReaction
   | .rebanishOnGraveyard | .bottomDeckOnGraveyard

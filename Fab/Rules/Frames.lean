@@ -1661,8 +1661,8 @@ def bindLivingCardTargets (targets : List (Option ObjId × Option PlayerId)) : E
   | .bindNumber slot value body => (bindLivingCardTargets targets body).map (.bindNumber slot value)
   | .prim (.destroy .self_) => some (.prim (.destroy .self_))
   | .prim (.removeCounter .self_ kind amount) => some (.prim (.removeCounter .self_ kind amount))
-  | .prim (.banishCardToPlay .self_ duration rebanish) =>
-    some (.prim (.banishCardToPlay .self_ duration rebanish))
+  | .prim (.banishCardToPlay .self_ duration rebanish suppressed) =>
+    some (.prim (.banishCardToPlay .self_ duration rebanish suppressed))
   | .prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus limit reveal) =>
     some (.prim (.putGraveyardCardOnDeck .controller filter bottom mayDecline bonus limit reveal))
   | .grant .self_ (.grantKeyword keyword) duration =>
@@ -1702,8 +1702,8 @@ def bindCombatCardTarget (target : Option ObjId) (attack : Bool) : Effect → Ef
     (target.map fun id => Effect.prim (.moveCard (.declared id) zone position faceDown)).getD .nop
   | .prim (.banish (.slot 0) faceDown) =>
     (target.map fun id => Effect.prim (.banish (.declared id) faceDown)).getD .nop
-  | .prim (.banishCardToPlay (.slot 0) duration rebanish) =>
-    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration rebanish)).getD .nop
+  | .prim (.banishCardToPlay (.slot 0) duration rebanish suppressed) =>
+    (target.map fun id => Effect.prim (.banishCardToPlay (.declared id) duration rebanish suppressed)).getD .nop
   | .prim (.destroy (.slot 0)) =>
     (target.map fun id => Effect.prim (.destroy (.declared id))).getD .nop
   | .prim (.transform (.targetedToken filter card (.slot 0) power)) =>
@@ -5470,13 +5470,13 @@ def bindActivationObjectTarget (spec : TargetSpec) (id : ObjId) : Effect → Opt
     match spec.kind with
     | .permanent _ => some (.prim (.transform (.targetedToken filter card (.declared id) power)))
     | _ => none
-  | .prim (.permitBanishedAction (.slot 0) duration rebanish) =>
+  | .prim (.permitBanishedAction (.slot 0) duration rebanish suppressed) =>
     if spec.kind == .cardInZone .controller .banished then
-      some (.prim (.permitBanishedAction (.declared id) duration rebanish))
+      some (.prim (.permitBanishedAction (.declared id) duration rebanish suppressed))
     else none
-  | .prim (.banishCardToPlay (.slot 0) duration rebanish) =>
+  | .prim (.banishCardToPlay (.slot 0) duration rebanish suppressed) =>
     if spec.kind == .cardInZone .controller .graveyard then
-      some (.prim (.banishCardToPlay (.declared id) duration rebanish))
+      some (.prim (.banishCardToPlay (.declared id) duration rebanish suppressed))
     else none
   | .prim (.moveCard (.slot 0) .hand .top false) =>
     if spec.kind == .cardInZone .controller .graveyard then
@@ -7982,6 +7982,9 @@ def combatLinkResolutionTriggers (s : GameState) (link : ChainLink) : List (Pend
         let abilities := matchingCardTriggers s id chars.controller fromArsenal abilities fun trigger condition =>
           trigger == .onChainLinkResolves &&
             condition.all (evalCondition s chars.controller id fromArsenal)
+        let abilities := abilities.filter fun (trigger, _) =>
+          face.abilities.length ≤ trigger.abilityIdx || !s.activeEffects.any fun effect =>
+            effect.target == .playTrackedCard id && effect.op == .suppressPrintedResolutionTrigger trigger.abilityIdx
         abilities.map fun (trigger, once) =>
           let bound := trigger.bindDefendingHero link.defender
           let bound := match bound.effect with
