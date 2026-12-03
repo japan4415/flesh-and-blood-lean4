@@ -303,6 +303,7 @@ import FabTest.PenPhoenixAndCreation
 import FabTest.HuntedMarkingTraps
 import FabTest.UprisingDragonAndDefense
 import FabTest.DamageEventOrdinal
+import FabTest.PenBanishAndDiscard
 public import FabTest.CogRewardSimulations
 public import FabTest.OptAndDrawSimulations
 public import FabTest.HandActivationSimulations

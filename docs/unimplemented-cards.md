@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **1,046 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **1,039 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -886,12 +886,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_097_R` | PEN097 | Doomsaying | `todo` |
 | `PEN_098_B` | PEN098 | Sigil of Gravespawning | `todo` |
 | `PEN_099_B` | PEN099 | Sigil of Silphidae | `todo` |
-| `PEN_100_R` | PEN100 | Runic Fellingsong | `todo` |
-| `PEN_101_Y` | PEN101 | Runic Fellingsong | `todo` |
-| `PEN_102_B` | PEN102 | Runic Fellingsong | `todo` |
-| `PEN_103_R` | PEN103 | Weeping Battleground | `todo` |
-| `PEN_104_Y` | PEN104 | Weeping Battleground | `todo` |
-| `PEN_105_B` | PEN105 | Weeping Battleground | `todo` |
 | `PEN_111_Y` | PEN111 | Glyph Destruction Nodes | `todo` |
 | `PEN_112_R` | PEN112 | Temporal Wobble | `todo` |
 | `PEN_113_R` | PEN113 | Glyph Power Spell | `todo` |
@@ -940,7 +934,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `PEN_235_Y` | PEN235 | Put on Ice | `todo` |
 | `PEN_236_B` | PEN236 | Put on Ice | `todo` |
 | `PEN_238_R` | PEN238 | Strike Twice | `todo` |
-| `PEN_241_R` | PEN241 | Astravolt Elemental | `todo` |
 | `PEN_242_Y` | PEN242 | Ion Charged | `todo` |
 | `PEN_249_R` | PEN249 | Haboob | `todo` |
 | `PEN_250_R` | PEN250 | Enflame the Firebrand | `todo` |

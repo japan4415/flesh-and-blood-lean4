@@ -841,9 +841,53 @@ def PEN_273_B : CardDef :=
   { WTR.draftCard PEN_273_B_meta [] (some {
     body := .prim (.searchDeckToTop .controller { subtypes := [.chi] }) }) with status := .full }
 
+/-- Banish a graveyard Aura to deal one arcane damage to the declared hero. -/
+def banishAuraForArcane : EffectDef :=
+  let aura : CardFilter := { subtypes := [.aura] }
+  { targets := [{ kind := .hero }]
+    body := .banishChosen .controller .graveyard true aura
+      (.prim (.dealDamage .arcane (.ownerOfSlot 0) (.const 1))) .nop aura }
+
+/-- Runic Fellingsong makes the choice when its attack trigger resolves. -/
+def runicFellingsong (base : CardDef) : CardDef :=
+  WTR.draftCard base [.triggered .onAttack false none none banishAuraForArcane]
+
+/-- Runic Fellingsong, red. -/
+def PEN_100_R : CardDef := { runicFellingsong PEN_100_R_meta with status := .full }
+
+/-- Runic Fellingsong, yellow. -/
+def PEN_101_Y : CardDef := { runicFellingsong PEN_101_Y_meta with status := .full }
+
+/-- Runic Fellingsong, blue. -/
+def PEN_102_B : CardDef := { runicFellingsong PEN_102_B_meta with status := .full }
+
+/-- Weeping Battleground, red. -/
+def PEN_103_R : CardDef :=
+  { WTR.draftCard PEN_103_R_meta [] (some banishAuraForArcane) with status := .full }
+
+/-- Weeping Battleground, yellow. -/
+def PEN_104_Y : CardDef :=
+  { WTR.draftCard PEN_104_Y_meta [] (some banishAuraForArcane) with status := .full }
+
+/-- Weeping Battleground, blue. -/
+def PEN_105_B : CardDef :=
+  { WTR.draftCard PEN_105_B_meta [] (some banishAuraForArcane) with status := .full }
+
+/-- Astravolt Elemental can discard an instant to draw and create Embodiment of Lightning. -/
+def PEN_241_R : CardDef :=
+  let instant : CardFilter := { types := [.instant] }
+  let reward := Effect.seqL [
+    .prim (.draw .controller (.const 1)),
+    .prim (.createToken .controller ELE.ELE_110.id 1) ]
+  { WTR.draftCard PEN_241_R_meta [.triggered .onAttack false none none {
+    body := .ifThen (.zoneCountGe .controller .hand instant 1)
+      (.may (.discardChosen .controller instant instant reward .nop) .nop) .nop }]
+    with status := .full }
+
 /-- Logical cards first printed in Compendium of Rathe. -/
 def penCards : List CardDef :=
   let overrides := [
+  PEN_100_R, PEN_101_Y, PEN_102_B, PEN_103_R, PEN_104_Y, PEN_105_B, PEN_241_R,
   PEN_255_R, PEN_256_R, PEN_257_R, PEN_258_R, PEN_259_R, PEN_260_R,
   PEN_269_B, PEN_270_B, PEN_271_B, PEN_273_B,
   PEN_277_Y,
