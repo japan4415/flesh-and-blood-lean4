@@ -778,9 +778,58 @@ def SUP_080 : CardDef := { gearForLifeRanking SUP_080_meta TCC.TCC_105 .gt with 
 /-- Disdainful Delight rewards a boo. -/
 def SUP_123_Y : CardDef := { crowdBlock SUP_123_Y_meta .boo with status := .full }
 
+/-- These attacks get an extra point once other modifiers put them above their base power. -/
+def stagedAttack (base : CardDef) (trigger : Trigger) (reward : Effect) : CardDef :=
+  WTR.draftCard base [.static_ none .self_ (.addPowerAboveBase 1),
+    .triggered trigger false none none { body := reward }]
+
+/-- Show of Strength loses a point for every defending card with at least six live power. -/
+def SUP_128_R : CardDef :=
+  { WTR.draftCard SUP_128_R_meta [.static_ none .self_ (.addPowerPerDefenderWithPower 6 (-1))]
+    with status := .full }
+
+/-- Cut a Long Story Short makes the hit hero discard their hand at Tower power. -/
+def SUP_172_Y : CardDef :=
+  { stagedAttack SUP_172_Y_meta (.onHitHeroAtPower 13) (.prim (.discardHand .defendingHero))
+    with status := .full }
+
+/-- Cut Off at the Knees destroys the hit hero's top three cards at Tower power. -/
+def SUP_173_Y : CardDef :=
+  { stagedAttack SUP_173_Y_meta (.onHitHeroAtPower 13) (.prim (.destroyCards .defendingHero (.deckTop 3)))
+    with status := .full }
+
+/-- Cut the Small Talk destroys the hit hero's auras at Tower power. -/
+def SUP_174_Y : CardDef :=
+  { stagedAttack SUP_174_Y_meta (.onHitHeroAtPower 13)
+      (.prim (.destroyCards .defendingHero (.permanents { subtypes := [.aura] })))
+    with status := .full }
+
+/-- Short Shrift lets a crushed hero choose and discard a card. -/
+def SUP_192_Y : CardDef :=
+  { stagedAttack SUP_192_Y_meta .onCrush (.prim (.discardChoice .defendingHero .any (.const 1)))
+    with status := .full }
+
+/-- Small Problem destroys a chosen aura of the hero it Crushes. -/
+def SUP_193_Y : CardDef :=
+  { stagedAttack SUP_193_Y_meta .onCrush
+      (.destroyPermanentChoice .controller { subtypes := [.aura] } false .nop .nop (some .defendingHero))
+    with status := .full }
+
+/-- Wee Wrecking Ball destroys one card in the Crushed hero's arsenal. -/
+def SUP_194_Y : CardDef :=
+  { stagedAttack SUP_194_Y_meta .onCrush (.prim (.destroyOneArsenal .defendingHero))
+    with status := .full }
+
+/-- Tempest Palm Gustwave rewards the named predecessor and the third or a later link separately. -/
+def SUP_246_Y : CardDef :=
+  { WTR.draftCard SUP_246_Y_meta [
+    .static_ (some (.prevChainLinkNamed "Surging Strike")) .self_ (.addPower (.const 2)),
+    .static_ (some (.chainLinkAtLeast 3)) .self_ (.grantKeyword .goAgain) ] with status := .full }
+
 /-- Logical cards introduced with Super Slam. -/
 def supCards : List CardDef :=
   let overrides := [
+  SUP_128_R, SUP_172_Y, SUP_173_Y, SUP_174_Y, SUP_192_Y, SUP_193_Y, SUP_194_Y, SUP_246_Y,
   SUP_005_R, SUP_014_B, SUP_018, SUP_019_Y, SUP_024_R, SUP_061_Y, SUP_080, SUP_123_Y,
   SUP_055_B, SUP_117_B,
   SUP_039_Y, SUP_110_R,

@@ -933,6 +933,16 @@ inductive EquipmentFaceEffect where
   | turnSourceFaceUp
 deriving DecidableEq, Repr
 
+/-- Select the cards to destroy together and any reward for their destruction. -/
+inductive CardDestruction where
+  /-- Destroy every card in the arsenal, optionally rewarding each destruction. -/
+  | arsenal (tokenPerCard : Option CardId := none)
+  /-- Destroy up to this many cards from the top of the deck. -/
+  | deckTop (count : Nat)
+  /-- Destroy every controlled permanent that matches the filter. -/
+  | permanents (filter : CardFilter)
+deriving DecidableEq, Repr
+
 /-- Primitive rule effects refer to the public object and player identities in their scope. -/
 inductive Prim where
   /-- Reveal one card from a deck and perform the specified follow-up. -/
@@ -1005,8 +1015,8 @@ inductive Prim where
   | discardHand (p : PlayerRef) (drawFewer : Option Nat := none)
   /-- Put the deck's top cards into the graveyard, with an optional life loss using the first name. -/
   | deckTopToGraveyard (p : PlayerRef) (count : Nat) (loseLifeByName : Bool := false)
-  /-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
-  | destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none)
+  /-- Destroy the group of cards specified for this hero. -/
+  | destroyCards (p : PlayerRef) (selection : CardDestruction)
   /-- The effect's controller chooses and destroys one card in the specified hero's arsenal. -/
   | destroyOneArsenal (p : PlayerRef) (publicFilter : Option CardFilter := none)
   /-- Choose an arsenal card to turn face-up, keeping the existing object identity. -/
@@ -1470,6 +1480,10 @@ deriving DecidableEq, Repr
 
 namespace Prim
 
+/-- Destroy every card in a hero's arsenal, optionally creating a token for each destruction. -/
+abbrev destroyArsenal (p : PlayerRef) (tokenPerCard : Option CardId := none) : Prim :=
+  .destroyCards p (.arsenal tokenPerCard)
+
 /-- Equip the source card from the controller's graveyard. -/
 abbrev equipSelfFromGraveyard : Prim := .equipFromGraveyard
 
@@ -1684,6 +1698,8 @@ inductive ContinuousMod where
   | goAgainAtPower (minimum : Nat)
   /-- Give this object a power bonus if it reaches the threshold before this bonus. -/
   | addPowerAtThreshold (minimum : Nat) (amount : Int)
+  /-- While attacking above its live base power before this bonus, give this attack more power. -/
+  | addPowerAboveBase (amount : Int)
   /-- Add a supertype to an object without replacing its existing supertypes. -/
   | addSupertype (supertype : Supertype)
   /-- Increase matching attacks whose base power is below the controller's matching link count. -/

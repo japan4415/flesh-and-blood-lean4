@@ -1,6 +1,6 @@
 # 未実装カード一覧（自動生成）
 
-対戦ルールの実装が完了していない **993 枚**を、初出セットごとに掲載しています。
+対戦ルールの実装が完了していない **985 枚**を、初出セットごとに掲載しています。
 再録は同一カードにまとめ、同名でもピッチ値が異なるカードは別々に掲載します。
 
 `todo` はルール実装前、`drafted` は草稿、`partial` は一部実装済みを表します。
@@ -717,7 +717,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_106_B` | SUP106 | Goon Tactics | `todo` |
 | `SUP_124_B` | SUP124 | Not So Tuff | `todo` |
 | `SUP_127_R` | SUP127 | Reckless Stampede | `todo` |
-| `SUP_128_R` | SUP128 | Show of Strength | `todo` |
 | `SUP_129_Y` | SUP129 | Challenge the Alpha | `todo` |
 | `SUP_130_R` | SUP130 | Disturb the Peace | `todo` |
 | `SUP_133_Y` | SUP133 | Smash with Big Rock | `todo` |
@@ -732,18 +731,12 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_166_B` | SUP166 | Vigorous Smashup | `todo` |
 | `SUP_167_R` | SUP167 | Bark Obscenities | `todo` |
 | `SUP_170_Y` | SUP170 | No Tall Tales | `todo` |
-| `SUP_172_Y` | SUP172 | Cut a Long Story Short | `todo` |
-| `SUP_173_Y` | SUP173 | Cut Off at the Knees | `todo` |
-| `SUP_174_Y` | SUP174 | Cut the Small Talk | `todo` |
 | `SUP_176_B` | SUP176 | Turn Heads | `todo` |
 | `SUP_177_B` | SUP177 | Who Blinks First? | `todo` |
 | `SUP_181_R` | SUP181 | Story Beats | `todo` |
 | `SUP_182_Y` | SUP182 | Story Beats | `todo` |
 | `SUP_183_B` | SUP183 | Story Beats | `todo` |
 | `SUP_185_R` | SUP185 | Familiar Story | `todo` |
-| `SUP_192_Y` | SUP192 | Short Shrift | `todo` |
-| `SUP_193_Y` | SUP193 | Small Problem | `todo` |
-| `SUP_194_Y` | SUP194 | Wee Wrecking Ball | `todo` |
 | `SUP_198_R` | SUP198 | Dramatic Pause | `todo` |
 | `SUP_199_Y` | SUP199 | Dramatic Pause | `todo` |
 | `SUP_200_B` | SUP200 | Dramatic Pause | `todo` |
@@ -757,7 +750,6 @@ Lean カードIDは `FabCards/<セット>.lean` と `data/normalized/` の定義
 | `SUP_218_R` | SUP218 | Unwavering Resolve | `todo` |
 | `SUP_219_B` | SUP219 | Beat the Same Drum | `todo` |
 | `SUP_245_B` | SUP245 | Hunter or Hunted? | `todo` |
-| `SUP_246_Y` | SUP246 | Tempest Palm Gustwave | `todo` |
 | `SUP_251_B` | SUP251 | Beat of the Ironsong | `todo` |
 | `SUP_252_Y` | SUP252 | Blood Follows Blade | `todo` |
 | `SUP_254_R` | SUP254 | Backspin Thrust | `todo` |
